@@ -2,6 +2,31 @@
   "claims": [
     {
       "function": "discv5_send_packet",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 136,
+      "localCalls": [
+        {
+          "function": "discv5_action",
+          "offset": 60
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 84
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 104
+        }
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SendPacketARM64",
+      "requirements": "Discv5.SendPacket.ARM64.requirements",
+      "proofModule": "Equal.Discv5SendPacketARM64"
+    },
+    {
+      "function": "discv5_send_packet",
       "isa": "x86_64",
       "profile": "position-independent-core-direct-call",
       "executableExtent": 110,

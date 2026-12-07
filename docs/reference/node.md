@@ -473,6 +473,7 @@ discv5_send_packet(scratch, endpoint) -> nothing
 ### Proofs
 
 - `equal` covers x86-64 on Linux, Windows, and macOS. It checks the SEND layout, the EthLib UDP endpoint fields, both native copy calls, zeroed padding, the capacity-rejection path, and the first ABI return. [Expected Lean statement](../../lean/Requirements/Discv5SendPacketX86_64.lean)
+- `equal` covers the same SEND contract on ARM64 on Linux, Windows, and macOS. The proof uses separate stack loans for the wrapper and the checked action reservation. [Expected Lean statement](../../lean/Requirements/Discv5SendPacketARM64.lean)
 
 ## Function `discv5_enr_endpoint`
 
