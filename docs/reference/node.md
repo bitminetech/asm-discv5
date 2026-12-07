@@ -556,6 +556,7 @@ discv5_session_find(scratch, id, endpoint) -> session or 0
 
 - `equal` checks the local ARM64 entry on Linux, Windows, and macOS. It verifies first-match lookup and uses the checked `discv5_equal` routine for both conditional comparisons. [Expected Lean statement](../../lean/Requirements/Discv5SessionFindARM64.lean)
 - `equal` checks the local x86-64 entry on Linux, Windows, and macOS. It binds both checked comparisons to their own native return sites and verifies the first matching session and private stack restoration. [Expected Lean statement](../../lean/Requirements/Discv5SessionFindX86_64.lean)
+- `equal` checks the local RISC-V entry on Linux, including both linked comparisons, the aligned fetch extent, and preservation of the caller ABI under the Linux RAM grants. [Expected Lean statement](../../lean/Requirements/Discv5SessionFindRISCV64.lean)
 
 ## Function `discv5_session_put`
 

@@ -822,6 +822,21 @@
       "expectedModule": "Requirements.Discv5SessionFindX86_64",
       "requirements": "Discv5.SessionFind.X86_64.requirements",
       "proofModule": "Equal.Discv5SessionFindX86_64"
+    },
+    {
+      "function": "discv5_session_find",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 140,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 70},
+        {"function": "discv5_equal", "offset": 86}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SessionFindRISCV64",
+      "requirements": "Discv5.SessionFind.RISCV64.requirements",
+      "proofModule": "Equal.Discv5SessionFindRISCV64"
     }
   ]
 }
