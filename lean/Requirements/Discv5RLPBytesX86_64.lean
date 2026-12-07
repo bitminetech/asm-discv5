@@ -88,8 +88,9 @@ def requirements : Discv5.Baseline.Requirements where
   image := byteImage
   reference :=
     ∀ authority s t trace, Entry authority s → Completed s t trace →
-      t.mem = writeBytes s.mem (output s).base (result s) ∧
-        t.regs.rax = (output s).base + BitVec.ofNat 64 (result s).length
+      ∃ bytes, ethlibEncode (dataBytes s) = .ok bytes ∧
+        t.mem = writeBytes s.mem (output s).base bytes ∧
+        t.regs.rax = (output s).base + BitVec.ofNat 64 bytes.length
   abi :=
     ∀ authority s t trace, Entry authority s → Completed s t trace →
       t.rip = continuation s ∧ t.regs.rsp = s.regs.rsp + 8#64 ∧ t.ms = none ∧

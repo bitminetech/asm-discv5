@@ -1,3 +1,5 @@
+import Proofs.Discv5RLPBytesEthLib
+import Proofs.Discv5RLPBytesARM64
 import Proofs.Discv5ReqidOutARM64Prepare
 import Proofs.Discv5ReqidOutARM64Restore
 import Requirements.Discv5RLPBytesARM64
@@ -194,7 +196,13 @@ theorem checked_call {initial s : State} (callee : RLPBytes.ARM64.EqualStatement
   have entered := childEntry entry cursor args
   obtain ⟨t, trace, completed, bound, _, _⟩ := callee.termination child entered
   obtain ⟨pc, sp, live, kept⟩ := callee.abi child t trace entered completed
-  obtain ⟨written, result⟩ := callee.reference child t trace entered completed
+  obtain ⟨bytes, encodedBytes, written, result⟩ := callee.reference child t trace entered completed
+  have fits : (RLPBytes.ARM64.dataBytes child).length < 2^64 := by
+    rw [RLPBytes.ARM64.data_length child]
+    exact (RLPBytes.ARM64.length child).isLt
+  have bytesEq : bytes = RLPBytes.ARM64.result child :=
+    Except.ok.inj (encodedBytes.symm.trans (Discv5.RLPBytes.ethlib_equivalent _ fits))
+  subst bytes
   obtain ⟨granted, _⟩ := callee.memorySafety child t trace entered completed
   have inside : ∀ ev ∈ trace, (calleeCode initial).Contains ev.pc := by
     intro ev member

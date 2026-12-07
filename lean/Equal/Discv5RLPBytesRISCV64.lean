@@ -1,3 +1,4 @@
+import Proofs.Discv5RLPBytesEthLib
 import Requirements.Discv5RLPBytesRISCV64
 import Proofs.Discv5RLPBytesRISCV64Replay
 import Proofs.Discv5CopyRISCV64Contract
@@ -511,12 +512,22 @@ private theorem writeReads {layout : Placement} {base : Address} {s : Machine}
   rw [Discv5.Copy.RISCV64.outputMemory_get layout s (pointer s) (result layout s) i inside distinct]
   rfl
 
-private theorem reference_result : requirements.reference := by
+private theorem reference_result :
+    ∀ layout s base t trace, Entry layout s base → Completed layout base s t trace →
+      t.mem = (outputMemory layout s (pointer s) (result layout s)).mem ∧
+      t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 (output layout s).size) := by
   intro layout s base t trace entry run
   obtain ⟨tc, ptr⟩ := completed_facts entry run
   have mem := retires_memory run.1
   rw [tc, call_memory] at mem
   exact ⟨mem, ptr⟩
+
+private theorem ethlib_reference_result : requirements.reference := by
+  intro layout s base t trace entry run
+  have fits : (dataBytes layout s).length < 2^64 := by
+    rw [data_length layout s]
+    exact (inputValue s).isLt
+  exact ⟨result layout s, ethlib_equivalent (dataBytes layout s) fits, reference_result layout s base t trace entry run⟩
 
 private theorem abi : requirements.abi := by
   intro layout s base t trace entry run
@@ -594,7 +605,7 @@ private theorem effects : requirements.effects := by
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact True.intro
 
 theorem verified : EqualStatement where
-  reference := reference_result
+  reference := ethlib_reference_result
   abi := abi
   memorySafety := memory_safety
   termination := termination

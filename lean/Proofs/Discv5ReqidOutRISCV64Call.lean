@@ -1,3 +1,5 @@
+import Proofs.Discv5RLPBytesEthLib
+import Proofs.Discv5RLPBytesRISCV64Replay
 import Proofs.Discv5ReqidOutRISCV64Prepare
 import Proofs.Discv5ReqidOutRISCV64Return
 import Proofs.Discv5CopyRISCV64Contract
@@ -267,7 +269,13 @@ theorem checked_call {p : Placement} {initial s : Machine} {base : Address}
   have childEntry := childEntry entry c raw args
   obtain ⟨t, trace, completed, budget, _⟩ := callee.termination (layout p) child (target base) childEntry
   obtain ⟨pc, sp, _, kept⟩ := callee.abi (layout p) child (target base) t trace childEntry completed
-  obtain ⟨write, pointer⟩ := callee.reference (layout p) child (target base) t trace childEntry completed
+  obtain ⟨bytes, encodedBytes, write, pointer⟩ := callee.reference (layout p) child (target base) t trace childEntry completed
+  have fits : (RLPBytes.RISCV64.dataBytes (layout p) child).length < 2^64 := by
+    rw [RLPBytes.RISCV64.data_length (layout p) child]
+    exact (RLPBytes.RISCV64.inputValue child).isLt
+  have bytesEq : bytes = RLPBytes.RISCV64.result (layout p) child :=
+    Except.ok.inj (encodedBytes.symm.trans (Discv5.RLPBytes.ethlib_equivalent _ fits))
+  subst bytes
   obtain ⟨granted, _, ram⟩ := callee.memorySafety (layout p) child (target base) t trace childEntry completed
   have run := (branch entry c).raw.append (inline_rlp entry completed.1 (fun ev h => (granted ev h).1))
   have back : RLPBytes.RISCV64.link child = resume base := by
@@ -278,7 +286,9 @@ theorem checked_call {p : Placement} {initial s : Machine} {base : Address}
   have finalMem : t.mem = (outputMemory (layout p) child (destination initial) (encoded p initial)).mem := by
     rw [write, args.dest, args.result]
   have result : t.regs.get? .x10 = some (endPointer (destination initial) (identifier p initial)) := by
-    rw [pointer, child_out args, args.dest]
+    rw [pointer]
+    change some (RLPBytes.RISCV64.pointer child + BitVec.ofNat 64 (RLPBytes.RISCV64.output (layout p) child).size) = _
+    rw [child_out args, args.dest]
     rfl
   have rsp := sp.trans initialSP
   rw [back] at pc

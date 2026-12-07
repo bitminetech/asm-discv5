@@ -60,8 +60,9 @@ def requirements : Requirements where
   image := Image.riscv64Bytes.map UInt8.ofBitVec
   reference :=
     ∀ layout s base t trace, Entry layout s base → Completed layout base s t trace →
-      t.mem = (outputMemory layout s (pointer s) (result layout s)).mem ∧
-      t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 (output layout s).size)
+      ∃ bytes, ethlibEncode (dataBytes layout s) = .ok bytes ∧
+        t.mem = (outputMemory layout s (pointer s) bytes).mem ∧
+        t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 bytes.length)
   abi :=
     ∀ layout s base t trace, Entry layout s base → Completed layout base s t trace →
       t.regs.get? .PC = some (link s) ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧

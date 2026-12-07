@@ -1,3 +1,4 @@
+import Proofs.Discv5RLPBytesEthLib
 import Proofs.Discv5ReqidOutX86_64Restore
 
 namespace Discv5.ReqidOut.X86_64
@@ -246,7 +247,13 @@ theorem checked_call {auth : Authority} {initial s : Cpu} (callee : RLPBytes.X86
   have entered := child_entry entry cursor raw args
   obtain ⟨t, trace, completed, bound, _⟩ := callee.termination auth child entered
   obtain ⟨rip, rsp, live, kept⟩ := callee.abi auth child t trace entered completed
-  obtain ⟨written, result⟩ := callee.reference auth child t trace entered completed
+  obtain ⟨bytes, encodedBytes, written, result⟩ := callee.reference auth child t trace entered completed
+  have fits : (RLPBytes.X86_64.dataBytes child).length < 2^64 := by
+    rw [RLPBytes.X86_64.data_length child]
+    exact (RLPBytes.X86_64.length child).isLt
+  have bytesEq : bytes = RLPBytes.X86_64.result child :=
+    Except.ok.inj (encodedBytes.symm.trans (Discv5.RLPBytes.ethlib_equivalent _ fits))
+  subst bytes
   obtain ⟨granted, _⟩ := callee.memorySafety auth child t trace entered completed
   have inside : ∀ ev ∈ trace, (calleeCode initial).Contains ev.ip := by
     intro ev member

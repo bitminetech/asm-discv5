@@ -1,3 +1,4 @@
+import Proofs.Discv5RLPBytesEthLib
 import Requirements.Discv5RLPBytesX86_64
 import Proofs.Discv5RLPBytesX86_64Replay
 import Proofs.Discv5StoreBEX86_64Contract
@@ -346,10 +347,20 @@ private theorem commute_peer {authority : Authority} {s : Cpu} (entry : Entry au
       (respects (Discv5.StoreBE.X86_64.writeBytes_commute m (output s).base w.1 (result s) w.2 apart)
         tail addr)
 
-private theorem reference_result : requirements.reference := by
+private theorem reference_result :
+    ∀ authority s t trace, Entry authority s → Completed s t trace →
+      t.mem = writeBytes s.mem (output s).base (result s) ∧
+        t.regs.rax = (output s).base + BitVec.ofNat 64 (result s).length := by
   intro authority s t trace entry run
   obtain ⟨tc, _, ptr⟩ := completed_facts entry run
   exact ⟨run.1.memory.trans (tc.symm ▸ call_memory s), ptr⟩
+
+private theorem ethlib_reference_result : requirements.reference := by
+  intro authority s t trace entry run
+  have fits : (dataBytes s).length < 2^64 := by
+    rw [data_length s]
+    exact (length s).isLt
+  exact ⟨result s, ethlib_equivalent (dataBytes s) fits, reference_result authority s t trace entry run⟩
 
 private theorem abi : requirements.abi := by
   intro authority s t trace entry run
@@ -424,7 +435,7 @@ private theorem effects : requirements.effects := by
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> first | exact True.intro | rfl
 
 theorem verified : EqualStatement where
-  reference := reference_result
+  reference := ethlib_reference_result
   abi := abi
   memorySafety := memory_safety
   termination := termination
