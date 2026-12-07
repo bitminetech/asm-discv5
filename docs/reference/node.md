@@ -1781,6 +1781,7 @@ discv5_item_uint(scratch, item) -> value, ok
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including the raw register values on each rejection path. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ItemUIntARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return slot and zeroed result registers on rejection. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ItemUIntX86_64.lean)
 
 ## Function `discv5_handle_message`
 
@@ -2014,9 +2015,14 @@ discv5_result_record(scratch, result) -> bytes, length
 | `scratch` | scratch | `StepScratch` |
 | `result` | input | a table slot, or 0 for the local record |
 
+### Caller must
+
+- Pass a valid table slot or zero. For zero, keep the scratch state pointer and local record readable and stable. For a slot, keep its record readable and stable.
+- Keep the selected record within its State or Slot storage and at most 300 bytes long. Treat the selector, storage addresses, and call layout as public.
+
 ### Function does
 
-- Returns the record bytes and their length.
+- Returns the address and length of the record. The result is a read-only borrow of the selected storage.
 
 ### Function never
 
@@ -2033,6 +2039,12 @@ discv5_result_record(scratch, result) -> bytes, length
 - Symbol: `discv5_result_record`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the bytes in the result register and the length in the second argument register (rdx on x86-64).
 - Argument order: `scratch`, `result`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. Its trace reveals the selector and accessed locations. The ABI result includes the selected record length. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ResultRecordARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including consumption of the eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ResultRecordX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux using aligned ordinary RAM reads for the selected record and its length. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ResultRecordRISCV64.lean)
 
 ## Function `discv5_nodes_send`
 
