@@ -291,6 +291,11 @@ discv5_shell_sockaddr(endpoint, family, sockaddr) -> length or 0
 | `family` | input | u64 in a register: 4 or 6 |
 | `sockaddr` | output | 32 bytes |
 
+### Caller must
+
+- Supply a typed IPv4 or IPv6 endpoint with a UDP port in the unsigned 16-bit range.
+- Keep the 32-byte endpoint and executable code stable, and lend a separate, writable 32-byte output for the duration of the call.
+
 ### Function does
 
 - Returns the length of `sockaddr_in` or `sockaddr_in6`, or 0 when the endpoint does not fit the socket family.
@@ -312,6 +317,10 @@ discv5_shell_sockaddr(endpoint, family, sockaddr) -> length or 0
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the length or 0, not a status.
 - Argument order: `endpoint`, `family`, `sockaddr`.
 
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. Each proof uses the pinned EthLib endpoint and the platform's exact native ABI, including its address family codes and header layout. [Linux Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64Linux.lean) · [Windows Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64Windows.lean) · [macOS Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64MacOS.lean)
+
 ## Function `discv5_shell_endpoint`
 
 Reads a native socket address as an endpoint.
@@ -329,10 +338,16 @@ discv5_shell_endpoint(sockaddr, endpoint) -> 1 or 0
 | `sockaddr` | input | a native socket address |
 | `endpoint` | output | [`Endpoint`](node.md#type-endpoint) |
 
+### Caller must
+
+- On Linux RISC-V, supply aligned, stable ordinary RAM for at least 24 bytes of native socket-address fields and a separate, aligned, exclusive 32-byte output region.
+- Preserve the mappings and ownership of the code, input, and output through the return.
+
 ### Function does
 
 - Returns 1 for IPv4 or IPv6, else 0.
 - Gives an IPv4-mapped IPv6 address as IPv4.
+- On Linux RISC-V, a rejected family leaves the decoded UDP port and clears the rest of the output.
 
 ### Function never
 
@@ -349,6 +364,10 @@ discv5_shell_endpoint(sockaddr, endpoint) -> 1 or 0
 - Symbol: `discv5_shell_endpoint`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `sockaddr`, `endpoint`.
+
+### Proofs
+
+- `equal` covers Linux RISC-V. It checks the pinned EthLib endpoint projection, the unsupported-family result, the bounded return, and the native ABI. [Expected Lean statement](../../lean/Requirements/Discv5ShellEndpointLinuxRISCV64.lean)
 
 ## Function `discv5_shell_now`
 
