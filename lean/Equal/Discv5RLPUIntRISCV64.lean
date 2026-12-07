@@ -1,3 +1,4 @@
+import Proofs.Discv5RLPUIntEthLib
 import Requirements.Discv5RLPUIntRISCV64
 import Proofs.Discv5RLPUIntRISCV64Replay
 import Proofs.Discv5StoreBERISCV64Contract
@@ -398,7 +399,10 @@ private theorem writeReads {layout : Placement} {base : Address} {s : Machine}
   rw [Discv5.StoreBE.RISCV64.outputMemory_get layout s (pointer s) (result s) i inside distinct]
   rfl
 
-private theorem reference_result : requirements.reference := by
+private theorem reference_result :
+    ∀ layout s base t trace, Entry layout s base → Completed layout base s t trace →
+      t.mem = (outputMemory layout s (pointer s) (result s)).mem ∧
+      t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 (output s).size) := by
   intro layout s base t trace entry run
   obtain ⟨tc, ptr⟩ := completed_facts entry run
   have mem := retires_memory run.1
@@ -480,7 +484,11 @@ private theorem effects : requirements.effects := by
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact True.intro
 
 theorem verified : EqualStatement where
-  reference := reference_result
+  reference := by
+    intro layout s base t trace entry run
+    dsimp only
+    rw [ethlibReference_eq]
+    exact reference_result layout s base t trace entry run
   abi := abi
   memorySafety := memory_safety
   termination := termination

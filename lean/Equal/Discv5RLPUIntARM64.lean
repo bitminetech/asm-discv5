@@ -1,3 +1,4 @@
+import Proofs.Discv5RLPUIntEthLib
 import Requirements.Discv5RLPUIntARM64
 import Proofs.Discv5RLPUIntARM64
 import Proofs.Discv5StoreBEARM64Contract
@@ -294,7 +295,10 @@ private theorem permissions {base : Address} {s t : State} {trace : List Access}
     · rfl
     · exact Discv5.StoreBE.ARM64.write8_perm _ _ _ _
 
-private theorem reference_result : requirements.reference := by
+private theorem reference_result :
+    ∀ s t trace, Entry s → Completed s t trace →
+      t.mem = s.mem.writeBytes (output s).base (result s) ∧
+        t.readReg64 .x0 = (output s).base + BitVec.ofNat 64 (result s).length := by
   intro s t trace entry run
   obtain ⟨h, ptr⟩ := replay_facts entry run
   exact ⟨(retires_memory run.1).trans (h.symm ▸ call_memory s), ptr⟩
@@ -362,7 +366,11 @@ private theorem effects : requirements.effects := by
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact True.intro
 
 theorem verified : EqualStatement where
-  reference := reference_result
+  reference := by
+    intro s t trace entry run
+    dsimp only
+    rw [ethlibReference_eq]
+    exact reference_result s t trace entry run
   abi := abi
   memorySafety := memory_safety
   termination := termination
