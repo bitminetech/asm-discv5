@@ -178,9 +178,13 @@ def check_pinned_dependencies(args, output, imported_proofs):
                     args.revision, args.commit, "--", *paths], check=True)
 
 
+def theorem_name(claim):
+    return f"{TARGETS[claim['isa']][0]}.{claim['function']}.equal"
+
+
 def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependencies):
     proof_module, expected_module = claim["proofModule"], claim["expectedModule"]
-    theorem = f"{TARGETS[claim['isa']][0]}.{claim['function']}.equal"
+    theorem = theorem_name(claim)
     dependency_paths = sorted({audits[item["proofModule"]] for item in dependencies})
     pinned_mounts = ((args.trusted, "ro"), (lean.parent.parent, "ro"))
     callee_dir = scratch / "callees"
@@ -234,22 +238,24 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
 
 def replay_target(args, claims, image, lean, lean_path, audits, work):
     # Compilation saw only pinned definitions and already audited callee proofs.
-    # The replay checks the union of those declarations and their imports.
+    # The replay checks the union of the named proofs and their transitive declarations.
     for isa in TARGETS:
-        modules = sorted({claim["proofModule"] for claim in claims if claim["isa"] == isa})
-        if not modules:
+        target_claims = sorted((claim for claim in claims if claim["isa"] == isa),
+                               key=lambda claim: claim["proofModule"])
+        if not target_claims:
             continue
         directory = work / f"replay-{isa}"
         directory.mkdir()
-        for module in modules:
-            shutil.copytree(audits[module], directory, dirs_exist_ok=True)
+        for claim in target_claims:
+            shutil.copytree(audits[claim["proofModule"]], directory, dirs_exist_ok=True)
         command = docker(image, directory, ((args.trusted, "ro"), (lean.parent.parent, "ro"),
                                             (directory, "ro")))
         checker = args.trusted / "tests/runner/lean/ReplayEqual.lean"
         # The checker invokes Lean to resolve the pinned toolchain's sysroot.
+        targets = [part for claim in target_claims for part in (claim["proofModule"], theorem_name(claim))]
         subprocess.run(command + ["env", f"LEAN_PATH={directory}:{lean_path}",
                                   f"PATH={lean.parent}:/usr/bin:/bin", str(lean), STACK,
-                                  "--run", str(checker), *modules], check=True)
+                                  "--run", str(checker), *targets], check=True)
 
 
 def export_images(args, claims, image, lean, lean_path, work):
