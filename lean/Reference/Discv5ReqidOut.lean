@@ -8,6 +8,8 @@ def lengthOffset : Nat := 0x48
 def destinationOffset : Nat := 0x2b08
 def requestIdCapacity : Nat := EthLib.Networking.Discv5.MAX_REQUEST_ID_SIZE
 
+theorem requestIdCapacity_eq : requestIdCapacity = 8 := rfl
+
 def reference (identifier : List (BitVec 8)) : List (BitVec 8) :=
   Discv5.RLPBytes.reference identifier
 

@@ -41,7 +41,8 @@ theorem input_valid {p : Placement} {s : Machine} {base : Address} (entry : Entr
   rw [source_nat entry]
   have cap := entry.scratchValid
   have bound := entry.lengthBound
-  unfold destinationOffset requestIdCapacity at *
+  unfold destinationOffset at *
+  simp only [requestIdCapacity_eq] at *
   omega
 
 theorem length_valid {p : Placement} {s : Machine} {base : Address} (entry : Entry p s base) : (lengthLoan s).Valid := by
@@ -64,7 +65,7 @@ theorem input_output {p : Placement} {s : Machine} {base : Address} (entry : Ent
   rw [source_nat entry] at r
   rw [destination_nat entry] at w
   have n := entry.lengthBound
-  unfold requestIdCapacity at n
+  rw [requestIdCapacity_eq] at n
   omega
 
 theorem length_span {p : Placement} {s : Machine} {base : Address} (entry : Entry p s base) :

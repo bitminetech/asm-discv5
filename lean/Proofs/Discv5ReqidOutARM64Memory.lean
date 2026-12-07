@@ -36,7 +36,8 @@ theorem input_valid {s : State} (entry : Entry s) : (input s).Valid := by
   rw [source_nat entry]
   have cap := entry.scratchValid
   have bound := entry.lengthBound
-  unfold destinationOffset requestIdCapacity at *
+  unfold destinationOffset at *
+  simp only [requestIdCapacity_eq] at *
   omega
 
 theorem length_valid {s : State} (entry : Entry s) : (lengthLoan s).Valid := by
@@ -59,7 +60,7 @@ theorem input_output {s : State} (entry : Entry s) : (input s).Disjoint (output 
   rw [source_nat entry] at r
   rw [destination_nat entry] at w
   have n := entry.lengthBound
-  unfold requestIdCapacity at n
+  rw [requestIdCapacity_eq] at n
   omega
 
 theorem length_spill {s : State} (entry : Entry s) :

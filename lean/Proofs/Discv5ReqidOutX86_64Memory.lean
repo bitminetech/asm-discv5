@@ -34,7 +34,8 @@ theorem input_valid {a : Authority} {s : Cpu} (entry : Entry a s) : (input s).Va
   rw [source_nat entry]
   have cap := entry.scratchValid
   have bound := entry.lengthBound
-  unfold destinationOffset requestIdCapacity at *
+  unfold destinationOffset at *
+  simp only [requestIdCapacity_eq] at *
   omega
 
 theorem length_valid {a : Authority} {s : Cpu} (entry : Entry a s) : (lengthLoan s).Valid := by
@@ -57,7 +58,7 @@ theorem input_output {a : Authority} {s : Cpu} (entry : Entry a s) : (input s).D
   rw [source_nat entry] at r
   rw [destination_nat entry] at w
   have n := entry.lengthBound
-  unfold requestIdCapacity at n
+  rw [requestIdCapacity_eq] at n
   omega
 
 theorem length_read_eq {auth : Authority} {s : Cpu} (entry : Entry auth s)
