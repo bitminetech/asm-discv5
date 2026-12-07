@@ -778,6 +778,24 @@
       "proofModule": "Equal.Discv5CandidateFindARM64"
     },
     {
+      "function": "discv5_candidate_insert",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 292,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 56},
+        {"function": "discv5_candidate_find", "offset": 72},
+        {"function": "discv5_closer", "offset": 116},
+        {"function": "discv5_copy", "offset": 184},
+        {"function": "discv5_copy", "offset": 216}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5CandidateInsertARM64",
+      "requirements": "Discv5.CandidateInsert.ARM64.requirements",
+      "proofModule": "Equal.Discv5CandidateInsertARM64"
+    },
+    {
       "function": "discv5_candidate_find",
       "isa": "x86_64",
       "profile": "position-independent-core-direct-call",

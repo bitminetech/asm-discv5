@@ -1696,6 +1696,11 @@ discv5_candidate_insert(scratch, lookup, node) -> 1 or 0
 | `lookup` | state | `Lookup` |
 | `node` | input | node ID, public key and endpoint: 104 bytes |
 
+### Caller must
+
+- Supply a lookup with at most 16 active candidates, a stable readable input node and local ID, and a separate private stack.
+- Lend the candidate table exclusively for the duration of the call. The target, node IDs, and active count are public inputs to the ordering trace.
+
 ### Function does
 
 - Keeps the 16 closest to the target, closest first.
@@ -1716,6 +1721,10 @@ discv5_candidate_insert(scratch, lookup, node) -> 1 or 0
 - Symbol: `discv5_candidate_insert`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `scratch`, `lookup`, `node`.
+
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It verifies duplicate rejection, the insertion order by EthLib distance, bounded table movement, and all five linked calls. [Expected Lean statement](../../lean/Requirements/Discv5CandidateInsertARM64.lean)
 
 ## Function `discv5_lookup_distances`
 
