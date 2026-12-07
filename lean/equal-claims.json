@@ -297,6 +297,18 @@
       "proofModule": "Equal.Discv5IPFitsARM64"
     },
     {
+      "function": "discv5_wakeup",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 164,
+      "localCalls": [{"function": "discv5_action", "offset": 124}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5WakeupARM64",
+      "requirements": "Discv5.Wakeup.ARM64.requirements",
+      "proofModule": "Equal.Discv5WakeupARM64"
+    },
+    {
       "function": "discv5_rlp_header",
       "isa": "riscv64",
       "profile": "position-independent-core-leaf",

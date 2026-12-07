@@ -2665,6 +2665,11 @@ discv5_wakeup(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply stable readable timer state and a valid action buffer, and keep the private stack separate from the timer, action, and code regions.
+- Keep the refresh-enabled and active-request indicators public for the architectural trace model.
+
 ### Function does
 
 - Gives the earliest of the next check, the next refresh and the request deadlines.
@@ -2683,6 +2688,10 @@ discv5_wakeup(scratch) -> nothing
 - Symbol: `discv5_wakeup`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It checks the earliest deadline, the linked `discv5_action` call, the action record, and the first return within 424 retired instructions. [Expected Lean statement](../../lean/Requirements/Discv5WakeupARM64.lean)
 
 ## Type `Config`
 
