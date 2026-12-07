@@ -307,6 +307,7 @@ discv5_equal(a, b, n) -> 1 or 0
 - Provide readable extents of `n` bytes at `a` and `b`. The extents may overlap.
 - Keep those extents valid and free of concurrent writes throughout the call.
 - Treat the extent addresses and `n` as public. The bytes may be secret, and the result discloses whether the extents are equal.
+- Keep secret-dependent contents of volatile registers and flags within the trusted caller. Use the declared result when publishing the comparison.
 
 ### Function does
 
@@ -333,6 +334,10 @@ discv5_equal(a, b, n) -> 1 or 0
 
 [`Discv5.Reference.byteEqual`](../../lean/Reference/Discv5ByteEqual.lean) compares exactly the requested prefix of each input.
 
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ByteEqualARM64.lean)
+
 ## Function `discv5_load_be`
 
 Reads n bytes as a big-endian number.
@@ -354,6 +359,7 @@ discv5_load_be(p, n) -> number
 
 - Provide a readable extent of `n` bytes at `p` and keep it valid and free of concurrent writes throughout the call.
 - Treat `p` and `n` as public. The return value discloses the bytes in that extent.
+- Keep volatile register contents within the trusted caller and control any publication of the returned value.
 
 ### Function does
 
@@ -379,6 +385,10 @@ discv5_load_be(p, n) -> number
 
 [`Discv5.LoadBE.reference`](../../lean/Reference/Discv5LoadBE.lean) gives the positional value of the input bytes.
 
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LoadBEARM64.lean)
+
 ## Function `discv5_store_be`
 
 Writes the low n bytes of a number, big endian.
@@ -401,6 +411,7 @@ discv5_store_be(p, v, n) -> nothing
 
 - Provide a writable extent of `n` bytes at `p` and keep it valid and under exclusive access throughout the call.
 - Treat `p` and `n` as public. The bytes written to `p` disclose the low `8 * n` bits of `v`.
+- Keep volatile register contents within the trusted caller. Publish only the bytes permitted by the output contract.
 
 ### Function does
 
@@ -425,6 +436,10 @@ discv5_store_be(p, v, n) -> nothing
 ### Reference
 
 [`Discv5.StoreBE.encode`](../../lean/Reference/Discv5StoreBE.lean) specifies the bytes written to the output extent.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5StoreBEARM64.lean)
 
 ## Function `discv5_rlp_header`
 

@@ -8,21 +8,6 @@ open Arm64
 theorem decode_image : words.map decode = instructions.map some := by
   decide +kernel
 
-/-- Each observation records the instruction fetch and any data-byte read.
-The eight decoded instructions contain no other memory-accessing operation. -/
-abbrev Access := BitVec 64 × Option (BitVec 64)
-
-def observe (s : State) (i : Instr) : Access :=
-  (s.pc, match i with
-    | .ldr _ _ _ _ mode => some (evalAddrMode s mode).1
-    | _ => none)
-
-inductive ObservedStep (program : Program) : State → State → Access → Prop
-  | exec {s : State} {i : Instr} (running : s.status = .Running)
-      (fetched : program.fetchMem s.mem s.pc = some i) (inBody : i ∈ instructions)
-      (preserved : (program.evalInst i s).mem = s.mem ∧ (program.evalInst i s).sp = s.sp) :
-      ObservedStep program s (program.evalInst i s) (observe s i)
-
 theorem ObservedStep.toStep {program : Program} {s t : State} {access : Access}
     (step : ObservedStep program s t access) : Step program s t := by
   cases step with
@@ -32,12 +17,6 @@ theorem ObservedStep.sameMemoryAndStack {program : Program} {s t : State} {acces
     (step : ObservedStep program s t access) : t.mem = s.mem ∧ t.sp = s.sp := by
   cases step with
   | exec _ _ _ preserved => exact preserved
-
-inductive Retires (program : Program) : List Access → State → State → Prop
-  | done (state) : Retires program [] state state
-  | next {access trace initial after final} :
-      ObservedStep program initial after access → Retires program trace after final →
-      Retires program (access :: trace) initial final
 
 theorem Retires.trans {p : Program} {a b c : State} {xs ys : List Access} :
     Retires p xs a b → Retires p ys b c → Retires p (xs ++ ys) a c := by
@@ -79,22 +58,6 @@ theorem replay_deterministic (base : BitVec 64) {xs ys : List Access} {initial l
           cases Option.some.inj (firstFetch.symm.trans secondFetch)
           obtain ⟨rfl, rfl⟩ := ih otherRest (by simpa using sameLength)
           exact ⟨rfl, rfl⟩
-
-private def roundTrace (base pointer : BitVec 64) : List Access :=
-  [(base + 4, none), (base + 8, some pointer), (base + 12, none),
-   (base + 16, none), (base + 20, none)]
-
-private def returnTrace (base : BitVec 64) : List Access :=
-  [(base + 4, none), (base + 24, none), (base + 28, none)]
-
-/-- The complete sequence of fetched addresses and byte reads depends only on public inputs. -/
-private def loopTrace (base pointer : BitVec 64) : Nat → List Access
-  | 0 => returnTrace base
-  | n + 1 => roundTrace base pointer ++ loopTrace base (pointer + 1) n
-
-/-- Fetch and input-byte observations over the entire call, including initialization. -/
-def callTrace (base pointer : BitVec 64) (n : Nat) : List Access :=
-  (base, none) :: loopTrace base pointer n
 
 private theorem loopTrace_length (base pointer : BitVec 64) (n : Nat) :
     (loopTrace base pointer n).length = 5 * n + 3 := by
@@ -246,21 +209,11 @@ private theorem nonemptyRound {base : BitVec 64} {s : State} (image : ImageLoade
   simp [Program.evalInst, execInstWithSvc, State.setPC, decrease, combine, load, test,
     address, byte, loopRound, State.writeReg64, BitVec.add_assoc]
 
-/-- Bytes from the caller's input extent, in increasing address order. -/
-def inputBytes (memory : Memory) (pointer : BitVec 64) : Nat → List UInt8
-  | 0 => []
-  | n + 1 => UInt8.ofBitVec (memory.read8 pointer) :: inputBytes memory (pointer + 1) n
-
 private theorem inputBytes_length (memory : Memory) (pointer : BitVec 64) (n : Nat) :
     (inputBytes memory pointer n).length = n := by
   induction n generalizing pointer with
   | zero => rfl
   | succ n ih => simp [inputBytes, ih]
-
-/-- All caller-granted data bytes must be readable. There is no readable-byte obligation for an
-empty input. -/
-def Readable (memory : Memory) (pointer : BitVec 64) (n : Nat) : Prop :=
-  ∀ i < n, memory.canRead (pointer + BitVec.ofNat 64 i) 1 = true
 
 private theorem readHead {memory : Memory} {pointer : BitVec 64} {n : Nat}
     (readable : Readable memory pointer (n + 1)) : memory.canRead pointer 1 = true := by
@@ -271,14 +224,6 @@ private theorem readTail {memory : Memory} {pointer : BitVec 64} {n : Nat}
   intro i hi
   have h := readable (1 + i) (by omega)
   simpa [BitVec.ofNat_add, BitVec.add_assoc] using h
-
-private def ambient (state : State) : State :=
-  { state with regs := RegFile.empty, pc := 0 }
-
-structure Preserves (initial final : State) : Prop where
-  ambientEq : ambient final = ambient initial
-  otherRegisters : ∀ i : BitVec 5, i ≠ 0#5 → i ≠ 1#5 → i ≠ 2#5 → i ≠ 3#5 →
-    final.regs.read i = initial.regs.read i
 
 theorem Preserves.trans {a b c : State} (first : Preserves a b) (second : Preserves b c) :
     Preserves a c :=
@@ -315,15 +260,18 @@ private theorem runLoop (base : BitVec 64) (n : Nat) (s : State)
     ∃ final, Retires (program base) (loopTrace base (s.readReg64 (.gpr 0#5)) n) s final ∧
       final.pc = s.readReg64 (.gpr 30#5) ∧
       final.readReg64 (.gpr 0#5) = accumulate (s.readReg64 (.gpr 2#5))
-        (inputBytes s.mem (s.readReg64 (.gpr 0#5)) n) ∧ Preserves s final := by
+        (inputBytes s.mem (s.readReg64 (.gpr 0#5)) n) ∧ Preserves s final ∧
+      ScratchResult s final (inputBytes s.mem (s.readReg64 (.gpr 0#5)) n) := by
   induction n generalizing s with
   | zero =>
     let final := (s.writeReg64 (.gpr 0) (s.readReg64 (.gpr 2))).setPC (s.readReg64 (.gpr 30))
-    refine ⟨final, doneBranch image running pc count, rfl, ?_, ⟨rfl, ?_⟩⟩
+    refine ⟨final, doneBranch image running pc count, rfl, ?_, ⟨rfl, ?_⟩, ?_⟩
     · simp [final, accumulate, inputBytes, State.setPC, State.readReg64, State.writeReg64,
         RegFile.read, RegFile.write]
     · intro i h0 _ _ _
       simp [final, State.setPC, State.writeReg64, RegFile.read, RegFile.write, h0]
+    · refine ⟨count, ?_, rfl⟩
+      simp [final, State.setPC, State.readReg64, State.writeReg64, RegFile.read, RegFile.write]
   | succ n ih =>
     let after := loopRound base s
     have positive : s.readReg64 (.gpr 1#5) ≠ 0#64 := count ▸ count_positive n nSmall
@@ -339,21 +287,50 @@ private theorem runLoop (base : BitVec 64) (n : Nat) (s : State)
     have afterReadable : Readable after.mem (after.readReg64 (.gpr 0#5)) n := by
       rw [afterPointer]
       exact readTail readable
-    obtain ⟨final, tailRun, exit, result, tailPreserved⟩ :=
+    have afterOctet : after.readReg64 (.gpr 3#5) =
+        (s.mem.read8 (s.readReg64 (.gpr 0#5))).zeroExtend 64 := rfl
+    obtain ⟨final, tailRun, exit, result, tailPreserved, scratch⟩ :=
       ih after (by omega) image running rfl afterCount afterReadable
     have firstPreserved : Preserves s after := by
       refine ⟨rfl, ?_⟩
       intro i h0 h1 h2 h3
       simp [after, loopRound, State.setPC, State.writeReg64, RegFile.read, RegFile.write, h0, h1, h2, h3]
-    refine ⟨final, ?_, exit.trans afterLink, ?_, firstPreserved.trans tailPreserved⟩
+    refine ⟨final, ?_, exit.trans afterLink, ?_, firstPreserved.trans tailPreserved,
+      ⟨scratch.count, scratch.accumulator, ?_⟩⟩
     · have joined := round.trans tailRun
       rw [afterPointer] at joined
       exact joined
     · rw [result, afterValue, afterPointer]
       rfl
+    · rw [scratch.octet, afterOctet, afterPointer]
+      rfl
 
 /-- ARM64 model replay with reference result, exact retirement count, unchanged memory and
 stack, and preservation of all machine state apart from PC and X0–X3. -/
+theorem replay_with_scratch (initial : State) (n : Nat) (lengthLimit : n ≤ 8)
+    (image : ImageLoaded initial.pc initial.mem) (running : initial.status = .Running)
+    (count : initial.readReg64 (.gpr 1#5) = BitVec.ofNat 64 n)
+    (readable : Readable initial.mem (initial.readReg64 (.gpr 0#5)) n) :
+    ∃ final, Retires (program initial.pc) (callTrace initial.pc (initial.readReg64 (.gpr 0#5)) n) initial final ∧
+      final.pc = initial.readReg64 (.gpr 30#5) ∧
+      (final.readReg64 (.gpr 0#5)).toNat =
+        reference (inputBytes initial.mem (initial.readReg64 (.gpr 0#5)) n) ∧
+      Preserves initial final ∧
+      ScratchResult initial final (inputBytes initial.mem (initial.readReg64 (.gpr 0#5)) n) := by
+  let start := (initial.writeReg64 (.gpr 2) 0).setPC (initial.pc + 4)
+  have first := initializeLoop image running rfl
+  have startPreserved : Preserves initial start := by
+    refine ⟨rfl, ?_⟩
+    intro i _ _ h2 _
+    simp [start, State.setPC, State.writeReg64, RegFile.read, RegFile.write, h2]
+  obtain ⟨final, loop, exit, result, preserved, scratch⟩ :=
+    runLoop initial.pc n start lengthLimit image running rfl count readable
+  refine ⟨final, .next first loop, exit, ?_, startPreserved.trans preserved, ⟨scratch.count, scratch.accumulator, scratch.octet⟩⟩
+  rw [result]
+  change (accumulate 0 (inputBytes initial.mem (initial.readReg64 (.gpr 0#5)) n)).toNat = _
+  apply accumulate_matches_reference
+  rwa [inputBytes_length]
+
 theorem replay (initial : State) (n : Nat) (lengthLimit : n ≤ 8)
     (image : ImageLoaded initial.pc initial.mem) (running : initial.status = .Running)
     (count : initial.readReg64 (.gpr 1#5) = BitVec.ofNat 64 n)
@@ -363,32 +340,9 @@ theorem replay (initial : State) (n : Nat) (lengthLimit : n ≤ 8)
       (final.readReg64 (.gpr 0#5)).toNat =
         reference (inputBytes initial.mem (initial.readReg64 (.gpr 0#5)) n) ∧
       Preserves initial final := by
-  let start := (initial.writeReg64 (.gpr 2) 0).setPC (initial.pc + 4)
-  have first := initializeLoop image running rfl
-  have startPreserved : Preserves initial start := by
-    refine ⟨rfl, ?_⟩
-    intro i _ _ h2 _
-    simp [start, State.setPC, State.writeReg64, RegFile.read, RegFile.write, h2]
-  obtain ⟨final, loop, exit, result, preserved⟩ :=
-    runLoop initial.pc n start lengthLimit image running rfl count readable
-  refine ⟨final, .next first loop, exit, ?_, startPreserved.trans preserved⟩
-  rw [result]
-  change (accumulate 0 (inputBytes initial.mem (initial.readReg64 (.gpr 0#5)) n)).toNat = _
-  apply accumulate_matches_reference
-  rwa [inputBytes_length]
-
-/-- The independent byte extent and callable machine requirements for an ARM64 invocation.
-The caller supplies the readable mapping, aligned stack and valid link register. -/
-structure CallEntry (initial : State) (n : Nat) : Prop where
-  running : initial.status = .Running
-  size : n ≤ 8
-  count : initial.readReg64 (.gpr 1#5) = BitVec.ofNat 64 n
-  image : ImageLoaded initial.pc initial.mem
-  codeExtent : initial.pc.toNat + 32 ≤ 2 ^ 64
-  inputExtent : (initial.readReg64 (.gpr 0#5)).toNat + n ≤ 2 ^ 64
-  readable : Readable initial.mem (initial.readReg64 (.gpr 0#5)) n
-  stackAligned : initial.sp.toNat % 16 = 0
-  linkAligned : (initial.readReg64 (.gpr 30#5)).toNat % 4 = 0
+  obtain ⟨final, run, link, result, preserved, _⟩ :=
+    replay_with_scratch initial n lengthLimit image running count readable
+  exact ⟨final, run, link, result, preserved⟩
 
 /-- Address projection into ordinary natural-number intervals, under the caller's extent. -/
 theorem trace_reads_within {base pointer : BitVec 64} {n : Nat}

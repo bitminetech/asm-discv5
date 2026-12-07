@@ -2,7 +2,7 @@
 Write the tick table of every documented function into the Results section
 of its document (ARCHITECTURE.md section 10).
 
-Usage: python3 -I tests/runner/tick_tables.py RESULTS_DIR BUILD_DIR
+Usage: python3 -I tests/runner/tick_tables.py RESULTS_DIR BUILD_DIR [--receipt PATH]
 Runs from the repo root.
 
 - RESULTS_DIR holds results-<os>-<isa>.txt: the runner output of each target.
@@ -14,12 +14,15 @@ An OS cell gets a tick when that target's runner printed PASS for the
 function. A function with no vectors of its own (an L0 helper) is tested
 through the functions that call it: it gets a tick when every L2 function
 that reaches it passed on that target. A missing results file leaves the
-cells of its target empty. The equal cells require complete baseline proofs.
-The supporting Lean checks are outside that status.
+cells of its target empty. An equal cell requires a baseline proof receipt
+from the same CI attempt covering every supported OS for that ISA.
 """
 
+import argparse
 import glob
+import json
 import os
+from pathlib import Path
 import re
 import sys
 
@@ -98,17 +101,48 @@ def tick(function, role, os_name, isa, results_dir, graph, roles):
     return bool(tested_by) and tested_by <= ok
 
 
-def table(function, role, results_dir, graphs, roles):
+def checked_proofs(receipt_path, roles):
+    if receipt_path is None:
+        return set()
+    receipt = json.loads(receipt_path.read_text())
+    for field, key in (("candidate", "DISCV5_CANDIDATE_COMMIT"), ("expectedCommit", "DISCV5_EXPECTED_COMMIT"),
+                       ("ciRun", "GITHUB_RUN_ID"), ("ciAttempt", "GITHUB_RUN_ATTEMPT")):
+        if not os.environ.get(key) or receipt[field] != os.environ[key]:
+            raise ValueError(f"equal receipt does not match {key}")
+    checked = set()
+    for claim in receipt["checked"]:
+        function, isa = claim["function"], claim["isa"]
+        key = (function, isa)
+        targets = {f"{os_name}-{isa}" for os_name, machine in SUPPORTED if machine == isa}
+        artifacts = claim["artifacts"]
+        if (function not in roles or not targets or key in checked or claim["proof"] != "equal"
+            or set(artifacts) != targets):
+            raise ValueError(f"incomplete equal receipt for {isa}.{function}")
+        for target, record in artifacts.items():
+            if not record["profile"] or not record["loadMapping"] or record["symbol"] != function:
+                raise ValueError(f"missing profile or loader binding for {target}.{function}")
+            for artifact in ("archive", "runner", "node"):
+                evidence = record[artifact]
+                if (not re.fullmatch(r"[0-9a-f]{64}", evidence["sha256"]) or evidence["length"] <= 0
+                    or not re.fullmatch(r"0x[0-9a-f]+", evidence["address"])):
+                    raise ValueError(f"missing {artifact} identity for {target}.{function}")
+        checked.add(key)
+    return checked
+
+
+def table(function, role, results_dir, graphs, roles, proofs):
     lines = [f"### `{function}`", "", "| ISA | Linux | Windows | macOS | `equal` |", "|---|---|---|---|---|"]
     for isa, label in ISAS:
         cells = [TICK if tick(function, role, o, isa, results_dir, graphs[isa], roles) else "" for o in OSES]
-        lines.append("| " + " | ".join([label] + cells + [""]) + " |")
+        proof = TICK if (function, isa) in proofs else ""
+        lines.append("| " + " | ".join([label] + cells + [proof]) + " |")
     return "\n".join(lines)
 
 
-def main(results_dir, build_dir):
+def main(results_dir, build_dir, receipt_path):
     docs = documented()
     roles = {f: r for _, functions in docs for f, r in functions}
+    proofs = checked_proofs(receipt_path, roles)
     graphs = {isa: callers(build_dir, isa) for isa, _ in ISAS}
     for path, functions in docs:
         with open(path, encoding="utf-8") as f:
@@ -118,7 +152,7 @@ def main(results_dir, build_dir):
             sys.exit(f"{path}: no Results section")
         end = re.search(r"^## ", text[m.end():], re.M)
         rest = text[m.end() + end.start():] if end else ""
-        tables = "\n\n".join(table(f, r, results_dir, graphs, roles) for f, r in functions)
+        tables = "\n\n".join(table(f, r, results_dir, graphs, roles, proofs) for f, r in functions)
         new = text[: m.end()] + "\n" + MARKER + "\n\n" + tables + "\n" + ("\n" + rest if rest else "")
         if new != text:
             with open(path, "w", encoding="utf-8") as f:
@@ -127,6 +161,9 @@ def main(results_dir, build_dir):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: tick_tables.py RESULTS_DIR BUILD_DIR")
-    main(sys.argv[1], sys.argv[2])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("results")
+    parser.add_argument("build")
+    parser.add_argument("--receipt", type=Path)
+    args = parser.parse_args()
+    main(args.results, args.build, args.receipt)

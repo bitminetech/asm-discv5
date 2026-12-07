@@ -6,16 +6,6 @@ namespace Discv5.StoreBE.ARM64
 
 open Arm64
 
-def program (base : BitVec 64) : Program :=
-  Program.ofWords base Image.arm64 [] noSyscalls
-
-/-- The loader provides executable, aligned words in target memory. -/
-def HasImage (base : BitVec 64) (memory : Memory) : Prop :=
-  ∀ i : Fin Image.arm64.length,
-    let address := base + BitVec.ofNat 64 (4 * i.val)
-    address.toNat % 4 = 0 ∧ memory.canExec address 4 = true ∧
-    memory.read32 address = Image.arm64[i.val]
-
 theorem fetch_instruction {base : BitVec 64} {memory : Memory}
     (loaded : HasImage base memory) (i : Fin Image.arm64.length) :
     (program base).fetchMem memory (base + BitVec.ofNat 64 (4 * i.val)) =

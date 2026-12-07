@@ -1,0 +1,34 @@
+{
+  "claims": [
+    {
+      "function": "discv5_equal",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ByteEqualARM64",
+      "requirements": "Discv5.Requirements.ByteEqual.ARM64.requirements",
+      "proofModule": "Equal.Discv5ByteEqualARM64",
+      "supportModules": ["Proofs.Discv5ByteEqualARM64Replay"]
+    },
+    {
+      "function": "discv5_load_be",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5LoadBEARM64",
+      "requirements": "Discv5.LoadBE.ARM64.requirements",
+      "proofModule": "Equal.Discv5LoadBEARM64",
+      "supportModules": ["Proofs.Discv5LoadBEARM64"]
+    },
+    {
+      "function": "discv5_store_be",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5StoreBEARM64",
+      "requirements": "Discv5.StoreBE.ARM64.requirements",
+      "proofModule": "Equal.Discv5StoreBEARM64",
+      "supportModules": ["Proofs.Discv5StoreBEARM64Concurrency"]
+    }
+  ]
+}

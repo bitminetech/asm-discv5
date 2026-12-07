@@ -4,27 +4,6 @@ import Std.Tactic.BVDecide
 namespace Discv5.StoreBE.ARM64
 open Arm64
 
-/-- The architectural observation of one fetched instruction. The leaf has a
-single data-memory opcode, a byte store with post-increment of X0. -/
-structure Observation where
-  fetch : BitVec 64
-  write : Option (BitVec 64)
-  deriving DecidableEq
-
-private def observedWrite (s : State) : Instr → Option (BitVec 64)
-  | .str .B8 .x4 (.PostIndex .x0 1) => some (s.readReg64 .x0)
-  | _ => none
-
-def observation (prog : Program) (s : State) : Observation :=
-  ⟨s.pc, (prog.fetchMem s.mem s.pc).bind (observedWrite s)⟩
-
-/-- Exact step count and observations along a replayed machine path. -/
-inductive Retires (prog : Program) : Nat → List Observation → State → State → Prop where
-  | refl (s : State) : Retires prog 0 [] s s
-  | step {s t final : State} {n : Nat} {trace : List Observation} :
-      Step prog s t → Retires prog n trace t final →
-      Retires prog (n + 1) (observation prog s :: trace) s final
-
 private theorem Retires.append {prog : Program} {s t u : State} {n m : Nat}
     {left right : List Observation}
     (first : Retires prog n left s t) (second : Retires prog m right t u) :
@@ -33,29 +12,18 @@ private theorem Retires.append {prog : Program} {s t u : State} {n m : Nat}
   | refl => exact second
   | step transition _ ih => exact .step transition (ih second)
 
-private def storeSite (base pointer : BitVec 64) : List Observation :=
-  [⟨base + 4#64, none⟩, ⟨base + 8#64, none⟩, ⟨base + 12#64, none⟩,
-   ⟨base + 16#64, some pointer⟩, ⟨base + 20#64, none⟩]
-
-private def returnSites (base : BitVec 64) : List Observation :=
-  [⟨base + 4#64, none⟩, ⟨base + 24#64, none⟩]
-
-def loopTrace (base : BitVec 64) : Nat → BitVec 64 → List Observation
-  | 0, _ => returnSites base
-  | n + 1, pointer => storeSite base pointer ++ loopTrace base n (pointer + 1#64)
-
-/-- Fetch and write addresses depend only on the entry location, output
-pointer, and number of bytes. There are no data-memory reads. -/
-def publicTrace (base pointer : BitVec 64) (n : Nat) : List Observation :=
-  ⟨base, none⟩ :: loopTrace base n pointer
-
 private theorem observeAt {base : BitVec 64} {s : State} (i : Fin Image.arm64.length)
-    (loaded : HasImage base s.mem) (address : s.pc = base + BitVec.ofNat 64 (4 * i.val)) :
+    (loaded : HasImage base s.mem) (address : s.pc = base + BitVec.ofNat 64 (4 * i.val))
+    (writePerm : (observedWrite s (instructions[i.val]'(by exact i.isLt))).all
+      (fun a => s.mem.canWrite a 1) = true := by rfl) :
     observation (program base) s = ⟨base + BitVec.ofNat 64 (4 * i.val),
-      observedWrite s (instructions[i.val]'(by exact i.isLt))⟩ := by
+      observedWrite s (instructions[i.val]'(by exact i.isLt)), true, true⟩ := by
   unfold observation
   rw [address, fetch_instruction loaded i]
-  rfl
+  have found : instructions.contains (instructions[i.val]'(by exact i.isLt)) = true :=
+    List.contains_iff_mem.mpr (List.getElem_mem (by exact i.isLt))
+  have exec := (loaded i).2.1
+  simp only [Option.bind_some, Option.any_some, found, exec, Bool.true_and, writePerm]
 
 private theorem stepAt {base : BitVec 64} {s : State} (i : Fin Image.arm64.length)
     (loaded : HasImage base s.mem) (running : s.status = .Running)
@@ -77,9 +45,9 @@ private theorem ret_path {base : BitVec 64} {s : State}
   have stepReturn : Step (program base) last (executeLoop base 0 s) := by
     change Step (program base) last ((program base).evalInst (.ret .lr) last)
     exact stepAt ⟨6, by decide⟩ (by rwa [branch]) (by rwa [branch]) (by rw [branch]; rfl)
-  have ob0 : observation (program base) s = ⟨base + 4#64, none⟩ :=
+  have ob0 : observation (program base) s = ⟨base + 4#64, none, true, true⟩ :=
     observeAt ⟨1, by decide⟩ loaded head
-  have ob1 : observation (program base) last = ⟨base + 24#64, none⟩ :=
+  have ob1 : observation (program base) last = ⟨base + 24#64, none, true, true⟩ :=
     observeAt ⟨6, by decide⟩ (by rwa [branch]) (by rw [branch]; rfl)
   simpa only [returnSites, ob0, ob1] using
     Retires.step stepBranch (.step stepReturn (.refl _))
@@ -143,15 +111,15 @@ private theorem iteration_path {base : BitVec 64} {s : State}
     rw [mem3, ptr3]
   have run4 : s4.status = .Running := by rw [stored]; exact run3
   have step5 : Step p s4 s5 := stepAt ⟨5, by decide⟩ (mem4.symm ▸ codePreserved _) run4 address4
-  have ob0 : observation p s = ⟨base + 4#64, none⟩ := observeAt ⟨1, by decide⟩ loaded head
-  have ob1 : observation p s1 = ⟨base + 8#64, none⟩ :=
+  have ob0 : observation p s = ⟨base + 4#64, none, true, true⟩ := observeAt ⟨1, by decide⟩ loaded head
+  have ob1 : observation p s1 = ⟨base + 8#64, none, true, true⟩ :=
     observeAt ⟨2, by decide⟩ (mem1.symm ▸ loaded) address1
-  have ob2 : observation p s2 = ⟨base + 12#64, none⟩ :=
+  have ob2 : observation p s2 = ⟨base + 12#64, none, true, true⟩ :=
     observeAt ⟨3, by decide⟩ ((mem2.trans mem1).symm ▸ loaded) address2
-  have ob3 : observation p s3 = ⟨base + 16#64, some (s.readReg64 .x0)⟩ := by
-    rw [observeAt ⟨4, by decide⟩ (mem3.symm ▸ loaded) address3, ← ptr3]
+  have ob3 : observation p s3 = ⟨base + 16#64, some (s.readReg64 .x0), true, true⟩ := by
+    rw [observeAt ⟨4, by decide⟩ (mem3.symm ▸ loaded) address3 (by exact canStore), ← ptr3]
     rfl
-  have ob4 : observation p s4 = ⟨base + 20#64, none⟩ :=
+  have ob4 : observation p s4 = ⟨base + 20#64, none, true, true⟩ :=
     observeAt ⟨5, by decide⟩ (mem4.symm ▸ codePreserved _) address4
   simpa only [storeSite, ob0, ob1, ob2, ob3, ob4] using
     Retires.step step1 (.step step2 (.step step3 (.step step4 (.step step5 (.refl _)))))
@@ -190,14 +158,6 @@ private theorem preserveImage {base pointer : BitVec 64} {m : Memory}
     rw [p0, p1, p2, p3]
   exact ⟨align, execSame.trans execute, wordSame.trans word⟩
 
-
-/-- Output bytes are writable and separate from all seven
-instruction words. Only the byte addresses within the caller's span occur here. -/
-def OutputGrant (base pointer : BitVec 64) (m : Memory) (n : Nat) : Prop :=
-  ∀ i, i < n →
-    let address := pointer + BitVec.ofNat 64 i
-    m.canWrite address 1 = true ∧
-      ∀ j, j < 28 → address ≠ base + BitVec.ofNat 64 j
 
 private theorem grant_tail {base pointer : BitVec 64} {m : Memory} {n : Nat}
     (bound : n < 8) (grant : OutputGrant base pointer m (n + 1)) (byte : BitVec 8) :
@@ -271,14 +231,14 @@ theorem fetchedCall {base : BitVec 64} {s : State}
     change ((program base).evalInst (.bitfield .W64 .UBFM .x3 .x2 61 60) s).readReg64 .x3 = _
     rw [eval_initial]
     rfl
-  have init : observation (program base) s = ⟨base, none⟩ := by
+  have init : observation (program base) s = ⟨base, none, true, true⟩ := by
     have atZero := observeAt ⟨0, by decide⟩ loaded (by simpa using pc)
     simpa using atZero
   simpa only [init, publicTrace] using
     Retires.step first (fetchedLoop loaded running nextPC counter bound grant)
 
 
-private theorem grant_writable {base pointer : BitVec 64} {m : Memory} {n : Nat}
+theorem grant_writable {base pointer : BitVec 64} {m : Memory} {n : Nat}
     (grant : OutputGrant base pointer m n) : m.canWrite pointer n = true := by
   induction n generalizing pointer with
   | zero => rfl
@@ -312,13 +272,6 @@ end Discv5.StoreBE.ARM64
 namespace Discv5.StoreBE.ARM64
 
 open Arm64
-
-/-- The state outside the three writable integer registers, memory and
-instruction pointer. It includes both the full remaining architectural state
-and the modeled environment state. -/
-def keptState (s : State) : State :=
-  { s with pc := 0, mem := Memory.empty, regs := ⟨fun i =>
-      if i = 0#5 ∨ i = 3#5 ∨ i = 4#5 then 0 else s.regs.read i⟩ }
 
 @[simp] private theorem kept_pc (s : State) (pc : BitVec 64) :
     keptState (s.setPC pc) = keptState s := rfl

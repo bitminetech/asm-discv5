@@ -1,0 +1,218 @@
+"""Check registered leaf proofs against an externally pinned expected checkout."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+
+REGISTRY = "lean/equal-claims.json"
+WORKFLOW = ".github/workflows/ci.yml"
+TOOLCHAIN = "leanprover/lean4:v4.29.1"
+AXIOMS = ["propext", "Classical.choice", "Quot.sound"]
+TARGETS = {
+    "arm64": ("ARM64", "aapcs64", ("linux", "windows", "macos")),
+    "x86_64": ("X86_64", "sysv-amd64", ("linux", "windows", "macos")),
+    "riscv64": ("RISCV64", "rv64gc-lp64d", ("linux",)),
+}
+IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
+HASH = re.compile(r"[0-9a-f]{40}")
+LOCAL_ROOTS = {"Reference", "Models", "Proofs", "Requirements"}
+STACK = "--tstack=400000"
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args])
+
+
+def module_path(name, extension=".lean"):
+    return Path(*name.split(".")).with_suffix(extension)
+
+
+def read_claims(trusted):
+    claims = json.loads((trusted / REGISTRY).read_text())["claims"]
+    keys = set()
+    for claim in claims:
+        fn, isa = claim["function"], claim["isa"]
+        if (not re.fullmatch(r"discv5_[a-z0-9_]+", fn) or isa not in TARGETS or (fn, isa) in keys
+            or claim["profile"] != "position-independent-core-leaf"):
+            raise ValueError(f"invalid or duplicate leaf claim for {isa}.{fn}")
+        keys.add((fn, isa))
+        if not re.fullmatch(r"[a-z0-9-]+\.md", claim["document"]):
+            raise ValueError(f"{fn}: invalid reference document")
+        for name in (claim["expectedModule"], claim["requirements"], claim["proofModule"],
+                     *claim.get("supportModules", [])):
+            if not IDENTIFIER.fullmatch(name):
+                raise ValueError(f"{fn}: invalid Lean identifier {name!r}")
+        if (not claim["expectedModule"].startswith("Requirements.") or
+            not claim["proofModule"].startswith("Equal.") or
+            any(name.split(".")[0] not in LOCAL_ROOTS for name in claim.get("supportModules", []))):
+            raise ValueError(f"{fn}: expected, candidate, and supporting module roots overlap")
+    return claims
+
+
+def function_section(contents, name):
+    match = re.search(rf"^## Function `{re.escape(name)}`\n(.*?)(?=^## |\Z)", contents, re.M | re.S)
+    if not match:
+        raise ValueError(f"reference document has no contract for {name}")
+    return match[1]
+
+
+def check_context(args, claims):
+    for repo, commit in ((args.candidate, args.commit), (args.trusted, args.revision)):
+        if not HASH.fullmatch(commit) or git(repo, "rev-parse", "HEAD").decode().strip() != commit:
+            raise ValueError(f"{repo}: expected the full recorded revision")
+    if args.trusted == args.candidate or args.trusted.is_relative_to(args.candidate):
+        raise ValueError("the expected checkout must be separate")
+    if Path(__file__).resolve() != args.trusted / "tests/runner/check_equal.py":
+        raise ValueError("run the verifier from the independently pinned checkout")
+    if git(args.trusted, "status", "--porcelain", "--untracked-files=all"):
+        raise ValueError("the expected source checkout must be clean")
+    fixed = [WORKFLOW, REGISTRY, ".gitmodules", "lean/Imports", "lean/Models/SailPlatform", "lakefile.toml",
+             "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
+             "docs/models/byte-helpers.md"]
+    subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
+                    args.revision, args.commit, "--", *fixed], check=True)
+    if (args.trusted / "lean-toolchain").read_text().strip() != TOOLCHAIN:
+        raise ValueError("unexpected pinned Lean toolchain")
+    for claim in claims:
+        fn = claim["function"]
+        doc = "docs/reference/" + claim["document"]
+        pinned = function_section(git(args.trusted, "show", f"{args.revision}:{doc}").decode(), fn)
+        current = function_section(git(args.candidate, "show", f"{args.commit}:{doc}").decode(), fn)
+        headings = ("Caller must", "Function does", "Function never", "Proofs")
+        proof_link = f"(../../lean/{module_path(claim['expectedModule'])})"
+        if (current != pinned or "- Role: L0." not in pinned
+            or not all(f"### {heading}\n" in pinned for heading in headings)
+            or proof_link not in pinned):
+            raise ValueError(f"{fn}: the documented leaf requirements must match the reviewed statement")
+
+
+def docker(image, directory, mounts):
+    command = ["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp",
+               "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--workdir", str(directory)]
+    for path, mode in mounts:
+        command += ["-v", f"{path}:{path}:{mode}"]
+    return command + [image]
+
+
+def build_expected(trusted, claims):
+    targets = {claim["expectedModule"] for claim in claims}
+    targets.update(name for claim in claims for name in claim.get("supportModules", []))
+    subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],
+                   cwd=trusted, check=True)
+    return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=trusted, text=True).strip()
+
+
+def check_pinned_dependencies(args, output):
+    paths = []
+    for line in output.splitlines():
+        if line.startswith("DEPENDENCY "):
+            name = line.removeprefix("DEPENDENCY ")
+            if name.split(".")[0] in LOCAL_ROOTS:
+                if not IDENTIFIER.fullmatch(name):
+                    raise ValueError(f"invalid Lean dependency {name!r}")
+                path = Path("lean") / module_path(name)
+                if not (args.trusted / path).is_file():
+                    raise ValueError(f"missing reviewed source for {name}")
+                paths.append(str(path))
+    if not paths:
+        raise ValueError("expected a Lean source dependency closure")
+    subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
+                    args.revision, args.commit, "--", *paths], check=True)
+
+
+def check_theorem(args, claim, image, lean, lean_path, scratch):
+    proof_module, expected_module = claim["proofModule"], claim["expectedModule"]
+    theorem = f"{TARGETS[claim['isa']][0]}.{claim['function']}.equal"
+    compile_dir = scratch / "compile"
+    audit_dir = scratch / "audit"
+    source = compile_dir / module_path(proof_module)
+    source.parent.mkdir(parents=True)
+    source.write_bytes(git(args.candidate, "show", f"{args.commit}:lean/{module_path(proof_module)}"))
+    output = source.with_suffix(".olean")
+    pinned_mounts = ((args.trusted, "ro"), (lean.parent.parent, "ro"))
+    command = docker(image, compile_dir, (*pinned_mounts, (compile_dir, "rw")))
+    subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", str(lean), "-DwarningAsError=true", STACK,
+                              "-R", str(compile_dir), "-o", str(output), str(source)], check=True)
+    replay = audit_dir / module_path(proof_module, ".olean")
+    replay.parent.mkdir(parents=True)
+    for suffix in ("", ".server", ".private"):
+        artifact = output.with_name(output.name + suffix)
+        if suffix and not artifact.exists():
+            continue
+        if artifact.resolve() != artifact or not artifact.is_file():
+            raise ValueError(f"missing or redirected Lean object {artifact}")
+        shutil.copyfile(artifact, replay.with_name(replay.name + suffix))
+    command = docker(image, audit_dir, (*pinned_mounts, (audit_dir, "ro")))
+    command += ["env", f"LEAN_PATH={audit_dir}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
+    checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
+    output = subprocess.check_output(command + [str(lean), STACK, "--run", str(checker), proof_module,
+                                               expected_module, theorem, claim["requirements"]], text=True)
+    check_pinned_dependencies(args, output)
+    print(next(line for line in output.splitlines() if line.startswith("AXIOMS PASS ")), flush=True)
+    subprocess.run(command + [str(lean.with_name("leanchecker")), "--fresh", proof_module], check=True)
+    print(f"KERNEL PASS {theorem}", flush=True)
+
+
+def export_images(args, claims, image, lean, lean_path, work):
+    imports = "\n".join(f"import {name}" for name in sorted({claim["expectedModule"] for claim in claims}))
+    lines = [imports, "def main : IO Unit := do"]
+    for claim in claims:
+        view = claim["requirements"] + ".image"
+        header = f"{claim['isa']} {claim['function']}"
+        lines.append(f'  IO.println ("{header} " ++ String.intercalate " " ({view}.map toString))')
+    report = work / "EqualImages.lean"
+    report.write_text("\n".join(lines) + "\n")
+    command = docker(image, work, ((args.trusted, "ro"), (work, "ro"), (lean.parent.parent, "ro")))
+    result = subprocess.check_output(command + ["env", f"LEAN_PATH={lean_path}", str(lean), STACK,
+                                                "--run", str(report)])
+    path = work / "equal-images.txt"
+    path.write_bytes(result)
+    return path
+
+
+def issue(args):
+    claims = read_claims(args.trusted)
+    check_context(args, claims)
+    if not claims:
+        raise ValueError("the externally selected revision registers no equal claims")
+    lean = Path(shutil.which("lean")).resolve()
+    version = subprocess.check_output([str(lean), "--version"], text=True)
+    if not version.startswith("Lean (version 4.29.1,"):
+        raise ValueError(f"unexpected Lean version: {version}")
+    lean_path = build_expected(args.trusted, claims)
+    image = subprocess.check_output(["docker", "build", "--quiet", str(args.trusted / "platform/linux")],
+                                    text=True).strip().splitlines()[-1]
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
+        raise ValueError(f"unexpected verifier container identity {image!r}")
+    with tempfile.TemporaryDirectory(prefix="discv5-equal-") as directory:
+        work = Path(directory).resolve()
+        for index, claim in enumerate(claims):
+            check_theorem(args, claim, image, lean, lean_path, work / str(index))
+        modeled_images = export_images(args, claims, image, lean, lean_path, work)
+        command = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
+        output = subprocess.check_output(command + ["python3", "-I", "tests/runner/check_equal_images.py",
+                                                   REGISTRY, str(modeled_images), str(args.build)], text=True)
+        checked = json.loads(output)
+    receipt = {"candidate": args.commit, "expectedCommit": args.revision, "toolchain": TOOLCHAIN,
+               "ciRun": os.environ["GITHUB_RUN_ID"], "ciAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
+               "permittedAxioms": AXIOMS, "verifierImage": image,
+               "workflowSHA256": hashlib.sha256((args.trusted / WORKFLOW).read_bytes()).hexdigest(),
+               "checked": checked}
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
+    print(f"Checked {len(checked)} equal claims for {args.commit}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("candidate", "trusted", "build", "output"):
+        parser.add_argument("--" + key, type=lambda value: Path(value).resolve(), required=True)
+    for key in ("revision", "commit"):
+        parser.add_argument("--" + key, required=True)
+    issue(parser.parse_args())

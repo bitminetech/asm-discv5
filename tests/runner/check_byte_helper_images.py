@@ -13,6 +13,11 @@ TARGETS = {
     "x86_64": ("linux", "windows", "macos"),
     "riscv64": ("linux",),
 }
+FORMATS = {
+    "linux": {"arm64": "elf64-littleaarch64", "x86_64": "elf64-x86-64", "riscv64": "elf64-littleriscv"},
+    "windows": {"arm64": "coff-arm64", "x86_64": "coff-x86-64"},
+    "macos": {"arm64": "mach-o arm64", "x86_64": "mach-o 64-bit x86-64"},
+}
 
 # RISC-V branch immediates omit bit zero. Each pair maps one displacement bit
 # to its position in the little-endian instruction encoding.
@@ -27,7 +32,7 @@ RISCV_BRANCHES = {
 }
 
 
-def read_images(path):
+def read_images(path, require_all_isas=True):
     images = {}
     for line in path.read_text().splitlines():
         isa, symbol, encoded = line.split(maxsplit=2)
@@ -38,7 +43,7 @@ def read_images(path):
     if not images:
         raise ValueError(f"{path}: no modeled images")
     symbols = {symbol for _, symbol in images}
-    if images.keys() != {(isa, symbol) for isa in TARGETS for symbol in symbols}:
+    if require_all_isas and images.keys() != {(isa, symbol) for isa in TARGETS for symbol in symbols}:
         raise ValueError(f"{path}: every leaf needs one image for each ISA")
     return images
 
@@ -82,6 +87,7 @@ def text_relocations(obj, section):
 
 
 def relocate_leaf(body, address, isa, symbols, relocations):
+    applied = []
     for site, kind, target in relocations:
         if kind == "R_RISCV_ALIGN":
             width = int(target.removeprefix("*ABS*+"), 16)
@@ -103,35 +109,95 @@ def relocate_leaf(body, address, isa, symbols, relocations):
         for source, dest in positions:
             word = (word & ~(1 << dest)) | (((displacement >> source) & 1) << dest)
         body[index:index + width] = word.to_bytes(width, "little")
+        applied.append({"offset": index, "type": kind, "targetOffset": destination - address})
+    return applied
 
 
-def check_image(binary, os_name, isa, images, archive=None):
+def check_linked_mapping(binary, os_name, address, size):
+    """Require a read/execute mapping and exclude loader fixups in the body."""
+    if os_name == "linux":
+        headers = subprocess.check_output(["llvm-objdump", "-p", binary], text=True)
+        segments = re.findall(r"^\s*LOAD off\s+0x[0-9a-f]+ vaddr 0x([0-9a-f]+).*\n"
+                              r"\s*filesz 0x([0-9a-f]+) memsz 0x[0-9a-f]+ flags r-x$", headers, re.M)
+        if sum(int(base, 16) <= address and address + size <= int(base, 16) + int(length, 16)
+               for base, length in segments) != 1:
+            raise ValueError(f"{binary}: code is outside a file-backed executable LOAD segment")
+        if re.search(r"^\s*TEXTREL\b", headers, re.M):
+            raise ValueError(f"{binary}: ELF text relocations require separate validation")
+        fixups = subprocess.check_output(
+            ["llvm-readobj", "--relocations", "--dyn-relocations", "--expand-relocs", binary], text=True)
+        locations = re.findall(r"Offset: 0x([0-9a-fA-F]+)", fixups)
+        locations += re.findall(r"^\s*0x([0-9a-fA-F]+)\s+R_", fixups, re.M)
+        bases = [int(location, 16) for location in locations]
+    elif os_name == "windows":
+        headers = subprocess.check_output(["llvm-objdump", "-p", binary], text=True)
+        preferred, = re.findall(r"^ImageBase\s+([0-9a-f]+)$", headers, re.M)
+        image_base = int(preferred, 16)
+        info = subprocess.check_output(["llvm-readobj", "--sections", "--coff-basereloc", binary], text=True)
+        section, = (record for record in re.findall(r"  Section \{(.*?)\n  \}", info, re.S)
+                    if re.search(r"^\s*Name: \.text ", record, re.M))
+        if ("IMAGE_SCN_MEM_EXECUTE" not in section or "IMAGE_SCN_MEM_READ" not in section
+            or "IMAGE_SCN_MEM_WRITE" in section):
+            raise ValueError(f"{binary}: .text requires read and execute permissions")
+        bases = [image_base + int(value, 16) for value in re.findall(r"Address: 0x([0-9a-fA-F]+)", info)]
+    else:
+        headers = subprocess.check_output(["llvm-objdump", "--macho", "--private-headers", binary], text=True)
+        (start, length), = re.findall(r"segname __TEXT\s+vmaddr (0x[0-9a-f]+).*?filesize (\d+)"
+                                      r"\s+maxprot r-x\s+initprot r-x", headers, re.S)
+        if not int(start, 16) <= address < address + size <= int(start, 16) + int(length):
+            raise ValueError(f"{binary}: code is outside the file-backed executable __TEXT segment")
+        if "LC_DYLD_CHAINED_FIXUPS" in headers:
+            raise ValueError(f"{binary}: chained fixups require separate validation")
+        fixups = subprocess.check_output(
+            ["llvm-objdump", "--macho", "--rebase", "--bind", "--weak-bind", "--lazy-bind", binary], text=True)
+        bases = [int(value, 16) for value in re.findall(r"^__\S+\s+__\S+\s+(0x[0-9a-fA-F]+)", fixups, re.M)]
+    # Reject fixups starting close enough to overwrite any byte of the range.
+    if any(address - 15 <= base < address + size for base in bases):
+        raise ValueError(f"{binary}: load fixup can modify the verified code")
+
+
+def check_image(binary, os_name, isa, images, archive=None, verify_loader=False):
     section = "__text" if os_name == "macos" else ".text"
+    if verify_loader:
+        sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
+        if sections.count(f"file format {FORMATS[os_name][isa]}\n") != 1:
+            raise ValueError(f"{binary}: unexpected executable format")
+        (size, vma), = re.findall(rf"^\s*\d+ {re.escape(section)}\s+([0-9a-f]+) ([0-9a-f]+) TEXT$",
+                                 sections, re.M)
     symbols = subprocess.check_output(["llvm-nm", "--defined-only", binary], text=True)
     base, data = text_bytes(binary, section)
     relocations = text_relocations(binary, section) if archive else []
     artifact = archive or binary
     digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    checked = {}
     for symbol, expected in images.items():
         address = symbol_address(symbols, symbol)
         offset = address - base
         if not expected or not 0 <= offset <= len(data) - len(expected):
             raise ValueError(f"{artifact}: modeled range at {symbol} falls outside {section}")
         actual = data[offset:offset + len(expected)]
-        relocate_leaf(actual, address, isa, symbols, relocations)
+        applied = relocate_leaf(actual, address, isa, symbols, relocations)
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
+        if verify_loader:
+            if base != int(vma, 16) or offset + len(expected) > int(size, 16):
+                raise ValueError(f"{artifact}: verified image is outside its text section")
+            if not archive:
+                check_linked_mapping(binary, os_name, address, len(expected))
+        checked[symbol] = {"sha256": digest, "address": hex(address), "offset": offset,
+                           "length": len(expected), "localRelocations": applied}
         print(f"IMAGE PASS {os_name}/{isa}/{artifact.name} {symbol} {address:#x} sha256={digest}")
+    return checked
 
 
-def check_archive(archive, os_name, isa, images):
+def check_archive(archive, os_name, isa, images, verify_loader=False):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     if members.count("discv5.o") != 1:
         raise ValueError(f"{archive}: expected one discv5.o member")
     with tempfile.TemporaryDirectory(prefix="discv5-image-") as directory:
         obj = Path(directory) / "discv5.o"
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "discv5.o"]))
-        check_image(obj, os_name, isa, images, archive=archive)
+        return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader)
 
 
 def main():

@@ -16,8 +16,11 @@ These models describe the loops, instruction encodings, and machine-state transi
 
 - The caller provides the accessible extents and concurrency guarantees stated for the helpers. [Function requirements](../reference/enr.md#function-discv5_equal)
 - The pinned ISA semantics describe the instructions available to the target CPU. The Lean kernel checks the supporting theorems.
+- Linux, Windows, and macOS use the local AAPCS64 core entry on ARM64. The caller establishes the stack alignment, executable continuation, access grants, and stable borrowed input or exclusive output until return. The caller prepares its arguments and schedules invocation from public information.
+- The executable loader maps each checked ARM64 instruction at its linked symbol address plus the image slide and its byte offset. CI checks that load fixups leave the verified instruction ranges intact. The deployment keeps the mapped code executable and immutable while calls are in flight.
+- The ARM64 timing claims use architectural instruction and data-address traces. Hardware, memory, and scheduling must conform to the specified public cost model for any deployment that relies on physical timing. The deployment owns this assumption for its CPU and memory profile.
 - The x86-64 replay assumes that the linked bytes are resident and that the branch and return addresses are canonical. Its memory model is total.
 - The RISC-V decoder checks the sequential machine-mode profile with compressed instructions enabled and landing-pad checks disabled.
 - The image check trusts LLVM's archive, symbol, section, and relocation extraction. It compares the modeled byte ranges in the library archive, vector runner, and conformance node for each target and records their SHA-256 hashes. RISC-V archive comparisons apply the local branch relocations.
 
-CI tests the Lean references, audits the supporting theorems, and replays them in a fresh kernel. The table's `equal` column requires a complete baseline proof and a pinned expected statement.
+CI tests the Lean references and checks registered `equal` proofs against the expected revision selected through `DISCV5_EXPECTED_COMMIT`. It checks the theorem type, audits the axioms, replays the proof in a fresh kernel, and binds the pinned image to the archive and both linked binaries on every supported OS. [Claim registry](../../lean/equal-claims.json)
