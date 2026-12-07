@@ -1966,9 +1966,13 @@ discv5_reqid_out(scratch) -> position
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply the received request ID and its recorded length of 0 to 8 bytes in `StepScratch`. Provide readable access to those fields and exclusive writable access to the encoded output at `SC_TMP`, with enough room for the ID and its RLP prefix.
+
 ### Function does
 
-- Returns the position after it.
+- Writes the canonical RLP byte string at `SC_TMP` and returns the position immediately after the encoding.
 
 ### Function never
 
@@ -1984,6 +1988,10 @@ discv5_reqid_out(scratch) -> position
 - Symbol: `discv5_reqid_out`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the position, not a status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the exact RLP encoding, the returned write position, and preservation of memory outside the output and private stack. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ReqidOutARM64.lean)
 
 ## Function `discv5_on_ping`
 
