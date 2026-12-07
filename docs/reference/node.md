@@ -400,7 +400,7 @@ discv5_action(scratch, kind, size) -> action or 0
 
 ### Caller must
 
-- Supply a valid action buffer with an accurate size header and a used count within its allocation. Provide exclusive access to the action buffer and keep the context pointer stable through return. The requested size is at least the 16-byte action header and a multiple of eight.
+- Supply a valid action buffer with an accurate size header and an eight-byte-aligned used count within its allocation. Provide exclusive access to the action buffer and keep the context pointer stable through return. The requested size is at least the 16-byte action header and a multiple of eight.
 
 ### Function does
 
@@ -413,7 +413,7 @@ discv5_action(scratch, kind, size) -> action or 0
 
 ### Limits
 
-- Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Stack of its own: 64 bytes on x86-64, including the nested call return slot, 96 bytes on ARM64, 112 bytes on RISC-V.
 
 ### ABI
 
@@ -425,6 +425,7 @@ discv5_action(scratch, kind, size) -> action or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The proof binds the successful path to the verified zeroing routine and checks that the capacity-rejection path leaves the action buffer unchanged. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ActionARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the capacity decision, checked zeroing call, action header writes, and private stack restoration. [Expected Lean statement](../../lean/Requirements/Discv5ActionX86_64.lean)
 
 ## Function `discv5_send_packet`
 
