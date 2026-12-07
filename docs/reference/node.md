@@ -1519,7 +1519,7 @@ discv5_candidate_find(lookup, id) -> candidate or 0
 
 ### Limits
 
-- Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Stack of its own: 64 bytes on x86-64, including the nested call return slot, 96 bytes on ARM64, 112 bytes on RISC-V.
 
 ### ABI
 
@@ -1531,6 +1531,7 @@ discv5_candidate_find(lookup, id) -> candidate or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the bounded scan, including duplicate IDs, and binds each comparison to the verified `discv5_equal` routine. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CandidateFindARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the repeated checked comparator calls, the private stack restores, and the separate caller return slot. [Expected Lean statement](../../lean/Requirements/Discv5CandidateFindX86_64.lean)
 
 ## Function `discv5_closer`
 
