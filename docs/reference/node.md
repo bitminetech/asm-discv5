@@ -527,17 +527,22 @@ discv5_session_find(scratch, id, endpoint) -> session or 0
 | `id` | input | `NodeId` |
 | `endpoint` | input | `Endpoint` |
 
+### Caller must
+
+- Keep the state pointer, session table, node ID, and endpoint readable and stable through return. Lend a private ABI stack frame. The public observations include the occupancy pattern, the evaluated node-ID comparisons, and the first matching slot.
+
 ### Function does
 
-- Returns the session slot, or 0.
+- Returns the first occupied session slot with the matching node ID and endpoint, or 0.
 
 ### Function never
 
+- Writes outside its private stack frame.
 - Makes an OS call.
 
 ### Limits
 
-- Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Stack of its own: 64 bytes on x86-64, including the nested call return slot, 96 bytes on ARM64, 112 bytes on RISC-V.
 
 ### ABI
 
@@ -545,6 +550,10 @@ discv5_session_find(scratch, id, endpoint) -> session or 0
 - Symbol: `discv5_session_find`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the slot or 0, not a status.
 - Argument order: `scratch`, `id`, `endpoint`.
+
+### Proofs
+
+- `equal` checks the local ARM64 entry on Linux, Windows, and macOS. It verifies first-match lookup and uses the checked `discv5_equal` routine for both conditional comparisons. [Expected Lean statement](../../lean/Requirements/Discv5SessionFindARM64.lean)
 
 ## Function `discv5_session_put`
 
