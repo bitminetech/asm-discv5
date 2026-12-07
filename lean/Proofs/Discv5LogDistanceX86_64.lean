@@ -1,5 +1,5 @@
 import Models.Discv5LogDistanceX86_64
-import Proofs.Discv5LogDistance
+import Proofs.Discv5LogDistanceEthLib
 
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 1500000
@@ -480,7 +480,8 @@ private theorem loop {base a b stack : Address} {s : Cpu} {i n : Nat} (rounds : 
 
 theorem wordDistance_reference (m : Mem) (a b : Address) :
     wordDistance (roundWord m a b) 0 4 = reference (readNodeId m a) (readNodeId m b) := by
-  unfold reference readNodeId
+  rw [reference_as_bits]
+  unfold readNodeId
   rw [BitVec.xor_append, BitVec.xor_append, BitVec.xor_append]
   simp only [bitLength_append]
   by_cases h0 : idWord m a 0 ^^^ idWord m b 0 = 0#64

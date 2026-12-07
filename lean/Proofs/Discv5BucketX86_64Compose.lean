@@ -1,4 +1,5 @@
 import Proofs.Discv5BucketX86_64Epilogue
+import Proofs.Discv5LogDistanceEthLib
 import Requirements.Discv5BucketX86_64
 
 set_option maxRecDepth 4000
@@ -120,7 +121,7 @@ theorem finished_value {a : Authority} {s c : Cpu} {events : List Discv5.LogDist
   change BitVec.ofNat 64 (c.regs.rax.toNat - 240) = _
   rw [answer, BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
   · rfl
-  · exact Nat.lt_of_le_of_lt (Discv5.LogDistance.bitLength_bound _ _) (by decide : 256 < 2^64)
+  · exact Nat.lt_of_le_of_lt (Discv5.LogDistance.reference_le_256 _ _) (by decide : 256 < 2^64)
 
 theorem finished_frame {a : Authority} {s c : Cpu} {events : List Discv5.LogDistance.X86_64.Access}
     (callee : Discv5.LogDistance.X86_64.EqualStatement) (entry : Entry a s)

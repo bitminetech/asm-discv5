@@ -421,7 +421,7 @@ discv5_load_be(p, n) -> number
 
 ### Reference
 
-[`Discv5.LoadBE.reference`](../../lean/Reference/Discv5LoadBE.lean) gives the positional value of the input bytes.
+The Lean reference reads the input bytes using EthLib’s unsigned big-endian decoder. [Pinned EthLib definition](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Base/ByteOrder.lean) · [ABI adapter](../../lean/Reference/Discv5LoadBE.lean)
 
 ### Proofs
 
@@ -475,7 +475,7 @@ discv5_store_be(p, v, n) -> nothing
 
 ### Reference
 
-[`Discv5.StoreBE.encode`](../../lean/Reference/Discv5StoreBE.lean) specifies the bytes written to the output extent.
+The Lean reference uses EthLib’s `ByteOrder.toBE` for the requested byte width. [Pinned EthLib definition](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Base/ByteOrder.lean) · [ABI adapter](../../lean/Reference/Discv5StoreBE.lean)
 
 ### Proofs
 
@@ -528,7 +528,7 @@ discv5_rlp_header(out, length, base) -> out after the header
 
 ### Reference
 
-[`Discv5.RLPHeader.reference`](../../lean/Reference/Discv5RLPHeader.lean) specifies the bytes of the header for a payload length and base.
+The Lean reference maps the two permitted bases to EthLib’s byte-string and list kinds and uses `Rlp.lengthPrefix`. [Pinned EthLib definition](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Serialization/Rlp/Encode.lean) · [ABI adapter](../../lean/Reference/Discv5RLPHeaderEthLib.lean)
 
 ### Proofs
 
@@ -579,6 +579,10 @@ discv5_rlp_bytes(out, data, len) -> out after the string
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the position after the string, not a status.
 - Argument order: `out`, `data`, `len`.
 
+### Reference
+
+The Lean reference encodes the caller’s byte string using EthLib’s `Rlp.encodeBytes`. [Pinned EthLib definition](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Serialization/Rlp/Encode.lean) · [ABI adapter](../../lean/Reference/Discv5RLPBytes.lean)
+
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including both the one-byte literal and length-prefixed encodings. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPBytesARM64.lean)
@@ -625,6 +629,10 @@ discv5_rlp_uint(out, value) -> out after the string
 - Symbol: `discv5_rlp_uint`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the position after the string, not a status.
 - Argument order: `out`, `value`.
+
+### Reference
+
+The Lean reference encodes the caller’s unsigned integer as an RLP scalar using EthLib’s `Rlp.encode`. [Pinned EthLib definition](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Serialization/Rlp/Encode.lean) · [ABI adapter](../../lean/Reference/Discv5RLPUIntEthLib.lean)
 
 ### Proofs
 

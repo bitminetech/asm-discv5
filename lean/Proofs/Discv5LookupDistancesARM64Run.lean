@@ -1,3 +1,4 @@
+import Proofs.Discv5LogDistanceEthLib
 import Proofs.Discv5LookupDistancesARM64ScalarReplay
 import Proofs.Discv5LookupDistancesARM64Restore
 
@@ -56,7 +57,7 @@ theorem execute (callee : Discv5.LogDistance.ARM64.EqualStatement) {s : State} (
   obtain ⟨left, right⟩ := entered_ids entry
   rw [left, right] at childValue
   have value : child.readReg64 .x0 = BitVec.ofNat 64 (distance s) := childValue
-  have close : distance s < 257 := Nat.lt_succ_of_le (logDistance_le (targetValue s) (remoteValue s))
+  have close : distance s < 257 := Nat.lt_succ_of_le (Discv5.LogDistance.reference_le_256 (targetValue s) (remoteValue s))
   have result := scalar_result_finite ⟨distance s, close⟩
   unfold scalarResult at result
   cases run : scalarRun 42 (scalarStart (distance s)) with

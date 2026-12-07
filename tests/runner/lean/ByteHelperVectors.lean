@@ -1,4 +1,6 @@
 import Reference.Discv5ByteEqual
+import Reference.Discv5Closer
+import Reference.Discv5LogDistance
 import Reference.Discv5LoadBE
 import Reference.Discv5StoreBE
 import Reference.Discv5Zero
@@ -37,3 +39,13 @@ private def previousByte : Discv5.Zero.Memory := fun _ => 0x81
 #guard Discv5.Zero.reference previousByte 16 2 17 == 0
 #guard Discv5.Zero.reference previousByte 16 2 18 == 0x81
 #guard Discv5.Zero.returnPointer 16 2 == 18
+
+-- Every bit position in the 32-byte network-order ID.
+#guard Discv5.LogDistance.reference 0 0 == 0
+#guard (List.range 256).all fun bit =>
+  Discv5.LogDistance.reference 0 (BitVec.ofNat 256 (2 ^ bit)) == bit + 1
+
+-- Omit equal distances, including equal nonzero candidates.
+#guard Discv5.Reference.Closer.compare 0x09 0x0a 0x08 == 1
+#guard Discv5.Reference.Closer.compare 0x0a 0x09 0x08 == 0
+#guard Discv5.Reference.Closer.compare 0x09 0x09 0x08 == 0

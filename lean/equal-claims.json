@@ -947,6 +947,16 @@
       "proofModule": "Equal.Discv5LookupDistancesARM64"
     },
     {
+      "function": "discv5_lookup_distances",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "localCalls": [{"function": "discv5_log_distance", "offset": 14}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5LookupDistancesX86_64",
+      "requirements": "Discv5.LookupDistances.X86_64.requirements",
+      "proofModule": "Equal.Discv5LookupDistancesX86_64"
+    },
+    {
       "function": "discv5_emit_done",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

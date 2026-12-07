@@ -1,6 +1,7 @@
 import Requirements.Discv5BucketRISCV64
 import Proofs.Discv5BucketRISCV64Return
 import Proofs.Discv5BucketRISCV64Deterministic
+import Proofs.Discv5LogDistanceEthLib
 
 namespace Discv5.Bucket.RISCV64
 
@@ -73,13 +74,8 @@ theorem child_reference (logProof : Discv5.LogDistance.RISCV64.EqualStatement) {
 theorem bucket_value (p : Placement) (s : Machine) :
     thresholdValue (BitVec.ofNat 64 (measuredDistance p s)) =
       BitVec.ofNat 64 (reference (recordedLocal p s) (recordedCandidate p s)) := by
-  have bitLengthBound (x : BitVec 256) (n : Nat) : Discv5.LogDistance.bitLengthUpTo x n ≤ n := by
-    induction n with
-    | zero => exact Nat.le_refl _
-    | succ n ih =>
-      unfold Discv5.LogDistance.bitLengthUpTo
-      split <;> omega
-  have fit : measuredDistance p s ≤ 256 := bitLengthBound _ 256
+  have fit : measuredDistance p s ≤ 256 :=
+    Discv5.LogDistance.reference_le_256 (recordedLocal p s) (recordedCandidate p s)
   let d := measuredDistance p s
   have small : d < 2^64 := by change d ≤ 256 at fit; omega
   have decoded : (BitVec.ofNat 64 d).toNat = d := by simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt small]

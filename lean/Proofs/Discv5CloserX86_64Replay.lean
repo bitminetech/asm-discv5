@@ -1,4 +1,5 @@
 import Proofs.Discv5CloserX86_64
+import Proofs.Discv5CloserEthLib
 
 namespace Discv5.Model.Closer.X86_64
 

@@ -372,7 +372,7 @@ discv5_log_distance(a, b) -> distance
 
 ### Reference
 
-[`Discv5.LogDistance.reference`](../../lean/Reference/Discv5LogDistance.lean) specifies the bit length of the XOR of the two node IDs.
+The Lean reference converts the core ABI’s two 256-bit IDs to network-order bytes and calls EthLib’s `logDistance`. The proof checks that the native instruction scan returns the same result for every pair of IDs. [Pinned EthLib definition](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Networking/Discv5/Distance.lean) · [ABI adapter](../../lean/Reference/Discv5LogDistance.lean)
 
 ### Proofs
 
@@ -1635,6 +1635,10 @@ discv5_closer(a, b, target) -> 1 or 0
 
 [`Discv5.Reference.Closer.compare`](../../lean/Reference/Discv5Closer.lean) compares the two unsigned 256-bit XOR distances in network byte order.
 
+### Lean reference
+
+The adapter converts all three IDs to network-order bytes and compares the two numerical distances supplied by EthLib. A tie returns zero. [Pinned EthLib definition](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Networking/Discv5/Distance.lean) · [ABI adapter](../../lean/Reference/Discv5Closer.lean)
+
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The trace depends on the public candidates and input addresses while the returned bit depends on the target. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CloserARM64.lean)
@@ -1724,6 +1728,7 @@ discv5_lookup_distances(target, id) -> distances, count
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the linked log-distance call and both result registers for every possible distance, along with the private stack and return behavior. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LookupDistancesARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks both result registers, the linked EthLib-backed log-distance call, and the private stack and return slot. [Expected Lean statement](../../lean/Requirements/Discv5LookupDistancesX86_64.lean)
 
 ## Function `discv5_lookup_advance`
 
@@ -1887,6 +1892,10 @@ discv5_item_uint(scratch, item) -> value, ok
 - Symbol: `discv5_item_uint`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the number in the result register and ok in the second argument register (rdx on x86-64).
 - Argument order: `scratch`, `item`.
+
+### Reference
+
+The Lean reference passes the bytes of the decoded item to EthLib’s `Item.toScalar` after checking its kind and width. [Pinned EthLib definition](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Serialization/Rlp/Scalar.lean) · [ABI adapter](../../lean/Reference/Discv5ItemUIntEthLib.lean)
 
 ### Proofs
 

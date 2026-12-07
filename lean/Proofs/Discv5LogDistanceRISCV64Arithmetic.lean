@@ -1,5 +1,5 @@
 import Models.Discv5LogDistanceRISCV64Replay
-import Proofs.Discv5LogDistance
+import Proofs.Discv5LogDistanceEthLib
 
 namespace Discv5.LogDistance.RISCV64
 
@@ -49,6 +49,7 @@ theorem byteDistance_reference (mapping : LinuxMapping) (a b : Address) :
       rw [byteDistance, nodePrefix, nodePrefix, cast_setWidth size, cast_setWidth size, cast_xor,
         bitLength_cast, BitVec.xor_append, bitLength_append]
       simp [differingByte, ih, Nat.mul_comm]
+  rw [reference_as_bits]
   exact prefix_eq 0 32
 
 end Discv5.LogDistance.RISCV64

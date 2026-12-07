@@ -71,6 +71,6 @@ theorem finished_result {s c : State} {log : List Discv5.LogDistance.ARM64.Acces
   change BitVec.ofNat 64 ((c.readReg64 .x0).toNat - 240) = _
   rw [result, BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
   · rfl
-  · exact Nat.lt_of_le_of_lt (Discv5.LogDistance.bitLength_bound _ _) (by decide : 256 < 2 ^ 64)
+  · exact Nat.lt_of_le_of_lt (Discv5.LogDistance.reference_le_256 _ _) (by decide : 256 < 2 ^ 64)
 
 end Discv5.Bucket.ARM64

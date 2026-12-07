@@ -1,4 +1,5 @@
-import Std
+import Reference.Discv5LogDistance
+import EthLib.Networking.Discv5.Distance
 
 namespace Discv5.Reference.Closer
 
@@ -7,7 +8,10 @@ abbrev NodeId := BitVec 256
 /-- The inputs encode node IDs with the first byte most significant. The left
 candidate wins exactly when its unsigned XOR distance is smaller. A tie loses. -/
 def compare (left right target : NodeId) : BitVec 64 :=
-  if (left ^^^ target).ult (right ^^^ target) then 1 else 0
+  let target := Discv5.LogDistance.toEthLibNodeId target
+  let l := EthLib.Networking.Discv5.distance (Discv5.LogDistance.toEthLibNodeId left) target
+  let r := EthLib.Networking.Discv5.distance (Discv5.LogDistance.toEthLibNodeId right) target
+  if l < r then 1 else 0
 
 /-- Pack the relevant words in network order, indexed by increasing address. -/
 def pack {width : Nat} (word : Nat → BitVec width) (index : Nat) : (count : Nat) → BitVec (width * count)
@@ -71,14 +75,6 @@ theorem scan_correct {width : Nat} (left right mask : Nat → BitVec width) (ind
     · rw [if_pos equal, ih]
       simp [equal, BitVec.ult]
     · simp [equal]
-
-theorem compare_words (left right mask : Nat → BitVec 64) :
-    compare (pack left 0 4) (pack right 0 4) (pack mask 0 4) = scan left right mask 0 4 :=
-  (scan_correct left right mask 0 4).symm
-
-theorem compare_bytes (left right mask : Nat → BitVec 8) :
-    compare (pack left 0 32) (pack right 0 32) (pack mask 0 32) = scan left right mask 0 32 :=
-  (scan_correct left right mask 0 32).symm
 
 theorem scan_congr {width : Nat} (a b mask a' b' mask' : Nat → BitVec width) (i n : Nat)
     (words : ∀ j, i ≤ j → j < i + n → a j = a' j ∧ b j = b' j ∧ mask j = mask' j) :

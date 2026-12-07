@@ -1,4 +1,5 @@
 import Std
+import EthLib.Networking.Discv5.Distance
 
 namespace Discv5.LogDistance
 
@@ -17,7 +18,12 @@ def bitLengthUpTo {w : Nat} (value : BitVec w) : Nat → Nat
 
 def bitLength {w : Nat} (value : BitVec w) : Nat := bitLengthUpTo value w
 
-/-- Zero for equal IDs, otherwise 256 minus the number of leading zeros of their XOR. -/
-def reference (a b : NodeId) : Nat := bitLength (a ^^^ b)
+/-- The native 256-bit representation converts to EthLib's network-order node ID. -/
+def toEthLibNodeId (value : NodeId) : EthLib.Networking.Discv5.NodeId :=
+  EthLib.Base.ByteOrder.toBE 32 value.toNat
+
+/-- EthLib's logarithmic distance on the two network-order node IDs. -/
+def reference (a b : NodeId) : Nat :=
+  EthLib.Networking.Discv5.logDistance (toEthLibNodeId a) (toEthLibNodeId b)
 
 end Discv5.LogDistance

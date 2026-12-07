@@ -1,5 +1,5 @@
 import Models.Discv5LogDistanceARM64
-import Proofs.Discv5LogDistance
+import Proofs.Discv5LogDistanceEthLib
 
 set_option linter.unusedSimpArgs false
 
@@ -121,7 +121,8 @@ private theorem add (a b : BitVec 64) : (evalAddSub .W64 .ADD a b none).1 = a + 
 
 theorem wordDistance_reference (m : Memory) (a b : Address) :
     wordDistance (roundWord m a b) 0 4 = reference (readNodeId m a) (readNodeId m b) := by
-  unfold reference readNodeId
+  rw [reference_as_bits]
+  unfold readNodeId
   rw [BitVec.xor_append, BitVec.xor_append, BitVec.xor_append]
   simp only [bitLength_append]
   rcases (Classical.em (roundWord m a b 0 = 0#64)) with h0 | h0

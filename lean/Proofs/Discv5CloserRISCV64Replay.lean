@@ -2,6 +2,7 @@ import Proofs.Discv5CloserRISCV64Fetch
 import Proofs.Discv5CloserRISCV64Execute
 import Proofs.RISCV64LinuxRAMData
 import Reference.Discv5Closer
+import Proofs.Discv5CloserEthLib
 
 namespace Discv5.Model.Closer.RISCV64
 
