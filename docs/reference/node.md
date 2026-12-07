@@ -618,10 +618,14 @@ discv5_challenge_find(scratch, id, endpoint, any) -> challenge or 0
 | `endpoint` | input | `Endpoint` |
 | `any` | input | u64 in a register |
 
+### Caller must
+
+- Supply readable scratch fields for the context pointer and clock, readable 32-byte ID and endpoint inputs, and a valid challenge table. Supply readable ID and endpoint bytes for each occupied slot and exclusive read-write access to the sent word of each slot. Keep the writable sent words separate from the inputs, executable code, and private stack.
+
 ### Function does
 
-- Frees challenges older than `DISCV5_CHALLENGE_TIMEOUT`.
-- Returns the matching challenge; with `any` 1 and none, a free slot, else the oldest slot; else 0.
+- Clears the sent word of each expired challenge visited before the first valid match. It compares the unsigned 64-bit clock plus one with the stored sent word plus `DISCV5_CHALLENGE_TIMEOUT`.
+- Returns the first valid match for both the node ID and endpoint. If no match exists and `any` is nonzero, returns the first free slot or, if all are occupied, the oldest slot with ties resolved by table order. If no match exists and `any` is zero, returns 0.
 
 ### Function never
 
