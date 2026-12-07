@@ -1733,6 +1733,8 @@ discv5_msg_field(scratch, k) -> item or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, for every unsigned index and every permitted decoded list. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5MsgFieldARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including its eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5MsgFieldX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux with a 52-byte executable extent. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5MsgFieldRISCV64.lean)
 
 ## Function `discv5_item_uint`
 
@@ -1751,9 +1753,14 @@ discv5_item_uint(scratch, item) -> value, ok
 | `scratch` | scratch | `StepScratch` |
 | `item` | input | asm-rlp `Item`, or 0 |
 
+### Caller must
+
+- Pass a null item or a readable decoded item in stable scratch storage. Keep the payload readable through return when the item is a byte string of a valid length.
+- Treat the item metadata and the interpreted payload as public. Use the number only when the second result register is 1.
+
 ### Function does
 
-- Returns the number and 1 for a canonical byte string of at most 8 bytes, else 0.
+- Returns the number and status 1 for a canonical byte string of at most eight bytes. The empty string encodes zero. A null item, another item kind, a longer string, or a leading zero byte returns status 0.
 
 ### Function never
 
@@ -1770,6 +1777,10 @@ discv5_item_uint(scratch, item) -> value, ok
 - Symbol: `discv5_item_uint`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the number in the result register and ok in the second argument register (rdx on x86-64).
 - Argument order: `scratch`, `item`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including the raw register values on each rejection path. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ItemUIntARM64.lean)
 
 ## Function `discv5_handle_message`
 

@@ -455,6 +455,38 @@
       "requirements": "Discv5.IPLAN.RISCV64.requirements",
       "proofModule": "Equal.Discv5IPLANRISCV64",
       "supportModules": ["Proofs.Discv5IPLANRISCV64Concurrency"]
+    },
+    {
+      "function": "discv5_msg_field",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5MsgFieldX86_64",
+      "requirements": "Discv5.Requirements.MsgField.X86_64.requirements",
+      "proofModule": "Equal.Discv5MsgFieldX86_64",
+      "supportModules": ["Proofs.Discv5MsgFieldX86_64Trace"]
+    },
+    {
+      "function": "discv5_msg_field",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5MsgFieldRISCV64",
+      "requirements": "Discv5.Requirements.MsgField.RISCV64.requirements",
+      "proofModule": "Equal.Discv5MsgFieldRISCV64",
+      "supportModules": ["Proofs.Discv5MsgFieldRISCV64Trace"]
+    },
+    {
+      "function": "discv5_item_uint",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ItemUIntARM64",
+      "requirements": "Discv5.ItemUInt.ARM64.requirements",
+      "proofModule": "Equal.Discv5ItemUIntARM64",
+      "supportModules": ["Proofs.Discv5ItemUIntARM64", "Proofs.Discv5StoreBEARM64Contract"]
     }
   ]
 }
