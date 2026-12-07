@@ -1363,9 +1363,13 @@ discv5_emit_done(scratch, target, found) -> nothing
 | `target` | input | `NodeId` |
 | `found` | input | u64 in a register |
 
+### Caller must
+
+- Provide a writable action buffer through `scratch`, a readable 32-byte `target`, and the private core ABI stack. Keep the target disjoint from action-buffer and private-stack writes.
+
 ### Function does
 
-- Writes the target and the count of records found.
+- Appends a 56-byte LOOKUP_DONE action containing the target and count when capacity permits. A full action buffer remains unchanged.
 
 ### Function never
 
@@ -1382,7 +1386,7 @@ discv5_emit_done(scratch, target, found) -> nothing
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `target`, `found`.
 
-### Verification
+### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the exact 56-byte LOOKUP_DONE record through the verified action reservation and copy calls, the full-buffer rejection path, and restoration of the private stack. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5EmitDoneARM64.lean)
 
