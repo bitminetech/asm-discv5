@@ -22,4 +22,4 @@ fetch() {
     fi
 }
 fetch asm-crypto 6df4597fa0c3584d5eef4f89cbc647797316853d
-fetch asm-rlp 40cca377a1621ed660a73724192a4a0b2c059a84
+fetch asm-rlp 9ce1f14875ff9ec3f92aac6b10294ab85a12ef33

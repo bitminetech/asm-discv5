@@ -6,6 +6,8 @@ Standard: [asm-standard@0db3e07](https://github.com/bitminetech/asm-standard/blo
 
 Lean verification imports exact EthLib sources. The DiscV5 message codec uses a revision compatible with the pinned Lean toolchain. [EthLib source pins](lean/Imports/ethlib.lock.json)
 
+DiscV5 links the `asm-rlp` decoder at the revision whose `equal` proofs passed on all three ISAs. The DiscV5 RLP encoding helpers have separate byte-for-byte proofs against EthLib. [asm-rlp verification run](https://github.com/bitminetech/asm-rlp/actions/runs/47172504946) · [DiscV5 RLP contracts](docs/reference/enr.md#function-discv5_rlp_header)
+
 <!-- CI generates the supported platforms panel here. -->
 <table><tr><td>
 
