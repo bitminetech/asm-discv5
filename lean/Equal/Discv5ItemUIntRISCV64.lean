@@ -1,3 +1,4 @@
+import Proofs.Discv5ItemUIntEthLib
 import Requirements.Discv5ItemUIntRISCV64
 import Proofs.Discv5ItemUIntRISCV64Full
 
@@ -335,8 +336,26 @@ private theorem same_completed_trace {layout : Placement} {base : Address} {a b 
   rw [trace_is_canonical left ca, trace_is_canonical right cb]
   exact (same_observables (base := base) pub).1
 
+private theorem payload_length (mapping : LinuxMapping) (address : Address) (n : Nat) :
+    (readBytes mapping address n).length = n := by
+  induction n generalizing address with
+  | zero => rfl
+  | succ n ih => simp [readBytes, ih]
+
+private theorem ethlib_result_eq (layout : Placement) (s : Machine) : ethlibResult layout s = result layout s := by
+  unfold ethlibResult result
+  apply ethlibReference_eq
+  intro described same
+  split at same
+  · contradiction
+  · cases same
+    exact payload_length _ _ _
+
 theorem all_obligations : EqualStatement where
-  reference := fun _ _ _ _ _ entry done => returned_is_reference entry done
+  reference := by
+    intro layout s base t trace entry run
+    rw [ethlibValue, ethlibStatus, ethlib_result_eq]
+    exact returned_is_reference entry run
   abi := by
     intro layout s base t ts entry done
     have env := done.1.keeps

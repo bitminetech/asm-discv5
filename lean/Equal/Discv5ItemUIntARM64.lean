@@ -1,3 +1,4 @@
+import Proofs.Discv5ItemUIntEthLib
 import Requirements.Discv5ItemUIntARM64
 import Proofs.Discv5ItemUIntARM64
 import Proofs.Discv5StoreBEARM64Contract
@@ -226,7 +227,9 @@ private theorem replay_facts {s t : State} {trace : List Access} (entry : Entry 
   exact ⟨rfl,value,status⟩
 
 
-private theorem reference_result : requirements.reference := by
+private theorem reference_result :
+    ∀ s t trace, Entry s → Completed s t trace →
+      t.readReg64 .x0 = returnedValue s ∧ t.readReg64 .x1 = returnedStatus s := by
   intro s t trace entry run
   exact (replay_facts entry run).2
 
@@ -322,8 +325,20 @@ private theorem effects : requirements.effects := by
   simp only [instructions,List.mem_cons,List.not_mem_nil,or_false] at member
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact True.intro
 
+private theorem ethlib_result_eq (s : State) : ethlibResult s = result s := by
+  unfold ethlibResult result
+  apply ethlibReference_eq
+  intro described same
+  split at same
+  · contradiction
+  · cases same
+    exact Discv5.Copy.ARM64.readBytes_length _ _ _
+
 theorem verified : EqualStatement where
-  reference := reference_result
+  reference := by
+    intro s t trace entry run
+    rw [ethlibValue, ethlibStatus, ethlib_result_eq]
+    exact reference_result s t trace entry run
   abi := abi
   memorySafety := memory_safety
   termination := termination

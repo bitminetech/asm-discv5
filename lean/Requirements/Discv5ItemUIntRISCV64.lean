@@ -1,3 +1,4 @@
+import Reference.Discv5ItemUIntEthLib
 import Models.Discv5ItemUIntRISCV64Replay
 
 noncomputable section
@@ -56,11 +57,22 @@ def LeafInstruction : instruction → Prop
   | .JALR (0, .Regidx 1, .Regidx 0) => True
   | _ => False
 
+def ethlibResult (layout : Placement) (s : Machine) : Option Address :=
+  ethlibReference
+    (if item s = 0#64 then none else some ⟨kind layout s, length layout s, payload layout s⟩)
+
+def ethlibValue (layout : Placement) (s : Machine) : Address :=
+  if item s = 0#64 ∨ kind layout s ≠ 1#64 ∨ 8 < (length layout s).toNat then scratch s
+  else (ethlibResult layout s).getD 0
+
+def ethlibStatus (layout : Placement) (s : Machine) : Address :=
+  if (ethlibResult layout s).isSome then 1 else 0
+
 def requirements : Requirements where
   image := Image.riscv64Bytes.map UInt8.ofBitVec
   reference :=
     ∀ layout s base t ts, Entry layout s base → Completed layout base s t ts →
-      t.regs.get? .x10 = some (returnedValue layout s) ∧ t.regs.get? .x11 = some (returnedStatus layout s)
+      t.regs.get? .x10 = some (ethlibValue layout s) ∧ t.regs.get? .x11 = some (ethlibStatus layout s)
   abi :=
     ∀ layout s base t ts, Entry layout s base → Completed layout base s t ts →
       t.regs.get? .PC = some (link s) ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧

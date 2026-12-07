@@ -1,3 +1,4 @@
+import Reference.Discv5ItemUIntEthLib
 import Models.Discv5ItemUIntX86_64
 
 namespace Discv5.ItemUInt.X86_64
@@ -78,11 +79,14 @@ def LeafInstruction (i : Instr) : Prop :=
   | .un .inc .q (.reg .r8 _) | .un .dec .q (.reg .rcx _) | .mov .d (.reg .rdx _) (.imm 1) => True
   | _ => False
 
+def ethlibResult (s : Cpu) : Option (BitVec 64) :=
+  ethlibReference (if item s = 0#64 then none else some ⟨kind s, length s, payload s⟩)
+
 def requirements : Requirements where
   image := byteImage
   reference :=
     ∀ a s t trace, Entry a s → Completed s t trace →
-      t.regs.rax = (result s).getD 0 ∧ t.regs.rdx = (if (result s).isSome then 1#64 else 0#64)
+      t.regs.rax = (ethlibResult s).getD 0 ∧ t.regs.rdx = (if (ethlibResult s).isSome then 1#64 else 0#64)
   abi :=
     ∀ a s t trace, Entry a s → Completed s t trace → t.rip = continuation s ∧
       t.regs.rsp = s.regs.rsp + 8#64 ∧ t.ms = none ∧ protectedState s = protectedState t

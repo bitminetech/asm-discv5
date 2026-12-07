@@ -1,3 +1,5 @@
+import Proofs.Discv5ItemUIntEthLib
+import Proofs.Discv5CopyX86_64
 import Requirements.Discv5ItemUIntX86_64
 import Proofs.Discv5ItemUIntX86_64Replay
 import Proofs.Discv5StoreBEX86_64Contract
@@ -247,7 +249,9 @@ private theorem same_projection {a b : Cpu} (same : SamePublic a b) :
     · have bBytes : X86_64.kind b ≠ 1#64 := fun h => bytes (kinds.trans h)
       simp [callTrace,result,reference,pc,sp,scratch,item,null,other,bytes,bBytes]
 
-private theorem reference_result : requirements.reference := by
+private theorem reference_result :
+    ∀ a s t trace, Entry a s → Completed s t trace →
+      t.regs.rax = (result s).getD 0 ∧ t.regs.rdx = (if (result s).isSome then 1#64 else 0#64) := by
   intro a s t trace entry run
   exact (facts entry run).2.2
 
@@ -302,8 +306,20 @@ private theorem effects : requirements.effects := by
   rcases seen with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> first | exact True.intro | rfl
 
+private theorem ethlib_result_eq (s : Cpu) : ethlibResult s = result s := by
+  unfold ethlibResult result
+  apply ethlibReference_eq
+  intro described same
+  split at same
+  · contradiction
+  · cases same
+    exact Discv5.Copy.X86_64.readBytes_length _ _ _
+
 theorem verified : EqualStatement where
-  reference := reference_result
+  reference := by
+    intro a s t trace entry run
+    rw [ethlib_result_eq]
+    exact reference_result a s t trace entry run
   abi := abi
   memorySafety := memory_safety
   termination := termination

@@ -1,3 +1,4 @@
+import Reference.Discv5ItemUIntEthLib
 import Models.Discv5ItemUIntARM64
 
 namespace Discv5.ItemUInt.ARM64
@@ -45,11 +46,21 @@ def LeafInstruction : Instr → Prop
   | .addSubShift .W64 .ADD (.gpr _) (.gpr _) (.gpr _) .LSL 0 => True
   | _ => False
 
+def ethlibResult (s : State) : Option Address :=
+  ethlibReference (if item s = 0#64 then none else some ⟨kind s, length s, payload s⟩)
+
+def ethlibValue (s : State) : Address :=
+  if item s = 0#64 ∨ kind s ≠ 1#64 ∨ 8 < (length s).toNat then scratch s
+  else (ethlibResult s).getD 0
+
+def ethlibStatus (s : State) : Address :=
+  if (ethlibResult s).isSome then 1 else 0
+
 def requirements : Discv5.Baseline.Requirements where
   image := arm64Image words
   reference :=
     ∀ s t trace, Entry s → Completed s t trace →
-      t.readReg64 .x0 = returnedValue s ∧ t.readReg64 .x1 = returnedStatus s
+      t.readReg64 .x0 = ethlibValue s ∧ t.readReg64 .x1 = ethlibStatus s
   abi :=
     ∀ s t trace, Entry s → Completed s t trace →
       t.pc = link s ∧ t.sp = s.sp ∧ t.status = .Running ∧ Preserves s t
