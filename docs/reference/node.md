@@ -801,6 +801,7 @@ discv5_request_match(scratch, id, request_id, type) -> request or 0
 ### Proofs
 
 - `equal` checks the local ARM64 entry on Linux, Windows, and macOS. It proves first-match lookup and binds both conditional 32-byte comparisons to the checked `discv5_equal` routine. [Expected Lean statement](../../lean/Requirements/Discv5RequestMatchARM64.lean)
+- `equal` checks the local x86-64 entry on Linux, Windows, and macOS, including the full type and request-ID guards, both linked comparison calls, and the caller return slot. [Expected Lean statement](../../lean/Requirements/Discv5RequestMatchX86_64.lean)
 
 ## Function `discv5_bucket`
 

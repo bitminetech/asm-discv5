@@ -784,6 +784,19 @@
       "proofModule": "Equal.Discv5RequestMatchARM64"
     },
     {
+      "function": "discv5_request_match",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 77},
+        {"function": "discv5_equal", "offset": 100}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestMatchX86_64",
+      "requirements": "Discv5.RequestMatch.X86_64.requirements",
+      "proofModule": "Equal.Discv5RequestMatchX86_64"
+    },
+    {
       "function": "discv5_session_find",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
