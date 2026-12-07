@@ -312,6 +312,7 @@ discv5_zero(dst, n) -> dst + n
 
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ZeroX86_64.lean)
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including its eight-byte and single-byte stores. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ZeroARM64.lean)
+- `equal` covers the local RISC-V entry on Linux. The 14-byte image requires a 16-byte executable extent for the final instruction fetch. The deployment keeps ordinary writable RAM separate from the code and mapping metadata. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ZeroRISCV64.lean)
 
 ## Function `discv5_equal`
 
@@ -494,6 +495,11 @@ discv5_rlp_header(out, length, base) -> out after the header
 | `length` | input | u64 in a register |
 | `base` | input | 0x80 for a byte string, 0xC0 for a list |
 
+### Caller must
+
+- Provide exclusive writable space for one byte when the length is at most 55. For larger lengths, provide one byte plus the number of bytes needed to encode the length.
+- Pass a base of `0x80` or `0xC0` and treat the output address, length and base as public.
+
 ### Function does
 
 - Writes base + length for a length of at most 55, else base + 55 + the length bytes, then the length big endian.
@@ -513,6 +519,14 @@ discv5_rlp_header(out, length, base) -> out after the header
 - Symbol: `discv5_rlp_header`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the position after the header, not a status.
 - Argument order: `out`, `length`, `base`.
+
+### Reference
+
+[`Discv5.RLPHeader.reference`](../../lean/Reference/Discv5RLPHeader.lean) specifies the bytes of the header for a payload length and base.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including both short and long headers. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPHeaderARM64.lean)
 
 ## Function `discv5_rlp_bytes`
 

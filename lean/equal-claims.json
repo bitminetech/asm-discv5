@@ -214,6 +214,29 @@
       "requirements": "Discv5.Requirements.PrefixEqual.RISCV64.requirements",
       "proofModule": "Equal.Discv5PrefixEqualRISCV64",
       "supportModules": ["Proofs.Discv5PrefixEqualRISCV64Replay"]
+    },
+    {
+      "function": "discv5_zero",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "executableExtent": 16,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ZeroRISCV64",
+      "requirements": "Discv5.Zero.RISCV64.requirements",
+      "proofModule": "Equal.Discv5ZeroRISCV64",
+      "supportModules": ["Proofs.Discv5ZeroRISCV64Concurrency", "Proofs.Discv5ZeroRISCV64Trace"]
+    },
+    {
+      "function": "discv5_rlp_header",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RLPHeaderARM64",
+      "requirements": "Discv5.RLPHeader.ARM64.requirements",
+      "proofModule": "Equal.Discv5RLPHeaderARM64",
+      "supportModules": ["Proofs.Discv5RLPHeaderARM64", "Proofs.Discv5StoreBEARM64Contract"]
     }
   ]
 }

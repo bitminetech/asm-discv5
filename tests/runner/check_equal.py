@@ -181,7 +181,9 @@ def replay_target(args, claims, image, lean, lean_path, audits, work):
         command = docker(image, directory, ((args.trusted, "ro"), (lean.parent.parent, "ro"),
                                             (directory, "ro")))
         checker = args.trusted / "tests/runner/lean/ReplayEqual.lean"
-        subprocess.run(command + ["env", f"LEAN_PATH={directory}:{lean_path}", str(lean), STACK,
+        # The checker invokes Lean to resolve the pinned toolchain's sysroot.
+        subprocess.run(command + ["env", f"LEAN_PATH={directory}:{lean_path}",
+                                  f"PATH={lean.parent}:/usr/bin:/bin", str(lean), STACK,
                                   "--run", str(checker), *modules], check=True)
 
 
