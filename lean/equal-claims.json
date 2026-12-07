@@ -1,6 +1,42 @@
 {
   "claims": [
     {
+      "function": "discv5_shell_endpoint",
+      "isa": "x86_64",
+      "os": "linux",
+      "profile": "position-independent-shell-leaf",
+      "entryAlignment": 1,
+      "executableExtent": 119,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellEndpointX86_64Linux",
+      "requirements": "Discv5.ShellEndpoint.X86_64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellEndpointX86_64Linux"
+    },
+    {
+      "function": "discv5_shell_endpoint",
+      "isa": "x86_64",
+      "os": "windows",
+      "profile": "position-independent-shell-leaf",
+      "entryAlignment": 1,
+      "executableExtent": 119,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellEndpointX86_64Windows",
+      "requirements": "Discv5.ShellEndpoint.X86_64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellEndpointX86_64Windows"
+    },
+    {
+      "function": "discv5_shell_endpoint",
+      "isa": "x86_64",
+      "os": "macos",
+      "profile": "position-independent-shell-leaf",
+      "entryAlignment": 1,
+      "executableExtent": 120,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellEndpointX86_64MacOS",
+      "requirements": "Discv5.ShellEndpoint.X86_64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellEndpointX86_64MacOS"
+    },
+    {
       "function": "discv5_shell_sockaddr",
       "isa": "riscv64",
       "os": "linux",

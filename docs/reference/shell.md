@@ -343,13 +343,14 @@ discv5_shell_endpoint(sockaddr, endpoint) -> 1 or 0
 ### Caller must
 
 - On Linux RISC-V, supply aligned, stable ordinary RAM for at least 24 bytes of native socket-address fields and a separate, aligned, exclusive 32-byte output region.
+- On x86-64, supply at least 24 stable bytes for the native socket-address fields, a separate writable 32-byte endpoint, and a stable eight-byte return slot.
 - Preserve the mappings and ownership of the code, input, and output through the return.
 
 ### Function does
 
 - Returns 1 for IPv4 or IPv6, else 0.
 - Gives an IPv4-mapped IPv6 address as IPv4.
-- On Linux RISC-V, a rejected family leaves the decoded UDP port and clears the rest of the output.
+- On Linux RISC-V and x86-64, a rejected family leaves the decoded UDP port and clears the rest of the output.
 
 ### Function never
 
@@ -370,6 +371,7 @@ discv5_shell_endpoint(sockaddr, endpoint) -> 1 or 0
 ### Proofs
 
 - `equal` covers Linux RISC-V. It checks the pinned EthLib endpoint projection, the unsupported-family result, the bounded return, and the native ABI. [Expected Lean statement](../../lean/Requirements/Discv5ShellEndpointLinuxRISCV64.lean)
+- `equal` covers x86-64 on Linux, Windows, and macOS. The decoded endpoint is independent of the IPv6 scope bytes beyond the first 24 input bytes. [Linux Lean statement](../../lean/Requirements/Discv5ShellEndpointX86_64Linux.lean) · [Windows Lean statement](../../lean/Requirements/Discv5ShellEndpointX86_64Windows.lean) · [macOS Lean statement](../../lean/Requirements/Discv5ShellEndpointX86_64MacOS.lean)
 
 ## Function `discv5_shell_now`
 
