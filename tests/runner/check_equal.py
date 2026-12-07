@@ -53,6 +53,11 @@ def read_claims(trusted):
             not claim["proofModule"].startswith("Equal.") or
             any(name.split(".")[0] not in LOCAL_ROOTS for name in claim.get("supportModules", []))):
             raise ValueError(f"{fn}: expected, candidate, and supporting module roots overlap")
+        alignment = claim.get("entryAlignment", 1)
+        if type(alignment) is not int or alignment <= 0 or alignment & (alignment - 1):
+            raise ValueError(f"{fn}: expected a power-of-two entry alignment")
+        if "executableExtent" in claim and (type(claim["executableExtent"]) is not int or claim["executableExtent"] <= 0):
+            raise ValueError(f"{fn}: invalid executable extent")
     return claims
 
 
@@ -94,8 +99,9 @@ def check_context(args, claims):
 
 
 def docker(image, directory, mounts):
-    command = ["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp",
-               "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--workdir", str(directory)]
+    command = ["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp:mode=1777",
+               "--user", f"{os.getuid()}:{os.getgid()}", "--cap-drop", "ALL",
+               "--security-opt", "no-new-privileges", "--workdir", str(directory)]
     for path, mode in mounts:
         command += ["-v", f"{path}:{path}:{mode}"]
     return command + [image]
@@ -191,7 +197,7 @@ def issue(args):
                                     text=True).strip().splitlines()[-1]
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
         raise ValueError(f"unexpected verifier container identity {image!r}")
-    with tempfile.TemporaryDirectory(prefix="discv5-equal-") as directory:
+    with tempfile.TemporaryDirectory(prefix="discv5-equal-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         work = Path(directory).resolve()
         for index, claim in enumerate(claims):
             check_theorem(args, claim, image, lean, lean_path, work / str(index))

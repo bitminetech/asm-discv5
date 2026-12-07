@@ -39,7 +39,10 @@ def verify(build, claims, modeled):
                 "symbol": fn,
                 "archive": archive[fn],
                 **{name: tools["check_image"](directory / (name + suffix), os_name, isa, image,
-                                              verify_loader=True)[fn] for name in ("runner", "node")},
+                                              verify_loader=True,
+                                              executable_extent=claim.get("executableExtent"),
+                                              entry_alignment=claim.get("entryAlignment", 1))[fn]
+                   for name in ("runner", "node")},
             }
         checked.append({**claim, "proof": "equal", "theorem": f"{namespace}.{fn}.equal", "artifacts": artifacts})
     return checked

@@ -337,6 +337,7 @@ discv5_equal(a, b, n) -> 1 or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ByteEqualARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ByteEqualX86_64.lean)
 
 ## Function `discv5_load_be`
 
@@ -388,6 +389,7 @@ discv5_load_be(p, n) -> number
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LoadBEARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LoadBEX86_64.lean)
 
 ## Function `discv5_store_be`
 
@@ -440,6 +442,7 @@ discv5_store_be(p, v, n) -> nothing
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5StoreBEARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5StoreBEX86_64.lean)
 
 ## Function `discv5_rlp_header`
 

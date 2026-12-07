@@ -7,22 +7,6 @@ open X86
 set_option maxRecDepth 16384
 set_option maxHeartbeats 1500000
 
-private def instructionAt (site : Fin 14) : Instr := instructions[site.val]!
-private def sitePC (base : Val) (site : Fin 14) : Val := base + BitVec.ofNat 64 offsets[site.val]!
-private def retire (site : Fin 14) (s : Cpu) : Cpu := step (instructionAt site) s
-private def executeSites (sites : List (Fin 14)) (s : Cpu) : Cpu :=
-  sites.foldl (fun before site => retire site before) s
-
-/-- Each retirement follows the real instruction pointer and decodes the live bytes
-at that site before applying the pinned x86-64 instruction semantics. -/
-inductive Replay (base : Val) : Cpu → List (Fin 14) → Cpu → Prop where
-  | done (s : Cpu) : Replay base s [] s
-  | next {s final : Cpu} {rest : List (Fin 14)} (site : Fin 14)
-      (here : s.rip = sitePC base site) (running : s.ms = none)
-      (fetched : fetch base s = some (instructionAt site))
-      (tail : Replay base (retire site s) rest final) :
-      Replay base s (site :: rest) final
-
 theorem Replay.trans {base : Val} {a b c : Cpu} {first second : List (Fin 14)}
     (head : Replay base a first b) (tail : Replay base b second c) :
     Replay base a (first ++ second) c := by
@@ -57,10 +41,6 @@ private theorem Cursor.linear {base : Val} {site nextSite : Fin 14} {s : Cpu}
   obtain ⟨memory, live, pc⟩ := linear_effect site s cursor.running linear
   refine ⟨memory.symm ▸ cursor.image, ?_, live⟩
   rw [pc, cursor.here, sitePC, sitePC, BitVec.add_assoc, ← BitVec.ofNat_add, adjacent]
-
-private def setupSites : List (Fin 14) := [0, 1]
-private def roundSites : List (Fin 14) := [2, 3, 4, 5, 6, 7, 8, 9, 10]
-private def returnSites : List (Fin 14) := [2, 3, 11, 12, 13]
 
 private def runLoop : Nat → Cpu → Cpu
   | 0, s => executeSites returnSites s
@@ -119,7 +99,9 @@ private theorem replay_round {base : Val} {s : Cpu} (start : Cursor base 2 s)
     (nonempty : s.regs.rdx ≠ 0#64) (loopCanonical : canonical (base + 5#64) = true)
     (exitCanonical : canonical (base + 29#64) = true) :
     let final := executeSites roundSites s
-    Replay base s roundSites final ∧ Cursor base 2 final ∧ final.regs.rdx = s.regs.rdx - 1#64 := by
+    Replay base s roundSites final ∧ Cursor base 2 final ∧ final.regs.rdx = s.regs.rdx - 1#64 ∧
+      final.regs.rdi = s.regs.rdi + 1#64 ∧ final.regs.rsi = s.regs.rsi + 1#64 ∧
+      final.regs.rsp = s.regs.rsp := by
   let gate := executeSites [2, 3] s
   let loaded := executeSites [4, 5] gate
   let advanced := executeSites [6, 7, 8, 9] loaded
@@ -153,17 +135,13 @@ private theorem replay_round {base : Val} {s : Cpu} (start : Cursor base 2 s)
       (left.replay.trans (right.replay.trans (combine.replay.trans (advanceLeft.replay.trans
         (advanceRight.replay.trans (decrease.replay.trans back.replay)))))),
     ⟨backMem.symm ▸ backImage, backIP.trans backTarget, live⟩, ?_⟩
-  change (retire 10 advanced).regs.rdx = _
+  change (retire 10 advanced).regs.rdx = _ ∧ (retire 10 advanced).regs.rdi = _ ∧
+    (retire 10 advanced).regs.rsi = _ ∧ (retire 10 advanced).regs.rsp = _
   change (retire 10 advanced).regs = _ at backRegs
-  change (executeSites [6, 7, 8, 9] loaded).regs = _ at advanceRegs
-  change (executeSites [4, 5] gate).regs = _ at loadRegs
-  rw [backRegs]
-  change (executeSites [6, 7, 8, 9] loaded).regs.rdx = _
-  rw [advanceRegs]
-  change (executeSites [4, 5] gate).regs.rdx - 1#64 = _
-  rw [loadRegs]
-  change gate.regs.rdx - 1#64 = _
-  rw [gateRegs]
+  change advanced.regs = _ at advanceRegs
+  change loaded.regs = _ at loadRegs
+  rw [backRegs, advanceRegs, loadRegs, gateRegs]
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 private theorem replay_return {base : Val} {s : Cpu} (start : Cursor base 2 s)
     (empty : s.regs.rdx = 0#64) (exitCanonical : canonical (base + 29#64) = true) :
@@ -174,13 +152,6 @@ private theorem replay_return {base : Val} {s : Cpu} (start : Cursor base 2 s)
   let select := test.linear (nextSite := 12) (by decide) (by decide)
   let ret := select.linear (nextSite := 13) (by decide) (by decide)
   exact (guard_replay start).trans (test.replay.trans (select.replay.trans ret.replay))
-
-private def loopSites : Nat → List (Fin 14)
-  | 0 => returnSites
-  | n + 1 => roundSites ++ loopSites n
-
-/-- The instruction sites visited by a complete call with the supplied public byte count. -/
-def callSites (count : Nat) : List (Fin 14) := setupSites ++ loopSites count
 
 theorem callSites_length (count : Nat) : (callSites count).length = 9 * count + 7 := by
   have loopLength (n : Nat) : (loopSites n).length = 9 * n + 5 := by
@@ -202,7 +173,7 @@ private theorem replay_loop {base : Val} {s : Cpu} (count : Nat) (start : Cursor
       intro zero
       rw [zero] at counter
       exact Nat.succ_ne_zero n counter.symm
-    obtain ⟨round, next, decremented⟩ := replay_round start nonempty loopCanonical exitCanonical
+    obtain ⟨round, next, decremented, _, _, _⟩ := replay_round start nonempty loopCanonical exitCanonical
     have smaller : (executeSites roundSites s).regs.rdx.toNat = n := by
       rw [decremented, BitVec.toNat_sub_of_le]
       · simp [counter]
@@ -252,6 +223,104 @@ theorem replay_returns (initial : Cpu) (loaded : ImageLoaded initial.rip initial
   have r15 := congrArg Regs.r15 frame
   exact ⟨replay initial loaded running loopCanonical exitCanonical, callSites_length _,
     result, returned, stack, memory, live, rbx, rbp, r12, r13, r14, r15⟩
+
+private theorem reads_append (s : Cpu) (heads tail : List (Fin 14)) :
+    dataReads s (heads ++ tail) = dataReads s heads ++ dataReads (executeSites heads s) tail := by
+  induction heads generalizing s with
+  | nil => rfl
+  | cons h rest ih =>
+    simp only [List.cons_append, dataReads, executeSites, List.foldl_cons]
+    rw [ih (retire h s), List.append_assoc]
+    rfl
+
+private theorem read_left (s : Cpu) : dataRead s 4 = some (.inputByte s.regs.rdi) := by
+  change some (DataRead.inputByte (({ base := some .rdi } : Ea).addr s (s.rip + 3#64))) = _
+  simp [Ea.addr, Ea.offset, Regs.get]
+
+private theorem read_right (s : Cpu) : dataRead s 5 = some (.inputByte s.regs.rsi) := by
+  change some (DataRead.inputByte (({ base := some .rsi } : Ea).addr s (s.rip + 2#64))) = _
+  simp [Ea.addr, Ea.offset, Regs.get]
+
+private theorem round_reads {base : Val} {s : Cpu} (start : Cursor base 2 s)
+    (exitCanonical : canonical (base + 29#64) = true) :
+    dataReads s roundSites = [.inputByte s.regs.rdi, .inputByte s.regs.rsi] := by
+  let gate := executeSites [2, 3] s
+  have target : canonical (s.rip + 24#64) = true := by
+    rw [show s.rip = base + 5#64 from start.here, BitVec.add_assoc]
+    exact exitCanonical
+  obtain ⟨gateRegs, _, gateLive, _⟩ := guard_effect s start.running target
+  change gate.ms = none at gateLive
+  change gate.regs = _ at gateRegs
+  have rightKept : (retire 4 gate).regs.rsi = gate.regs.rsi := by
+    change (step ⟨.movx .zero .d .b .rcx (.mem { base := some .rdi }), 3⟩ gate).regs.rsi = _
+    simp [step, Cpu.stopped, Op.lockIllegal, gateLive, Cpu.setReg, Cpu.setRip, Regs.set]
+  change (dataRead gate 4).toList ++ ((dataRead (retire 4 gate) 5).toList ++ []) = _
+  rw [read_left, read_right, rightKept, gateRegs]
+  rfl
+
+private theorem return_reads {base : Val} {s : Cpu} (start : Cursor base 2 s)
+    (exitCanonical : canonical (base + 29#64) = true) :
+    dataReads s returnSites = [.returnWord s.regs.rsp] := by
+  let gate := executeSites [2, 3] s
+  have target : canonical (s.rip + 24#64) = true := by
+    rw [show s.rip = base + 5#64 from start.here, BitVec.add_assoc]
+    exact exitCanonical
+  obtain ⟨gateRegs, _, gateLive, _⟩ := guard_effect s start.running target
+  change gate.ms = none at gateLive
+  change gate.regs = _ at gateRegs
+  have stackKept : (retire 12 (retire 11 gate)).regs.rsp = gate.regs.rsp := by
+    change (step ⟨.setcc .e (.reg .rax), 3⟩
+      (step ⟨.bin .test .q (.reg .r8) (.reg .r8), 3⟩ gate)).regs.rsp = _
+    simp [step, Cpu.stopped, Op.lockIllegal, gateLive, wellFormed2, Operand.isMem,
+      Cpu.writeOperand, Cpu.setReg, Cpu.setRip, Cpu.setFlags, Cpu.undefBit, Regs.set]
+  change [DataRead.returnWord (retire 12 (retire 11 gate)).regs.rsp] = _
+  rw [stackKept, gateRegs]
+
+private theorem next_address (address : Val) (i : Nat) :
+    address + 1#64 + BitVec.ofNat 64 i = address + BitVec.ofNat 64 (i + 1) := by
+  rw [Nat.add_comm, BitVec.ofNat_add, BitVec.add_assoc]
+
+private theorem loop_reads {base : Val} {s : Cpu} (n : Nat) (start : Cursor base 2 s)
+    (counter : s.regs.rdx.toNat = n) (loopCanonical : canonical (base + 5#64) = true)
+    (exitCanonical : canonical (base + 29#64) = true) :
+    dataReads s (loopSites n) = expectedReads s.regs.rdi s.regs.rsi s.regs.rsp n := by
+  induction n generalizing s with
+  | zero => exact return_reads start exitCanonical
+  | succ n ih =>
+    have nonempty : s.regs.rdx ≠ 0#64 := by
+      intro zero
+      rw [zero] at counter
+      exact Nat.succ_ne_zero n counter.symm
+    obtain ⟨_, cursor, dec, advanceL, advanceR, keepsStack⟩ :=
+      replay_round start nonempty loopCanonical exitCanonical
+    have smaller : (executeSites roundSites s).regs.rdx.toNat = n := by
+      rw [dec, BitVec.toNat_sub_of_le]
+      · simp [counter]
+      · simp [BitVec.le_def, counter]
+    rw [loopSites, reads_append, round_reads start exitCanonical, ih cursor smaller,
+      advanceL, advanceR, keepsStack]
+    simp [expectedReads, List.range_succ_eq_map, List.flatMap_map, next_address]
+
+/-- The traced instruction sequence reads the two input bytes for every public
+index, in order, and reads the one architectural return word. -/
+theorem replay_data_reads (initial : Cpu) (loaded : ImageLoaded initial.rip initial.mem)
+    (running : initial.ms = none)
+    (loopCanonical : canonical (initial.rip + 5#64) = true)
+    (exitCanonical : canonical (initial.rip + 29#64) = true) :
+    let count := initial.regs.rdx.toNat
+    dataReads initial (callSites count) = expectedReads initial.regs.rdi initial.regs.rsi initial.regs.rsp count := by
+  have start : Cursor initial.rip 0 initial := ⟨loaded, by simp [sitePC, offsets], running⟩
+  obtain ⟨_, head, unchanged⟩ := replay_setup start
+  have regs := (setup_effect initial running).1
+  have count := congrArg BitVec.toNat unchanged
+  have reads := loop_reads _ head count loopCanonical exitCanonical
+  dsimp only
+  rw [callSites, reads_append, reads]
+  change [] ++ expectedReads (executeSites setupSites initial).regs.rdi
+    (executeSites setupSites initial).regs.rsi (executeSites setupSites initial).regs.rsp _ = _
+  change (executeSites setupSites initial).regs = _ at regs
+  rw [regs]
+  rfl
 
 private theorem instructionAt_injective :
     ∀ a b : Fin 14, instructionAt a = instructionAt b → a = b := by

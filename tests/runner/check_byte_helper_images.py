@@ -139,7 +139,8 @@ def check_linked_mapping(binary, os_name, address, size):
         if ("IMAGE_SCN_MEM_EXECUTE" not in section or "IMAGE_SCN_MEM_READ" not in section
             or "IMAGE_SCN_MEM_WRITE" in section):
             raise ValueError(f"{binary}: .text requires read and execute permissions")
-        bases = [image_base + int(value, 16) for value in re.findall(r"Address: 0x([0-9a-fA-F]+)", info)]
+        locations = re.findall(r"^\s*Address: 0x([0-9a-fA-F]+)", info, re.M)
+        bases = [image_base + int(value, 16) for value in locations]
     else:
         headers = subprocess.check_output(["llvm-objdump", "--macho", "--private-headers", binary], text=True)
         (start, length), = re.findall(r"segname __TEXT\s+vmaddr (0x[0-9a-f]+).*?filesize (\d+)"
@@ -156,7 +157,8 @@ def check_linked_mapping(binary, os_name, address, size):
         raise ValueError(f"{binary}: load fixup can modify the verified code")
 
 
-def check_image(binary, os_name, isa, images, archive=None, verify_loader=False):
+def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
+                executable_extent=None, entry_alignment=1):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -179,13 +181,20 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False)
         applied = relocate_leaf(actual, address, isa, symbols, relocations)
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
+        record = {"sha256": digest, "address": hex(address), "offset": offset,
+                  "length": len(expected), "localRelocations": applied}
         if verify_loader:
-            if base != int(vma, 16) or offset + len(expected) > int(size, 16):
+            extent = len(expected) if executable_extent is None else executable_extent
+            if (extent < len(expected) or base != int(vma, 16) or
+                offset + extent > min(int(size, 16), len(data))):
                 raise ValueError(f"{artifact}: verified image is outside its text section")
             if not archive:
-                check_linked_mapping(binary, os_name, address, len(expected))
-        checked[symbol] = {"sha256": digest, "address": hex(address), "offset": offset,
-                           "length": len(expected), "localRelocations": applied}
+                if address % entry_alignment:
+                    raise ValueError(f"{artifact}: {symbol} does not meet the required entry alignment")
+                check_linked_mapping(binary, os_name, address, extent)
+                record["entryAlignment"] = entry_alignment
+                record["executableExtent"] = extent
+        checked[symbol] = record
         print(f"IMAGE PASS {os_name}/{isa}/{artifact.name} {symbol} {address:#x} sha256={digest}")
     return checked
 

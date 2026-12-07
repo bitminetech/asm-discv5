@@ -4,6 +4,7 @@
       "function": "discv5_equal",
       "isa": "arm64",
       "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
       "document": "enr.md",
       "expectedModule": "Requirements.Discv5ByteEqualARM64",
       "requirements": "Discv5.Requirements.ByteEqual.ARM64.requirements",
@@ -14,6 +15,7 @@
       "function": "discv5_load_be",
       "isa": "arm64",
       "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
       "document": "enr.md",
       "expectedModule": "Requirements.Discv5LoadBEARM64",
       "requirements": "Discv5.LoadBE.ARM64.requirements",
@@ -24,11 +26,42 @@
       "function": "discv5_store_be",
       "isa": "arm64",
       "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
       "document": "enr.md",
       "expectedModule": "Requirements.Discv5StoreBEARM64",
       "requirements": "Discv5.StoreBE.ARM64.requirements",
       "proofModule": "Equal.Discv5StoreBEARM64",
       "supportModules": ["Proofs.Discv5StoreBEARM64Concurrency"]
+    },
+    {
+      "function": "discv5_equal",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ByteEqualX86_64",
+      "requirements": "Discv5.Requirements.ByteEqual.X86_64.requirements",
+      "proofModule": "Equal.Discv5ByteEqualX86_64",
+      "supportModules": ["Proofs.Discv5ByteEqualX86_64Replay"]
+    },
+    {
+      "function": "discv5_load_be",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5LoadBEX86_64",
+      "requirements": "Discv5.LoadBE.X86_64.requirements",
+      "proofModule": "Equal.Discv5LoadBEX86_64",
+      "supportModules": ["Proofs.Discv5LoadBEX86_64"]
+    },
+    {
+      "function": "discv5_store_be",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5StoreBEX86_64",
+      "requirements": "Discv5.StoreBE.X86_64.requirements",
+      "proofModule": "Equal.Discv5StoreBEX86_64",
+      "supportModules": ["Proofs.Discv5StoreBEX86_64Concurrency"]
     }
   ]
 }

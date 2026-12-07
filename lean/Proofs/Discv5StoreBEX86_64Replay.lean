@@ -4,18 +4,6 @@ import X86.Theorems
 namespace Discv5.StoreBE.X86_64
 open X86
 
-private def imageBytes : List UInt8 := Image.x86_64.toList
-
-def memoryImage (base : Val) (memory : Mem) : List UInt8 :=
-  (List.range imageBytes.length).map (fun i => UInt8.ofBitVec (memory.read (base + BitVec.ofNat 64 i)))
-
-/-- The caller/loader provides the linked symbol's 31 instruction bytes. -/
-def ImageLoaded (base : Val) (memory : Mem) : Prop := memoryImage base memory = imageBytes
-
-/-- A restricted decoder, fed from live machine memory at the current RIP. -/
-def fetch (base : Val) (s : Cpu) : Option Instr :=
-  decode ((memoryImage base s.mem).drop ((s.rip - base).toNat))
-
 private theorem site_decodes : ∀ i : Fin 10,
     offsets[i.val]! < 2 ^ 64 ∧ decode (imageBytes.drop offsets[i.val]!) = some instructions[i.val]! := by
   decide +kernel
@@ -28,26 +16,6 @@ theorem fetch_instruction {base : Val} {s : Cpu} (loaded : ImageLoaded base s.me
   rw [loaded, ip, BitVec.add_comm base, BitVec.add_sub_cancel, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt bound]
   exact known
-
-/-- Instruction-fetch address and architecturally accessed data addresses. -/
-structure Observation where
-  fetch : Val
-  read : Option (Val × Nat) := none
-  write : Option Val := none
-  deriving DecidableEq
-
-private def observe (s : Cpu) (i : Instr) : Observation :=
-  match i.op with
-  | .mov .b (.mem { base := some .rdi, .. }) (.reg .rax) =>
-    ⟨s.rip, none, some s.regs.rdi⟩
-  | .ret => ⟨s.rip, some (s.regs.rsp, 8), none⟩
-  | _ => ⟨s.rip, none, none⟩
-
-inductive Retires (base : Val) : List Observation → Cpu → Cpu → Prop where
-  | stop (s : Cpu) : Retires base [] s s
-  | next {s final : Cpu} {inst : Instr} {trace : List Observation} :
-      s.ms = none → fetch base s = some inst → Retires base trace (step inst s) final →
-      Retires base (observe s inst :: trace) s final
 
 theorem Retires.unique {base : Val} {s t u : Cpu} {left right : List Observation}
     (first : Retires base left s t) (other : Retires base right s u)
@@ -95,23 +63,6 @@ private theorem jump_effect (s : Cpu) (running : s.ms = none)
   have canonicalJump := destination.symm ▸ target
   change step ⟨.jmp (.rel (-22#64)), 2⟩ s = _
   rw [step_jmp_rel (-22#64) running canonicalJump, destination]
-
-private def neutral (base : Val) (offset : Nat) : Observation :=
-  ⟨base + BitVec.ofNat 64 offset, none, none⟩
-
-private def roundTrace (base pointer : Val) : List Observation :=
-  [neutral base 8, neutral base 11, neutral base 13, neutral base 17, neutral base 20,
-    ⟨base + 23#64, none, some pointer⟩, neutral base 25, neutral base 28]
-
-private def exitTrace (base stack : Val) : List Observation :=
-  [neutral base 8, neutral base 11, ⟨base + 30#64, some (stack, 8), none⟩]
-
-def loopTrace (base stack : Val) : Nat → Val → List Observation
-  | 0, _ => exitTrace base stack
-  | n + 1, ptr => roundTrace base ptr ++ loopTrace base stack n (ptr + 1#64)
-
-def publicTrace (base stack : Val) (n : Nat) (ptr : Val) : List Observation :=
-  neutral base 0 :: loopTrace base stack n ptr
 
 private theorem write_preservesImage {base ptr : Val} {memory : Mem} (loaded : ImageLoaded base memory)
     (apart : ∀ j, j < 31 → base + BitVec.ofNat 64 j ≠ ptr) (byte : BitVec 8) :
@@ -230,31 +181,31 @@ private theorem round_effect {base : Val} {s : Cpu} {n : Nat}
   have step6 := runSite (base := base) 6 (by rwa [oldMem5]) live5 ip5'
   have step7 := runSite (base := base) 7 keepLoaded live6 ip6'
   have step8 := runSite (base := base) 8 (by rwa [mem7]) live7 ip7'
-  have a1 : observe s instructions[1]! = neutral base 8 := observeSite 1 ip
+  have a1 : observe s instructions[1]! = neutral base 8 3 := observeSite 1 ip
   change Retires base [observe s instructions[1]!] s s1 at step1
   rw [a1] at step1
-  have a2 : observe s1 instructions[2]! = neutral base 11 := observeSite 2 ip1'
+  have a2 : observe s1 instructions[2]! = neutral base 11 2 := observeSite 2 ip1'
   change Retires base [observe s1 instructions[2]!] s1 s2 at step2
   rw [a2] at step2
-  have a3 : observe s2 instructions[3]! = neutral base 13 := observeSite 3 ip2'
+  have a3 : observe s2 instructions[3]! = neutral base 13 4 := observeSite 3 ip2'
   change Retires base [observe s2 instructions[3]!] s2 s3 at step3
   rw [a3] at step3
-  have a4 : observe s3 instructions[4]! = neutral base 17 := observeSite 4 ip3'
+  have a4 : observe s3 instructions[4]! = neutral base 17 3 := observeSite 4 ip3'
   change Retires base [observe s3 instructions[4]!] s3 s4 at step4
   rw [a4] at step4
-  have a5 : observe s4 instructions[5]! = neutral base 20 := observeSite 5 ip4'
+  have a5 : observe s4 instructions[5]! = neutral base 20 3 := observeSite 5 ip4'
   change Retires base [observe s4 instructions[5]!] s4 s5 at step5
   rw [a5] at step5
-  have a6 : observe s5 instructions[6]! = ⟨base + 23#64, none, some s.regs.rdi⟩ := by
+  have a6 : observe s5 instructions[6]! = ⟨base + 23#64, 2, none, some s.regs.rdi, true⟩ := by
     have site := observeSite 6 ip5'
-    change observe s5 instructions[6]! = ⟨base + 23#64, none, some s5.regs.rdi⟩ at site
+    change observe s5 instructions[6]! = ⟨base + 23#64, 2, none, some s5.regs.rdi, true⟩ at site
     simpa only [ptr5] using site
   change Retires base [observe s5 instructions[6]!] s5 s6 at step6
   rw [a6] at step6
-  have a7 : observe s6 instructions[7]! = neutral base 25 := observeSite 7 ip6'
+  have a7 : observe s6 instructions[7]! = neutral base 25 3 := observeSite 7 ip6'
   change Retires base [observe s6 instructions[7]!] s6 s7 at step7
   rw [a7] at step7
-  have a8 : observe s7 instructions[8]! = neutral base 28 := observeSite 8 ip7'
+  have a8 : observe s7 instructions[8]! = neutral base 28 2 := observeSite 8 ip7'
   change Retires base [observe s7 instructions[8]!] s7 s8 at step8
   rw [a8] at step8
   have trace : Retires base (roundTrace base s.regs.rdi) s s8 :=
@@ -274,19 +225,6 @@ private def executeLoop : Nat → Cpu → Cpu
   | n + 1, s => executeLoop n (round s)
 
 def executeCall (s : Cpu) : Cpu := executeLoop s.regs.rdx.toNat (runAt 0 s)
-
-def writeBytes (memory : Mem) (pointer : Val) : List (BitVec 8) → Mem
-  | [] => memory
-  | b :: bs => writeBytes (memory.write pointer b) (pointer + 1#64) bs
-
-/-- The output footprint is disjoint from the exact code and the eight-byte return slot.
-Validity, write grants, and canonical data placement are caller obligations outside
-the pinned x86 model's total-memory interface. -/
-structure Separation (base stack pointer : Val) (n : Nat) : Prop where
-  code : ∀ i, i < n → ∀ j, j < 31 →
-    base + BitVec.ofNat 64 j ≠ pointer + BitVec.ofNat 64 i
-  returnSlot : ∀ i, i < n → ∀ j, j < 8 →
-    stack + BitVec.ofNat 64 j ≠ pointer + BitVec.ofNat 64 i
 
 private theorem Separation.tail {base stack pointer : Val} {n : Nat}
     (h : Separation base stack pointer (n + 1)) :
@@ -315,10 +253,6 @@ private theorem readN_write_disjoint (memory : Mem) (pointer address : Val) (byt
     simp only [Mem.readN, Mem.read_write_ne _ _ _ _ front]
     exact congrArg (fun word : Val => (word <<< 8) ||| (memory.read address).setWidth 64)
       (ih (address + 1#64) tail)
-
-/-- All general-purpose registers except the three scratch registers and RSP.
-The return operation advances RSP exactly once. -/
-def keptRegs (r : Regs) : Regs := { r with rax := 0, rcx := 0, rdi := 0, rsp := 0 }
 
 private theorem exit_effect {base : Val} {s : Cpu}
     (loaded : ImageLoaded base s.mem) (running : s.ms = none)
@@ -352,11 +286,11 @@ private theorem exit_effect {base : Val} {s : Cpu}
   have step1 := runSite (base := base) 1 loaded running ip
   have step2 := runSite (base := base) 2 (by rwa [mem1]) live1 ip1'
   have step3 := runSite (base := base) 9 (by rwa [mem2]) live2 ip2'
-  have a1 : observe s instructions[1]! = neutral base 8 := observeSite 1 ip
-  have a2 : observe s1 instructions[2]! = neutral base 11 := observeSite 2 ip1'
-  have a3 : observe s2 instructions[9]! = ⟨base + 30#64, some (s.regs.rsp, 8), none⟩ := by
+  have a1 : observe s instructions[1]! = neutral base 8 3 := observeSite 1 ip
+  have a2 : observe s1 instructions[2]! = neutral base 11 2 := observeSite 2 ip1'
+  have a3 : observe s2 instructions[9]! = ⟨base + 30#64, 1, some (s.regs.rsp, 8), none, true⟩ := by
     have site := observeSite 9 ip2'
-    change observe s2 instructions[9]! = ⟨base + 30#64, some (s2.regs.rsp, 8), none⟩ at site
+    change observe s2 instructions[9]! = ⟨base + 30#64, 1, some (s2.regs.rsp, 8), none, true⟩ at site
     simpa only [regs2] using site
   change Retires base [observe s instructions[1]!] s s1 at step1
   change Retires base [observe s1 instructions[2]!] s1 s2 at step2
@@ -422,7 +356,7 @@ private theorem loop_effect {base : Val} {s : Cpu} {n : Nat}
     · rw [regs]
       rfl
 
-private theorem writeBytes_frame (memory : Mem) (pointer addr : Val) (bytes : List (BitVec 8))
+theorem writeBytes_frame (memory : Mem) (pointer addr : Val) (bytes : List (BitVec 8))
     (outside : ∀ i, i < bytes.length → addr ≠ pointer + BitVec.ofNat 64 i) :
     (writeBytes memory pointer bytes).read addr = memory.read addr := by
   induction bytes generalizing memory pointer with
@@ -467,7 +401,7 @@ theorem fetchedCall_effect {base : Val} {s : Cpu}
   have nIP : next.rip = base + 8#64 := by rw [ip, entry]
   have count : next.regs.rcx = bitCount s.regs.rdx.toNat := by rw [regs]
   have init := runSite (base := base) 0 loaded running (by change s.rip = base + 0#64; simpa using entry)
-  have event : observe s instructions[0]! = neutral base 0 :=
+  have event : observe s instructions[0]! = neutral base 0 8 :=
     observeSite 0 (by change s.rip = base + 0#64; simpa using entry)
   change Retires base [observe s instructions[0]!] s next at init
   rw [event] at init
@@ -487,11 +421,6 @@ theorem fetchedCall_effect {base : Val} {s : Cpu}
     change (executeLoop s.regs.rdx.toNat next).mem.read addr = _
     rw [finalMem, memory]
     exact writeBytes_frame _ _ _ _ (by simpa using outside)
-
-/-- Non-GPR architecture kept across the call, plus the pinned model's
-undefined-flag oracle stream. Its consumption cursor may advance. -/
-def keptExtras (s : Cpu) :=
-  (s.fsBase, s.gsBase, s.xmm, s.mxcsr, s.mmx, s.flags.df, s.oracle.bits)
 
 set_option maxHeartbeats 2000000 in
 private theorem shift_df (k : ShiftKind) (sz : Size) (a r : Val) (n : Nat)

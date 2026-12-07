@@ -1,5 +1,5 @@
 import X86.Theorems
-import Models.Discv5ByteEqualX86_64
+import Models.Discv5ByteEqualX86_64Trace
 import Proofs.Discv5ByteEqual
 
 namespace Discv5.Model.ByteEqual.X86_64
@@ -307,27 +307,6 @@ theorem executeCall_effect (initial : Cpu) (running : initial.ms = none)
   have result := loop_effect start _ live count zeroRax startLoop startExit startReturn
   simpa only [executeCall, start, regs, mem, sameBytes, Reference.byteEqual, List.all_eq_true,
     List.mem_range, beq_iff_eq, eq_self, true_and, saved] using result
-
-private def siteAt (offset : Nat) : Option (Fin 14) :=
-  (List.finRange 14).find? (fun site => offsets[site.val]! == offset)
-
-private def codeBytes (memory : Mem) (address : Val) (width : Nat) : List UInt8 :=
-  (List.range width).map (fun i => UInt8.ofBitVec (memory.read (address + BitVec.ofNat 64 i)))
-
-private def siteBytes (site : Fin 14) : List UInt8 :=
-  (Image.x86_64Bytes.drop offsets[site.val]!).take instructions[site.val]!.len
-
-/-- The model memory contains every byte of every instruction at the relocated address.
-The modeled memory contains values and the caller must independently establish execute access. -/
-def ImageLoaded (base : Val) (memory : Mem) : Prop :=
-  ∀ site : Fin 14,
-    codeBytes memory (base + BitVec.ofNat 64 offsets[site.val]!) instructions[site.val]!.len =
-      siteBytes site
-
-/-- Decode the live bytes of the instruction at the current instruction pointer. -/
-def fetch (base : Val) (s : Cpu) : Option Instr := do
-  let site ← siteAt (s.rip - base).toNat
-  decode (codeBytes s.mem s.rip instructions[site.val]!.len)
 
 private theorem check_sites : ∀ site : Fin 14,
     siteAt offsets[site.val]! = some site ∧ offsets[site.val]! < 2 ^ 64 ∧

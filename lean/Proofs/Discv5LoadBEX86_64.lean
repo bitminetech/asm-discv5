@@ -5,11 +5,6 @@ namespace Discv5.LoadBE.X86_64
 
 open X86
 
-/-- Excludes the integer registers, RIP, arithmetic flags and model oracle.
-In particular, memory, DF, vector state, segment bases and stop status remain visible. -/
-def protectedState (s : Cpu) : Cpu :=
-  { s with regs := {}, rip := 0, flags := { df := s.flags.df }, oracle := .zero }
-
 private structure Effect (before after : Cpu) (regs : Regs) (ip : Val) : Prop where
   regsEq : after.regs = regs
   ipEq : after.rip = ip
@@ -24,6 +19,11 @@ private theorem Effect.running {a b : Cpu} {regs : Regs} {ip : Val}
     (effect : Effect a b regs ip) (running : a.ms = none) : b.ms = none := by
   have h := congrArg Cpu.ms effect.preserved
   exact h.trans running
+
+private theorem Effect.direction {a b : Cpu} {regs : Regs} {ip : Val}
+    (effect : Effect a b regs ip) : b.flags.df = a.flags.df := by
+  have h := congrArg (fun s : Cpu => s.flags.df) effect.preserved
+  exact h
 
 private theorem and_full (v : Val) : v &&& 18446744073709551615#64 = v :=
   BitVec.and_allOnes
@@ -126,28 +126,12 @@ private theorem return_effect (s : Cpu) (live : s.ms = none)
     simp [ret, step, Cpu.stopped, live, Op.lockIllegal, Cpu.setReg, Cpu.readMem, Regs.get,
       Regs.set, target, Value.writeView, protectedState]
 
-/-- Instruction fetch address and any data-read address and width in bytes. -/
-abbrev Access := Val × Option (Val × Nat)
-
-def observe (i : Instr) (s : Cpu) : Access :=
-  (s.rip, match i.op with
-    | .movx _ _ width _ (.mem ea) => some (ea.addr s (s.rip + BitVec.ofNat 64 i.len), width.bytes)
-    | .ret => some (s.regs.rsp, 8)
-    | _ => none)
-
-inductive Retires (base : Val) : Cpu → List Access → Cpu → Prop where
-  | done (state : Cpu) : Retires base state [] state
-  | next {s final : Cpu} {tail : List Access} (i : Instr)
-      (live : s.ms = none) (fetched : fetch base s = some i)
-      (rest : Retires base (step i s) tail final) :
-      Retires base s (observe i s :: tail) final
-
 theorem Retires.trans {base : Val} {a b c : Cpu} {first second : List Access}
     (left : Retires base a first b) (right : Retires base b second c) :
     Retires base a (first ++ second) c := by
   induction left with
   | done => exact right
-  | next i live fetched rest ih => exact .next i live fetched (ih right)
+  | next i live fetched member memory rest ih => exact .next i live fetched member memory (ih right)
 
 theorem replay_deterministic {base : Val} {s l r : Cpu} {left right : List Access}
     (runLeft : Retires base s left l) (runRight : Retires base s right r)
@@ -157,10 +141,10 @@ theorem replay_deterministic {base : Val} {s l r : Cpu} {left right : List Acces
     cases runRight with
     | done => exact ⟨rfl, rfl⟩
     | next => simp at sameLength
-  | next i live fetched rest ih =>
+  | next i live fetched _ _ rest ih =>
     cases runRight with
     | done => simp at sameLength
-    | next j liveOther fetchedOther restOther =>
+    | next j liveOther fetchedOther _ _ restOther =>
       cases Option.some.inj (fetched.symm.trans fetchedOther)
       obtain ⟨rfl, rfl⟩ := ih restOther (by simpa using sameLength)
       exact ⟨rfl, rfl⟩
@@ -178,24 +162,9 @@ private theorem fetched_at {s : Cpu} {base : Val} {i : Instr} {offset : Nat}
 private theorem retire_at {s : Cpu} {base : Val} {i : Instr} {offset : Nat}
     (image : ImageLoaded base s.mem) (live : s.ms = none) (inImage : offset < 2 ^ 64)
     (pc : s.rip = base + BitVec.ofNat 64 offset)
-    (decoded : decode (byteImage.drop offset) = some i) :
-    Retires base s [observe i s] (step i s) :=
-  .next i live (fetched_at image inImage pc decoded) (.done _)
-
-private def roundTrace (base pointer : Val) : List Access :=
-  [(base + 2, none), (base + 5, none), (base + 7, none), (base + 11, some (pointer, 1)),
-   (base + 14, none), (base + 17, none), (base + 20, none), (base + 23, none)]
-
-private def returnTrace (base stack : Val) : List Access :=
-  [(base + 2, none), (base + 5, none), (base + 25, some (stack, 8))]
-
-private def loopTrace (base pointer stack : Val) : Nat → List Access
-  | 0 => returnTrace base stack
-  | n + 1 => roundTrace base pointer ++ loopTrace base (pointer + 1) stack n
-
-/-- Architectural observations of a call for its public pointer, length, stack and code base. -/
-def callTrace (base pointer stack : Val) (n : Nat) : List Access :=
-  (base, none) :: loopTrace base pointer stack n
+    (decoded : decode (byteImage.drop offset) = some i) (member : i ∈ instructions)
+    (memory : (step i s).mem = s.mem) : Retires base s [observe i s] (step i s) :=
+  .next i live (fetched_at image inImage pc decoded) member memory (.done _)
 
 private theorem loopTrace_length (base pointer stack : Val) (n : Nat) :
     (loopTrace base pointer stack n).length = 8 * n + 3 := by
@@ -213,7 +182,7 @@ private theorem at_entry {base : Val} {s : Cpu} (image : ImageLoaded base s.mem)
     (live : s.ms = none) (pc : s.rip = base) :
     Retires base s [(base, none)] (step clear s) := by
   have run := retire_at (i := clear) (offset := 0) image live (by decide) (by simpa using pc)
-    (by decide +kernel)
+    (by decide +kernel) (by simp [instructions]) (clear_effect s live).memory
   have eq : observe clear s = (base, none) := by simp [observe, clear, pc]
   rwa [eq] at run
 
@@ -233,9 +202,9 @@ private theorem at_test {base : Val} {s : Cpu} (image : ImageLoaded base s.mem)
     rw [checkedPc, BitVec.add_assoc]
     exact target
   have second := branch_effect checked (first.running live) htarget
-  have firstRun := retire_at (i := test) (offset := 2) image live (by decide) pc (by decide +kernel)
+  have firstRun := retire_at (i := test) (offset := 2) image live (by decide) pc (by decide +kernel) (by simp [instructions]) first.memory
   have secondRun := retire_at (i := branch) (offset := 5) checkedImage (first.running live)
-    (by decide) checkedPc (by decide +kernel)
+    (by decide) checkedPc (by decide +kernel) (by simp [instructions]) second.memory
   have firstObs : observe test s = (base + 2#64, none) := by simp [observe, test, pc]
   have secondObs : observe branch checked = (base + 5#64, none) := by
     simp [observe, branch, checkedPc]
@@ -306,17 +275,17 @@ private theorem at_round {base : Val} {s : Cpu} (image : ImageLoaded base s.mem)
     rfl
   have backEffect := back_effect decremented decreaseLive (backPc.symm ▸ loopTarget)
   have shiftRun := retire_at (i := shiftByte) (offset := 7) guardImage guardLive
-    (by decide) guardPc (by decide +kernel)
+    (by decide) guardPc (by decide +kernel) (by simp [instructions]) shiftEffect.memory
   have loadRun := retire_at (i := loadByte) (offset := 11) shiftImage shiftLive
-    (by decide) shiftPc (by decide +kernel)
+    (by decide) shiftPc (by decide +kernel) (by simp [instructions]) loadEffect.memory
   have combineRun := retire_at (i := combine) (offset := 14) loadImage loadLive
-    (by decide) loadPc (by decide +kernel)
+    (by decide) loadPc (by decide +kernel) (by simp [instructions]) combineEffect.memory
   have advanceRun := retire_at (i := advancePointer) (offset := 17) combineImage combineLive
-    (by decide) combinePc (by decide +kernel)
+    (by decide) combinePc (by decide +kernel) (by simp [instructions]) advanceEffect.memory
   have decreaseRun := retire_at (i := decreaseCount) (offset := 20) advanceImage advanceLive
-    (by decide) advancePc (by decide +kernel)
+    (by decide) advancePc (by decide +kernel) (by simp [instructions]) decreaseEffect.memory
   have backRun := retire_at (i := again) (offset := 23) decreaseImage decreaseLive
-    (by decide) decreasePc (by decide +kernel)
+    (by decide) decreasePc (by decide +kernel) (by simp [instructions]) backEffect.memory
   have shiftObs : observe shiftByte guard = (base + 7#64, none) := by
     simp [observe, shiftByte, guardPc]
   have loadObs : observe loadByte shifted = (base + 11#64, some (s.regs.rdi, 1)) := by
@@ -351,7 +320,8 @@ private theorem at_return {base : Val} {s : Cpu} (image : ImageLoaded base s.mem
     (exitTarget : canonical (base + 25#64) = true)
     (returnTarget : canonical (s.mem.readSize .q s.regs.rsp) = true) :
     ∃ final, Retires base s (returnTrace base s.regs.rsp) final ∧
-      Effect s final {s.regs with rsp := s.regs.rsp + 8} (s.mem.readSize .q s.regs.rsp) := by
+      Effect s final {s.regs with rsp := s.regs.rsp + 8} (s.mem.readSize .q s.regs.rsp) ∧
+      { final.flags with af := false } = { pf := true, zf := true, df := s.flags.df } := by
   let guard := step branch (step test s)
   obtain ⟨guardRun, guardEffect⟩ := at_test image live pc exitTarget
   have guardPc : guard.rip = base + 25#64 := by simpa [empty] using guardEffect.ipEq
@@ -361,35 +331,42 @@ private theorem at_return {base : Val} {s : Cpu} (image : ImageLoaded base s.mem
     rwa [guardEffect.memory, guardEffect.regsEq]
   have retEffect := return_effect guard guardLive retTarget
   have retRun := retire_at (i := ret) (offset := 25) guardImage guardLive
-    (by decide) guardPc (by decide +kernel)
+    (by decide) guardPc (by decide +kernel) (by simp [instructions]) retEffect.memory
   have retObs : observe ret guard = (base + 25#64, some (s.regs.rsp, 8)) := by
     simp [observe, ret, guardPc]
     rw [guardEffect.regsEq]
   rw [retObs] at retRun
   refine ⟨step ret guard, guardRun.trans retRun,
-    ⟨?_, ?_, retEffect.preserved.trans guardEffect.preserved⟩⟩
+    ⟨?_, ?_, retEffect.preserved.trans guardEffect.preserved⟩, ?_⟩
   · rw [retEffect.regsEq, guardEffect.regsEq]
   · rw [retEffect.ipEq, guardEffect.memory, guardEffect.regsEq]
-
-def inputBytes (memory : Mem) (pointer : Val) : Nat → List UInt8
-  | 0 => []
-  | n + 1 => UInt8.ofBitVec (memory.read pointer) :: inputBytes memory (pointer + 1) n
+  · have firstLive := (test_effect s live).1.running live
+    have testFlags : { (step test s).flags with af := false } =
+        { pf := true, zf := true, df := s.flags.df } := by
+      simp [test, step, Cpu.stopped, live, Op.lockIllegal, wellFormed2, Operand.isMem, Cpu.readOperand,
+        Cpu.getReg, Regs.get, empty, Cpu.undefBit, Cpu.setFlags, Cpu.setRip, Value.trunc,
+        Flags.logic, Flags.fromResult]
+      decide +kernel
+    have branchFlags : guard.flags = (step test s).flags := by
+      change (step branch (step test s)).flags = _
+      have target : canonical ((step test s).rip + 20#64) = true := by
+        rw [(test_effect s live).1.ipEq, pc, BitVec.add_assoc, BitVec.add_assoc]
+        exact exitTarget
+      generalize step test s = checked at firstLive target ⊢
+      by_cases take : checked.flags.zf <;>
+        simp [branch, step, Cpu.stopped, firstLive, Op.lockIllegal, Cc.eval, take,
+          Cpu.setRipChecked, Cpu.setRip, BitVec.add_assoc, target]
+    have retFlags : (step ret guard).flags = guard.flags := by
+      have liveGuard : guard.ms = none := guardLive
+      simp [ret, step, Cpu.stopped, liveGuard, Op.lockIllegal, Cpu.readMem, Regs.get,
+        retTarget, Cpu.setReg]
+    rwa [retFlags, branchFlags]
 
 private theorem inputBytes_length (memory : Mem) (pointer : Val) (n : Nat) :
     (inputBytes memory pointer n).length = n := by
   induction n generalizing pointer with
   | zero => rfl
   | succ n ih => simp [inputBytes, ih]
-
-/-- Projects all GPRs except the four scratch registers and RSP, which is checked separately. -/
-def keptRegs (regs : Regs) : Regs :=
-  { regs with rax := 0, rcx := 0, rdi := 0, rsi := 0, rsp := 0 }
-
-structure Returns (before after : Cpu) : Prop where
-  address : after.rip = before.mem.readSize .q before.regs.rsp
-  stack : after.regs.rsp = before.regs.rsp + 8
-  registers : keptRegs after.regs = keptRegs before.regs
-  ambient : protectedState after = protectedState before
 
 private theorem count_positive (n : Nat) (small : n + 1 ≤ 8) :
     BitVec.ofNat 64 (n + 1) ≠ 0#64 := by
@@ -410,14 +387,20 @@ private theorem runLoop (base : Val) (n : Nat) (s : Cpu)
     (exitTarget : canonical (base + 25#64) = true) (loopTarget : canonical (base + 2#64) = true)
     (returnTarget : canonical (s.mem.readSize .q s.regs.rsp) = true) :
     ∃ final, Retires base s (loopTrace base s.regs.rdi s.regs.rsp n) final ∧
-      final.regs.rax = accumulate s.regs.rax (inputBytes s.mem s.regs.rdi n) ∧ Returns s final := by
+      final.regs.rax = accumulate s.regs.rax (inputBytes s.mem s.regs.rdi n) ∧ Returns s final ∧
+      ScratchResult s final n (inputBytes s.mem s.regs.rdi n) := by
   induction n generalizing s with
   | zero =>
-    obtain ⟨final, run, effect⟩ := at_return image live pc count exitTarget returnTarget
-    refine ⟨final, run, ?_, ⟨effect.ipEq, ?_, ?_, effect.preserved⟩⟩
+    obtain ⟨final, run, effect, flags⟩ := at_return image live pc count exitTarget returnTarget
+    refine ⟨final, run, ?_, ⟨effect.ipEq, ?_, ?_, effect.preserved, flags⟩, ⟨?_, ?_, ?_⟩⟩
     · rw [effect.regsEq]
       rfl
     · rw [effect.regsEq]
+    · rw [effect.regsEq]
+      rfl
+    · rwa [effect.regsEq]
+    · rw [effect.regsEq]
+      simp
     · rw [effect.regsEq]
       rfl
   | succ n ih =>
@@ -431,10 +414,10 @@ private theorem runLoop (base : Val) (n : Nat) (s : Cpu)
     have sameStack : after.regs.rsp = s.regs.rsp := by rw [headEffect.regsEq]
     have nextReturn : canonical (after.mem.readSize .q after.regs.rsp) = true := by
       rwa [headEffect.memory, sameStack]
-    obtain ⟨final, tailRun, result, returned⟩ := ih after (by omega) (headEffect.image image)
+    obtain ⟨final, tailRun, result, returned, scratch⟩ := ih after (by omega) (headEffect.image image)
       (headEffect.running live) headEffect.ipEq nextCount nextReturn
     refine ⟨final, ?_, ?_, ⟨?_, returned.stack.trans (congrArg (· + 8) sameStack), ?_,
-      returned.ambient.trans headEffect.preserved⟩⟩
+      returned.ambient.trans headEffect.preserved, ?_⟩, ⟨scratch.count, ?_, ?_⟩⟩
     · have joined := headRun.trans tailRun
       rw [nextPointer, sameStack] at joined
       exact joined
@@ -443,26 +426,32 @@ private theorem runLoop (base : Val) (n : Nat) (s : Cpu)
     · rw [returned.address, sameStack, headEffect.memory]
     · rw [returned.registers, headEffect.regsEq]
       rfl
+    · rw [returned.definedFlags, headEffect.direction]
+    · rw [scratch.pointer, nextPointer]
+      simp [BitVec.ofNat_add, BitVec.add_assoc, BitVec.add_comm 1#64]
+    · rw [scratch.octet, headEffect.memory, nextPointer, headEffect.regsEq]
+      rfl
 
 /-- Replay of the linked symbol under x86lean step semantics, using bytes from the initial memory
 image. The return consumes one caller return word. The byte input and memory are unchanged. -/
-theorem replay (s : Cpu) (n : Nat) (small : n ≤ 8)
+theorem replay_with_scratch (s : Cpu) (n : Nat) (small : n ≤ 8)
     (image : ImageLoaded s.rip s.mem) (live : s.ms = none) (count : s.regs.rsi = BitVec.ofNat 64 n)
     (exitTarget : canonical (s.rip + 25#64) = true) (loopTarget : canonical (s.rip + 2#64) = true)
     (returnTarget : canonical (s.mem.readSize .q s.regs.rsp) = true) :
     ∃ final, Retires s.rip s (callTrace s.rip s.regs.rdi s.regs.rsp n) final ∧
-      final.regs.rax.toNat = reference (inputBytes s.mem s.regs.rdi n) ∧ Returns s final := by
+      final.regs.rax.toNat = reference (inputBytes s.mem s.regs.rdi n) ∧ Returns s final ∧
+      ScratchResult s final n (inputBytes s.mem s.regs.rdi n) := by
   let start := step clear s
   have firstRun := at_entry image live rfl
   have firstEffect := clear_effect s live
   have startReturn : canonical (start.mem.readSize .q start.regs.rsp) = true := by
     rwa [firstEffect.memory, firstEffect.regsEq]
-  obtain ⟨final, loopRun, result, returned⟩ := runLoop s.rip n start small (firstEffect.image image)
+  obtain ⟨final, loopRun, result, returned, scratch⟩ := runLoop s.rip n start small (firstEffect.image image)
     (firstEffect.running live) firstEffect.ipEq (by rwa [firstEffect.regsEq]) exitTarget loopTarget startReturn
   have startPointer : start.regs.rdi = s.regs.rdi := by rw [firstEffect.regsEq]
   have startStack : start.regs.rsp = s.regs.rsp := by rw [firstEffect.regsEq]
   refine ⟨final, ?_, ?_, ⟨?_, returned.stack.trans (congrArg (· + 8) startStack), ?_,
-    returned.ambient.trans firstEffect.preserved⟩⟩
+    returned.ambient.trans firstEffect.preserved, ?_⟩, ⟨scratch.count, ?_, ?_⟩⟩
   · have joined := firstRun.trans loopRun
     rw [startPointer, startStack] at joined
     exact joined
@@ -472,5 +461,19 @@ theorem replay (s : Cpu) (n : Nat) (small : n ≤ 8)
   · rw [returned.address, startStack, firstEffect.memory]
   · rw [returned.registers, firstEffect.regsEq]
     rfl
+
+  · rw [returned.definedFlags, firstEffect.direction]
+  · rw [scratch.pointer, startPointer]
+  · rw [scratch.octet, firstEffect.memory, startPointer, firstEffect.regsEq]
+
+theorem replay (s : Cpu) (n : Nat) (small : n ≤ 8)
+    (image : ImageLoaded s.rip s.mem) (live : s.ms = none) (count : s.regs.rsi = BitVec.ofNat 64 n)
+    (exitTarget : canonical (s.rip + 25#64) = true) (loopTarget : canonical (s.rip + 2#64) = true)
+    (returnTarget : canonical (s.mem.readSize .q s.regs.rsp) = true) :
+    ∃ final, Retires s.rip s (callTrace s.rip s.regs.rdi s.regs.rsp n) final ∧
+      final.regs.rax.toNat = reference (inputBytes s.mem s.regs.rdi n) ∧ Returns s final := by
+  obtain ⟨final, run, value, preserved, _⟩ :=
+    replay_with_scratch s n small image live count exitTarget loopTarget returnTarget
+  exact ⟨final, run, value, preserved⟩
 
 end Discv5.LoadBE.X86_64
