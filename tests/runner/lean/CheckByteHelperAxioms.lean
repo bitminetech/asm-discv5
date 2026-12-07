@@ -23,6 +23,9 @@ run_cmd do
     ``Discv5.Model.ByteEqual.X86_64.offsets_cover_image,
     ``Discv5.Model.ByteEqual.X86_64.executeCall_effect,
     ``Discv5.Model.ByteEqual.X86_64.fetch_instruction,
+    ``Discv5.Model.ByteEqual.X86_64.replay_returns,
+    ``Discv5.Model.ByteEqual.X86_64.Replay.completed_unique,
+    ``Discv5.Model.ByteEqual.X86_64.callSites_length,
     ``Discv5.LoadBE.accumulate_matches_reference,
     ``Discv5.LoadBE.ARM64.decode_image,
     ``Discv5.LoadBE.ARM64.replay,
@@ -30,6 +33,10 @@ run_cmd do
     ``Discv5.LoadBE.ARM64.ObservedStep.sameMemoryAndStack,
     ``Discv5.LoadBE.ARM64.callable,
     ``Discv5.LoadBE.ARM64.public_trace,
+    ``Discv5.LoadBE.RISCV64.image_bytes,
+    ``Discv5.LoadBE.RISCV64.decode_linked,
+    ``Discv5.LoadBE.RISCV64.compressed_expansion,
+    ``Discv5.LoadBE.RISCV64.execute_load_byte,
     ``Discv5.LoadBE.X86_64.image_decode,
     ``Discv5.LoadBE.X86_64.replay,
     ``Discv5.LoadBE.X86_64.replay_deterministic,
@@ -52,7 +59,11 @@ run_cmd do
     ``Discv5.StoreBE.X86_64.store_effect,
     ``Discv5.StoreBE.X86_64.copy_effect,
     ``Discv5.StoreBE.X86_64.increment_effect,
-    ``Discv5.StoreBE.X86_64.return_effect]
+    ``Discv5.StoreBE.X86_64.return_effect,
+    ``Discv5.StoreBE.X86_64.fetch_instruction,
+    ``Discv5.StoreBE.X86_64.fetchedCall_effect,
+    ``Discv5.StoreBE.X86_64.executeCall_keeps,
+    ``Discv5.StoreBE.X86_64.Retires.unique]
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
   for name in names do
     let axioms ← collectAxioms name

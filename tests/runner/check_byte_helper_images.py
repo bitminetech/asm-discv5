@@ -72,8 +72,13 @@ def text_relocations(obj, section):
     if len(tables) != 2:
         raise ValueError(f"{obj}: repeated relocation table for {section}")
     table = tables[1].split("RELOCATION RECORDS FOR [")[0]
-    return [(int(offset, 16), kind, target) for offset, kind, target in
-            re.findall(r"^([0-9a-f]+)[ \t]+(\S+)[ \t]+(\S+)[ \t]*$", table, re.M)]
+    relocations = []
+    for row in table.splitlines():
+        columns = row.split(maxsplit=2)
+        if columns and columns[0] != "OFFSET":
+            offset, kind, target = columns
+            relocations.append((int(offset, 16), kind, target))
+    return relocations
 
 
 def relocate_leaf(body, address, isa, symbols, relocations):
