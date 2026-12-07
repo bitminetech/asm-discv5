@@ -957,6 +957,20 @@
       "proofModule": "Equal.Discv5LookupDistancesX86_64"
     },
     {
+      "function": "discv5_msg_finish",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "localCalls": [
+        {"function": "discv5_rlp_header", "offset": 92},
+        {"function": "discv5_copy", "offset": 108}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5MsgFinishARM64",
+      "requirements": "Discv5.MsgFinish.ARM64.requirements",
+      "proofModule": "Equal.Discv5MsgFinishARM64"
+    },
+    {
       "function": "discv5_emit_done",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

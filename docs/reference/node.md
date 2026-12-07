@@ -1217,6 +1217,10 @@ discv5_msg_finish(scratch, type, end) -> nothing
 | `type` | input | u64 in a register |
 | `end` | input | the end of the payload at SC_TMP |
 
+### Caller must
+
+- Supply the writable step scratch, a stable encoded payload within its allocated extent, and the private core ABI stack. The type byte, payload length, and resulting RLP list prefix must fit the documented message buffer.
+
 ### Function does
 
 - Writes the type byte, a list header and the payload.
@@ -1235,6 +1239,10 @@ discv5_msg_finish(scratch, type, end) -> nothing
 - Symbol: `discv5_msg_finish`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `type`, `end`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the exact message descriptor and bytes, with the checked EthLib list-prefix and copy calls. [Pinned EthLib encoding](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Serialization/Rlp/Encode.lean) · [Expected Lean statement](../../lean/Requirements/Discv5MsgFinishARM64.lean)
 
 ## Function `discv5_send_message`
 
