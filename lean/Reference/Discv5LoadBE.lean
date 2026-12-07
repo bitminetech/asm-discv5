@@ -1,10 +1,8 @@
-import Std
+import EthLib.Base.ByteOrder
 
 namespace Discv5.LoadBE
 
-/-- Positional value of bytes in network order. The first byte has the highest weight. -/
-def reference : List UInt8 → Nat
-  | [] => 0
-  | byte :: tail => byte.toNat * 256 ^ tail.length + reference tail
+/-- EthLib's unsigned interpretation of bytes in network order. -/
+def reference (bytes : List UInt8) : Nat := EthLib.Base.ByteOrder.ofBE bytes
 
 end Discv5.LoadBE

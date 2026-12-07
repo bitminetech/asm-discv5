@@ -2,15 +2,15 @@ import Models.Discv5LoadBE
 
 namespace Discv5.LoadBE
 
-theorem reference_lt (bytes : List UInt8) : reference bytes < 256 ^ bytes.length := by
-  induction bytes with
-  | nil => decide
-  | cons byte tail ih =>
-    have byteBound : byte.toNat < 256 := byte.toBitVec.isLt
-    have upper := Nat.mul_le_mul_right (256 ^ tail.length) (show byte.toNat + 1 ≤ 256 by omega)
-    simp only [Nat.add_mul, Nat.one_mul] at upper
-    simp only [reference, List.length_cons, Nat.pow_succ']
-    omega
+theorem reference_lt (bytes : List UInt8) : reference bytes < 256 ^ bytes.length :=
+  EthLib.Base.ByteOrder.ofBE_lt bytes
+
+private theorem reference_cons (head : UInt8) (tail : List UInt8) :
+    reference (head :: tail) = head.toNat * 256 ^ tail.length + reference tail := by
+  change EthLib.Base.ByteOrder.ofBE (head :: tail) =
+    head.toNat * 256 ^ tail.length + EthLib.Base.ByteOrder.ofBE tail
+  rw [EthLib.Base.ByteOrder.ofBE_eq_foldl, List.foldl_cons, EthLib.Base.ByteOrder.foldl_ofBE]
+  simp [Nat.mul_comm]
 
 private theorem appendByte_nat (value : BitVec 64) (byte : UInt8) :
     appendByte value byte = BitVec.ofNat 64 (value.toNat * 256 + byte.toNat) := by
@@ -37,7 +37,7 @@ private theorem accumulate_ofNat (value : Nat) (bytes : List UInt8) :
     accumulate (BitVec.ofNat 64 value) bytes =
       BitVec.ofNat 64 (value * 256 ^ bytes.length + reference bytes) := by
   induction bytes generalizing value with
-  | nil => simp [accumulate, reference]
+  | nil => simp [accumulate, reference, EthLib.Base.ByteOrder.ofBE_eq_foldl]
   | cons head tail ih =>
     rw [accumulate, appendByte_nat]
     have normalization :
@@ -48,7 +48,7 @@ private theorem accumulate_ofNat (value : Nat) (bytes : List UInt8) :
       rw [Nat.add_mod ((value % 2 ^ 64) * 256), Nat.mod_mul_mod, ← Nat.add_mod]
     rw [normalization, ih]
     congr 1
-    simp only [reference, List.length_cons, Nat.pow_succ', Nat.add_mul, Nat.mul_assoc]
+    simp only [reference_cons, List.length_cons, Nat.pow_succ', Nat.add_mul, Nat.mul_assoc]
     omega
 
 /-- The 64-bit loop accumulator equals the positional reference for every legal extent. -/
