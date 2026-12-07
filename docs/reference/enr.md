@@ -161,6 +161,7 @@ discv5_enr_text_decode(text, record) -> status
 ### Proofs
 
 - `equal` covers the ARM64 entry on Linux, Windows, and macOS. It verifies that the decoder checks the complete input alphabet before deciding capacity and leaves the output unchanged on error. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENRTextDecodeARM64.lean)
+- `equal` covers the x86-64 entry on Linux, Windows, and macOS. It checks the emitted Base64URL bytes, the capacity check and published output metadata, preservation of the output on error, and the private stack and return slot. [Expected Lean statement](../../lean/Requirements/Discv5ENRTextDecodeX86_64.lean)
 
 ## Function `discv5_local_record`
 

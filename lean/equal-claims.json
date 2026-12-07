@@ -613,6 +613,16 @@
       "proofModule": "Equal.Discv5ENRTextDecodeARM64"
     },
     {
+      "function": "discv5_enr_text_decode",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "macosSymbol": "_discv5_enr_text_decode",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ENRTextDecodeX86_64",
+      "requirements": "Discv5.ENRTextDecode.X86_64.requirements",
+      "proofModule": "Equal.Discv5ENRTextDecodeX86_64"
+    },
+    {
       "function": "discv5_node_remove",
       "isa": "riscv64",
       "profile": "position-independent-core-leaf",
