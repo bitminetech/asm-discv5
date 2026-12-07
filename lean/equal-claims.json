@@ -337,6 +337,22 @@
       "proofModule": "Equal.Discv5RequestMessageARM64"
     },
     {
+      "function": "discv5_request_message",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 177,
+      "localCalls": [
+        {"function": "discv5_store_be", "offset": 44},
+        {"function": "discv5_rlp_uint", "offset": 70},
+        {"function": "discv5_rlp_uint", "offset": 118},
+        {"function": "discv5_msg_finish", "offset": 157}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestMessageX86_64",
+      "requirements": "Discv5.RequestMessage.X86_64.requirements",
+      "proofModule": "Equal.Discv5RequestMessageX86_64"
+    },
+    {
       "function": "discv5_rlp_header",
       "isa": "riscv64",
       "profile": "position-independent-core-leaf",
