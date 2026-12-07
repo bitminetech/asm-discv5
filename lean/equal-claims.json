@@ -622,6 +622,28 @@
       "expectedModule": "Requirements.Discv5NodeRemoveRISCV64",
       "requirements": "Discv5.Requirements.NodeRemove.RISCV64.requirements",
       "proofModule": "Equal.Discv5NodeRemoveRISCV64"
+    },
+    {
+      "function": "discv5_action",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "localCalls": [{"function": "discv5_zero", "offset": 96}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ActionARM64",
+      "requirements": "Discv5.Action.ARM64.requirements",
+      "proofModule": "Equal.Discv5ActionARM64"
+    },
+    {
+      "function": "discv5_request_find",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "localCalls": [{"function": "discv5_equal", "offset": 84}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestFindARM64",
+      "requirements": "Discv5.RequestFind.ARM64.requirements",
+      "proofModule": "Equal.Discv5RequestFindARM64"
     }
   ]
 }

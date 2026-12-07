@@ -398,6 +398,10 @@ discv5_action(scratch, kind, size) -> action or 0
 | `kind` | input | u64 in a register |
 | `size` | input | u64 in a register, a multiple of 8 |
 
+### Caller must
+
+- Supply a valid action buffer with an accurate size header and a used count within its allocation. Provide exclusive access to the action buffer and keep the context pointer stable through return. The requested size is at least the 16-byte action header and a multiple of eight.
+
 ### Function does
 
 - Returns the new action, zeroed, with `size` and `kind` set, after the actions so far.
@@ -417,6 +421,10 @@ discv5_action(scratch, kind, size) -> action or 0
 - Symbol: `discv5_action`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the action or 0, not a status.
 - Argument order: `scratch`, `kind`, `size`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The proof binds the successful path to the verified zeroing routine and checks that the capacity-rejection path leaves the action buffer unchanged. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ActionARM64.lean)
 
 ## Function `discv5_send_packet`
 
@@ -707,6 +715,10 @@ discv5_request_find(scratch, nonce) -> request or 0
 | `scratch` | scratch | `StepScratch` |
 | `nonce` | input | 12 bytes |
 
+### Caller must
+
+- Keep the nonce, request table, and scratch context's state pointer readable and stable through return. Keep the ABI frame private. Request activity markers, packet nonces, and buffer addresses are public for this lookup.
+
 ### Function does
 
 - Returns the request slot, or 0.
@@ -725,6 +737,10 @@ discv5_request_find(scratch, nonce) -> request or 0
 - Symbol: `discv5_request_find`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the slot or 0, not a status.
 - Argument order: `scratch`, `nonce`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It proves first-match selection and binds each nonce comparison to the checked `discv5_equal` routine. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RequestFindARM64.lean)
 
 ## Function `discv5_request_match`
 
