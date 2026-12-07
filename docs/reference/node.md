@@ -1088,6 +1088,12 @@ discv5_ip_fits(scratch, endpoint, bucket, exclude) -> 1 or 0
 | `bucket` | input | u64 in a register |
 | `exclude` | input | a `NodeSlot` not to count, or 0 |
 
+### Caller must
+
+- Supply a family 4 or 6 endpoint, its configured subnet prefix, and stable readable context, IP policy and routing table regions.
+- Keep the private core ABI stack separate from the read and code regions. Concurrent invocations may share stable read regions and each has its own stack.
+- Treat the endpoint and routing metadata used by the public trace model as public, and keep stack contents private.
+
 ### Function does
 
 - Returns 1 when both limits are 0.
@@ -1110,6 +1116,10 @@ discv5_ip_fits(scratch, endpoint, bucket, exclude) -> 1 or 0
 - Symbol: `discv5_ip_fits`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `scratch`, `endpoint`, `bucket`, `exclude`.
+
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It checks the 442-slot scan, the disabled limits, the exclusion, and all three linked calls. It also verifies the private stack, access grants, and the public address trace. [Expected Lean statement](../../lean/Requirements/Discv5IPFitsARM64.lean)
 
 ## Function `discv5_node_add`
 

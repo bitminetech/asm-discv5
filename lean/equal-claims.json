@@ -281,6 +281,22 @@
       "supportModules": ["Proofs.Discv5IPLANARM64Contract", "Proofs.Discv5ZeroARM64Trace"]
     },
     {
+      "function": "discv5_ip_fits",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 292,
+      "localCalls": [
+        {"function": "discv5_ip_lan", "offset": 76},
+        {"function": "discv5_prefix_equal", "offset": 164},
+        {"function": "discv5_ip_lan", "offset": 184}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5IPFitsARM64",
+      "requirements": "Discv5.IPFits.ARM64.requirements",
+      "proofModule": "Equal.Discv5IPFitsARM64"
+    },
+    {
       "function": "discv5_rlp_header",
       "isa": "riscv64",
       "profile": "position-independent-core-leaf",
