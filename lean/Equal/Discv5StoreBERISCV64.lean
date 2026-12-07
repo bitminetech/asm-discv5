@@ -137,6 +137,7 @@ private theorem peer_suffix {layout : Placement} {base peer : Address} {s mid t 
     {trace before after : List Access} {byte : BitVec 8}
     (entry : Entry layout base s) (call : Call base s t trace)
     (beforeRun : Retires base s before mid) (pieces : trace = before ++ after)
+    (ordinary : layout.ordinary peer)
     (outsideCode : ∀ a, (codeRegion base).Contains a → layout.physical a ≠ peer)
     (outsideOutput : ¬outputBacking layout s peer.toNat) :
     Retires base (patchRAM mid peer byte) after (patchRAM t peer byte) := by
@@ -159,7 +160,7 @@ private theorem peer_suffix {layout : Placement} {base peer : Address} {s mid t 
     apply patch_keeps_code_physical entry.loaded _ byte
     intro i
     exact outsideCode _ (region_offset entry.imageFit i.isLt)
-  have patched := fetchedCall_tagged (patchBoundary entry.ram peer byte) loadedPatch entry.codeAligned
+  have patched := fetchedCall_tagged (patchBoundary entry.ram peer byte ordinary) loadedPatch entry.codeAligned
     entry.imageFit entry.outputFit entry.atEntry entry.outputRegister entry.valueRegister entry.lengthRegister
     entry.linkRegister entry.linkAligned entry.length
   have distinct (i : Nat) (valid : i < (output s).size) :
@@ -188,7 +189,7 @@ theorem baseline : Equal requirements where
   memorySafety := by
     intro layout base s t trace entry call
     have traceEq := (actual entry call).1
-    refine ⟨?_, ?_, physical_frame entry call⟩
+    refine ⟨?_, ?_, physical_frame entry call, ?_⟩
     · intro event seen g member
       rw [traceEq] at seen
       have contained := trace_fetchSpans seen entry.codeAligned entry.imageFit member
@@ -199,6 +200,11 @@ theorem baseline : Equal requirements where
       rw [← eq]
       have contained := region_offset entry.outputFit (List.mem_range.mp inRange)
       exact ⟨contained, entry.ram.writeGrant _ contained⟩
+    · intro physical metadata
+      apply physical_frame entry call
+      rintro ⟨i, hi, eq⟩
+      have contained := region_offset entry.outputFit hi
+      exact metadata (BitVec.eq_of_toNat_eq eq ▸ entry.ram.outputOrdinary _ contained)
   termination := by
     intro layout base s entry
     obtain ⟨finish, run, _⟩ := canonical entry
@@ -211,10 +217,10 @@ theorem baseline : Equal requirements where
     constructor
     · intro writes outside
       obtain ⟨_, _, memory⟩ := actual entry call
-      rw [commuteWrites layout s s writes outside]
+      rw [commuteWrites layout s s writes (fun write member => (outside write member).2)]
       exact physical_writes_equal memory.symm writes
-    · intro mid before after beforeRun _ pieces peer byte outsideCode outsideOutput
-      exact peer_suffix entry call beforeRun pieces outsideCode outsideOutput
+    · intro mid before after beforeRun _ pieces peer byte ordinary outsideCode outsideOutput
+      exact peer_suffix entry call beforeRun pieces ordinary outsideCode outsideOutput
   publicTrace := fun _ _ _ _ _ _ _ _ ea eb same l r => tracesAgree ea eb same l r
   disclosure := by
     intro layout base a b a' b' left right ea eb pub low runA runB i

@@ -127,6 +127,72 @@
       "requirements": "Discv5.LogDistance.ARM64.requirements",
       "proofModule": "Equal.Discv5LogDistanceARM64",
       "supportModules": ["Proofs.Discv5LogDistanceARM64"]
+    },
+    {
+      "function": "discv5_copy",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5CopyRISCV64",
+      "requirements": "Discv5.Copy.RISCV64.requirements",
+      "proofModule": "Equal.Discv5CopyRISCV64",
+      "supportModules": ["Proofs.Discv5CopyRISCV64Contract"]
+    },
+    {
+      "function": "discv5_prefix_equal",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5PrefixEqualARM64",
+      "requirements": "Discv5.Requirements.PrefixEqual.ARM64.requirements",
+      "proofModule": "Equal.Discv5PrefixEqualARM64",
+      "supportModules": ["Proofs.Discv5PrefixEqualARM64Call"]
+    },
+    {
+      "function": "discv5_log_distance",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5LogDistanceX86_64",
+      "requirements": "Discv5.LogDistance.X86_64.requirements",
+      "proofModule": "Equal.Discv5LogDistanceX86_64",
+      "supportModules": ["Proofs.Discv5LogDistanceX86_64"]
+    },
+    {
+      "function": "discv5_zero",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ZeroARM64",
+      "requirements": "Discv5.Zero.ARM64.requirements",
+      "proofModule": "Equal.Discv5ZeroARM64",
+      "supportModules": ["Proofs.Discv5ZeroARM64Concurrency"]
+    },
+    {
+      "function": "discv5_copy",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5CopyARM64",
+      "requirements": "Discv5.Copy.ARM64.requirements",
+      "proofModule": "Equal.Discv5CopyARM64",
+      "supportModules": ["Proofs.Discv5CopyARM64Concurrency"]
+    },
+    {
+      "function": "discv5_log_distance",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "executableExtent": 64,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5LogDistanceRISCV64",
+      "requirements": "Discv5.LogDistance.RISCV64.requirements",
+      "proofModule": "Equal.Discv5LogDistanceRISCV64",
+      "supportModules": ["Proofs.Discv5LogDistanceRISCV64Replay"]
     }
   ]
 }

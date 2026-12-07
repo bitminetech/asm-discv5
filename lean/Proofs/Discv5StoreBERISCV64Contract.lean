@@ -261,13 +261,16 @@ theorem patch_keeps_code_physical {layout : Placement} {base peer : Address} {s 
 /-- A peer write changes only memory, so any kept-state lease issued to
 the original initial state also applies to the patched initial state. -/
 theorem patchBoundary {layout : Placement} {initial : Machine} {code output : Region}
-    (env : LinuxBoundary layout initial code output) (a : Address) (b : BitVec 8) :
+    (env : LinuxBoundary layout initial code output) (a : Address) (b : BitVec 8)
+    (ordinary : layout.ordinary a) :
     LinuxBoundary layout (patchRAM initial a b) code output := by
   have restore : Kept initial (patchRAM initial a b) :=
     ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
+  have metadata : RAMFrame layout.ordinary initial (patchRAM initial a b) := RAMFrame.insert ordinary b
   exact ⟨env.user, fun s h => env.profile s (restore.trans h),
-    fun s h => env.fetchRAM s (restore.trans h), fun s h => env.storeRAM s (restore.trans h),
-    env.execGrant, env.writeGrant, env.disjoint, env.distinct⟩
+    fun s h frame => env.fetchRAM s (restore.trans h) (metadata.trans frame),
+    fun s h frame => env.storeRAM s (restore.trans h) (metadata.trans frame),
+    env.execGrant, env.writeGrant, env.codeOrdinary, env.outputOrdinary, env.disjoint, env.distinct⟩
 
 private theorem next_unique {base : Address} {s t' u : Machine} {site : Site} {e : Access}
     (member : site ∈ sites) (pc : s.regs.get? .PC = some (base + BitVec.ofNat 64 site.offset))

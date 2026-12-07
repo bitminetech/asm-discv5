@@ -16,7 +16,8 @@ requires injective backing within the output and disjoint physical backing
 for the output and all executable bytes in the function. It forbids an output
 alias of the executable image, independently of the virtual address test.
 The OS/board grants ordinary RAM and stable page tables with no device
-effects; the assembly neither changes mappings nor installs permissions. -/
+effects. Page tables and translation metadata are stable outside ordinary
+backing that peers and the leaf may write. -/
 structure Entry (layout : Placement) (base : Address) (s : Machine) : Prop where
   loaded : CodeLoaded layout base s
   atEntry : s.regs.get? .PC = some base
@@ -77,17 +78,18 @@ def requirements : Requirements where
     (∀ event ∈ trace, ∀ g ∈ event.granules, Span (codeRegion base) g.1 g.2 ∧
       ∀ j, j < g.2 → layout.executable (g.1 + BitVec.ofNat 64 j)) ∧
     (∀ addr ∈ trace.filterMap Access.write, (output s).Contains addr ∧ layout.writable addr) ∧
-    (∀ physical, ¬outputBacking layout s physical → t.mem[physical]? = s.mem[physical]?)
+    (∀ physical, ¬outputBacking layout s physical → t.mem[physical]? = s.mem[physical]?) ∧
+    RAMFrame layout.ordinary s t
   termination := ∀ layout base s, Entry layout base s →
     (∃ t trace, Call base s t trace ∧ trace.length = 6 * (output s).size + 3) ∧
     (∀ t trace, Call base s t trace → trace.length = 6 * (output s).size + 3 ∧ trace.length ≤ 51)
   concurrency := ∀ layout base s t trace, Entry layout base s → Call base s t trace →
-    (∀ writes, (∀ w ∈ writes, ¬outputBacking layout s w.1.toNat) →
+    (∀ writes, (∀ w ∈ writes, layout.ordinary w.1 ∧ ¬outputBacking layout s w.1.toNat) →
       (outputMemory layout (applyPhysicalWrites s writes) (pointer s) (encode (inputValue s) (output s).size)).mem =
         (applyPhysicalWrites t writes).mem) ∧
     (∀ mid before after, Retires base s before mid → Retires base mid after t →
       trace = before ++ after →
-      ∀ peer byte, (∀ a, (codeRegion base).Contains a → layout.physical a ≠ peer) →
+      ∀ peer byte, layout.ordinary peer → (∀ a, (codeRegion base).Contains a → layout.physical a ≠ peer) →
         ¬outputBacking layout s peer.toNat →
         Retires base (patchRAM mid peer byte) after (patchRAM t peer byte))
   publicTrace := ∀ layout base a b a' b' left right, Entry layout base a → Entry layout base b →

@@ -49,7 +49,8 @@ private theorem jump_keeps (s : Machine) (fall next : Address) : Kept s (jumpRes
 
 private theorem stepFall {layout : Placement} {initial before middle after : Machine} {base : Address}
     {output : Region} (env : LinuxBoundary layout initial ⟨base, 24⟩ output)
-    (stable : Kept initial before) (loaded : CodeLoaded layout base before)
+    (stable : Kept initial before) (metadata : RAMFrame layout.ordinary initial before)
+    (loaded : CodeLoaded layout base before)
     (align : base.toNat % 4 = 0) (fit : base.toNat + 24 ≤ 2 ^ 64)
     (i : Fin 8) (pc fall next : Address)
     (location : pc = base + BitVec.ofNat 64 (siteAt i).offset)
@@ -63,7 +64,7 @@ private theorem stepFall {layout : Placement} {initial before middle after : Mac
     Retires base before [event base (pointer before) i] after := by
   have retired := retire_site (siteMember i) pc next atPC (by rwa [← target]) nextPC
   rw [← afterState] at retired
-  exact fetched_transition env stable loaded align fit (siteMember i) (location ▸ atPC) retired kept
+  exact fetched_transition env stable metadata loaded align fit (siteMember i) (location ▸ atPC) retired kept
 
 /-- Each tag is the post-state of one fetched, decoded and retired instruction. -/
 inductive StatePath (base : Address) : Machine → List Access → List Machine → Machine → Prop where
@@ -119,7 +120,8 @@ def callPlan (layout : Placement) (base ptr value linkAddr : Address) (n : Nat) 
 /-- A nonzero loop head retires six instructions and writes the next byte. -/
 theorem iteration_fetched {layout : Placement} {initial s : Machine} {base ptr value : Address}
     {output : Region} (env : LinuxBoundary layout initial ⟨base, 24⟩ output)
-    (stable : Kept initial s) (loaded : CodeLoaded layout base s)
+    (stable : Kept initial s) (metadata : RAMFrame layout.ordinary initial s)
+    (loaded : CodeLoaded layout base s)
     (align : base.toNat % 4 = 0) (fit : base.toNat + 24 ≤ 2 ^ 64)
     (pc : s.regs.get? .PC = some (base + 4#64))
     (atPtr : s.regs.get? .x10 = some ptr) (input : s.regs.get? .x11 = some value)
@@ -155,10 +157,12 @@ theorem iteration_fetched {layout : Placement} {initial s : Machine} {base ptr v
   have stable3 := stable2.trans keep3
   have stable4 := stable3.trans keep4
   have stable5 := stable4.trans keep5
+  have saved : RAMFrame layout.ordinary initial q4 :=
+    metadata.trans (RAMFrame.insert (env.outputOrdinary ptr owner) (byteAt value i))
   have loaded4 : CodeLoaded layout base q4 :=
     patch_keeps_code (s := s) loaded fit env.disjoint owner (byteAt value i)
   have step1 : Retires base s [event base (pointer s) 1] q1 := by
-    apply stepFall env stable loaded align fit 1 (base + 4#64) (base + 8#64) (base + 8#64)
+    apply stepFall env stable metadata loaded align fit 1 (base + 4#64) (base + 8#64) (base + 8#64)
       rfl pc (by rw [BitVec.add_assoc]; rfl) _ (read_put _ _ _) rfl keep1
     let s' := put s .nextPC (base + 8#64)
     have ctr : s'.regs.get? .x5 = some (bitCount (i + 1)) := by simpa (disch := decide) [s'] using counter
@@ -171,7 +175,7 @@ theorem iteration_fetched {layout : Placement} {initial s : Machine} {base ptr v
     rw [if_neg liveCount] at taken
     exact taken
   have step2 : Retires base q1 [event base (pointer q1) 2] q2 := by
-    apply stepFall env stable1 loaded align fit 2 (base + 8#64) (base + 10#64) (base + 10#64)
+    apply stepFall env stable1 metadata loaded align fit 2 (base + 8#64) (base + 10#64) (base + 10#64)
       rfl pc1 (by rw [BitVec.add_assoc]; rfl) _
       (by simp (disch := decide)) rfl keep2
     have reg : (put q1 .nextPC (base + 10#64)).regs.get? .x5 = some (bitCount (i + 1)) := by
@@ -180,14 +184,14 @@ theorem iteration_fetched {layout : Placement} {initial s : Machine} {base ptr v
     rw [show (8#64) = (8 : BitVec 64) from rfl, decrement_count] at effect
     exact effect
   have step3 : Retires base q2 [event base (pointer q2) 3] q3 := by
-    apply stepFall env stable2 loaded align fit 3 (base + 10#64) (base + 14#64) (base + 14#64)
+    apply stepFall env stable2 metadata loaded align fit 3 (base + 10#64) (base + 14#64) (base + 14#64)
       rfl pc2 (by rw [BitVec.add_assoc]; rfl) _
       (by simp (disch := decide)) rfl keep3
     apply run_srl
     · simp (disch := decide) [q2, writeRegister]
     · simpa (disch := decide) [q2, q1, writeRegister, advance] using input
   have step4 : Retires base q3 [event base (pointer q3) 4] q4 := by
-    apply stepFall env stable3 loaded align fit 4 (base + 14#64) (base + 18#64) (base + 18#64)
+    apply stepFall env stable3 metadata loaded align fit 4 (base + 14#64) (base + 18#64) (base + 18#64)
       rfl pc3 (by rw [BitVec.add_assoc]; rfl) _
       (by simp (disch := decide)) rfl keep4
     let s' := put q3 .nextPC (base + 18#64)
@@ -195,18 +199,18 @@ theorem iteration_fetched {layout : Placement} {initial s : Machine} {base ptr v
     have reg : s'.regs.get? .x10 = some ptr := by
       simpa (disch := decide) [s', q3, q2, q1, writeRegister, advance] using atPtr
     have src : s'.regs.get? .x6 = some byteWord := by simp (disch := decide) [s', q3, writeRegister]
-    have effect := run_store_byte (env.storeRAM s' ready ptr owner) reg src
+    have effect := run_store_byte (env.storeRAM s' ready metadata ptr owner) reg src
     have byte : byteWord.truncate 8 = byteAt value i := shifted_byte value i bound
     rw [byte] at effect
     exact effect
   have step5 : Retires base q4 [event base (pointer q4) 5] q5 := by
-    apply stepFall env stable4 loaded4 align fit 5 (base + 18#64) (base + 20#64) (base + 20#64)
+    apply stepFall env stable4 saved loaded4 align fit 5 (base + 18#64) (base + 20#64) (base + 20#64)
       rfl pc4 (by rw [BitVec.add_assoc]; rfl) _
       (by simp (disch := decide)) rfl keep5
     apply run_inc
     simpa (disch := decide) [q4, q3, q2, q1, writeMemory, patchRAM, writeRegister, advance] using atPtr
   have step6 : Retires base q5 [event base (pointer q5) 6] q6 := by
-    apply stepFall env stable5 loaded4 align fit 6 (base + 20#64) (base + 22#64) (base + 4#64)
+    apply stepFall env stable5 saved loaded4 align fit 6 (base + 20#64) (base + 22#64) (base + 4#64)
       rfl pc5 (by rw [BitVec.add_assoc]; rfl) _
       (by simp (disch := decide)) rfl keep6
     let s' := put q5 .nextPC (base + 22#64)
@@ -246,7 +250,8 @@ theorem iteration_fetched {layout : Placement} {initial s : Machine} {base ptr v
 
 private theorem return_fetched {layout : Placement} {initial s : Machine} {base linkAddr : Address}
     {output : Region} (env : LinuxBoundary layout initial ⟨base, 24⟩ output)
-    (stable : Kept initial s) (loaded : CodeLoaded layout base s)
+    (stable : Kept initial s) (metadata : RAMFrame layout.ordinary initial s)
+    (loaded : CodeLoaded layout base s)
     (align : base.toNat % 4 = 0) (fit : base.toNat + 24 ≤ 2 ^ 64)
     (pc : s.regs.get? .PC = some (base + 4#64))
     (counter : s.regs.get? .x5 = some 0#64)
@@ -259,7 +264,7 @@ private theorem return_fetched {layout : Placement} {initial s : Machine} {base 
   have kept1 : Kept s middle := jump_keeps _ _ _
   have kept2 : Kept middle final := jump_keeps _ _ _
   have step1 : Retires base s [event base 0 1] middle := by
-    apply stepFall env stable loaded align fit 1 (base + 4#64) (base + 8#64) (base + 22#64)
+    apply stepFall env stable metadata loaded align fit 1 (base + 4#64) (base + 8#64) (base + 22#64)
       rfl pc (by rw [BitVec.add_assoc]; rfl) _ (read_put _ _ _) rfl kept1
     let prep := put s .nextPC (base + 8#64)
     have atPc : prep.regs.get? .PC = some (base + 4#64) := by simpa (disch := decide) [prep] using pc
@@ -272,7 +277,7 @@ private theorem return_fetched {layout : Placement} {initial s : Machine} {base 
     simp only [BitVec.add_assoc] at h
     exact h
   have step2 : Retires base middle [event base 0 7] final := by
-    apply stepFall env (stable.trans kept1) loaded align fit 7 (base + 22#64) (base + 24#64) linkAddr
+    apply stepFall env (stable.trans kept1) metadata loaded align fit 7 (base + 22#64) (base + 24#64) linkAddr
       rfl (read_put _ _ _) (by rw [BitVec.add_assoc]; rfl) _ (read_put _ _ _) rfl kept2
     let prep := put middle .nextPC (base + 24#64)
     have profile := env.profile prep (stable.trans (kept1.trans (put_keeps middle .nextPC _ rfl)))
@@ -291,7 +296,8 @@ private theorem outputMemory_eq_mem (layout : Placement) (a b : Machine) (p : Ad
 
 private theorem loop_fetched {layout : Placement} {initial s : Machine} {base ptr value linkAddr : Address}
     {output : Region} (env : LinuxBoundary layout initial ⟨base, 24⟩ output)
-    (stable : Kept initial s) (loaded : CodeLoaded layout base s)
+    (stable : Kept initial s) (metadata : RAMFrame layout.ordinary initial s)
+    (loaded : CodeLoaded layout base s)
     (align : base.toNat % 4 = 0) (fit : base.toNat + 24 ≤ 2 ^ 64)
     (pc : s.regs.get? .PC = some (base + 4#64))
     (atPtr : s.regs.get? .x10 = some ptr) (input : s.regs.get? .x11 = some value)
@@ -302,19 +308,21 @@ private theorem loop_fetched {layout : Placement} {initial s : Machine} {base pt
     StatePath base s (loopTrace base n ptr) states t ∧ Kept s t ∧ t.regs.get? .PC = some linkAddr ∧
       t.mem = (outputMemory layout s ptr (encode value n)).mem := by
   induction n generalizing s ptr with
-  | zero => exact return_fetched env stable loaded align fit pc counter ret linkAlign
+  | zero => exact return_fetched env stable metadata loaded align fit pc counter ret linkAlign
   | succ n ih =>
     have owner : output.Contains ptr := by simpa using granted 0 (by omega)
     let middle := (iterationPlan layout s base ptr value n).2
     obtain ⟨first, kept, code, pc', ptr', input', counter', stored⟩ :=
-      iteration_fetched env stable loaded align fit pc atPtr input n (by omega) counter owner
+      iteration_fetched env stable metadata loaded align fit pc atPtr input n (by omega) counter owner
     have ret' : middle.regs.get? .x1 = some linkAddr :=
       (kept.protectedRegisters .x1 rfl).trans ret
     have remaining : Span output (ptr + 1#64) n := by
       intro j valid
       rw [BitVec.add_assoc, show 1#64 = BitVec.ofNat 64 1 from rfl, ← BitVec.ofNat_add]
       exact granted (1 + j) (by omega)
-    obtain ⟨rest, frame, returns, mem⟩ := ih (stable.trans kept) code pc' ptr' input' ret'
+    have memoryFrame : RAMFrame layout.ordinary s middle :=
+      (RAMFrame.insert (env.outputOrdinary ptr owner) (byteAt value n)).trans (RAMFrame.same stored)
+    obtain ⟨rest, frame, returns, mem⟩ := ih (stable.trans kept) (metadata.trans memoryFrame) code pc' ptr' input' ret'
       (by omega) counter' remaining
     refine ⟨first.append rest, kept.trans frame, returns, mem.trans ?_⟩
     exact outputMemory_eq_mem layout middle (patchRAM s (layout.physical ptr) (byteAt value n))
@@ -336,7 +344,7 @@ theorem fetchedCall_tagged {layout : Placement} {s : Machine} {base ptr value n 
   let initialized := writeRegister s (base + 4#64) .x5 (bitCount n.toNat)
   have keep : Kept s initialized := register_keeps _ _ .x5 _ rfl
   have initial : Retires base s [event base 0 0] initialized := by
-    apply stepFall env (Kept.refl _) loaded align fit 0 base (base + 4#64) (base + 4#64)
+    apply stepFall env (Kept.refl _) (RAMFrame.refl _ _) loaded align fit 0 base (base + 4#64) (base + 4#64)
       (by simp [siteAt, sites]) pc rfl _ (by simp (disch := decide)) rfl keep
     apply run_initial
     simpa (disch := decide) using atN
@@ -349,7 +357,7 @@ theorem fetchedCall_tagged {layout : Placement} {s : Machine} {base ptr value n 
     change ptr.toNat ≤ ptr.toNat + i ∧ ptr.toNat + i < ptr.toNat + n.toNat
     exact ⟨by omega, by omega⟩
   obtain ⟨rest, frame, returns, memory⟩ :=
-    loop_fetched env keep loaded align fit (read_put _ _ _)
+    loop_fetched env keep (RAMFrame.same rfl) loaded align fit (read_put _ _ _)
       (by simpa (disch := decide) [initialized, writeRegister] using atPtr)
       (by simpa (disch := decide) [initialized, writeRegister] using input)
       (by simpa (disch := decide) [initialized, writeRegister] using ret) linkAlign n.toNat bound

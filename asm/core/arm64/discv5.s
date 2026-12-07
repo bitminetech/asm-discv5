@@ -2113,12 +2113,13 @@ END_FUNCTION discv5_ip_lan
 /* discv5_prefix_equal(a, b, bits) -> 1 when the first bits bits at a and b are equal, else 0. A leaf. */
 LOCAL_FUNCTION discv5_prefix_equal
     UNWIND_END_PROLOGUE
+    mov     w6, wzr
 1:  cmp     x2, #8
     b.lo    2f
     ldrb    w3, [x0], #1
     ldrb    w4, [x1], #1
-    cmp     w3, w4
-    b.ne    0f
+    eor     w3, w3, w4
+    orr     w6, w6, w3
     sub     x2, x2, #8
     b       1b
 2:  cbz     x2, 3f
@@ -2128,10 +2129,9 @@ LOCAL_FUNCTION discv5_prefix_equal
     mov     x5, #8
     sub     x5, x5, x2
     lsr     w3, w3, w5
-    cbnz    w3, 0f
-3:  mov     x0, #1
-    ret
-0:  mov     x0, #0
+    orr     w6, w6, w3
+3:  cmp     w6, #0
+    cset    x0, eq
     ret
 END_FUNCTION discv5_prefix_equal
 

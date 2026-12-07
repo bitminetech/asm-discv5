@@ -377,6 +377,8 @@ discv5_log_distance(a, b) -> distance
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The deployment attests that the fixed integer operations and ordinary RAM reads satisfy its public cost model. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LogDistanceARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS under the same public cost model. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LogDistanceX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. Its 62-byte image uses 64 executable bytes because Sail fetches the final compressed return in a four-byte granule. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LogDistanceRISCV64.lean)
 
 ## Function `discv5_action`
 
@@ -918,10 +920,15 @@ discv5_prefix_equal(a, b, bits) -> 1 or 0
 | `b` | input | bytes |
 | `bits` | input | u64 in a register |
 
+### Caller must
+
+- Keep both input extents readable and stable through return. Each extent is `bits / 8` bytes, rounded up. The extents may overlap. Zero bits requires no data access.
+- Treat the addresses and bit count as public, and the input bytes as private. The result discloses whether the compared prefixes are equal. Keep unused volatile register contents within the trusted caller.
+
 ### Function does
 
-- Returns 1 when the first `bits` bits of `a` and `b` are equal, else 0; 0 bits are always equal.
-- Reads at most `bits` / 8 bytes, rounded up, of each.
+- Returns 1 when the first `bits` bits of `a` and `b`, taken most significant bit first, are equal. Otherwise it returns 0. Zero bits are always equal.
+- Reads exactly `bits / 8` bytes, rounded up, of each input, even when a difference occurs early.
 
 ### Function never
 
@@ -938,6 +945,14 @@ discv5_prefix_equal(a, b, bits) -> 1 or 0
 - Symbol: `discv5_prefix_equal`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `a`, `b`, `bits`.
+
+### Reference
+
+[`Discv5.Reference.prefixEqual`](../../lean/Reference/Discv5PrefixEqual.lean) compares every complete byte and the requested high bits of the last byte.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS under the architectural public cost model. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5PrefixEqualARM64.lean)
 
 ## Function `discv5_ip_fits`
 

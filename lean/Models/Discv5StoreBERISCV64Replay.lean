@@ -1,5 +1,6 @@
 import Models.Discv5StoreBERISCV64RAM
 import Models.Discv5LoadBERISCV64Replay
+import Models.RISCV64RAMFrame
 
 noncomputable section
 
@@ -14,6 +15,7 @@ structure Placement where
   physical : Address → Address
   executable : Address → Prop
   writable : Address → Prop
+  ordinary : Address → Prop
 
 def virtualMemory (layout : Placement) (s : Machine) : Address → BitVec 8 :=
   fun a => (s.mem.get? (layout.physical a).toNat).getD 0
@@ -73,20 +75,23 @@ def CodeLoaded (layout : Placement) (base : Address) (s : Machine) : Prop :=
 /-- Stable U-mode code translation and write grants for an owned ordinary RAM output
 span. Logical output locations are distinct and do not alias any executable byte.
 This leaf's page tables, memory protection, and extension mode are supplied by its
-caller/loader. The assembly itself does not establish mappings or acquire permissions. -/
+caller/loader. Page tables and other translation metadata have stable physical
+backing outside the ordinary RAM that peers and the leaf can write. -/
 structure LinuxBoundary (layout : Placement) (initial : Machine)
     (code output : Region) : Prop where
   user : initial.regs.get? .cur_privilege = some .User
   profile : ∀ s, Kept initial s →
     (currentlyEnabled .Ext_Zca).run s = .ok true s ∧
     (currentlyEnabled .Ext_Zicfilp).run s = .ok false s
-  fetchRAM : ∀ s, Kept initial s → ∀ a width,
+  fetchRAM : ∀ s, Kept initial s → RAMFrame layout.ordinary initial s → ∀ a width,
     (width = 2 ∨ width = 4) → Span code a width →
-    OrdinaryRead (codeView layout s) s a width (.InstructionFetch ())
-  storeRAM : ∀ s, Kept initial s → ∀ a, output.Contains a →
+    ReadAt (codeView layout s) s a (layout.physical a) width (.InstructionFetch ())
+  storeRAM : ∀ s, Kept initial s → RAMFrame layout.ordinary initial s → ∀ a, output.Contains a →
     OrdinaryByteWrite s a (layout.physical a)
   execGrant : ∀ a, code.Contains a → layout.executable a
   writeGrant : ∀ a, output.Contains a → layout.writable a
+  codeOrdinary : ∀ a, code.Contains a → layout.ordinary (layout.physical a)
+  outputOrdinary : ∀ a, output.Contains a → layout.ordinary (layout.physical a)
   disjoint : ∀ a b, code.Contains a → output.Contains b → layout.physical a ≠ layout.physical b
   distinct : ∀ a b, output.Contains a → output.Contains b → layout.physical a = layout.physical b → a = b
 

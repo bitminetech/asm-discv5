@@ -2181,10 +2181,12 @@ END_FUNCTION discv5_ip_lan
 LOCAL_FUNCTION discv5_prefix_equal
     UNWIND_END_PROLOGUE
     li      t0, 8
+    li      t1, 0
 1:  bltu    a2, t0, 2f
     lbu     a3, 0(a0)
     lbu     a4, 0(a1)
-    bne     a3, a4, 0f
+    xor     a3, a3, a4
+    or      t1, t1, a3
     addi    a0, a0, 1
     addi    a1, a1, 1
     addi    a2, a2, -8
@@ -2195,10 +2197,8 @@ LOCAL_FUNCTION discv5_prefix_equal
     xor     a3, a3, a4
     sub     a5, t0, a2
     srl     a3, a3, a5
-    bnez    a3, 0f
-3:  li      a0, 1
-    ret
-0:  li      a0, 0
+    or      t1, t1, a3
+3:  seqz    a0, t1
     ret
 END_FUNCTION discv5_prefix_equal
 

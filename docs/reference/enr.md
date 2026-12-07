@@ -259,6 +259,8 @@ discv5_copy(dst, src, n) -> dst + n
 ### Proofs
 
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. The deployment attests that REP MOVSB and ordinary RAM satisfy the target's public cost model. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CopyX86_64.lean)
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including its eight-byte and single-byte copy loops. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CopyARM64.lean)
+- `equal` covers the local RISC-V entry on Linux. The OS keeps the destination's physical backing separate from the source and the code throughout the call. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CopyRISCV64.lean)
 
 ## Function `discv5_zero`
 
@@ -309,6 +311,7 @@ discv5_zero(dst, n) -> dst + n
 ### Proofs
 
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ZeroX86_64.lean)
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including its eight-byte and single-byte stores. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ZeroARM64.lean)
 
 ## Function `discv5_equal`
 

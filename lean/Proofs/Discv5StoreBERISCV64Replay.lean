@@ -155,6 +155,7 @@ private theorem site_fetch_geometry {site : Site} (member : site ∈ sites) :
 
 theorem fetch_site {layout : Placement} {initial s : Machine} {base : Address} {output : Region}
     (env : LinuxBoundary layout initial ⟨base, 24⟩ output) (stable : Kept initial s)
+    (metadata : RAMFrame layout.ordinary initial s)
     (loaded : CodeLoaded layout base s) (baseAlign : base.toNat % 4 = 0)
     (fit : base.toNat + 24 ≤ 2 ^ 64)
     {site : Site} (member : site ∈ sites)
@@ -176,11 +177,11 @@ theorem fetch_site {layout : Placement} {initial s : Machine} {base : Address} {
       left
       rw [word_aligned_of_toNat, modulus] at isWord
       exact of_decide_eq_true isWord
-    have h := fetch_bytes_from_RAM pc (env.fetchRAM s stable pc 4 (Or.inr rfl) (code_span fit fits))
+    have h := fetch_bytes_from_RAM pc ((env.fetchRAM s stable metadata pc 4 (Or.inr rfl) (code_span fit fits)).ordinary)
     rwa [word_loaded loaded fits] at h
   have low (_ : is_aligned_vaddr (.Virtaddr pc) 4 = false) :
       (fetch_bytes pc pc 2).run s = .ok (.FetchBytes_Success (imageHalf site.offset)) s := by
-    have h := fetch_bytes_from_RAM pc (env.fetchRAM s stable pc 2 (Or.inl rfl) (code_span fit halfFit))
+    have h := fetch_bytes_from_RAM pc ((env.fetchRAM s stable metadata pc 2 (Or.inl rfl) (code_span fit halfFit)).ordinary)
     rwa [half_loaded loaded halfFit] at h
   have high (_ : is_aligned_vaddr (.Virtaddr pc) 4 = false) (isLong : isRVC (imageHalf site.offset) = false) :
       (fetch_bytes pc (pc + 2#64) 2).run s = .ok (.FetchBytes_Success (imageHalf (site.offset + 2))) s := by
@@ -188,7 +189,7 @@ theorem fetch_site {layout : Placement} {initial s : Machine} {base : Address} {
     have next : pc + 2#64 = base + BitVec.ofNat 64 (site.offset + 2) := by
       unfold pc
       rw [BitVec.add_assoc, show 2#64 = BitVec.ofNat 64 2 from rfl, ← BitVec.ofNat_add]
-    have h := fetch_bytes_from_RAM pc (env.fetchRAM s stable _ 2 (Or.inl rfl) (code_span fit narrow))
+    have h := fetch_bytes_from_RAM pc ((env.fetchRAM s stable metadata _ 2 (Or.inl rfl) (code_span fit narrow)).ordinary)
     rw [half_loaded loaded narrow] at h
     rwa [next]
   rw [fetch_from_granules s pc _ _ atPC aligned compress word low high, exactFetch]
@@ -222,7 +223,8 @@ theorem Retires.append {base : Address} {s t u : Machine} {left right : List Acc
 
 theorem fetched_transition {layout : Placement} {initial before after : Machine} {base : Address}
     {output : Region} (env : LinuxBoundary layout initial ⟨base, 24⟩ output)
-    (stable : Kept initial before) (loaded : CodeLoaded layout base before)
+    (stable : Kept initial before) (metadata : RAMFrame layout.ordinary initial before)
+    (loaded : CodeLoaded layout base before)
     (alignment : base.toNat % 4 = 0) (fit : base.toNat + 24 ≤ 2 ^ 64)
     {site : Site} (member : site ∈ sites)
     (pc : before.regs.get? .PC = some (base + BitVec.ofNat 64 site.offset))
@@ -230,7 +232,7 @@ theorem fetched_transition {layout : Placement} {initial before after : Machine}
     (frame : Kept before after) :
     Retires base before [observe (base + BitVec.ofNat 64 site.offset) site (pointer before)] after := by
   obtain ⟨compressed, landingPads⟩ := env.profile before stable
-  exact .next site member pc (fetch_site env stable loaded alignment fit member pc)
+  exact .next site member pc (fetch_site env stable metadata loaded alignment fit member pc)
     (decoded_with_extensions before compressed landingPads member) retired frame (.done _)
 
 end Discv5.StoreBE.RISCV64
