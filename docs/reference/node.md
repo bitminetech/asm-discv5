@@ -886,6 +886,7 @@ discv5_node_count(scratch, bucket, kind) -> count, free, oldest
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeCountARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeCountX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux, with an 88-byte executable extent. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeCountRISCV64.lean)
 
 ## Function `discv5_ip_lan`
 

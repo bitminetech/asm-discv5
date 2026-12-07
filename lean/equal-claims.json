@@ -399,6 +399,17 @@
       "requirements": "Discv5.RLPBytes.X86_64.requirements",
       "proofModule": "Equal.Discv5RLPBytesX86_64",
       "supportModules": ["Proofs.Discv5RLPBytesX86_64Replay", "Proofs.Discv5StoreBEX86_64Contract"]
+    },
+    {
+      "function": "discv5_node_count",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodeCountRISCV64",
+      "requirements": "Discv5.Requirements.NodeCount.RISCV64.requirements",
+      "proofModule": "Equal.Discv5NodeCountRISCV64",
+      "supportModules": ["Proofs.Discv5NodeCountRISCV64Trace"]
     }
   ]
 }
