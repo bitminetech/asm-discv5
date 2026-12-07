@@ -32,18 +32,25 @@ DIRECT_CALL = "position-independent-core-direct-call"
 SHELL_LEAF = "position-independent-shell-leaf"
 SHELL_RV64_CLOCK = "position-independent-shell-linux-rv64-clock"
 SHELL_ARM64_CLOCK = "position-independent-shell-linux-arm64-clock"
+SHELL_RV64_CLOCK_ENTROPY = "position-independent-shell-linux-rv64-clock-entropy"
 LINUX_RV64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 10}
 LINUX_ARM64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 16}
-SHELL_CLOCK_TARGETS = {
+LINUX_RV64_ENTROPY = {"operation": "getrandom", "number": 278, "length": 32, "flags": 0, "offset": 42}
+SHELL_ENVIRONMENT_TARGETS = {
     SHELL_RV64_CLOCK: (("discv5_shell_now", "riscv64", "linux"), LINUX_RV64_CLOCK),
     SHELL_ARM64_CLOCK: (("discv5_shell_now", "arm64", "linux"), LINUX_ARM64_CLOCK),
+    SHELL_RV64_CLOCK_ENTROPY: (("discv5_shell_clock", "riscv64", "linux"), LINUX_RV64_ENTROPY),
 }
-SHELL_PROFILES = {SHELL_LEAF, *SHELL_CLOCK_TARGETS}
+SHELL_PROFILES = {SHELL_LEAF, *SHELL_ENVIRONMENT_TARGETS}
 PLATFORM_NAMESPACES = {"linux": "Linux", "windows": "Windows", "macos": "MacOS"}
 
 
 def claim_key(claim):
     return claim["function"], claim["isa"], claim.get("os")
+
+
+def callee_key(claim, function):
+    return function, claim["isa"], claim.get("os")
 
 
 def claim_systems(claim):
@@ -56,16 +63,38 @@ def image_isa(claim):
 
 
 def environment_boundary(claim):
-    """Return the named environment operation of the approved clock profile."""
-    target = SHELL_CLOCK_TARGETS.get(claim["profile"])
+    """Return the named environment operation for this recorded target."""
+    target = SHELL_ENVIRONMENT_TARGETS.get(claim["profile"])
     if target is None:
         if "environment" in claim:
             raise ValueError("an environment boundary requires a dedicated shell profile")
         return None
     key, operation = target
     if claim_key(claim) != key or claim.get("environment") != operation:
-        raise ValueError("invalid Linux clock boundary")
+        raise ValueError("invalid Linux shell environment boundary")
     return operation
+
+
+def shell_calls(claim):
+    """Accept exactly the checked local clock call made by the RV64 tick adapter."""
+    expected = ([{"offset": 20, "function": "discv5_shell_now"}]
+                if claim["profile"] == SHELL_RV64_CLOCK_ENTROPY else [])
+    if claim.get("localCalls", []) != expected:
+        raise ValueError("invalid local calls for the shell boundary profile")
+    return expected
+
+
+def environment_locations(record, environment):
+    """Locate a checked operation in linked code and the original archive."""
+    offset = environment["offset"]
+    archive_offset = offset + 4 * sum(
+        relocation["offset"] < offset and relocation["type"] == "R_RISCV_CALL_PLT+R_RISCV_RELAX"
+        for relocation in record["archive"]["localRelocations"]
+    )
+    return {
+        kind: hex(int(record[kind]["address"], 16) + (archive_offset if kind == "archive" else offset))
+        for kind in ("archive", "node", "runner") if kind in record
+    }
 
 
 def git(repo, *args):
@@ -89,8 +118,9 @@ def read_claims(trusted):
         shell = "os" in claim
         if shell:
             if (claim["os"] not in TARGETS[isa][2] or profile not in SHELL_PROFILES or
-                not fn.startswith("discv5_shell_") or claim.get("localData") or claim.get("localCalls")):
+                not fn.startswith("discv5_shell_") or claim.get("localData")):
                 raise ValueError(f"{fn}: invalid shell target or boundary profile")
+            shell_calls(claim)
         elif profile not in {LEAF, DIRECT_CALL} or fn.startswith("discv5_shell_"):
             raise ValueError(f"{fn}: invalid core profile for {isa}")
         keys.add(key)
@@ -153,7 +183,7 @@ def proof_order(claims):
         active.add(key)
         dependencies = set()
         for call in claim.get("localCalls", []):
-            callee = (call["function"], claim["isa"], None)
+            callee = callee_key(claim, call["function"])
             dependencies.update(visit(callee))
             dependencies.add(callee)
         ordered[key] = claim, dependencies
@@ -303,8 +333,8 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     command = docker(image, audit_view, (*pinned_mounts, (audit_view, "ro")))
     command += ["env", f"LEAN_PATH={audit_view}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
-    callee_theorems = [f"{TARGETS[claim['isa']][0]}.{name}.equal"
-                       for name in sorted({call["function"] for call in claim.get("localCalls", [])})]
+    direct = {callee_key(claim, call["function"]) for call in claim.get("localCalls", [])}
+    callee_theorems = sorted(theorem_name(child) for child in dependencies if claim_key(child) in direct)
     output = subprocess.check_output(command + [str(lean), STACK, "--run", str(checker), proof_module,
                                                expected_module, theorem, claim["requirements"],
                                                *callee_theorems], text=True)

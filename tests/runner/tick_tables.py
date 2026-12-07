@@ -119,12 +119,14 @@ def checked_proofs(receipt_path, roles):
         supported = {f"{os_name}-{isa}" for os_name, machine in SUPPORTED if machine == isa}
         shell = "os" in claim
         environment = registry["environment_boundary"](claim)
+        if shell:
+            registry["shell_calls"](claim)
         targets = {f"{claim['os']}-{isa}"} if shell else supported
         artifacts = claim["artifacts"]
         previous = checked.setdefault(key, set())
         if (function not in roles or not targets or not targets <= supported or previous & targets or
             claim["proof"] != "equal" or set(artifacts) != targets or
-            (shell and (claim["profile"] not in registry["SHELL_PROFILES"] or claim.get("localCalls")))):
+            (shell and claim["profile"] not in registry["SHELL_PROFILES"])):
             raise ValueError(f"incomplete or duplicate equal receipt for {isa}.{function}")
         for target, record in artifacts.items():
             if not record["profile"] or not record["loadMapping"] or record["symbol"] != function:
@@ -143,9 +145,9 @@ def checked_proofs(receipt_path, roles):
                     or not re.fullmatch(r"0x[0-9a-f]+", evidence["address"])):
                     raise ValueError(f"missing {artifact} identity for {target}.{function}")
             if environment is not None:
-                locations = {kind: hex(int(record[kind]["address"], 16) + environment["offset"]) for kind in kinds}
+                locations = registry["environment_locations"](record, environment)
                 if record.get("environment") != {**environment, "locations": locations}:
-                    raise ValueError(f"incorrect clock boundary binding for {target}.{function}")
+                    raise ValueError(f"incorrect environment binding for {target}.{function}")
             elif "environment" in record:
                 raise ValueError(f"unregistered environment binding for {target}.{function}")
             expected_calls = {(call["offset"], call["function"]) for call in claim.get("localCalls", [])}

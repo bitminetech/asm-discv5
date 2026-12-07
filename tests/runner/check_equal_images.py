@@ -80,8 +80,8 @@ def riscv_calls(body, bindings, syscall=None):
     return branches
 
 
-def bind_local_calls(checked, expected):
-    by_key = {(claim["isa"], claim["function"]): claim for claim in checked if "os" not in claim}
+def bind_local_calls(checked, expected, registry):
+    by_key = {registry["claim_key"](claim): claim for claim in checked}
     for claim in checked:
         fn, isa = claim["function"], claim["isa"]
         bindings = claim.get("localCalls", [])
@@ -90,16 +90,22 @@ def bind_local_calls(checked, expected):
         decode = {"arm64": arm64_calls, "x86_64": x86_calls, "riscv64": riscv_calls}.get(isa)
         if decode is None:
             raise ValueError(f"{fn}: unsupported direct-call binding on {isa}")
-        branches = decode(expected[isa, fn], bindings)
+        body = expected[registry["image_isa"](claim), fn]
+        environment = registry["environment_boundary"](claim)
+        branches = decode(body, bindings) if environment is None else decode(body, bindings, environment["offset"])
         for target, records in claim["artifacts"].items():
             bound = []
             for binding in bindings:
                 offset = binding["offset"]
                 name = binding["function"]
-                callee = by_key[isa, name]
+                callee = by_key[registry["callee_key"](claim, name)]
                 other = callee["artifacts"][target]
                 locations = {}
                 for kind in ("archive", "runner", "node"):
+                    if kind == "runner" and "runnerAbsent" in records:
+                        if records["runnerAbsent"] != other.get("runnerAbsent"):
+                            raise ValueError(f"{target}: {fn} and {name} use different runner evidence")
+                        continue
                     source, destination = records[kind], other[kind]
                     caller_pc, callee_pc = int(source["address"], 16), int(destination["address"], 16)
                     if source["sha256"] != destination["sha256"]:
@@ -160,13 +166,12 @@ def verify(build, claims, modeled, modeled_data=None):
         environment = registry["environment_boundary"](claim)
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
         if shell:
-            if calls_at:
-                raise ValueError(f"{isa}.{fn}: shell leaf contains registered calls")
+            shell_calls = registry["shell_calls"](claim)
             syscall = None if environment is None else environment["offset"]
             if isa == "arm64":
-                arm64_calls(body, [], syscall)
+                arm64_calls(body, shell_calls, syscall)
             elif isa == "riscv64":
-                riscv_calls(body, [], syscall)
+                riscv_calls(body, shell_calls, syscall)
         else:
             calls = build / f"linux-{isa}" / "calls.txt"
             actual_calls = {callee for caller, callee in (row.split() for row in calls.read_text().splitlines())
@@ -208,12 +213,11 @@ def verify(build, claims, modeled, modeled_data=None):
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
                     entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell)[symbol]
             if environment is not None:
-                locations = {kind: hex(int(record[kind]["address"], 16) + environment["offset"])
-                             for kind in ("archive", "node", "runner") if kind in record}
+                locations = registry["environment_locations"](record, environment)
                 record["environment"] = {**environment, "locations": locations}
             artifacts[target] = record
         checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim), "artifacts": artifacts})
-    bind_local_calls(checked, expected)
+    bind_local_calls(checked, expected, registry)
     return checked
 
 
