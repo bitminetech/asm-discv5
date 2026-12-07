@@ -116,6 +116,7 @@ def verify(build, claims, modeled):
     expected = tools["read_images"](modeled, require_all_isas=False)
     if set(expected) != {(claim["isa"], claim["function"]) for claim in claims}:
         raise ValueError("the exported images do not match the approved claim set")
+    registered = {(claim["isa"], claim["function"]): claim for claim in claims}
 
     checked = []
     for claim in claims:
@@ -134,20 +135,26 @@ def verify(build, claims, modeled):
         for os_name in systems:
             target = f"{os_name}-{isa}"
             directory = build / target
-            image = {fn: expected[isa, fn]}
+            symbol = claim.get("macosSymbol", fn) if os_name == "macos" else fn
+            native_calls = calls_at
+            if os_name == "macos":
+                native_calls = {offset: registered[isa, callee].get("macosSymbol", callee)
+                                for offset, callee in calls_at.items()}
+            image = {symbol: expected[isa, fn]}
             archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
-                                             verify_loader=True, call_bindings={fn: calls_at})
+                                             verify_loader=True, call_bindings={symbol: native_calls})
             suffix = ".exe" if os_name == "windows" else ""
             artifacts[target] = {
                 "profile": f"{os_name}-{abi}-{claim['profile']}",
                 "loadMapping": "pc = linked symbol address + executable loader slide + byte offset",
                 "symbol": fn,
-                "archive": archive[fn],
+                "nativeSymbol": symbol,
+                "archive": archive[symbol],
                 **{name: tools["check_image"](directory / (name + suffix), os_name, isa, image,
                                               verify_loader=True,
-                                              call_bindings={fn: calls_at},
+                                              call_bindings={symbol: native_calls},
                                               executable_extent=claim.get("executableExtent"),
-                                              entry_alignment=claim.get("entryAlignment", 1))[fn]
+                                              entry_alignment=claim.get("entryAlignment", 1))[symbol]
                    for name in ("runner", "node")},
             }
         checked.append({**claim, "proof": "equal", "theorem": f"{namespace}.{fn}.equal", "artifacts": artifacts})

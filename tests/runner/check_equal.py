@@ -72,6 +72,8 @@ def read_claims(trusted):
             raise ValueError(f"{fn}: expected a power-of-two entry alignment")
         if "executableExtent" in claim and (type(claim["executableExtent"]) is not int or claim["executableExtent"] <= 0):
             raise ValueError(f"{fn}: invalid executable extent")
+        if "macosSymbol" in claim and ("macos" not in TARGETS[isa][2] or claim["macosSymbol"] != f"_{fn}"):
+            raise ValueError(f"{fn}: invalid exported Mach-O symbol")
     return claims
 
 

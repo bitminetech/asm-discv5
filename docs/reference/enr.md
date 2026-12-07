@@ -149,7 +149,7 @@ discv5_enr_text_decode(text, record) -> status
 
 ### Limits
 
-- Stack: 56 bytes on x86-64 (return address included), 0 bytes on ARM64, 112 bytes on RISC-V, callees included.
+- Stack: 64 bytes on x86-64, including the eight-byte return slot, 0 bytes on ARM64, and 112 bytes on RISC-V.
 
 ### ABI
 
@@ -157,6 +157,10 @@ discv5_enr_text_decode(text, record) -> status
 - Symbol: `discv5_enr_text_decode` (`_discv5_enr_text_decode` on macOS).
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `text`, `record`.
+
+### Proofs
+
+- `equal` covers the ARM64 entry on Linux, Windows, and macOS. It verifies that the decoder checks the complete input alphabet before deciding capacity and leaves the output unchanged on error. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENRTextDecodeARM64.lean)
 
 ## Function `discv5_local_record`
 

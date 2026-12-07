@@ -122,6 +122,9 @@ def checked_proofs(receipt_path, roles):
         for target, record in artifacts.items():
             if not record["profile"] or not record["loadMapping"] or record["symbol"] != function:
                 raise ValueError(f"missing profile or loader binding for {target}.{function}")
+            expected_symbol = claim.get("macosSymbol", function) if target.startswith("macos-") else function
+            if record.get("nativeSymbol", function) != expected_symbol:
+                raise ValueError(f"incorrect native symbol binding for {target}.{function}")
             for artifact in ("archive", "runner", "node"):
                 evidence = record[artifact]
                 if (not re.fullmatch(r"[0-9a-f]{64}", evidence["sha256"]) or evidence["length"] <= 0
