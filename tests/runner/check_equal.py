@@ -182,10 +182,12 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     proof_module, expected_module = claim["proofModule"], claim["expectedModule"]
     theorem = f"{TARGETS[claim['isa']][0]}.{claim['function']}.equal"
     dependency_paths = sorted({audits[item["proofModule"]] for item in dependencies})
+    pinned_mounts = ((args.trusted, "ro"), (lean.parent.parent, "ro"))
+    callee_dir = scratch / "callees"
     if dependency_paths:
-        lean_path = ":".join([*(str(path) for path in dependency_paths), lean_path])
-    pinned_mounts = ((args.trusted, "ro"), (lean.parent.parent, "ro"),
-                     *((path, "ro") for path in dependency_paths))
+        callee_dir.mkdir(parents=True)
+        for path in dependency_paths:
+            shutil.copytree(path, callee_dir, dirs_exist_ok=True)
     audit_dir = audits.get(proof_module)
     if audit_dir is None:
         compile_dir = scratch / "compile"
@@ -194,8 +196,13 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
         source.parent.mkdir(parents=True)
         source.write_bytes(git(args.candidate, "show", f"{args.commit}:lean/{module_path(proof_module)}"))
         output = source.with_suffix(".olean")
-        command = docker(image, compile_dir, (*pinned_mounts, (compile_dir, "rw")))
-        subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", str(lean), "-DwarningAsError=true", STACK,
+        mounts = (*pinned_mounts, (compile_dir, "rw"))
+        compile_path = lean_path
+        if dependency_paths:
+            mounts += ((callee_dir, "ro"),)
+            compile_path = f"{callee_dir}:{lean_path}"
+        command = docker(image, compile_dir, mounts)
+        subprocess.run(command + ["env", f"LEAN_PATH={compile_path}", str(lean), "-DwarningAsError=true", STACK,
                                   "-R", str(compile_dir), "-o", str(output), str(source)], check=True)
         replay = audit_dir / module_path(proof_module, ".olean")
         replay.parent.mkdir(parents=True)
@@ -206,8 +213,14 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
             if artifact.resolve() != artifact or not artifact.is_file():
                 raise ValueError(f"missing or redirected Lean object {artifact}")
             shutil.copyfile(artifact, replay.with_name(replay.name + suffix))
-    command = docker(image, audit_dir, (*pinned_mounts, (audit_dir, "ro")))
-    command += ["env", f"LEAN_PATH={audit_dir}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
+    audit_view = audit_dir
+    if dependency_paths:
+        # Lean resolves the top-level module directory in a single search root.
+        audit_view = scratch / "audit-with-callees"
+        shutil.copytree(callee_dir, audit_view)
+        shutil.copytree(audit_dir, audit_view, dirs_exist_ok=True)
+    command = docker(image, audit_view, (*pinned_mounts, (audit_view, "ro")))
+    command += ["env", f"LEAN_PATH={audit_view}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
     callee_theorems = [f"{TARGETS[claim['isa']][0]}.{name}.equal"
                        for name in sorted({call["function"] for call in claim.get("localCalls", [])})]

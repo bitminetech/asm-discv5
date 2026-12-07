@@ -258,6 +258,62 @@
       "requirements": "Discv5.RLPHeader.X86_64.requirements",
       "proofModule": "Equal.Discv5RLPHeaderX86_64",
       "supportModules": ["Proofs.Discv5RLPHeaderX86_64"]
+    },
+    {
+      "function": "discv5_closer",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5CloserX86_64",
+      "requirements": "Discv5.Requirements.Closer.X86_64.requirements",
+      "proofModule": "Equal.Discv5CloserX86_64",
+      "supportModules": ["Proofs.Discv5CloserX86_64Replay"]
+    },
+    {
+      "function": "discv5_ip_lan",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5IPLANARM64",
+      "requirements": "Discv5.IPLAN.ARM64.requirements",
+      "proofModule": "Equal.Discv5IPLANARM64",
+      "supportModules": ["Proofs.Discv5IPLANARM64Contract", "Proofs.Discv5ZeroARM64Trace"]
+    },
+    {
+      "function": "discv5_rlp_header",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "executableExtent": 68,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RLPHeaderRISCV64",
+      "requirements": "Discv5.RLPHeader.RISCV64.requirements",
+      "proofModule": "Equal.Discv5RLPHeaderRISCV64",
+      "supportModules": ["Proofs.Discv5RLPHeaderRISCV64Replay", "Proofs.Discv5StoreBERISCV64Contract"]
+    },
+    {
+      "function": "discv5_closer",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "executableExtent": 60,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5CloserRISCV64",
+      "requirements": "Discv5.Requirements.Closer.RISCV64.requirements",
+      "proofModule": "Equal.Discv5CloserRISCV64",
+      "supportModules": ["Proofs.Discv5CloserRISCV64Replay"]
+    },
+    {
+      "function": "discv5_rlp_uint",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RLPUIntARM64",
+      "requirements": "Discv5.RLPUInt.ARM64.requirements",
+      "proofModule": "Equal.Discv5RLPUIntARM64",
+      "supportModules": ["Proofs.Discv5RLPUIntARM64", "Proofs.Discv5StoreBEARM64Contract"]
     }
   ]
 }

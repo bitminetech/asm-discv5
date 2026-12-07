@@ -528,6 +528,7 @@ discv5_rlp_header(out, length, base) -> out after the header
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including both short and long headers. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPHeaderARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return-slot read. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPHeaderX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. The 66-byte image requires a 68-byte executable extent for the final instruction fetch. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPHeaderRISCV64.lean)
 
 ## Function `discv5_rlp_bytes`
 
@@ -603,6 +604,11 @@ discv5_rlp_uint(out, value) -> out after the string
 - Symbol: `discv5_rlp_uint`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the position after the string, not a status.
 - Argument order: `out`, `value`.
+
+### Formal baseline
+
+- The caller provides a writable span for the exact 1–9 byte encoding and treats the unsigned value as public. The encoding and its length disclose the value.
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPUIntARM64.lean)
 
 ## Function `discv5_hash`
 

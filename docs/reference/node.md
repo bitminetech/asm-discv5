@@ -880,6 +880,10 @@ discv5_ip_lan(endpoint) -> 1 or 0
 |---|---|---|
 | `endpoint` | input | `Endpoint` |
 
+### Caller must
+
+- Keep the endpoint's address family and address bytes readable and stable through return. Treat those fields and the endpoint pointer as public.
+
 ### Function does
 
 - Returns 1 for loopback, private and link local addresses as Go's `net/netip` reports them, which geth's `AddrIsLAN` uses: 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, ::1, fc00::/7 and fe80::/10.
@@ -901,6 +905,14 @@ discv5_ip_lan(endpoint) -> 1 or 0
 - Symbol: `discv5_ip_lan`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `endpoint`.
+
+### Reference
+
+[`Discv5.IPLAN.reference`](../../lean/Reference/Discv5IPLAN.lean) specifies LAN classification for the address family and bytes.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including the IPv4-mapped IPv6 path. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5IPLANARM64.lean)
 
 ## Function `discv5_prefix_equal`
 
@@ -1497,6 +1509,8 @@ discv5_closer(a, b, target) -> 1 or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The trace depends on the public candidates and input addresses while the returned bit depends on the target. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CloserARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return slot and the same permitted disclosure. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CloserX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. Its 58-byte image requires 60 executable bytes for the final fetch. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CloserRISCV64.lean)
 
 ## Function `discv5_candidate_insert`
 
