@@ -1242,7 +1242,7 @@ discv5_msg_finish(scratch, type, end) -> nothing
 
 ### Proofs
 
-- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the exact message descriptor and bytes, with the checked EthLib list-prefix and copy calls. [Pinned EthLib encoding](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Serialization/Rlp/Encode.lean) · [Expected Lean statement](../../lean/Requirements/Discv5MsgFinishARM64.lean)
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the message descriptor and bytes using the checked RLP list-prefix and copy calls. The typed message theorem connects the native output to EthLib's `Message.encode` when the caller supplies the encoded fields. [Expected Lean statement](../../lean/Requirements/Discv5MsgFinishARM64.lean) · [Typed message theorem](../../lean/Proofs/Discv5MsgFinishARM64EthLibMessage.lean) · [Pinned EthLib message codec](https://github.com/ethereum/EthLib/blob/83312b82c61142a352f4d29a936ed34a136d7c4d/EthLib/Networking/Discv5/Message.lean)
 
 ## Function `discv5_send_message`
 
