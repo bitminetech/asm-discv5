@@ -229,7 +229,8 @@ discv5_copy(dst, src, n) -> dst + n
 
 ### Caller must
 
-- Keep the regions apart.
+- Keep the readable source and exclusive writable destination extents disjoint until return. Keep the source stable throughout the call. Zero bytes requires no source or destination access.
+- Treat the addresses and length as public. The destination receives the source bytes. The caller controls access to both extents and any disclosure of the bytes.
 
 ### Function does
 
@@ -250,6 +251,14 @@ discv5_copy(dst, src, n) -> dst + n
 - Symbol: `discv5_copy`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns `dst` + `n`, not a status.
 - Argument order: `dst`, `src`, `n`.
+
+### Reference
+
+[`Discv5.Copy.reference`](../../lean/Reference/Discv5Copy.lean) specifies the bytes written to the destination.
+
+### Proofs
+
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. The deployment attests that REP MOVSB and ordinary RAM satisfy the target's public cost model. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CopyX86_64.lean)
 
 ## Function `discv5_zero`
 

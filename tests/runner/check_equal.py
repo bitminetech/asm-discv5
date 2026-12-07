@@ -133,28 +133,30 @@ def check_pinned_dependencies(args, output):
                     args.revision, args.commit, "--", *paths], check=True)
 
 
-def check_theorem(args, claim, image, lean, lean_path, scratch):
+def check_theorem(args, claim, image, lean, lean_path, scratch, prior_audit):
     proof_module, expected_module = claim["proofModule"], claim["expectedModule"]
     theorem = f"{TARGETS[claim['isa']][0]}.{claim['function']}.equal"
-    compile_dir = scratch / "compile"
-    audit_dir = scratch / "audit"
-    source = compile_dir / module_path(proof_module)
-    source.parent.mkdir(parents=True)
-    source.write_bytes(git(args.candidate, "show", f"{args.commit}:lean/{module_path(proof_module)}"))
-    output = source.with_suffix(".olean")
     pinned_mounts = ((args.trusted, "ro"), (lean.parent.parent, "ro"))
-    command = docker(image, compile_dir, (*pinned_mounts, (compile_dir, "rw")))
-    subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", str(lean), "-DwarningAsError=true", STACK,
-                              "-R", str(compile_dir), "-o", str(output), str(source)], check=True)
-    replay = audit_dir / module_path(proof_module, ".olean")
-    replay.parent.mkdir(parents=True)
-    for suffix in ("", ".server", ".private"):
-        artifact = output.with_name(output.name + suffix)
-        if suffix and not artifact.exists():
-            continue
-        if artifact.resolve() != artifact or not artifact.is_file():
-            raise ValueError(f"missing or redirected Lean object {artifact}")
-        shutil.copyfile(artifact, replay.with_name(replay.name + suffix))
+    audit_dir = prior_audit
+    if audit_dir is None:
+        compile_dir = scratch / "compile"
+        audit_dir = scratch / "audit"
+        source = compile_dir / module_path(proof_module)
+        source.parent.mkdir(parents=True)
+        source.write_bytes(git(args.candidate, "show", f"{args.commit}:lean/{module_path(proof_module)}"))
+        output = source.with_suffix(".olean")
+        command = docker(image, compile_dir, (*pinned_mounts, (compile_dir, "rw")))
+        subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", str(lean), "-DwarningAsError=true", STACK,
+                                  "-R", str(compile_dir), "-o", str(output), str(source)], check=True)
+        replay = audit_dir / module_path(proof_module, ".olean")
+        replay.parent.mkdir(parents=True)
+        for suffix in ("", ".server", ".private"):
+            artifact = output.with_name(output.name + suffix)
+            if suffix and not artifact.exists():
+                continue
+            if artifact.resolve() != artifact or not artifact.is_file():
+                raise ValueError(f"missing or redirected Lean object {artifact}")
+            shutil.copyfile(artifact, replay.with_name(replay.name + suffix))
     command = docker(image, audit_dir, (*pinned_mounts, (audit_dir, "ro")))
     command += ["env", f"LEAN_PATH={audit_dir}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
@@ -162,8 +164,25 @@ def check_theorem(args, claim, image, lean, lean_path, scratch):
                                                expected_module, theorem, claim["requirements"]], text=True)
     check_pinned_dependencies(args, output)
     print(next(line for line in output.splitlines() if line.startswith("AXIOMS PASS ")), flush=True)
-    subprocess.run(command + [str(lean.with_name("leanchecker")), "--fresh", proof_module], check=True)
-    print(f"KERNEL PASS {theorem}", flush=True)
+    return audit_dir
+
+
+def replay_target(args, claims, image, lean, lean_path, audits, work):
+    # Each module was compiled with only its trusted imports visible, then audited
+    # alone. The replay checks the union of those declarations and their imports.
+    for isa in TARGETS:
+        modules = sorted({claim["proofModule"] for claim in claims if claim["isa"] == isa})
+        if not modules:
+            continue
+        directory = work / f"replay-{isa}"
+        directory.mkdir()
+        for module in modules:
+            shutil.copytree(audits[module], directory, dirs_exist_ok=True)
+        command = docker(image, directory, ((args.trusted, "ro"), (lean.parent.parent, "ro"),
+                                            (directory, "ro")))
+        checker = args.trusted / "tests/runner/lean/ReplayEqual.lean"
+        subprocess.run(command + ["env", f"LEAN_PATH={directory}:{lean_path}", str(lean), STACK,
+                                  "--run", str(checker), *modules], check=True)
 
 
 def export_images(args, claims, image, lean, lean_path, work):
@@ -199,8 +218,12 @@ def issue(args):
         raise ValueError(f"unexpected verifier container identity {image!r}")
     with tempfile.TemporaryDirectory(prefix="discv5-equal-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         work = Path(directory).resolve()
+        audits = {}
         for index, claim in enumerate(claims):
-            check_theorem(args, claim, image, lean, lean_path, work / str(index))
+            module = claim["proofModule"]
+            audits[module] = check_theorem(args, claim, image, lean, lean_path, work / str(index),
+                                          audits.get(module))
+        replay_target(args, claims, image, lean, lean_path, audits, work)
         modeled_images = export_images(args, claims, image, lean, lean_path, work)
         command = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
         output = subprocess.check_output(command + ["python3", "-I", "tests/runner/check_equal_images.py",

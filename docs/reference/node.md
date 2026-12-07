@@ -345,6 +345,11 @@ discv5_log_distance(a, b) -> distance
 | `a` | input | `NodeId` |
 | `b` | input | `NodeId` |
 
+### Caller must
+
+- Keep both 32-byte node IDs readable and stable through return. The read-only extents may overlap.
+- Treat the addresses and contents of the IDs as public. The IDs are derived from public keys. [Node ID definition](wire.md#type-nodeid)
+
 ### Function does
 
 - Returns 0 for equal IDs, else 256 minus the leading zero bits of a XOR b.
@@ -364,6 +369,14 @@ discv5_log_distance(a, b) -> distance
 - Symbol: `discv5_log_distance`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the distance, not a status.
 - Argument order: `a`, `b`.
+
+### Reference
+
+[`Discv5.LogDistance.reference`](../../lean/Reference/Discv5LogDistance.lean) specifies the bit length of the XOR of the two node IDs.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The deployment attests that the fixed integer operations and ordinary RAM reads satisfy its public cost model. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LogDistanceARM64.lean)
 
 ## Function `discv5_action`
 

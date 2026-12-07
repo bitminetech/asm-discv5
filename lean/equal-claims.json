@@ -106,6 +106,27 @@
       "requirements": "Discv5.Requirements.ByteEqual.RISCV64.requirements",
       "proofModule": "Equal.Discv5ByteEqualRISCV64",
       "supportModules": ["Proofs.Discv5ByteEqualRISCV64Replay"]
+    },
+    {
+      "function": "discv5_copy",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5CopyX86_64",
+      "requirements": "Discv5.Copy.X86_64.requirements",
+      "proofModule": "Equal.Discv5CopyX86_64",
+      "supportModules": ["Proofs.Discv5CopyX86_64Concurrency"]
+    },
+    {
+      "function": "discv5_log_distance",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5LogDistanceARM64",
+      "requirements": "Discv5.LogDistance.ARM64.requirements",
+      "proofModule": "Equal.Discv5LogDistanceARM64",
+      "supportModules": ["Proofs.Discv5LogDistanceARM64"]
     }
   ]
 }
