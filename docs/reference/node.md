@@ -953,6 +953,8 @@ discv5_prefix_equal(a, b, bits) -> 1 or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS under the architectural public cost model. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5PrefixEqualARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return-slot read. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5PrefixEqualX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux, including Sail's instruction fetch granules and U-mode byte reads. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5PrefixEqualRISCV64.lean)
 
 ## Function `discv5_ip_fits`
 
