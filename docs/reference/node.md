@@ -1992,6 +1992,7 @@ discv5_reqid_out(scratch) -> position
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the exact RLP encoding, the returned write position, and preservation of memory outside the output and private stack. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ReqidOutARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the linked RLP call, the exact output bytes and position, and the private stack and return slot. [Expected Lean statement](../../lean/Requirements/Discv5ReqidOutX86_64.lean)
 
 ## Function `discv5_on_ping`
 

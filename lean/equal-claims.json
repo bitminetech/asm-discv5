@@ -889,6 +889,16 @@
       "expectedModule": "Requirements.Discv5ReqidOutARM64",
       "requirements": "Discv5.ReqidOut.ARM64.requirements",
       "proofModule": "Equal.Discv5ReqidOutARM64"
+    },
+    {
+      "function": "discv5_reqid_out",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "localCalls": [{"function": "discv5_rlp_bytes", "offset": 32}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ReqidOutX86_64",
+      "requirements": "Discv5.ReqidOut.X86_64.requirements",
+      "proofModule": "Equal.Discv5ReqidOutX86_64"
     }
   ]
 }
