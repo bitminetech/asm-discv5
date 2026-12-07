@@ -16,33 +16,41 @@ theorem decoded_count_value (length : Address) (fit : length.toNat < 2^62) :
   rw [Nat.mod_eq_of_lt (by omega),Nat.mul_comm length.toNat]
 
 def afterCapacityLiteral (s : Machine) (base : Address) :=
-  linear s .x5 3 (base+176#64)
+  linear s .x5 3 (base+434#64)
 
 def afterCapacityMultiply (s : Machine) (base length : Address) :=
-  linear (afterCapacityLiteral s base) .x5 (length*3#64) (base+180#64)
+  linear (afterCapacityLiteral s base) .x5 (length*3#64) (base+438#64)
+
+def afterCapacityBounce (s : Machine) (base length : Address) :=
+  let m := afterCapacityMultiply s base length
+  put (put (put m .nextPC (base+440#64)) .nextPC (base+180#64)) .PC (base+180#64)
 
 def afterCapacityCount (s : Machine) (base length : Address) :=
-  linear (afterCapacityMultiply s base length) .x5 (decodedCount length) (base+184#64)
+  linear (afterCapacityBounce s base length) .x5 (decodedCount length) (base+184#64)
 
 def afterCapacityStatus (s : Machine) (base length : Address) :=
   linear (afterCapacityCount s base length) .x10 1 (base+186#64)
 
 structure CapacityCountGrant (p : Placement) (s : Machine) (base length : Address) : Prop where
-  start : Cursor p base 57 s
+  start : Cursor p base 141 s
   count : GPR.x19.get s = some length
   multiply : ExecutionBoundary p (afterCapacityLiteral s base) base
-  shift : ExecutionBoundary p (afterCapacityMultiply s base length) base
+  bounce : ExecutionBoundary p (afterCapacityMultiply s base length) base
+  bounceAligned : Sail.BitVec.access (base+180#64) 0 = 0#1
+  bounceCompressed : let m := put (afterCapacityMultiply s base length) .nextPC (base+440#64)
+    (currentlyEnabled .Ext_Zca).run m = .ok true m
+  shift : ExecutionBoundary p (afterCapacityBounce s base length) base
   status : ExecutionBoundary p (afterCapacityCount s base length) base
 
 theorem capacity_count_observed {p : Placement} {s : Machine} {base length : Address}
     (h : CapacityCountGrant p s base length) :
-    ObservedSteps base s (pcEvents base [174,176,180,184]) (afterCapacityStatus s base length) := by
-  have p57 : sitePC base 57 + BitVec.ofNat 64 (siteAt 57).encoding.width = base+176#64 := by
-    change base + 174#64 + 2#64 = _
+    ObservedSteps base s (pcEvents base [432,434,438,180,184]) (afterCapacityStatus s base length) := by
+  have p57 : sitePC base 141 + BitVec.ofNat 64 (siteAt 141).encoding.width = base+434#64 := by
+    change base + 432#64 + 2#64 = _
     rw [BitVec.add_assoc]
     rfl
-  have p58 : sitePC base 58 + BitVec.ofNat 64 (siteAt 58).encoding.width = base+180#64 := by
-    change base + 176#64 + 4#64 = _
+  have p58 : sitePC base 142 + BitVec.ofNat 64 (siteAt 142).encoding.width = base+438#64 := by
+    change base + 434#64 + 4#64 = _
     rw [BitVec.add_assoc]
     rfl
   have p59 : sitePC base 59 + BitVec.ofNat 64 (siteAt 59).encoding.width = base+184#64 := by
@@ -54,7 +62,7 @@ theorem capacity_count_observed {p : Placement} {s : Machine} {base length : Add
     rw [BitVec.add_assoc]
     rfl
   have first : (retireWithin base).run s = .ok true (afterCapacityLiteral s base) := by
-    have step := addi_at 57 .x0 .x5 3 0 h.start rfl rfl
+    have step := addi_at 141 .x0 .x5 3 0 h.start rfl rfl
     dsimp only at step
     rw [p57] at step
     exact step
@@ -62,14 +70,37 @@ theorem capacity_count_observed {p : Placement} {s : Machine} {base length : Add
   have index : GPR.x19.get a = some length :=
     (linear_get_other _ _ _ _ _ (by decide)).trans h.count
   have three : GPR.x5.get a = some 3 := linear_get_same _ _ _ _ (by decide)
-  have aPC : a.regs.get? .PC = some (sitePC base 58) := read_put _ _ _
+  have aPC : a.regs.get? .PC = some (sitePC base 142) := read_put _ _ _
   have second : (retireWithin base).run a = .ok true (afterCapacityMultiply s base length) := by
-    have step := multiply_at 58 .x19 .x5 .x5 length 3 ⟨h.multiply,aPC⟩ rfl index three
+    have step := multiply_at 142 .x19 .x5 .x5 length 3 ⟨h.multiply,aPC⟩ rfl index three
     dsimp only at step
     rw [p58] at step
     exact step
-  let b := afterCapacityMultiply s base length
-  have product : GPR.x5.get b = some (length*3#64) := linear_get_same _ _ _ _ (by decide)
+  let m := afterCapacityMultiply s base length
+  have atJump : m.regs.get? .PC = some (sitePC base 143) := read_put _ _ _
+  have fall : sitePC base 143 + BitVec.ofNat 64 (siteAt 143).encoding.width = base+440#64 := by
+    change base + 438#64 + 2#64 = _
+    rw [BitVec.add_assoc]
+    rfl
+  have target : sitePC base 143 + ((-258 : BitVec 21)).signExtend 64 = base+180#64 := by
+    change base + 438#64 + (-258#64) = _
+    rw [BitVec.add_assoc]
+    rfl
+  have bounced : (retireWithin base).run m = .ok true (afterCapacityBounce s base length) := by
+    have compressed : (currentlyEnabled .Ext_Zca).run (put m .nextPC
+        (sitePC base 143 + BitVec.ofNat 64 (siteAt 143).encoding.width)) =
+        .ok true (put m .nextPC (sitePC base 143 + BitVec.ofNat 64 (siteAt 143).encoding.width)) := by
+      rw [fall]
+      exact h.bounceCompressed
+    have step := jump_at 143 (-258) ⟨h.bounce, atJump⟩ rfl (target.symm ▸ h.bounceAligned) compressed
+    dsimp only at step
+    rw [fall,target] at step
+    exact step
+  let b := afterCapacityBounce s base length
+  have product : GPR.x5.get b = some (length*3#64) := by
+    unfold b afterCapacityBounce
+    rw [GPR.get_pc, GPR.get_next, GPR.get_next]
+    exact linear_get_same _ _ _ _ (by decide)
   have bPC : b.regs.get? .PC = some (sitePC base 59) := read_put _ _ _
   have third : (retireWithin base).run b = .ok true (afterCapacityCount s base length) := by
     have step := shift_at 59 .right .x5 .x5 2 (length*3#64) ⟨h.shift,bPC⟩ rfl product
@@ -83,15 +114,16 @@ theorem capacity_count_observed {p : Placement} {s : Machine} {base length : Add
     dsimp only at step
     rw [p60] at step
     exact step
-  have aSeen := one_plain 57 h.start.ordinary h.start.pc first rfl
-  have bSeen := one_plain 58 h.multiply aPC second rfl
+  have aSeen := one_plain 141 h.start.ordinary h.start.pc first rfl
+  have bSeen := one_plain 142 h.multiply aPC second rfl
+  have jumpSeen := one_plain 143 h.bounce atJump bounced rfl
   have cSeen := one_plain 59 h.shift bPC third rfl
   have dSeen := one_plain 60 h.status cPC fourth rfl
-  exact aSeen.append (bSeen.append (cSeen.append dSeen))
+  exact aSeen.append (bSeen.append (jumpSeen.append (cSeen.append dSeen)))
 
 theorem capacity_count {p : Placement} {s : Machine} {base length : Address}
     (h : CapacityCountGrant p s base length) :
-    RunsFor base 4 s (afterCapacityStatus s base length) :=
+    RunsFor base 5 s (afterCapacityStatus s base length) :=
   (capacity_count_observed h).monitored
 
 

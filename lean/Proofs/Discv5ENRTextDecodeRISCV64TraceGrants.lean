@@ -37,10 +37,19 @@ theorem append {p : Placement} {s : Machine} {base input output : Address} {a b 
     TraceGranted p s base input output (a ++ b) :=
   fun ev h => (List.mem_append.mp h).elim (left ev) (right ev)
 
+theorem optional {p : Placement} {s : Machine} {base input output : Address} {a : List PublicAccess}
+    (skip : Bool) (steps : skip ≠ true → TraceGranted p s base input output a) :
+    TraceGranted p s base input output (if skip then [] else a) := by
+  by_cases same : skip = true
+  · rw [if_pos same]
+    exact .nil
+  rw [if_neg same]
+  exact steps same
+
 end TraceGranted
 
 private theorem ordinary_fetch {base : Address} {offset width : Nat}
-    (valid : (textRegion base).Valid) (fit : offset ≤ 352)
+    (valid : (textRegion base).Valid) (fit : offset ≤ 436)
     (ev : PublicAccess) (atPC : ev.pc = base + BitVec.ofNat 64 offset) (size : ev.width = width) :
     ∀ access ∈ fetchGranules ev, Span (textRegion base) access.1 access.2 := by
   intro access member
@@ -80,12 +89,12 @@ private theorem return_fetch {base : Address} (valid : (textRegion base).Valid) 
   exact address_span (off:=354) (n:=2) valid (by decide)
 
 private theorem plain_grant {p : Placement} {s : Machine} {base input output : Address}
-    (valid : (textRegion base).Valid) (offset : Nat) (fit : offset ≤ 352) :
+    (valid : (textRegion base).Valid) (offset : Nat) (fit : offset ≤ 436) :
     AccessGranted p s base input output (pcEvent base offset) :=
   ⟨ordinary_fetch valid fit _ rfl rfl,(fun _ _ h => by cases h),(fun _ _ h => by cases h)⟩
 
 private theorem plain_trace {p : Placement} {s : Machine} {base input output : Address}
-    (valid : (textRegion base).Valid) (offsets : List Nat) (fit : ∀ i ∈ offsets, i ≤ 352) :
+    (valid : (textRegion base).Valid) (offsets : List Nat) (fit : ∀ i ∈ offsets, i ≤ 436) :
     TraceGranted p s base input output (pcEvents base offsets) := by
   intro ev member
   obtain ⟨i,within,value⟩ := List.mem_map.mp member
@@ -93,7 +102,7 @@ private theorem plain_trace {p : Placement} {s : Machine} {base input output : A
   exact plain_grant valid i (fit i within)
 
 private theorem read_grant {p : Placement} {s : Machine} {base input output address : Address}
-    (valid : (textRegion base).Valid) (offset width : Nat) (fit : offset ≤ 352)
+    (valid : (textRegion base).Valid) (offset width : Nat) (fit : offset ≤ 436)
     (scope : Span (inputRegion p s input) address width ∨ Span (outputRegion p s output) address width ∨
       Span (scratchRegion s) address width) :
     AccessGranted p s base input output (dataReadEvent base offset address width) := by
@@ -103,7 +112,7 @@ private theorem read_grant {p : Placement} {s : Machine} {base input output addr
   exact scope
 
 private theorem write_grant {p : Placement} {s : Machine} {base input output address : Address}
-    (valid : (textRegion base).Valid) (offset width : Nat) (fit : offset ≤ 352)
+    (valid : (textRegion base).Valid) (offset width : Nat) (fit : offset ≤ 436)
     (scope : Span (outputRegion p s output) address width ∨ Span (scratchRegion s) address width) :
     AccessGranted p s base input output (dataWriteEvent base offset address width) := by
   refine ⟨ordinary_fetch valid fit _ rfl rfl,(fun _ _ h => by cases h),?_⟩
@@ -235,6 +244,115 @@ private theorem validation_loop_granted {p : Placement} {s : Machine} {base inpu
       exact ih (first+1) (by simp only [List.length_cons] at fit; omega)
     · exact .nil
 
+private theorem padding_class_granted {p : Placement} {s : Machine} {base input output : Address}
+    (code : (textRegion base).Valid) (byte : BitVec 8) :
+    TraceGranted p s base input output (padClassTrace base byte) := by
+  unfold padClassTrace
+  refine (plain_trace code [372,376,378] (by intro i hi; simp at hi; omega)).append ?_
+  by_cases upper : padUpper byte = true
+  · rw [if_pos upper]
+    exact .nil
+  rw [if_neg upper]
+  refine (plain_trace code [382,386,390] (by intro i hi; simp at hi; omega)).append ?_
+  by_cases lower : padLower byte = true
+  · rw [if_pos lower]
+    exact .nil
+  rw [if_neg lower]
+  exact plain_trace code [394,398,402] (by intro i hi; simp at hi; omega)
+
+private theorem padding_mask_granted {p : Placement} {s : Machine} {base input output : Address}
+    (code : (textRegion base).Valid) (length rank : Address) :
+    TraceGranted p s base input output (padMaskTrace base length rank) := by
+  unfold padMaskTrace
+  refine (plain_trace code [406,410] (by intro i hi; simp at hi; omega)).append ?_
+  by_cases odd : padOdd length = true
+  · rw [if_pos odd]
+    exact plain_trace code [424,428] (by intro i hi; simp at hi; omega)
+  rw [if_neg odd]
+  by_cases fits : padFits rank length = true
+  · rw [if_pos fits]
+    exact plain_trace code [414,418,422] (by intro i hi; simp at hi; omega)
+  rw [if_neg fits]
+  exact plain_trace code [414,418] (by intro i hi; simp at hi; omega)
+
+private theorem padding_byte_granted {p : Placement} {s : Machine} {base input output address : Address}
+    (code : (textRegion base).Valid) (span : Span (inputRegion p s input) address 1) :
+    TraceGranted p s base input output [pcEvent base 364, dataReadEvent base 368 address 1] := by
+  have addressStep : AccessGranted p s base input output (pcEvent base 364) := plain_grant code 364 (by decide)
+  have readStep : AccessGranted p s base input output (dataReadEvent base 368 address 1) :=
+    read_grant code 368 1 (by decide) (.inl span)
+  intro event used
+  rcases (by
+    simpa only [List.mem_cons, List.not_mem_nil, or_false] using used :
+      event = pcEvent base 364 ∨ event = dataReadEvent base 368 address 1) with head | tail
+  · exact head.symm ▸ addressStep
+  · exact tail.symm ▸ readStep
+
+private theorem padding_head_granted {p : Placement} {s : Machine} {base input output : Address}
+    (code : (textRegion base).Valid) : TraceGranted p s base input output (padHeadTrace base) := by
+  rw [padHeadTrace.eq_1]
+  exact plain_trace code [174,356,360] (by intro i hi; simp at hi; omega)
+
+private theorem padding_tail_granted {p : Placement} {s : Machine} {base input output : Address}
+    (code : (textRegion base).Valid) (length address : Address) (byte : BitVec 8)
+    (lease : padSkipped length ≠ true → Span (inputRegion p s input) address 1) :
+    TraceGranted p s base input output
+      (if padSkipped length then [] else
+        [pcEvent base 364, dataReadEvent base 368 address 1] ++ padClassTrace base byte ++
+          if padReject byte then [] else padMaskTrace base length (padRank byte)) := by
+  apply TraceGranted.optional
+  intro skip
+  have first : TraceGranted p s base input output
+      ([pcEvent base 364, dataReadEvent base 368 address 1] ++ padClassTrace base byte) :=
+    (padding_byte_granted code (lease skip)).append (padding_class_granted code byte)
+  have last : TraceGranted p s base input output
+      (if padReject byte then [] else padMaskTrace base length (padRank byte)) :=
+    TraceGranted.optional (padReject byte) (fun _ => padding_mask_granted code length (padRank byte))
+  exact first.append last
+
+private theorem padding_accesses_granted {p : Placement} {s : Machine} {base input output : Address}
+    (ext : EntryExtents p s base input output) (length address : Address) (byte : BitVec 8)
+    (lease : padSkipped length ≠ true → Span (inputRegion p s input) address 1) :
+    TraceGranted p s base input output (padTrace base length address byte) := by
+  rw [padTrace.eq_1]
+  exact (padding_head_granted ext.code).append (padding_tail_granted ext.code length address byte lease)
+
+private theorem padding_trace_granted {p : Placement} {s : Machine} {base input output link : Address}
+    (entry : PlatformEntry p s base input output link) :
+    TraceGranted p s base input output (publicPadTrace (PublicInputs.ofCall p s base input output link)) := by
+  let ext := entry.platform.toLinuxPlatform.extents
+  let body := originalBody p s input
+  let length := originalBodyLength p s input
+  let address := padTailAddress (originalBodyPtr p s input) body.length
+  let byte := padByte body
+  have lengthEq : BitVec.ofNat 64 body.length = length := by rw [body_length_numeric]; rfl
+  have traceEq : publicPadTrace (PublicInputs.ofCall p s base input output link) = padTrace base length address byte := by
+    change padTrace base (BitVec.ofNat 64 body.length) address byte = _
+    rw [lengthEq]
+  rw [traceEq]
+  refine padding_accesses_granted ext length address byte ?_
+  intro skipped
+  have exactLength := originalBodyLength_nat (input_count_bound ext)
+  have long : ¬ length.toNat % 4 < 2 := fun small => skipped ((padSkipped_iff length).mpr small)
+  have positive : 0 < body.length := by change length.toNat = body.length at exactLength; omega
+  exact pad_tail_span ext positive
+
+private theorem bounce_fetch {base : Address} (valid : (textRegion base).Valid) (aligned : base.toNat % 4 = 0) :
+    ∀ access ∈ fetchGranules (pcEvent base 438), Span (textRegion base) access.1 access.2 := by
+  have width : instructionWidth 438 = 2 := by decide +kernel
+  have notWord : (base + 438#64).toNat % 4 ≠ 0 := by
+    rw [BitVec.toNat_add,Nat.mod_mod_of_dvd _ (by decide : 4 ∣ 2^64)]
+    change (base.toNat + 438) % 4 ≠ 0
+    rw [Nat.add_mod, aligned]
+    decide
+  intro access member
+  unfold fetchGranules at member
+  change access ∈ (if (base+438#64).toNat % 4 = 0 then [(base+438#64,4)]
+    else if instructionWidth 438 = 2 then [(base+438#64,2)] else [(base+438#64,2),(base+438#64+2#64,2)]) at member
+  rw [if_neg notWord,if_pos width,List.mem_singleton] at member
+  subst access
+  exact address_span (off:=438) (n:=2) valid (by decide)
+
 private theorem capacity_trace_granted {p : Placement} {s : Machine} {base input output link : Address}
     (entry : PlatformEntry p s base input output link) (needed : Nat) :
     let pub := PublicInputs.ofCall p s base input output link
@@ -244,7 +362,10 @@ private theorem capacity_trace_granted {p : Placement} {s : Machine} {base input
   unfold capacityTrace
   simp only [List.append_assoc]
   apply TraceGranted.append
-  · exact plain_trace ext.code [174,176,180,184] (by intro i hi; simp at hi; omega)
+  · exact (plain_trace ext.code [432,434] (by intro i hi; simp at hi; omega)).append
+      ((TraceGranted.one ⟨bounce_fetch ext.code entry.platform.entryAlignment,
+        (fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩).append
+        (plain_trace ext.code [180,184] (by intro i hi; simp at hi; omega)))
   apply TraceGranted.append
   · exact .one (read_grant ext.code 186 8 (by decide) (.inr (.inl (output_capacity_span ext))))
   apply TraceGranted.append
@@ -372,6 +493,11 @@ theorem canonical_trace_granted {p : Placement} {s : Machine} {base input output
   split
   · exact .nil
   · rename_i digits parsed
+    apply (padding_trace_granted entry).append
+    by_cases rejected : ¬ publicPadAllows pub = true
+    · rw [if_neg rejected]
+      exact .nil
+    rw [if_pos (Classical.not_not.mp rejected)]
     apply (capacity_trace_granted entry (groups digits).length).append
     by_cases full : ¬ 24 + (groups digits).length ≤ pub.capacity
     · rw [if_neg full]

@@ -161,8 +161,8 @@ theorem LinuxPlatform.codeLoaded {p : Placement} {s t : Machine} {base input out
   intro i hit
   let a := base + BitVec.ofNat 64 i
   have size : i < (textRegion base).size := by
-    change i < 356
-    simpa only [show Image.riscv64Bytes.length = 356 by decide +kernel] using hit
+    change i < 440
+    simpa only [show Image.strictRISCV64Bytes.length = 440 by decide +kernel] using hit
   have inside : (textRegion base).Contains a := by
     have span := slice_span platform.extents.code i 1 (by omega)
     simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl,BitVec.add_zero] using span 0 (by decide)

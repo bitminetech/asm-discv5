@@ -6,7 +6,7 @@ open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
 open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.Copy.RISCV64 (Placement)
 
-def AlphabetRange.decodeSites : AlphabetRange → Fin 121 × Fin 121
+def AlphabetRange.decodeSites : AlphabetRange → Fin 144 × Fin 144
   | .upper => (75, 76)
   | .lower => (77, 78)
   | .digit => (80, 81)

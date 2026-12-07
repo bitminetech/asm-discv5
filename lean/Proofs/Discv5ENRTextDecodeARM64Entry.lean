@@ -95,27 +95,6 @@ theorem reference_payload (s : State) :
     rfl
 
 
-theorem outcome (s : State) :
-    result s = if headerGood s then
-        match (bodyBytes s).mapM alphabet with
-        | none => .invalidText
-        | some sextets => if 24 + 3 * bodyCount s / 4 ≤ (size s).toNat
-          then .decoded (groups sextets) else .smallBuffer
-      else .invalidText := by
-  unfold result reference
-  rw [reference_payload]
-  by_cases good : headerGood s
-  · simp only [if_pos good]
-    cases valid : (bodyBytes s).mapM alphabet with
-    | none => rfl
-    | some sextets =>
-      change (if 24 + (groups sextets).length ≤ (size s).toNat then Result.decoded (groups sextets) else Result.smallBuffer) = _
-      rw [groups_length, map_alphabet_length valid]
-      unfold bodyBytes
-      rw [Discv5.Copy.ARM64.readBytes_length]
-  · simp only [if_neg good]
-
-
 private theorem guard_minimum {s : State} (entry : Entry s) :
     ∃ t, Retires s.pc s (plainTrace s.pc [0,4] ++ [read s.pc 8 (text s + 16#64) 8] ++ plainTrace s.pc [12,16]) t ∧
       Cursor s.pc (if (count s).toNat < 4 then 84 else 5) t ∧

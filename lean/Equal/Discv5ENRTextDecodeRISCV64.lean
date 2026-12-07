@@ -71,7 +71,7 @@ theorem verified : EqualStatement where
     intro p q s t s' t' base input output link base' input' output' link' events events' entry entry' same ret ret'
     have pc := congrArg PublicInputs.continuation same
     have result : resultOfCall p s input output = resultOfCall q s' input' output' :=
-      congrArg (fun pub : PublicInputs => reference pub.bytes pub.capacity) same
+      congrArg (fun pub : PublicInputs => ethLibReference pub.bytes pub.capacity) same
     obtain ⟨_,r,_,_,_,_⟩ := platform_return_facts entry.toPlatformEntry ret
     obtain ⟨_,r',_,_,_,_⟩ := platform_return_facts entry'.toPlatformEntry ret'
     exact ⟨observed_equal entry entry' same ret ret',ret.2.1.trans ((congrArg some pc).trans ret'.2.1.symm),

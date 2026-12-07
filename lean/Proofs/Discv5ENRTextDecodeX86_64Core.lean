@@ -1,3 +1,4 @@
+import Proofs.Discv5ENRTextDecodeX86_64PadReference
 import Proofs.Discv5ENRTextDecodeX86_64Result
 
 namespace Discv5.ENRTextDecode.X86_64
@@ -11,10 +12,13 @@ def afterPrefixTrace (s : Cpu) : List Access :=
     | none => []
     | some symbols =>
       let length := (groups symbols).length
-      capacitySetupTrace s.rip (record s) ++ capacityTrace s.rip (size s).toNat length ++
-        if (size s).toNat < 24+length then [] else
-          decodeTrace s.rip (bodyAddress s) (record s+24#64) 0 0 (bodyBytes s) symbols ++
-          publishTraceAt s.rip (record s) length
+      padTrace s.rip s.mem (bodyAddress s) (bodySize s) ++
+        if padAllows s.mem (bodyAddress s) (bodySize s) then
+          capacitySetupTrace s.rip (record s) ++ capacityTrace s.rip (size s).toNat length ++
+            if (size s).toNat < 24+length then [] else
+              decodeTrace s.rip (bodyAddress s) (record s+24#64) 0 0 (bodyBytes s) symbols ++
+              publishTraceAt s.rip (record s) length
+        else []
 
 structure AfterPrefix (s u : Cpu) : Prop where
   memory : u.mem = initialSpills s
@@ -66,7 +70,7 @@ theorem run_after_prefix {s u : Cpu} (entry : Entry s) (start : Cursor s.rip 16 
     rfl
   have payloadEq := payload_matches large validPrefix
   by_cases modBad : bodySize s % 4 = 1
-  · have resultEq : result s = .invalidText := by simp [result,reference,payloadEq,modBad]
+  · have resultEq : result s = .invalidText := by simp [outcome_of_payload,payloadEq,modBad]
     refine ⟨a,?_,?_,?_⟩
     · simpa only [afterPrefixTrace,modBad,if_true,List.append_nil] using ra
     · simpa only [modBad,if_true] using ca
@@ -88,7 +92,7 @@ theorem run_after_prefix {s u : Cpu} (entry : Entry s) (start : Cursor s.rip 16 
   rw [validation_trace_stable s.rip (bodyAddress s) (bodySize s) bodyStable] at rb
   cases parsed : (bodyBytes s).mapM alphabet with
   | none =>
-    have invalid : result s = .invalidText := by simp [result,reference,payloadEq,modBad,parsed]
+    have invalid : result s = .invalidText := by simp [outcome_of_payload,payloadEq,modBad,parsed]
     refine ⟨b,?_,?_,?_⟩
     · simpa only [afterPrefixTrace,modBad,if_false,parsed,List.append_nil] using ra.trans rb
     · simpa only [parsed,Option.isSome_none,Bool.false_eq_true,if_false] using cb
@@ -106,14 +110,34 @@ theorem run_after_prefix {s u : Cpu} (entry : Entry s) (start : Cursor s.rip 16 
       have space := entry.userExtent
       omega
     have ready : Cursor s.rip 41 b := by simpa [parsed] using cb
-    obtain ⟨c,rc,cc,creg,carry,cmem⟩ := capacity_setup ready bSmall
-    have bRecord := bf.rbp.trans aRecord
-    have bStack := bf.rsp.trans aStack
-    have bMem := bf.mem.trans am
-    have bSize : outputSize b = size s := by
+    obtain ⟨pad, padRun, padCursor, padFrame⟩ := pad_replay entry ready (bodyAddress s) (bodySize s)
+      (bf.rbx.trans aRead) bCount
+    have stable : readBytes b.mem (bodyAddress s) (bodySize s) = bodyBytes s := by rw [bf.mem]; exact bodyStable
+    have obs := pad_observables_stable stable s.rip
+    rw [obs.1] at padRun
+    have checked := ra.trans (rb.trans padRun)
+    by_cases padOK : padAllows s.mem (bodyAddress s) (bodySize s)
+    case neg =>
+      have noPad : ¬padAllows b.mem (bodyAddress s) (bodySize s) := fun h => padOK (obs.2.mp h)
+      rw [if_neg noPad] at padCursor
+      have dirty : ¬EthLibBridge.zeroUnused symbols := fun h => padOK ((pad_allows_iff parsed).mpr h)
+      have failed : result s = .invalidText := by simp [outcome_of_payload,payloadEq,modBad,parsed,dirty]
+      refine ⟨pad, ?_, padCursor, ?_⟩
+      · simpa [afterPrefixTrace, modBad, parsed, padOK, List.append_assoc] using checked
+      · exact ⟨by simp [returnedMemory, failed, padFrame.mem, bf.mem, am, prep.memory],
+          padFrame.rsp.trans (bf.rsp.trans aStack), by rw [failed]; exact padFrame.rax.trans (bf.rax.trans aStatus)⟩
+    have yesPad : padAllows b.mem (bodyAddress s) (bodySize s) := obs.2.mpr padOK
+    rw [if_pos yesPad] at padCursor
+    have canonical := (pad_allows_iff parsed).mp padOK
+    obtain ⟨c,rc,cc,creg,carry,cmem⟩ := capacity_setup entry padCursor
+      (by rw [padFrame.r12]; exact bSmall)
+    have bRecord := padFrame.rbp.trans (bf.rbp.trans aRecord)
+    have bStack := padFrame.rsp.trans (bf.rsp.trans aStack)
+    have bMem := padFrame.mem.trans (bf.mem.trans am)
+    have bSize : outputSize pad = size s := by
       unfold outputSize
       rw [bRecord,bMem,prep.stableSize]
-    have neededEq : needed b = (groups symbols).length := by rw [needed,bCount,len]
+    have neededEq : needed pad = (groups symbols).length := by rw [needed,padFrame.r12,bCount,len]
     rw [bRecord] at rc
     have xCapacity : c.regs.rdx = BitVec.ofNat 64 (size s).toNat-24#64 := by
       rw [creg,bSize,BitVec.ofNat_toNat,BitVec.setWidth_eq]
@@ -128,11 +152,11 @@ theorem run_after_prefix {s u : Cpu} (entry : Entry s) (start : Cursor s.rip 16 
     by_cases smallOut : (size s).toNat < 24+(groups symbols).length
     · have resultEq : result s = .smallBuffer := by
         have low : ¬ 24+(groups symbols).length ≤ (size s).toNat := by omega
-        simp [result,reference,payloadEq,modBad,parsed,low]
+        simp [outcome_of_payload,payloadEq,modBad,parsed,canonical,low]
       rw [if_pos smallOut] at dreg cd
       refine ⟨d,?_,cd,?_⟩
-      · simpa only [afterPrefixTrace,modBad,if_false,parsed,smallOut,if_true,List.append_nil,List.append_assoc] using
-          ra.trans (rb.trans (rc.trans rd))
+      · simpa only [afterPrefixTrace,modBad,if_false,parsed,if_pos padOK,smallOut,if_true,List.append_nil,List.append_assoc] using
+          checked.trans (rc.trans rd)
       · refine ⟨by simp [returnedMemory,resultEq,fullMem,prep.memory],?_,?_⟩
         · rw [dreg,creg]
           exact bStack
@@ -142,9 +166,9 @@ theorem run_after_prefix {s u : Cpu} (entry : Entry s) (start : Cursor s.rip 16 
     have body : DecodeReady s d := by
       refine ⟨fullMem.symm ▸ prep.stableBody,fullMem.trans prep.memory,?_,?_,?_,?_,?_,?_,?_⟩
       · rw [dreg,creg]
-        exact bf.rbx.trans aRead
+        exact padFrame.rbx.trans (bf.rbx.trans aRead)
       · rw [dreg,creg]
-        exact bCount
+        exact (congrArg BitVec.toNat padFrame.r12).trans bCount
       · rw [dreg,creg]
         exact congrArg (·+24#64) bRecord
       · rw [dreg,creg]
@@ -158,10 +182,10 @@ theorem run_after_prefix {s u : Cpu} (entry : Entry s) (start : Cursor s.rip 16 
     have capacity : 24+(groups symbols).length ≤ (size s).toNat := by omega
     obtain ⟨t,rt,ct,mem,status,stack⟩ := write_decoded entry cd body large symbols parsed capacity
     have resultEq : result s = .decoded (groups symbols) := by
-      simp [result,reference,payloadEq,modBad,parsed,capacity]
+      simp [outcome_of_payload,payloadEq,modBad,parsed,canonical,capacity]
     refine ⟨t,?_,ct,?_⟩
-    · simpa only [afterPrefixTrace,modBad,if_false,parsed,smallOut,List.append_assoc] using
-        ra.trans (rb.trans (rc.trans (rd.trans rt)))
+    · simpa only [afterPrefixTrace,modBad,if_false,parsed,if_pos padOK,smallOut,List.append_assoc] using
+        checked.trans (rc.trans (rd.trans rt))
     · exact ⟨by simp [returnedMemory,resultEq,mem],stack,by rw [resultEq]; exact status⟩
 
 end Discv5.ENRTextDecode.X86_64

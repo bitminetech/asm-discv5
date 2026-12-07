@@ -85,8 +85,29 @@ theorem full_length (s : Cpu) : (fullTrace s).length ≤ 80+50*(count s).toNat :
     have cap : (capacityTrace s.rip (size s).toNat (groups digits).length).length ≤ 6 := by
       unfold capacityTrace
       split <;> simp <;> split <;> simp
-    simp only [capacitySetupTrace,List.length_append,List.length_cons,List.length_nil]
-    split <;> simp only [List.length_nil,List.length_append,publishTraceAt,List.length_cons] <;> omega
+    have pad : (padTrace s.rip s.mem (bodyAddress s) (bodySize s)).length ≤ 19 := by
+      have classes (byte : BitVec 8) : (padClassTrace s.rip byte).length ≤ 9 := by
+        unfold padClassTrace
+        repeat' split
+        all_goals simp <;> omega
+      have masks (byte : BitVec 8) (even : Bool) : (padMaskTrace s.rip byte even).length ≤ 5 := by
+        unfold padMaskTrace
+        cases even <;> simp only [Bool.false_eq_true, if_false, if_true]
+        all_goals
+          repeat' split
+          all_goals simp <;> omega
+      unfold padTrace
+      by_cases full : bodySize s % 4 < 2
+      · simp [full]
+      · have c := classes (s.mem.read (tailAddress (bodyAddress s) (bodySize s)))
+        have m := masks (s.mem.read (tailAddress (bodyAddress s) (bodySize s))) (decide (bodySize s % 2 = 0))
+        simp only [if_neg full, List.length_append, List.length_cons, List.length_nil]
+        split <;> simp <;> omega
+    split
+    · simp only [capacitySetupTrace,List.length_append,List.length_cons,List.length_nil]
+      split <;> simp only [List.length_nil,List.length_append,publishTraceAt,List.length_cons] <;> omega
+    · simp
+      omega
   · simp
     omega
 
@@ -159,8 +180,11 @@ theorem public_full_trace {a b : Cpu} (same : SamePublic a b) :
     rfl
   have validates := validation_trace_stable b.rip (bodyAddress b) (bodySize b) sameReads
   have rest : afterPrefixTrace a = afterPrefixTrace b := by
+    have pad := pad_observables_stable sameReads b.rip
+    have allowed : padAllows b.mem (bodyAddress b) (bodySize b) =
+        padAllows a.mem (bodyAddress b) (bodySize b) := propext pad.2
     unfold afterPrefixTrace
-    rw [rip, length, input, ← validates, body, dest, sizes]
+    simp only [rip, length, input, ← validates, body, dest, sizes, pad.1, allowed]
   rw [rest]
 
 end Discv5.ENRTextDecode.X86_64

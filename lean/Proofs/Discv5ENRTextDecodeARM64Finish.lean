@@ -1,4 +1,5 @@
 import Proofs.Discv5ENRTextDecodeARM64Emit
+import Proofs.Discv5ENRTextDecodeARM64PadReference
 
 set_option linter.unusedSimpArgs false
 
@@ -84,10 +85,13 @@ def trace (s : State) : List Access :=
   if headerGood s then validationTrace s.pc (bodyStart s) (bodyBytes s) ++
     match (bodyBytes s).mapM alphabet with
     | none => [plain s.pc 336]
-    | some sextets => capacityTrace s ++
-      if room s then
-        emitTrace s.pc (bodyStart s) (record s+24#64) 0 0 (bodyBytes s) sextets ++
-          recordTrace s (groups sextets).length
+    | some sextets => padTrace s.pc s.mem (bodyStart s) (bodyCount s) ++
+      if padAllows s.mem (bodyStart s) (bodyCount s) then
+        capacityTrace s ++
+          if room s then
+            emitTrace s.pc (bodyStart s) (record s+24#64) 0 0 (bodyBytes s) sextets ++
+              recordTrace s (groups sextets).length
+          else [plain s.pc 336]
       else [plain s.pc 336]
   else [plain s.pc 336]
 
@@ -129,7 +133,7 @@ theorem replay {s : State} (entry : Entry s) :
   cases parsed : (bodyBytes s).mapM alphabet with
   | none =>
     have cb84 : Cursor s.pc 84 b := by
-      change Cursor s.pc (if ((bodyBytes s).mapM alphabet).isSome then 37 else 84) b at cb
+      change Cursor s.pc (if ((bodyBytes s).mapM alphabet).isSome then 85 else 84) b at cb
       simpa [parsed] using cb
     obtain ⟨t,tail,pc,out,mem⟩ := returning cb84 (ra.trans rb).preserves
     have invalid : result s = .invalidText := by rw [outcome,if_pos header,parsed]
@@ -140,19 +144,40 @@ theorem replay {s : State} (entry : Entry s) :
     · rw [returnedMemory,invalid]
       exact mem.trans (bm.trans am)
   | some sextets =>
-    have cb37 : Cursor s.pc 37 b := by
-      change Cursor s.pc (if ((bodyBytes s).mapM alphabet).isSome then 37 else 84) b at cb
+    have cb85 : Cursor s.pc 85 b := by
+      change Cursor s.pc (if ((bodyBytes s).mapM alphabet).isSome then 85 else 84) b at cb
       simpa [parsed] using cb
-    obtain ⟨c,rc,cc,cm,c0,c1,c2,c3,cArgs⟩ := check_capacity entry cb37 (bm.trans am) (b1.trans a1) b2 b3
+    have bmem : b.mem = s.mem := bm.trans am
+    obtain ⟨pad, padRun, padCursor, padFrame⟩ := pad_replay cb85 (bodyCount s)
+      (by have := body_bound entry; omega) b2 b3 (by rw [bmem]; exact body_readable entry)
+    rw [bmem] at padRun padCursor
+    have checked := ra.trans (rb.trans padRun)
+    by_cases padOK : padAllows s.mem (bodyStart s) (bodyCount s)
+    case neg =>
+      rw [if_neg padOK] at padCursor
+      obtain ⟨t, tail, pc, out, mem⟩ := returning padCursor checked.preserves
+      have invalid : result s = .invalidText := by rw [outcome, if_pos header, parsed]; simp [padOK]
+      refine ⟨t, ?_, pc, ?_, ?_⟩
+      · simpa [trace, header, parsed, padOK, List.append_assoc] using checked.trans tail
+      · rw [invalid]
+        exact out.trans ((padFrame.args 0).trans (b0.trans a0))
+      · rw [returnedMemory, invalid]
+        exact mem.trans (padFrame.memory.trans bmem)
+    rw [if_pos padOK] at padCursor
+    obtain ⟨c,rc,cc,cm,c0,c1,c2,c3,cArgs⟩ := check_capacity entry padCursor
+      (padFrame.memory.trans bmem) ((padFrame.args 1).trans (b1.trans a1))
+      ((padFrame.args 2).trans b2) ((padFrame.args 3).trans b3)
     by_cases capacity : room s
     case neg =>
       rw [if_neg capacity] at cc c0
-      obtain ⟨t,tail,pc,out,mem⟩ := returning cc (ra.trans (rb.trans rc)).preserves
+      obtain ⟨t,tail,pc,out,mem⟩ := returning cc (checked.trans rc).preserves
       have failure : result s = .smallBuffer := by
-        rw [outcome,if_pos header,parsed]
-        exact if_neg capacity
+        simp only [outcome, if_pos header, parsed]
+        change (if padAllows s.mem (bodyStart s) (bodyCount s) then
+          if room s then Result.decoded (groups sextets) else .smallBuffer else .invalidText) = _
+        rw [if_pos padOK, if_neg capacity]
       refine ⟨t,?_,pc,?_,?_⟩
-      · simpa only [trace,if_pos header,parsed,if_neg capacity] using ra.trans (rb.trans (rc.trans tail))
+      · simpa [trace, header, parsed, padOK, capacity, List.append_assoc] using checked.trans (rc.trans tail)
       · rw [failure]
         exact out.trans c0
       · rw [returnedMemory,failure]
@@ -160,8 +185,10 @@ theorem replay {s : State} (entry : Entry s) :
     rw [if_pos capacity] at cc
     obtain ⟨c4,c5,c6⟩ := cArgs capacity
     have written : result s = .decoded (groups sextets) := by
-      rw [outcome,if_pos header,parsed]
-      exact if_pos capacity
+      simp only [outcome, if_pos header, parsed]
+      change (if padAllows s.mem (bodyStart s) (bodyCount s) then
+        if room s then Result.decoded (groups sextets) else .smallBuffer else .invalidText) = _
+      rw [if_pos padOK, if_pos capacity]
     have outputFit : 24 + (groups sextets).length ≤ (recordRegion s).size := by
       change 24 + (groups sextets).length ≤ max 24 (size s).toNat
       rw [groups_length,map_alphabet_length parsed]
@@ -185,11 +212,11 @@ theorem replay {s : State} (entry : Entry s) :
       c2 c3 c4 c5 c6 (bodyEq.symm ▸ parsed) (body_span entry header) output readPerm writePerm
     rw [bodyEq] at rd
     rw [stream_groups] at d4 dm
-    have pres := (ra.trans (rb.trans (rc.trans rd))).preserves
+    have pres := (checked.trans (rc.trans rd)).preserves
     obtain ⟨t,tail,pc,last,mem⟩ := finish_record entry cd (groups sextets) written pres (d1.trans c1) d4 (by rwa [cm] at dm)
     refine ⟨t,?_,pc,?_,mem⟩
-    · simpa only [trace,if_pos header,parsed,if_pos capacity,List.append_assoc] using
-        ra.trans (rb.trans (rc.trans (rd.trans tail)))
+    · simpa only [trace,if_pos header,parsed,if_pos padOK,if_pos capacity,List.append_assoc] using
+        checked.trans (rc.trans (rd.trans tail))
     · rw [written]
       exact last
 

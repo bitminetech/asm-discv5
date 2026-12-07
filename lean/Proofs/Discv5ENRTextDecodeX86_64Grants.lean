@@ -178,6 +178,29 @@ private theorem decode_data {s : Cpu} {src dst value : Address} {held : Nat}
           apply ih rest (shift_span readSpan)
           simpa only [stream,quiet,if_true] using writeSpan
 
+private theorem pad_data {s : Cpu} (entry : Entry s) (large : 4 ≤ (count s).toNat) :
+    DataTrace s (padTrace s.rip s.mem (bodyAddress s) (bodySize s)) := by
+  unfold padTrace
+  rw [data_append]
+  constructor
+  · simp
+  split
+  · simp
+  · rename_i noFull
+    have grant : span (textRegion s) (tailAddress (bodyAddress s) (bodySize s)) 1 := by
+      intro j hj
+      have zero : j = 0 := by omega
+      subst j
+      simpa [tailAddress] using text_body_span entry large (bodySize s - 1) (by omega)
+    simp only [data_append, data_cons, data_reading, Or.inl grant, data_nil, and_true, true_and]
+    constructor
+    · unfold padClassTrace
+      repeat' split <;> simp
+    · split
+      · simp
+      · unfold padMaskTrace
+        repeat' split <;> simp
+
 private theorem after_prefix_data {s : Cpu} (entry : Entry s) (large : 4 ≤ (count s).toNat) :
     DataTrace s (afterPrefixTrace s) := by
   unfold afterPrefixTrace
@@ -192,27 +215,32 @@ private theorem after_prefix_data {s : Cpu} (entry : Entry s) (large : 4 ≤ (co
   split
   · simp
   · rename_i symbols parsed
-    simp only [data_append]
-    refine ⟨⟨?_,?_⟩,?_⟩
-    · have root : span (recordRegion s) (record s) 8 := by
-        simpa using output_span entry (off:=0) (n:=8) (by omega)
-      simp [capacitySetupTrace,root]
-    · unfold capacityTrace
-      split <;> simp <;> split <;> simp
-    · split
-      · simp
-      · rename_i fit
-        have output : span (recordRegion s) (record s+24#64) (groups symbols).length :=
-          output_span entry (off:=24) (by omega)
-        refine (data_append ..).mpr ⟨?_,?_⟩
-        · apply decode_data
-          · rw [show (bodyBytes s).length = bodySize s from Discv5.Copy.X86_64.readBytes_length _ _ _]
-            exact text_body_span entry large
-          · change span (recordRegion s) (record s+24#64) (stream 0 0 symbols).length
-            rw [stream_groups]
-            exact output
-        · simp [publishTraceAt,output_span entry (off:=8) (n:=8) (by omega),
-            output_span entry (off:=16) (n:=8) (by omega)]
+    rw [data_append]
+    refine ⟨pad_data entry large, ?_⟩
+    by_cases ok : padAllows s.mem (bodyAddress s) (bodySize s)
+    · simp only [if_pos ok]
+      simp only [data_append]
+      refine ⟨⟨?_,?_⟩,?_⟩
+      · have root : span (recordRegion s) (record s) 8 := by
+          simpa using output_span entry (off:=0) (n:=8) (by omega)
+        simp [capacitySetupTrace,root]
+      · unfold capacityTrace
+        split <;> simp <;> split <;> simp
+      · split
+        · simp
+        · rename_i fit
+          have output : span (recordRegion s) (record s+24#64) (groups symbols).length :=
+            output_span entry (off:=24) (by omega)
+          refine (data_append ..).mpr ⟨?_,?_⟩
+          · apply decode_data
+            · rw [show (bodyBytes s).length = bodySize s from Discv5.Copy.X86_64.readBytes_length _ _ _]
+              exact text_body_span entry large
+            · change span (recordRegion s) (record s+24#64) (stream 0 0 symbols).length
+              rw [stream_groups]
+              exact output
+          · simp [publishTraceAt,output_span entry (off:=8) (n:=8) (by omega),
+              output_span entry (off:=16) (n:=8) (by omega)]
+    · simp [ok]
 
 theorem full_data {s : Cpu} (entry : Entry s) : DataTrace s (fullTrace s) := by
   unfold fullTrace

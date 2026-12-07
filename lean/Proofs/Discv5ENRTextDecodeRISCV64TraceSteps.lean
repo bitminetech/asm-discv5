@@ -9,7 +9,7 @@ open Discv5.Copy.RISCV64 (Placement)
 
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 4000000 in
-theorem site_width : ∀ i : Fin 121, instructionWidth (siteAt i).offset = (siteAt i).encoding.width := by
+theorem site_width : ∀ i : Fin 144, instructionWidth (siteAt i).offset = (siteAt i).encoding.width := by
   decide +kernel
 
 theorem RunsFor.step_at_end {base : Address} {s t u : Machine} {n : Nat}
@@ -29,7 +29,7 @@ theorem ObservedSteps.append {base : Address} {s t u : Machine} {left right : Li
     rw [← List.append_assoc]
     exact .snoc ih pc inside recorded native
 
-theorem one_observed {p : Placement} {s t : Machine} {base : Address} (i : Fin 121)
+theorem one_observed {p : Placement} {s t : Machine} {base : Address} (i : Fin 144)
     (boundary : ExecutionBoundary p s base) (pc : s.regs.get? .PC = some (sitePC base i))
     (step : (retireWithin base).run s = .ok true t) :
     ObservedSteps base s [scalarAccess s (sitePC base i) (siteAt i).encoding.width (siteAt i).scalar] t := by
@@ -44,7 +44,7 @@ theorem one_observed {p : Placement} {s t : Machine} {base : Address} (i : Fin 1
   have logged' : observeFetched s event.pc = some event := by rw [eventPC]; exact logged
   exact .snoc (.done s) pc' inside' logged' native
 
-theorem scalar_read_event {s : Machine} {base : Address} {i : Fin 121}
+theorem scalar_read_event {s : Machine} {base : Address} {i : Fin 144}
     {src : GPR} {dst : regidx} {imm : BitVec 12} {value : Address} {unsigned : Bool} {width : Nat}
     (opcode : (siteAt i).scalar = .LOAD (imm,src.index,dst,unsigned,width))
     (known : src.get s = some value) :
@@ -56,7 +56,7 @@ theorem scalar_read_event {s : Machine} {base : Address} {i : Fin 121}
   dsimp only
   rw [GPR.run_get s src value known] <;> rfl
 
-theorem scalar_write_event {s : Machine} {base : Address} {i : Fin 121}
+theorem scalar_write_event {s : Machine} {base : Address} {i : Fin 144}
     {src : regidx} {dst : GPR} {imm : BitVec 12} {value : Address} {width : Nat}
     (opcode : (siteAt i).scalar = .STORE (imm,src,dst.index,width))
     (known : dst.get s = some value) :
@@ -72,7 +72,7 @@ def noDataAccess : instruction → Bool
   | .LOAD _ | .STORE _ => false
   | _ => true
 
-theorem one_plain {p : Placement} {s t : Machine} {base : Address} (i : Fin 121)
+theorem one_plain {p : Placement} {s t : Machine} {base : Address} (i : Fin 144)
     (boundary : ExecutionBoundary p s base) (pc : s.regs.get? .PC = some (sitePC base i))
     (step : (retireWithin base).run s = .ok true t)
     (plain : noDataAccess (siteAt i).scalar = true) :

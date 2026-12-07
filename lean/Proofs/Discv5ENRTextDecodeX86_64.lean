@@ -10,10 +10,10 @@ namespace Discv5.ENRTextDecode.X86_64
 open X86 Discv5.Baseline
 
 theorem fetch_at {base : Address} {s : Cpu} (loaded : ImageLoaded base s.mem)
-    (i : Fin 97) (ip : s.rip = base + BitVec.ofNat 64 offsets[i.val]!) :
+    (i : Fin 119) (ip : s.rip = base + BitVec.ofNat 64 offsets[i.val]!) :
     fetch base s = some instructions[i.val]! := by
   have within : offsets[i.val]! < 2^64 :=
-    (show ∀ j : Fin 97, offsets[j.val]! < 2^64 from by decide +kernel) i
+    (show ∀ j : Fin 119, offsets[j.val]! < 2^64 from by decide +kernel) i
   have diff : s.rip - base = BitVec.ofNat 64 offsets[i.val]! := by
     rw [ip, BitVec.add_comm, BitVec.add_sub_cancel]
   unfold fetch
@@ -37,11 +37,11 @@ theorem Retires.frame {base : Address} {a b : Cpu} {events : List Access}
   | done => rfl
   | next _ _ _ _ _ env _ _ ih => exact ih.trans env
 
-def sitePC (base : Address) (i : Fin 97) : Address := base + BitVec.ofNat 64 offsets[i.val]!
-def instructionAt (i : Fin 97) : Instr := instructions[i.val]!
-def retire (i : Fin 97) (s : Cpu) : Cpu := step (instructionAt i) s
+def sitePC (base : Address) (i : Fin 119) : Address := base + BitVec.ofNat 64 offsets[i.val]!
+def instructionAt (i : Fin 119) : Instr := instructions[i.val]!
+def retire (i : Fin 119) (s : Cpu) : Cpu := step (instructionAt i) s
 
-structure Cursor (base : Address) (i : Fin 97) (s : Cpu) : Prop where
+structure Cursor (base : Address) (i : Fin 119) (s : Cpu) : Prop where
   loaded : ImageLoaded base s.mem
   live : s.ms = none
   rip : s.rip = sitePC base i
@@ -56,7 +56,7 @@ theorem Effect.live {s t : Cpu} {ip : Address} {regs : Regs} {event : Access}
     (effect : Effect s t ip regs event) (alive : s.ms = none) : t.ms = none :=
   (congrArg Cpu.ms effect.environment).trans alive
 
-theorem retire_at {base : Address} {s : Cpu} {i : Fin 97} (start : Cursor base i s)
+theorem retire_at {base : Address} {s : Cpu} {i : Fin 119} (start : Cursor base i s)
     {ip : Address} {regs : Regs} {ev : Access} (effect : Effect s (retire i s) ip regs ev)
     (obs : observe (instructionAt i) s = ev) :
     Retires base s [ev] (retire i s) := by
@@ -68,7 +68,7 @@ theorem retire_at {base : Address} {s : Cpu} {i : Fin 97} (start : Cursor base i
   exact .next _ start.live (fetch_at start.loaded i start.rip) member rfl effect.environment
     (obs ▸ effect.memory) (.done _)
 
-theorem goto {base : Address} {s : Cpu} {i next : Fin 97} (start : Cursor base i s)
+theorem goto {base : Address} {s : Cpu} {i next : Fin 119} (start : Cursor base i s)
     (regs : Regs) (ev : Access) (effect : Effect s (retire i s) (sitePC base next) regs ev)
     (obs : observe (instructionAt i) s = ev)
     (image : ImageLoaded base (write s.mem ev)) :

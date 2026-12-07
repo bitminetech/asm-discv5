@@ -31,10 +31,12 @@ def traceCost (cost : Access → Nat) (ts : List Access) : Nat := (ts.map cost).
 def LeafInstruction : Instr → Prop
   | .logicalShift .W64 .ORR _ _ _ .LSL _ | .logicalImm .W64 .AND _ _ _ => True
   | .moveWide _ .MOVZ _ _ _ | .moveWide _ .MOVK _ _ _ => True
-  | .b _ | .cbz .W64 false _ _ | .bCond .CC _ | .bCond .CS _ | .bCond .EQ _ | .bCond .NE _ | .ret .lr => True
+  | .logicalImm .W32 .ANDS .xzr (.gpr 12) _ => True
+  | .b _ | .tbz .W32 _ .x3 _ _ | .bCond .HI _ | .cbz .W64 false _ _ | .bCond .CC _ | .bCond .CS _ | .bCond .EQ _ | .bCond .NE _ | .ret .lr => True
   | .ldr .W64 .X64 false _ (.Offset (.gpr 9) _) | .ldr .W64 .X64 false _ (.Offset .x1 _) |
     .ldr .W32 .W32 false _ (.PostIndex .x2 4) |
     .ldr .W32 .B8 false _ (.RegOffset .x2 (.gpr 10) .UXTX 0) |
+    .ldr .W32 .B8 false _ (.RegOffset .x2 (.gpr 12) .UXTX 0) |
     .ldr .W32 .B8 false _ (.PostIndex .x2 1) => True
   | .str .X64 (.gpr 9) (.Offset .x1 _) | .str .B8 (.gpr 10) (.PostIndex .x4 1) => True
   | .addSubImm _ _ _ _ _ false | .addSubShift _ _ _ _ _ .LSL 0 => True

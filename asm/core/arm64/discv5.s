@@ -691,96 +691,11 @@ END_FUNCTION discv5_enr_decode
     .ascii  "secp256k1"
     .p2align 3
 
-/*
- * discv5_enr_text_decode(text, record) -> status: "enr:" then URL-safe base64
- * with no padding. x19 text bytes, x20 record, x21 characters left, x22
- * output, x23 bits, x24 bits held.
- */
-FUNCTION discv5_enr_text_decode
-    UNWIND_END_PROLOGUE
-    mov     x9, x0
-    mov     x0, #DISCV5_INVALID_TEXT
-    ldr     x3, [x9, #DISCV5_BL_COUNT]
-    cmp     x3, #4
-    b.lo    99f
-    ldr     x2, [x9, #DISCV5_BL_OFFSET]
-    add     x2, x9, x2
-    ldr     w10, [x2], #4
-    MOV64   x11, 0x3a726e65                 /* "enr:" */
-    cmp     w10, w11
-    b.ne    99f
-    sub     x3, x3, #4
-    and     x9, x3, #3
-    cmp     x9, #1
-    b.eq    99f
-    mov     x10, #0                         /* every character must be in the alphabet */
-11: cmp     x10, x3
-    b.hs    12f
-    ldrb    w11, [x2, x10]
-    add     x10, x10, #1
-    sub     w12, w11, #'A'
-    cmp     w12, #26
-    b.lo    11b
-    sub     w12, w11, #'a'
-    cmp     w12, #26
-    b.lo    11b
-    sub     w12, w11, #'0'
-    cmp     w12, #10
-    b.lo    11b
-    cmp     w11, #'-'
-    b.eq    11b
-    cmp     w11, #'_'
-    b.eq    11b
-    b       99f
-12: mov     x9, #3
-    mul     x9, x3, x9
-    lsr     x9, x9, #2                      /* output bytes */
-    mov     x0, #DISCV5_BUFFER_TOO_SMALL
-    ldr     x10, [x1, #DISCV5_BL_SIZE]
-    subs    x10, x10, #DISCV5_BL_FIXED
-    b.lo    99f
-    cmp     x10, x9
-    b.lo    99f
-    mov     x0, #DISCV5_INVALID_TEXT
-    add     x4, x1, #DISCV5_BL_FIXED
-    mov     x5, #0
-    mov     x6, #0
-1:  cbz     x3, 8f
-    ldrb    w10, [x2], #1
-    sub     x3, x3, #1
-    sub     w11, w10, #'A'
-    cmp     w11, #26
-    b.lo    2f
-    sub     w11, w10, #'a'
-    cmp     w11, #26
-    add     w11, w11, #26
-    b.lo    2f
-    sub     w11, w10, #'0'
-    cmp     w11, #10
-    add     w11, w11, #52
-    b.lo    2f
-    mov     w11, #62
-    cmp     w10, #'-'
-    b.eq    2f
-    mov     w11, #63
-    cmp     w10, #'_'
-    b.ne    99f
-2:  orr     x5, x11, x5, lsl #6
-    add     x6, x6, #6
-    cmp     x6, #8
-    b.lo    1b
-    sub     x6, x6, #8
-    lsr     x10, x5, x6
-    strb    w10, [x4], #1
-    b       1b
-8:  mov     x9, #DISCV5_BL_FIXED
-    str     x9, [x1, #DISCV5_BL_OFFSET]
-    add     x9, x1, #DISCV5_BL_FIXED
-    sub     x9, x4, x9
-    str     x9, [x1, #DISCV5_BL_COUNT]
-    mov     x0, #DISCV5_OK
-99: ret
-END_FUNCTION discv5_enr_text_decode
+/* Reserve the former ENR text decoder slot to retain the existing core
+ * layout. Its public entry is after discv5_step. */
+    .p2align 4
+    .space 340
+
 
 /* discv5_local_record(state, record) -> status: a copy of the local record. */
 FUNCTION discv5_local_record
@@ -4607,3 +4522,113 @@ FUNCTION discv5_step
     mov     x0, #DISCV5_OK
 99: LEAVE   0
 END_FUNCTION discv5_step
+
+/*
+ * discv5_enr_text_decode(text, record) -> status: "enr:" then URL-safe base64
+ * with no padding. x19 text bytes, x20 record, x21 characters left, x22
+ * output, x23 bits, x24 bits held.
+ */
+FUNCTION discv5_enr_text_decode
+    UNWIND_END_PROLOGUE
+    mov     x9, x0
+    mov     x0, #DISCV5_INVALID_TEXT
+    ldr     x3, [x9, #DISCV5_BL_COUNT]
+    cmp     x3, #4
+    b.lo    99f
+    ldr     x2, [x9, #DISCV5_BL_OFFSET]
+    add     x2, x9, x2
+    ldr     w10, [x2], #4
+    MOV64   x11, 0x3a726e65                 /* "enr:" */
+    cmp     w10, w11
+    b.ne    99f
+    sub     x3, x3, #4
+    and     x9, x3, #3
+    cmp     x9, #1
+    b.eq    99f
+    mov     x10, #0                         /* every character must be in the alphabet */
+11: cmp     x10, x3
+    b.hs    13f
+    ldrb    w11, [x2, x10]
+    add     x10, x10, #1
+    sub     w12, w11, #'A'
+    cmp     w12, #26
+    b.lo    11b
+    sub     w12, w11, #'a'
+    cmp     w12, #26
+    b.lo    11b
+    sub     w12, w11, #'0'
+    cmp     w12, #10
+    b.lo    11b
+    cmp     w11, #'-'
+    b.eq    11b
+    cmp     w11, #'_'
+    b.eq    11b
+    b       99f
+12: mov     x9, #3
+    mul     x9, x3, x9
+    lsr     x9, x9, #2                      /* output bytes */
+    mov     x0, #DISCV5_BUFFER_TOO_SMALL
+    ldr     x10, [x1, #DISCV5_BL_SIZE]
+    subs    x10, x10, #DISCV5_BL_FIXED
+    b.lo    99f
+    cmp     x10, x9
+    b.lo    99f
+    mov     x0, #DISCV5_INVALID_TEXT
+    add     x4, x1, #DISCV5_BL_FIXED
+    mov     x5, #0
+    mov     x6, #0
+1:  cbz     x3, 8f
+    ldrb    w10, [x2], #1
+    sub     x3, x3, #1
+    sub     w11, w10, #'A'
+    cmp     w11, #26
+    b.lo    2f
+    sub     w11, w10, #'a'
+    cmp     w11, #26
+    add     w11, w11, #26
+    b.lo    2f
+    sub     w11, w10, #'0'
+    cmp     w11, #10
+    add     w11, w11, #52
+    b.lo    2f
+    mov     w11, #62
+    cmp     w10, #'-'
+    b.eq    2f
+    mov     w11, #63
+    cmp     w10, #'_'
+    b.ne    99f
+2:  orr     x5, x11, x5, lsl #6
+    add     x6, x6, #6
+    cmp     x6, #8
+    b.lo    1b
+    sub     x6, x6, #8
+    lsr     x10, x5, x6
+    strb    w10, [x4], #1
+    b       1b
+8:  mov     x9, #DISCV5_BL_FIXED
+    str     x9, [x1, #DISCV5_BL_OFFSET]
+    add     x9, x1, #DISCV5_BL_FIXED
+    sub     x9, x4, x9
+    str     x9, [x1, #DISCV5_BL_COUNT]
+    mov     x0, #DISCV5_OK
+99: ret
+13: tbz     x3, #1, 12b                    /* Only a short final group has unused bits. */
+    sub     x12, x3, #1
+    ldrb    w11, [x2, x12]
+    sub     w12, w11, #'A'
+    cmp     w12, #26
+    b.lo    15f
+    sub     w12, w11, #('a' - 26)
+    cmp     w11, #'a'
+    b.hs    15f
+    add     w12, w11, #(52 - '0')
+    cmp     w11, #'9'
+    b.hi    99b                            /* Reject '_'; '-' fails either mask. */
+15: tbnz    x3, #0, 14f
+    tst     w12, #15
+    b.ne    99b
+    b       12b
+14: tst     w12, #3
+    b.ne    99b
+    b       12b
+END_FUNCTION discv5_enr_text_decode

@@ -32,7 +32,7 @@ theorem ClassFrame.trans {s t u : Cpu} (ab : ClassFrame s t) (bc : ClassFrame t 
   rw [bc.registers,ab.registers]
   rfl
 
-structure RangeSite (i mid branch success failure : Fin 97) (origin bound : Nat) (disp : Address) : Prop where
+structure RangeSite (i mid branch success failure : Fin 119) (origin bound : Nat) (disp : Address) : Prop where
   lea : instructionAt i = ⟨.lea .d .r8 {base := some .rdx,disp := -(BitVec.ofNat 64 origin)},4⟩
   cmp : instructionAt mid = ⟨.bin .cmp .d (.reg .r8) (.imm (BitVec.ofNat 64 bound)),4⟩
   jump : instructionAt branch = ⟨.jcc .b disp,2⟩
@@ -41,7 +41,7 @@ structure RangeSite (i mid branch success failure : Fin 97) (origin bound : Nat)
   jumpNext : offsets[branch.val]! + 2 = offsets[failure.val]!
   target : BitVec.ofNat 64 offsets[branch.val]! + 2#64 + disp = BitVec.ofNat 64 offsets[success.val]!
 
-theorem check_range {s u : Cpu} {i mid br yes no : Fin 97} (entry : Entry s) (start : Cursor s.rip i u)
+theorem check_range {s u : Cpu} {i mid br yes no : Fin 119} (entry : Entry s) (start : Cursor s.rip i u)
     (byte : BitVec 8) (data : u.regs.rdx = byte.zeroExtend 64)
     (origin bound : Nat) (originSmall : origin ≤ 255) (boundSmall : bound ≤ 255)
     (disp : Address) (block : RangeSite i mid br yes no origin bound disp) :
@@ -83,7 +83,7 @@ theorem check_range {s u : Cpu} {i mid br yes no : Fin 97} (entry : Entry s) (st
   · simpa only [h,if_pos,decide_true] using cc
   · simpa only [h,if_neg,decide_false] using cc
 
-private theorem compare_byte (byte expected : BitVec 8) (flags : Flags) :
+theorem compare_byte (byte expected : BitVec 8) (flags : Flags) :
     Cc.eval .e (Flags.sub .d (Value.trunc .d (byte.zeroExtend 64))
       (Value.trunc .d (expected.zeroExtend 64)) flags) = decide (byte = expected) := by
   change Value.isZero .d (Flags.subResult .d (Value.trunc .d (byte.zeroExtend 64))
@@ -103,14 +103,14 @@ private theorem compare_byte (byte expected : BitVec 8) (flags : Flags) :
   change (2^64-expected.toNat+byte.toNat) % 2^32 = 0 ↔ byte.toNat = expected.toNat
   omega
 
-structure EqualSite (i br yes no : Fin 97) (expected : BitVec 8) (disp : Address) : Prop where
+structure EqualSite (i br yes no : Fin 119) (expected : BitVec 8) (disp : Address) : Prop where
   cmp : instructionAt i = ⟨.bin .cmp .d (.reg .rdx) (.imm (expected.zeroExtend 64)),3⟩
   jump : instructionAt br = ⟨.jcc .e disp,2⟩
   cmpNext : offsets[i.val]! + 3 = offsets[br.val]!
   jumpNext : offsets[br.val]! + 2 = offsets[no.val]!
   target : BitVec.ofNat 64 offsets[br.val]! + 2#64 + disp = BitVec.ofNat 64 offsets[yes.val]!
 
-theorem check_equal {s u : Cpu} {i br yes no : Fin 97} (entry : Entry s) (start : Cursor s.rip i u)
+theorem check_equal {s u : Cpu} {i br yes no : Fin 119} (entry : Entry s) (start : Cursor s.rip i u)
     (byte : BitVec 8) (data : u.regs.rdx = byte.zeroExtend 64)
     (expected : BitVec 8) (disp : Address) (block : EqualSite i br yes no expected disp) :
     ∃ t, Retires s.rip u [plain s.rip offsets[i.val]! 3, plain s.rip offsets[br.val]! 2] t ∧

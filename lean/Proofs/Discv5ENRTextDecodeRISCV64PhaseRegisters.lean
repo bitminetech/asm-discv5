@@ -15,8 +15,11 @@ theorem capacity_count_keeps (s : Machine) (base length : Address) (r : GPR)
   have a : r.get (afterCapacityLiteral s base) = r.get s := linear_get_other s .x5 r 3 _ r5
   have b : r.get (afterCapacityMultiply s base length) = r.get s :=
     (linear_get_other (afterCapacityLiteral s base) .x5 r (length*3#64) _ r5).trans a
+  have bounced : r.get (afterCapacityBounce s base length) = r.get s := by
+    unfold afterCapacityBounce
+    simpa only [GPR.get_pc, GPR.get_next] using b
   have c : r.get (afterCapacityCount s base length) = r.get s :=
-    (linear_get_other (afterCapacityMultiply s base length) .x5 r (decodedCount length) _ r5).trans b
+    (linear_get_other (afterCapacityBounce s base length) .x5 r (decodedCount length) _ r5).trans bounced
   exact (linear_get_other (afterCapacityCount s base length) .x10 r 1 _ r10).trans c
 
 theorem capacity_keeps (s : Machine) (base capacity needed : Address) (r : GPR)

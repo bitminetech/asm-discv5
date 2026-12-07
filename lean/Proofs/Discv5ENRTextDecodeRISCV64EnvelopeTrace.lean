@@ -86,7 +86,7 @@ theorem envelope_trace_agrees {p : Placement} {s : Machine} {pub : PublicInputs}
 
 theorem capacity_public_trace (pub : PublicInputs) (needed : Nat) :
     capacityTrace pub needed =
-      pcEvents pub.base [174,176,180,184] ++ capacityTestTrace pub.base pub.output pub.capacity ++
+      pcEvents pub.base [432,434,438,180,184] ++ capacityTestTrace pub.base pub.output pub.capacity ++
         if 24 + needed ≤ pub.capacity then pcEvents pub.base [202,204,208,210] else [] := by
   unfold capacityTrace capacityTestTrace
   by_cases short : pub.capacity < 24
@@ -108,30 +108,43 @@ theorem public_body_reject_alphabet (pub : PublicInputs) (valid : publicEnvelope
   rw [if_pos valid,invalid]
   exact List.append_nil _
 
+theorem public_body_reject_pad (pub : PublicInputs) (valid : publicEnvelopeValid pub)
+    {digits : List (BitVec 6)} (parsed : (pub.bytes.drop 4).mapM alphabet = some digits)
+    (rejected : publicPadAllows pub = false) :
+    publicBodyTrace pub = validationLoopTrace pub.base (pub.data+4#64) (pub.bytes.drop 4) ++ publicPadTrace pub := by
+  unfold publicEnvelopeValid at valid
+  unfold publicBodyTrace
+  rw [if_pos valid, parsed]
+  simp only [rejected, Bool.false_eq_true, ↓reduceIte, List.append_nil]
+
 theorem public_body_reject_capacity (pub : PublicInputs) (valid : publicEnvelopeValid pub)
     {digits : List (BitVec 6)} (parsed : (pub.bytes.drop 4).mapM alphabet = some digits)
+    (accepted : publicPadAllows pub = true)
     (short : pub.capacity < 24 + (groups digits).length) :
     publicBodyTrace pub = validationLoopTrace pub.base (pub.data+4#64) (pub.bytes.drop 4) ++
-      pcEvents pub.base [174,176,180,184] ++ capacityTestTrace pub.base pub.output pub.capacity := by
+      publicPadTrace pub ++ pcEvents pub.base [432,434,438,180,184] ++ capacityTestTrace pub.base pub.output pub.capacity := by
   unfold publicEnvelopeValid at valid
   unfold publicBodyTrace
   rw [if_pos valid,parsed]
   dsimp only
+  rw [if_pos accepted]
   have notFit : ¬ 24 + (groups digits).length ≤ pub.capacity := by omega
   rw [if_neg notFit,capacity_public_trace,if_neg notFit]
   simp only [List.append_nil,List.append_assoc]
 
 theorem public_body_success (pub : PublicInputs) (valid : publicEnvelopeValid pub)
     {digits : List (BitVec 6)} (parsed : (pub.bytes.drop 4).mapM alphabet = some digits)
+    (accepted : publicPadAllows pub = true)
     (room : 24 + (groups digits).length ≤ pub.capacity) :
     publicBodyTrace pub = validationLoopTrace pub.base (pub.data+4#64) (pub.bytes.drop 4) ++
-      pcEvents pub.base [174,176,180,184] ++ capacityTestTrace pub.base pub.output pub.capacity ++
+      publicPadTrace pub ++ pcEvents pub.base [432,434,438,180,184] ++ capacityTestTrace pub.base pub.output pub.capacity ++
       pcEvents pub.base [202,204,208,210] ++
       decodeStreamTrace pub.base (pub.data+4#64) (pub.output+24#64) 0 digits ++ publicationTrace pub := by
   unfold publicEnvelopeValid at valid
   unfold publicBodyTrace
   rw [if_pos valid,parsed]
   dsimp only
+  rw [if_pos accepted]
   rw [if_pos room,capacity_public_trace,if_pos room]
   simp only [List.append_assoc]
 

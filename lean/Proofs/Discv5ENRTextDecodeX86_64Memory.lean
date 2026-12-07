@@ -1,3 +1,4 @@
+import Proofs.Discv5ENRTextEthLib
 import Proofs.Discv5ENRTextDecodeX86_64Short
 import Proofs.Discv5ENRTextDecodeX86_64Prefix
 
@@ -166,16 +167,28 @@ theorem payload_of_short (s : Cpu) (short : (count s).toNat < 4) : payload (inpu
   simp [hx] at lengthEq
   omega
 
+theorem outcome_of_payload (s : Cpu) :
+    result s =
+      match payload (inputBytes s) with
+      | none => .invalidText
+      | some sextets =>
+        if EthLibBridge.zeroUnused sextets then
+          if 24 + (groups sextets).length ≤ (size s).toNat then .decoded (groups sextets)
+          else .smallBuffer
+        else .invalidText :=
+  EthLibBridge.strict_reference_agrees _ _
+
 theorem decoded_fits {s : Cpu} {bytes : List (BitVec 8)} (h : result s = .decoded bytes) :
     24+bytes.length ≤ (size s).toNat := by
-  unfold result reference at h
+  rw [outcome_of_payload] at h
   split at h
   · contradiction
-  · dsimp only at h
-    split at h
-    · rename_i fit
-      cases h
-      exact fit
+  · split at h
+    · split at h
+      · rename_i fit
+        cases h
+        exact fit
+      · contradiction
     · contradiction
 
 set_option maxHeartbeats 2500000 in

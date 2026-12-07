@@ -13,6 +13,7 @@ open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
 open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.Copy.RISCV64 (Placement)
 open Discv5.Bucket.RISCV64 (stack stackPointer savedGpr)
+open Discv5.ENRTextDecode.EthLibBridge (replayReference strict_reference_agrees zeroUnused)
 
 structure PlatformEntry (p : Placement) (s : Machine) (base input output link : Address) : Prop where
   platform : OutputPlatform p s base input output
@@ -76,8 +77,8 @@ set_option maxHeartbeats 1500000 in
 theorem platform_replay {p : Placement} {s : Machine} {base input output link : Address}
     (entry : PlatformEntry p s base input output link) :
     let bytes := textBytes p s input
-    let result := reference bytes (capacityWord p s output).toNat
-    ∃ steps ≤ 44 * bytes.length + 80, ∃ final, RunsFor base steps s final ∧
+    let result := ethLibReference bytes (capacityWord p s output).toNat
+    ∃ steps ≤ 44 * bytes.length + 100, ∃ final, RunsFor base steps s final ∧
       final.regs.get? .PC = some link ∧ final.regs.get? .x2 = some (stackPointer s) ∧
       final.regs.get? .x10 = some result.status ∧
       final.mem = callerMemory p (spilled p s base 13).mem output result ∧
@@ -125,7 +126,7 @@ theorem platform_replay {p : Placement} {s : Machine} {base input output link : 
   have entered := start.trans frontRun
   by_cases invalid : ¬ inputValid p spill base input output
   · rw [if_neg invalid] at frontPC
-    have expected : result = .invalidText := by unfold result reference; rw [payload_invalid snapshot invalid]
+    have expected : result = .invalidText := by unfold result; rw [strict_reference_agrees]; unfold replayReference; rw [payload_invalid snapshot invalid]
     obtain ⟨ret,retPC,retSp,retStatus,retMem,saved,finalFrame,retObserved⟩ :=
       finish_platform entry frontFrame frontPC frontPrivate (result:=.invalidText)
         (by intro _ e; cases e) frontStatus frontMem
@@ -179,37 +180,91 @@ theorem platform_replay {p : Placement} {s : Machine} {base input output link : 
         (by intro _ eq'; cases eq') (scanStatus.trans frontStatus) (scanMem.trans frontMem)
     have bodyTrace := public_body_reject_alphabet pub publicValid mapped
     have walked := traceCount.append retObserved
-    have expected : result = .invalidText := by unfold result reference; rw [refBody,mapped]
+    have expected : result = .invalidText := by unfold result; rw [strict_reference_agrees]; unfold replayReference; rw [refBody,mapped]
     rw [expected]
     exact ⟨14+n+v+15,by omega,_,untilCount.trans ret,retPC,retSp,retStatus,retMem,saved,finalFrame,by
       change ObservedSteps base s (publicTrace pub) _
       simpa only [publicTrace,bodyTrace,List.append_assoc] using walked⟩
   | some digits =>
     rw [mapped] at scanPC
-    have countGrant := capacity_count_from_platform linux scanFrame.1 scanPC scanFrame.2.2.2.1
+    have padStart : PadAt p s checked base output 57 := ⟨scanFrame.1,scanPC⟩
+    obtain ⟨padded, pad, padPC⟩ := pad_platform linux padStart scanFrame.2.2.2.1 scanFrame.2.2.2.2
+    have publicLen : BitVec.ofNat 64 (pub.bytes.drop 4).length = length := by
+      change BitVec.ofNat 64 body.length = length
+      rw [body_length_numeric]
+      rfl
+    have padTraceEq : publicPadTrace pub = padTrace base length (padTailAddress text body.length) (padByte body) := by
+      unfold publicPadTrace
+      dsimp only
+      rw [publicLen]
+      rfl
+    have tracePad := pad.observed
+    rw [← padTraceEq] at tracePad
+    have padSteps := pad_trace_length base length (padTailAddress text body.length) (padByte body)
+    rw [← padTraceEq] at padSteps
+    have untilPad := untilCount.trans tracePad.monitored
+    have walkedPad := traceCount.append tracePad
+    have fixedLen := (pad.fixed .x19 (by decide)).trans scanFrame.2.2.2.1
+    have fixedPtr := (pad.fixed .x9 (by decide)).trans scanFrame.2.2.2.2
+    have fixedOut := (pad.fixed .x18 (by decide)).trans scanFrame.2.2.1
+    have fixedSp := (pad.fixed .x2 (by decide)).trans scanFrame.2.1
+    have allows : publicPadAllows pub = padAllows length (padByte body) := by
+      unfold publicPadAllows
+      dsimp only
+      rw [publicLen]
+      rfl
+    have canonical : publicPadAllows pub = true ↔ zeroUnused digits := by
+      rw [allows]
+      exact pad_canonical_of_list mapped (originalBodyLength_nat (input_count_bound linux.extents))
+    rw [← allows] at padPC
+    by_cases rejected : publicPadAllows pub = false
+    · have accepted : ¬ publicPadAllows pub = true := Bool.eq_false_iff.mp rejected
+      have atReturn : padded.regs.get? .PC = some (base+326#64) := by simpa only [if_neg accepted] using padPC.pc
+      have status := (pad.fixed .x10 (by decide)).trans (scanStatus.trans frontStatus)
+      obtain ⟨ret,retPC,retSp,retStatus,retMem,saved,finalFrame,retObserved⟩ :=
+        finish_platform entry padPC.frame atReturn fixedSp (result:=.invalidText)
+          (by intro _ eq'; cases eq') status (pad.memory.trans (scanMem.trans frontMem))
+      have bodyTrace := public_body_reject_pad pub publicValid mapped rejected
+      have expected : result = .invalidText := by
+        unfold result
+        rw [strict_reference_agrees]
+        unfold replayReference
+        rw [refBody,mapped]
+        dsimp only
+        rw [if_neg (fun h => accepted (canonical.mpr h))]
+      rw [expected]
+      exact ⟨14+n+v+(publicPadTrace pub).length+15,by omega,_,untilPad.trans ret,retPC,retSp,retStatus,retMem,saved,finalFrame,by
+        change ObservedSteps base s (publicTrace pub) _
+        simpa only [publicTrace,bodyTrace,List.append_assoc] using walkedPad.append retObserved⟩
+    have accepted : publicPadAllows pub = true := by
+      cases h : publicPadAllows pub
+      · exact (rejected h).elim
+      · rfl
+    have padPC' : padded.regs.get? .PC = some (base+432#64) := by simpa only [if_pos accepted] using padPC.pc
+    have countGrant := capacity_count_from_platform linux padPC.frame padPC' fixedLen
     have count := capacity_count countGrant
-    let counted := afterCapacityStatus checked base length
-    have countFrame : RamFrame p s counted output := capacity_count_frame scanFrame.1
+    let counted := afterCapacityStatus padded base length
+    have countFrame : RamFrame p s counted output := capacity_count_frame padPC.frame
     have countOut : GPR.x18.get counted = some output :=
-      (capacity_count_keeps checked base length .x18 (by decide) (by decide)).trans scanFrame.2.2.1
+      (capacity_count_keeps padded base length .x18 (by decide) (by decide)).trans fixedOut
     have countSp : GPR.x2.get counted = some (stack s).base :=
-      (capacity_count_keeps checked base length .x2 (by decide) (by decide)).trans scanFrame.2.1
+      (capacity_count_keeps padded base length .x2 (by decide) (by decide)).trans fixedSp
     have countPtr : GPR.x9.get counted = some text :=
-      (capacity_count_keeps checked base length .x9 (by decide) (by decide)).trans scanFrame.2.2.2.2
+      (capacity_count_keeps padded base length .x9 (by decide) (by decide)).trans fixedPtr
     have countLen : GPR.x19.get counted = some length :=
-      (capacity_count_keeps checked base length .x19 (by decide) (by decide)).trans scanFrame.2.2.2.1
+      (capacity_count_keeps padded base length .x19 (by decide) (by decide)).trans fixedLen
     have countPC : counted.regs.get? .PC = some (base+186#64) := read_put _ _ _
     have countMemory : counted.mem = checked.mem := by
-      have m0 := linear_memory checked .x5 3 (base+176#64)
-      have m1 := linear_memory (afterCapacityLiteral checked base) .x5 (length*3#64) (base+180#64)
-      have m2 := linear_memory (afterCapacityMultiply checked base length) .x5 (decodedCount length) (base+184#64)
-      have m3 := linear_memory (afterCapacityCount checked base length) .x10 1 (base+186#64)
-      exact m3.trans (m2.trans (m1.trans m0))
+      have m0 := linear_memory padded .x5 3 (base+434#64)
+      have m1 := linear_memory (afterCapacityLiteral padded base) .x5 (length*3#64) (base+438#64)
+      have m2 := linear_memory (afterCapacityBounce padded base length) .x5 (decodedCount length) (base+184#64)
+      have m3 := linear_memory (afterCapacityCount padded base length) .x10 1 (base+186#64)
+      exact m3.trans (m2.trans (m1.trans (m0.trans pad.memory)))
     have needed : GPR.x5.get counted = some (decodedCount length) :=
-      (linear_get_other (afterCapacityCount checked base length) .x10 .x5 1 (base+186#64) (by decide)).trans
-        (linear_get_same (afterCapacityMultiply checked base length) .x5 (decodedCount length) (base+184#64) (by decide))
+      (linear_get_other (afterCapacityCount padded base length) .x10 .x5 1 (base+186#64) (by decide)).trans
+        (linear_get_same (afterCapacityBounce padded base length) .x5 (decodedCount length) (base+184#64) (by decide))
     have status : GPR.x10.get counted = some 1 :=
-      linear_get_same (afterCapacityCount checked base length) .x10 1 (base+186#64) (by decide)
+      linear_get_same (afterCapacityCount padded base length) .x10 1 (base+186#64) (by decide)
     have actualSize := capacity_number p s input (input_count_bound linux.extents) mapped
     have capGrant := capacity_from_platform linux countFrame countPC countOut
     obtain ⟨⟨k,kBound,capRun⟩,capMemory,capPC⟩ := capacity_test capGrant needed
@@ -218,25 +273,28 @@ theorem platform_replay {p : Placement} {s : Machine} {base input output link : 
     have preparedSp : GPR.x2.get prepared = some (stack s).base :=
       (capacity_keeps counted base capacity (decodedCount length) .x2 (by decide) (by decide)).trans countSp
     have preparedMem : prepared.mem = spill.mem := capMemory.trans (countMemory.trans (scanMem.trans frontMem))
-    have untilCap := ((untilCount.trans count).trans capRun)
+    have untilCap := ((untilPad.trans count).trans capRun)
     have countObserved := capacity_count_observed countGrant
     have capObserved := capacity_test_observed capGrant needed
-    have traceCapacity := (traceCount.append countObserved).append capObserved
+    have traceCapacity := (walkedPad.append countObserved).append capObserved
     by_cases short : capacity.toNat < 24 + (groups digits).length
     · rw [actualSize,if_pos short] at capPC
       have st := (capacity_keeps_status counted base capacity (decodedCount length)).trans status
       obtain ⟨ret,retPC,retSp,retStatus,retMem,saved,finalFrame,retObserved⟩ :=
         finish_platform entry capFrame capPC preparedSp (result:=.smallBuffer)
           (by intro _ e; cases e) st preparedMem
-      have bodyTrace := public_body_reject_capacity pub publicValid mapped short
+      have bodyTrace := public_body_reject_capacity pub publicValid mapped accepted short
       have walked := traceCapacity.append retObserved
       have expected : result = .smallBuffer := by
-        unfold result reference
+        unfold result
+        rw [strict_reference_agrees]
+        unfold replayReference
         rw [refBody,mapped]
         dsimp only
+        rw [if_pos (canonical.mp accepted)]
         rw [if_neg (show ¬ 24 + (groups digits).length ≤ capacity.toNat by omega)]
       rw [expected]
-      exact ⟨14+n+v+4+k+15,by omega,_,untilCap.trans ret,retPC,retSp,retStatus,retMem,saved,finalFrame,by
+      exact ⟨14+n+v+(publicPadTrace pub).length+5+k+15,by omega,_,untilCap.trans ret,retPC,retSp,retStatus,retMem,saved,finalFrame,by
         change ObservedSteps base s (publicTrace pub) _
         simpa only [publicTrace,bodyTrace,List.append_assoc] using walked⟩
     · rw [actualSize,if_neg short] at capPC
@@ -297,15 +355,18 @@ theorem platform_replay {p : Placement} {s : Machine} {base input output link : 
       rw [bodyText] at decodeObserved
       have publicationObserved := metadata_publish_observed publishGrant
       have walked := (((traceCapacity.append launchObserved).append decodeObserved).append publicationObserved).append retObserved
-      have bodyTrace := public_body_success pub publicValid mapped room
+      have bodyTrace := public_body_success pub publicValid mapped accepted room
       have expected : result = .decoded (groups digits) := by
-        unfold result reference
+        unfold result
+        rw [strict_reference_agrees]
+        unfold replayReference
         rw [refBody,mapped]
         dsimp only
+        rw [if_pos (canonical.mp accepted)]
         rw [if_pos room]
       rw [expected]
       have digitsLength := map_alphabet_length mapped
-      exact ⟨14+n+v+4+k+4+d+6+15,by omega,_,(((untilCap.trans launch).trans decodedRun).trans commit).trans ret,
+      exact ⟨14+n+v+(publicPadTrace pub).length+5+k+4+d+6+15,by omega,_,(((untilCap.trans launch).trans decodedRun).trans commit).trans ret,
         retPC,retSp,retStatus,retMem,saved,finalFrame,by
           change ObservedSteps base s (publicTrace pub) _
           simpa only [publicTrace,bodyTrace,publicationTrace,List.append_assoc] using walked⟩
@@ -313,8 +374,8 @@ theorem platform_replay {p : Placement} {s : Machine} {base input output link : 
 theorem platform_complete {p : Placement} {s : Machine} {base input output link : Address}
     (entry : PlatformEntry p s base input output link) :
     let bytes := textBytes p s input
-    let result := reference bytes (capacityWord p s output).toNat
-    ∃ events final, events.length ≤ 44 * bytes.length + 80 ∧ Completed base link s final events ∧
+    let result := ethLibReference bytes (capacityWord p s output).toNat
+    ∃ events final, events.length ≤ 44 * bytes.length + 100 ∧ Completed base link s final events ∧
       final.regs.get? .x2 = some (stackPointer s) ∧ final.regs.get? .x10 = some result.status ∧
       final.mem = callerMemory p (spilled p s base 13).mem output result ∧ SavedPreserved s final ∧
       RamFrame p s final output := by
@@ -325,10 +386,10 @@ theorem platform_complete {p : Placement} {s : Machine} {base input output link 
 theorem platform_return_facts {p : Placement} {s t : Machine} {base input output link : Address}
     {events : List PublicAccess} (entry : PlatformEntry p s base input output link)
     (complete : Completed base link s t events) :
-    let result := reference (textBytes p s input) (capacityWord p s output).toNat
+    let result := ethLibReference (textBytes p s input) (capacityWord p s output).toNat
     t.regs.get? .x2 = some (stackPointer s) ∧ t.regs.get? .x10 = some result.status ∧
       t.mem = callerMemory p (spilled p s base 13).mem output result ∧ SavedPreserved s t ∧
-      RamFrame p s t output ∧ events.length ≤ 44 * (textBytes p s input).length + 80 := by
+      RamFrame p s t output ∧ events.length ≤ 44 * (textBytes p s input).length + 100 := by
   obtain ⟨trace,final,bound,returned,sp,status,mem,saved,ram⟩ := platform_complete entry
   obtain ⟨state,log⟩ := complete.unique returned
   subst final trace
@@ -353,7 +414,7 @@ def leafInstruction : instruction → Bool
 
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 4000000 in
-theorem image_leaf : ∀ i : Fin 121, leafInstruction (siteAt i).scalar = true := by
+theorem image_leaf : ∀ i : Fin 144, leafInstruction (siteAt i).scalar = true := by
   decide +kernel
 
 end Discv5.ENRTextDecode.RISCV64

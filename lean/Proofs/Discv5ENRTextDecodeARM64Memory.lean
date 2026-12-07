@@ -8,7 +8,7 @@ open Arm64 Discv5.Baseline
 open Discv5.Copy.ARM64 (writeBytes_outside writeBytes_allPerm)
 open Discv5.Zero.ARM64 (Within)
 
-theorem load64 {s : State} {base : Address} {i j : Fin 85}
+theorem load64 {s : State} {base : Address} {i j : Fin 104}
     (start : Cursor base i s) (dst src : BitVec 5) (off : Address)
     (instruction : instructions[i.val]! = .ldr .W64 .X64 false (.gpr dst) (.Offset (.gpr src) off))
     (advance : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * j.val))
@@ -110,7 +110,7 @@ theorem byte_store {s : State} {base : Address} (start : Cursor base 76 s)
     change set (s.setMem (s.mem.write8 (reg s 4) ((reg s 10).truncate 8))) 4 (reg s 4 + 1#64) (s.pc + 4#64) = _
     rw [pointer,start.pc,site_add base 76 77 4#64 rfl]
 
-theorem word_store {s : State} {base : Address} {i j : Fin 85}
+theorem word_store {s : State} {base : Address} {i j : Fin 104}
     (start : Cursor base i s) (off : Address)
     (instruction : instructions[i.val]! = .str .X64 (.gpr 9) (.Offset .x1 off))
     (advance : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * j.val))
@@ -158,19 +158,19 @@ theorem span_suffix {r : Region} {a : Address} {n : Nat} (h : Span r a (n+1)) :
 theorem span_start {r : Region} {a : Address} {n : Nat} (h : Span r a (n+1)) : r.Contains a := by
   simpa using h 0 (by omega)
 
-theorem codeSpan {base : Address} (valid : (⟨base, 340⟩ : Region).Valid) (i : Fin 85) :
-    Span ⟨base,340⟩ (sitePC base i) 4 := by
+theorem codeSpan {base : Address} (valid : (⟨base, 416⟩ : Region).Valid) (i : Fin 104) :
+    Span ⟨base,416⟩ (sitePC base i) 4 := by
   intro k hk
   unfold sitePC
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   apply region_member valid
   have ih := i.isLt
-  change _ < 340
+  change _ < 416
   omega
 
 theorem image_after_bytes {base addr : Address} {m : Memory} (loaded : ImageLoaded base m)
-    (valid : (⟨base,340⟩ : Region).Valid) (output : Region)
-    (apart : (⟨base,340⟩ : Region).Disjoint output) (bytes : List (BitVec 8))
+    (valid : (⟨base,416⟩ : Region).Valid) (output : Region)
+    (apart : (⟨base,416⟩ : Region).Disjoint output) (bytes : List (BitVec 8))
     (writing : Span output addr bytes.length) : ImageLoaded base (m.writeBytes addr bytes) := by
   intro i
   obtain ⟨aligned, executable, value⟩ := loaded i
@@ -200,8 +200,8 @@ theorem word_as_bytes (m : Memory) (a : Address) (v : Address) :
 
 
 theorem image_after_byte {base addr : Address} {m : Memory} (loaded : ImageLoaded base m)
-    (valid : (⟨base,340⟩ : Region).Valid) (output : Region)
-    (apart : (⟨base,340⟩ : Region).Disjoint output) (byte : BitVec 8)
+    (valid : (⟨base,416⟩ : Region).Valid) (output : Region)
+    (apart : (⟨base,416⟩ : Region).Disjoint output) (byte : BitVec 8)
     (writing : output.Contains addr) : ImageLoaded base (m.write8 addr byte) :=
   image_after_bytes loaded valid output apart [byte] (by
     intro i hi
@@ -210,8 +210,8 @@ theorem image_after_byte {base addr : Address} {m : Memory} (loaded : ImageLoade
     simpa using writing)
 
 theorem image_after_word {base addr : Address} {m : Memory} (loaded : ImageLoaded base m)
-    (valid : (⟨base,340⟩ : Region).Valid) (output : Region)
-    (apart : (⟨base,340⟩ : Region).Disjoint output) (word : Address)
+    (valid : (⟨base,416⟩ : Region).Valid) (output : Region)
+    (apart : (⟨base,416⟩ : Region).Disjoint output) (word : Address)
     (writing : Span output addr 8) : ImageLoaded base (m.write64 addr word) := by
   rw [word_as_bytes]
   apply image_after_bytes loaded valid output apart

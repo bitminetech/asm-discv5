@@ -88,7 +88,7 @@ theorem mul_execute {s t : Machine} (left right dst : regidx) (a b : Address)
   erw [truncate_signed_product,written]
   rfl
 
-theorem binary_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (op : Binary)
+theorem binary_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144) (op : Binary)
     (left right dst : GPR) (a b : Address) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .RTYPE (right.index,left.index,dst.index,op.op))
     (getLeft : left.get s = some a) (getRight : right.get s = some b) :
@@ -106,7 +106,7 @@ theorem binary_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (
   exact retire_fetched (site_mem i) cursor.ordinary rfl cursor.pc exec
     ((GPR.set_next stage dst _).trans (read_put _ _ _))
 
-theorem andi_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (src dst : GPR)
+theorem andi_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144) (src dst : GPR)
     (imm : BitVec 12) (value : Address) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .ITYPE (imm,src.index,dst.index,.ANDI))
     (read : src.get s = some value) :
@@ -122,7 +122,7 @@ theorem andi_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (sr
   exact retire_fetched (site_mem i) cursor.ordinary rfl cursor.pc exec
     ((GPR.set_next stage dst _).trans (read_put _ _ _))
 
-theorem shift_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (op : Shift) (src dst : GPR)
+theorem shift_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144) (op : Shift) (src dst : GPR)
     (imm : BitVec 6) (value : Address) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .SHIFTIOP (imm,src.index,dst.index,op.op))
     (read : src.get s = some value) :
@@ -138,7 +138,7 @@ theorem shift_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (o
   exact retire_fetched (site_mem i) cursor.ordinary rfl cursor.pc exec
     ((GPR.set_next stage dst _).trans (read_put _ _ _))
 
-theorem multiply_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121)
+theorem multiply_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144)
     (left right dst : GPR) (a b : Address) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .MUL (right.index,left.index,dst.index,⟨.Low,.Signed,.Signed⟩))
     (getLeft : left.get s = some a) (getRight : right.get s = some b) :

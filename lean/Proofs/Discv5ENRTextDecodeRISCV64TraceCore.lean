@@ -48,14 +48,14 @@ def observeFetched (s : Machine) (pc : Address) : Option PublicAccess :=
     | .error .. => none
   | _ => none
 
-private def baseExpansionAbsent (j : Fin 121) : Bool :=
+private def baseExpansionAbsent (j : Fin 144) : Bool :=
   match (siteAt j).encoding with
   | .base _ => (expand (siteAt j).instr).isNone
   | _ => true
 
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 4000000 in
-private theorem base_expansion_absent : ∀ j : Fin 121, baseExpansionAbsent j = true := by
+private theorem base_expansion_absent : ∀ j : Fin 144, baseExpansionAbsent j = true := by
   decide +kernel
 
 theorem observe_site {p : Placement} {s : Machine} {base pc : Address} {site : Site}
@@ -78,7 +78,7 @@ theorem observe_site {p : Placement} {s : Machine} {base pc : Address} {site : S
     rw [enc] at decoded scalar
     have expandNone : ∀ i ∈ sites, (∃ word, i.encoding = .base word) → expand i.instr = none := by
       intro i hi
-      have bridge (j : Fin 121) :
+      have bridge (j : Fin 144) :
           (∃ word, (siteAt j).encoding = .base word) → expand (siteAt j).instr = none := by
         rintro ⟨word,e⟩
         have result := base_expansion_absent j
@@ -106,7 +106,7 @@ theorem monitored_of_native {base pc : Address} {s t : Machine}
     (atPC : s.regs.get? .PC = some pc) (inside : (textRegion base).Contains pc)
     (native : retireFetched.run s = .ok true t) :
     (retireWithin base).run s = .ok true t := by
-  have within : base.toNat ≤ pc.toNat ∧ pc.toNat < base.toNat + 356 := inside
+  have within : base.toNat ≤ pc.toNat ∧ pc.toNat < base.toNat + 440 := inside
   unfold EStateM.run retireWithin
   rw [atPC]
   dsimp only

@@ -390,9 +390,9 @@ func texts(dir string, valid [][]byte) {
 	add := func(name, text string) {
 		var out []byte
 		status := uint64(OK)
-		if !strings.HasPrefix(text, "enr:") {
+		if !strings.HasPrefix(text, "enr:") || strings.ContainsAny(text[4:], "\r\n") {
 			status = InvalidText
-		} else if b, err := base64.RawURLEncoding.DecodeString(text[4:]); err != nil {
+		} else if b, err := base64.RawURLEncoding.Strict().DecodeString(text[4:]); err != nil {
 			status = InvalidText
 		} else {
 			out = b
@@ -416,6 +416,12 @@ func texts(dir string, valid [][]byte) {
 	add("five-chars", "enr:AAAAA")
 	add("two-chars", "enr:AA")
 	add("three-chars", "enr:AAA")
+	add("two-chars-canonical-nonzero", "enr:AQ")
+	add("three-chars-canonical-nonzero", "enr:AAE")
+	add("two-chars-nonzero-pad-bits", "enr:AB")
+	add("three-chars-nonzero-pad-bits", "enr:AAB")
+	add("embedded-newline", "enr:A\nA")
+	add("embedded-carriage-return", "enr:A\rA")
 	f.write(dir)
 }
 

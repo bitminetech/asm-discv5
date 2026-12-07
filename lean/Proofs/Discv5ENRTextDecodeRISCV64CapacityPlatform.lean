@@ -11,24 +11,32 @@ open Discv5.Copy.RISCV64 (Placement)
 theorem capacity_count_frame {p : Placement} {s t : Machine} {base output length : Address}
     (frame : RamFrame p s t output) :
     RamFrame p s (afterCapacityStatus t base length) output := by
-  have a : RamFrame p s (afterCapacityLiteral t base) output := frame.writeLinear .x5 3 (base+176#64) rfl
+  have a : RamFrame p s (afterCapacityLiteral t base) output := frame.writeLinear .x5 3 (base+434#64) rfl
   have b : RamFrame p s (afterCapacityMultiply t base length) output :=
-    a.writeLinear .x5 (length*3#64) (base+180#64) rfl
+    a.writeLinear .x5 (length*3#64) (base+438#64) rfl
+  have bounce : RamFrame p s (afterCapacityBounce t base length) output :=
+    ((b.writeRegister .nextPC (base+440#64) rfl).writeRegister .nextPC (base+180#64) rfl)
+      |>.writeRegister .PC (base+180#64) rfl
   have c : RamFrame p s (afterCapacityCount t base length) output :=
-    b.writeLinear .x5 (decodedCount length) (base+184#64) rfl
+    bounce.writeLinear .x5 (decodedCount length) (base+184#64) rfl
   exact c.writeLinear .x10 1 (base+186#64) rfl
 
 theorem capacity_count_from_platform {p : Placement} {s t : Machine} {base input output length : Address}
     (platform : LinuxPlatform p s base input output) (frame : RamFrame p s t output)
-    (pc : t.regs.get? .PC = some (base+174#64)) (count : GPR.x19.get t = some length) :
+    (pc : t.regs.get? .PC = some (base+432#64)) (count : GPR.x19.get t = some length) :
     CapacityCountGrant p t base length := by
-  have a : RamFrame p s (afterCapacityLiteral t base) output := frame.writeLinear .x5 3 (base+176#64) rfl
+  have a : RamFrame p s (afterCapacityLiteral t base) output := frame.writeLinear .x5 3 (base+434#64) rfl
   have b : RamFrame p s (afterCapacityMultiply t base length) output :=
-    a.writeLinear .x5 (length*3#64) (base+180#64) rfl
+    a.writeLinear .x5 (length*3#64) (base+438#64) rfl
+  have bounce : RamFrame p s (afterCapacityBounce t base length) output :=
+    ((b.writeRegister .nextPC (base+440#64) rfl).writeRegister .nextPC (base+180#64) rfl)
+      |>.writeRegister .PC (base+180#64) rfl
   have c : RamFrame p s (afterCapacityCount t base length) output :=
-    b.writeLinear .x5 (decodedCount length) (base+184#64) rfl
+    bounce.writeLinear .x5 (decodedCount length) (base+184#64) rfl
   exact ⟨⟨platform.execution frame,pc⟩,count,
-    platform.execution a,platform.execution b,platform.execution c⟩
+    platform.execution a,platform.execution b,even_code_target platform.entryAlignment 180 (by decide),
+    (platform.profile _ (b.writeRegister .nextPC (base+440#64) rfl)).1,
+    platform.execution bounce,platform.execution c⟩
 
 private theorem capacity_frames {p : Placement} {s t : Machine} {base output capacity : Address}
     (frame : RamFrame p s t output) :

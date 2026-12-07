@@ -1,8 +1,8 @@
 import X86.Semantics
-import Models.Discv5ENRTextDecodeImage
+import Models.Discv5ENRTextDecodeStrictX86Image
 import Proofs.Baseline
 import Models.Discv5CopyX86_64
-import Reference.Discv5ENRTextDecode
+import Reference.Discv5ENRTextEthLib
 
 namespace Discv5.ENRTextDecode.X86_64
 
@@ -99,6 +99,27 @@ def decode : List UInt8 → Option Instr
   | 0x5d :: _ => some ⟨.pop .q (.reg .rbp), 1⟩
   | 0x5b :: _ => some ⟨.pop .q (.reg .rbx), 1⟩
   | 0xc3 :: _ => some ⟨.ret, 1⟩
+  | 0xe9 :: 0xb9 :: 0x00 :: 0x00 :: 0x00 :: _ => some ⟨.jmp (.rel 185), 5⟩
+  | 0x90 :: _ => some ⟨.nop none, 1⟩
+  | 0x41 :: 0xf7 :: 0xc4 :: 0x02 :: 0x00 :: 0x00 :: 0x00 :: _ => some ⟨.bin .test .d (.reg .r12) (.imm 2), 7⟩
+  | 0x74 :: 0x3f :: _ => some ⟨.jcc .e 63, 2⟩
+  | 0x42 :: 0x0f :: 0xb6 :: 0x54 :: 0x23 :: 0xff :: _ =>
+    some ⟨.movx .zero .d .b .rdx (.mem {base := some .rbx, index := some .r12, scale := .s1, disp := -1}), 6⟩
+  | 0x72 :: 0x12 :: _ => some ⟨.jcc .b 18, 2⟩
+  | 0x44 :: 0x8d :: 0x42 :: 0xb9 :: _ => some ⟨.lea .d .r8 {base := some .rdx, disp := -71}, 4⟩
+  | 0x83 :: 0xfa :: 0x61 :: _ => some ⟨.bin .cmp .d (.reg .rdx) (.imm 97), 3⟩
+  | 0x73 :: 0x09 :: _ => some ⟨.jcc .ae 9, 2⟩
+  | 0x44 :: 0x8d :: 0x42 :: 0x04 :: _ => some ⟨.lea .d .r8 {base := some .rdx, disp := 4}, 4⟩
+  | 0x83 :: 0xfa :: 0x39 :: _ => some ⟨.bin .cmp .d (.reg .rdx) (.imm 57), 3⟩
+  | 0x77 :: 0xc6 :: _ => some ⟨.jcc .a (-58), 2⟩
+  | 0x41 :: 0xf7 :: 0xc4 :: 0x01 :: 0x00 :: 0x00 :: 0x00 :: _ => some ⟨.bin .test .d (.reg .r12) (.imm 1), 7⟩
+  | 0x75 :: 0x0b :: _ => some ⟨.jcc .ne 11, 2⟩
+  | 0x41 :: 0xf7 :: 0xc0 :: 0x0f :: 0x00 :: 0x00 :: 0x00 :: _ => some ⟨.bin .test .d (.reg .r8) (.imm 15), 7⟩
+  | 0x75 :: 0xb4 :: _ => some ⟨.jcc .ne (-76), 2⟩
+  | 0xeb :: 0x09 :: _ => some ⟨.jmp (.rel 9), 2⟩
+  | 0x41 :: 0xf7 :: 0xc0 :: 0x03 :: 0x00 :: 0x00 :: 0x00 :: _ => some ⟨.bin .test .d (.reg .r8) (.imm 3), 7⟩
+  | 0x75 :: 0xa9 :: _ => some ⟨.jcc .ne (-87), 2⟩
+  | 0xe9 :: 0xf5 :: 0xfe :: 0xff :: 0xff :: _ => some ⟨.jmp (.rel (-267)), 5⟩
   | _ => none
 
 def instructions : List Instr :=
@@ -143,8 +164,8 @@ def instructions : List Instr :=
    ⟨.bin .cmp .d (.reg .rdx) (.imm 95), 3⟩,
    ⟨.jcc .e (-52), 2⟩,
    ⟨.jmp (.rel 175), 5⟩,
-   ⟨.lea .q .rcx {base := some .r12, index := some .r12, scale := .s2}, 4⟩,
-   ⟨.shift .shr .q (.reg .rcx) (.imm8 2), 4⟩,
+   ⟨.jmp (.rel 185), 5⟩,
+   ⟨.nop none, 1⟩,
    ⟨.mov .d (.reg .rax) (.imm 1), 5⟩,
    ⟨.mov .q (.reg .rdx) (.mem {base := some .rbp}), 4⟩,
    ⟨.bin .sub .q (.reg .rdx) (.imm 24), 4⟩,
@@ -198,11 +219,35 @@ def instructions : List Instr :=
    ⟨.pop .q (.reg .r12), 2⟩,
    ⟨.pop .q (.reg .rbp), 1⟩,
    ⟨.pop .q (.reg .rbx), 1⟩,
-   ⟨.ret, 1⟩]
+   ⟨.ret, 1⟩,
+   ⟨.bin .test .d (.reg .r12) (.imm 2), 7⟩,
+   ⟨.jcc .e 63, 2⟩,
+   ⟨.movx .zero .d .b .rdx (.mem {base := some .rbx, index := some .r12, scale := .s1, disp := -1}), 6⟩,
+   ⟨.lea .d .r8 {base := some .rdx, disp := -65}, 4⟩,
+   ⟨.bin .cmp .d (.reg .r8) (.imm 26), 4⟩,
+   ⟨.jcc .b 18, 2⟩,
+   ⟨.lea .d .r8 {base := some .rdx, disp := -71}, 4⟩,
+   ⟨.bin .cmp .d (.reg .rdx) (.imm 97), 3⟩,
+   ⟨.jcc .ae 9, 2⟩,
+   ⟨.lea .d .r8 {base := some .rdx, disp := 4}, 4⟩,
+   ⟨.bin .cmp .d (.reg .rdx) (.imm 57), 3⟩,
+   ⟨.jcc .a (-58), 2⟩,
+   ⟨.bin .test .d (.reg .r12) (.imm 1), 7⟩,
+   ⟨.jcc .ne 11, 2⟩,
+   ⟨.bin .test .d (.reg .r8) (.imm 15), 7⟩,
+   ⟨.jcc .ne (-76), 2⟩,
+   ⟨.jmp (.rel 9), 2⟩,
+   ⟨.bin .test .d (.reg .r8) (.imm 3), 7⟩,
+   ⟨.jcc .ne (-87), 2⟩,
+   ⟨.lea .q .rcx {base := some .r12, index := some .r12, scale := .s2}, 4⟩,
+   ⟨.shift .shr .q (.reg .rcx) (.imm8 2), 4⟩,
+   ⟨.jmp (.rel (-267)), 5⟩]
 
-def offsets : List Nat := [0, 1, 2, 4, 6, 8, 10, 14, 17, 22, 26, 30, 36, 40, 43, 49, 55, 59, 63, 66, 70, 74, 80, 82, 85, 87, 91, 94, 98, 102, 104, 108, 112, 114, 118, 122, 124, 127, 129, 132, 134, 139, 143, 147, 152, 156, 160, 166, 169, 175, 179, 182, 185, 188, 190, 193, 196, 199, 203, 207, 209, 213, 217, 221, 223, 227, 231, 235, 237, 243, 246, 248, 254, 258, 261, 265, 269, 271, 275, 278, 281, 284, 288, 291, 293, 301, 305, 308, 312, 314, 318, 320, 322, 324, 326, 327, 328]
+def offsets : List Nat := [0, 1, 2, 4, 6, 8, 10, 14, 17, 22, 26, 30, 36, 40, 43, 49, 55, 59, 63, 66, 70, 74, 80, 82, 85, 87, 91, 94, 98, 102, 104, 108, 112, 114, 118, 122, 124, 127, 129, 132, 134, 139, 144, 147, 152, 156, 160, 166, 169, 175, 179, 182, 185, 188, 190, 193, 196, 199, 203, 207, 209, 213, 217, 221, 223, 227, 231, 235, 237, 243, 246, 248, 254, 258, 261, 265, 269, 271, 275, 278, 281, 284, 288, 291, 293, 301, 305, 308, 312, 314, 318, 320, 322, 324, 326, 327, 328,
+    329, 336, 338, 344, 348, 352, 354, 358, 361, 363, 367, 370, 372, 379, 381, 388, 390, 392, 399,
+    401, 405, 409]
 
-def byteImage : List UInt8 := Image.x86_64Bytes.map UInt8.ofBitVec
+def byteImage : List UInt8 := Image.strictX86Bytes
 
 theorem decoded_image :
     offsets.map (fun offset => decode (byteImage.drop offset)) = instructions.map some := by
@@ -225,7 +270,7 @@ abbrev size (s : Cpu) := s.mem.readN (record s) 8
 def textStart (s : Cpu) : Address := text s + offset s
 abbrev readBytes := Discv5.Copy.X86_64.readBytes
 def inputBytes (s : Cpu) : List (BitVec 8) := readBytes s.mem (textStart s) (count s).toNat
-def result (s : Cpu) : Result := reference (inputBytes s) (size s).toNat
+def result (s : Cpu) : Result := ethLibReference (inputBytes s) (size s).toNat
 def textRegion (s : Cpu) : Region := ⟨text s, (textSize s).toNat⟩
 def recordRegion (s : Cpu) : Region := ⟨record s, max 24 (size s).toNat⟩
 def code (s : Cpu) : Region := ⟨s.rip, byteImage.length⟩

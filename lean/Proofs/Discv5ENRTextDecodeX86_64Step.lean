@@ -33,13 +33,13 @@ theorem updateFlags_frame (s : Cpu) (r : GPR) (v pc : Address) (flags : Flags)
 theorem write_environment (s : Cpu) (m : Mem) : protectedEnvironment {s with mem := m} =
     protectedEnvironment s := rfl
 
-theorem rip_advance {base : Address} {i next : Fin 97} {s : Cpu} (start : Cursor base i s)
+theorem rip_advance {base : Address} {i next : Fin 119} {s : Cpu} (start : Cursor base i s)
     (delta : offsets[i.val]! + (instructionAt i).len = offsets[next.val]!) :
     s.rip + BitVec.ofNat 64 (instructionAt i).len = sitePC base next := by
   rw [start.rip,sitePC,offset_add,delta]
   rfl
 
-theorem relative_target {base : Address} {i next : Fin 97} {s : Cpu}
+theorem relative_target {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (len : Nat) (disp : Address)
     (link : BitVec.ofNat 64 offsets[i.val]! + BitVec.ofNat 64 len + disp =
       BitVec.ofNat 64 offsets[next.val]!) :
@@ -47,7 +47,7 @@ theorem relative_target {base : Address} {i next : Fin 97} {s : Cpu}
   rw [start.rip,sitePC,BitVec.add_assoc,BitVec.add_assoc,← BitVec.add_assoc _ _ disp,link]
   rfl
 
-theorem branch {base : Address} {i yes no : Fin 97} {s : Cpu} (start : Cursor base i s)
+theorem branch {base : Address} {i yes no : Fin 119} {s : Cpu} (start : Cursor base i s)
     (c : Cc) (disp : Address) (len : Nat) (decoded : instructionAt i = ⟨.jcc c disp,len⟩)
     (target : s.rip + BitVec.ofNat 64 len + disp = sitePC base yes)
     (fall : s.rip + BitVec.ofNat 64 len = sitePC base no)
@@ -74,7 +74,7 @@ theorem branch {base : Address} {i yes no : Fin 97} {s : Cpu} (start : Cursor ba
   rw [stepEq] at run cur
   exact ⟨run,cur⟩
 
-theorem jmp {base : Address} {i next : Fin 97} {s : Cpu} (start : Cursor base i s)
+theorem jmp {base : Address} {i next : Fin 119} {s : Cpu} (start : Cursor base i s)
     (disp : Address) (len : Nat) (decoded : instructionAt i = ⟨.jmp (.rel disp),len⟩)
     (target : s.rip + BitVec.ofNat 64 len + disp = sitePC base next)
     (canonicalTarget : canonical (sitePC base next) = true) :
@@ -96,7 +96,7 @@ theorem jmp {base : Address} {i next : Fin 97} {s : Cpu} (start : Cursor base i 
   rw [stepEq] at run cur
   exact ⟨run,cur⟩
 
-theorem push_step {base : Address} {i next : Fin 97} {s : Cpu} (start : Cursor base i s)
+theorem push_step {base : Address} {i next : Fin 119} {s : Cpu} (start : Cursor base i s)
     (r : GPR) (len : Nat) (decoded : instructionAt i = ⟨.push .q (.reg r),len⟩)
     (fall : s.rip + BitVec.ofNat 64 len = sitePC base next)
     (image : ImageLoaded base (s.mem.writeN (s.regs.rsp - 8#64) (s.regs.get r) 8)) :
@@ -127,7 +127,7 @@ theorem push_step {base : Address} {i next : Fin 97} {s : Cpu} (start : Cursor b
   rw [stepEq] at run cur
   exact ⟨run,cur⟩
 
-theorem pop_step {base : Address} {i next : Fin 97} {s : Cpu} (start : Cursor base i s)
+theorem pop_step {base : Address} {i next : Fin 119} {s : Cpu} (start : Cursor base i s)
     (r : GPR) (permit : allowed r = true) (notSP : .rsp ≠ r)
     (len : Nat) (decoded : instructionAt i = ⟨.pop .q (.reg r),len⟩)
     (fall : s.rip + BitVec.ofNat 64 len = sitePC base next) :

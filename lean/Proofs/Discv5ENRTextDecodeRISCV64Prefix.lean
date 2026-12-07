@@ -27,9 +27,9 @@ def afterPrefixBranch (s : Machine) (base : Address) (i : Nat) (byte : BitVec 8)
   if byte = expectedPrefix i then put staged .PC (prefixPC base (i + 1))
   else put (put staged .nextPC (base + 326#64)) .PC (base + 326#64)
 
-private def loadSite (i : Fin 4) : Fin 121 := ⟨22 + 3 * i.val,by omega⟩
-private def constantSite (i : Fin 4) : Fin 121 := ⟨23 + 3 * i.val,by omega⟩
-private def branchSite (i : Fin 4) : Fin 121 := ⟨24 + 3 * i.val,by omega⟩
+private def loadSite (i : Fin 4) : Fin 144 := ⟨22 + 3 * i.val,by omega⟩
+private def constantSite (i : Fin 4) : Fin 144 := ⟨23 + 3 * i.val,by omega⟩
+private def branchSite (i : Fin 4) : Fin 144 := ⟨24 + 3 * i.val,by omega⟩
 private def rejectDisp (i : Fin 4) : BitVec 13 := BitVec.ofNat 13 (268 - 12 * i.val)
 
 private theorem prefix_geometry (i : Fin 4) :

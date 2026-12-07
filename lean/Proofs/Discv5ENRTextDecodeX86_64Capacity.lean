@@ -7,7 +7,8 @@ open X86 Discv5.Baseline
 def outputSize (s : Cpu) : Address := s.mem.readN s.regs.rbp 8
 def needed (s : Cpu) : Nat := 3*s.regs.r12.toNat / 4
 def capacitySetupTrace (base dest : Address) : List Access :=
-  [plain base 139 4,plain base 143 4,plain base 147 5,reading base 152 4 dest 8,plain base 156 4]
+  [plain base 401 4, plain base 405 4, plain base 409 5,
+   plain base 147 5, reading base 152 4 dest 8, plain base 156 4]
 
 private theorem calculated_need (n : Address) (small : n.toNat < 2^62) :
     ((n + n*2#64) >>> (2:Nat)).toNat = 3*n.toNat / 4 := by
@@ -18,29 +19,32 @@ private theorem calculated_need (n : Address) (small : n.toNat < 2^62) :
   omega
 
 set_option maxHeartbeats 2000000 in
-theorem capacity_setup {s u : Cpu} (start : Cursor s.rip 41 u)
+theorem capacity_setup {s u : Cpu} (entry : Entry s) (start : Cursor s.rip 116 u)
     (small : u.regs.r12.toNat < 2^62) :
     ∃ t, Retires s.rip u (capacitySetupTrace s.rip u.regs.rbp) t ∧ Cursor s.rip 46 t ∧
       t.regs = (((u.regs.set .rcx (BitVec.ofNat 64 (needed u))).set .rax 1).set .rdx (outputSize u-24#64)) ∧
       t.flags.cf = decide ((outputSize u).toNat < 24) ∧ t.mem = u.mem := by
   let triple := u.regs.r12 + u.regs.r12*2#64
-  let a := update u .rcx triple (sitePC s.rip 42)
-  have pc41 : u.rip+4#64 = sitePC s.rip 42 := rip_advance start rfl
-  have ea : Ea.offset {base := some .r12,index := some .r12,scale := .s2} u (sitePC s.rip 42) = triple := by
+  let a := update u .rcx triple (sitePC s.rip 117)
+  have pc41 : u.rip+4#64 = sitePC s.rip 117 := rip_advance start rfl
+  have ea : Ea.offset {base := some .r12,index := some .r12,scale := .s2} u (sitePC s.rip 117) = triple := by
     simp [Ea.offset,Regs.get,Scale.toVal,triple]
   have setup := lea start .q .rcx _ 4 triple rfl rfl pc41 ea rfl
-  change Retires s.rip u [plain s.rip 139 4] a ∧ Cursor s.rip 42 a at setup
+  change Retires s.rip u [plain s.rip 401 4] a ∧ Cursor s.rip 117 a at setup
   obtain ⟨ra,ca⟩ := setup
   let q := triple >>> (2:Nat)
-  let b := shiftUpdate a .shr .rcx q 2 (sitePC s.rip 43)
-  have pc42 : a.rip+4#64 = sitePC s.rip 43 := rip_advance ca rfl
+  let b := shiftUpdate a .shr .rcx q 2 (sitePC s.rip 118)
+  have pc42 : a.rip+4#64 = sitePC s.rip 118 := rip_advance ca rfl
   have shift := shiftRightImm ca .rcx 2 4 rfl (by decide) pc42 rfl
-  change Retires s.rip a [plain s.rip 143 4] b ∧ Cursor s.rip 43 b at shift
+  change Retires s.rip a [plain s.rip 405 4] b ∧ Cursor s.rip 118 b at shift
   obtain ⟨rb,cb⟩ := shift
-  let c := update b .rax 1 (sitePC s.rip 44)
-  have pc43 : b.rip+5#64 = sitePC s.rip 44 := rip_advance cb rfl
-  have constant := moveImm cb .d .rax 1 5 rfl pc43 rfl
-  change Retires s.rip b [plain s.rip 147 5] c ∧ Cursor s.rip 44 c at constant
+  obtain ⟨jump, resumed⟩ := jmp cb (-267) 5 rfl (relative_target cb 5 (-267) (next := 43) rfl)
+    (siteCanonical entry 43)
+  let resumedState := advance b (sitePC s.rip 43)
+  let c := update resumedState .rax 1 (sitePC s.rip 44)
+  have pc43 : resumedState.rip+5#64 = sitePC s.rip 44 := rip_advance resumed rfl
+  have constant := moveImm resumed .d .rax 1 5 rfl pc43 rfl
+  change Retires s.rip resumedState [plain s.rip 147 5] c ∧ Cursor s.rip 44 c at constant
   obtain ⟨rc,cc⟩ := constant
   let d := update c .rdx (outputSize u) (sitePC s.rip 45)
   have pc44 : c.rip+4#64 = sitePC s.rip 45 := rip_advance cc rfl
@@ -58,7 +62,7 @@ theorem capacity_setup {s u : Cpu} (start : Cursor s.rip 41 u)
     have fit : needed u < 2^64 := by unfold needed; omega
     rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt fit]
     exact h
-  refine ⟨_,ra.trans (rb.trans (rc.trans (rd.trans re))),ce,?_,?_,rfl⟩
+  refine ⟨_,ra.trans (rb.trans (jump.trans (rc.trans (rd.trans re)))),ce,?_,?_,rfl⟩
   · change (((u.regs.set .rcx q).set .rax 1).set .rdx (outputSize u-24#64)) = _
     rw [bits]
   · change Flags.subCF .q (outputSize u) 24 = _

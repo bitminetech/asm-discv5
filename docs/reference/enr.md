@@ -126,7 +126,7 @@ discv5_enr_text_decode(text, record) -> status
 
 - `DISCV5_OK`: `record` holds the bytes.
 - `DISCV5_BUFFER_TOO_SMALL`: The room of `record` is below 3 / 4 of the characters after "enr:". Nothing is written.
-- `DISCV5_INVALID_TEXT`: The text has no "enr:", a character outside A-Z, a-z, 0-9, "-" and "_", or one character over a multiple of 4.
+- `DISCV5_INVALID_TEXT`: The text lacks `enr:`, contains a character outside A–Z, a–z, 0–9, `-` and `_`, has one character over a multiple of four, or has nonzero unused bits in its final Base64URL character.
 
 ### Caller must
 
@@ -137,7 +137,7 @@ discv5_enr_text_decode(text, record) -> status
 
 ### Function does
 
-- Checks every character before it checks the room of `record`.
+- Checks the entire alphabet and the unused bits of the final character before it checks the room of `record`.
 - Writes `record` with `offset` 24.
 - Leaves the record unchecked: `discv5_enr_decode` checks it.
 
@@ -160,6 +160,7 @@ discv5_enr_text_decode(text, record) -> status
 
 ### Proofs
 
+- The three `equal` statements use EthLib's unpadded Base64URL decoder as their byte reference. [Pinned EthLib decoder](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Base/Base64.lean)
 - `equal` covers the ARM64 entry on Linux, Windows, and macOS. It verifies that the decoder checks the complete input alphabet before deciding capacity and leaves the output unchanged on error. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENRTextDecodeARM64.lean)
 - `equal` covers the x86-64 entry on Linux, Windows, and macOS. It checks the emitted Base64URL bytes, the capacity check and published output metadata, preservation of the output on error, and the private stack and return slot. [Expected Lean statement](../../lean/Requirements/Discv5ENRTextDecodeX86_64.lean)
 - `equal` covers the RISC-V entry on Linux. It checks native first return, the bytes and output metadata, read and write grants across validation and decoding, and the saved registers and private stack under stable ordinary RAM mappings. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENRTextDecodeRISCV64.lean)

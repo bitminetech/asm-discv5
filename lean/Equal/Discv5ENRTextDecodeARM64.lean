@@ -116,10 +116,31 @@ private theorem capacity_length (s : State) : (capacityTrace s).length ≤ 13 :=
   repeat' split
   all_goals simp [List.length_append] <;> omega
 
+private theorem pad_length (s : State) :
+    (padTrace s.pc s.mem (bodyStart s) (bodyCount s)).length ≤ 19 := by
+  have classes (byte : BitVec 8) : (padClassificationTrace s.pc byte).length ≤ 9 := by
+    unfold padClassificationTrace plainTrace
+    repeat' split
+    all_goals simp [List.length_append] <;> omega
+  have masks (byte : BitVec 8) (short : Bool) : (padMaskTrace s.pc byte short).length ≤ 4 := by
+    unfold padMaskTrace plainTrace
+    cases short <;> simp only [Bool.false_eq_true, if_false, if_true]
+    all_goals
+      repeat' split
+      all_goals simp [List.length_append] <;> omega
+  unfold padTrace
+  by_cases full : bodyCount s % 4 < 2
+  · simp [full]
+  · have c := classes (s.mem.read8 (tailAddress (bodyStart s) (bodyCount s)))
+    have m := masks (s.mem.read8 (tailAddress (bodyStart s) (bodyCount s))) (decide (bodyCount s % 2 = 0))
+    simp only [if_neg full, List.length_append, List.length_cons, List.length_nil]
+    omega
+
 private theorem trace_length (s : State) : (trace s).length ≤ 80 + 50 * (count s).toNat := by
   have entry := entry_length s
   have val := validation_length s.pc (bodyStart s) (bodyBytes s)
   have cap := capacity_length s
+  have pad := pad_length s
   have len := Discv5.Copy.ARM64.readBytes_length s.mem (bodyStart s) (bodyCount s)
   change (bodyBytes s).length = bodyCount s at len
   unfold trace
@@ -132,17 +153,21 @@ private theorem trace_length (s : State) : (trace s).length ≤ 80 + 50 * (count
     | some digits =>
       have em := emit_length s.pc (bodyStart s) (record s+24#64) 0 0 (bodyBytes s) digits
       simp only []
-      split <;> simp only [List.length_append,recordTrace,List.length_cons,List.length_nil] <;>
-        unfold bodyCount at len <;> omega
+      split
+      · split <;> simp only [List.length_append,recordTrace,List.length_cons,List.length_nil] <;>
+          unfold bodyCount at len <;> omega
+      · simp only [List.length_append,List.length_cons,List.length_nil]
+        unfold bodyCount at len
+        omega
   · simp only [List.length_append,List.length_cons,List.length_nil]; omega
 
-private theorem code_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 4 ≤ 340) :
+private theorem code_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 4 ≤ 416) :
     Span (code s) (s.pc + BitVec.ofNat 64 off) 4 := by
   intro j hj
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact region_member entry.codeExtent (by change off+j < 340; omega)
+  exact region_member entry.codeExtent (by change off+j < 416; omega)
 
-private theorem plain_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 4 ≤ 340) :
+private theorem plain_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 4 ≤ 416) :
     Granted s (plain s.pc off) := by
   refine ⟨code_at entry off fit, ?_, ?_⟩
   · intro a w eq
@@ -150,7 +175,7 @@ private theorem plain_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 
   · intro a w b eq
     contradiction
 
-private theorem reads_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 4 ≤ 340)
+private theorem reads_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 4 ≤ 416)
     {a : Address} {n : Nat} (grant : Span (textRegion s) a n ∨ Span (recordRegion s) a n) :
     Granted s (read s.pc off a n) := by
   refine ⟨code_at entry off fit, ?_, ?_⟩
@@ -161,7 +186,7 @@ private theorem reads_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 
   · intro a w b eq
     contradiction
 
-private theorem writes_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 4 ≤ 340)
+private theorem writes_at {s : State} (entry : Entry s) (off : Nat) (fit : off + 4 ≤ 416)
     {a : Address} {n : Nat} (value : Address) (grant : Span (recordRegion s) a n) :
     Granted s (write s.pc off a n value) := by
   refine ⟨code_at entry off fit, ?_, ?_⟩
@@ -173,7 +198,7 @@ private theorem writes_at {s : State} (entry : Entry s) (off : Nat) (fit : off +
     exact grant
 
 private theorem plain_list {s : State} (entry : Entry s) {offsets : List Nat}
-    (range : ∀ i ∈ offsets, i + 4 ≤ 340) {ev : Access} (seen : ev ∈ plainTrace s.pc offsets) :
+    (range : ∀ i ∈ offsets, i + 4 ≤ 416) {ev : Access} (seen : ev ∈ plainTrace s.pc offsets) :
     Granted s ev := by
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp seen
   exact plain_at entry i (range i hi)
@@ -372,6 +397,65 @@ private theorem payload_grant {s : State} (entry : Entry s) (digits : List (BitV
   rw [len]
   exact Nat.le_trans roomEnough (Nat.le_max_right _ _)
 
+private theorem pad_class_grant {s : State} (entry : Entry s) {byte : BitVec 8} {ev : Access}
+    (seen : ev ∈ padClassificationTrace s.pc byte) : Granted s ev := by
+  unfold padClassificationTrace at seen
+  rcases List.mem_append.mp seen with first | rest
+  · exact plain_list entry (by decide) first
+  split at rest
+  · contradiction
+  · rcases List.mem_append.mp rest with middle | last
+    · exact plain_list entry (by decide) middle
+    · split at last
+      · contradiction
+      · exact plain_list entry (by decide) last
+
+private theorem pad_mask_grant {s : State} (entry : Entry s) {byte : BitVec 8} {short : Bool}
+    {ev : Access} (seen : ev ∈ padMaskTrace s.pc byte short) : Granted s ev := by
+  unfold padMaskTrace at seen
+  split at seen
+  · contradiction
+  · rcases List.mem_append.mp seen with prefixSteps | jump
+    · rcases List.mem_append.mp prefixSteps with first | masks
+      · obtain rfl := List.mem_singleton.mp first
+        exact plain_at entry 388 (by decide)
+      · cases short
+        · exact plain_list entry (by decide) masks
+        · exact plain_list entry (by decide) masks
+    · cases short
+      · change ev ∈ (if (padRank byte &&& 3#32) = 0#32 then [plain s.pc 412] else []) at jump
+        split at jump
+        · obtain rfl := List.mem_singleton.mp jump
+          exact plain_at entry 412 (by decide)
+        · contradiction
+      · change ev ∈ (if (padRank byte &&& 15#32) = 0#32 then [plain s.pc 400] else []) at jump
+        split at jump
+        · obtain rfl := List.mem_singleton.mp jump
+          exact plain_at entry 400 (by decide)
+        · contradiction
+
+private theorem pad_grant {s : State} (entry : Entry s) (header : headerGood s) {ev : Access}
+    (seen : ev ∈ padTrace s.pc s.mem (bodyStart s) (bodyCount s)) : Granted s ev := by
+  unfold padTrace at seen
+  rcases List.mem_append.mp seen with start | rest
+  · obtain rfl := List.mem_singleton.mp start
+    exact plain_at entry 340 (by decide)
+  split at rest
+  · contradiction
+  · rename_i noFull
+    rcases List.mem_append.mp rest with prefixSteps | mask
+    · rcases List.mem_append.mp prefixSteps with access | classified
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at access
+        rcases access with rfl | rfl
+        · exact plain_at entry 344 (by decide)
+        · refine reads_at entry 348 (by decide) (Or.inl ?_)
+          intro j hj
+          have hz : j = 0 := by omega
+          subst j
+          simpa [tailAddress] using body_span entry header (bodyCount s - 1) (by omega)
+      · exact pad_class_grant entry classified
+    · exact pad_mask_grant entry mask
+
 private theorem all_granted {s : State} (entry : Entry s) {ev : Access} (seen : ev ∈ trace s) :
     Granted s ev := by
   unfold trace at seen
@@ -387,16 +471,21 @@ private theorem all_granted {s : State} (entry : Entry s) {ev : Access} (seen : 
     · obtain rfl := List.mem_singleton.mp later
       exact plain_at entry 336 (by decide)
     · rename_i digits parsed
-      rcases List.mem_append.mp later with capacity | later
-      · exact capacity_grant entry capacity
+      rcases List.mem_append.mp later with pad | later
+      · exact pad_grant entry header pad
       split at later
-      · rename_i enough
-        rcases List.mem_append.mp later with body | done
-        · apply emit_grant entry _ _ _ _ _ _ ?_ ?_ body
-          · simpa only [bodyBytes, Discv5.Copy.ARM64.readBytes_length] using body_span entry header
-          · rw [stream_groups]
-            exact payload_grant entry _ parsed enough
-        · exact finish_grant entry _ done
+      · rcases List.mem_append.mp later with capacity | later
+        · exact capacity_grant entry capacity
+        split at later
+        · rename_i enough
+          rcases List.mem_append.mp later with body | done
+          · apply emit_grant entry _ _ _ _ _ _ ?_ ?_ body
+            · simpa only [bodyBytes, Discv5.Copy.ARM64.readBytes_length] using body_span entry header
+            · rw [stream_groups]
+              exact payload_grant entry _ parsed enough
+          · exact finish_grant entry _ done
+        · obtain rfl := List.mem_singleton.mp later
+          exact plain_at entry 336 (by decide)
       · obtain rfl := List.mem_singleton.mp later
         exact plain_at entry 336 (by decide)
   · obtain rfl := List.mem_singleton.mp later
@@ -436,8 +525,10 @@ private theorem returned_output {s : State} (entry : Entry s) (a : Address) (out
         · contradiction
         · rename_i digits good
           split at eq
-          · cases eq
-            exact payload_grant entry _ good ‹_›
+          · split at eq
+            · cases eq
+              exact payload_grant entry _ good ‹_›
+            · contradiction
           · contradiction
       · contradiction
     change (((s.mem.writeBytes (record s+24#64) bytes).write64 (record s+8#64) 24)
@@ -482,6 +573,8 @@ private theorem prefix_take (s : State) (large : 4 ≤ (count s).toNat) :
   simp only [List.cons.injEq,and_true]
   exact prefix_matches s
 
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 1000000 in
 private theorem trace_public {a b : State} (same : SamePublic a b) : trace a = trace b := by
   obtain ⟨pc,_,_,ta,ra,off,len,size,input⟩ := same
   have addresses : textStart a = textStart b := by unfold textStart; rw [ta,off]
@@ -499,8 +592,31 @@ private theorem trace_public {a b : State} (same : SamePublic a b) : trace a = t
       rw [body_drop a (Nat.le_of_not_gt short),body_drop b (Nat.le_of_not_gt shortB),input]
     have header : headerGood a = headerGood b := by simp only [headerGood,len,lengths,pfx]
     have enough : room a = room b := by unfold room; rw [lengths,size]
+    have sameLast (positive : 0 < bodyCount b) :
+        a.mem.read8 (tailAddress (bodyStart b) (bodyCount b)) =
+          b.mem.read8 (tailAddress (bodyStart b) (bodyCount b)) := by
+      apply Option.some.inj
+      rw [← bodies, ← lengths]
+      rw [← last_body_byte a (by omega)]
+      rw [data, last_body_byte b positive, bodies, lengths]
+    have samePadTrace : padTrace a.pc a.mem (bodyStart a) (bodyCount a) =
+        padTrace b.pc b.mem (bodyStart b) (bodyCount b) := by
+      unfold padTrace
+      rw [pc, bodies, lengths]
+      by_cases full : bodyCount b % 4 < 2
+      · simp [full]
+      · simp [full, sameLast (by omega)]
+    have samePad : padAllows a.mem (bodyStart a) (bodyCount a) =
+        padAllows b.mem (bodyStart b) (bodyCount b) := by
+      unfold padAllows
+      rw [bodies, lengths]
+      by_cases full : bodyCount b % 4 < 2
+      · simp [full]
+      · simp [full, sameLast (by omega)]
     unfold trace
-    simp only [header, entryTrace, capacityTrace, recordTrace, pc, ta, ra, lengths, len, size, data, addresses,bodies,pfx,enough]
+    simp only [samePadTrace, samePad]
+    simp only [header, entryTrace, capacityTrace, recordTrace, pc, ta, ra, lengths, len, size,
+      data, addresses, bodies, pfx, enough]
 
 private theorem trace_eq_for_public {a b af bf : State} {ta tb : List Access}
     (ea : Entry a) (eb : Entry b) (same : SamePublic a b)
@@ -508,6 +624,7 @@ private theorem trace_eq_for_public {a b af bf : State} {ta tb : List Access}
   rw [(replay_facts ea ca).1,(replay_facts eb cb).1]
   exact trace_public same
 
+set_option maxRecDepth 8000 in
 private theorem leaf : ∀ i ∈ instructions, LeafInstruction i := by
   intro i inside
   simp only [instructions,List.mem_cons,List.not_mem_nil,or_false] at inside
@@ -516,7 +633,9 @@ private theorem leaf : ∀ i ∈ instructions, LeafInstruction i := by
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl <;> exact True.intro
+    rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl <;> exact True.intro
 
 theorem verified : EqualStatement where
   reference := by

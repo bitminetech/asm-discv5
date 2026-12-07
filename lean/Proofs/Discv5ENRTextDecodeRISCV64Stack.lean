@@ -10,9 +10,9 @@ open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.Copy.RISCV64 (Placement)
 open Discv5.Bucket.RISCV64 (saveIndex patchWord OrdinaryWordWrite run_store_word add_immediate)
 
-def siteAt (i : Fin 121) : Site := sites[i.val]'(by exact i.isLt)
+def siteAt (i : Fin 144) : Site := sites[i.val]'(by exact i.isLt)
 
-theorem site_mem (i : Fin 121) : siteAt i ∈ sites :=
+theorem site_mem (i : Fin 144) : siteAt i ∈ sites :=
   List.getElem_mem i.isLt
 
 structure ExecutionBoundary (place : Placement) (s : Machine) (base : Address) : Prop where
@@ -28,7 +28,7 @@ Sail instruction. The monitor stops before fetching at a caller continuation. -/
   match s.regs.get? .PC with
   | none => EStateM.Result.ok false s
   | some pc =>
-    if base.toNat ≤ pc.toNat ∧ pc.toNat < base.toNat + 356 then retireFetched.run s
+    if base.toNat ≤ pc.toNat ∧ pc.toNat < base.toNat + 440 then retireFetched.run s
     else .ok false s
 
 theorem retireWithin_sound {base : Address} {s t : Machine}
@@ -54,12 +54,12 @@ theorem retire_fetched {s after : Machine} {place : Placement} {base pc next : A
   have fetched := fetched_instruction boundary.fetch member boundary.loaded
     (atSite ▸ atPC) boundary.multiply boundary.zmmul boundary.landingPads
   have size := (site_geometry member).2.1
-  rw [show Image.riscv64Bytes.length = 356 by decide +kernel] at size
+  rw [show Image.strictRISCV64Bytes.length = 440 by decide +kernel] at size
   have span := address_span (off:=site.offset) (n:=2) boundary.fetch.codeExtent size
   have inside : (textRegion base).Contains pc := by
     rw [atSite]
     simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl,BitVec.add_zero] using span 0 (by decide)
-  have within : base.toNat ≤ pc.toNat ∧ pc.toNat < base.toNat + 356 := inside
+  have within : base.toNat ≤ pc.toNat ∧ pc.toNat < base.toNat + 440 := inside
   unfold EStateM.run retireWithin
   rw [atPC]
   dsimp only
@@ -90,11 +90,11 @@ theorem allocate_stack {s : Machine} {place : Placement} {base sp : Address}
   exact retire_fetched (site_mem 0) boundary (BitVec.add_zero _).symm atPC exec target
 
 theorem spill_opcode (i : Nat) (small : i < 13) :
-    ∀ j : Fin 121, j.val = i + 1 →
+    ∀ j : Fin 144, j.val = i + 1 →
       (siteAt j).offset = 2+2 * i ∧ (siteAt j).encoding.width = 2 ∧
       (siteAt j).scalar = .STORE (BitVec.ofNat 12 (8 * i),.Regidx (saveIndex i),.Regidx 2,8) := by
   intro j index
-  have same : j = (⟨i+1,by omega⟩ : Fin 121) := Fin.ext index
+  have same : j = (⟨i+1,by omega⟩ : Fin 144) := Fin.ext index
   rw [same]
   have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨
       i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 := by omega

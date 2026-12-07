@@ -28,7 +28,7 @@ theorem converted_value (byte : BitVec 8) (origin adjust : Nat) (t : origin ≤ 
     Nat.mod_eq_of_lt (show byte.toNat-origin+adjust < 2^6 by omega),
     Nat.mod_eq_of_lt (show byte.toNat-origin+adjust < 2^64 by omega)]
 
-structure AdjustedSite (i mid adjust branch success failure : Fin 97) (origin bound extra : Nat) (disp : Address) : Prop where
+structure AdjustedSite (i mid adjust branch success failure : Fin 119) (origin bound extra : Nat) (disp : Address) : Prop where
   lea : instructionAt i = ⟨.lea .d .r8 {base := some .rdx,disp := -(BitVec.ofNat 64 origin)},4⟩
   cmp : instructionAt mid = ⟨.bin .cmp .d (.reg .r8) (.imm (BitVec.ofNat 64 bound)),4⟩
   adjusted : instructionAt adjust = ⟨.lea .d .r8 {base := some .r8,disp := BitVec.ofNat 64 extra},4⟩
@@ -40,7 +40,7 @@ structure AdjustedSite (i mid adjust branch success failure : Fin 97) (origin bo
   target : BitVec.ofNat 64 offsets[branch.val]! + 2#64 + disp = BitVec.ofNat 64 offsets[success.val]!
 
 set_option maxHeartbeats 2000000 in
-theorem check_adjusted {s u : Cpu} {i mid adj br yes no : Fin 97} (entry : Entry s) (start : Cursor s.rip i u)
+theorem check_adjusted {s u : Cpu} {i mid adj br yes no : Fin 119} (entry : Entry s) (start : Cursor s.rip i u)
     (byte : BitVec 8) (data : u.regs.rdx = byte.zeroExtend 64)
     (origin bound extra : Nat) (originSmall : origin ≤ 255) (boundSmall : bound ≤ 255)
     (disp : Address) (block : AdjustedSite i mid adj br yes no origin bound extra disp) :

@@ -7,7 +7,7 @@ open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.Copy.RISCV64 (Placement)
 
 theorem ram_range_frame {p : Placement} {s t : Machine} {base output : Address}
-    (f : RamFrame p s t output) (i br : Fin 121) (scratch : GPR) (h : changedGPR scratch = true)
+    (f : RamFrame p s t output) (i br : Fin 144) (scratch : GPR) (h : changedGPR scratch = true)
     (byte : BitVec 8) (imm : BitVec 12) (disp : BitVec 13) (origin width : Nat) :
     RamFrame p s (afterRangeTest t base i br scratch byte imm disp origin width) output := by
   let fall := sitePC base br + BitVec.ofNat 64 (siteAt br).encoding.width
@@ -18,7 +18,7 @@ theorem ram_range_frame {p : Placement} {s t : Machine} {base output : Address}
   exact sub.branch fall target (origin ≤ byte.toNat ∧ byte.toNat < origin+width)
 
 theorem ram_equal_frame {p : Placement} {s t : Machine} {base output : Address}
-    (f : RamFrame p s t output) (br : Fin 121) (byte literal : BitVec 8) (disp : BitVec 13) :
+    (f : RamFrame p s t output) (br : Fin 144) (byte literal : BitVec 8) (disp : BitVec 13) :
     RamFrame p s (afterEqualTest t base br byte literal disp) output :=
   f.branch (sitePC base br + BitVec.ofNat 64 (siteAt br).encoding.width)
     (sitePC base br + disp.signExtend 64) (byte = literal)

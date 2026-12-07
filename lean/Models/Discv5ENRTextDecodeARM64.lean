@@ -1,7 +1,7 @@
 import Arm64.Trusted.ISA.Semantics
 import Models.Discv5ENRTextDecodeImage
 import Models.Discv5CopyARM64
-import Reference.Discv5ENRTextDecode
+import Reference.Discv5ENRTextEthLib
 import Proofs.Baseline
 
 namespace Discv5.ENRTextDecode.ARM64
@@ -31,7 +31,7 @@ def instructions : List Instr :=
    .bCond .EQ 268,
    .moveWide .W64 .MOVZ (.gpr 10) 0 0,
    .addSubShift .W64 .SUBS .xzr (.gpr 10) .x3 .LSL 0,
-   .bCond .CS 68,
+   .bCond .CS 260,
    .ldr .W32 .B8 false (.gpr 11) (.RegOffset .x2 (.gpr 10) .UXTX 0),
    .addSubImm .W64 .ADD (.gpr 10) (.gpr 10) 1 false,
    .addSubImm .W32 .SUB (.gpr 12) (.gpr 11) 65 false,
@@ -95,12 +95,31 @@ def instructions : List Instr :=
    .addSubShift .W64 .SUB (.gpr 9) .x4 (.gpr 9) .LSL 0,
    .str .X64 (.gpr 9) (.Offset .x1 16),
    .moveWide .W64 .MOVZ .x0 0 0,
-   .ret .lr]
+   .ret .lr,
+   .tbz .W32 false .x3 1 (-192),
+   .addSubImm .W64 .SUB (.gpr 12) .x3 1 false,
+   .ldr .W32 .B8 false (.gpr 11) (.RegOffset .x2 (.gpr 12) .UXTX 0),
+   .addSubImm .W32 .SUB (.gpr 12) (.gpr 11) 65 false,
+   .addSubImm .W32 .SUBS .xzr (.gpr 12) 26 false,
+   .bCond .CC 28,
+   .addSubImm .W32 .SUB (.gpr 12) (.gpr 11) 71 false,
+   .addSubImm .W32 .SUBS .xzr (.gpr 11) 97 false,
+   .bCond .CS 16,
+   .addSubImm .W32 .ADD (.gpr 12) (.gpr 11) 4 false,
+   .addSubImm .W32 .SUBS .xzr (.gpr 11) 57 false,
+   .bCond .HI (-48),
+   .tbz .W32 true .x3 0 16,
+   .logicalImm .W32 .ANDS .xzr (.gpr 12) 0x0000000f0000000f,
+   .bCond .NE (-60),
+   .b (-252),
+   .logicalImm .W32 .ANDS .xzr (.gpr 12) 0x0000000300000003,
+   .bCond .NE (-72),
+   .b (-264)]
 
 def program (base : Address) : Program := Program.ofWords base words
 
 def ImageLoaded (base : Address) (memory : Memory) : Prop :=
-  ∀ i : Fin 85,
+  ∀ i : Fin 104,
     let address := base + BitVec.ofNat 64 (4 * i.val)
     address.toNat % 4 = 0 ∧ memory.canExec address 4 = true ∧ memory.read32 address = words[i.val]!
 
@@ -114,10 +133,10 @@ abbrev size (s : State) := s.mem.read64 (record s)
 def textStart (s : State) : Address := text s + offset s
 abbrev readBytes := Discv5.Copy.ARM64.readBytes
 def inputBytes (s : State) : List (BitVec 8) := readBytes s.mem (textStart s) (count s).toNat
-def result (s : State) : Result := reference (inputBytes s) (size s).toNat
+def result (s : State) : Result := ethLibReference (inputBytes s) (size s).toNat
 def textRegion (s : State) : Region := ⟨text s, (textSize s).toNat⟩
 def recordRegion (s : State) : Region := ⟨record s, max 24 (size s).toNat⟩
-def code (s : State) : Region := ⟨s.pc, 340⟩
+def code (s : State) : Region := ⟨s.pc, 416⟩
 
 /-- The parser uses independent owned buffers and the full ByteList header. This
 profile is ordinary user RAM with a mapped input length small enough for the

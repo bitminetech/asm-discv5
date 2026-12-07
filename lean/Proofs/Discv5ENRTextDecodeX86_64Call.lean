@@ -30,7 +30,7 @@ theorem before_return {s : Cpu} (entry : Entry s) :
   have invalidCode : v.regs.rax = 5#64 := by rw [vreg]; rfl
   by_cases short : (count s).toNat < 4
   · rw [if_pos short] at cv
-    have failed : result s = .invalidText := by simp [result,reference,payload_of_short s short]
+    have failed : result s = .invalidText := by simp [outcome_of_payload,payload_of_short s short]
     refine ⟨v,?_,cv,?_⟩
     · simpa only [beforeReturnTrace,short,if_true,List.append_nil] using ru.trans rv
     · exact ⟨by simp [returnedMemory,failed,vmem,mem],stackEq,by rw [failed]; exact invalidCode⟩
@@ -58,7 +58,7 @@ theorem before_return {s : Cpu} (entry : Entry s) :
   cases validPrefix : prefixMatches s with
   | false =>
     have failed : result s = .invalidText := by
-      simp [result,reference,payload_of_bad_prefix s large validPrefix]
+      simp [outcome_of_payload,payload_of_bad_prefix s large validPrefix]
     refine ⟨w,?_,?_,?_⟩
     · simpa only [beforeReturnTrace,short,if_false,validPrefix,Bool.false_eq_true,List.append_nil,List.append_assoc]
         using ru.trans (rv.trans rw')

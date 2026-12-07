@@ -1,6 +1,6 @@
 import LeanRV64D.InstsEnd
 import LeanRV64D.Fetch
-import Models.Discv5ENRTextDecodeImage
+import Models.Discv5ENRTextDecodeStrictRISCV64Image
 
 noncomputable section
 
@@ -110,8 +110,8 @@ def sites : List Site :=
    ⟨164, .base 0x05f00893, .ITYPE (95, r 0, r 17, .ADDI), .ITYPE (95, r 0, r 17, .ADDI)⟩,
    ⟨168, .base 0xfd1385e3, .BTYPE ((-54), r 17, r 7, .BEQ), .BTYPE ((-54), r 17, r 7, .BEQ)⟩,
    ⟨172, .compressed 0xa869, .C_J (77), .JAL (154, r 0)⟩,
-   ⟨174, .compressed 0x428d, .C_LI (3, r 5), .ITYPE (3, r 0, r 5, .ADDI)⟩,
-   ⟨176, .base 0x025982b3, .MUL (r 5, r 19, r 5, ⟨.Low,.Signed,.Signed⟩), .MUL (r 5, r 19, r 5, ⟨.Low,.Signed,.Signed⟩)⟩,
+   ⟨174, .compressed 0xa85d, .C_J 91, .JAL (182, r 0)⟩,
+   ⟨176, .base 0x00300293, .ITYPE (3, r 0, r 5, .ADDI), .ITYPE (3, r 0, r 5, .ADDI)⟩,
    ⟨180, .base 0x0022d293, .SHIFTIOP (2, r 5, r 5, .SRLI), .SHIFTIOP (2, r 5, r 5, .SRLI)⟩,
    ⟨184, .compressed 0x4505, .C_LI (1, r 10), .ITYPE (1, r 0, r 10, .ADDI)⟩,
    ⟨186, .base 0x00093303, .LOAD (0, r 18, r 6, false, 8), .LOAD (0, r 18, r 6, false, 8)⟩,
@@ -173,7 +173,30 @@ def sites : List Site :=
    ⟨348, .compressed 0x6d66, .C_LDSP (11, r 26), .LOAD (88, r 2, r 26, false, 8)⟩,
    ⟨350, .compressed 0x7d86, .C_LDSP (12, r 27), .LOAD (96, r 2, r 27, false, 8)⟩,
    ⟨352, .compressed 0x6165, .C_ADDI16SP (7), .ITYPE (112, r 2, r 2, .ADDI)⟩,
-   ⟨354, .compressed 0x8082, .C_JR (r 1), .JALR (0, r 1, r 0)⟩]
+   ⟨354, .compressed 0x8082, .C_JR (r 1), .JALR (0, r 1, r 0)⟩,
+   ⟨356, .base 0x0029f293, .ITYPE (2, r 19, r 5, .ANDI), .ITYPE (2, r 19, r 5, .ANDI)⟩,
+   ⟨360, .base 0x04028463, .BTYPE (72, r 0, r 5, .BEQ), .BTYPE (72, r 0, r 5, .BEQ)⟩,
+   ⟨364, .base 0x013483b3, .RTYPE (r 19, r 9, r 7, .ADD), .RTYPE (r 19, r 9, r 7, .ADD)⟩,
+   ⟨368, .base 0xfff3c383, .LOAD (-1, r 7, r 7, true, 1), .LOAD (-1, r 7, r 7, true, 1)⟩,
+   ⟨372, .base 0xfbf38e13, .ITYPE (-65, r 7, r 28, .ADDI), .ITYPE (-65, r 7, r 28, .ADDI)⟩,
+   ⟨376, .compressed 0x4ee9, .C_LI (26, r 29), .ITYPE (26, r 0, r 29, .ADDI)⟩,
+   ⟨378, .base 0x01de6e63, .BTYPE (28, r 29, r 28, .BLTU), .BTYPE (28, r 29, r 28, .BLTU)⟩,
+   ⟨382, .base 0xfb938e13, .ITYPE (-71, r 7, r 28, .ADDI), .ITYPE (-71, r 7, r 28, .ADDI)⟩,
+   ⟨386, .base 0x06100e93, .ITYPE (97, r 0, r 29, .ADDI), .ITYPE (97, r 0, r 29, .ADDI)⟩,
+   ⟨390, .base 0x01d3f863, .BTYPE (16, r 29, r 7, .BGEU), .BTYPE (16, r 29, r 7, .BGEU)⟩,
+   ⟨394, .base 0x00438e13, .ITYPE (4, r 7, r 28, .ADDI), .ITYPE (4, r 7, r 28, .ADDI)⟩,
+   ⟨398, .base 0x03900e93, .ITYPE (57, r 0, r 29, .ADDI), .ITYPE (57, r 0, r 29, .ADDI)⟩,
+   ⟨402, .base 0xfa7eeae3, .BTYPE (-76, r 7, r 29, .BLTU), .BTYPE (-76, r 7, r 29, .BLTU)⟩,
+   ⟨406, .base 0x0019f293, .ITYPE (1, r 19, r 5, .ANDI), .ITYPE (1, r 19, r 5, .ANDI)⟩,
+   ⟨410, .base 0x00029763, .BTYPE (14, r 0, r 5, .BNE), .BTYPE (14, r 0, r 5, .BNE)⟩,
+   ⟨414, .base 0x00fe7e13, .ITYPE (15, r 28, r 28, .ANDI), .ITYPE (15, r 28, r 28, .ANDI)⟩,
+   ⟨418, .base 0xfa0e12e3, .BTYPE (-92, r 0, r 28, .BNE), .BTYPE (-92, r 0, r 28, .BNE)⟩,
+   ⟨422, .compressed 0xa029, .C_J 5, .JAL (10, r 0)⟩,
+   ⟨424, .base 0x003e7e13, .ITYPE (3, r 28, r 28, .ANDI), .ITYPE (3, r 28, r 28, .ANDI)⟩,
+   ⟨428, .base 0xf80e1de3, .BTYPE (-102, r 0, r 28, .BNE), .BTYPE (-102, r 0, r 28, .BNE)⟩,
+   ⟨432, .compressed 0x428d, .C_LI (3, r 5), .ITYPE (3, r 0, r 5, .ADDI)⟩,
+   ⟨434, .base 0x025982b3, .MUL (r 5, r 19, r 5, ⟨.Low,.Signed,.Signed⟩), .MUL (r 5, r 19, r 5, ⟨.Low,.Signed,.Signed⟩)⟩,
+   ⟨438, .compressed 0xbdfd, .C_J (-129), .JAL (-258, r 0)⟩]
 
 def expand : instruction → Option ExecutionResult
   | .C_ADD (dst, src) => some (execute_C_ADD dst src)

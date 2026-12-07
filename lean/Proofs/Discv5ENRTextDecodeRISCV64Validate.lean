@@ -11,7 +11,7 @@ inductive AlphabetRange
   | upper | lower | digit
   deriving DecidableEq
 
-def AlphabetRange.sites : AlphabetRange → Fin 121 × Fin 121
+def AlphabetRange.sites : AlphabetRange → Fin 144 × Fin 144
   | .upper => (45, 46)
   | .lower => (47, 48)
   | .digit => (50, 51)
@@ -111,7 +111,7 @@ theorem validate_range {p : Placement} {s : Machine} {base : Address} {byte : Bi
   obtain ⟨run,mem,pc⟩ := validate_range_observed range entry
   exact ⟨run.monitored,mem,pc⟩
 
-def symbolSite (underscore : Bool) : Fin 121 := if underscore then 55 else 53
+def symbolSite (underscore : Bool) : Fin 144 := if underscore then 55 else 53
 def symbolByte (underscore : Bool) : BitVec 8 := if underscore then 95 else 45
 def symbolDisp (underscore : Bool) : BitVec 13 := if underscore then -54 else -46
 
@@ -174,7 +174,7 @@ theorem validate_symbol_fall {s : Machine} {base : Address} {byte : BitVec 8}
 inductive ValidationConstant
   | upperLimit | digitLimit | dash | underscore
 
-def ValidationConstant.site : ValidationConstant → Fin 121
+def ValidationConstant.site : ValidationConstant → Fin 144
   | .upperLimit => 44
   | .digitLimit => 49
   | .dash => 52

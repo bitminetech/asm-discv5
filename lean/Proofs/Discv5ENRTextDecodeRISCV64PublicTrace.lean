@@ -1,5 +1,5 @@
 import Proofs.Discv5ENRTextDecodeRISCV64PhaseRegisters
-import Proofs.Discv5ENRTextDecodeRISCV64ReadyPlatform
+import Proofs.Discv5ENRTextDecodeRISCV64PadPlatform
 
 noncomputable section
 
@@ -56,13 +56,22 @@ def envelopeTrace (pub : PublicInputs) : List PublicAccess :=
       else []
 
 def capacityTrace (pub : PublicInputs) (needed : Nat) : List PublicAccess :=
-  pcEvents pub.base [174,176,180,184] ++ [dataReadEvent pub.base 186 pub.output 8] ++
+  pcEvents pub.base [432,434,438,180,184] ++ [dataReadEvent pub.base 186 pub.output 8] ++
     pcEvents pub.base [190,192] ++
     if pub.capacity < 24 then []
     else pcEvents pub.base [196,198] ++ if 24 + needed ≤ pub.capacity then pcEvents pub.base [202,204,208,210] else []
 
 def publicationTrace (pub : PublicInputs) : List PublicAccess :=
   metadataTrace pub.base pub.output
+
+def publicPadAllows (pub : PublicInputs) : Bool :=
+  let body := pub.bytes.drop 4
+  padAllows (BitVec.ofNat 64 body.length) (padByte body)
+
+def publicPadTrace (pub : PublicInputs) : List PublicAccess :=
+  let body := pub.bytes.drop 4
+  padTrace pub.base (BitVec.ofNat 64 body.length)
+    (padTailAddress (pub.data + 4#64) body.length) (padByte body)
 
 def publicBodyTrace (pub : PublicInputs) : List PublicAccess :=
   let body := pub.bytes.drop 4
@@ -71,10 +80,13 @@ def publicBodyTrace (pub : PublicInputs) : List PublicAccess :=
     match body.mapM alphabet with
     | none => []
     | some digits =>
-      capacityTrace pub (groups digits).length ++
-      if 24 + (groups digits).length ≤ pub.capacity then
-        decodeStreamTrace pub.base (pub.data+4#64) (pub.output+24#64) 0 digits ++ publicationTrace pub
-      else []
+      publicPadTrace pub ++
+        if publicPadAllows pub then
+          capacityTrace pub (groups digits).length ++
+          if 24 + (groups digits).length ≤ pub.capacity then
+            decodeStreamTrace pub.base (pub.data+4#64) (pub.output+24#64) 0 digits ++ publicationTrace pub
+          else []
+        else []
   else []
 
 def publicTrace (pub : PublicInputs) : List PublicAccess :=

@@ -8,9 +8,9 @@ namespace Discv5.ENRTextDecode.ARM64
 
 open Arm64 Discv5.Baseline
 
-def sitePC (base : Address) (i : Fin 85) : Address := base + BitVec.ofNat 64 (4 * i.val)
+def sitePC (base : Address) (i : Fin 104) : Address := base + BitVec.ofNat 64 (4 * i.val)
 
-structure Cursor (base : Address) (i : Fin 85) (s : State) : Prop where
+structure Cursor (base : Address) (i : Fin 104) (s : State) : Prop where
   loaded : ImageLoaded base s.mem
   running : s.status = .Running
   pc : s.pc = sitePC base i
@@ -24,7 +24,7 @@ theorem off_add (base : Address) (a b : Nat) :
     base + BitVec.ofNat 64 a + BitVec.ofNat 64 b = base + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
 
-theorem site_add (base : Address) (i j : Fin 85) (diff : BitVec 64)
+theorem site_add (base : Address) (i j : Fin 104) (diff : BitVec 64)
     (same : BitVec.ofNat 64 (4 * i.val) + diff = BitVec.ofNat 64 (4 * j.val)) :
     sitePC base i + diff = sitePC base j := by
   unfold sitePC
@@ -108,7 +108,7 @@ theorem sub32 (a b : BitVec 32) :
   rw [← BitVec.add_assoc, BitVec.add_comm (1#32) (~~~b), ← BitVec.neg_eq_not_add,
     BitVec.add_comm, ← BitVec.sub_eq_add_neg]
 
-theorem linear {base : Address} {s : State} {i j : Fin 85}
+theorem linear {base : Address} {s : State} {i j : Fin 104}
     (atSite : Cursor base i s) (r : BitVec 5) (v : Address) (allowed : writable r)
     (obs : observe instructions[i.val]! s = ⟨s.pc, none, none⟩)
     (exec : (program base).evalInst instructions[i.val]! s = set s r v (sitePC base j)) :
@@ -119,7 +119,7 @@ theorem linear {base : Address} {s : State} {i j : Fin 85}
   rw [obs, atSite.pc]
   rfl
 
-theorem flags {base : Address} {s : State} {i j : Fin 85}
+theorem flags {base : Address} {s : State} {i j : Fin 104}
     (atSite : Cursor base i s) (f : PState)
     (obs : observe instructions[i.val]! s = ⟨s.pc, none, none⟩)
     (exec : (program base).evalInst instructions[i.val]! s = (s.setPState f).setPC (sitePC base j)) :
@@ -130,7 +130,7 @@ theorem flags {base : Address} {s : State} {i j : Fin 85}
   rw [obs, atSite.pc]
   rfl
 
-theorem jumped {base : Address} {s : State} {i : Fin 85}
+theorem jumped {base : Address} {s : State} {i : Fin 104}
     (atSite : Cursor base i s) (target : Address)
     (obs : observe instructions[i.val]! s = ⟨s.pc, none, none⟩)
     (exec : (program base).evalInst instructions[i.val]! s = s.setPC target) :
@@ -139,8 +139,8 @@ theorem jumped {base : Address} {s : State} {i : Fin 85}
   rw [obs, atSite.pc]
   rfl
 
-theorem branch {base : Address} {s : State} {i : Fin 85}
-    (atSite : Cursor base i s) (yes no : Fin 85) (cc : CondCode) (disp : Address)
+theorem branch {base : Address} {s : State} {i : Fin 104}
+    (atSite : Cursor base i s) (yes no : Fin 104) (cc : CondCode) (disp : Address)
     (decoded : instructions[i.val]! = .bCond cc disp)
     (target : BitVec.ofNat 64 (4 * i.val) + disp = BitVec.ofNat 64 (4 * yes.val))
     (fall : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * no.val))

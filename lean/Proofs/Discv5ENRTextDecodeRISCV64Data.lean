@@ -34,7 +34,7 @@ theorem loadByte_from_grant {p : Placement} {s : Machine} {a orig : Address}
   exact byte_read r.index off orig (GPR.run_get s r orig source) addr grant.unmasked
     status mode known mprv grant.user translation grant.ordinary.ordinary
 
-theorem byte_load_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (src dst : GPR)
+theorem byte_load_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144) (src dst : GPR)
     (imm : BitVec 12) (value : BitVec 8) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .LOAD (imm,src.index,dst.index,true,1))
     (read : let staged := put s .nextPC (sitePC base i+BitVec.ofNat 64 (siteAt i).encoding.width)

@@ -75,18 +75,4 @@ theorem Completed.unique {base link : Address} {s t u : Machine} {left right : L
   have ⟨same,states⟩ := a.1.monitored.single_exit b.1.monitored a.2.1 b.2.1 a.2.2
   exact ⟨states,a.1.unique b.1 same⟩
 
-theorem replay_observed_return {p : Placement} {s : Machine} {base input output link capacity : Address}
-    {bytes : List (BitVec 8)} (grant : FunctionalGrant p s base input output link capacity bytes)
-    (caller : ¬ (textRegion base).Contains link) :
-    let result := reference bytes capacity.toNat
-    ∃ events final, events.length ≤ 44 * bytes.length + 80 ∧ Completed base link s final events ∧
-      final.regs.get? .x2 = some (Discv5.Bucket.RISCV64.stackPointer s) ∧
-      final.regs.get? .x10 = some result.status ∧
-      final.mem = callerMemory p (spilled p s base 13).mem output result ∧ SavedPreserved s final := by
-  obtain ⟨pcs,final,bound,history,_,pc,sp,status,mem,saved⟩ := replay_first_return grant caller
-  obtain ⟨events,observed,mapped⟩ := observe_history history
-  have size := congrArg List.length mapped
-  rw [List.length_map] at size
-  exact ⟨events,final,by rw [size]; exact bound,⟨observed,pc,caller⟩,sp,status,mem,saved⟩
-
 end Discv5.ENRTextDecode.RISCV64

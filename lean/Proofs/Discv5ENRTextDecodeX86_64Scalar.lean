@@ -4,7 +4,7 @@ namespace Discv5.ENRTextDecode.X86_64
 
 open X86 Discv5.Baseline
 
-private theorem readOnly {base : Address} {i next : Fin 97} {s t : Cpu}
+private theorem readOnly {base : Address} {i next : Fin 119} {s t : Cpu}
     (start : Cursor base i s) {event : Access} (observeEq : observe (instructionAt i) s = event)
     (noWrite : event.write = none) (stepEq : retire i s = t)
     (ip : t.rip = sitePC base next) (memory : t.mem = s.mem)
@@ -17,13 +17,13 @@ private theorem readOnly {base : Address} {i next : Fin 97} {s t : Cpu}
   have result := goto start t.regs event effect observeEq (writeEq.symm ▸ start.loaded)
   rwa [stepEq] at result
 
-private theorem observePlain {base : Address} {i : Fin 97} {s : Cpu} (start : Cursor base i s)
+private theorem observePlain {base : Address} {i : Fin 119} {s : Cpu} (start : Cursor base i s)
     {len : Nat} (observeEq : observe (instructionAt i) s = ⟨s.rip,len,none,none⟩) :
     observe (instructionAt i) s = plain base offsets[i.val]! len := by
   rw [observeEq,start.rip]
   rfl
 
-theorem moveReg {base : Address} {i next : Fin 97} {s : Cpu}
+theorem moveReg {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (sz : Size) (dst src : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.mov sz (.reg dst) (.reg src),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -38,7 +38,7 @@ theorem moveReg {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact update_frame _ _ _ _ permit
 
-theorem moveImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem moveImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (sz : Size) (dst : GPR) (v : Address) (len : Nat)
     (instr : instructionAt i = ⟨.mov sz (.reg dst) (.imm v),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -53,7 +53,7 @@ theorem moveImm {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact update_frame _ _ _ _ permit
 
-theorem moveLoad {base : Address} {i next : Fin 97} {s : Cpu}
+theorem moveLoad {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (sz : Size) (dst : GPR) (ea : Ea) (len : Nat) (addr : Address)
     (instr : instructionAt i = ⟨.mov sz (.reg dst) (.mem ea),len⟩) (unlocked : ea.lock = false)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next)
@@ -74,7 +74,7 @@ theorem moveLoad {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact update_frame _ _ _ _ permit
 
-theorem compareImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem compareImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (sz : Size) (r : GPR) (v : Address) (len : Nat)
     (instr : instructionAt i = ⟨.bin .cmp sz (.reg r) (.imm v),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) :
@@ -89,7 +89,7 @@ theorem compareImm {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · rfl
 
-theorem addReg {base : Address} {i next : Fin 97} {s : Cpu}
+theorem addReg {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (sz : Size) (dst src : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.bin .add sz (.reg dst) (.reg src),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -106,7 +106,7 @@ theorem addReg {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact updateFlags_frame _ _ _ _ _ permit rfl
 
-theorem compareMemImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem compareMemImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (sz : Size) (ea : Ea) (len : Nat) (addr v : Address)
     (instr : instructionAt i = ⟨.bin .cmp sz (.mem ea) (.imm v),len⟩) (unlocked : ea.lock = false)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next)
@@ -126,7 +126,7 @@ theorem compareMemImm {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · rfl
 
-theorem compareReg {base : Address} {i next : Fin 97} {s : Cpu}
+theorem compareReg {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (sz : Size) (r q : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.bin .cmp sz (.reg r) (.reg q),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) :
@@ -141,7 +141,7 @@ theorem compareReg {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · rfl
 
-theorem lea {base : Address} {i next : Fin 97} {s : Cpu}
+theorem lea {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (sz : Size) (dst : GPR) (ea : Ea) (len : Nat) (addr : Address)
     (instr : instructionAt i = ⟨.lea sz dst ea,len⟩) (unlocked : ea.lock = false)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next)
@@ -175,7 +175,7 @@ theorem loadByteValue (s : Cpu) (r : GPR) (addr : Address) :
   rw [Nat.and_two_pow_sub_one_of_lt_two_pow range,
     Nat.and_two_pow_sub_one_of_lt_two_pow (show byte.toNat < 2^32 by omega)]
 
-theorem loadByte {base : Address} {i next : Fin 97} {s : Cpu}
+theorem loadByte {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (ea : Ea) (len : Nat) (addr : Address)
     (instr : instructionAt i = ⟨.movx .zero .d .b dst (.mem ea),len⟩) (unlocked : ea.lock = false)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next)
@@ -195,7 +195,7 @@ theorem loadByte {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact update_frame _ _ _ _ permit
 
-theorem increment {base : Address} {i next : Fin 97} {s : Cpu}
+theorem increment {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.un .inc .q (.reg dst),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -219,7 +219,7 @@ def logicUpdate (s : Cpu) (sz : Size) (dst : GPR) (value pc : Address) : Cpu :=
   { (updateFlags s dst value (Flags.logic sz value (s.oracle.bits s.oracle.cursor) s.flags) pc) with
     oracle := { s.oracle with cursor := s.oracle.cursor+1 } }
 
-theorem addImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem addImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (v : Address) (len : Nat)
     (instr : instructionAt i = ⟨.bin .add .q (.reg dst) (.imm v),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -240,7 +240,7 @@ theorem addImm {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact updateFlags_frame _ _ _ _ _ permit rfl
 
-theorem subImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem subImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (v : Address) (len : Nat)
     (instr : instructionAt i = ⟨.bin .sub .q (.reg dst) (.imm v),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -260,7 +260,7 @@ theorem subImm {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact updateFlags_frame _ _ _ _ _ permit rfl
 
-theorem andImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem andImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (v : Address) (len : Nat)
     (instr : instructionAt i = ⟨.bin .and .q (.reg dst) (.imm v),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -281,7 +281,7 @@ theorem andImm {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact update_frame s dst _ (sitePC base next) permit
 
-theorem zeroReg {base : Address} {i next : Fin 97} {s : Cpu}
+theorem zeroReg {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.bin .xor .d (.reg dst) (.reg dst),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -302,7 +302,7 @@ def shiftUpdate (s : Cpu) (kind : ShiftKind) (dst : GPR) (value : Address) (n : 
       (s.oracle.bits (s.oracle.cursor+2)) s.flags) pc) with
     oracle := { s.oracle with cursor := s.oracle.cursor+3 } }
 
-theorem shiftRightImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem shiftRightImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (count : BitVec 8) (len : Nat)
     (instr : instructionAt i = ⟨.shift .shr .q (.reg dst) (.imm8 count),len⟩)
     (nonzero : Flags.shiftCount .q count ≠ 0)
@@ -324,7 +324,7 @@ theorem shiftRightImm {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact update_frame s dst _ (sitePC base next) permit
 
-theorem testReg {base : Address} {i next : Fin 97} {s : Cpu}
+theorem testReg {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.bin .test .q (.reg dst) (.reg dst),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) :
@@ -345,7 +345,7 @@ theorem testReg {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · rfl
 
-theorem decrement {base : Address} {i next : Fin 97} {s : Cpu}
+theorem decrement {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.un .dec .q (.reg dst),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -365,7 +365,7 @@ theorem decrement {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact updateFlags_frame _ _ _ _ _ permit rfl
 
-theorem shiftLeftImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem shiftLeftImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (count : BitVec 8) (len : Nat)
     (instr : instructionAt i = ⟨.shift .shl .q (.reg dst) (.imm8 count),len⟩)
     (nonzero : Flags.shiftCount .q count ≠ 0)
@@ -388,7 +388,7 @@ theorem shiftLeftImm {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact update_frame s dst _ (sitePC base next) permit
 
-theorem orReg {base : Address} {i next : Fin 97} {s : Cpu}
+theorem orReg {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst src : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.bin .or .q (.reg dst) (.reg src),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -408,7 +408,7 @@ theorem orReg {base : Address} {i next : Fin 97} {s : Cpu}
   · rfl
   · exact update_frame s dst _ (sitePC base next) permit
 
-theorem shiftRightCl {base : Address} {i next : Fin 97} {s : Cpu}
+theorem shiftRightCl {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.shift .shr .q (.reg dst) .cl,len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -447,7 +447,7 @@ theorem shiftRightCl {base : Address} {i next : Fin 97} {s : Cpu}
   · unfold t
     split <;> exact update_frame s dst _ (sitePC base next) permit
 
-theorem subReg {base : Address} {i next : Fin 97} {s : Cpu}
+theorem subReg {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (dst src : GPR) (len : Nat)
     (instr : instructionAt i = ⟨.bin .sub .q (.reg dst) (.reg src),len⟩)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (permit : allowed dst = true) :
@@ -477,7 +477,7 @@ private theorem byte_view (s : Cpu) (r : GPR) :
   rw [Nat.mod_eq_of_lt (by have := Nat.mod_lt (s.regs.get r).toNat (by decide : 0 < 2^8); omega)]
   exact Nat.and_two_pow_sub_one_eq_mod _ 8
 
-theorem storeByte {base : Address} {i next : Fin 97} {s : Cpu}
+theorem storeByte {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (src : GPR) (ea : Ea) (len : Nat) (addr : Address)
     (instr : instructionAt i = ⟨.mov .b (.mem ea) (.reg src),len⟩) (unlocked : ea.lock = false)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (address : ea.addr s (sitePC base next) = addr)
@@ -502,7 +502,7 @@ theorem storeByte {base : Address} {i next : Fin 97} {s : Cpu}
   have result := goto start s.regs ev effect obs loaded
   rwa [evaluated] at result
 
-theorem storeWord {base : Address} {i next : Fin 97} {s : Cpu}
+theorem storeWord {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (src : GPR) (ea : Ea) (len : Nat) (addr : Address)
     (instr : instructionAt i = ⟨.mov .q (.mem ea) (.reg src),len⟩) (unlocked : ea.lock = false)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (address : ea.addr s (sitePC base next) = addr)
@@ -529,7 +529,7 @@ theorem storeWord {base : Address} {i next : Fin 97} {s : Cpu}
   have result := goto start s.regs ev effect obs loaded
   rwa [evaluated] at result
 
-theorem storeWordImm {base : Address} {i next : Fin 97} {s : Cpu}
+theorem storeWordImm {base : Address} {i next : Fin 119} {s : Cpu}
     (start : Cursor base i s) (value : Address) (ea : Ea) (len : Nat) (addr : Address)
     (instr : instructionAt i = ⟨.mov .q (.mem ea) (.imm value),len⟩) (unlocked : ea.lock = false)
     (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) (address : ea.addr s (sitePC base next) = addr)
@@ -555,5 +555,30 @@ theorem storeWordImm {base : Address} {i next : Fin 97} {s : Cpu}
     exact ⟨rfl,rfl,rfl,rfl⟩
   have result := goto start s.regs ev effect obs loaded
   rwa [evaluated] at result
+
+def tested (s : Cpu) (r : GPR) (mask ip : Address) : Cpu :=
+  { (advance s ip) with
+    flags := Flags.logic .d (Value.trunc .d (s.getReg .d r &&& Value.trunc .d mask))
+      (s.oracle.bits s.oracle.cursor) s.flags
+    oracle := { s.oracle with cursor := s.oracle.cursor + 1 } }
+
+theorem testImm {base : Address} {i next : Fin 119} {s : Cpu}
+    (start : Cursor base i s) (r : GPR) (mask : Address) (len : Nat)
+    (instr : instructionAt i = ⟨.bin .test .d (.reg r) (.imm mask), len⟩)
+    (pc : s.rip + BitVec.ofNat 64 len = sitePC base next) :
+    let t := tested s r mask (sitePC base next)
+    Retires base s [plain base offsets[i.val]! len] t ∧ Cursor base next t := by
+  have obs := observePlain start (len := len) (by rw [instr]; rfl)
+  apply readOnly start obs rfl
+  · have step_test : X86.step ⟨.bin .test .d (.reg r) (.imm mask), len⟩ s =
+        tested s r mask (s.rip + BitVec.ofNat 64 len) := by
+      simp [X86.step, Cpu.stopped, start.live, wellFormed2, Operand.isMem, Cpu.undefBit, Oracle.draw,
+        Cpu.readOperand, Cpu.getReg, Cpu.setFlags, Cpu.setRip, tested, advance]
+    unfold retire
+    rw [instr, step_test, pc]
+  · rfl
+  · rfl
+  · rfl
+
 
 end Discv5.ENRTextDecode.X86_64

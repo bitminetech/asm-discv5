@@ -91,17 +91,4 @@ theorem RunsFor.single_exit {base link : Address} {s t u : Machine} {n k : Nat}
   subst k
   exact ⟨rfl,left.deterministic right⟩
 
-theorem replay_first_return {p : Placement} {s : Machine} {base input output link capacity : Address}
-    {bytes : List (BitVec 8)} (grant : FunctionalGrant p s base input output link capacity bytes)
-    (caller : ¬ (textRegion base).Contains link) :
-    let result := reference bytes capacity.toNat
-    ∃ pcs final, pcs.length ≤ 44 * bytes.length + 80 ∧ NativeSteps base s pcs final ∧ link ∉ pcs ∧
-      final.regs.get? .PC = some link ∧ final.regs.get? .x2 = some (stackPointer s) ∧
-      final.regs.get? .x10 = some result.status ∧
-      final.mem = callerMemory p (spilled p s base 13).mem output result ∧ SavedPreserved s final := by
-  obtain ⟨steps,bound,final,run,pc,sp,status,mem,saved⟩ := replay_reference grant
-  obtain ⟨pcs,length,history⟩ := native_history run
-  exact ⟨pcs,final,by rw [length]; exact bound,history,fun arrives => caller (history_inside history link arrives),
-    pc,sp,status,mem,saved⟩
-
 end Discv5.ENRTextDecode.RISCV64

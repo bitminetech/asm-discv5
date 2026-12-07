@@ -38,7 +38,7 @@ theorem execute_branch {s : Machine} (g : Guard) (imm : BitVec 13) (left right :
       BitVec.ult,BitVec.ule,branch,show sign_extend (m:=64) imm = imm.signExtend 64 from rfl] <;>
     split <;> simp_all [run_bind,run_pure,RETIRE_SUCCESS,branch,run_read s .PC pc atPC]
 
-theorem branch_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121)
+theorem branch_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144)
     (g : Guard) (left right : GPR) (imm : BitVec 13) (a b : Address) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .BTYPE (imm,right.index,left.index,g.op))
     (givenLeft : left.get s = some a) (givenRight : right.get s = some b)
@@ -66,7 +66,7 @@ theorem branch_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121)
     split <;> exact read_put _ _ _
   exact retire_fetched (site_mem i) cursor.ordinary rfl cursor.pc effect nextPC
 
-theorem jump_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121)
+theorem jump_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144)
     (imm : BitVec 21) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .JAL (imm,.Regidx 0))
     (aligned : Sail.BitVec.access (sitePC base i + imm.signExtend 64) 0 = 0#1)

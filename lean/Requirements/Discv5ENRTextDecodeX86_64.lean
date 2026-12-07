@@ -44,7 +44,7 @@ def traceCost (cost : PublicAccess → Nat) (trace : List Access) : Nat :=
 
 def LeafInstruction (i : Instr) : Bool :=
   match i.op with
-  | .mov _ _ _ | .movx .zero .d .b _ _ | .lea _ _ _ |
+  | .nop none | .mov _ _ _ | .movx .zero .d .b _ _ | .lea _ _ _ |
     .bin .add _ _ _ | .bin .sub _ _ _ | .bin .cmp _ _ _ |
     .bin .or _ _ _ | .bin .and _ _ _ | .bin .xor _ _ _ | .bin .test _ _ _ |
     .un .inc .q _ | .un .dec .q _ | .shift .shr .q _ _ | .shift .shl .q _ _ |

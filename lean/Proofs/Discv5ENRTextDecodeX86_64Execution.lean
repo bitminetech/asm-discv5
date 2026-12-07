@@ -58,23 +58,23 @@ private theorem relative_pc (s : Cpu) (base : Address) :
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 5000000 in
 private theorem loaded_decode_sites :
-    ∀ j : Fin 329, ((decode (byteImage.drop j.val)).map (fun i => decide (j.val+i.len ≤ 329))).getD true = true := by
+    ∀ j : Fin 414, ((decode (byteImage.drop j.val)).map (fun i => decide (j.val+i.len ≤ 414))).getD true = true := by
   decide +kernel
 
 theorem fetch_extent {s : Cpu} {base : Address} {i : Instr}
     (codeValid : (Region.mk base byteImage.length).Valid) (loaded : ImageLoaded base s.mem)
     (fetched : fetch base s = some i) : span ⟨base,byteImage.length⟩ s.rip i.len := by
   have start := decoded_at_start fetched
-  change (s.rip-base).toNat < 329 at start
+  change (s.rip-base).toNat < 414 at start
   have bound := loaded_decode_sites ⟨(s.rip-base).toNat,start⟩
   unfold fetch at fetched
   rw [loaded] at fetched
   change ((decode (byteImage.drop (s.rip-base).toNat)).map _).getD true = true at bound
   rw [fetched] at bound
-  have finish : (s.rip-base).toNat + i.len ≤ 329 := decide_eq_true_eq.mp bound
+  have finish : (s.rip-base).toNat + i.len ≤ 414 := decide_eq_true_eq.mp bound
   intro j hit
   rw [← relative_pc s base,offset_add]
-  exact offset_in codeValid (by change (s.rip-base).toNat+j < 329; omega)
+  exact offset_in codeValid (by change (s.rip-base).toNat+j < 414; omega)
 
 private theorem instr_positive : ∀ i ∈ instructions, 0 < i.len := by decide +kernel
 

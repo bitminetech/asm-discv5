@@ -15,10 +15,10 @@ def Encoding.fetchResult : Encoding → FetchResult
   | .base word => .F_Base word
 
 def CodeLoaded (layout : Placement) (base : Address) (s : Machine) : Prop :=
-  ∀ i < Image.riscv64Bytes.length,
-    virtualMemory layout s (base + BitVec.ofNat 64 i) = Image.riscv64Bytes[i]!
+  ∀ i < Image.strictRISCV64Bytes.length,
+    virtualMemory layout s (base + BitVec.ofNat 64 i) = Image.strictRISCV64Bytes[i]!
 
-def textRegion (base : Address) : Region := ⟨base, 356⟩
+def textRegion (base : Address) : Region := ⟨base, 440⟩
 
 structure FetchBoundary (layout : Placement) (s : Machine) (base : Address) : Prop where
   codeAligned : base.toNat % 4 = 0
@@ -28,39 +28,41 @@ structure FetchBoundary (layout : Placement) (s : Machine) (base : Address) : Pr
     ReadAt (codeView layout s) s a (layout.physical a) width (.InstructionFetch ())
 
 theorem address_span {base : Address} {off n : Nat} (valid : (textRegion base).Valid)
-    (inside : off + n ≤ 356) :
+    (inside : off + n ≤ 440) :
     Span (textRegion base) (base + BitVec.ofNat 64 off) n := by
   intro i hi
   have total := valid
-  change base.toNat + 356 ≤ 2 ^ 64 at total
+  change base.toNat + 440 ≤ 2 ^ 64 at total
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   simp only [Region.Contains, textRegion, BitVec.toNat_add, BitVec.toNat_ofNat]
   rw [Nat.mod_eq_of_lt (show off + i < 2 ^ 64 by omega),
     Nat.mod_eq_of_lt (show base.toNat + (off + i) < 2 ^ 64 by omega)]
   omega
 
-private def imageByte (off : Nat) : BitVec 8 := Image.riscv64Bytes[off]!
+private def imageByte (off : Nat) : BitVec 8 := Image.strictRISCV64Bytes[off]!
 
 private def imageHalf (off : Nat) : BitVec 16 := imageByte (off + 1) ++ imageByte off
 
 set_option maxHeartbeats 4000000 in
 theorem site_geometry {site : Site} (member : site ∈ sites) :
-    site.offset % 2 = 0 ∧ site.offset + 2 ≤ Image.riscv64Bytes.length ∧ (site.offset + 4 ≤ 356 ∨
+    site.offset % 2 = 0 ∧ site.offset + 2 ≤ Image.strictRISCV64Bytes.length ∧ (site.offset + 4 ≤ 440 ∨
       (site.offset % 4 = 2 ∧ isRVC (imageHalf site.offset) = true)) := by
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
 private def fetchByte (mapping : LinuxMapping) (base : Address) (off : Nat) : BitVec 8 :=
-  if off < Image.riscv64Bytes.length then imageByte off else mapping.byteAt (base + BitVec.ofNat 64 off)
+  if off < Image.strictRISCV64Bytes.length then imageByte off else mapping.byteAt (base + BitVec.ofNat 64 off)
 
 private def fetchHalf (mapping : LinuxMapping) (base : Address) (off : Nat) : BitVec 16 :=
   fetchByte mapping base (off + 1) ++ fetchByte mapping base off
 
 private theorem fetchHalf_image (mapping : LinuxMapping) (base : Address) (off : Nat)
-    (within : off + 2 ≤ Image.riscv64Bytes.length) :
+    (within : off + 2 ≤ Image.strictRISCV64Bytes.length) :
     fetchHalf mapping base off = imageHalf off := by
-  simp only [fetchHalf, imageHalf, fetchByte, if_pos (show off + 1 < Image.riscv64Bytes.length by omega),
-    if_pos (show off < Image.riscv64Bytes.length by omega)]
+  simp only [fetchHalf, imageHalf, fetchByte, if_pos (show off + 1 < Image.strictRISCV64Bytes.length by omega),
+    if_pos (show off < Image.strictRISCV64Bytes.length by omega)]
 
 set_option maxHeartbeats 4000000 in
 theorem site_fetch_word (mapping : LinuxMapping) (base : Address) {site : Site} (member : site ∈ sites) :
@@ -69,7 +71,9 @@ theorem site_fetch_word (mapping : LinuxMapping) (base : Address) {site : Site} 
       site.encoding.fetchResult := by
   rw [fetchHalf_image mapping base site.offset (site_geometry member).2.1]
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | rfl | (rw [fetchHalf_image mapping base _ (by decide +kernel)]; rfl)
 
 theorem mapped_half {layout : Placement} {s : Machine} {base : Address} {off : Nat}
@@ -95,9 +99,9 @@ theorem actual_fetch {layout : Placement} {before : Machine} {base : Address}
   let mapping := codeView layout before
   let ip := base + BitVec.ofNat 64 site.offset
   obtain ⟨even, within2, within4⟩ := site_geometry members
-  change site.offset + 2 ≤ 356 at within2
+  change site.offset + 2 ≤ 440 at within2
   have baseValid := entry.codeExtent
-  change base.toNat + 356 ≤ 2 ^ 64 at baseValid
+  change base.toNat + 440 ≤ 2 ^ 64 at baseValid
   have ipNat : ip.toNat = base.toNat + site.offset := by
     simp only [ip, BitVec.toNat_add, BitVec.toNat_ofNat]
     rw [Nat.mod_eq_of_lt (show site.offset < 2 ^ 64 by omega),
@@ -111,7 +115,7 @@ theorem actual_fetch {layout : Placement} {before : Machine} {base : Address}
       (address_span entry.codeExtent within2)
     rw [← mapped_half loaded]
     exact fetch_bytes_from_RAM ip ram.ordinary
-  have fetchHi (h : site.offset + 4 ≤ 356) :
+  have fetchHi (h : site.offset + 4 ≤ 440) :
       (fetch_bytes ip (ip + 2#64) 2).run before =
         .ok (.FetchBytes_Success (fetchHalf mapping base (site.offset + 2))) before := by
     have upper : ip + 2#64 = base + BitVec.ofNat 64 (site.offset + 2) := by
@@ -119,7 +123,7 @@ theorem actual_fetch {layout : Placement} {before : Machine} {base : Address}
     rw [upper, ← mapped_half loaded]
     exact fetch_bytes_from_RAM ip (entry.fetchRAM _ 2 (.inl rfl)
       (address_span entry.codeExtent h)).ordinary
-  have fetchWord (h : site.offset + 4 ≤ 356) :
+  have fetchWord (h : site.offset + 4 ≤ 440) :
       (fetch_bytes ip ip 4).run before =
         .ok (.FetchBytes_Success (fetchHalf mapping base (site.offset + 2) ++ fetchHalf mapping base site.offset)) before := by
     have ram := fetch_bytes_from_RAM ip (entry.fetchRAM ip 4 (.inr rfl)

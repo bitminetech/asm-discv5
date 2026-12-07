@@ -784,96 +784,11 @@ END_FUNCTION discv5_enr_decode
     .zero   7                       # tables keep a length of a multiple of 8 for the code alignment after them
     .p2align 3
 
-/*
- * discv5_enr_text_decode(text, record) -> status: "enr:" then URL-safe base64
- * with no padding. s1 text bytes, s2 record, s3 characters left, s4
- * output, s5 bits, s6 bits held.
- */
-FUNCTION discv5_enr_text_decode
-    ENTER   0
-    mv      s2, a1
-    mv      t0, a0
-    li      a0, DISCV5_INVALID_TEXT
-    ld      s3, DISCV5_BL_COUNT(t0)
-    BLTUI   s3, 4, 99f
-    ld      s1, DISCV5_BL_OFFSET(t0)
-    add     s1, t0, s1
-    lbu     t1, 0(s1)
-    BNEI    t1, 'e', 99f
-    lbu     t1, 1(s1)
-    BNEI    t1, 'n', 99f
-    lbu     t1, 2(s1)
-    BNEI    t1, 'r', 99f
-    lbu     t1, 3(s1)
-    BNEI    t1, ':', 99f
-    addi    s1, s1, 4
-    addi    s3, s3, -4
-    andi    t0, s3, 3
-    BEQI    t0, 1, 99f
-    li      t1, 0                           # every character must be in the alphabet
-11: bgeu    t1, s3, 12f
-    add     t2, s1, t1
-    lbu     t2, 0(t2)
-    addi    t1, t1, 1
-    li      t4, 26
-    addi    t3, t2, -'A'
-    bltu    t3, t4, 11b
-    addi    t3, t2, -'a'
-    bltu    t3, t4, 11b
-    li      t4, 10
-    addi    t3, t2, -'0'
-    bltu    t3, t4, 11b
-    BEQI    t2, '-', 11b
-    BEQI    t2, '_', 11b
-    j       99f
-12: li      t0, 3
-    mul     t0, s3, t0
-    srli    t0, t0, 2                       # output bytes
-    li      a0, DISCV5_BUFFER_TOO_SMALL
-    ld      t1, DISCV5_BL_SIZE(s2)
-    BLTUI   t1, DISCV5_BL_FIXED, 99f
-    addi    t1, t1, -DISCV5_BL_FIXED
-    bltu    t1, t0, 99f
-    li      a0, DISCV5_INVALID_TEXT
-    addi    s4, s2, DISCV5_BL_FIXED
-    li      s5, 0
-    li      s6, 0
-1:  beqz    s3, 8f
-    lbu     t1, 0(s1)
-    addi    s1, s1, 1
-    addi    s3, s3, -1
-    li      t3, 26
-    addi    t2, t1, -'A'
-    bltu    t2, t3, 2f
-    addi    t2, t1, -'a'
-    bltu    t2, t3, 21f
-    li      t3, 10
-    addi    t2, t1, -'0'
-    bltu    t2, t3, 22f
-    li      t2, 62
-    BEQI    t1, '-', 2f
-    li      t2, 63
-    j       2f
-21: addi    t2, t2, 26
-    j       2f
-22: addi    t2, t2, 52
-2:  slli    s5, s5, 6
-    or      s5, s5, t2
-    addi    s6, s6, 6
-    BLTUI   s6, 8, 1b
-    addi    s6, s6, -8
-    srl     t1, s5, s6
-    sb      t1, 0(s4)
-    addi    s4, s4, 1
-    j       1b
-8:  li      t0, DISCV5_BL_FIXED
-    sd      t0, DISCV5_BL_OFFSET(s2)
-    addi    t0, s2, DISCV5_BL_FIXED
-    sub     t0, s4, t0
-    sd      t0, DISCV5_BL_COUNT(s2)
-    li      a0, DISCV5_OK
-99: LEAVE   0
-END_FUNCTION discv5_enr_text_decode
+/* Reserve the former ENR text decoder slot to retain the existing core
+ * layout. Its public entry is after discv5_step. */
+    .p2align 4
+    .space 356
+
 
 /* discv5_local_record(state, record) -> status: a copy of the local record. s1 state, s2 record, s3 length. */
 FUNCTION discv5_local_record
@@ -4554,3 +4469,120 @@ FUNCTION discv5_step
     li      a0, DISCV5_OK
 99: LEAVE   0
 END_FUNCTION discv5_step
+
+/*
+ * discv5_enr_text_decode(text, record) -> status: "enr:" then URL-safe base64
+ * with no padding. s1 text bytes, s2 record, s3 characters left, s4
+ * output, s5 bits, s6 bits held.
+ */
+FUNCTION discv5_enr_text_decode
+    ENTER   0
+    mv      s2, a1
+    mv      t0, a0
+    li      a0, DISCV5_INVALID_TEXT
+    ld      s3, DISCV5_BL_COUNT(t0)
+    BLTUI   s3, 4, 99f
+    ld      s1, DISCV5_BL_OFFSET(t0)
+    add     s1, t0, s1
+    lbu     t1, 0(s1)
+    BNEI    t1, 'e', 99f
+    lbu     t1, 1(s1)
+    BNEI    t1, 'n', 99f
+    lbu     t1, 2(s1)
+    BNEI    t1, 'r', 99f
+    lbu     t1, 3(s1)
+    BNEI    t1, ':', 99f
+    addi    s1, s1, 4
+    addi    s3, s3, -4
+    andi    t0, s3, 3
+    BEQI    t0, 1, 99f
+    li      t1, 0                           # every character must be in the alphabet
+11: bgeu    t1, s3, 12f
+    add     t2, s1, t1
+    lbu     t2, 0(t2)
+    addi    t1, t1, 1
+    li      t4, 26
+    addi    t3, t2, -'A'
+    bltu    t3, t4, 11b
+    addi    t3, t2, -'a'
+    bltu    t3, t4, 11b
+    li      t4, 10
+    addi    t3, t2, -'0'
+    bltu    t3, t4, 11b
+    BEQI    t2, '-', 11b
+    BEQI    t2, '_', 11b
+    j       99f
+12: c.j     13f
+    .option push
+    .option norvc
+    li      t0, 3
+    .option pop
+17: srli    t0, t0, 2                       # output bytes
+    li      a0, DISCV5_BUFFER_TOO_SMALL
+    ld      t1, DISCV5_BL_SIZE(s2)
+    BLTUI   t1, DISCV5_BL_FIXED, 99f
+    addi    t1, t1, -DISCV5_BL_FIXED
+    bltu    t1, t0, 99f
+    li      a0, DISCV5_INVALID_TEXT
+    addi    s4, s2, DISCV5_BL_FIXED
+    li      s5, 0
+    li      s6, 0
+1:  beqz    s3, 8f
+    lbu     t1, 0(s1)
+    addi    s1, s1, 1
+    addi    s3, s3, -1
+    li      t3, 26
+    addi    t2, t1, -'A'
+    bltu    t2, t3, 2f
+    addi    t2, t1, -'a'
+    bltu    t2, t3, 21f
+    li      t3, 10
+    addi    t2, t1, -'0'
+    bltu    t2, t3, 22f
+    li      t2, 62
+    BEQI    t1, '-', 2f
+    li      t2, 63
+    j       2f
+21: addi    t2, t2, 26
+    j       2f
+22: addi    t2, t2, 52
+2:  slli    s5, s5, 6
+    or      s5, s5, t2
+    addi    s6, s6, 6
+    BLTUI   s6, 8, 1b
+    addi    s6, s6, -8
+    srl     t1, s5, s6
+    sb      t1, 0(s4)
+    addi    s4, s4, 1
+    j       1b
+8:  li      t0, DISCV5_BL_FIXED
+    sd      t0, DISCV5_BL_OFFSET(s2)
+    addi    t0, s2, DISCV5_BL_FIXED
+    sub     t0, s4, t0
+    sd      t0, DISCV5_BL_COUNT(s2)
+    li      a0, DISCV5_OK
+99: LEAVE   0
+13: andi    t0, s3, 2                       # Only a short final group has unused bits.
+    beqz    t0, 16f
+    add     t2, s1, s3
+    lbu     t2, -1(t2)
+    addi    t3, t2, -'A'
+    li      t4, 26
+    bltu    t3, t4, 15f
+    addi    t3, t2, (26-'a')
+    li      t4, 'a'
+    bgeu    t2, t4, 15f
+    addi    t3, t2, (52-'0')
+    li      t4, '9'
+    bgtu    t2, t4, 99b                     # '-' is below '0', but still fails the masks.
+15: andi    t0, s3, 1
+    bnez    t0, 14f
+    andi    t3, t3, 15
+    bnez    t3, 99b
+    j       16f
+14: andi    t3, t3, 3
+    bnez    t3, 99b
+16: li      t0, 3
+    mul     t0, s3, t0
+    j       17b
+END_FUNCTION discv5_enr_text_decode

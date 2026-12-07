@@ -13,7 +13,7 @@ open Discv5.RLPHeader.ARM64 (add64 sub64)
 theorem decoded_image : words.map decode = instructions.map some := by decide +kernel
 
 theorem fetch_at {base : Address} {memory : Memory} (loaded : ImageLoaded base memory)
-    (i : Fin 85) : (program base).fetchMem memory (base + BitVec.ofNat 64 (4 * i.val)) =
+    (i : Fin 104) : (program base).fetchMem memory (base + BitVec.ofNat 64 (4 * i.val)) =
       some instructions[i.val]! := by
   obtain ⟨alignment, executable, word⟩ := loaded i
   have unhooked (address : Address) : (program base).externAt? address = none := rfl
@@ -51,7 +51,7 @@ theorem Retires.preserves {base : Address} {a b : State} {trace : List Access}
   | next _ _ _ _ _ frame _ _ ih => exact frame.trans ih
 
 theorem retire_at {base : Address} {s t : State} {event : Access}
-    (loaded : ImageLoaded base s.mem) (live : s.status = .Running) (i : Fin 85)
+    (loaded : ImageLoaded base s.mem) (live : s.status = .Running) (i : Fin 104)
     (pc : s.pc = base + BitVec.ofNat 64 (4 * i.val))
     (obs : observe instructions[i.val]! s = event) (frame : Preserves s t)
     (memory : t.mem = applyWrite s.mem event) (step : (program base).evalInst instructions[i.val]! s = t) :

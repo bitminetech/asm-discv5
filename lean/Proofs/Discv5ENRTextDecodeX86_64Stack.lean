@@ -116,8 +116,8 @@ theorem save_effect {s : Cpu} (entry : Entry s) {u : Cpu} {i : Nat} (small : i <
     let after := { (update u .rsp addr (sitePC s.rip ⟨i+1,by omega⟩)) with mem := u.mem.writeN addr value 8 }
     Retires s.rip u [writing s.rip offsets[i]! instructions[i]!.len addr 8 value] after ∧
       Cursor s.rip ⟨i+1,by omega⟩ after := by
-  let here : Fin 97 := ⟨i,by omega⟩
-  let there : Fin 97 := ⟨i+1,by omega⟩
+  let here : Fin 119 := ⟨i,by omega⟩
+  let there : Fin 119 := ⟨i+1,by omega⟩
   let len := instructions[i]!.len
   have decoded : instructionAt here = ⟨.push .q (.reg saves[i]!), len⟩ := by
     have c : ∀ j : Fin 6, instructions[j.val]! = ⟨.push .q (.reg saves[j.val]!), instructions[j.val]!.len⟩ := by decide +kernel
@@ -257,13 +257,13 @@ private theorem pop_saved {s u : Cpu} (i : Nat) (small : i < 6)
     (sp : u.regs.rsp = wordAddress s (5-i))
     (word : u.mem.readN (wordAddress s (5-i)) 8 = s.regs.get saves[5-i]!) :
     let reg := saves[5-i]!
-    let next : Fin 97 := ⟨91+i,by omega⟩
+    let next : Fin 119 := ⟨91+i,by omega⟩
     let t := update (update u .rsp (wordAddress s (5-i) + 8#64) (sitePC s.rip next)) reg
       (s.regs.get reg) (sitePC s.rip next)
     Retires s.rip u [reading s.rip offsets[90+i]! instructions[90+i]!.len (wordAddress s (5-i)) 8] t ∧
       Cursor s.rip next t := by
-  let current : Fin 97 := ⟨90+i,by omega⟩
-  let next : Fin 97 := ⟨91+i,by omega⟩
+  let current : Fin 119 := ⟨90+i,by omega⟩
+  let next : Fin 119 := ⟨91+i,by omega⟩
   have decoded : instructionAt current = ⟨.pop .q (.reg saves[5-i]!),instructions[90+i]!.len⟩ := by
     have c : ∀ j : Fin 6, instructions[90+j.val]! =
         ⟨.pop .q (.reg saves[5-j.val]!),instructions[90+j.val]!.len⟩ := by decide +kernel
@@ -323,7 +323,7 @@ theorem pop_prefix {s u : Cpu} (start : Cursor s.rip 90 u)
     have asp : a.regs.rsp = wordAddress s (5-n) := by rw [ar]; exact beforePop s n (by omega)
     let addr := wordAddress s (5-n)
     let reg := saves[5-n]!
-    let next : Fin 97 := ⟨91+n,by omega⟩
+    let next : Fin 119 := ⟨91+n,by omega⟩
     let b := update (update a .rsp (addr+8#64) (sitePC s.rip next)) reg
       (s.regs.get reg) (sitePC s.rip next)
     have value : a.mem.readN addr 8 = s.regs.get reg := am.symm ▸ saved (5-n) (by omega)

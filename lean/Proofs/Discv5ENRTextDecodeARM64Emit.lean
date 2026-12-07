@@ -60,8 +60,8 @@ theorem emit_round {base src dst : Address} {s : State} {byte : BitVec 8} {digit
     (atDst : reg s 4 = dst) (atAcc : reg s 5 = acc) (atHeld : reg s 6 = BitVec.ofNat 64 held)
     (readable : s.mem.canRead src 1 = true) (data : s.mem.read8 src = byte)
     (valid : alphabet byte = some digit)
-    (output : Region) (codeExtent : (⟨base,340⟩ : Region).Valid)
-    (separate : (⟨base,340⟩ : Region).Disjoint output)
+    (output : Region) (codeExtent : (⟨base,416⟩ : Region).Valid)
+    (separate : (⟨base,416⟩ : Region).Disjoint output)
     (loan : 8 ≤ held + 6 → output.Contains dst ∧ s.mem.canWrite dst 1 = true) :
     let value := push acc digit
     ∃ t, Retires base s (roundTrace base src dst byte value held) t ∧ Cursor base 50 t ∧
@@ -226,7 +226,7 @@ private theorem count_nonzero (n : Nat) (bound : n + 1 < 2^64) : BitVec.ofNat 64
 
 set_option maxHeartbeats 3500000 in
 theorem emit_all {base : Address} {input output : Region}
-    (codeExtent : (⟨base,340⟩ : Region).Valid) (codeApart : (⟨base,340⟩ : Region).Disjoint output)
+    (codeExtent : (⟨base,416⟩ : Region).Valid) (codeApart : (⟨base,416⟩ : Region).Disjoint output)
     (inputApart : input.Disjoint output) (n : Nat) :
     ∀ (s : State) (src dst acc : Address) (held : Nat) (sextets : List (BitVec 6)),
       Cursor base 50 s → n < 2^64 → held < 8 →

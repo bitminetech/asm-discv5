@@ -7,7 +7,7 @@ namespace Discv5.ENRTextDecode.ARM64
 open Arm64 Discv5.Baseline
 open Discv5.RLPHeader.ARM64 (add64 sub64)
 
-private theorem next_site (base : Address) (i j : Fin 85)
+private theorem next_site (base : Address) (i j : Fin 104)
     (same : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * j.val)) :
     sitePC base i + 4#64 = sitePC base j := site_add base i j 4#64 same
 

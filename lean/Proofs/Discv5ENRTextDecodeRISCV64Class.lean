@@ -16,12 +16,12 @@ theorem ascii_range (byte : BitVec 8) (origin width : Nat) (originSmall : origin
   rw [BitVec.toNat_sub,byteNat,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (show origin < 2^64 by omega)]
   omega
 
-def afterRangeSub (s : Machine) (base : Address) (i : Fin 121) (scratch : GPR)
+def afterRangeSub (s : Machine) (base : Address) (i : Fin 144) (scratch : GPR)
     (byte : BitVec 8) (imm : BitVec 12) : Machine :=
   linear s scratch (byte.zeroExtend 64 + imm.signExtend 64)
     (sitePC base i + BitVec.ofNat 64 (siteAt i).encoding.width)
 
-def afterRangeTest (s : Machine) (base : Address) (i br : Fin 121) (scratch : GPR)
+def afterRangeTest (s : Machine) (base : Address) (i br : Fin 144) (scratch : GPR)
     (byte : BitVec 8) (imm : BitVec 12) (disp : BitVec 13) (origin width : Nat) : Machine :=
   let fall := sitePC base br + BitVec.ofNat 64 (siteAt br).encoding.width
   let dest := sitePC base br + disp.signExtend 64
@@ -30,7 +30,7 @@ def afterRangeTest (s : Machine) (base : Address) (i br : Fin 121) (scratch : GP
   else put staged .PC fall
 
 set_option maxHeartbeats 1700000 in
-theorem range_test_observed {p : Placement} {s : Machine} {base : Address} (i br : Fin 121)
+theorem range_test_observed {p : Placement} {s : Machine} {base : Address} (i br : Fin 144)
     (src scratch limit : GPR) (byte : BitVec 8) (imm : BitVec 12) (disp : BitVec 13)
     (origin width : Nat) (cursor : Cursor p base i s)
     (source : src.get s = some (byte.zeroExtend 64))
@@ -77,7 +77,7 @@ theorem range_test_observed {p : Placement} {s : Machine} {base : Address} (i br
   exact u.append v
 
 set_option maxHeartbeats 1700000 in
-theorem range_test {p : Placement} {s : Machine} {base : Address} (i br : Fin 121)
+theorem range_test {p : Placement} {s : Machine} {base : Address} (i br : Fin 144)
     (src scratch limit : GPR) (byte : BitVec 8) (imm : BitVec 12) (disp : BitVec 13)
     (origin width : Nat) (cursor : Cursor p base i s)
     (source : src.get s = some (byte.zeroExtend 64))
@@ -95,26 +95,26 @@ theorem range_test {p : Placement} {s : Machine} {base : Address} (i br : Fin 12
   (range_test_observed i br src scratch limit byte imm disp origin width cursor source threshold apart writable
     sourceOp branchOp fall ordinary aligned compressed signed originSmall widthSmall).monitored
 
-theorem range_result {s : Machine} {base : Address} (i br : Fin 121) (scratch : GPR)
+theorem range_result {s : Machine} {base : Address} (i br : Fin 144) (scratch : GPR)
     (byte : BitVec 8) (imm : BitVec 12) (disp : BitVec 13) (origin width : Nat) (writable : scratch ≠ .x0) :
     scratch.get (afterRangeTest s base i br scratch byte imm disp origin width) =
       some (byte.zeroExtend 64 + imm.signExtend 64) := by
   unfold afterRangeTest
   split <;> simp only [GPR.get_next,GPR.get_pc,afterRangeSub,linear_get_same _ _ _ _ writable]
 
-theorem range_preserves {s : Machine} {base : Address} (i br : Fin 121) {scratch r : GPR}
+theorem range_preserves {s : Machine} {base : Address} (i br : Fin 144) {scratch r : GPR}
     (byte : BitVec 8) (imm : BitVec 12) (disp : BitVec 13) (origin width : Nat) (diff : r ≠ scratch) :
     r.get (afterRangeTest s base i br scratch byte imm disp origin width) = r.get s := by
   unfold afterRangeTest
   split <;> simp only [GPR.get_next,GPR.get_pc,afterRangeSub,linear_get_other _ _ _ _ _ diff]
 
-theorem range_memory {s : Machine} {base : Address} (i br : Fin 121) (scratch : GPR)
+theorem range_memory {s : Machine} {base : Address} (i br : Fin 144) (scratch : GPR)
     (byte : BitVec 8) (imm : BitVec 12) (disp : BitVec 13) (origin width : Nat) :
     (afterRangeTest s base i br scratch byte imm disp origin width).mem = s.mem := by
   unfold afterRangeTest
   split <;> exact linear_memory _ _ _ _
 
-theorem range_cursor {s : Machine} {base : Address} (i br : Fin 121) (scratch : GPR)
+theorem range_cursor {s : Machine} {base : Address} (i br : Fin 144) (scratch : GPR)
     (byte : BitVec 8) (imm : BitVec 12) (disp : BitVec 13) (origin width : Nat) :
     (afterRangeTest s base i br scratch byte imm disp origin width).regs.get? .PC = some
       (if origin ≤ byte.toNat ∧ byte.toNat < origin+width then sitePC base br + disp.signExtend 64
@@ -122,14 +122,14 @@ theorem range_cursor {s : Machine} {base : Address} (i br : Fin 121) (scratch : 
   unfold afterRangeTest
   split <;> simp only [*] <;> exact read_put _ _ _
 
-def afterEqualTest (s : Machine) (base : Address) (br : Fin 121) (byte expected : BitVec 8)
+def afterEqualTest (s : Machine) (base : Address) (br : Fin 144) (byte expected : BitVec 8)
     (disp : BitVec 13) : Machine :=
   let fall := sitePC base br + BitVec.ofNat 64 (siteAt br).encoding.width
   let dest := sitePC base br + disp.signExtend 64
   let staged := put s .nextPC fall
   if byte = expected then put (put staged .nextPC dest) .PC dest else put staged .PC fall
 
-theorem equal_test {p : Placement} {s : Machine} {base : Address} (br : Fin 121)
+theorem equal_test {p : Placement} {s : Machine} {base : Address} (br : Fin 144)
     (src expectedReg : GPR) (byte expected : BitVec 8) (disp : BitVec 13) (cursor : Cursor p base br s)
     (source : src.get s = some (byte.zeroExtend 64))
     (expectedRead : expectedReg.get s = some (expected.zeroExtend 64))
@@ -159,18 +159,18 @@ theorem equal_test {p : Placement} {s : Machine} {base : Address} (br : Fin 121)
     rw [if_neg hit]
     simpa only [Guard.test,condition,Bool.false_eq_true,if_false] using execute
 
-theorem equal_keeps {s : Machine} {base : Address} (br : Fin 121) (r : GPR)
+theorem equal_keeps {s : Machine} {base : Address} (br : Fin 144) (r : GPR)
     (byte expected : BitVec 8) (disp : BitVec 13) :
     r.get (afterEqualTest s base br byte expected disp) = r.get s := by
   unfold afterEqualTest
   split <;> simp only [GPR.get_next,GPR.get_pc]
 
-theorem equal_memory {s : Machine} {base : Address} (br : Fin 121) (byte expected : BitVec 8) (disp : BitVec 13) :
+theorem equal_memory {s : Machine} {base : Address} (br : Fin 144) (byte expected : BitVec 8) (disp : BitVec 13) :
     (afterEqualTest s base br byte expected disp).mem = s.mem := by
   unfold afterEqualTest
   split <;> rfl
 
-theorem equal_pc {s : Machine} {base : Address} (br : Fin 121) (byte expected : BitVec 8) (disp : BitVec 13) :
+theorem equal_pc {s : Machine} {base : Address} (br : Fin 144) (byte expected : BitVec 8) (disp : BitVec 13) :
     (afterEqualTest s base br byte expected disp).regs.get? .PC = some (if byte = expected
       then sitePC base br + disp.signExtend 64 else sitePC base br + BitVec.ofNat 64 (siteAt br).encoding.width) := by
   unfold afterEqualTest

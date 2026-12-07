@@ -1,3 +1,4 @@
+import Proofs.Discv5ENRTextEthLib
 import Proofs.Discv5ENRTextDecodeX86_64Ingress
 import Proofs.Discv5ENRTextDecodeX86_64Stack
 import Proofs.Discv5CopyX86_64
@@ -66,7 +67,9 @@ theorem retires_short {s : Cpu} (entry : Entry s) (short : (count s).toNat < 4) 
       rcases hx : inputBytes s with _ | ⟨x, _ | ⟨y, _ | ⟨z, _ | ⟨w,tail⟩⟩⟩⟩ <;> try rfl
       simp [hx] at lengthEq
       omega
-    simp [result,reference,absent]
+    unfold result
+    rw [EthLibBridge.strict_reference_agrees]
+    simp [EthLibBridge.replayReference, absent]
   have rax : v.regs.rax = 5#64 := congrArg Regs.rax vreg
   refine ⟨t,ru.trans (rv.trans rt),rip,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
   · rw [invalid]

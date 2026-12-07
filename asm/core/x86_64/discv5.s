@@ -671,97 +671,11 @@ END_FUNCTION discv5_enr_decode
     .ascii  "secp256k1"
     .p2align 3
 
-/*
- * discv5_enr_text_decode(text, record) -> status: "enr:" then URL-safe base64
- * with no padding. rbx text bytes, rbp record, r12 characters left, r13
- * output, r14 bits, r15 bits held.
- */
-FUNCTION discv5_enr_text_decode
-    ENTER   8
-    mov     %rsi, %rbp
-    mov     $DISCV5_INVALID_TEXT, %eax
-    mov     DISCV5_BL_COUNT(%rdi), %r12
-    cmp     $4, %r12
-    jb      99f
-    mov     DISCV5_BL_OFFSET(%rdi), %rbx
-    add     %rdi, %rbx
-    cmpl    $0x3a726e65, (%rbx)             /* "enr:" */
-    jne     99f
-    add     $4, %rbx
-    sub     $4, %r12
-    mov     %r12, %rcx
-    and     $3, %rcx
-    cmp     $1, %rcx
-    je      99f
-    xor     %ecx, %ecx                      /* every character must be in the alphabet */
-11: cmp     %r12, %rcx
-    jae     12f
-    movzbl  (%rbx,%rcx), %edx
-    inc     %rcx
-    lea     -'A'(%rdx), %r8d
-    cmp     $26, %r8d
-    jb      11b
-    lea     -'a'(%rdx), %r8d
-    cmp     $26, %r8d
-    jb      11b
-    lea     -'0'(%rdx), %r8d
-    cmp     $10, %r8d
-    jb      11b
-    cmp     $'-', %edx
-    je      11b
-    cmp     $'_', %edx
-    je      11b
-    jmp     99f
-12: lea     (%r12,%r12,2), %rcx
-    shr     $2, %rcx                        /* output bytes */
-    mov     $DISCV5_BUFFER_TOO_SMALL, %eax
-    mov     DISCV5_BL_SIZE(%rbp), %rdx
-    sub     $DISCV5_BL_FIXED, %rdx
-    jb      99f
-    cmp     %rcx, %rdx
-    jb      99f
-    lea     DISCV5_BL_FIXED(%rbp), %r13
-    xor     %r14d, %r14d
-    xor     %r15d, %r15d
-1:  test    %r12, %r12
-    jz      8f
-    movzbl  (%rbx), %edx
-    inc     %rbx
-    dec     %r12
-    lea     -'A'(%rdx), %r8d
-    cmp     $26, %r8d
-    jb      2f
-    lea     -'a'(%rdx), %r8d
-    cmp     $26, %r8d
-    lea     26(%r8), %r8d
-    jb      2f
-    lea     -'0'(%rdx), %r8d
-    cmp     $10, %r8d
-    lea     52(%r8), %r8d
-    jb      2f
-    mov     $62, %r8d
-    cmp     $'-', %edx
-    je      2f
-    mov     $63, %r8d
-2:  shl     $6, %r14
-    or      %r8, %r14
-    add     $6, %r15
-    cmp     $8, %r15
-    jb      1b
-    sub     $8, %r15
-    mov     %r14, %rax
-    mov     %r15, %rcx
-    shr     %cl, %rax
-    mov     %al, (%r13)
-    inc     %r13
-    jmp     1b
-8:  movq    $DISCV5_BL_FIXED, DISCV5_BL_OFFSET(%rbp)
-    lea     DISCV5_BL_FIXED(%rbp), %rax
-    sub     %rax, %r13
-    mov     %r13, DISCV5_BL_COUNT(%rbp)
-    xor     %eax, %eax
-99: LEAVE   8
-END_FUNCTION discv5_enr_text_decode
+/* Reserve the former ENR text decoder slot to retain the existing core
+ * layout. Its public entry is after discv5_step. */
+    .p2align 4
+    .space 329
+
 
 /* discv5_local_record(state, record) -> status: a copy of the local record. rbx state, rbp record, r12 length. */
 FUNCTION discv5_local_record
@@ -4653,3 +4567,117 @@ FUNCTION discv5_step
     xor     %eax, %eax
 99: LEAVE   24
 END_FUNCTION discv5_step
+
+/*
+ * discv5_enr_text_decode(text, record) -> status: "enr:" then URL-safe base64
+ * with no padding. rbx text bytes, rbp record, r12 characters left, r13
+ * output, r14 bits, r15 bits held.
+ */
+FUNCTION discv5_enr_text_decode
+    ENTER   8
+    mov     %rsi, %rbp
+    mov     $DISCV5_INVALID_TEXT, %eax
+    mov     DISCV5_BL_COUNT(%rdi), %r12
+    cmp     $4, %r12
+    jb      99f
+    mov     DISCV5_BL_OFFSET(%rdi), %rbx
+    add     %rdi, %rbx
+    cmpl    $0x3a726e65, (%rbx)             /* "enr:" */
+    jne     99f
+    add     $4, %rbx
+    sub     $4, %r12
+    mov     %r12, %rcx
+    and     $3, %rcx
+    cmp     $1, %rcx
+    je      99f
+    xor     %ecx, %ecx                      /* every character must be in the alphabet */
+11: cmp     %r12, %rcx
+    jae     12f
+    movzbl  (%rbx,%rcx), %edx
+    inc     %rcx
+    lea     -'A'(%rdx), %r8d
+    cmp     $26, %r8d
+    jb      11b
+    lea     -'a'(%rdx), %r8d
+    cmp     $26, %r8d
+    jb      11b
+    lea     -'0'(%rdx), %r8d
+    cmp     $10, %r8d
+    jb      11b
+    cmp     $'-', %edx
+    je      11b
+    cmp     $'_', %edx
+    je      11b
+    jmp     99f
+12: jmp     13f
+    .byte   0x90, 0x90, 0x90
+17: mov     $DISCV5_BUFFER_TOO_SMALL, %eax
+    mov     DISCV5_BL_SIZE(%rbp), %rdx
+    sub     $DISCV5_BL_FIXED, %rdx
+    jb      99f
+    cmp     %rcx, %rdx
+    jb      99f
+    lea     DISCV5_BL_FIXED(%rbp), %r13
+    xor     %r14d, %r14d
+    xor     %r15d, %r15d
+1:  test    %r12, %r12
+    jz      8f
+    movzbl  (%rbx), %edx
+    inc     %rbx
+    dec     %r12
+    lea     -'A'(%rdx), %r8d
+    cmp     $26, %r8d
+    jb      2f
+    lea     -'a'(%rdx), %r8d
+    cmp     $26, %r8d
+    lea     26(%r8), %r8d
+    jb      2f
+    lea     -'0'(%rdx), %r8d
+    cmp     $10, %r8d
+    lea     52(%r8), %r8d
+    jb      2f
+    mov     $62, %r8d
+    cmp     $'-', %edx
+    je      2f
+    mov     $63, %r8d
+2:  shl     $6, %r14
+    or      %r8, %r14
+    add     $6, %r15
+    cmp     $8, %r15
+    jb      1b
+    sub     $8, %r15
+    mov     %r14, %rax
+    mov     %r15, %rcx
+    shr     %cl, %rax
+    mov     %al, (%r13)
+    inc     %r13
+    jmp     1b
+8:  movq    $DISCV5_BL_FIXED, DISCV5_BL_OFFSET(%rbp)
+    lea     DISCV5_BL_FIXED(%rbp), %rax
+    sub     %rax, %r13
+    mov     %r13, DISCV5_BL_COUNT(%rbp)
+    xor     %eax, %eax
+99: LEAVE   8
+13: test    $2, %r12d                       /* Only a short final group has unused bits. */
+    jz      16f
+    movzbl  -1(%rbx,%r12), %edx
+    lea     -'A'(%rdx), %r8d
+    cmp     $26, %r8d
+    jb      15f
+    lea     (26-'a')(%rdx), %r8d
+    cmp     $'a', %edx
+    jae     15f
+    lea     (52-'0')(%rdx), %r8d
+    cmp     $'9', %edx
+    ja      99b                             /* '-' is below '0', but still fails the masks. */
+15: test    $1, %r12d
+    jnz     14f
+    test    $15, %r8d
+    jnz     99b
+    jmp     16f
+14: test    $3, %r8d
+    jnz     99b
+16: lea     (%r12,%r12,2), %rcx
+    shr     $2, %rcx                        /* output bytes */
+    jmp     17b
+END_FUNCTION discv5_enr_text_decode

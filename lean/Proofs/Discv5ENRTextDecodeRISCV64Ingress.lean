@@ -8,13 +8,13 @@ open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.Copy.RISCV64 (Placement)
 open Discv5.Bucket.RISCV64 (add_immediate)
 
-def sitePC (base : Address) (i : Fin 121) : Address := base + BitVec.ofNat 64 (siteAt i).offset
+def sitePC (base : Address) (i : Fin 144) : Address := base + BitVec.ofNat 64 (siteAt i).offset
 
-structure Cursor (p : Placement) (base : Address) (i : Fin 121) (s : Machine) : Prop where
+structure Cursor (p : Placement) (base : Address) (i : Fin 144) (s : Machine) : Prop where
   ordinary : ExecutionBoundary p s base
   pc : s.regs.get? .PC = some (sitePC base i)
 
-theorem move_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (src dst : GPR) (value : Address)
+theorem move_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144) (src dst : GPR) (value : Address)
     (cursor : Cursor p base i s) (opcode : (siteAt i).scalar = .RTYPE (src.index,.Regidx 0,dst.index,.ADD))
     (read : src.get s = some value) :
     let next := sitePC base i + BitVec.ofNat 64 (siteAt i).encoding.width
@@ -30,7 +30,7 @@ theorem move_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (sr
     (GPR.set_next staged dst value).trans (read_put _ _ _)
   exact retire_fetched (site_mem i) cursor.ordinary rfl cursor.pc effect target
 
-theorem addi_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (src dst : GPR)
+theorem addi_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144) (src dst : GPR)
     (imm : BitVec 12) (value : Address) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .ITYPE (imm,src.index,dst.index,.ADDI))
     (read : src.get s = some value) :
@@ -48,7 +48,7 @@ theorem addi_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (sr
     (GPR.set_next staged dst _).trans (read_put _ _ _)
   exact retire_fetched (site_mem i) cursor.ordinary rfl cursor.pc effect target
 
-theorem word_load_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121) (src dst : GPR)
+theorem word_load_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144) (src dst : GPR)
     (imm : BitVec 12) (value : Address) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .LOAD (imm,src.index,dst.index,false,8))
     (read : let staged := put s .nextPC (sitePC base i + BitVec.ofNat 64 (siteAt i).encoding.width)
@@ -66,7 +66,7 @@ theorem word_load_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121
     (GPR.set_next staged dst _).trans (read_put _ _ _)
   exact retire_fetched (site_mem i) cursor.ordinary rfl cursor.pc effect target
 
-theorem branch_lower_at {p : Placement} {s : Machine} {base : Address} (i : Fin 121)
+theorem branch_lower_at {p : Placement} {s : Machine} {base : Address} (i : Fin 144)
     (left right : GPR) (imm : BitVec 13) (a b : Address) (cursor : Cursor p base i s)
     (opcode : (siteAt i).scalar = .BTYPE (imm,right.index,left.index,.BLTU))
     (givenLeft : left.get s = some a) (givenRight : right.get s = some b)

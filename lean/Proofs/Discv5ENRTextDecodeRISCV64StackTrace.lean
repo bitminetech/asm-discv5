@@ -27,7 +27,7 @@ theorem spills_observed {p : Placement} {s : Machine} {base : Address}
   | succ n ih =>
     let before := spilled p s base n
     have small : n < 13 := by omega
-    let site : Fin 121 := ⟨n+1,by omega⟩
+    let site : Fin 144 := ⟨n+1,by omega⟩
     obtain ⟨offset,_,opcode⟩ := spill_opcode n small site rfl
     let place : Discv5.Bucket.RISCV64.Placement :=
       ⟨p.physical,p.executable,p.readable,p.writable,p.ordinary⟩
@@ -69,7 +69,7 @@ theorem restores_observed {p : Placement} {s start : Machine} {base : Address}
   | zero => exact .done start
   | succ n ih =>
     let before := restored s start base n
-    let i : Fin 121 := ⟨106+n,by omega⟩
+    let i : Fin 144 := ⟨106+n,by omega⟩
     have small : n < 13 := by omega
     obtain ⟨off,_,opcode⟩ := restore_opcode n small i rfl
     have pc : before.regs.get? .PC = some (sitePC base i) := by

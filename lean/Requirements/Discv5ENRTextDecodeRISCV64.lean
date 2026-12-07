@@ -9,7 +9,7 @@ open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.Copy.RISCV64 (Placement)
 open Discv5.Bucket.RISCV64 (stackPointer)
 
-def byteImage : List UInt8 := Image.riscv64Bytes.map (fun byte => UInt8.ofNat byte.toNat)
+def byteImage : List UInt8 := Image.strictRISCV64Bytes.map (fun byte => UInt8.ofNat byte.toNat)
 
 def architecturalAccesses (event : PublicAccess) : List (Address × Nat) :=
   fetchGranules event ++ event.read.toList ++ event.write.toList
@@ -37,7 +37,7 @@ def PeerWrites (p : Placement) (s : Machine) (base input output : Address) (writ
   ∀ physical ∈ writes, ∀ va, LeasedAddress p s base input output va → physical ≠ p.physical va
 
 def resultOfCall (p : Placement) (s : Machine) (input output : Address) : Result :=
-  reference (textBytes p s input) (capacityWord p s output).toNat
+  ethLibReference (textBytes p s input) (capacityWord p s output).toNat
 
 /-- Architectural control and address observations omit the values in private
 spill slots. The cost function represents a fixed, public translation,
@@ -64,7 +64,7 @@ def requirements : Requirements where
         t.mem[address.toNat]? = s.mem[address.toNat]?
   termination := ∀ p s base input output link,
     Entry p s base input output link →
-      ∃ t events, Completed base link s t events ∧ events.length ≤ 44 * (textBytes p s input).length + 80 ∧
+      ∃ t events, Completed base link s t events ∧ events.length ≤ 44 * (textBytes p s input).length + 100 ∧
         ∀ other trace, Completed base link s other trace → other = t ∧ trace = events
   concurrency := ∀ p s t base input output link events writes,
     Entry p s base input output link → Completed base link s t events → PeerWrites p s base input output writes →
@@ -85,7 +85,7 @@ def requirements : Requirements where
     PublicInputs.ofCall p s base input output link = PublicInputs.ofCall q s' base' input' output' link' →
     Completed base link s t events → Completed base' link' s' t' events' →
       traceCost cost events = traceCost cost events'
-  effects := (∀ i : Fin 121, leafInstruction (siteAt i).scalar = true) ∧
+  effects := (∀ i : Fin 144, leafInstruction (siteAt i).scalar = true) ∧
     (∀ p s t base input output link events, Entry p s base input output link →
       Completed base link s t events → RamFrame p s t output)
 

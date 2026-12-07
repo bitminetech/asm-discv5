@@ -6,14 +6,14 @@ namespace Discv5.ENRTextDecode.X86_64
 open X86 Discv5.Baseline
 
 set_option maxRecDepth 3000 in
-theorem siteCanonical {s : Cpu} (entry : Entry s) (i : Fin 97) :
+theorem siteCanonical {s : Cpu} (entry : Entry s) (i : Fin 119) :
     canonical (sitePC s.rip i) = true := by
   apply entry.codeCanonical
-  have bound : offsets[i.val]! < 329 :=
-    (show ∀ i : Fin 97, offsets[i.val]! < 329 from by decide +kernel) i
+  have bound : offsets[i.val]! < 414 :=
+    (show ∀ i : Fin 119, offsets[i.val]! < 414 from by decide +kernel) i
   have valid := entry.codeExtent
-  change s.rip.toNat + 329 ≤ 2^64 at valid
-  change s.rip.toNat ≤ (sitePC s.rip i).toNat ∧ (sitePC s.rip i).toNat < s.rip.toNat + 329
+  change s.rip.toNat + 414 ≤ 2^64 at valid
+  change s.rip.toNat ≤ (sitePC s.rip i).toNat ∧ (sitePC s.rip i).toNat < s.rip.toNat + 414
   simp only [sitePC,BitVec.toNat_add,BitVec.toNat_ofNat]
   rw [Nat.mod_eq_of_lt (show offsets[i.val]! < 2^64 by omega),
     Nat.mod_eq_of_lt (show s.rip.toNat + offsets[i.val]! < 2^64 by omega)]

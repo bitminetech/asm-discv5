@@ -18,11 +18,11 @@ def restored (initial start : Machine) (base : Address) : Nat → Machine
       (snapshot initial i)) .PC (restorePC base (i + 1))
 
 theorem restore_opcode (i : Nat) (small : i < 13) :
-    ∀ j : Fin 121, j.val = 106 + i →
+    ∀ j : Fin 144, j.val = 106 + i →
       (siteAt j).offset = 326 + 2 * i ∧ (siteAt j).encoding.width = 2 ∧
       (siteAt j).scalar = .LOAD (BitVec.ofNat 12 (8 * i),.Regidx 2,.Regidx (saveIndex i),false,8) := by
   intro j index
-  have same : j = (⟨106 + i,by omega⟩ : Fin 121) := Fin.ext index
+  have same : j = (⟨106 + i,by omega⟩ : Fin 144) := Fin.ext index
   rw [same]
   match i with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 => exact ⟨rfl,rfl,rfl⟩
