@@ -1504,13 +1504,17 @@ discv5_candidate_find(lookup, id) -> candidate or 0
 | `lookup` | input | `Lookup` |
 | `id` | input | `NodeId` |
 
+### Caller must
+
+- Keep the lookup count, candidate IDs, and queried node ID readable and stable through return. Supply a valid lookup with at most 16 candidates and a private ABI frame. The count, candidate IDs, queried ID, and input addresses are public.
+
 ### Function does
 
-- Returns the candidate, or 0.
+- Returns the first matching candidate, or 0.
 
 ### Function never
 
-- Writes memory.
+- Writes outside its private stack frame.
 - Makes an OS call.
 
 ### Limits
@@ -1523,6 +1527,10 @@ discv5_candidate_find(lookup, id) -> candidate or 0
 - Symbol: `discv5_candidate_find`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the candidate or 0, not a status.
 - Argument order: `lookup`, `id`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the bounded scan, including duplicate IDs, and binds each comparison to the verified `discv5_equal` routine. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CandidateFindARM64.lean)
 
 ## Function `discv5_closer`
 

@@ -644,6 +644,17 @@
       "expectedModule": "Requirements.Discv5RequestFindARM64",
       "requirements": "Discv5.RequestFind.ARM64.requirements",
       "proofModule": "Equal.Discv5RequestFindARM64"
+    },
+    {
+      "function": "discv5_candidate_find",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "localCalls": [{"function": "discv5_equal", "offset": 76}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5CandidateFindARM64",
+      "requirements": "Discv5.CandidateFind.ARM64.requirements",
+      "proofModule": "Equal.Discv5CandidateFindARM64"
     }
   ]
 }
