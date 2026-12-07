@@ -320,6 +320,7 @@ discv5_shell_sockaddr(endpoint, family, sockaddr) -> length or 0
 ### Proofs
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. Each proof uses the pinned EthLib endpoint and the platform's exact native ABI, including its address family codes and header layout. [Linux Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64Linux.lean) · [Windows Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64Windows.lean) · [macOS Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64MacOS.lean)
+- `equal` covers x86-64 on Linux, Windows, and macOS, including IPv4-mapped IPv6 addresses and the zeroed result for rejected address families. [Linux Lean statement](../../lean/Requirements/Discv5ShellSockaddrX86_64Linux.lean) · [Windows Lean statement](../../lean/Requirements/Discv5ShellSockaddrX86_64Windows.lean) · [macOS Lean statement](../../lean/Requirements/Discv5ShellSockaddrX86_64MacOS.lean)
 
 ## Function `discv5_shell_endpoint`
 

@@ -2,6 +2,42 @@
   "claims": [
     {
       "function": "discv5_shell_sockaddr",
+      "isa": "x86_64",
+      "os": "linux",
+      "profile": "position-independent-shell-leaf",
+      "entryAlignment": 1,
+      "executableExtent": 135,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSockaddrX86_64Linux",
+      "requirements": "Discv5.ShellSockaddr.X86_64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellSockaddrX86_64Linux"
+    },
+    {
+      "function": "discv5_shell_sockaddr",
+      "isa": "x86_64",
+      "os": "windows",
+      "profile": "position-independent-shell-leaf",
+      "entryAlignment": 1,
+      "executableExtent": 135,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSockaddrX86_64Windows",
+      "requirements": "Discv5.ShellSockaddr.X86_64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellSockaddrX86_64Windows"
+    },
+    {
+      "function": "discv5_shell_sockaddr",
+      "isa": "x86_64",
+      "os": "macos",
+      "profile": "position-independent-shell-leaf",
+      "entryAlignment": 1,
+      "executableExtent": 139,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSockaddrX86_64MacOS",
+      "requirements": "Discv5.ShellSockaddr.X86_64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellSockaddrX86_64MacOS"
+    },
+    {
+      "function": "discv5_shell_sockaddr",
       "isa": "arm64",
       "os": "macos",
       "profile": "position-independent-shell-leaf",
