@@ -852,17 +852,22 @@ discv5_node_find(scratch, id) -> slot or 0
 | `scratch` | scratch | `StepScratch` |
 | `id` | input | `NodeId` |
 
+### Caller must
+
+- Keep the state pointer, routing-table records, and queried 32-byte node ID readable and stable through return. Lend a private ABI stack frame. The frame's addresses, the routing-table occupancy pattern, and the first matching slot are public.
+
 ### Function does
 
-- Returns the member or replacement slot, or 0.
+- Scans the 442 routing-table slots in index order. Any nonzero occupancy marker makes a slot eligible for comparison. Returns the first matching member or replacement slot, or 0.
 
 ### Function never
 
+- Writes outside its private stack frame.
 - Makes an OS call.
 
 ### Limits
 
-- Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Stack of its own: 64 bytes on x86-64, including the nested call return slot, 96 bytes on ARM64, 112 bytes on RISC-V.
 
 ### ABI
 
@@ -870,6 +875,10 @@ discv5_node_find(scratch, id) -> slot or 0
 - Symbol: `discv5_node_find`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the slot or 0, not a status.
 - Argument order: `scratch`, `id`.
+
+### Proofs
+
+- `equal` checks the local ARM64 and x86-64 entries on Linux, Windows, and macOS. The scan uses the checked `discv5_equal` contract for each 32-byte comparison and confines writes to the private stack while preserving the caller ABI. [ARM64 Lean statement](../../lean/Requirements/Discv5NodeFindARM64.lean) · [x86-64 Lean statement](../../lean/Requirements/Discv5NodeFindX86_64.lean)
 
 ## Function `discv5_node_count`
 
