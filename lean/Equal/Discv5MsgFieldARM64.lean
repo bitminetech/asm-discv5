@@ -188,7 +188,9 @@ private theorem reference_agrees {a b : State} {la lb : Layout} (same : PublicEq
   rw [referenceResult, referenceResult, table, index, layout]
 
 theorem verified : Expected where
-  reference _ _ _ _ entry run := (post entry run).2.1
+  reference s children _ _ entry run := by
+    rw [← ethlib_address_eq]
+    exact (post entry run).2.1
   abi _ _ _ _ entry run := by
     have kept := (post entry run).2.2
     have stack := congrArg State.sp kept.ambientEq

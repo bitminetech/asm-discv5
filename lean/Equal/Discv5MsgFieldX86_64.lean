@@ -176,7 +176,9 @@ private theorem reference_agrees {a b : Cpu} {la lb : Layout} (same : PublicEq a
   rw [referenceResult, referenceResult, table, index, layout]
 
 theorem verified : Expected where
-  reference _ _ _ _ _ entry run := (post entry run).2.1
+  reference _ s children _ _ entry run := by
+    rw [← ethlib_address_eq]
+    exact (post entry run).2.1
   abi _ _ _ _ _ entry run := ⟨run.2, (post entry run).2.2⟩
   memorySafety _ _ _ entry := by
     refine ⟨fun _ _ run => (prefix_info entry run).2, ?_⟩

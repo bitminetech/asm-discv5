@@ -1,4 +1,4 @@
-import Init
+import EthLib.Serialization.Rlp.Item
 
 namespace Discv5.Reference.MsgField
 
@@ -36,5 +36,32 @@ def recordAddress (base : BitVec 64) (index : Nat) : BitVec 64 :=
 
 def result (base : BitVec 64) (layout : Layout) (index : BitVec 64) : BitVec 64 :=
   ((layout.field index.toNat).map (recordAddress base)).getD 0
+
+open EthLib.Serialization.Rlp (Item)
+
+mutual
+
+/-- A preorder decoder emits one ABI record for each node of the EthLib item. -/
+def subtreeRecords : Item → Nat
+  | .bytes _ => 1
+  | .list children => 1 + childrenRecords children
+
+def childrenRecords : List Item → Nat
+  | [] => 0
+  | child :: rest => subtreeRecords child + childrenRecords rest
+
+end
+
+def Layout.ofChildren (children : List Item) : Layout :=
+  ⟨children.map subtreeRecords⟩
+
+/-- Select the immediate child of an EthLib list, then return the address of its
+root record in the native preorder array. An absent child has no address. -/
+def ethlibAddress (base : BitVec 64) (decoded : Item) (index : BitVec 64) : BitVec 64 :=
+  match decoded with
+  | .bytes _ => 0
+  | .list children =>
+    (children[index.toNat]?.map fun _ =>
+      recordAddress base (1 + ((children.take index.toNat).map subtreeRecords).sum)).getD 0
 
 end Discv5.Reference.MsgField

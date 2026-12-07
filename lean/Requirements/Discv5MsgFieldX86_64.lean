@@ -120,8 +120,8 @@ def bound : Nat := 4 + capacity * 10 + 8
 
 def requirements : Discv5.Baseline.Requirements where
   image := Discv5.Model.MsgField.Image.x86_64Bytes
-  reference := ∀ authority s layout final trace, Entry authority s layout → Completed s final trace →
-    final.regs.rax = referenceResult s layout
+  reference := ∀ authority s (children : List EthLib.Serialization.Rlp.Item) final trace, Entry authority s (Layout.ofChildren children) → Completed s final trace →
+    final.regs.rax = ethlibAddress (tableBase s) (.list children) (argument s)
   abi := ∀ authority s layout final trace, Entry authority s layout → Completed s final trace →
     final.rip = link s ∧ Preserves s final ∧ final.regs.rsp = stack s + 8#64
   memorySafety := ∀ authority s layout, Entry authority s layout →

@@ -91,8 +91,8 @@ def bound : Nat := 7 + capacity * 8 + 6
 
 def requirements : Discv5.Baseline.Requirements where
   image := Discv5.Model.MsgField.Image.riscv64Bytes
-  reference := ∀ mapping s layout final trace, Entry mapping s layout → Completed s final trace →
-    final.regs.get? .x10 = some (referenceResult mapping s layout)
+  reference := ∀ mapping s (children : List EthLib.Serialization.Rlp.Item) final trace, Entry mapping s (Layout.ofChildren children) → Completed s final trace →
+    final.regs.get? .x10 = some (ethlibAddress (tableBase mapping s) (.list children) (argument s))
   abi := ∀ mapping s layout final trace, Entry mapping s layout → Completed s final trace →
     final.regs.get? .PC = some (link s) ∧ Preserves s final
   memorySafety := ∀ mapping s layout, Entry mapping s layout →
