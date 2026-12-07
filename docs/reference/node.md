@@ -1415,6 +1415,7 @@ discv5_emit_done(scratch, target, found) -> nothing
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the exact 56-byte LOOKUP_DONE record through the verified action reservation and copy calls, the full-buffer rejection path, and restoration of the private stack. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5EmitDoneARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the 56-byte LOOKUP_DONE record, full-buffer rejection, the linked action reservation and copy calls, and restoration of the six saved registers and private stack. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5EmitDoneX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. It checks the exact 56-byte record and full-buffer rejection, both linked calls, the saved registers and private stack, and first return within 600 retired instructions. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5EmitDoneRISCV64.lean)
 
 ## Function `discv5_request_message`
 
