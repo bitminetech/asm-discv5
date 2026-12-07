@@ -704,6 +704,12 @@ discv5_entry_set(state, key, key_len, value, value_len) -> 0 or 1
 | `value` | input | value_len bytes |
 | `value_len` | input | u64 in a register, 0 to 64 |
 
+### Caller must
+
+- Supply an 8-byte aligned state with at most 16 active entries, each with a valid key and value length. The active keys must be in strictly increasing EthLib byte order.
+- Lend the entry slots and count exclusively. Keep the input key, input value, stack, and linked code in stable ordinary RAM, with the writable table and private stack disjoint from the inputs and code.
+- Treat the input key, active keys, occupancy, and loan geometry as public. Entry value bytes may be private.
+
 ### Function does
 
 - Replaces the value of an entry with the same key.
@@ -712,7 +718,7 @@ discv5_entry_set(state, key, key_len, value, value_len) -> 0 or 1
 
 ### Function never
 
-- Writes more than the entries of `state`.
+- Writes outside the entry slots, active count, and its private stack.
 - Makes an OS call.
 
 ### Limits
@@ -725,6 +731,10 @@ discv5_entry_set(state, key, key_len, value, value_len) -> 0 or 1
 - Symbol: `discv5_entry_set`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 0 or 1, not a status.
 - Argument order: `state`, `key`, `key_len`, `value`, `value_len`.
+
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It verifies insertion and replacement using the EthLib ENR key order, full-table rejection, exact slot updates, and the three linked copy calls. [Expected Lean statement](../../lean/Requirements/Discv5EntrySetARM64.lean)
 
 ## Function `discv5_record_build`
 
