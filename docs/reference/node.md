@@ -729,7 +729,7 @@ discv5_request_find(scratch, nonce) -> request or 0
 
 ### Limits
 
-- Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Stack of its own: 64 bytes on x86-64, including the nested call return slot, 96 bytes on ARM64, 112 bytes on RISC-V.
 
 ### ABI
 
@@ -741,6 +741,7 @@ discv5_request_find(scratch, nonce) -> request or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It proves first-match selection and binds each nonce comparison to the checked `discv5_equal` routine. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RequestFindARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the loop through active requests, the checked nonce comparison, and restoration through the caller return slot. [Expected Lean statement](../../lean/Requirements/Discv5RequestFindX86_64.lean)
 
 ## Function `discv5_request_match`
 
