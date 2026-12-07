@@ -623,6 +623,16 @@
       "proofModule": "Equal.Discv5ENRTextDecodeX86_64"
     },
     {
+      "function": "discv5_enr_text_decode",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ENRTextDecodeRISCV64",
+      "requirements": "Discv5.ENRTextDecode.RISCV64.requirements",
+      "proofModule": "Equal.Discv5ENRTextDecodeRISCV64"
+    },
+    {
       "function": "discv5_node_remove",
       "isa": "riscv64",
       "profile": "position-independent-core-leaf",
