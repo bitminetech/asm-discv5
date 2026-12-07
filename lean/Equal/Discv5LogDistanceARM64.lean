@@ -294,7 +294,7 @@ private theorem transfer_entry {s : State} {other : Memory} (entry : Entry s)
     obtain ⟨aligned, exec, image⟩ := entry.loaded k
     exact ⟨aligned, (codeCells k).executable.trans exec, (codeCells k).word.trans image⟩
   refine ⟨⟨entry.live, loaded, entry.codeExtent, entry.leftExtent, entry.rightExtent, ?_, ?_,
-    entry.leftAligned, entry.rightAligned, entry.stackAligned, entry.returnOutside,
+    entry.stackAligned, entry.returnOutside,
     entry.returnAligned, returns⟩, ⟨rfl, rfl, rfl, rfl, rfl, ?_⟩⟩
   · exact fun i hi => (left i hi).readable.trans (entry.leftReadable i hi)
   · exact fun i hi => (right i hi).readable.trans (entry.rightReadable i hi)

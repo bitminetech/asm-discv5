@@ -1,4 +1,4 @@
-"""Bind approved core leaf proof images to the archives and loaded binaries."""
+"""Bind approved core proof images to the archives and loaded binaries."""
 
 import argparse
 from contextlib import redirect_stdout
@@ -6,6 +6,53 @@ import json
 from pathlib import Path
 import runpy
 import sys
+
+
+def arm64_calls(body, bindings):
+    """Recover every direct BL target from the exact little-endian image."""
+    if len(body) % 4:
+        raise ValueError("an ARM64 call image must contain complete instruction words")
+    branches = {}
+    for offset in range(0, len(body), 4):
+        word = int.from_bytes(body[offset:offset + 4], "little")
+        if (word & 0xFFFFFC1F) in {0xD61F0000, 0xD63F0000}:
+            raise ValueError(f"indirect branch at {offset:#x} requires a separate target proof")
+        if word >> 26 == 0b100101:
+            immediate = word & 0x03FFFFFF
+            displacement = (immediate ^ (1 << 25)) - (1 << 25)
+            branches[offset] = offset + 4 * displacement
+    if set(branches) != {call["offset"] for call in bindings}:
+        raise ValueError("reviewed call sites do not match the BL instructions in the image")
+    return branches
+
+
+def bind_local_calls(checked, expected):
+    by_key = {(claim["isa"], claim["function"]): claim for claim in checked}
+    for claim in checked:
+        fn, isa = claim["function"], claim["isa"]
+        bindings = claim.get("localCalls", [])
+        if not bindings:
+            continue
+        if isa != "arm64":
+            raise ValueError(f"{fn}: unsupported direct-call binding on {isa}")
+        branches = arm64_calls(expected[isa, fn], bindings)
+        for target, records in claim["artifacts"].items():
+            bound = []
+            for binding in bindings:
+                offset = binding["offset"]
+                name = binding["function"]
+                callee = by_key[isa, name]
+                other = callee["artifacts"][target]
+                locations = {}
+                for kind in ("archive", "runner", "node"):
+                    source, destination = records[kind], other[kind]
+                    caller_pc, callee_pc = int(source["address"], 16), int(destination["address"], 16)
+                    if source["sha256"] != destination["sha256"] or caller_pc + branches[offset] != callee_pc:
+                        raise ValueError(f"{target}/{kind}: {fn}+{offset:#x} does not bind to {name}")
+                    locations[kind] = {"instruction": hex(caller_pc + offset), "destination": hex(callee_pc)}
+                bound.append({"symbol": name, "theorem": callee["theorem"], "offset": offset,
+                              "locations": locations})
+            records["linkedCalls"] = bound
 
 
 def verify(build, claims, modeled):
@@ -21,20 +68,24 @@ def verify(build, claims, modeled):
         fn, isa = claim["function"], claim["isa"]
         namespace, abi, systems = targets[isa]
         calls = build / f"linux-{isa}" / "calls.txt"
+        actual_calls = set()
         for row in calls.read_text().splitlines():
             caller, callee = row.split()
             if caller == fn:
-                raise ValueError(f"{isa}.{fn}: {callee} requires a checked callee contract")
+                actual_calls.add(callee)
+        calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
+        if actual_calls != set(calls_at.values()):
+            raise ValueError(f"{isa}.{fn}: built calls differ from the registered callee contracts")
         artifacts = {}
         for os_name in systems:
             target = f"{os_name}-{isa}"
             directory = build / target
             image = {fn: expected[isa, fn]}
             archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
-                                             verify_loader=True)
+                                             verify_loader=True, call_bindings={fn: calls_at})
             suffix = ".exe" if os_name == "windows" else ""
             artifacts[target] = {
-                "profile": f"{os_name}-{abi}-position-independent-core-leaf",
+                "profile": f"{os_name}-{abi}-{claim['profile']}",
                 "loadMapping": "pc = linked symbol address + executable loader slide + byte offset",
                 "symbol": fn,
                 "archive": archive[fn],
@@ -45,6 +96,7 @@ def verify(build, claims, modeled):
                    for name in ("runner", "node")},
             }
         checked.append({**claim, "proof": "equal", "theorem": f"{namespace}.{fn}.equal", "artifacts": artifacts})
+    bind_local_calls(checked, expected)
     return checked
 
 

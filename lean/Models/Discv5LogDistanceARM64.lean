@@ -65,8 +65,6 @@ structure Entry (s : State) : Prop where
     s.mem.canRead ((leftBuffer s).base + BitVec.ofNat 64 (8 * i)) 8 = true
   rightReadable : ∀ i < 4,
     s.mem.canRead ((rightBuffer s).base + BitVec.ofNat 64 (8 * i)) 8 = true
-  leftAligned : (leftBuffer s).base.toNat % 8 = 0
-  rightAligned : (rightBuffer s).base.toNat % 8 = 0
   stackAligned : s.sp.toNat % 16 = 0
   returnOutside : ¬ (code s).Contains (continuation s)
   returnAligned : (continuation s).toNat % 4 = 0

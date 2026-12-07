@@ -527,6 +527,7 @@ discv5_rlp_header(out, length, base) -> out after the header
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including both short and long headers. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPHeaderARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return-slot read. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPHeaderX86_64.lean)
 
 ## Function `discv5_rlp_bytes`
 

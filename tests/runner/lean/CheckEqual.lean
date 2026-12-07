@@ -5,7 +5,8 @@ import Lean.Util.CollectAxioms
 
 open Lean Meta
 
-private def check (proofModule expectedModule theoremName requirements : Name) : MetaM Unit := do
+private def check (proofModule expectedModule theoremName requirements : Name)
+    (callees : List Name) : MetaM Unit := do
   let env ← getEnv
   let some proofOrigin := env.getModuleIdxFor? theoremName
     | throwError "missing theorem {theoremName}"
@@ -24,19 +25,23 @@ private def check (proofModule expectedModule theoremName requirements : Name) :
   unless ← withTransparency .all <| isDefEq declaration.type expected do
     throwError "type of {theoremName} differs from the pinned statement"
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
-  let axioms ← collectAxioms theoremName
+  let (_, closure) := ((CollectAxioms.collect theoremName).run env).run {}
+  let axioms := closure.axioms
   let forbidden := axioms.filter fun name => !allowed.contains name
   unless forbidden.isEmpty do
     throwError "{theoremName} uses forbidden axioms {forbidden}"
+  for callee in callees do
+    unless closure.visited.contains callee do
+      throwError "{theoremName} does not depend on the registered callee theorem {callee}"
   IO.println s!"AXIOMS PASS {theoremName}: {axioms}"
   for dependency in env.header.moduleNames do
     IO.println s!"DEPENDENCY {dependency}"
 
 def main (args : List String) : IO Unit := do
-  let [proofModule, expectedModule, theoremName, requirements] := args.map String.toName
-    | throw (IO.userError "usage: CheckEqual PROOF_MODULE EXPECTED_MODULE THEOREM REQUIREMENTS")
+  let proofModule :: expectedModule :: theoremName :: requirements :: callees := args.map String.toName
+    | throw (IO.userError "usage: CheckEqual PROOF_MODULE EXPECTED_MODULE THEOREM REQUIREMENTS [CALLEE ...]")
   initSearchPath (← findSysroot)
   -- Read declarations without executing candidate initializers.
   let env ← importModules #[{module := expectedModule}, {module := proofModule}] {} (loadExts := false)
-  let _ ← (check proofModule expectedModule theoremName requirements).toIO
+  let _ ← (check proofModule expectedModule theoremName requirements callees).toIO
     {fileName := "CheckEqual", fileMap := default} {env}

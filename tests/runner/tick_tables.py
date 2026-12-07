@@ -110,6 +110,7 @@ def checked_proofs(receipt_path, roles):
         if not os.environ.get(key) or receipt[field] != os.environ[key]:
             raise ValueError(f"equal receipt does not match {key}")
     checked = set()
+    call_targets = set()
     for claim in receipt["checked"]:
         function, isa = claim["function"], claim["isa"]
         key = (function, isa)
@@ -126,7 +127,17 @@ def checked_proofs(receipt_path, roles):
                 if (not re.fullmatch(r"[0-9a-f]{64}", evidence["sha256"]) or evidence["length"] <= 0
                     or not re.fullmatch(r"0x[0-9a-f]+", evidence["address"])):
                     raise ValueError(f"missing {artifact} identity for {target}.{function}")
+            expected_calls = {(call["offset"], call["function"]) for call in claim.get("localCalls", [])}
+            calls = record.get("linkedCalls", [])
+            if {(call["offset"], call["symbol"]) for call in calls} != expected_calls or len(calls) != len(expected_calls):
+                raise ValueError(f"incomplete call bindings for {target}.{function}")
+            for call in calls:
+                if set(call["locations"]) != {"archive", "runner", "node"}:
+                    raise ValueError(f"incomplete linked locations for {target}.{function}")
+                call_targets.add((call["symbol"], isa))
         checked.add(key)
+    if not call_targets <= checked:
+        raise ValueError("equal receipt is missing verified callee claims")
     return checked
 
 

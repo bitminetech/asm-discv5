@@ -1465,6 +1465,11 @@ discv5_closer(a, b, target) -> 1 or 0
 | `b` | input | `NodeId` |
 | `target` | input | `NodeId` |
 
+### Caller must
+
+- Keep the three 32-byte input extents readable and stable through return. The extents may overlap.
+- Treat the candidate IDs `a` and `b` and all three addresses as public. The target ID may be private, and the result discloses only the ordering. Keep unused volatile register contents within the trusted caller.
+
 ### Function does
 
 - Returns 1 when a XOR target is below b XOR target, else 0.
@@ -1484,6 +1489,14 @@ discv5_closer(a, b, target) -> 1 or 0
 - Symbol: `discv5_closer`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `a`, `b`, `target`.
+
+### Reference
+
+[`Discv5.Reference.Closer.compare`](../../lean/Reference/Discv5Closer.lean) compares the two unsigned 256-bit XOR distances in network byte order.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The trace depends on the public candidates and input addresses while the returned bit depends on the target. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CloserARM64.lean)
 
 ## Function `discv5_candidate_insert`
 

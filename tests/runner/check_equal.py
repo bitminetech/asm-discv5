@@ -1,4 +1,4 @@
-"""Check registered leaf proofs against an externally pinned expected checkout."""
+"""Check registered core proofs against an externally pinned expected checkout."""
 
 import argparse
 import hashlib
@@ -24,6 +24,8 @@ IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 HASH = re.compile(r"[0-9a-f]{40}")
 LOCAL_ROOTS = {"Reference", "Models", "Proofs", "Requirements"}
 STACK = "--tstack=400000"
+LEAF = "position-independent-core-leaf"
+DIRECT_CALL = "position-independent-core-direct-call"
 
 
 def git(repo, *args):
@@ -39,10 +41,21 @@ def read_claims(trusted):
     keys = set()
     for claim in claims:
         fn, isa = claim["function"], claim["isa"]
+        profile = claim["profile"]
         if (not re.fullmatch(r"discv5_[a-z0-9_]+", fn) or isa not in TARGETS or (fn, isa) in keys
-            or claim["profile"] != "position-independent-core-leaf"):
-            raise ValueError(f"invalid or duplicate leaf claim for {isa}.{fn}")
+            or profile not in {LEAF, DIRECT_CALL}):
+            raise ValueError(f"invalid or duplicate core claim for {isa}.{fn}")
         keys.add((fn, isa))
+        calls = claim.get("localCalls", [])
+        if (profile == LEAF and calls) or (profile == DIRECT_CALL and (not calls or isa != "arm64")):
+            raise ValueError(f"{fn}: invalid call profile for {isa}")
+        offsets = set()
+        for call in calls:
+            offset = call["offset"]
+            if (type(offset) is not int or offset < 0 or offset % 4 or offset in offsets
+                or not re.fullmatch(r"discv5_[a-z0-9_]+", call["function"])):
+                raise ValueError(f"{fn}: invalid or duplicate call binding")
+            offsets.add(offset)
         if not re.fullmatch(r"[a-z0-9-]+\.md", claim["document"]):
             raise ValueError(f"{fn}: invalid reference document")
         for name in (claim["expectedModule"], claim["requirements"], claim["proofModule"],
@@ -59,6 +72,35 @@ def read_claims(trusted):
         if "executableExtent" in claim and (type(claim["executableExtent"]) is not int or claim["executableExtent"] <= 0):
             raise ValueError(f"{fn}: invalid executable extent")
     return claims
+
+
+def proof_order(claims):
+    """Require registered callee proofs and order them before their callers."""
+    by_key = {(claim["function"], claim["isa"]): claim for claim in claims}
+    ordered = {}
+    active = set()
+
+    def visit(key):
+        if key in active:
+            raise ValueError(f"circular equal dependency for {key[1]}.{key[0]}")
+        if key in ordered:
+            return ordered[key][1]
+        if key not in by_key:
+            raise ValueError(f"no registered equal proof for {key[1]}.{key[0]}")
+        claim = by_key[key]
+        active.add(key)
+        dependencies = set()
+        for call in claim.get("localCalls", []):
+            callee = (call["function"], claim["isa"])
+            dependencies.update(visit(callee))
+            dependencies.add(callee)
+        ordered[key] = claim, dependencies
+        active.remove(key)
+        return dependencies
+
+    for key in by_key:
+        visit(key)
+    return [(claim, [by_key[key] for key in sorted(deps)]) for claim, deps in ordered.values()]
 
 
 def function_section(contents, name):
@@ -92,10 +134,10 @@ def check_context(args, claims):
         current = function_section(git(args.candidate, "show", f"{args.commit}:{doc}").decode(), fn)
         headings = ("Caller must", "Function does", "Function never", "Proofs")
         proof_link = f"(../../lean/{module_path(claim['expectedModule'])})"
-        if (current != pinned or "- Role: L0." not in pinned
+        if (current != pinned or not re.search(r"^- Role: L[0-3]\.$", pinned, re.M)
             or not all(f"### {heading}\n" in pinned for heading in headings)
             or proof_link not in pinned):
-            raise ValueError(f"{fn}: the documented leaf requirements must match the reviewed statement")
+            raise ValueError(f"{fn}: the documented core requirements must match the reviewed statement")
 
 
 def docker(image, directory, mounts):
@@ -115,12 +157,15 @@ def build_expected(trusted, claims):
     return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=trusted, text=True).strip()
 
 
-def check_pinned_dependencies(args, output):
+def check_pinned_dependencies(args, output, imported_proofs):
     paths = []
     for line in output.splitlines():
         if line.startswith("DEPENDENCY "):
             name = line.removeprefix("DEPENDENCY ")
-            if name.split(".")[0] in LOCAL_ROOTS:
+            root = name.split(".")[0]
+            if root == "Equal" and name not in imported_proofs:
+                raise ValueError(f"proof imported an unregistered equal module: {name}")
+            if root in LOCAL_ROOTS:
                 if not IDENTIFIER.fullmatch(name):
                     raise ValueError(f"invalid Lean dependency {name!r}")
                 path = Path("lean") / module_path(name)
@@ -133,11 +178,15 @@ def check_pinned_dependencies(args, output):
                     args.revision, args.commit, "--", *paths], check=True)
 
 
-def check_theorem(args, claim, image, lean, lean_path, scratch, prior_audit):
+def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependencies):
     proof_module, expected_module = claim["proofModule"], claim["expectedModule"]
     theorem = f"{TARGETS[claim['isa']][0]}.{claim['function']}.equal"
-    pinned_mounts = ((args.trusted, "ro"), (lean.parent.parent, "ro"))
-    audit_dir = prior_audit
+    dependency_paths = sorted({audits[item["proofModule"]] for item in dependencies})
+    if dependency_paths:
+        lean_path = ":".join([*(str(path) for path in dependency_paths), lean_path])
+    pinned_mounts = ((args.trusted, "ro"), (lean.parent.parent, "ro"),
+                     *((path, "ro") for path in dependency_paths))
+    audit_dir = audits.get(proof_module)
     if audit_dir is None:
         compile_dir = scratch / "compile"
         audit_dir = scratch / "audit"
@@ -160,16 +209,19 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, prior_audit):
     command = docker(image, audit_dir, (*pinned_mounts, (audit_dir, "ro")))
     command += ["env", f"LEAN_PATH={audit_dir}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
+    callee_theorems = [f"{TARGETS[claim['isa']][0]}.{name}.equal"
+                       for name in sorted({call["function"] for call in claim.get("localCalls", [])})]
     output = subprocess.check_output(command + [str(lean), STACK, "--run", str(checker), proof_module,
-                                               expected_module, theorem, claim["requirements"]], text=True)
-    check_pinned_dependencies(args, output)
+                                               expected_module, theorem, claim["requirements"],
+                                               *callee_theorems], text=True)
+    check_pinned_dependencies(args, output, {proof_module, *(item["proofModule"] for item in dependencies)})
     print(next(line for line in output.splitlines() if line.startswith("AXIOMS PASS ")), flush=True)
     return audit_dir
 
 
 def replay_target(args, claims, image, lean, lean_path, audits, work):
-    # Each module was compiled with only its trusted imports visible, then audited
-    # alone. The replay checks the union of those declarations and their imports.
+    # Compilation saw only pinned definitions and already audited callee proofs.
+    # The replay checks the union of those declarations and their imports.
     for isa in TARGETS:
         modules = sorted({claim["proofModule"] for claim in claims if claim["isa"] == isa})
         if not modules:
@@ -221,10 +273,10 @@ def issue(args):
     with tempfile.TemporaryDirectory(prefix="discv5-equal-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         work = Path(directory).resolve()
         audits = {}
-        for index, claim in enumerate(claims):
+        for index, (claim, dependencies) in enumerate(proof_order(claims)):
             module = claim["proofModule"]
             audits[module] = check_theorem(args, claim, image, lean, lean_path, work / str(index),
-                                          audits.get(module))
+                                          audits, dependencies)
         replay_target(args, claims, image, lean, lean_path, audits, work)
         modeled_images = export_images(args, claims, image, lean, lean_path, work)
         command = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))

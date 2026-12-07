@@ -86,14 +86,29 @@ def text_relocations(obj, section):
     return relocations
 
 
-def relocate_leaf(body, address, isa, symbols, relocations):
+def relocate_text(body, address, isa, symbols, relocations, calls):
     applied = []
     for site, kind, target in relocations:
         if kind == "R_RISCV_ALIGN":
             width = int(target.removeprefix("*ABS*+"), 16)
+        elif kind == "IMAGE_REL_ARM64_BRANCH26":
+            width = 4
         else:
             width = RISCV_BRANCHES.get(kind, (16,))[0]
         if site >= address + len(body) or site + width <= address:
+            continue
+        if isa == "arm64" and kind == "IMAGE_REL_ARM64_BRANCH26":
+            index = site - address
+            if (calls.get(index) != target or index < 0 or index + 4 > len(body)
+                or int.from_bytes(body[index:index + 4], "little") != 0x94000000):
+                raise ValueError(f"unexpected ARM64 BL relocation at {site:#x} to {target}")
+            destination = symbol_address(symbols, target)
+            displacement = destination - site
+            if displacement % 4 or not -(1 << 27) <= displacement < 1 << 27:
+                raise ValueError(f"invalid ARM64 BL displacement at {site:#x} to {target}")
+            word = 0x94000000 | ((displacement // 4) & 0x03FFFFFF)
+            body[index:index + 4] = word.to_bytes(4, "little")
+            applied.append({"offset": index, "type": kind, "targetSymbol": target})
             continue
         if isa != "riscv64" or kind not in RISCV_BRANCHES:
             raise ValueError(f"unexpected {kind} relocation touching the leaf at {site:#x}")
@@ -158,7 +173,7 @@ def check_linked_mapping(binary, os_name, address, size):
 
 
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
-                executable_extent=None, entry_alignment=1):
+                executable_extent=None, entry_alignment=1, call_bindings=None):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -178,7 +193,8 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         if not expected or not 0 <= offset <= len(data) - len(expected):
             raise ValueError(f"{artifact}: modeled range at {symbol} falls outside {section}")
         actual = data[offset:offset + len(expected)]
-        applied = relocate_leaf(actual, address, isa, symbols, relocations)
+        calls = (call_bindings or {}).get(symbol, {})
+        applied = relocate_text(actual, address, isa, symbols, relocations, calls)
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         record = {"sha256": digest, "address": hex(address), "offset": offset,
@@ -199,14 +215,15 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
     return checked
 
 
-def check_archive(archive, os_name, isa, images, verify_loader=False):
+def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     if members.count("discv5.o") != 1:
         raise ValueError(f"{archive}: expected one discv5.o member")
     with tempfile.TemporaryDirectory(prefix="discv5-image-") as directory:
         obj = Path(directory) / "discv5.o"
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "discv5.o"]))
-        return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader)
+        return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader,
+                           call_bindings=call_bindings)
 
 
 def main():
