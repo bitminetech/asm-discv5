@@ -314,6 +314,16 @@
       "requirements": "Discv5.RLPUInt.ARM64.requirements",
       "proofModule": "Equal.Discv5RLPUIntARM64",
       "supportModules": ["Proofs.Discv5RLPUIntARM64", "Proofs.Discv5StoreBEARM64Contract"]
+    },
+    {
+      "function": "discv5_rlp_uint",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RLPUIntX86_64",
+      "requirements": "Discv5.RLPUInt.X86_64.requirements",
+      "proofModule": "Equal.Discv5RLPUIntX86_64",
+      "supportModules": ["Proofs.Discv5RLPUIntX86_64Replay", "Proofs.Discv5StoreBEX86_64Contract"]
     }
   ]
 }
