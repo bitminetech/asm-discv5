@@ -611,6 +611,17 @@
       "expectedModule": "Requirements.Discv5ENRTextDecodeARM64",
       "requirements": "Discv5.ENRTextDecode.ARM64.requirements",
       "proofModule": "Equal.Discv5ENRTextDecodeARM64"
+    },
+    {
+      "function": "discv5_node_remove",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "executableExtent": 112,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodeRemoveRISCV64",
+      "requirements": "Discv5.Requirements.NodeRemove.RISCV64.requirements",
+      "proofModule": "Equal.Discv5NodeRemoveRISCV64"
     }
   ]
 }

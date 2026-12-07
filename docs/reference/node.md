@@ -1135,6 +1135,7 @@ discv5_node_remove(scratch, slot) -> nothing
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. For equally recent replacements in the same bucket, the highest-index slot is promoted. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeRemoveARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the routing-table updates and the eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeRemoveX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux, including stable table translations and the 112-byte executable extent needed by the final fetch. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeRemoveRISCV64.lean)
 
 ## Function `discv5_msg_finish`
 
