@@ -166,11 +166,58 @@ jobs:
           name: results-macos-${{ matrix.isa }}
           path: results-macos-${{ matrix.isa }}.txt
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: linked-macos-${{ matrix.isa }}
+          path: |
+            build/macos-${{ matrix.isa }}/runner
+            build/macos-${{ matrix.isa }}/node
+          if-no-files-found: error
+
+  lean-support:
+    needs: [build, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: build, path: build }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: linked-macos-arm64, path: build/macos-arm64 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: linked-macos-x86_64, path: build/macos-x86_64 }
+      - name: Install pinned Lean and Lake
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
+            https://github.com/leanprover/lean4/releases/download/v4.29.1/lean-4.29.1-linux.tar.zst
+          echo "bf062d29556d655685fb287563c249ad6a8fde34352c18b5e32568a595c1aec1  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/lean" --strip-components=1
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Check supporting proofs and run reference vectors
+        run: |
+          lake build Proofs Models.Discv5ByteEqualImage Models.Discv5LoadBEImage Models.Discv5StoreBEImage
+          lake env lean tests/runner/lean/CheckByteHelperAxioms.lean
+          lake env leanchecker --fresh Proofs
+          lake env lean tests/runner/lean/ByteHelperVectors.lean
+      - name: Check the linked leaf images
+        run: |
+          if ! command -v llvm-objdump || ! command -v llvm-nm; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends llvm
+          fi
+          llvm-objdump --version
+          lake env lean --run tests/runner/lean/ByteHelperImages.lean > "$RUNNER_TEMP/byte-helper-images.txt"
+          python3 -I tests/runner/check_byte_helper_images.py "$RUNNER_TEMP/byte-helper-images.txt" build
+
   # Write the tick tables into docs/reference/ from the results of every target.
   # On a push to main, commit them when they changed. When main has moved on,
   # the push is skipped: the newer run writes the tables then.
   results:
-    needs: [build, linux, windows, macos]
+    needs: [build, linux, windows, macos, lean-support]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -221,6 +268,14 @@ jobs:
             echo "GitHub did not give the jobs of this run, so the CI panel stays as it was."
             python3 -I tests/runner/panels.py
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: generated-results
+          path: |
+            README.md
+            docs/heatmap/
+            docs/reference/
+          if-no-files-found: error
       - name: Commit the tick tables and README panels
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |

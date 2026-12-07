@@ -302,6 +302,12 @@ discv5_equal(a, b, n) -> 1 or 0
 | `b` | input | n bytes |
 | `n` | input | u64 in a register |
 
+### Caller must
+
+- Provide readable extents of `n` bytes at `a` and `b`. The extents may overlap.
+- Keep those extents valid and free of concurrent writes throughout the call.
+- Treat the extent addresses and `n` as public. The bytes may be secret, and the result discloses whether the extents are equal.
+
 ### Function does
 
 - Returns 1 when the bytes are equal, else 0.
@@ -323,6 +329,10 @@ discv5_equal(a, b, n) -> 1 or 0
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `a`, `b`, `n`.
 
+### Reference
+
+[`Discv5.Reference.byteEqual`](../../lean/Reference/Discv5ByteEqual.lean) compares exactly the requested prefix of each input.
+
 ## Function `discv5_load_be`
 
 Reads n bytes as a big-endian number.
@@ -340,6 +350,15 @@ discv5_load_be(p, n) -> number
 | `p` | input | n bytes |
 | `n` | input | u64 in a register, at most 8 |
 
+### Caller must
+
+- Provide a readable extent of `n` bytes at `p` and keep it valid and free of concurrent writes throughout the call.
+- Treat `p` and `n` as public. The return value discloses the bytes in that extent.
+
+### Function does
+
+- Reads the bytes in order and returns their unsigned big-endian value. An empty input returns zero.
+
 ### Function never
 
 - Writes memory.
@@ -355,6 +374,10 @@ discv5_load_be(p, n) -> number
 - Symbol: `discv5_load_be`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the number, not a status.
 - Argument order: `p`, `n`.
+
+### Reference
+
+[`Discv5.LoadBE.reference`](../../lean/Reference/Discv5LoadBE.lean) gives the positional value of the input bytes.
 
 ## Function `discv5_store_be`
 
@@ -374,6 +397,15 @@ discv5_store_be(p, v, n) -> nothing
 | `v` | input | u64 in a register |
 | `n` | input | u64 in a register, at most 8 |
 
+### Caller must
+
+- Provide a writable extent of `n` bytes at `p` and keep it valid and under exclusive access throughout the call.
+- Treat `p` and `n` as public. The bytes written to `p` disclose the low `8 * n` bits of `v`.
+
+### Function does
+
+- Writes the low `n` bytes of `v` in big-endian order, starting at `p`. It accesses no output bytes when `n` is zero.
+
 ### Function never
 
 - Writes more than `p`.
@@ -389,6 +421,10 @@ discv5_store_be(p, v, n) -> nothing
 - Symbol: `discv5_store_be`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `p`, `v`, `n`.
+
+### Reference
+
+[`Discv5.StoreBE.encode`](../../lean/Reference/Discv5StoreBE.lean) specifies the bytes written to the output extent.
 
 ## Function `discv5_rlp_header`
 

@@ -14,7 +14,8 @@ An OS cell gets a tick when that target's runner printed PASS for the
 function. A function with no vectors of its own (an L0 helper) is tested
 through the functions that call it: it gets a tick when every L2 function
 that reaches it passed on that target. A missing results file leaves the
-cells of its target empty. The proof cells stay empty: CI checks no proofs.
+cells of its target empty. The equal cells require complete baseline proofs.
+The supporting Lean checks are outside that status.
 """
 
 import glob
