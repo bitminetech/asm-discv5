@@ -1533,6 +1533,7 @@ discv5_candidate_find(lookup, id) -> candidate or 0
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the bounded scan, including duplicate IDs, and binds each comparison to the verified `discv5_equal` routine. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5CandidateFindARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the repeated checked comparator calls, the private stack restores, and the separate caller return slot. [Expected Lean statement](../../lean/Requirements/Discv5CandidateFindX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. It checks the full aligned executable extent, the native comparator calls, the first matching candidate, and the private stack frame. [Expected Lean statement](../../lean/Requirements/Discv5CandidateFindRISCV64.lean)
 
 ## Function `discv5_closer`
 
