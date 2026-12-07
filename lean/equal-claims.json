@@ -324,6 +324,28 @@
       "requirements": "Discv5.RLPUInt.X86_64.requirements",
       "proofModule": "Equal.Discv5RLPUIntX86_64",
       "supportModules": ["Proofs.Discv5RLPUIntX86_64Replay", "Proofs.Discv5StoreBEX86_64Contract"]
+    },
+    {
+      "function": "discv5_rlp_uint",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RLPUIntRISCV64",
+      "requirements": "Discv5.RLPUInt.RISCV64.requirements",
+      "proofModule": "Equal.Discv5RLPUIntRISCV64",
+      "supportModules": ["Proofs.Discv5RLPUIntRISCV64Replay", "Proofs.Discv5StoreBERISCV64Contract"]
+    },
+    {
+      "function": "discv5_node_count",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodeCountARM64",
+      "requirements": "Discv5.Requirements.NodeCount.ARM64.requirements",
+      "proofModule": "Equal.Discv5NodeCountARM64",
+      "supportModules": ["Proofs.Discv5NodeCountARM64Trace"]
     }
   ]
 }

@@ -845,12 +845,18 @@ discv5_node_count(scratch, bucket, kind) -> count, free, oldest
 | `bucket` | input | u64 in a register |
 | `kind` | input | u64 in a register: 1 member, 2 replacement |
 
+### Caller must
+
+- Keep the scratch state pointer and the table's routing metadata readable and stable through return. Serialize routing table writes with this call.
+- Treat both filters and the routing metadata read by this helper as public, including slot state, bucket, and insertion timestamp.
+
 ### Function does
 
-- Returns the count, the first free slot of the table (0 when none) and the oldest slot of the kind in the bucket.
+- Returns the count, the first free slot of the table (0 when none), and the matching slot with the least unsigned insertion timestamp (0 when none). Ties select the lowest slot index.
 
 ### Function never
 
+- Writes memory.
 - Makes an OS call.
 
 ### Limits
@@ -863,6 +869,9 @@ discv5_node_count(scratch, bucket, kind) -> count, free, oldest
 - Symbol: `discv5_node_count`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the count in the result register, the free slot in the second argument register and the oldest slot in the third (rdx and rcx on x86-64).
 - Argument order: `scratch`, `bucket`, `kind`.
+### Formal baseline
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeCountARM64.lean)
 
 ## Function `discv5_ip_lan`
 
