@@ -879,6 +879,8 @@ discv5_node_find(scratch, id) -> slot or 0
 ### Proofs
 
 - `equal` checks the local ARM64 and x86-64 entries on Linux, Windows, and macOS. The scan uses the checked `discv5_equal` contract for each 32-byte comparison and confines writes to the private stack while preserving the caller ABI. [ARM64 Lean statement](../../lean/Requirements/Discv5NodeFindARM64.lean) · [x86-64 Lean statement](../../lean/Requirements/Discv5NodeFindX86_64.lean)
+- `equal` checks the RISC-V entry on Linux, including the full aligned fetch extent, the checked `discv5_equal` call, and the private stack under the Linux RAM grants. [RISC-V Lean statement](../../lean/Requirements/Discv5NodeFindRISCV64.lean)
+- The reference theorem characterizes the result as the least occupied index with a matching identifier. [Reference theorem](../../lean/Proofs/Discv5NodeFindReference.lean)
 
 ## Function `discv5_node_count`
 

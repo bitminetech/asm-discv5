@@ -732,6 +732,20 @@
       "expectedModule": "Requirements.Discv5NodeFindX86_64",
       "requirements": "Discv5.NodeFind.X86_64.requirements",
       "proofModule": "Equal.Discv5NodeFindX86_64"
+    },
+    {
+      "function": "discv5_node_find",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 120,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 66}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodeFindRISCV64",
+      "requirements": "Discv5.NodeFind.RISCV64.requirements",
+      "proofModule": "Equal.Discv5NodeFindRISCV64"
     }
   ]
 }
