@@ -2716,6 +2716,7 @@ discv5_wakeup(scratch) -> nothing
 ### Proofs
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It checks the earliest deadline, the linked `discv5_action` call, the action record, and the first return within 424 retired instructions. [Expected Lean statement](../../lean/Requirements/Discv5WakeupARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the earliest deadline over all 32 slots, the linked `discv5_action` call, the exact WAKEUP record, and the first return within 352 retired instructions. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5WakeupX86_64.lean)
 
 ## Type `Config`
 
