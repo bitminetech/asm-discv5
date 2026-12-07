@@ -17,20 +17,8 @@ theorem ethlib_message_output {s t : State} {trace : List Access}
         littleEndianWord (fixedSize + capacity) ++ littleEndianWord fixedSize ++
           littleEndianWord (nativeBytes bytes).length ++ nativeBytes bytes) := by
   rw [ARM64.discv5_msg_finish.equal.reference s t trace entry completed]
-  have byteMap : message.encode.map (fun bytes =>
-      littleEndianWord (fixedSize + capacity) ++ littleEndianWord fixedSize ++
-        littleEndianWord (nativeBytes bytes).length ++ nativeBytes bytes) =
-      (message.encode.map nativeBytes).map (fun bytes =>
-        littleEndianWord (fixedSize + capacity) ++ littleEndianWord fixedSize ++
-          littleEndianWord bytes.length ++ bytes) := by
-    cases message.encode <;> rfl
-  rw [byteMap, ethlib_message_body message payload fields fits]
-  unfold encoded reference
+  unfold encoded
   rw [payloadBytes]
-  have exactBody : body (kind s) (nativeBytes payload) =
-      body (BitVec.ofNat 64 message.type.toNat) (nativeBytes payload) := by
-    simp only [body, typeByte, truncate_type]
-  rw [exactBody]
-  rfl
+  exact ethlib_message_descriptor (kind s) message payload fields fits typeByte
 
 end Discv5.MsgFinish.ARM64

@@ -1243,7 +1243,7 @@ discv5_msg_finish(scratch, type, end) -> nothing
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the message descriptor and bytes using the checked RLP list-prefix and copy calls. The typed message theorem connects the native output to EthLib's `Message.encode` when the caller supplies the encoded fields. [Expected Lean statement](../../lean/Requirements/Discv5MsgFinishARM64.lean) · [Typed message theorem](../../lean/Proofs/Discv5MsgFinishARM64EthLibMessage.lean) · [Pinned EthLib message codec](https://github.com/ethereum/EthLib/blob/83312b82c61142a352f4d29a936ed34a136d7c4d/EthLib/Networking/Discv5/Message.lean)
-- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the SysV register and stack obligations, the message descriptor and bytes, and the linked RLP list-prefix and copy calls. [Expected Lean statement](../../lean/Requirements/Discv5MsgFinishX86_64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the SysV register and stack obligations, the message descriptor and bytes, and the linked RLP list-prefix and copy calls. A typed theorem connects the output to EthLib's `Message.encode`. [Expected Lean statement](../../lean/Requirements/Discv5MsgFinishX86_64.lean) · [Typed message theorem](../../lean/Proofs/Discv5MsgFinishX86_64EthLibMessage.lean)
 
 ## Function `discv5_send_message`
 

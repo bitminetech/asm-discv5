@@ -42,4 +42,26 @@ theorem ethlib_message_body (message : Message) (payload : ByteArray)
     rw [body, byteCount, headerBytes, truncate_type]
     simp [Except.pure, nativeBytes, ByteArray.data_append, Array.toList_append, List.map_append]
 
+theorem ethlib_message_descriptor (kind : BitVec 64) (message : Message) (payload : ByteArray)
+    (fields : joinEncodings message.fields = .ok payload) (fits : payload.size < 2^64)
+    (typeByte : kind.truncate 8 = message.type.toBitVec) :
+    .ok (reference kind (nativeBytes payload)) =
+      message.encode.map (fun bytes =>
+        littleEndianWord (fixedSize + capacity) ++ littleEndianWord fixedSize ++
+          littleEndianWord (nativeBytes bytes).length ++ nativeBytes bytes) := by
+  have byteMap : message.encode.map (fun bytes =>
+      littleEndianWord (fixedSize + capacity) ++ littleEndianWord fixedSize ++
+        littleEndianWord (nativeBytes bytes).length ++ nativeBytes bytes) =
+      (message.encode.map nativeBytes).map (fun bytes =>
+        littleEndianWord (fixedSize + capacity) ++ littleEndianWord fixedSize ++
+          littleEndianWord bytes.length ++ bytes) := by
+    cases message.encode <;> rfl
+  rw [byteMap, ethlib_message_body message payload fields fits]
+  have exactBody : body kind (nativeBytes payload) =
+      body (BitVec.ofNat 64 message.type.toNat) (nativeBytes payload) := by
+    simp only [body, typeByte, truncate_type]
+  unfold reference
+  rw [exactBody]
+  rfl
+
 end Discv5.MsgFinish
