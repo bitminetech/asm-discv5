@@ -1382,6 +1382,10 @@ discv5_emit_done(scratch, target, found) -> nothing
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `target`, `found`.
 
+### Verification
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the exact 56-byte LOOKUP_DONE record through the verified action reservation and copy calls, the full-buffer rejection path, and restoration of the private stack. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5EmitDoneARM64.lean)
+
 ## Function `discv5_request_message`
 
 Writes the message of a request into the scratch.
