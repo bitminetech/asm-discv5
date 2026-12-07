@@ -1,11 +1,12 @@
 import Reference.Discv5RLPBytes
+import EthLib.Networking.Discv5.Message
 
 namespace Discv5.ReqidOut
 
 def sourceOffset : Nat := 0x40
 def lengthOffset : Nat := 0x48
 def destinationOffset : Nat := 0x2b08
-def requestIdCapacity : Nat := 8
+def requestIdCapacity : Nat := EthLib.Networking.Discv5.MAX_REQUEST_ID_SIZE
 
 def reference (identifier : List (BitVec 8)) : List (BitVec 8) :=
   Discv5.RLPBytes.reference identifier

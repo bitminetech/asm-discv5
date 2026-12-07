@@ -35,9 +35,16 @@ name = "ImportedEthLib"
 srcDir = "lean/Imports/ethlib"
 roots = ["EthLib"]
 globs = [
+  "EthLib.Base.Address",
   "EthLib.Base.Base64",
+  "EthLib.Base.BigEndian",
   "EthLib.Base.ByteOrder",
+  "EthLib.Base.Bytes",
+  "EthLib.Base.Fork",
+  "EthLib.Base.U256",
   "EthLib.Networking.Discv5.Distance",
+  "EthLib.Networking.Discv5.Message",
+  "EthLib.Serialization.Rlp.Codec",
   "EthLib.Serialization.Rlp.Decode",
   "EthLib.Serialization.Rlp.Encode",
   "EthLib.Serialization.Rlp.Item",

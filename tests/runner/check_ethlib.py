@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 
 
 def main():
@@ -10,6 +11,11 @@ def main():
     lock = json.loads((imports / "ethlib.lock.json").read_text(encoding="utf-8"))
     root = imports / "ethlib"
     expected = lock["sha256"]
+    overrides = lock.get("sourceCommits", {})
+    commits = {lock["commit"], *overrides.values()}
+    if not overrides.keys() <= expected.keys() or any(not re.fullmatch(r"[0-9a-f]{40}", commit) for commit in commits):
+        print("Invalid EthLib source revision pin")
+        return 1
     entries = list(root.rglob("*"))
     if root.is_symlink() or any(entry.is_symlink() for entry in entries):
         print("Unexpected symlink in the pinned EthLib source")
@@ -26,7 +32,7 @@ def main():
             for name in names:
                 print(f"{description}: {name}")
         return 1
-    print(f"PASS EthLib {lock['commit']} ({len(expected)} pinned files)")
+    print(f"PASS EthLib ({len(expected)} pinned files, {len(commits)} source revisions)")
     return 0
 
 

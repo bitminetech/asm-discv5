@@ -1,11 +1,13 @@
 import Reference.Discv5LogDistance
+import EthLib.Networking.Discv5.Message
 
 namespace Discv5.LookupDistances
 
 /-- The exact target distance is tried first, including zero for equal IDs.
 The two other requests prefer the nearer offset and the higher distance on a tie. -/
 def distances (d : Nat) : List Nat :=
-  d :: (([d + 1, d - 1, d + 2, d - 2].filter fun n => 1 ≤ n && n ≤ 256).take 2)
+  d :: (([d + 1, d - 1, d + 2, d - 2].filter
+    fun n => 1 ≤ n && n ≤ EthLib.Networking.Discv5.MAX_DISTANCE).take 2)
 
 /-- The first distance occupies the low 16 bits of the returned word. -/
 def pack (xs : List Nat) : BitVec 64 :=

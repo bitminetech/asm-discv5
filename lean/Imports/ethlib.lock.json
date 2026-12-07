@@ -2,13 +2,29 @@
   "repository": "https://github.com/ethereum/EthLib",
   "commit": "c8ebfeda63e6603abb6e4db4531f2888bc6b49ec",
   "sha256": {
+    "EthLib/Base/Address.lean": "8c74cae4b4cef4d5e553727e076ad000101ff87bc3aa1274e08b5da299e9a077",
     "EthLib/Base/Base64.lean": "95222e7bfb2f2a88f9a89d8919c6f0d73e1d432cf1f9995c3160aaf1baa1ca70",
+    "EthLib/Base/BigEndian.lean": "cd8989025bef853d3a7ac4288dccbdd4bfe4840223345fb6162d8915a1d309f3",
     "EthLib/Base/ByteOrder.lean": "79237e22bd0686015131334e403955e5b2e178dd89d391cb20aeede85fd92cfd",
+    "EthLib/Base/Bytes.lean": "a7f40a4d0ca9e443efa1611915d83ae0814ce863e814809f5ba12bdc2ab94d9e",
+    "EthLib/Base/Fork.lean": "9ee037d01386841ebbf5a4fe4eca8c1bbf72b016a9390e3b9b31ad2cd12e23c9",
+    "EthLib/Base/U256.lean": "ecd368a8dec1b6033da9ca3bcca0a56d829d4a3f889ef3f729e27c3d25cf2306",
     "EthLib/Networking/Discv5/Distance.lean": "3c3ff3ac7ab79c7539be41e1be68a01f2b0df0d927abdf7f58c9d939483d31b4",
+    "EthLib/Networking/Discv5/Message.lean": "ad647e6f7917cb7025fb99067ff37586066211a33bddbf2b433fa57689093f9d",
+    "EthLib/Serialization/Rlp/Codec.lean": "834bf0699f152fceac21684b08753ecaf786fd6adcb2e565912a4bed88483cea",
     "EthLib/Serialization/Rlp/Decode.lean": "706e995f7b481cafbdb7b03a50c5e952f6de273b7ec8f2e0d9f8e5ccf8e439b7",
     "EthLib/Serialization/Rlp/Encode.lean": "7695312bb6ac496c7c58b9850e25baa87d3b8843c0a08f5a66971bdd8736d007",
     "EthLib/Serialization/Rlp/Item.lean": "5db046b72ff4d291992539425fc85b233a5362568ede151f9dd3a277c2527e91",
     "EthLib/Serialization/Rlp/Scalar.lean": "b07b1bc1b8a15d325261e2112569b5a3fc8b7e40227108a89f43004d78d87136",
     "LICENSE": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673"
+  },
+  "sourceCommits": {
+    "EthLib/Base/Address.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
+    "EthLib/Base/BigEndian.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
+    "EthLib/Base/Bytes.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
+    "EthLib/Base/Fork.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
+    "EthLib/Base/U256.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
+    "EthLib/Networking/Discv5/Message.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
+    "EthLib/Serialization/Rlp/Codec.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d"
   }
 }

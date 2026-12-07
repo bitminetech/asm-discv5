@@ -4,6 +4,8 @@ Node Discovery Protocol v5.1 (discv5) for an Ethereum consensus client, in assem
 
 Standard: [asm-standard@0db3e07](https://github.com/bitminetech/asm-standard/blob/0db3e07f58a9ba89c5b6a46925b179de265ee7e8/ARCHITECTURE.md)
 
+Lean verification imports exact EthLib sources. The DiscV5 message codec uses a revision compatible with the pinned Lean toolchain. [EthLib source pins](lean/Imports/ethlib.lock.json)
+
 <!-- CI generates the supported platforms panel here. -->
 <table><tr><td>
 
