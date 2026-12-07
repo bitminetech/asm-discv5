@@ -346,6 +346,28 @@
       "requirements": "Discv5.Requirements.NodeCount.ARM64.requirements",
       "proofModule": "Equal.Discv5NodeCountARM64",
       "supportModules": ["Proofs.Discv5NodeCountARM64Trace"]
+    },
+    {
+      "function": "discv5_bucket",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "localCalls": [{"function": "discv5_log_distance", "offset": 32}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5BucketARM64",
+      "requirements": "Discv5.Bucket.ARM64.requirements",
+      "proofModule": "Equal.Discv5BucketARM64",
+      "supportModules": ["Proofs.Discv5BucketARM64Contract", "Proofs.Discv5LogDistanceARM64"]
+    },
+    {
+      "function": "discv5_ip_lan",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5IPLANX86_64",
+      "requirements": "Discv5.IPLAN.X86_64.requirements",
+      "proofModule": "Equal.Discv5IPLANX86_64",
+      "supportModules": ["Proofs.Discv5IPLANX86_64Contract"]
     }
   ]
 }

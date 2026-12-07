@@ -771,13 +771,18 @@ discv5_bucket(state, id) -> bucket
 | `state` | input | `State` |
 | `id` | input | `NodeId` |
 
+### Caller must
+
+- Keep the local and candidate node IDs readable and stable through return. Treat both IDs and their addresses as public.
+- Provide the ABI stack frame and keep it private, including saved register values. On ARM64 the frame is 96 bytes aligned to 16 bytes and must be separate from both ID loans, both code ranges, and the continuation.
+
 ### Function does
 
 - Returns 0 for log distances up to 240, else the distance minus 240.
 
 ### Function never
 
-- Writes memory.
+- Changes either input or writes outside its stack frame.
 - Makes an OS call.
 
 ### Limits
@@ -790,6 +795,14 @@ discv5_bucket(state, id) -> bucket
 - Symbol: `discv5_bucket`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the bucket, not a status.
 - Argument order: `state`, `id`.
+
+### Reference
+
+[`Discv5.Bucket.reference`](../../lean/Reference/Discv5Bucket.lean) specifies the bucket as the logarithmic distance with saturating subtraction of 240.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It proves that the caller establishes the verified `discv5_log_distance` contract and that the linked call reaches its exact image. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5BucketARM64.lean)
 
 ## Function `discv5_node_find`
 
@@ -869,7 +882,7 @@ discv5_node_count(scratch, bucket, kind) -> count, free, oldest
 - Symbol: `discv5_node_count`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the count in the result register, the free slot in the second argument register and the oldest slot in the third (rdx and rcx on x86-64).
 - Argument order: `scratch`, `bucket`, `kind`.
-### Formal baseline
+### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeCountARM64.lean)
 
@@ -922,6 +935,7 @@ discv5_ip_lan(endpoint) -> 1 or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including the IPv4-mapped IPv6 path. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5IPLANARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5IPLANX86_64.lean)
 
 ## Function `discv5_prefix_equal`
 

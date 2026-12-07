@@ -585,6 +585,10 @@ discv5_rlp_uint(out, value) -> out after the string
 | `out` | output | up to 9 bytes |
 | `value` | input | u64 in a register |
 
+### Caller must
+
+- Supply a writable span for the exact 1–9 byte encoding. Treat the unsigned value as public because the output reveals it and its encoded length.
+
 ### Function does
 
 - Writes 0x80 for 0, the byte itself below 0x80, else a header and the bytes.
@@ -605,9 +609,8 @@ discv5_rlp_uint(out, value) -> out after the string
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the position after the string, not a status.
 - Argument order: `out`, `value`.
 
-### Formal baseline
+### Proofs
 
-- The caller provides a writable span for the exact 1–9 byte encoding and treats the unsigned value as public. The encoding and its length disclose the value.
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPUIntARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPUIntX86_64.lean)
 - `equal` covers the local RISC-V entry on Linux, including the final compressed return fetch. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPUIntRISCV64.lean)
