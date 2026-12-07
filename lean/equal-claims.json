@@ -935,6 +935,21 @@
       "expectedModule": "Requirements.Discv5LookupDistancesARM64",
       "requirements": "Discv5.LookupDistances.ARM64.requirements",
       "proofModule": "Equal.Discv5LookupDistancesARM64"
+    },
+    {
+      "function": "discv5_owned_key",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "localCalls": [{"function": "discv5_equal", "offset": 76}],
+      "localData": [
+        {"name": "metadata", "site": 36, "view": "Discv5.OwnedKey.ARM64.expectedMetadata"},
+        {"name": "names", "site": 60, "view": "Discv5.OwnedKey.ARM64.expectedNames"}
+      ],
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5OwnedKeyARM64",
+      "requirements": "Discv5.OwnedKey.ARM64.requirements",
+      "proofModule": "Equal.Discv5OwnedKeyARM64"
     }
   ]
 }

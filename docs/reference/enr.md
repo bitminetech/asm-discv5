@@ -812,13 +812,17 @@ discv5_owned_key(key, length) -> 1 or 0
 | `key` | input | length bytes |
 | `length` | input | u64 in a register |
 
+### Caller must
+
+- Supply readable, stable key bytes and the private stack space required by the core ABI. The linked key names and their metadata must remain readable and stable until return.
+
 ### Function does
 
 - Returns 1 for "id", "secp256k1", "ip", "udp", "ip6" and "udp6", else 0.
 
 ### Function never
 
-- Writes memory.
+- Writes outside its private stack.
 - Makes an OS call.
 
 ### Limits
@@ -831,6 +835,10 @@ discv5_owned_key(key, length) -> 1 or 0
 - Symbol: `discv5_owned_key`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `key`, `length`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the six owned keys, the linked byte-comparison call, the exact name and metadata tables, and the private stack frame. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5OwnedKeyARM64.lean)
 
 ## Type `ByteList`
 
