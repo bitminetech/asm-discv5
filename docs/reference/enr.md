@@ -576,6 +576,7 @@ discv5_rlp_bytes(out, data, len) -> out after the string
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including both the one-byte literal and length-prefixed encodings. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPBytesARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the repeated byte copy and eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPBytesX86_64.lean)
 
 ## Function `discv5_rlp_uint`
 

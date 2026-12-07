@@ -389,6 +389,16 @@
       "requirements": "Discv5.Requirements.NodeCount.X86_64.requirements",
       "proofModule": "Equal.Discv5NodeCountX86_64",
       "supportModules": ["Proofs.Discv5NodeCountX86_64Trace"]
+    },
+    {
+      "function": "discv5_rlp_bytes",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RLPBytesX86_64",
+      "requirements": "Discv5.RLPBytes.X86_64.requirements",
+      "proofModule": "Equal.Discv5RLPBytesX86_64",
+      "supportModules": ["Proofs.Discv5RLPBytesX86_64Replay", "Proofs.Discv5StoreBEX86_64Contract"]
     }
   ]
 }
