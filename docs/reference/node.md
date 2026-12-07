@@ -1316,9 +1316,14 @@ discv5_emit_record(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Pass initialized step scratch with a cached local ENR that equals the pinned EthLib encoding and a valid exclusive action buffer.
+- Keep the cached record, scratch metadata, linked code, and private stack space stable and disjoint from action output. The record length and action buffer allocation are public for the trace claim.
+
 ### Function does
 
-- Copies the record into the action.
+- Copies the record into a RECORD action, including its length and zero alignment padding. A full action buffer stays unchanged.
 
 ### Function never
 
@@ -1334,6 +1339,10 @@ discv5_emit_record(scratch) -> nothing
 - Symbol: `discv5_emit_record`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It verifies publication of the EthLib-encoded record, zero padding, full-buffer behavior, and both linked helper calls. [Expected Lean statement](../../lean/Requirements/Discv5EmitRecordARM64.lean)
 
 ## Function `discv5_emit_found`
 

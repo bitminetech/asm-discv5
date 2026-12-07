@@ -1,0 +1,13 @@
+import Proofs.Baseline
+
+namespace Discv5.EmitRecord
+
+def arm64Words : List (BitVec 32) :=
+  [0xa9ba7bfd, 0x910003fd, 0xa90153f3, 0xa9025bf5, 0xa90363f7, 0xa9046bf9, 0xa90573fb,
+   0xaa0003fc, 0xf9400793, 0xf9405e74, 0x91007e82, 0x927df042, 0xd28000a1, 0x97fffc07,
+   0xb40000c0, 0xf9000814, 0x91006000, 0x91030261, 0xaa1403e2, 0x97fff5c9, 0xa94573fb,
+   0xa9446bf9, 0xa94363f7, 0xa9425bf5, 0xa94153f3, 0xa8c67bfd, 0xd65f03c0]
+
+def arm64Image : List UInt8 := Discv5.Baseline.arm64Image arm64Words
+
+end Discv5.EmitRecord
