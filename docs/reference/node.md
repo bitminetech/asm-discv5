@@ -763,17 +763,22 @@ discv5_request_match(scratch, id, request_id, type) -> request or 0
 | `request_id` | input | u64 in a register |
 | `type` | input | u64 in a register |
 
+### Caller must
+
+- Keep the state pointer, request table, node ID, and response endpoint readable and stable through return. Lend a private ABI stack frame. The public observations include the layout, the evaluated guard outcomes, and the first matching slot.
+
 ### Function does
 
-- Returns the request of this message type to the node, with this request ID, sent to the endpoint the response came from; else 0.
+- Returns the first active request with the matching message type, request ID, node ID, and response endpoint, or 0.
 
 ### Function never
 
+- Writes outside its private stack frame.
 - Makes an OS call.
 
 ### Limits
 
-- Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Stack of its own: 64 bytes on x86-64, including the nested call return slot, 96 bytes on ARM64, 112 bytes on RISC-V.
 
 ### ABI
 
@@ -781,6 +786,10 @@ discv5_request_match(scratch, id, request_id, type) -> request or 0
 - Symbol: `discv5_request_match`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the slot or 0, not a status.
 - Argument order: `scratch`, `id`, `request_id`, `type`.
+
+### Proofs
+
+- `equal` checks the local ARM64 entry on Linux, Windows, and macOS. It proves first-match lookup and binds both conditional 32-byte comparisons to the checked `discv5_equal` routine. [Expected Lean statement](../../lean/Requirements/Discv5RequestMatchARM64.lean)
 
 ## Function `discv5_bucket`
 
