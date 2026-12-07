@@ -950,6 +950,20 @@
       "expectedModule": "Requirements.Discv5OwnedKeyARM64",
       "requirements": "Discv5.OwnedKey.ARM64.requirements",
       "proofModule": "Equal.Discv5OwnedKeyARM64"
+    },
+    {
+      "function": "discv5_owned_key",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "localCalls": [{"function": "discv5_equal", "offset": 65}],
+      "localData": [
+        {"name": "metadata", "site": 20, "view": "Discv5.OwnedKey.X86_64.expectedMetadata"},
+        {"name": "names", "site": 49, "view": "Discv5.OwnedKey.X86_64.expectedNames"}
+      ],
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5OwnedKeyX86_64",
+      "requirements": "Discv5.OwnedKey.X86_64.requirements",
+      "proofModule": "Equal.Discv5OwnedKeyX86_64"
     }
   ]
 }
