@@ -1481,6 +1481,7 @@ discv5_request_message(scratch, request) -> nothing
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It checks the final wire bytes against EthLib’s typed PING and FINDNODE encoder, including the eight-byte request ID and the four linked calls. [Expected Lean statement](../../lean/Requirements/Discv5RequestMessageARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the final wire bytes against EthLib’s typed PING and FINDNODE encoder, the four linked calls, and the first return within 1,750 retired instructions. [Expected Lean statement](../../lean/Requirements/Discv5RequestMessageX86_64.lean)
+- `equal` covers RISC-V on Linux. It verifies exact typed EthLib PING and FINDNODE encodings, the output descriptor, bounded first return, and all four linked calls. [Expected Lean statement](../../lean/Requirements/Discv5RequestMessageRISCV64.lean)
 
 ## Function `discv5_request_start`
 

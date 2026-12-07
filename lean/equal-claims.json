@@ -1,6 +1,23 @@
 {
   "claims": [
     {
+      "function": "discv5_request_message",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 184,
+      "localCalls": [
+        {"function": "discv5_store_be", "offset": 58},
+        {"function": "discv5_rlp_uint", "offset": 84},
+        {"function": "discv5_rlp_uint", "offset": 120},
+        {"function": "discv5_msg_finish", "offset": 148}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestMessageRISCV64",
+      "requirements": "Discv5.RequestMessage.RISCV64.requirements",
+      "proofModule": "Equal.Discv5RequestMessageRISCV64"
+    },
+    {
       "function": "discv5_emit_found",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
