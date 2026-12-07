@@ -864,6 +864,20 @@
       "expectedModule": "Requirements.Discv5SessionFindRISCV64",
       "requirements": "Discv5.SessionFind.RISCV64.requirements",
       "proofModule": "Equal.Discv5SessionFindRISCV64"
+    },
+    {
+      "function": "discv5_challenge_find",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 124},
+        {"function": "discv5_equal", "offset": 144}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ChallengeFindARM64",
+      "requirements": "Discv5.ChallengeFind.ARM64.requirements",
+      "proofModule": "Equal.Discv5ChallengeFindARM64"
     }
   ]
 }

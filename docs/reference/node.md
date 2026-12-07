@@ -638,6 +638,10 @@ discv5_challenge_find(scratch, id, endpoint, any) -> challenge or 0
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the slot or 0, not a status.
 - Argument order: `scratch`, `id`, `endpoint`, `any`.
 
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The proof checks both linked comparisons, expiry writes to the visited slots, and selection of the first valid match or the documented fallback. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ChallengeFindARM64.lean)
+
 ## Function `discv5_challenge_new`
 
 Makes a new WHOAREYOU for the sender of the packet received.
