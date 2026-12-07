@@ -1,3 +1,4 @@
+import Proofs.Discv5StoreBEEthLib
 import Requirements.Discv5StoreBERISCV64
 import Proofs.Discv5StoreBERISCV64Contract
 
@@ -181,7 +182,8 @@ private theorem peer_suffix {layout : Placement} {base peer : Address} {s mid t 
   exact StatePath.patch_suffix beforeRun tagged paired
 
 theorem baseline : Equal requirements where
-  reference := fun _ _ _ _ _ entry call i => referenceResult entry call i
+  reference := fun _ _ _ _ _ entry call i => by
+    simpa only [ethlibEncode_eq_encode] using referenceResult entry call i
   abi := by
     intro layout base s t trace entry call
     have kept := (actual entry call).2.1

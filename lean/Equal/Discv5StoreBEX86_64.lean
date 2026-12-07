@@ -1,3 +1,4 @@
+import Proofs.Discv5StoreBEEthLib
 import Requirements.Discv5StoreBEX86_64
 import Proofs.Discv5StoreBEX86_64Concurrency
 
@@ -132,7 +133,8 @@ private theorem patches_commute (s : Cpu) (fit : (output s).Valid)
       (patches_readEq (writeBytes_commute m _ _ _ _ disjoint) rest addr)
 
 theorem baseline : Equal requirements where
-  reference := fun _ _ _ _ e c => references e c
+  reference := fun _ _ _ _ e c => by
+    simpa only [ethlibEncode_eq_encode] using references e c
   abi := by
     intro base s t trace entry call
     obtain ⟨_, _, _, _, stack, kept, extra, _⟩ := actual entry call

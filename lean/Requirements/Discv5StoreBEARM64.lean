@@ -80,7 +80,7 @@ def requirements : Requirements where
   image := arm64Image Image.arm64
   reference := ∀ base s t steps trace, Entry base s → Call base s t steps trace →
     t.mem.readBytes (output s).base (output s).size =
-      encode (s.readReg64 .x1) (output s).size
+      ethlibEncode (s.readReg64 .x1) (output s).size
   abi := ∀ base s t steps trace, Entry base s → Call base s t steps trace →
     keptState t = keptState s ∧ t.sp = s.sp ∧ t.pc = s.readReg64 .lr
   memorySafety := ∀ base s t steps trace, Entry base s → Call base s t steps trace →

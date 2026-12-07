@@ -1,4 +1,5 @@
 import Init.Data.BitVec
+import EthLib.Base.ByteOrder
 
 namespace Discv5.StoreBE
 
@@ -29,5 +30,13 @@ theorem encode_get (value : BitVec 64) (n i : Nat) (valid : i < n) :
       have tail : i < n := by omega
       have offset : n - (i + 1) = n - 1 - i := by omega
       simpa [encode, offset] using ih i tail
+
+/-- The EthLib big-endian encoding of the low `n` bytes. -/
+def ethlibEncode (value : BitVec 64) (n : Nat) : List (BitVec 8) :=
+  (EthLib.Base.ByteOrder.toBE n value.toNat).toList.map UInt8.toBitVec
+
+@[simp] theorem ethlibEncode_length (value : BitVec 64) (n : Nat) :
+    (ethlibEncode value n).length = n := by
+  simp [ethlibEncode]
 
 end Discv5.StoreBE

@@ -66,7 +66,7 @@ def modeledTime (charge : Observation → Nat) (trace : List Observation) : Nat 
 def requirements : Requirements where
   image := imageBytes
   reference := ∀ base s t trace, Entry base s → Call base s t trace →
-    outputBytes t.mem (output s) = encode s.regs.rsi (output s).size
+    outputBytes t.mem (output s) = ethlibEncode s.regs.rsi (output s).size
   abi := ∀ base s t trace, Entry base s → Call base s t trace →
     keptRegs t.regs = keptRegs s.regs ∧ keptExtras t = keptExtras s ∧
     t.regs.rsp = s.regs.rsp + 8#64 ∧ t.rip = s.mem.readSize .q s.regs.rsp

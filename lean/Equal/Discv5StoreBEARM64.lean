@@ -1,3 +1,4 @@
+import Proofs.Discv5StoreBEEthLib
 import Requirements.Discv5StoreBEARM64
 import Proofs.Discv5StoreBEARM64Concurrency
 
@@ -129,7 +130,8 @@ private theorem tracesAgree {base : Addr} {a b a' b' : State} {ka kb : Nat}
   exact ⟨rfl, rfl, rfl⟩
 
 theorem baseline : Equal requirements where
-  reference := fun _ _ _ _ _ entry call => referenceResult entry call
+  reference := fun _ _ _ _ _ entry call => by
+    simpa only [ethlibEncode_eq_encode] using referenceResult entry call
   abi := by
     intro base s t steps trace entry call
     obtain ⟨_, _, _, kept, stack, _⟩ := actual entry call

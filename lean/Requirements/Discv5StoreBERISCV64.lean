@@ -71,7 +71,7 @@ def requirements : Requirements where
   image := Image.riscv64.toList
   reference := ∀ layout base s t trace, Entry layout base s → Call base s t trace →
     ∀ i : Fin (output s).size, virtualMemory layout t (pointer s + BitVec.ofNat 64 i.val) =
-      (encode (inputValue s) (output s).size)[i.val]'(by simp [i.isLt])
+      (ethlibEncode (inputValue s) (output s).size)[i.val]'(by simp [i.isLt])
   abi := ∀ layout base s t trace, Entry layout base s → Call base s t trace →
     Kept s t ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧ t.regs.get? .PC = some (link s)
   memorySafety := ∀ layout base s t trace, Entry layout base s → Call base s t trace →
