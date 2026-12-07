@@ -426,6 +426,7 @@ discv5_action(scratch, kind, size) -> action or 0
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The proof binds the successful path to the verified zeroing routine and checks that the capacity-rejection path leaves the action buffer unchanged. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ActionARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the capacity decision, checked zeroing call, action header writes, and private stack restoration. [Expected Lean statement](../../lean/Requirements/Discv5ActionX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux under the ordinary RAM and alignment assumptions. The proof checks the zeroing call, exact action-buffer updates on success, an unchanged action buffer on rejection, and restoration of the caller's stack and preserved registers. Its 118-byte image requires 120 executable bytes for Sail's four-byte fetch of the final compressed return. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ActionRISCV64.lean)
 
 ## Function `discv5_send_packet`
 
