@@ -24,6 +24,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import sys
 
 OSES = ("linux", "windows", "macos")
@@ -111,17 +112,20 @@ def checked_proofs(receipt_path, roles):
             raise ValueError(f"equal receipt does not match {key}")
     checked = {}
     call_targets = set()
+    registry = runpy.run_path(str(Path(__file__).with_name("check_equal.py")))
     for claim in receipt["checked"]:
         function, isa = claim["function"], claim["isa"]
         key = (function, isa)
         supported = {f"{os_name}-{isa}" for os_name, machine in SUPPORTED if machine == isa}
         shell = "os" in claim
+        environment = registry["environment_boundary"](claim)
         targets = {f"{claim['os']}-{isa}"} if shell else supported
         artifacts = claim["artifacts"]
         previous = checked.setdefault(key, set())
         if (function not in roles or not targets or not targets <= supported or previous & targets or
             claim["proof"] != "equal" or set(artifacts) != targets or
-            (shell and (claim["profile"] != "position-independent-shell-leaf" or claim.get("localCalls")))):
+            (shell and (claim["profile"] not in {registry["SHELL_LEAF"], registry["SHELL_RV64_CLOCK"]} or
+                        claim.get("localCalls")))):
             raise ValueError(f"incomplete or duplicate equal receipt for {isa}.{function}")
         for target, record in artifacts.items():
             if not record["profile"] or not record["loadMapping"] or record["symbol"] != function:
@@ -139,6 +143,12 @@ def checked_proofs(receipt_path, roles):
                 if (not re.fullmatch(r"[0-9a-f]{64}", evidence["sha256"]) or evidence["length"] <= 0
                     or not re.fullmatch(r"0x[0-9a-f]+", evidence["address"])):
                     raise ValueError(f"missing {artifact} identity for {target}.{function}")
+            if environment is not None:
+                locations = {kind: hex(int(record[kind]["address"], 16) + environment["offset"]) for kind in kinds}
+                if record.get("environment") != {**environment, "locations": locations}:
+                    raise ValueError(f"incorrect clock boundary binding for {target}.{function}")
+            elif "environment" in record:
+                raise ValueError(f"unregistered environment binding for {target}.{function}")
             expected_calls = {(call["offset"], call["function"]) for call in claim.get("localCalls", [])}
             calls = record.get("linkedCalls", [])
             if {(call["offset"], call["symbol"]) for call in calls} != expected_calls or len(calls) != len(expected_calls):

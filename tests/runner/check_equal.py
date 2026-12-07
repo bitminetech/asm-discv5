@@ -30,6 +30,8 @@ STACK = "--tstack=400000"
 LEAF = "position-independent-core-leaf"
 DIRECT_CALL = "position-independent-core-direct-call"
 SHELL_LEAF = "position-independent-shell-leaf"
+SHELL_RV64_CLOCK = "position-independent-shell-linux-rv64-clock"
+LINUX_RV64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 10}
 PLATFORM_NAMESPACES = {"linux": "Linux", "windows": "Windows", "macos": "MacOS"}
 
 
@@ -44,6 +46,18 @@ def claim_systems(claim):
 def image_isa(claim):
     isa = claim["isa"]
     return f"{isa}:{claim['os']}" if "os" in claim else isa
+
+
+def environment_boundary(claim):
+    """Return the named environment operation of the approved clock profile."""
+    if claim["profile"] != SHELL_RV64_CLOCK:
+        if "environment" in claim:
+            raise ValueError("an environment boundary requires a dedicated shell profile")
+        return None
+    if (claim_key(claim) != ("discv5_shell_now", "riscv64", "linux") or
+        claim.get("environment") != LINUX_RV64_CLOCK):
+        raise ValueError("invalid Linux RV64 clock boundary")
+    return LINUX_RV64_CLOCK
 
 
 def git(repo, *args):
@@ -63,16 +77,17 @@ def read_claims(trusted):
         key = claim_key(claim)
         if not re.fullmatch(r"discv5_[a-z0-9_]+", fn) or isa not in TARGETS or key in keys:
             raise ValueError(f"invalid or duplicate equal claim for {isa}.{fn}")
+        environment_boundary(claim)
         shell = "os" in claim
         if shell:
-            if (claim["os"] not in TARGETS[isa][2] or profile != SHELL_LEAF or
-                not fn.startswith("discv5_shell_") or claim.get("localData")):
-                raise ValueError(f"{fn}: invalid shell target or leaf profile")
+            if (claim["os"] not in TARGETS[isa][2] or profile not in {SHELL_LEAF, SHELL_RV64_CLOCK} or
+                not fn.startswith("discv5_shell_") or claim.get("localData") or claim.get("localCalls")):
+                raise ValueError(f"{fn}: invalid shell target or boundary profile")
         elif profile not in {LEAF, DIRECT_CALL} or fn.startswith("discv5_shell_"):
             raise ValueError(f"{fn}: invalid core profile for {isa}")
         keys.add(key)
         calls = claim.get("localCalls", [])
-        if (profile in {LEAF, SHELL_LEAF} and calls) or (profile == DIRECT_CALL and not calls):
+        if (profile == LEAF and calls) or (profile == DIRECT_CALL and not calls):
             raise ValueError(f"{fn}: invalid call profile for {isa}")
         offsets = set()
         call_alignment = {"arm64": 4, "x86_64": 1, "riscv64": 2}[isa]

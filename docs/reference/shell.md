@@ -380,9 +380,15 @@ Reads the monotonic clock in milliseconds.
 discv5_shell_now() -> milliseconds
 ```
 
+### Caller must
+
+- On Linux RISC-V, provide an aligned stack and a private, writable and readable 16-byte `timespec` slot below it for the duration of the call.
+- On Linux RISC-V, provide a synchronous `clock_gettime` boundary with the Linux RV64 ABI. Linux may copy part of the slot before reporting an error. The call leaves no pending access to the slot.
+
 ### Function does
 
 - Returns 0 when the clock fails (Linux and macOS).
+- On Linux RISC-V, invokes `clock_gettime(CLOCK_MONOTONIC)` once. A successful result supplies nonnegative seconds and normalized nanoseconds. The adapter returns `seconds * 1000 + nanoseconds / 1000000` in the unsigned 64-bit return register, truncating submilliseconds and wrapping modulo 2⁶⁴.
 
 ### Function never
 
@@ -397,6 +403,10 @@ discv5_shell_now() -> milliseconds
 - Role: L0.
 - Symbol: `discv5_shell_now`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns milliseconds, not a status.
+
+### Proofs
+
+- `equal` covers Linux RISC-V under the declared clock boundary, including error returns and partial writes. It bounds user instructions and the single environment step. The timing model accounts for multiplication and division costs using their public operands. Linux supplies the elapsed time spent inside the syscall. [Expected Lean statement](../../lean/Requirements/Discv5ShellNowLinuxRISCV64.lean) · [Linux v6.12 syscall assignment](https://github.com/torvalds/linux/blob/v6.12/include/uapi/asm-generic/unistd.h) · [Linux v6.12 clock implementation](https://github.com/torvalds/linux/blob/v6.12/kernel/time/time.c)
 
 ## Type `ShellContext`
 

@@ -1,6 +1,24 @@
 {
   "claims": [
     {
+      "function": "discv5_shell_now",
+      "isa": "riscv64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-rv64-clock",
+      "environment": {
+        "operation": "clock_gettime",
+        "number": 113,
+        "clock": "CLOCK_MONOTONIC",
+        "offset": 10
+      },
+      "entryAlignment": 4,
+      "executableExtent": 52,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellNowLinuxRISCV64",
+      "requirements": "Discv5.ShellNow.LinuxRISCV64.requirements",
+      "proofModule": "Equal.Discv5ShellNowLinuxRISCV64"
+    },
+    {
       "function": "discv5_shell_sockaddr",
       "isa": "x86_64",
       "os": "linux",

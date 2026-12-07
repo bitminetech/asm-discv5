@@ -40,9 +40,10 @@ def x86_calls(body, bindings):
     return branches
 
 
-def riscv_calls(body, bindings):
-    """Decode RV64 compressed boundaries and the signed direct JAL destinations."""
+def riscv_calls(body, bindings, syscall=None):
+    """Decode instruction boundaries, direct JAL destinations, and a registered ECALL."""
     branches = {}
+    ecalls = set()
     offset = 0
     while offset < len(body):
         half = int.from_bytes(body[offset:offset + 2], "little")
@@ -56,6 +57,8 @@ def riscv_calls(body, bindings):
         word = int.from_bytes(body[offset:offset + 4], "little")
         op = word & 0x7F
         rd = (word >> 7) & 31
+        if word == 0x00000073:
+            ecalls.add(offset)
         if op == 0x67 and word != 0x00008067:
             raise ValueError(f"unsupported RISC-V indirect transfer at {offset:#x}")
         if op == 0x6F and rd != 0:
@@ -67,6 +70,8 @@ def riscv_calls(body, bindings):
         offset += 4
     if offset != len(body) or set(branches) != {call["offset"] for call in bindings}:
         raise ValueError("reviewed call sites do not match the RISC-V JAL instructions")
+    if ecalls != (set() if syscall is None else {syscall}):
+        raise ValueError("reviewed environment sites do not match the RISC-V ECALL instructions")
     return branches
 
 
@@ -147,6 +152,7 @@ def verify(build, claims, modeled, modeled_data=None):
         shell = "os" in claim
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
+        environment = registry["environment_boundary"](claim)
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
         if shell:
             if calls_at:
@@ -154,7 +160,7 @@ def verify(build, claims, modeled, modeled_data=None):
             if isa == "arm64":
                 arm64_calls(body, [])
             elif isa == "riscv64":
-                riscv_calls(body, [])
+                riscv_calls(body, [], None if environment is None else environment["offset"])
         else:
             calls = build / f"linux-{isa}" / "calls.txt"
             actual_calls = {callee for caller, callee in (row.split() for row in calls.read_text().splitlines())
@@ -195,6 +201,10 @@ def verify(build, claims, modeled, modeled_data=None):
                     binary, os_name, isa, image, verify_loader=True, call_bindings={symbol: native_calls},
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
                     entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell)[symbol]
+            if environment is not None:
+                locations = {kind: hex(int(record[kind]["address"], 16) + environment["offset"])
+                             for kind in ("archive", "node", "runner") if kind in record}
+                record["environment"] = {**environment, "locations": locations}
             artifacts[target] = record
         checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim), "artifacts": artifacts})
     bind_local_calls(checked, expected)
