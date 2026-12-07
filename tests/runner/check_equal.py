@@ -31,7 +31,14 @@ LEAF = "position-independent-core-leaf"
 DIRECT_CALL = "position-independent-core-direct-call"
 SHELL_LEAF = "position-independent-shell-leaf"
 SHELL_RV64_CLOCK = "position-independent-shell-linux-rv64-clock"
+SHELL_ARM64_CLOCK = "position-independent-shell-linux-arm64-clock"
 LINUX_RV64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 10}
+LINUX_ARM64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 16}
+SHELL_CLOCK_TARGETS = {
+    SHELL_RV64_CLOCK: (("discv5_shell_now", "riscv64", "linux"), LINUX_RV64_CLOCK),
+    SHELL_ARM64_CLOCK: (("discv5_shell_now", "arm64", "linux"), LINUX_ARM64_CLOCK),
+}
+SHELL_PROFILES = {SHELL_LEAF, *SHELL_CLOCK_TARGETS}
 PLATFORM_NAMESPACES = {"linux": "Linux", "windows": "Windows", "macos": "MacOS"}
 
 
@@ -50,14 +57,15 @@ def image_isa(claim):
 
 def environment_boundary(claim):
     """Return the named environment operation of the approved clock profile."""
-    if claim["profile"] != SHELL_RV64_CLOCK:
+    target = SHELL_CLOCK_TARGETS.get(claim["profile"])
+    if target is None:
         if "environment" in claim:
             raise ValueError("an environment boundary requires a dedicated shell profile")
         return None
-    if (claim_key(claim) != ("discv5_shell_now", "riscv64", "linux") or
-        claim.get("environment") != LINUX_RV64_CLOCK):
-        raise ValueError("invalid Linux RV64 clock boundary")
-    return LINUX_RV64_CLOCK
+    key, operation = target
+    if claim_key(claim) != key or claim.get("environment") != operation:
+        raise ValueError("invalid Linux clock boundary")
+    return operation
 
 
 def git(repo, *args):
@@ -80,7 +88,7 @@ def read_claims(trusted):
         environment_boundary(claim)
         shell = "os" in claim
         if shell:
-            if (claim["os"] not in TARGETS[isa][2] or profile not in {SHELL_LEAF, SHELL_RV64_CLOCK} or
+            if (claim["os"] not in TARGETS[isa][2] or profile not in SHELL_PROFILES or
                 not fn.startswith("discv5_shell_") or claim.get("localData") or claim.get("localCalls")):
                 raise ValueError(f"{fn}: invalid shell target or boundary profile")
         elif profile not in {LEAF, DIRECT_CALL} or fn.startswith("discv5_shell_"):

@@ -10,13 +10,16 @@ import subprocess
 import sys
 
 
-def arm64_calls(body, bindings):
-    """Recover every direct BL target from the exact little-endian image."""
+def arm64_calls(body, bindings, syscall=None):
+    """Recover direct BL targets and a registered SVC from the exact image."""
     if len(body) % 4:
         raise ValueError("an ARM64 call image must contain complete instruction words")
     branches = {}
+    supervisor_calls = {}
     for offset in range(0, len(body), 4):
         word = int.from_bytes(body[offset:offset + 4], "little")
+        if (word & 0xFFE0001F) == 0xD4000001:
+            supervisor_calls[offset] = (word >> 5) & 0xFFFF
         if (word & 0xFFFFFC1F) in {0xD61F0000, 0xD63F0000}:
             raise ValueError(f"indirect branch at {offset:#x} requires a separate target proof")
         if word >> 26 == 0b100101:
@@ -25,6 +28,8 @@ def arm64_calls(body, bindings):
             branches[offset] = offset + 4 * displacement
     if set(branches) != {call["offset"] for call in bindings}:
         raise ValueError("reviewed call sites do not match the BL instructions in the image")
+    if supervisor_calls != ({} if syscall is None else {syscall: 0}):
+        raise ValueError("reviewed environment sites do not match ARM64 SVC #0 instructions")
     return branches
 
 
@@ -157,10 +162,11 @@ def verify(build, claims, modeled, modeled_data=None):
         if shell:
             if calls_at:
                 raise ValueError(f"{isa}.{fn}: shell leaf contains registered calls")
+            syscall = None if environment is None else environment["offset"]
             if isa == "arm64":
-                arm64_calls(body, [])
+                arm64_calls(body, [], syscall)
             elif isa == "riscv64":
-                riscv_calls(body, [], None if environment is None else environment["offset"])
+                riscv_calls(body, [], syscall)
         else:
             calls = build / f"linux-{isa}" / "calls.txt"
             actual_calls = {callee for caller, callee in (row.split() for row in calls.read_text().splitlines())

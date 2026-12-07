@@ -124,8 +124,7 @@ def checked_proofs(receipt_path, roles):
         previous = checked.setdefault(key, set())
         if (function not in roles or not targets or not targets <= supported or previous & targets or
             claim["proof"] != "equal" or set(artifacts) != targets or
-            (shell and (claim["profile"] not in {registry["SHELL_LEAF"], registry["SHELL_RV64_CLOCK"]} or
-                        claim.get("localCalls")))):
+            (shell and (claim["profile"] not in registry["SHELL_PROFILES"] or claim.get("localCalls")))):
             raise ValueError(f"incomplete or duplicate equal receipt for {isa}.{function}")
         for target, record in artifacts.items():
             if not record["profile"] or not record["loadMapping"] or record["symbol"] != function:
