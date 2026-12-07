@@ -742,6 +742,7 @@ discv5_request_find(scratch, nonce) -> request or 0
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It proves first-match selection and binds each nonce comparison to the checked `discv5_equal` routine. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RequestFindARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the loop through active requests, the checked nonce comparison, and restoration through the caller return slot. [Expected Lean statement](../../lean/Requirements/Discv5RequestFindX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux, including the linked nonce comparison, first-match lookup, and exact stack restoration under the Linux RAM grants. [Expected Lean statement](../../lean/Requirements/Discv5RequestFindRISCV64.lean)
 
 ## Function `discv5_request_match`
 
