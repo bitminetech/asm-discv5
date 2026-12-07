@@ -1,10 +1,12 @@
-"""Bind approved core proof images to the archives and loaded binaries."""
+"""Bind approved proof images to the archives and loaded binaries."""
 
 import argparse
 from contextlib import redirect_stdout
+import hashlib
 import json
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 
 
@@ -69,7 +71,7 @@ def riscv_calls(body, bindings):
 
 
 def bind_local_calls(checked, expected):
-    by_key = {(claim["isa"], claim["function"]): claim for claim in checked}
+    by_key = {(claim["isa"], claim["function"]): claim for claim in checked if "os" not in claim}
     for claim in checked:
         fn, isa = claim["function"], claim["isa"]
         bindings = claim.get("localCalls", [])
@@ -130,26 +132,35 @@ def read_local_data(path, claims):
 def verify(build, claims, modeled, modeled_data=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
-    targets = runpy.run_path(str(here / "check_equal.py"))["TARGETS"]
-    expected = tools["read_images"](modeled, require_all_isas=False)
-    if set(expected) != {(claim["isa"], claim["function"]) for claim in claims}:
+    registry = runpy.run_path(str(here / "check_equal.py"))
+    targets = registry["TARGETS"]
+    expected = tools["read_images"](modeled, require_all_isas=False, allow_platform_variants=True)
+    if set(expected) != {(registry["image_isa"](claim), claim["function"]) for claim in claims}:
         raise ValueError("the exported images do not match the approved claim set")
-    registered = {(claim["isa"], claim["function"]): claim for claim in claims}
+    registered = {(claim["isa"], claim["function"]): claim for claim in claims if "os" not in claim}
     expected_data = read_local_data(modeled_data, claims)
 
     checked = []
     for claim in claims:
         fn, isa = claim["function"], claim["isa"]
-        namespace, abi, systems = targets[isa]
-        calls = build / f"linux-{isa}" / "calls.txt"
-        actual_calls = set()
-        for row in calls.read_text().splitlines():
-            caller, callee = row.split()
-            if caller == fn:
-                actual_calls.add(callee)
+        _, abi, _ = targets[isa]
+        shell = "os" in claim
+        systems = registry["claim_systems"](claim)
+        body = expected[registry["image_isa"](claim), fn]
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
-        if actual_calls != set(calls_at.values()):
-            raise ValueError(f"{isa}.{fn}: built calls differ from the registered callee contracts")
+        if shell:
+            if calls_at:
+                raise ValueError(f"{isa}.{fn}: shell leaf contains registered calls")
+            if isa == "arm64":
+                arm64_calls(body, [])
+            elif isa == "riscv64":
+                riscv_calls(body, [])
+        else:
+            calls = build / f"linux-{isa}" / "calls.txt"
+            actual_calls = {callee for caller, callee in (row.split() for row in calls.read_text().splitlines())
+                            if caller == fn}
+            if actual_calls != set(calls_at.values()):
+                raise ValueError(f"{isa}.{fn}: built calls differ from the registered callee contracts")
         artifacts = {}
         for os_name in systems:
             target = f"{os_name}-{isa}"
@@ -159,27 +170,33 @@ def verify(build, claims, modeled, modeled_data=None):
             if os_name == "macos":
                 native_calls = {offset: registered[isa, callee].get("macosSymbol", callee)
                                 for offset, callee in calls_at.items()}
-            image = {symbol: expected[isa, fn]}
+            image = {symbol: body}
             local_data = [expected_data[isa, fn, binding["name"]] for binding in claim.get("localData", [])]
             archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
                                              verify_loader=True, call_bindings={symbol: native_calls},
-                                             data_bindings={symbol: local_data})
+                                             data_bindings={symbol: local_data},
+                                             member="shell.o" if shell else "discv5.o")
             suffix = ".exe" if os_name == "windows" else ""
-            artifacts[target] = {
+            record = {
                 "profile": f"{os_name}-{abi}-{claim['profile']}",
                 "loadMapping": "pc = linked symbol address + executable loader slide + byte offset",
                 "symbol": fn,
                 "nativeSymbol": symbol,
                 "archive": archive[symbol],
-                **{name: tools["check_image"](directory / (name + suffix), os_name, isa, image,
-                                              verify_loader=True,
-                                              call_bindings={symbol: native_calls},
-                                              data_bindings={symbol: local_data},
-                                              executable_extent=claim.get("executableExtent"),
-                                              entry_alignment=claim.get("entryAlignment", 1))[symbol]
-                   for name in ("runner", "node")},
             }
-        checked.append({**claim, "proof": "equal", "theorem": f"{namespace}.{fn}.equal", "artifacts": artifacts})
+            for name in ("runner", "node"):
+                binary = directory / (name + suffix)
+                if shell and name == "runner":
+                    symbols = subprocess.check_output(["llvm-nm", "--defined-only", binary], text=True)
+                    if not any(line.split()[-1:] == [symbol] for line in symbols.splitlines()):
+                        record["runnerAbsent"] = hashlib.sha256(binary.read_bytes()).hexdigest()
+                        continue
+                record[name] = tools["check_image"](
+                    binary, os_name, isa, image, verify_loader=True, call_bindings={symbol: native_calls},
+                    data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
+                    entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell)[symbol]
+            artifacts[target] = record
+        checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim), "artifacts": artifacts})
     bind_local_calls(checked, expected)
     return checked
 

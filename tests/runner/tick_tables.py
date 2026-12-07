@@ -109,23 +109,32 @@ def checked_proofs(receipt_path, roles):
                        ("ciRun", "GITHUB_RUN_ID"), ("ciAttempt", "GITHUB_RUN_ATTEMPT")):
         if not os.environ.get(key) or receipt[field] != os.environ[key]:
             raise ValueError(f"equal receipt does not match {key}")
-    checked = set()
+    checked = {}
     call_targets = set()
     for claim in receipt["checked"]:
         function, isa = claim["function"], claim["isa"]
         key = (function, isa)
-        targets = {f"{os_name}-{isa}" for os_name, machine in SUPPORTED if machine == isa}
+        supported = {f"{os_name}-{isa}" for os_name, machine in SUPPORTED if machine == isa}
+        shell = "os" in claim
+        targets = {f"{claim['os']}-{isa}"} if shell else supported
         artifacts = claim["artifacts"]
-        if (function not in roles or not targets or key in checked or claim["proof"] != "equal"
-            or set(artifacts) != targets):
-            raise ValueError(f"incomplete equal receipt for {isa}.{function}")
+        previous = checked.setdefault(key, set())
+        if (function not in roles or not targets or not targets <= supported or previous & targets or
+            claim["proof"] != "equal" or set(artifacts) != targets or
+            (shell and (claim["profile"] != "position-independent-shell-leaf" or claim.get("localCalls")))):
+            raise ValueError(f"incomplete or duplicate equal receipt for {isa}.{function}")
         for target, record in artifacts.items():
             if not record["profile"] or not record["loadMapping"] or record["symbol"] != function:
                 raise ValueError(f"missing profile or loader binding for {target}.{function}")
             expected_symbol = claim.get("macosSymbol", function) if target.startswith("macos-") else function
             if record.get("nativeSymbol", function) != expected_symbol:
                 raise ValueError(f"incorrect native symbol binding for {target}.{function}")
-            for artifact in ("archive", "runner", "node"):
+            kinds = {"archive", "runner", "node"}
+            if "runnerAbsent" in record:
+                if not shell or "runner" in record or not re.fullmatch(r"[0-9a-f]{64}", record["runnerAbsent"]):
+                    raise ValueError(f"invalid runner absence for {target}.{function}")
+                kinds.remove("runner")
+            for artifact in kinds:
                 evidence = record[artifact]
                 if (not re.fullmatch(r"[0-9a-f]{64}", evidence["sha256"]) or evidence["length"] <= 0
                     or not re.fullmatch(r"0x[0-9a-f]+", evidence["address"])):
@@ -135,13 +144,14 @@ def checked_proofs(receipt_path, roles):
             if {(call["offset"], call["symbol"]) for call in calls} != expected_calls or len(calls) != len(expected_calls):
                 raise ValueError(f"incomplete call bindings for {target}.{function}")
             for call in calls:
-                if set(call["locations"]) != {"archive", "runner", "node"}:
+                if set(call["locations"]) != kinds:
                     raise ValueError(f"incomplete linked locations for {target}.{function}")
-                call_targets.add((call["symbol"], isa))
-        checked.add(key)
-    if not call_targets <= checked:
+                call_targets.add((call["symbol"], isa, target))
+        previous.update(targets)
+    if any(target not in checked.get((fn, isa), ()) for fn, isa, target in call_targets):
         raise ValueError("equal receipt is missing verified callee claims")
-    return checked
+    return {(function, isa) for (function, isa), targets in checked.items()
+            if all(f"{os_name}-{isa}" in targets for os_name, machine in SUPPORTED if machine == isa)}
 
 
 def table(function, role, results_dir, graphs, roles, proofs):

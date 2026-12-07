@@ -1,4 +1,4 @@
-"""Check registered core proofs against an externally pinned expected checkout."""
+"""Check registered assembly proofs against an externally pinned expected checkout."""
 
 import argparse
 import hashlib
@@ -29,6 +29,21 @@ PINNED_SOURCE_ROOTS["EthLib"] = Path("lean/Imports/ethlib")
 STACK = "--tstack=400000"
 LEAF = "position-independent-core-leaf"
 DIRECT_CALL = "position-independent-core-direct-call"
+SHELL_LEAF = "position-independent-shell-leaf"
+PLATFORM_NAMESPACES = {"linux": "Linux", "windows": "Windows", "macos": "MacOS"}
+
+
+def claim_key(claim):
+    return claim["function"], claim["isa"], claim.get("os")
+
+
+def claim_systems(claim):
+    return (claim["os"],) if "os" in claim else TARGETS[claim["isa"]][2]
+
+
+def image_isa(claim):
+    isa = claim["isa"]
+    return f"{isa}:{claim['os']}" if "os" in claim else isa
 
 
 def git(repo, *args):
@@ -45,12 +60,19 @@ def read_claims(trusted):
     for claim in claims:
         fn, isa = claim["function"], claim["isa"]
         profile = claim["profile"]
-        if (not re.fullmatch(r"discv5_[a-z0-9_]+", fn) or isa not in TARGETS or (fn, isa) in keys
-            or profile not in {LEAF, DIRECT_CALL}):
-            raise ValueError(f"invalid or duplicate core claim for {isa}.{fn}")
-        keys.add((fn, isa))
+        key = claim_key(claim)
+        if not re.fullmatch(r"discv5_[a-z0-9_]+", fn) or isa not in TARGETS or key in keys:
+            raise ValueError(f"invalid or duplicate equal claim for {isa}.{fn}")
+        shell = "os" in claim
+        if shell:
+            if (claim["os"] not in TARGETS[isa][2] or profile != SHELL_LEAF or
+                not fn.startswith("discv5_shell_") or claim.get("localData")):
+                raise ValueError(f"{fn}: invalid shell target or leaf profile")
+        elif profile not in {LEAF, DIRECT_CALL} or fn.startswith("discv5_shell_"):
+            raise ValueError(f"{fn}: invalid core profile for {isa}")
+        keys.add(key)
         calls = claim.get("localCalls", [])
-        if (profile == LEAF and calls) or (profile == DIRECT_CALL and not calls):
+        if (profile in {LEAF, SHELL_LEAF} and calls) or (profile == DIRECT_CALL and not calls):
             raise ValueError(f"{fn}: invalid call profile for {isa}")
         offsets = set()
         call_alignment = {"arm64": 4, "x86_64": 1, "riscv64": 2}[isa]
@@ -75,7 +97,7 @@ def read_claims(trusted):
             raise ValueError(f"{fn}: expected a power-of-two entry alignment")
         if "executableExtent" in claim and (type(claim["executableExtent"]) is not int or claim["executableExtent"] <= 0):
             raise ValueError(f"{fn}: invalid executable extent")
-        if "macosSymbol" in claim and ("macos" not in TARGETS[isa][2] or claim["macosSymbol"] != f"_{fn}"):
+        if "macosSymbol" in claim and ("macos" not in claim_systems(claim) or claim["macosSymbol"] != f"_{fn}"):
             raise ValueError(f"{fn}: invalid exported Mach-O symbol")
         data_names = set()
         data_sites = set()
@@ -93,7 +115,7 @@ def read_claims(trusted):
 
 def proof_order(claims):
     """Require registered callee proofs and order them before their callers."""
-    by_key = {(claim["function"], claim["isa"]): claim for claim in claims}
+    by_key = {claim_key(claim): claim for claim in claims}
     ordered = {}
     active = set()
 
@@ -108,7 +130,7 @@ def proof_order(claims):
         active.add(key)
         dependencies = set()
         for call in claim.get("localCalls", []):
-            callee = (call["function"], claim["isa"])
+            callee = (call["function"], claim["isa"], None)
             dependencies.update(visit(callee))
             dependencies.add(callee)
         ordered[key] = claim, dependencies
@@ -139,7 +161,9 @@ def check_context(args, claims):
         raise ValueError("the expected source checkout must be clean")
     fixed = [WORKFLOW, REGISTRY, ".gitmodules", "lean/Imports", "lean/Models/SailPlatform", "lakefile.toml",
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
-             "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py"]
+             "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
+             "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
+             "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
                     args.revision, args.commit, "--", *fixed], check=True)
     subprocess.run([sys.executable, "-I", str(args.trusted / "tests/runner/check_ethlib.py")], check=True)
@@ -155,7 +179,7 @@ def check_context(args, claims):
         if (current != pinned or not re.search(r"^- Role: L[0-3]\.$", pinned, re.M)
             or not all(f"### {heading}\n" in pinned for heading in headings)
             or proof_link not in pinned):
-            raise ValueError(f"{fn}: the documented core requirements must match the reviewed statement")
+            raise ValueError(f"{fn}: the documented requirements must match the reviewed statement")
 
 
 def docker(image, directory, mounts):
@@ -206,7 +230,10 @@ def check_pinned_dependencies(args, output, imported_proofs):
 
 
 def theorem_name(claim):
-    return f"{TARGETS[claim['isa']][0]}.{claim['function']}.equal"
+    namespace = TARGETS[claim["isa"]][0]
+    if "os" in claim:
+        namespace += "." + PLATFORM_NAMESPACES[claim["os"]]
+    return f"{namespace}.{claim['function']}.equal"
 
 
 def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependencies):
@@ -290,7 +317,7 @@ def export_images(args, claims, image, lean, lean_path, work):
     lines = [imports, "def main : IO Unit := do"]
     for claim in claims:
         view = claim["requirements"] + ".image"
-        header = f"{claim['isa']} {claim['function']}"
+        header = f"{image_isa(claim)} {claim['function']}"
         lines.append(f'  IO.println ("{header} " ++ String.intercalate " " ({view}.map toString))')
         for binding in claim.get("localData", []):
             name, data_view = binding["name"], binding["view"]

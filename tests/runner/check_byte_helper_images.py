@@ -34,12 +34,14 @@ RISCV_BRANCHES = {
 }
 
 
-def read_images(path, require_all_isas=True):
+def read_images(path, require_all_isas=True, allow_platform_variants=False):
     images = {}
     for line in path.read_text().splitlines():
         isa, symbol, encoded = line.split(maxsplit=2)
         key = (isa, symbol)
-        if isa not in TARGETS or not re.fullmatch(r"discv5_[a-z0-9_]+", symbol) or key in images:
+        arch, separator, os_name = isa.partition(":")
+        valid_target = arch in TARGETS and (not separator or (allow_platform_variants and os_name in TARGETS[arch]))
+        if not valid_target or not re.fullmatch(r"discv5_[a-z0-9_]+", symbol) or key in images:
             raise ValueError(f"{path}: invalid image key {key}")
         images[key] = bytes(int(octet) for octet in encoded.split())
     if not images:
@@ -389,7 +391,7 @@ def check_linked_mapping(binary, os_name, address, size):
 
 
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
-                executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None):
+                executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -423,7 +425,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
             applied.extend(relocate_text(actual, address, isa, symbols, remaining, calls))
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
-        if isa == "x86_64" and calls and not archive:
+        if isa == "x86_64" and (calls or verify_leaf) and not archive:
             check_x86_calls(binary, address, actual, calls)
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
@@ -446,13 +448,14 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
     return checked
 
 
-def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None, data_bindings=None):
+def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None, data_bindings=None,
+                  member="discv5.o"):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
-    if members.count("discv5.o") != 1:
-        raise ValueError(f"{archive}: expected one discv5.o member")
+    if members.count(member) != 1:
+        raise ValueError(f"{archive}: expected one {member} member")
     with tempfile.TemporaryDirectory(prefix="discv5-image-") as directory:
-        obj = Path(directory) / "discv5.o"
-        obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "discv5.o"]))
+        obj = Path(directory) / member
+        obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, member]))
         return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader,
                            call_bindings=call_bindings, data_bindings=data_bindings)
 
