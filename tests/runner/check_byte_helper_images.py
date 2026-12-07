@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 
 
+X86_REL32 = {"IMAGE_REL_AMD64_REL32", "X86_64_RELOC_BRANCH"}
+
 TARGETS = {
     "arm64": ("linux", "windows", "macos"),
     "x86_64": ("linux", "windows", "macos"),
@@ -91,7 +93,7 @@ def relocate_text(body, address, isa, symbols, relocations, calls):
     for site, kind, target in relocations:
         if kind == "R_RISCV_ALIGN":
             width = int(target.removeprefix("*ABS*+"), 16)
-        elif kind == "IMAGE_REL_ARM64_BRANCH26":
+        elif kind == "IMAGE_REL_ARM64_BRANCH26" or kind in X86_REL32:
             width = 4
         else:
             width = RISCV_BRANCHES.get(kind, (16,))[0]
@@ -110,8 +112,21 @@ def relocate_text(body, address, isa, symbols, relocations, calls):
             body[index:index + 4] = word.to_bytes(4, "little")
             applied.append({"offset": index, "type": kind, "targetSymbol": target})
             continue
+        if isa == "x86_64" and kind in X86_REL32:
+            # These PC-relative relocations start at the operand after E8.
+            index = site - address
+            if (index < 1 or index + 4 > len(body) or calls.get(index - 1) != target
+                or body[index - 1:index + 4] != bytes.fromhex("e8 00 00 00 00")):
+                raise ValueError(f"unexpected x86-64 CALL relocation at {site:#x} to {target}")
+            destination = symbol_address(symbols, target)
+            displacement = destination - (site + 4)
+            if not -(1 << 31) <= displacement < 1 << 31:
+                raise ValueError(f"invalid x86-64 CALL displacement at {site:#x} to {target}")
+            body[index:index + 4] = displacement.to_bytes(4, "little", signed=True)
+            applied.append({"offset": index, "type": kind, "targetSymbol": target})
+            continue
         if isa != "riscv64" or kind not in RISCV_BRANCHES:
-            raise ValueError(f"unexpected {kind} relocation touching the leaf at {site:#x}")
+            raise ValueError(f"unexpected {kind} relocation touching the verified code at {site:#x}")
         width, bits, positions = RISCV_BRANCHES[kind]
         index = site - address
         destination = symbol_address(symbols, target)
@@ -126,6 +141,35 @@ def relocate_text(body, address, isa, symbols, relocations, calls):
         body[index:index + width] = word.to_bytes(width, "little")
         applied.append({"offset": index, "type": kind, "targetOffset": destination - address})
     return applied
+
+
+def check_x86_calls(binary, start, body, bindings):
+    """Confirm every instruction boundary and direct call in a linked x86-64 range."""
+    end = start + len(body)
+    disassembly = subprocess.check_output(
+        ["llvm-objdump", "-d", f"--start-address={start:#x}", f"--stop-address={end:#x}", binary],
+        text=True)
+    next_ip = start
+    calls = set()
+    for address, encoding, mnemonic, operands in re.findall(
+        r"^\s*([0-9a-f]+):\s*((?:[0-9a-f]{2} )+)[ \t]+(\S+)[ \t]*([^\n]*)$", disassembly, re.M
+    ):
+        ip = int(address, 16)
+        encoded = bytes.fromhex(encoding)
+        offset = ip - start
+        if ip != next_ip or not encoded or body[offset:offset + len(encoded)] != encoded:
+            raise ValueError(f"{binary}: incomplete x86-64 instruction coverage at {ip:#x}")
+        next_ip += len(encoded)
+        if mnemonic.startswith("call"):
+            if len(encoded) != 5 or encoded[0] != 0xE8:
+                raise ValueError(f"{binary}: indirect or unsupported x86-64 CALL at {ip:#x}")
+            calls.add(offset)
+        elif mnemonic.startswith("j") or mnemonic.startswith("loop"):
+            match = re.match(r"0x([0-9a-f]+)\b", operands)
+            if not match or not start <= int(match[1], 16) < end:
+                raise ValueError(f"{binary}: unsupported x86-64 branch at {ip:#x}")
+    if next_ip != end or calls != set(bindings):
+        raise ValueError(f"{binary}: x86-64 decode or call offsets differ from the reviewed range")
 
 
 def check_linked_mapping(binary, os_name, address, size):
@@ -197,6 +241,8 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         applied = relocate_text(actual, address, isa, symbols, relocations, calls)
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
+        if isa == "x86_64" and calls and not archive:
+            check_x86_calls(binary, address, actual, calls)
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
         if verify_loader:

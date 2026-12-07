@@ -368,6 +368,27 @@
       "requirements": "Discv5.IPLAN.X86_64.requirements",
       "proofModule": "Equal.Discv5IPLANX86_64",
       "supportModules": ["Proofs.Discv5IPLANX86_64Contract"]
+    },
+    {
+      "function": "discv5_rlp_bytes",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RLPBytesARM64",
+      "requirements": "Discv5.RLPBytes.ARM64.requirements",
+      "proofModule": "Equal.Discv5RLPBytesARM64",
+      "supportModules": ["Proofs.Discv5RLPBytesARM64", "Proofs.Discv5StoreBEARM64Contract"]
+    },
+    {
+      "function": "discv5_node_count",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodeCountX86_64",
+      "requirements": "Discv5.Requirements.NodeCount.X86_64.requirements",
+      "proofModule": "Equal.Discv5NodeCountX86_64",
+      "supportModules": ["Proofs.Discv5NodeCountX86_64Trace"]
     }
   ]
 }

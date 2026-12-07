@@ -548,6 +548,11 @@ discv5_rlp_bytes(out, data, len) -> out after the string
 | `data` | input | len bytes |
 | `len` | input | u64 in a register |
 
+### Caller must
+
+- Keep the source bytes readable and stable through return. Supply a separate writable output span sized for the encoding.
+- Treat the byte string and length as public because the encoding reveals both, including the one-byte literal decision.
+
 ### Function does
 
 - Writes a single byte below 0x80 as itself, else a header and the bytes.
@@ -567,6 +572,10 @@ discv5_rlp_bytes(out, data, len) -> out after the string
 - Symbol: `discv5_rlp_bytes`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the position after the string, not a status.
 - Argument order: `out`, `data`, `len`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including both the one-byte literal and length-prefixed encodings. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5RLPBytesARM64.lean)
 
 ## Function `discv5_rlp_uint`
 

@@ -26,6 +26,18 @@ def arm64_calls(body, bindings):
     return branches
 
 
+def x86_calls(body, bindings):
+    """Read signed CALL displacements from linked, separately disassembled sites."""
+    branches = {}
+    for call in bindings:
+        offset = call["offset"]
+        encoding = body[offset:offset + 5]
+        if len(encoding) != 5 or encoding[0] != 0xE8:
+            raise ValueError(f"reviewed x86-64 call at {offset:#x} is not a direct CALL")
+        branches[offset] = offset + 5 + int.from_bytes(encoding[1:], "little", signed=True)
+    return branches
+
+
 def bind_local_calls(checked, expected):
     by_key = {(claim["isa"], claim["function"]): claim for claim in checked}
     for claim in checked:
@@ -33,9 +45,10 @@ def bind_local_calls(checked, expected):
         bindings = claim.get("localCalls", [])
         if not bindings:
             continue
-        if isa != "arm64":
+        decode = {"arm64": arm64_calls, "x86_64": x86_calls}.get(isa)
+        if decode is None:
             raise ValueError(f"{fn}: unsupported direct-call binding on {isa}")
-        branches = arm64_calls(expected[isa, fn], bindings)
+        branches = decode(expected[isa, fn], bindings)
         for target, records in claim["artifacts"].items():
             bound = []
             for binding in bindings:
@@ -91,6 +104,7 @@ def verify(build, claims, modeled):
                 "archive": archive[fn],
                 **{name: tools["check_image"](directory / (name + suffix), os_name, isa, image,
                                               verify_loader=True,
+                                              call_bindings={fn: calls_at},
                                               executable_extent=claim.get("executableExtent"),
                                               entry_alignment=claim.get("entryAlignment", 1))[fn]
                    for name in ("runner", "node")},
