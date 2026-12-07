@@ -1,6 +1,18 @@
 {
   "claims": [
     {
+      "function": "discv5_shell_sockaddr",
+      "isa": "riscv64",
+      "os": "linux",
+      "profile": "position-independent-shell-leaf",
+      "entryAlignment": 4,
+      "executableExtent": 144,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSockaddrRISCV64Linux",
+      "requirements": "Discv5.ShellSockaddr.RISCV64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellSockaddrRISCV64Linux"
+    },
+    {
       "function": "discv5_shell_now",
       "isa": "riscv64",
       "os": "linux",

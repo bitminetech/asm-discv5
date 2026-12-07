@@ -321,6 +321,7 @@ discv5_shell_sockaddr(endpoint, family, sockaddr) -> length or 0
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. Each proof uses the pinned EthLib endpoint and the platform's exact native ABI, including its address family codes and header layout. [Linux Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64Linux.lean) · [Windows Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64Windows.lean) · [macOS Lean statement](../../lean/Requirements/Discv5ShellSockaddrARM64MacOS.lean)
 - `equal` covers x86-64 on Linux, Windows, and macOS, including IPv4-mapped IPv6 addresses and the zeroed result for rejected address families. [Linux Lean statement](../../lean/Requirements/Discv5ShellSockaddrX86_64Linux.lean) · [Windows Lean statement](../../lean/Requirements/Discv5ShellSockaddrX86_64Windows.lean) · [macOS Lean statement](../../lean/Requirements/Discv5ShellSockaddrX86_64MacOS.lean)
+- `equal` covers Linux RISC-V under the ordinary RAM and alignment assumptions. Its 142-byte image requires 144 executable bytes for the final compressed return. Lean proves the two trailing bytes have no effect on that return. [Expected Lean statement](../../lean/Requirements/Discv5ShellSockaddrRISCV64Linux.lean)
 
 ## Function `discv5_shell_endpoint`
 
