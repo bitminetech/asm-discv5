@@ -1,0 +1,106 @@
+import Proofs.Discv5OwnedKeyRISCV64Scalar
+import Proofs.Discv5BucketRISCV64Adjust
+
+namespace Discv5.OwnedKey.RISCV64
+
+open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
+open Discv5.Baseline Discv5.RISCV64.LinuxRAM
+open Discv5.LogDistance.RISCV64 (Machine link)
+open Discv5.Bucket.RISCV64 (Placement put_replace)
+
+set_option linter.unusedSimpArgs false
+set_option maxRecDepth 4096
+set_option maxHeartbeats 1000000
+
+def jumpTo (s : Machine) (next : Address) : Machine :=
+  put (put s .nextPC next) .PC next
+
+theorem site_aligned {p : Placement} {initial : Machine} {base : Address}
+    (entry : Entry p initial base) (i : Fin 48) : Sail.BitVec.access (sitePC base i) 0 = 0#1 := by
+  apply halfword_aligned_of_toNat
+  have even := (geometry (site_mem i)).1
+  have fit := (geometry (site_mem i)).2.1
+  change (siteAt i).offset + 2 ≤ 114 at fit
+  have bounded := entry.callerValid
+  change base.toNat + 116 ≤ 2^64 at bounded
+  have aligned := entry.alignment
+  unfold sitePC
+  have offSmall : (siteAt i).offset < 2^64 := by omega
+  have sumSmall : base.toNat + (siteAt i).offset < 2^64 := by omega
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt offSmall, Nat.mod_eq_of_lt sumSmall]
+  omega
+
+private theorem run_branch {s : Machine} (reg rhs : Gpr) (value valueR before next : Address) (imm : BitVec 13)
+    (sense : Bool) (known : reg.read s = some value) (knownR : rhs.read s = some valueR) (pc : s.regs.get? .PC = some before)
+    (compressed : (currentlyEnabled .Ext_Zca).run s = .ok true s)
+    (choice : if (value == valueR) == sense then before + imm.signExtend 64 = next else True)
+    (aligned : Sail.BitVec.access next 0 = 0#1) :
+    (executeScalar (.BTYPE (imm, .Regidx rhs.number, .Regidx reg.number, if sense then .BEQ else .BNE))).run s =
+      .ok (.Retire_Success ()) (if (value == valueR) == sense then put s .nextPC next else s) := by
+  have read := reg.run_read s value known
+  have readR := rhs.run_read s valueR knownR
+  have off : sign_extend (m := 64) imm = imm.signExtend 64 := rfl
+  have goes (same : before + imm.signExtend 64 = next) :
+      (jump_to (before + imm.signExtend 64)).run s = .ok (.Retire_Success ()) (put s .nextPC next) := by
+    rw [same]
+    exact permit_jump s _ aligned compressed
+  by_cases same : value = valueR
+  · cases sense
+    · simp [executeScalar, Discv5.Bucket.RISCV64.executeScalar, Discv5.LogDistance.RISCV64.executeScalar,
+        execute_BTYPE, run_bind, run_pure, read, readR, same, RETIRE_SUCCESS]
+    · have atTarget : before + imm.signExtend 64 = next := by simpa [same] using choice
+      simp [executeScalar, Discv5.Bucket.RISCV64.executeScalar, Discv5.LogDistance.RISCV64.executeScalar,
+        execute_BTYPE, run_bind, run_pure, read, readR, same, off, run_read s .PC before pc, goes atTarget]
+  · cases sense
+    · have atTarget : before + imm.signExtend 64 = next := by simpa [same] using choice
+      simp [executeScalar, Discv5.Bucket.RISCV64.executeScalar, Discv5.LogDistance.RISCV64.executeScalar,
+        execute_BTYPE, run_bind, run_pure, read, readR, same, off, run_read s .PC before pc, goes atTarget]
+    · simp [executeScalar, Discv5.Bucket.RISCV64.executeScalar, Discv5.LogDistance.RISCV64.executeScalar,
+        execute_BTYPE, run_bind, run_pure, read, readR, same, RETIRE_SUCCESS]
+
+theorem Cursor.branchAt {p : Placement} {initial s : Machine} {base : Address} {i j : Fin 48}
+    (entry : Entry p initial base) (c : Cursor p initial base i s) (reg rhs : Gpr) (value valueR : Address)
+    (sense taken : Bool) (imm : BitVec 13)
+    (known : reg.read (prepared base i s) = some value)
+    (knownR : rhs.read (prepared base i s) = some valueR)
+    (op : (siteAt i).scalar = .BTYPE (imm, .Regidx rhs.number, .Regidx reg.number, if sense then .BEQ else .BNE))
+    (test : ((value == valueR) == sense) = taken)
+    (dest : BitVec.ofNat 64 (siteAt i).offset +
+        (if taken then imm.signExtend 64 else BitVec.ofNat 64 (siteAt i).encoding.width) =
+      BitVec.ofNat 64 (siteAt j).offset) :
+    BodyReplay base (link initial) s [event base i] (jumpTo s (sitePC base j)) ∧
+      Cursor p initial base j (jumpTo s (sitePC base j)) := by
+  let u := prepared base i s
+  let fall := sitePC base i + BitVec.ofNat 64 (siteAt i).encoding.width
+  have f : Frame p initial u := c.frame.put .nextPC fall rfl
+  have pc : u.regs.get? .PC = some (sitePC base i) := (read_put_other _ _ _ _ (by decide)).trans c.pc
+  have edge : sitePC base i + (if taken then imm.signExtend 64 else BitVec.ofNat 64 (siteAt i).encoding.width)
+      = sitePC base j := by
+    unfold sitePC
+    rw [BitVec.add_assoc, dest]
+  have native := run_branch reg rhs value valueR (sitePC base i) (sitePC base j) imm sense known knownR pc
+    (entry.platform.profile u f.stable).1 (by
+      rw [test]
+      cases taken
+      · trivial
+      · exact edge) (site_aligned entry j)
+  rw [test] at native
+  have effect : (executeScalar (siteAt i).scalar).run u =
+      .ok (.Retire_Success ()) (put s .nextPC (sitePC base j)) := by
+    rw [op]
+    cases taken
+    · have fallEq : fall = sitePC base j := edge
+      change _ = EStateM.Result.ok (ExecutionResult.Retire_Success ()) u at native
+      change _ = EStateM.Result.ok (ExecutionResult.Retire_Success ()) (put s .nextPC (sitePC base j))
+      rw [← fallEq]
+      exact native
+    · simpa only [u, prepared, put_replace, if_pos rfl] using native
+  have path := retire_at entry c.frame (site_mem i) c.pc effect (read_put _ _ _)
+  have obs : observed s (base + BitVec.ofNat 64 (siteAt i).offset) (siteAt i) = event base i := by
+    have noData : effectiveAddress s (siteAt i) = 0 := by simp [effectiveAddress, op]
+    simp only [observed, noData, event, sitePC]
+  rw [obs] at path
+  exact ⟨path, ⟨(c.frame.put .nextPC _ rfl).put .PC _ rfl, read_put _ _ _,
+    (read_put_other _ _ _ _ (by decide)).trans ((read_put_other _ _ _ _ (by decide)).trans c.stack), c.memory⟩⟩
+
+end Discv5.OwnedKey.RISCV64

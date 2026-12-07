@@ -978,6 +978,22 @@
       "expectedModule": "Requirements.Discv5OwnedKeyX86_64",
       "requirements": "Discv5.OwnedKey.X86_64.requirements",
       "proofModule": "Equal.Discv5OwnedKeyX86_64"
+    },
+    {
+      "function": "discv5_owned_key",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 116,
+      "localCalls": [{"function": "discv5_equal", "offset": 68}],
+      "localData": [
+        {"name": "metadata", "site": 32, "view": "Discv5.OwnedKey.RISCV64.expectedMetadata"},
+        {"name": "names", "site": 54, "view": "Discv5.OwnedKey.RISCV64.expectedNames"}
+      ],
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5OwnedKeyRISCV64",
+      "requirements": "Discv5.OwnedKey.RISCV64.requirements",
+      "proofModule": "Equal.Discv5OwnedKeyRISCV64"
     }
   ]
 }

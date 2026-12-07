@@ -840,6 +840,7 @@ discv5_owned_key(key, length) -> 1 or 0
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the six owned keys, the linked byte-comparison call, the exact name and metadata tables, and the private stack frame. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5OwnedKeyARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the same key and metadata bytes, including the Mach-O archive's relocation to the names table. [Expected Lean statement](../../lean/Requirements/Discv5OwnedKeyX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. It checks the linked comparator, the exact tables, and the restored private stack. The last compressed return fetch includes the first two bytes of the metadata table. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5OwnedKeyRISCV64.lean)
 
 ## Type `ByteList`
 
