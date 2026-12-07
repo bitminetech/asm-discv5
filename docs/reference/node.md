@@ -650,6 +650,7 @@ discv5_challenge_find(scratch, id, endpoint, any) -> challenge or 0
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. The proof checks both linked comparisons, expiry writes to the visited slots, and selection of the first valid match or the documented fallback. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ChallengeFindARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks both linked comparisons, the same selection and expiry behavior, and restoration of the caller's stack. [Expected Lean statement](../../lean/Requirements/Discv5ChallengeFindX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. It checks both linked comparisons, the first valid match or documented fallback, the final value of each slot timestamp, and restoration of the caller's stack. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ChallengeFindRISCV64.lean)
 
 ## Function `discv5_challenge_new`
 

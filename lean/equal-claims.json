@@ -972,6 +972,21 @@
       "proofModule": "Equal.Discv5ChallengeFindX86_64"
     },
     {
+      "function": "discv5_challenge_find",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 208,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 94},
+        {"function": "discv5_equal", "offset": 110}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ChallengeFindRISCV64",
+      "requirements": "Discv5.ChallengeFind.RISCV64.requirements",
+      "proofModule": "Equal.Discv5ChallengeFindRISCV64"
+    },
+    {
       "function": "discv5_reqid_out",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
