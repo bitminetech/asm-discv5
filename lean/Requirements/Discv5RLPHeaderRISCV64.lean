@@ -1,3 +1,4 @@
+import Reference.Discv5RLPHeaderEthLib
 import Models.Discv5RLPHeaderRISCV64Replay
 
 noncomputable section
@@ -56,8 +57,9 @@ def requirements : Requirements where
   image := Image.riscv64Bytes.map UInt8.ofBitVec
   reference :=
     ∀ layout s base t trace, Entry layout s base → Completed layout base s t trace →
-      t.mem = (outputMemory layout s (pointer s) (result s)).mem ∧
-      t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 (output s).size)
+      let bytes := ethlibReference (inputValue s) (tag s)
+      t.mem = (outputMemory layout s (pointer s) bytes).mem ∧
+      t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 bytes.length)
   abi :=
     ∀ layout s base t trace, Entry layout s base → Completed layout base s t trace →
       t.regs.get? .PC = some (link s) ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧

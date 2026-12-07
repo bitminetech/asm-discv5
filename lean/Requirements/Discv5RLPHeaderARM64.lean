@@ -1,3 +1,4 @@
+import Reference.Discv5RLPHeaderEthLib
 import Models.Discv5RLPHeaderARM64
 
 namespace Discv5.RLPHeader.ARM64
@@ -53,8 +54,9 @@ def requirements : Discv5.Baseline.Requirements where
   image := arm64Image words
   reference :=
     ∀ s t trace, Entry s → Completed s t trace →
-      t.mem = s.mem.writeBytes (output s).base (result s) ∧
-        t.readReg64 .x0 = (output s).base + BitVec.ofNat 64 (result s).length
+      let bytes := ethlibReference (length s) (tag s)
+      t.mem = s.mem.writeBytes (output s).base bytes ∧
+        t.readReg64 .x0 = (output s).base + BitVec.ofNat 64 bytes.length
   abi :=
     ∀ s t trace, Entry s → Completed s t trace →
       t.pc = continuation s ∧ t.sp = s.sp ∧ t.status = .Running ∧ Preserves s t
