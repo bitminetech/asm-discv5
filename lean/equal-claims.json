@@ -62,6 +62,50 @@
       "requirements": "Discv5.StoreBE.X86_64.requirements",
       "proofModule": "Equal.Discv5StoreBEX86_64",
       "supportModules": ["Proofs.Discv5StoreBEX86_64Concurrency"]
+    },
+    {
+      "function": "discv5_zero",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ZeroX86_64",
+      "requirements": "Discv5.Zero.X86_64.requirements",
+      "proofModule": "Equal.Discv5ZeroX86_64",
+      "supportModules": ["Proofs.Discv5ZeroX86_64"]
+    },
+    {
+      "function": "discv5_load_be",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5LoadBERISCV64",
+      "requirements": "Discv5.LoadBE.RISCV64.requirements",
+      "proofModule": "Equal.Discv5LoadBERISCV64",
+      "supportModules": ["Proofs.Discv5LoadBERISCV64Replay"]
+    },
+    {
+      "function": "discv5_store_be",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5StoreBERISCV64",
+      "requirements": "Discv5.StoreBE.RISCV64.requirements",
+      "proofModule": "Equal.Discv5StoreBERISCV64",
+      "supportModules": ["Proofs.Discv5StoreBERISCV64Contract"]
+    },
+    {
+      "function": "discv5_equal",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "executableExtent": 36,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ByteEqualRISCV64",
+      "requirements": "Discv5.Requirements.ByteEqual.RISCV64.requirements",
+      "proofModule": "Equal.Discv5ByteEqualRISCV64",
+      "supportModules": ["Proofs.Discv5ByteEqualRISCV64Replay"]
     }
   ]
 }

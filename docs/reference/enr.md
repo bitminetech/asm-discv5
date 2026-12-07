@@ -268,6 +268,15 @@ discv5_zero(dst, n) -> dst + n
 | `dst` | output | n bytes |
 | `n` | input | u64 in a register |
 
+### Caller must
+
+- Provide an exclusive writable extent of `n` bytes at `dst` through return. A zero-length call requires no writable byte.
+- Treat the destination address and length as public. Keep unused volatile register contents within the trusted caller.
+
+### Function does
+
+- Writes zero to each byte in the extent and returns the address just past it, computed as `dst + n` in the 64-bit address type.
+
 ### Function never
 
 - Writes more than `dst`.
@@ -283,6 +292,14 @@ discv5_zero(dst, n) -> dst + n
 - Symbol: `discv5_zero`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns `dst` + `n`, not a status.
 - Argument order: `dst`, `n`.
+
+### Reference
+
+[`Discv5.Zero.reference`](../../lean/Reference/Discv5Zero.lean) specifies the byte values after the call.
+
+### Proofs
+
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ZeroX86_64.lean)
 
 ## Function `discv5_equal`
 
@@ -338,6 +355,7 @@ discv5_equal(a, b, n) -> 1 or 0
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ByteEqualARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ByteEqualX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ByteEqualRISCV64.lean)
 
 ## Function `discv5_load_be`
 
@@ -390,6 +408,7 @@ discv5_load_be(p, n) -> number
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LoadBEARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LoadBEX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LoadBERISCV64.lean)
 
 ## Function `discv5_store_be`
 
@@ -443,6 +462,7 @@ discv5_store_be(p, v, n) -> nothing
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5StoreBEARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5StoreBEX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5StoreBERISCV64.lean)
 
 ## Function `discv5_rlp_header`
 

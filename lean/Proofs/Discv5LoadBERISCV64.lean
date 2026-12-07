@@ -68,10 +68,10 @@ private theorem pause_enabled (m : Machine) :
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 60000000 in
 set_option linter.unusedSimpArgs false in
-theorem decoded_at (m : Machine) (profile : DecodeProfile m) {site : Site}
+theorem decoded_with_extensions (m : Machine)
+    (compressed : (currentlyEnabled .Ext_Zca).run m = .ok true m)
+    (landingPads : (currentlyEnabled .Ext_Zicfilp).run m = .ok false m) {site : Site}
     (member : site ∈ sites) : site.encoding.decode.run m = .ok site.instr m := by
-  have compressed := zca_enabled m profile
-  have landingPads := landing_pads_disabled m profile
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
@@ -80,6 +80,10 @@ theorem decoded_at (m : Machine) (profile : DecodeProfile m) {site : Site}
     simp (config := {decide := true}) only [↓run_bind, ↓run_pure, ↓run_map, run_decode_register,
       compressed, landingPads, pause_enabled, ↓reduceIte]
     try rfl
+
+theorem decoded_at (m : Machine) (profile : DecodeProfile m) {site : Site}
+    (member : site ∈ sites) : site.encoding.decode.run m = .ok site.instr m :=
+  decoded_with_extensions m (zca_enabled m profile) (landing_pads_disabled m profile) member
 
 theorem scalar_at {site : Site} (member : site ∈ sites) :
     match site.encoding with

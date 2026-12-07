@@ -1,6 +1,7 @@
 import Reference.Discv5ByteEqual
 import Reference.Discv5LoadBE
 import Reference.Discv5StoreBE
+import Reference.Discv5Zero
 
 private def prefixes : List Nat :=
   [0, 0x81, 0x8102, 0x810203, 0x81020304, 0x8102030405,
@@ -27,3 +28,12 @@ private def compareBytes (left right : List (BitVec 8)) (n : Nat) : BitVec 64 :=
 #guard compareBytes [0, 1, 2] [0, 0x81, 2] 3 == 0
 #guard compareBytes [0, 1, 2] [0, 1, 0x82] 3 == 0
 #guard compareBytes [0, 1, 2] [0, 1, 0x82] 2 == 1
+
+private def previousByte : Discv5.Zero.Memory := fun _ => 0x81
+
+#guard Discv5.Zero.reference previousByte 16 0 16 == 0x81
+#guard Discv5.Zero.reference previousByte 16 2 15 == 0x81
+#guard Discv5.Zero.reference previousByte 16 2 16 == 0
+#guard Discv5.Zero.reference previousByte 16 2 17 == 0
+#guard Discv5.Zero.reference previousByte 16 2 18 == 0x81
+#guard Discv5.Zero.returnPointer 16 2 == 18
