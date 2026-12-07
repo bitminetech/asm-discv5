@@ -109,7 +109,25 @@ def bind_local_calls(checked, expected):
             records["linkedCalls"] = bound
 
 
-def verify(build, claims, modeled):
+def read_local_data(path, claims):
+    registered = {(claim["isa"], claim["function"], binding["name"]): binding["site"]
+                  for claim in claims for binding in claim.get("localData", [])}
+    exported = {}
+    if path is not None:
+        for line in path.read_text().splitlines():
+            isa, symbol, name, delta, encoded = line.split(maxsplit=4)
+            key = (isa, symbol, name)
+            offset = int(delta)
+            data = bytes(int(octet) for octet in encoded.split())
+            if key not in registered or key in exported or not data or not -(1 << 63) <= offset < 1 << 63:
+                raise ValueError(f"{path}: invalid or duplicate data slice {key}")
+            exported[key] = {"name": name, "site": registered[key], "offset": offset, "bytes": data}
+    if exported.keys() != registered.keys():
+        raise ValueError("the exported data slices do not match the approved claim set")
+    return exported
+
+
+def verify(build, claims, modeled, modeled_data=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
     targets = runpy.run_path(str(here / "check_equal.py"))["TARGETS"]
@@ -117,6 +135,7 @@ def verify(build, claims, modeled):
     if set(expected) != {(claim["isa"], claim["function"]) for claim in claims}:
         raise ValueError("the exported images do not match the approved claim set")
     registered = {(claim["isa"], claim["function"]): claim for claim in claims}
+    expected_data = read_local_data(modeled_data, claims)
 
     checked = []
     for claim in claims:
@@ -141,8 +160,10 @@ def verify(build, claims, modeled):
                 native_calls = {offset: registered[isa, callee].get("macosSymbol", callee)
                                 for offset, callee in calls_at.items()}
             image = {symbol: expected[isa, fn]}
+            local_data = [expected_data[isa, fn, binding["name"]] for binding in claim.get("localData", [])]
             archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
-                                             verify_loader=True, call_bindings={symbol: native_calls})
+                                             verify_loader=True, call_bindings={symbol: native_calls},
+                                             data_bindings={symbol: local_data})
             suffix = ".exe" if os_name == "windows" else ""
             artifacts[target] = {
                 "profile": f"{os_name}-{abi}-{claim['profile']}",
@@ -153,6 +174,7 @@ def verify(build, claims, modeled):
                 **{name: tools["check_image"](directory / (name + suffix), os_name, isa, image,
                                               verify_loader=True,
                                               call_bindings={symbol: native_calls},
+                                              data_bindings={symbol: local_data},
                                               executable_extent=claim.get("executableExtent"),
                                               entry_alignment=claim.get("entryAlignment", 1))[symbol]
                    for name in ("runner", "node")},
@@ -166,8 +188,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("registry", "modeled", "build"):
         parser.add_argument(field, type=Path)
+    parser.add_argument("--modeled-data", type=Path)
     args = parser.parse_args()
     claims = json.loads(args.registry.read_text())["claims"]
     with redirect_stdout(sys.stderr):
-        records = verify(args.build, claims, args.modeled)
+        records = verify(args.build, claims, args.modeled, args.modeled_data)
     print(json.dumps(records))

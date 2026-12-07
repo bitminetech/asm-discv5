@@ -88,15 +88,129 @@ def text_relocations(obj, section):
     return relocations
 
 
+def signed(value, width):
+    sign = 1 << (width - 1)
+    return (value ^ sign) - sign
+
+
+def data_offset(isa, body, site):
+    if isa == "arm64":
+        encoding = body[site:site + 4]
+        word = int.from_bytes(encoding, "little")
+        if len(encoding) != 4 or word & 0x9F000000 != 0x10000000:
+            raise ValueError(f"local data site {site:#x} is not an ARM64 ADR")
+        immediate = (((word >> 5) & 0x7FFFF) << 2) | ((word >> 29) & 3)
+        return site + signed(immediate, 21)
+    if isa == "x86_64":
+        encoding = body[site:site + 7]
+        if (len(encoding) != 7 or encoding[0] & 0xF8 != 0x48 or encoding[1] != 0x8D or
+            encoding[2] & 0xC7 != 5):
+            raise ValueError(f"local data site {site:#x} is not an x86-64 RIP-relative LEA")
+        return site + 7 + int.from_bytes(encoding[3:], "little", signed=True)
+    if isa != "riscv64":
+        raise ValueError(f"unsupported local data ISA {isa}")
+    encoding = body[site:site + 8]
+    high = int.from_bytes(encoding[:4], "little")
+    low = int.from_bytes(encoding[4:], "little")
+    reg = (high >> 7) & 31
+    if (len(encoding) != 8 or high & 0x7F != 0x17 or low & 0x707F != 0x13 or
+        reg == 0 or ((low >> 7) & 31) != reg or ((low >> 15) & 31) != reg):
+        raise ValueError(f"local data site {site:#x} is not a RISC-V AUIPC/ADDI pair")
+    return site + signed(high >> 12, 20) * 4096 + signed(low >> 20, 12)
+
+
+def relocation_width(kind, target):
+    if kind == "R_RISCV_ALIGN":
+        return int(target.removeprefix("*ABS*+"), 16)
+    if kind == "IMAGE_REL_ARM64_BRANCH26" or kind in X86_REL32:
+        return 4
+    return RISCV_BRANCHES.get(kind, (16,))[0]
+
+
+def bind_data_bytes(binary, os_name, base, text, caller, body, isa, bindings, archive_targets, relocations, archive):
+    records = []
+    for binding in bindings:
+        name, site, expected = binding["name"], binding["site"], binding["bytes"]
+        offset = data_offset(isa, body, site)
+        if offset != binding["offset"] or (offset < len(body) and offset + len(expected) > 0):
+            raise ValueError(f"{binary}: local data {name} has an unexpected or overlapping linked address")
+        address = archive_targets.get(name, caller + offset)
+        start = address - base
+        if not 0 <= start <= len(text) - len(expected) or text[start:start + len(expected)] != expected:
+            raise ValueError(f"{binary}: exact bytes for local data {name} differ at {address:#x}")
+        if archive:
+            if any(reloc_site < address + len(expected) and address < reloc_site + relocation_width(kind, target)
+                   for reloc_site, kind, target in relocations):
+                raise ValueError(f"{binary}: relocation may overwrite local data {name}")
+        else:
+            check_linked_mapping(binary, os_name, address, len(expected))
+        records.append({"name": name, "site": site, "address": hex(address), "linkedOffset": offset,
+                        "length": len(expected), "sha256": hashlib.sha256(expected).hexdigest()})
+    return records
+
+
+def relocate_x86_data(body, address, symbols, relocations, bindings, os_name):
+    applied = []
+    consumed = set()
+    for binding in bindings:
+        site = binding["site"]
+        operand = site + 3
+        records = [record for record in relocations if record[0] == address + operand]
+        if not records:
+            continue
+        if len(records) != 1 or records[0][1] != "X86_64_RELOC_SIGNED" or os_name != "macos":
+            raise ValueError(f"unsupported x86-64 local data relocation at {address + operand:#x}")
+        _, kind, symbol = records[0]
+        addend = data_offset("x86_64", body, site) - site - 7
+        destination = symbol_address(symbols, symbol) + addend
+        displacement = destination - address - site - 7
+        if destination != address + binding["offset"] or not -(1 << 31) <= displacement < 1 << 31:
+            raise ValueError(f"x86-64 local data relocation does not agree with the reviewed address at {site:#x}")
+        body[operand:operand + 4] = displacement.to_bytes(4, "little", signed=True)
+        applied.append({"offset": operand, "type": kind, "targetSymbol": symbol,
+                        "targetAddress": hex(destination)})
+        consumed.add(records[0])
+    return applied, [record for record in relocations if record not in consumed]
+
+
+def relocate_riscv_data(source, normalized, address, symbols, relocations, calls, bindings):
+    applied = []
+    consumed = set()
+    targets = {}
+    for binding in bindings:
+        name, offset = binding["name"], binding["site"]
+        raw_offset = offset + 4 * sum(call < offset for call in calls)
+        site = address + raw_offset
+        high = [record for record in relocations if record[:2] == (site, "R_RISCV_PCREL_HI20")]
+        low = [record for record in relocations if record[:2] == (site + 4, "R_RISCV_PCREL_LO12_I")]
+        relax = [(location, "R_RISCV_RELAX", "*ABS*") for location in (site, site + 4)]
+        if (len(high) != 1 or len(low) != 1 or symbol_address(symbols, low[0][2]) != site or
+            any(relocations.count(record) != 1 for record in relax)):
+            raise ValueError(f"RISC-V local data {name} lacks an unambiguous PC-relative relocation pair")
+        if data_offset("riscv64", source, raw_offset) != raw_offset:
+            raise ValueError(f"RISC-V local data {name} has nonzero archive relocation operands")
+        first = int.from_bytes(source[raw_offset:raw_offset + 4], "little")
+        second = int.from_bytes(source[raw_offset + 4:raw_offset + 8], "little")
+        displacement = binding["offset"] - offset
+        upper = (displacement + 2048) >> 12
+        lower = displacement - (upper << 12)
+        if not -(1 << 19) <= upper < 1 << 19:
+            raise ValueError(f"RISC-V local data {name} displacement exceeds AUIPC/ADDI reach")
+        first = (first & 0xFFF) | ((upper & 0xFFFFF) << 12)
+        second = (second & 0xFFFFF) | ((lower & 0xFFF) << 20)
+        normalized[offset:offset + 8] = first.to_bytes(4, "little") + second.to_bytes(4, "little")
+        destination = symbol_address(symbols, high[0][2])
+        targets[name] = destination
+        applied.append({"offset": offset, "archiveOffset": raw_offset, "type": "R_RISCV_PCREL_HI20+LO12_I",
+                        "targetSymbol": high[0][2], "targetAddress": hex(destination)})
+        consumed.update((*high, *low, *relax))
+    return applied, consumed, targets
+
+
 def relocate_text(body, address, isa, symbols, relocations, calls, translate=None):
     applied = []
     for site, kind, target in relocations:
-        if kind == "R_RISCV_ALIGN":
-            width = int(target.removeprefix("*ABS*+"), 16)
-        elif kind == "IMAGE_REL_ARM64_BRANCH26" or kind in X86_REL32:
-            width = 4
-        else:
-            width = RISCV_BRANCHES.get(kind, (16,))[0]
+        width = relocation_width(kind, target)
         if site >= address + len(body) or site + width <= address:
             continue
         if isa == "arm64" and kind == "IMAGE_REL_ARM64_BRANCH26":
@@ -145,7 +259,7 @@ def relocate_text(body, address, isa, symbols, relocations, calls, translate=Non
     return applied
 
 
-def normalize_riscv_calls(binary, text, base, address, expected, symbols, relocations, calls):
+def normalize_riscv_calls(binary, text, base, address, expected, symbols, relocations, calls, bindings):
     """Validate supported AUIPC/JALR link relaxations before comparing archive bytes."""
     source_size = len(expected) + 4 * len(calls)
     offset = address - base
@@ -185,6 +299,10 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
                          "type": "R_RISCV_CALL_PLT+R_RISCV_RELAX", "targetSymbol": target,
                          "targetAddress": hex(symbol_address(symbols, target))})
     normalized.extend(source[copied:])
+    data_relocs, data_consumed, data_targets = relocate_riscv_data(
+        source, normalized, address, symbols, relocations, calls, bindings)
+    retained.extend(data_relocs)
+    consumed.update(data_consumed)
 
     def translate(pc):
         if any(site + 4 <= pc < site + 8 for site in locations):
@@ -194,7 +312,7 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
     remaining = [(translate(site), kind, target) for site, kind, target in relocations
                  if address - 15 <= site < address + source_size and (site, kind, target) not in consumed]
     retained.extend(relocate_text(normalized, address, "riscv64", symbols, remaining, calls, translate))
-    return normalized, retained
+    return normalized, retained, data_targets
 
 
 def check_x86_calls(binary, start, body, bindings):
@@ -271,7 +389,7 @@ def check_linked_mapping(binary, os_name, address, size):
 
 
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
-                executable_extent=None, entry_alignment=1, call_bindings=None):
+                executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -292,16 +410,26 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
             raise ValueError(f"{artifact}: modeled range at {symbol} falls outside {section}")
         actual = data[offset:offset + len(expected)]
         calls = (call_bindings or {}).get(symbol, {})
-        if archive and isa == "riscv64" and calls:
-            actual, applied = normalize_riscv_calls(binary, data, base, address, expected, symbols, relocations, calls)
+        bindings = (data_bindings or {}).get(symbol, [])
+        archive_targets = {}
+        if archive and isa == "riscv64" and (calls or bindings):
+            actual, applied, archive_targets = normalize_riscv_calls(
+                binary, data, base, address, expected, symbols, relocations, calls, bindings)
         else:
-            applied = relocate_text(actual, address, isa, symbols, relocations, calls)
+            remaining = relocations
+            applied = []
+            if archive and isa == "x86_64" and bindings:
+                applied, remaining = relocate_x86_data(actual, address, symbols, relocations, bindings, os_name)
+            applied.extend(relocate_text(actual, address, isa, symbols, remaining, calls))
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         if isa == "x86_64" and calls and not archive:
             check_x86_calls(binary, address, actual, calls)
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
+        if bindings:
+            record["localData"] = bind_data_bytes(binary, os_name, base, data, address, actual, isa, bindings,
+                                                  archive_targets, relocations, archive)
         if verify_loader:
             extent = len(expected) if executable_extent is None else executable_extent
             if (extent < len(expected) or base != int(vma, 16) or
@@ -318,7 +446,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
     return checked
 
 
-def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None):
+def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None, data_bindings=None):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     if members.count("discv5.o") != 1:
         raise ValueError(f"{archive}: expected one discv5.o member")
@@ -326,7 +454,7 @@ def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindi
         obj = Path(directory) / "discv5.o"
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "discv5.o"]))
         return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader,
-                           call_bindings=call_bindings)
+                           call_bindings=call_bindings, data_bindings=data_bindings)
 
 
 def main():

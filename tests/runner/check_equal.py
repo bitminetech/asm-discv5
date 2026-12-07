@@ -74,6 +74,17 @@ def read_claims(trusted):
             raise ValueError(f"{fn}: invalid executable extent")
         if "macosSymbol" in claim and ("macos" not in TARGETS[isa][2] or claim["macosSymbol"] != f"_{fn}"):
             raise ValueError(f"{fn}: invalid exported Mach-O symbol")
+        data_names = set()
+        data_sites = set()
+        namespace = claim["requirements"].rsplit(".", 1)[0]
+        for binding in claim.get("localData", []):
+            name, site, view = binding["name"], binding["site"], binding["view"]
+            if (not re.fullmatch(r"[a-z][a-z0-9_]*", name) or name in data_names or
+                type(site) is not int or site < 0 or site % call_alignment or site in data_sites or
+                not IDENTIFIER.fullmatch(view) or view.rsplit(".", 1)[0] != namespace):
+                raise ValueError(f"{fn}: invalid or duplicate local data binding")
+            data_names.add(name)
+            data_sites.add(site)
     return claims
 
 
@@ -277,14 +288,21 @@ def export_images(args, claims, image, lean, lean_path, work):
         view = claim["requirements"] + ".image"
         header = f"{claim['isa']} {claim['function']}"
         lines.append(f'  IO.println ("{header} " ++ String.intercalate " " ({view}.map toString))')
+        for binding in claim.get("localData", []):
+            name, data_view = binding["name"], binding["view"]
+            lines.append(f'  IO.println ("DATA {header} {name} " ++ toString (({data_view}).1) ++ " " ++ '
+                         f'String.intercalate " " (({data_view}).2.map toString))')
     report = work / "EqualImages.lean"
     report.write_text("\n".join(lines) + "\n")
     command = docker(image, work, ((args.trusted, "ro"), (work, "ro"), (lean.parent.parent, "ro")))
     result = subprocess.check_output(command + ["env", f"LEAN_PATH={lean_path}", str(lean), STACK,
                                                 "--run", str(report)])
     path = work / "equal-images.txt"
-    path.write_bytes(result)
-    return path
+    data_path = work / "equal-data.txt"
+    rows = result.splitlines(keepends=True)
+    path.write_bytes(b"".join(row for row in rows if not row.startswith(b"DATA ")))
+    data_path.write_bytes(b"".join(row.removeprefix(b"DATA ") for row in rows if row.startswith(b"DATA ")))
+    return path, data_path
 
 
 def issue(args):
@@ -309,10 +327,11 @@ def issue(args):
             audits[module] = check_theorem(args, claim, image, lean, lean_path, work / str(index),
                                           audits, dependencies)
         replay_target(args, claims, image, lean, lean_path, audits, work)
-        modeled_images = export_images(args, claims, image, lean, lean_path, work)
+        modeled_images, modeled_data = export_images(args, claims, image, lean, lean_path, work)
         command = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
         output = subprocess.check_output(command + ["python3", "-I", "tests/runner/check_equal_images.py",
-                                                   REGISTRY, str(modeled_images), str(args.build)], text=True)
+                                                   REGISTRY, str(modeled_images), str(args.build),
+                                                   "--modeled-data", str(modeled_data)], text=True)
         checked = json.loads(output)
     receipt = {"candidate": args.commit, "expectedCommit": args.revision, "toolchain": TOOLCHAIN,
                "ciRun": os.environ["GITHUB_RUN_ID"], "ciAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
