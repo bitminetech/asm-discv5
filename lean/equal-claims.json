@@ -581,6 +581,25 @@
       "expectedModule": "Requirements.Discv5BucketRISCV64",
       "requirements": "Discv5.Bucket.RISCV64.requirements",
       "proofModule": "Equal.Discv5BucketRISCV64"
+    },
+    {
+      "function": "discv5_enr_endpoint",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ENREndpointRISCV64",
+      "requirements": "Discv5.ENREndpoint.RISCV64.requirements",
+      "proofModule": "Equal.Discv5ENREndpointRISCV64"
+    },
+    {
+      "function": "discv5_node_remove",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodeRemoveX86_64",
+      "requirements": "Discv5.Requirements.NodeRemove.X86_64.requirements",
+      "proofModule": "Equal.Discv5NodeRemoveX86_64"
     }
   ]
 }
