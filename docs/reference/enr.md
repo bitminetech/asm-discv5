@@ -185,12 +185,12 @@ discv5_local_record(state, record) -> status
 ### Returns
 
 - `DISCV5_OK`: `record` holds the local record.
-- `DISCV5_BUFFER_TOO_SMALL`: The room of `record` is below the record length. Nothing is written.
+- `DISCV5_BUFFER_TOO_SMALL`: The buffer cannot hold the 24-byte header and complete record. The output buffer stays unchanged.
 
 ### Caller must
 
 - Pass a state from `discv5_init`.
-- Set the `size` field of `record`.
+- Set the `size` field of `record` to the writable buffer size in bytes. The capacity and cached record length are public for the ARM64 trace claim.
 - Keep every output and scratch buffer apart from the inputs and from each other.
 - Pass buffers that start at a multiple of 8.
 
@@ -215,6 +215,10 @@ discv5_local_record(state, record) -> status
 - Symbol: `discv5_local_record` (`_discv5_local_record` on macOS).
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `state`, `record`.
+
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It verifies the header, exact cached bytes, the insufficient-capacity return, and the linked copy call. When the cache contains the pinned EthLib ENR encoding, the returned bytes equal that encoding. [Expected Lean statement](../../lean/Requirements/Discv5LocalRecordARM64.lean)
 
 ## Function `discv5_copy`
 

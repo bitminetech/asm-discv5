@@ -1,6 +1,21 @@
 {
   "claims": [
     {
+      "function": "discv5_local_record",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 124,
+      "macosSymbol": "_discv5_local_record",
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 88}
+      ],
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5LocalRecordARM64",
+      "requirements": "Discv5.LocalRecord.ARM64.requirements",
+      "proofModule": "Equal.Discv5LocalRecordARM64"
+    },
+    {
       "function": "discv5_entry_set",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
