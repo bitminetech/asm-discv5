@@ -491,6 +491,14 @@ discv5_enr_endpoint(enr, endpoint) -> 1 or 0
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 1 or 0, not a status.
 - Argument order: `enr`, `endpoint`.
 
+### Caller must
+
+- Keep the checked record's endpoint fields readable and lend an exclusive 32-byte endpoint output that is disjoint from the input and code.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. Rejection clears the endpoint, and the execution trace depends on the presence of a usable IPv4 or IPv6 endpoint. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENREndpointARM64.lean)
+
 ## Function `discv5_session_find`
 
 Finds the session of a node ID and endpoint.
