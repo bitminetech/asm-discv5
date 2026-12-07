@@ -1689,13 +1689,17 @@ discv5_lookup_distances(target, id) -> distances, count
 | `target` | input | `NodeId` |
 | `id` | input | `NodeId` |
 
+### Caller must
+
+- Supply both 32-byte node IDs as readable, stable inputs and provide the private stack space required by the core ABI.
+
 ### Function does
 
-- Returns d, then d + 1 and d - 1, d + 2 and d - 2, and so on, keeping 1 to 256, with d the log distance of the target and the node: 3 u16 values and their count.
+- Returns the exact log distance `d` first, including zero for identical IDs. Adds the next two distances in the order `d + 1`, `d - 1`, `d + 2`, `d - 2`, keeping values from 1 to 256. Returns the three values packed as u16s with `d` in the low bits, and their count separately.
 
 ### Function never
 
-- Writes memory.
+- Writes outside its private stack.
 - Makes an OS call.
 
 ### Limits
@@ -1708,6 +1712,10 @@ discv5_lookup_distances(target, id) -> distances, count
 - Symbol: `discv5_lookup_distances`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the distances in the result register and the count in the second argument register (rdx on x86-64).
 - Argument order: `target`, `id`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the linked log-distance call and both result registers for every possible distance, along with the private stack and return behavior. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LookupDistancesARM64.lean)
 
 ## Function `discv5_lookup_advance`
 
