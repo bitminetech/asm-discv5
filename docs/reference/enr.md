@@ -220,6 +220,7 @@ discv5_local_record(state, record) -> status
 
 - `equal` covers x86-64 on Linux, Windows, and macOS. It verifies the header, exact cached EthLib encoding, the unchanged output on insufficient capacity, and the linked copy call. [Expected Lean statement](../../lean/Requirements/Discv5LocalRecordX86_64.lean)
 - `equal` covers ARM64 on Linux, Windows, and macOS. It verifies the header, exact cached bytes, the insufficient-capacity return, and the linked copy call. When the cache contains the pinned EthLib ENR encoding, the returned bytes equal that encoding. [Expected Lean statement](../../lean/Requirements/Discv5LocalRecordARM64.lean)
+- `equal` covers RISC-V on Linux. It verifies the header and cached EthLib ENR encoding, the unchanged output on insufficient capacity, and the linked copy call. The first return occurs within 2,150 modeled instructions. [Expected Lean statement](../../lean/Requirements/Discv5LocalRecordRISCV64.lean)
 
 ## Function `discv5_copy`
 
