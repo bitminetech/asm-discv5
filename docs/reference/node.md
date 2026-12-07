@@ -1344,6 +1344,7 @@ discv5_emit_record(scratch) -> nothing
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It verifies publication of the EthLib-encoded record, zero padding, full-buffer behavior, and both linked helper calls. [Expected Lean statement](../../lean/Requirements/Discv5EmitRecordARM64.lean)
 - `equal` covers x86-64 on Linux, Windows, and macOS. It verifies the EthLib-encoded record and length, zero padding, full-buffer behavior, both linked helper calls, and the first return within 701 retired instructions. [Expected Lean statement](../../lean/Requirements/Discv5EmitRecordX86_64.lean)
+- `equal` covers RISC-V on Linux. It verifies the EthLib-encoded record and length, zero padding, full-buffer behavior, both linked helper calls, and the first return within 3,900 modeled instructions. [Expected Lean statement](../../lean/Requirements/Discv5EmitRecordRISCV64.lean)
 
 ## Function `discv5_emit_found`
 
