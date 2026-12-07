@@ -983,6 +983,19 @@
       "proofModule": "Equal.Discv5MsgFinishARM64"
     },
     {
+      "function": "discv5_msg_finish",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "localCalls": [
+        {"function": "discv5_rlp_header", "offset": 84},
+        {"function": "discv5_copy", "offset": 102}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5MsgFinishX86_64",
+      "requirements": "Discv5.MsgFinish.X86_64.requirements",
+      "proofModule": "Equal.Discv5MsgFinishX86_64"
+    },
+    {
       "function": "discv5_emit_done",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
