@@ -11,6 +11,7 @@
     "EthLib/Base/U256.lean": "ecd368a8dec1b6033da9ca3bcca0a56d829d4a3f889ef3f729e27c3d25cf2306",
     "EthLib/Networking/Discv5/Distance.lean": "3c3ff3ac7ab79c7539be41e1be68a01f2b0df0d927abdf7f58c9d939483d31b4",
     "EthLib/Networking/Discv5/Message.lean": "ad647e6f7917cb7025fb99067ff37586066211a33bddbf2b433fa57689093f9d",
+    "EthLib/Networking/Enr/Record.lean": "72509d321bd61b44aa6ce4d19990854efa445b67acdd7078f5bdc60ff5af3844",
     "EthLib/Serialization/Rlp/Codec.lean": "834bf0699f152fceac21684b08753ecaf786fd6adcb2e565912a4bed88483cea",
     "EthLib/Serialization/Rlp/Decode.lean": "706e995f7b481cafbdb7b03a50c5e952f6de273b7ec8f2e0d9f8e5ccf8e439b7",
     "EthLib/Serialization/Rlp/Encode.lean": "7695312bb6ac496c7c58b9850e25baa87d3b8843c0a08f5a66971bdd8736d007",
