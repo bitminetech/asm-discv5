@@ -153,6 +153,15 @@ def docker(image, directory, mounts):
 def build_expected(trusted, claims):
     targets = {claim["expectedModule"] for claim in claims}
     targets.update(name for claim in claims for name in claim.get("supportModules", []))
+    parser = trusted / "tests/runner/lean/EqualImports.lean"
+    pinned_proofs = [trusted / "lean" / module_path(claim["proofModule"]) for claim in claims]
+    imports = subprocess.check_output(["lean", "--run", str(parser), *map(str, pinned_proofs)],
+                                      cwd=trusted, text=True).splitlines()
+    for name in imports:
+        if not IDENTIFIER.fullmatch(name):
+            raise ValueError(f"invalid pinned import {name!r}")
+        if name.split(".")[0] in LOCAL_ROOTS:
+            targets.add(name)
     subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],
                    cwd=trusted, check=True)
     return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=trusted, text=True).strip()
