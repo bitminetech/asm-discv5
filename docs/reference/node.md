@@ -2002,6 +2002,7 @@ discv5_reqid_out(scratch) -> position
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the exact RLP encoding, the returned write position, and preservation of memory outside the output and private stack. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ReqidOutARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the linked RLP call, the exact output bytes and position, and the private stack and return slot. [Expected Lean statement](../../lean/Requirements/Discv5ReqidOutX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux under the ordinary RAM and alignment assumptions. It checks the linked RLP call, the exact output and returned position, and the 112-byte private stack. The 82-byte image requires 84 executable bytes for the final compressed return's four-byte fetch. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ReqidOutRISCV64.lean)
 
 ## Function `discv5_on_ping`
 
