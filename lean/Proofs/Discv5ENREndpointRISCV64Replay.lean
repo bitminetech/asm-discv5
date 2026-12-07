@@ -26,7 +26,7 @@ theorem observe_lifted {s : Machine} (base : Address) (i : Slot) (rf : Registers
   unfold observe observationAt sitePC localAt
   generalize siteEq : siteAt i = site at present ⊢
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at present
-  rcases present with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases present with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | rfl | (rw [sourceValue]; rfl) | (rw [destinationValue]; rfl)
 
 def nextTarget (base stop : Address) (i : Slot) (rf : Registers) : Address :=

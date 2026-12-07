@@ -27,8 +27,8 @@ private theorem observed_store (p : Address) (a b : RecordFields) (i : Slot) :
 theorem public_trace_exact {left right : Placement} {a b : Machine} (pub : PublicEq a b left right) :
     programTrace left a = programTrace right b := by
   have routeEq : route (fields left.mapping (source a)) = route (fields right.mapping (source b)) := by
-    unfold route tail6
-    rw [pub.layout4, pub.layout6]
+    unfold route tail6 portTail
+    rw [pub.layout4, pub.layout6, pub.specific6, pub.inherit4]
     by_cases v4 : (fields left.mapping (source a)).port4 = 0#64
     · have w4 := pub.nonzero4.mp v4
       by_cases v6 : (fields left.mapping (source a)).port6 = 0#64

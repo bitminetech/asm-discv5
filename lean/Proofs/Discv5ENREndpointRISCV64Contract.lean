@@ -109,6 +109,7 @@ theorem site_read_granted {place : Placement} {s : Machine} (entry : Entry place
   split
   · exact readAllowed entry 120 8 (by decide) (by decide) (by decide) (by decide)
   · exact readAllowed entry 88 8 (by decide) (by decide) (by decide) (by decide)
+  · exact readAllowed entry 88 8 (by decide) (by decide) (by decide) (by decide)
   · exact readAllowed entry 80 4 (by decide) (by decide) (by decide) (by decide)
   · exact readAllowed entry 112 8 (by decide) (by decide) (by decide) (by decide)
   · exact readAllowed entry 96 8 (by decide) (by decide) (by decide) (by decide)
@@ -174,10 +175,11 @@ theorem observations_granted {place : Placement} {s : Machine} (entry : Entry pl
     exact ⟨writes.1, writes.2.1, fun i inside =>
       ⟨writes.2.2 i inside, entry.boundary.writeGrant _ (writes.2.2 i inside)⟩⟩
 
-theorem route_bound (r : RecordFields) : (route r).length ≤ 24 := by
-  unfold route tail6
-  repeat' split
-  all_goals decide
+theorem route_bound (r : RecordFields) : (route r).length ≤ 32 := by
+  cases f4 : route4 r <;> cases f6 : route6 r <;>
+    cases specific : r.presence[3] <;> cases inherit : r.presence[1] <;>
+    by_cases v4 : r.port4 = 0#64 <;> by_cases v6 : r.port6 = 0#64 <;>
+    simp [route, tail6, portTail, f4, f6, specific, inherit, v4, v6]
 
 structure VerifiedRun (place : Placement) (s t : Machine) : Prop where
   script : Script place (pc s) (source s) (destination s) (link s) s s (programEvents place s) t
@@ -185,7 +187,7 @@ structure VerifiedRun (place : Placement) (s t : Machine) : Prop where
   value : t.regs.get? .x10 = some (reference (fields place.mapping (source s))).1
   kept : Kept s t
   memory : t.mem = (writeEvents place s (programEvents place s)).mem
-  bounded : (programTrace place s).length ≤ 24
+  bounded : (programTrace place s).length ≤ 32
 
 theorem VerifiedRun.completed {place : Placement} {s t : Machine} (result : VerifiedRun place s t) :
     Completed s t (programTrace place s) := ⟨result.script.replay, result.returned⟩
@@ -204,7 +206,7 @@ theorem run_verified {place : Placement} {s : Machine} (entry : Entry place s) :
     have r : s.regs.get? .x1 = some (rf .ra) := known .ra
     simp [link, r]
   have result := eval_expected place.mapping rf zero
-  have rewritten : (eval place.mapping 24 0 rf).map summary =
+  have rewritten : (eval place.mapping 32 0 rf).map summary =
       some ((reference (fields place.mapping (source s))).1, programEvents place s) := by
     rw [result]
     unfold programEvents
@@ -220,7 +222,7 @@ theorem run_verified {place : Placement} {s : Machine} (entry : Entry place s) :
     rw [records]
     exact fun _ listed => expected_granted entry listed
   obtain ⟨t, script, returned, agreed, kept, memory⟩ :=
-    eval_replay entry.environment 24 0 rf s out evaluation (Stable.refl _ _ _ _) known atStart linkEq grants
+    eval_replay entry.environment 32 0 rf s out evaluation (Stable.refl _ _ _ _) known atStart linkEq grants
   have value : t.regs.get? .x10 = some (out.registers .a0) := agreed .a0
   refine ⟨t, records ▸ script, returned, answer ▸ value, kept, records ▸ memory, ?_⟩
   simp only [programTrace, programEvents, footprints, List.length_map]

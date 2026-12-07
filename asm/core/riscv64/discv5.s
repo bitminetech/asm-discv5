@@ -1702,43 +1702,54 @@ END_FUNCTION discv5_send_packet
 
 /*
  * discv5_enr_endpoint(enr, endpoint) -> 1 when the record has a UDP endpoint:
- * "ip" and "udp", else "ip6" and "udp6", with a port above 0.
+ * Prefer "ip" and "udp". For "ip6", use "udp6" or inherit "udp" if
+ * "udp6" is absent. A selected port must be above 0.
  */
 LOCAL_FUNCTION discv5_enr_endpoint
     UNWIND_END_PROLOGUE
-    sd      zero, 0(a1)
-    sd      zero, 8(a1)
-    sd      zero, 16(a1)
-    sd      zero, 24(a1)
-    ld      t0, DISCV5_ENR_HAS(a0)
-    andi    t1, t0, (DISCV5_HAS_IP4 | DISCV5_HAS_UDP4)
-    li      t2, (DISCV5_HAS_IP4 | DISCV5_HAS_UDP4)
-    bne     t1, t2, 1f
-    ld      t1, DISCV5_ENR_UDP4(a0)
-    beqz    t1, 1f
-    sd      t1, DISCV5_EP_PORT(a1)
-    li      t1, 4
-    sd      t1, DISCV5_EP_FAMILY(a1)
-    lwu     t1, DISCV5_ENR_IP4(a0)
-    sw      t1, DISCV5_EP_ADDRESS(a1)
+    li      a3, 0
+    sd      a3, 0(a1)
+    sd      a3, 8(a1)
+    sd      a3, 16(a1)
+    sd      a3, 24(a1)
+    ld      a2, DISCV5_ENR_HAS(a0)
+    andi    a3, a2, (DISCV5_HAS_IP4 | DISCV5_HAS_UDP4)
+    li      a4, (DISCV5_HAS_IP4 | DISCV5_HAS_UDP4)
+    bne     a3, a4, 1f
+    ld      a3, DISCV5_ENR_UDP4(a0)
+    beqz    a3, 1f
+    sd      a3, DISCV5_EP_PORT(a1)
+    li      a3, 4
+    sd      a3, DISCV5_EP_FAMILY(a1)
+    lwu     a3, DISCV5_ENR_IP4(a0)
+    sw      a3, DISCV5_EP_ADDRESS(a1)
     li      a0, 1
     ret
-1:  andi    t1, t0, (DISCV5_HAS_IP6 | DISCV5_HAS_UDP6)
-    li      t2, (DISCV5_HAS_IP6 | DISCV5_HAS_UDP6)
-    bne     t1, t2, 2f
-    ld      t1, DISCV5_ENR_UDP6(a0)
-    beqz    t1, 2f
-    sd      t1, DISCV5_EP_PORT(a1)
-    li      t1, 6
-    sd      t1, DISCV5_EP_FAMILY(a1)
-    ld      t1, DISCV5_ENR_IP6(a0)
-    sd      t1, DISCV5_EP_ADDRESS(a1)
-    ld      t1, DISCV5_ENR_IP6+8(a0)
-    sd      t1, DISCV5_EP_ADDRESS+8(a1)
+1:  andi    a3, a2, DISCV5_HAS_IP6
+    beqz    a3, 2f
+    andi    a3, a2, DISCV5_HAS_UDP6
+    bnez    a3, 3f
+    andi    a3, a2, DISCV5_HAS_UDP4
+    beqz    a3, 2f
+    ld      a3, DISCV5_ENR_UDP4(a0)
+    j       4f
+3:  ld      a3, DISCV5_ENR_UDP6(a0)
+4:  beqz    a3, 2f
+    sd      a3, DISCV5_EP_PORT(a1)
+    li      a3, 6
+    sd      a3, DISCV5_EP_FAMILY(a1)
+    ld      a3, DISCV5_ENR_IP6(a0)
+    sd      a3, DISCV5_EP_ADDRESS(a1)
+    ld      a3, DISCV5_ENR_IP6+8(a0)
+    sd      a3, DISCV5_EP_ADDRESS+8(a1)
     li      a0, 1
     ret
 2:  li      a0, 0
     ret
+    /* Keep the next entry and caller relocations at their existing offsets. */
+    .rept   11
+    c.nop
+    .endr
 END_FUNCTION discv5_enr_endpoint
 
 /* ---------------------------------------------------------------- Sessions and challenges */

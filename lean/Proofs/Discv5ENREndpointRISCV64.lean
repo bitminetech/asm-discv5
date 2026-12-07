@@ -5,7 +5,7 @@ namespace Discv5.ENREndpoint.RISCV64
 open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
 open Discv5.LoadBE.RISCV64 (Encoding Site Machine encodingAt decodeAt)
 
-theorem image_bytes : sites.flatMap (·.encoding.bytes) = imageBytes := by
+theorem image_bytes : sites.flatMap (·.encoding.bytes) ++ (List.replicate 11 [.ofNat 8 1, 0]).flatten = imageBytes := by
   decide +kernel
 
 private theorem run_bind {α β : Type} (a : SailM α) (k : α → SailM β) (m : Machine) :
@@ -41,7 +41,7 @@ theorem decoded_with_extensions (m : Machine)
     (landingPads : (currentlyEnabled .Ext_Zicfilp).run m = .ok false m) {site : Site}
     (member : site ∈ sites) : site.encoding.decode.run m = .ok site.instr m := by
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
     simp only [Encoding.decode]
     first | unfold encdec_compressed_backwards | unfold encdec_backwards
@@ -52,7 +52,7 @@ theorem decoded_with_extensions (m : Machine)
 private theorem encoding_at {site : Site} (member : site ∈ sites) :
     encodingAt imageBytes site.offset = some site.encoding := by
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
 /-- The pinned Sail decoder interprets the linked RV64GC code under its
 explicit extension configuration, preserving the machine state. -/
@@ -70,6 +70,6 @@ theorem scalar_at {site : Site} (member : site ∈ sites) :
     | .base _ => site.instr = site.scalar
     | .compressed _ => expand site.instr = some (.ExecuteAs site.scalar) := by
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 end Discv5.ENREndpoint.RISCV64

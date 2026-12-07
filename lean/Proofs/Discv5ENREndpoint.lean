@@ -2,7 +2,7 @@ import Reference.Discv5ENREndpoint
 
 namespace Discv5.ENREndpoint
 
-private theorem low_mask (flags : BitVec 64) (mask : BitVec 4) :
+theorem low_mask (flags : BitVec 64) (mask : BitVec 4) :
     flags &&& mask.zeroExtend 64 = ((flags.setWidth 4) &&& mask).zeroExtend 64 := by
   apply BitVec.eq_of_getLsbD_eq
   intro k fit
@@ -12,7 +12,7 @@ private theorem low_mask (flags : BitVec 64) (mask : BitVec 4) :
   · simp [low]
   · simp [low, BitVec.getLsbD_of_ge mask k (by omega)]
 
-private theorem zeroExtend_eq (a b : BitVec 4) : (a.zeroExtend 64 == b.zeroExtend 64) = (a == b) := by
+theorem zeroExtend_eq (a b : BitVec 4) : (a.zeroExtend 64 == b.zeroExtend 64) = (a == b) := by
   apply Bool.eq_iff_iff.mpr
   simp only [beq_iff_eq]
   constructor
@@ -37,5 +37,12 @@ theorem flags6 (flags : BitVec 64) :
     decide +kernel
   simpa only [BitVec.getLsbD_setWidth, show 2 < 4 by decide, show 3 < 4 by decide, decide_true,
     Bool.true_and] using bits (flags.setWidth 4)
+
+theorem flag_zero (flags : BitVec 64) (bit : Fin 4) :
+    (flags &&& (BitVec.ofNat 4 (2^bit.val)).zeroExtend 64 == 0#64) = !flags.getLsbD bit.val := by
+  rw [low_mask, show 0#64 = (0#4).zeroExtend 64 by rfl, zeroExtend_eq]
+  have bits : ∀ (f : BitVec 4) (b : Fin 4),
+      (f &&& BitVec.ofNat 4 (2^b.val) == 0#4) = !f.getLsbD b.val := by decide +kernel
+  simpa [BitVec.getLsbD_setWidth, bit.isLt] using bits (flags.setWidth 4) bit
 
 end Discv5.ENREndpoint

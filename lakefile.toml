@@ -44,6 +44,7 @@ globs = [
   "EthLib.Base.U256",
   "EthLib.Networking.Discv5.Distance",
   "EthLib.Networking.Discv5.Message",
+  "EthLib.Networking.Enr.Address",
   "EthLib.Networking.Enr.Record",
   "EthLib.Serialization.Rlp.Codec",
   "EthLib.Serialization.Rlp.Decode",

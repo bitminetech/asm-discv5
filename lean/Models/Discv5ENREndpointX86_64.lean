@@ -17,9 +17,9 @@ def decode : List UInt8 → Option Instr
   | 0x48 :: 0x89 :: 0x06 :: _ => some ⟨.mov .q (memoryOperand .rsi) (.reg .rax), 3⟩
   | 0x48 :: 0x89 :: 0x46 :: d :: _ => some ⟨.mov .q (memoryOperand .rsi d) (.reg .rax), 4⟩
   | 0x48 :: 0x8b :: 0x4f :: d :: _ => some ⟨.mov .q (.reg .rcx) (memoryOperand .rdi d), 4⟩
-  | 0x48 :: 0x89 :: 0xca :: _ => some ⟨.mov .q (.reg .rdx) (.reg .rcx), 3⟩
-  | 0x48 :: 0x83 :: 0xe2 :: n :: _ => some ⟨.bin .and .q (.reg .rdx) (.imm (n.toBitVec.signExtend 64)), 4⟩
-  | 0x48 :: 0x83 :: 0xfa :: n :: _ => some ⟨.bin .cmp .q (.reg .rdx) (.imm (n.toBitVec.signExtend 64)), 4⟩
+  | 0x89 :: 0xca :: _ => some ⟨.mov .d (.reg .rdx) (.reg .rcx), 2⟩
+  | 0x83 :: 0xe2 :: n :: _ => some ⟨.bin .and .d (.reg .rdx) (.imm (n.toBitVec.signExtend 64)), 3⟩
+  | 0x83 :: 0xfa :: n :: _ => some ⟨.bin .cmp .d (.reg .rdx) (.imm (n.toBitVec.signExtend 64)), 3⟩
   | 0x75 :: d :: _ => some ⟨.jcc .ne (d.toBitVec.signExtend 64), 2⟩
   | 0x48 :: 0x8b :: 0x57 :: d :: _ => some ⟨.mov .q (.reg .rdx) (memoryOperand .rdi d), 4⟩
   | 0x48 :: 0x85 :: 0xd2 :: _ => some ⟨.bin .test .q (.reg .rdx) (.reg .rdx), 3⟩
@@ -32,6 +32,8 @@ def decode : List UInt8 → Option Instr
   | 0x48 :: 0x89 :: 0x56 :: d :: _ => some ⟨.mov .q (memoryOperand .rsi d) (.reg .rdx), 4⟩
   | 0xb8 :: n0 :: n1 :: n2 :: n3 :: _ => some ⟨.mov .d (.reg .rax)
         (.imm ((immediate32 n0 n1 n2 n3).zeroExtend 64)), 5⟩
+  | 0xf6 :: 0xc1 :: n :: _ => some ⟨.bin .test .b (.reg .rcx) (.imm (n.toBitVec.zeroExtend 64)), 3⟩
+  | 0xeb :: d :: _ => some ⟨.jmp (.rel (d.toBitVec.signExtend 64)), 2⟩
   | 0xc3 :: _ => some ⟨.ret, 1⟩
   | _ => none
 
@@ -42,9 +44,9 @@ def instructions : List Instr :=
    ⟨.mov .q (.mem {base := some .rsi, disp := 16}) (.reg .rax), 4⟩,
    ⟨.mov .q (.mem {base := some .rsi, disp := 24}) (.reg .rax), 4⟩,
    ⟨.mov .q (.reg .rcx) (.mem {base := some .rdi, disp := 120}), 4⟩,
-   ⟨.mov .q (.reg .rdx) (.reg .rcx), 3⟩,
-   ⟨.bin .and .q (.reg .rdx) (.imm 3), 4⟩,
-   ⟨.bin .cmp .q (.reg .rdx) (.imm 3), 4⟩,
+   ⟨.mov .d (.reg .rdx) (.reg .rcx), 2⟩,
+   ⟨.bin .and .d (.reg .rdx) (.imm 3), 3⟩,
+   ⟨.bin .cmp .d (.reg .rdx) (.imm 3), 3⟩,
    ⟨.jcc .ne 32, 2⟩,
    ⟨.mov .q (.reg .rdx) (.mem {base := some .rdi, disp := 88}), 4⟩,
    ⟨.bin .test .q (.reg .rdx) (.reg .rdx), 3⟩,
@@ -55,10 +57,14 @@ def instructions : List Instr :=
    ⟨.mov .d (.mem {base := some .rsi, disp := 16}) (.reg .rdx), 3⟩,
    ⟨.mov .d (.reg .rax) (.imm 1), 5⟩,
    ⟨.ret, 1⟩,
-   ⟨.mov .q (.reg .rdx) (.reg .rcx), 3⟩,
-   ⟨.bin .and .q (.reg .rdx) (.imm 12), 4⟩,
-   ⟨.bin .cmp .q (.reg .rdx) (.imm 12), 4⟩,
-   ⟨.jcc .ne 42, 2⟩,
+   ⟨.bin .test .b (.reg .rcx) (.imm 4), 3⟩,
+   ⟨.jcc .e 58, 2⟩,
+   ⟨.bin .test .b (.reg .rcx) (.imm 8), 3⟩,
+   ⟨.jcc .ne 11, 2⟩,
+   ⟨.bin .test .b (.reg .rcx) (.imm 2), 3⟩,
+   ⟨.jcc .e 48, 2⟩,
+   ⟨.mov .q (.reg .rdx) (.mem {base := some .rdi, disp := 88}), 4⟩,
+   ⟨.jmp (.rel 4), 2⟩,
    ⟨.mov .q (.reg .rdx) (.mem {base := some .rdi, disp := 112}), 4⟩,
    ⟨.bin .test .q (.reg .rdx) (.reg .rdx), 3⟩,
    ⟨.jcc .e 33, 2⟩,
@@ -70,13 +76,12 @@ def instructions : List Instr :=
    ⟨.mov .q (.mem {base := some .rsi, disp := 24}) (.reg .rdx), 4⟩,
    ⟨.mov .d (.reg .rax) (.imm 1), 5⟩,
    ⟨.ret, 1⟩,
-   ⟨.bin .xor .d (.reg .rax) (.reg .rax), 2⟩,
    ⟨.ret, 1⟩]
 
 def offsets : List Nat :=
-  [0, 2, 5, 9, 13, 17, 21, 24, 28, 32, 34, 38, 41, 43, 46, 54, 57, 60, 65, 66, 69, 73, 77, 79, 83, 86, 88, 91, 99, 103, 107, 111, 115, 120, 121, 123]
+  [0, 2, 5, 9, 13, 17, 21, 23, 26, 29, 31, 35, 38, 40, 43, 51, 54, 57, 62, 63, 66, 68, 71, 73, 76, 78, 82, 84, 88, 91, 93, 96, 104, 108, 112, 116, 120, 125, 126]
 
-abbrev Site := Fin 36
+abbrev Site := Fin 39
 
 def instructionAt (i : Site) : Instr := instructions[i.val]'(by exact i.isLt)
 def sitePC (base : Val) (i : Site) : Val := base + BitVec.ofNat 64 offsets[i.val]!

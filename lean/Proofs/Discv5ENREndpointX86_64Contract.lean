@@ -9,10 +9,11 @@ set_option maxHeartbeats 750000
 set_option Elab.async false
 set_option linter.unusedSimpArgs false
 
-theorem expected_bound (r : RecordFields) : (route r).length ≤ 28 := by
-  unfold route tail6
-  repeat' split
-  all_goals decide
+theorem expected_bound (r : RecordFields) : (route r).length ≤ 32 := by
+  cases f4 : route4 r <;> cases f6 : route6 r <;>
+    cases specific : r.presence[3] <;> cases inherit : r.presence[1] <;>
+    by_cases v4 : r.port4 = 0#64 <;> by_cases v6 : r.port6 = 0#64 <;>
+    simp [route, tail6, portTail, reject6, f4, f6, specific, inherit, v4, v6]
 
 private theorem siteExtent : ∀ i : Site, offsets[i.val]! + (instructionAt i).len ≤ Image.x86_64.length := by
   decide +kernel
@@ -55,17 +56,18 @@ theorem event_granted {g : Grants} {s : Cpu} (entry : Entry g s) (i : Site) :
   · intro a n actual
     change (match i.val with
       | 5 => some (source s + 120#64, 8)
-      | 10 => some (source s + 88#64, 8)
+      | 10 | 25 => some (source s + 88#64, 8)
       | 15 => some (source s + 80#64, 4)
-      | 23 => some (source s + 112#64, 8)
-      | 28 => some (source s + 96#64, 8)
-      | 30 => some (source s + 104#64, 8)
-      | 18 | 33 | 35 => some (s.regs.rsp, 8)
+      | 27 => some (source s + 112#64, 8)
+      | 32 => some (source s + 96#64, 8)
+      | 34 => some (source s + 104#64, 8)
+      | 18 | 37 | 38 => some (s.regs.rsp, 8)
       | _ => none) = some (a, n) at actual
     split at actual
     all_goals try contradiction
     all_goals obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj actual)
     · exact inputGranted entry 120 8 (by decide) (by decide)
+    · exact inputGranted entry 88 8 (by decide) (by decide)
     · exact inputGranted entry 88 8 (by decide) (by decide)
     · exact inputGranted entry 80 4 (by decide) (by decide)
     · exact inputGranted entry 112 8 (by decide) (by decide)
@@ -74,10 +76,10 @@ theorem event_granted {g : Grants} {s : Cpu} (entry : Entry g s) (i : Site) :
     all_goals exact stackGranted entry
   · intro a n actual
     change (match i.val with
-      | 1 | 13 | 26 => some (destination s, 8)
-      | 2 | 14 | 27 => some (destination s + 8#64, 8)
-      | 3 | 29 => some (destination s + 16#64, 8)
-      | 4 | 31 => some (destination s + 24#64, 8)
+      | 1 | 13 | 30 => some (destination s, 8)
+      | 2 | 14 | 31 => some (destination s + 8#64, 8)
+      | 3 | 33 => some (destination s + 16#64, 8)
+      | 4 | 35 => some (destination s + 24#64, 8)
       | 16 => some (destination s + 16#64, 4)
       | _ => none) = some (a, n) at actual
     split at actual
@@ -119,17 +121,17 @@ theorem expected_completed {g : Grants} {s t : Cpu} {events : List Observation} 
 theorem public_trace {a b : Cpu} (pub : PublicEq a b) : fullTrace a = fullTrace b := by
   unfold fullTrace
   have routeEq : route (fields a.mem (source a)) = route (fields b.mem (source b)) := by
-    unfold route tail6
-    rw [pub.layout4, pub.layout6]
-    by_cases v4 : (fields a.mem (source a)).port4 = 0#64
-    · have w4 := pub.nonzero4.mp v4
-      by_cases v6 : (fields a.mem (source a)).port6 = 0#64
-      · simp only [if_pos v4, if_pos w4, if_pos v6, if_pos (pub.nonzero6.mp v6)]
-      · simp only [if_pos v4, if_pos w4, if_neg v6, if_neg (fun h => v6 (pub.nonzero6.mpr h))]
-    · have w4 : (fields b.mem (source b)).port4 ≠ 0#64 := fun h => v4 (pub.nonzero4.mpr h)
-      by_cases v6 : (fields a.mem (source a)).port6 = 0#64
-      · simp only [if_neg v4, if_neg w4, if_pos v6, if_pos (pub.nonzero6.mp v6)]
-      · simp only [if_neg v4, if_neg w4, if_neg v6, if_neg (fun h => v6 (pub.nonzero6.mpr h))]
+    unfold route tail6 portTail reject6
+    rw [pub.layout4, pub.layout6, pub.specific6, pub.inherit4]
+    by_cases h4 : (fields a.mem (source a)).port4 = 0#64
+    · have k4 := pub.nonzero4.mp h4
+      by_cases h6 : (fields a.mem (source a)).port6 = 0#64
+      · simp only [if_pos h4, if_pos k4, if_pos h6, if_pos (pub.nonzero6.mp h6)]
+      · simp only [if_pos h4, if_pos k4, if_neg h6, if_neg (fun h => h6 (pub.nonzero6.mpr h))]
+    · have k4 : (fields b.mem (source b)).port4 ≠ 0#64 := fun h => h4 (pub.nonzero4.mpr h)
+      by_cases h6 : (fields a.mem (source a)).port6 = 0#64
+      · simp only [if_neg h4, if_neg k4, if_pos h6, if_pos (pub.nonzero6.mp h6)]
+      · simp only [if_neg h4, if_neg k4, if_neg h6, if_neg (fun h => h6 (pub.nonzero6.mpr h))]
   rw [routeEq]
   apply List.map_inj_left.mpr
   intro i _

@@ -103,7 +103,7 @@ theorem read64_same {m n : Memory} (a : Addr)
     same 4 (by decide), same 5 (by decide), same 6 (by decide), same 7 (by decide)]
 
 theorem Frame.image {out base : Addr} {m n : Memory} (frame : Frame out m n)
-    (apart : ∀ a, Within base 116 a → ¬Within out 32 a) (image : ImageLoaded base m) :
+    (apart : ∀ a, Within base 124 a → ¬Within out 32 a) (image : ImageLoaded base m) :
     ImageLoaded base n := by
   intro i
   obtain ⟨aligned, executable, code⟩ := image i

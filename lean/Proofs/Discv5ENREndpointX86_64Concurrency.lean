@@ -20,9 +20,9 @@ private inductive Allowed : Instr → Prop where
 
 private theorem instructions_allowed {i : Instr} (member : i ∈ instructions) : Allowed i := by
   simp only [instructions, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact .store _ _ _ _ rfl | exact .storeImm _ _ _ rfl | exact .loadD _ _ _ rfl |
     exact .readOnly (by constructor) (fun _ => rfl)
 

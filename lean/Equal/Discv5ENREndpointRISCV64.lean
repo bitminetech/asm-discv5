@@ -1,16 +1,19 @@
 import Proofs.Discv5ENREndpointRISCV64Output
 import Proofs.Discv5ENREndpointRISCV64Concurrency
 import Proofs.Discv5ENREndpointRISCV64Observations
+import Proofs.Discv5ENREndpointEthLib
 
 namespace RISCV64.discv5_enr_endpoint
 
-open Discv5.ENREndpoint.RISCV64 Discv5.Baseline
+open Discv5.ENREndpoint Discv5.ENREndpoint.RISCV64 Discv5.Baseline
 
 theorem equal : Equal requirements where
   reference := by
     intro place s t events entry completed
     have verified := (exact_completed entry completed).1
-    exact ⟨verified.value, finalOutput entry verified⟩
+    refine ⟨⟨verified.value, finalOutput entry verified⟩, ?_⟩
+    intro r ip ip6 udp udp6 decoded valid
+    exact ethlibReference_eq decoded valid
   abi := by
     intro place s t events entry completed
     have verified := (exact_completed entry completed).1

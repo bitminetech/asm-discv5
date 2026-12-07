@@ -9,31 +9,31 @@ open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.LoadBE.RISCV64 (Machine Site)
 
 inductive GPR where
-  | zero | ra | t0 | t1 | t2 | a0 | a1
+  | zero | ra | a2 | a3 | a4 | a0 | a1
   deriving DecidableEq
 
 def GPR.number : GPR → BitVec 5
-  | .zero => 0 | .ra => 1 | .t0 => 5 | .t1 => 6 | .t2 => 7 | .a0 => 10 | .a1 => 11
+  | .zero => 0 | .ra => 1 | .a2 => 12 | .a3 => 13 | .a4 => 14 | .a0 => 10 | .a1 => 11
 
 def GPR.ofNumber : BitVec 5 → Option GPR
-  | 0 => some .zero | 1 => some .ra | 5 => some .t0 | 6 => some .t1
-  | 7 => some .t2 | 10 => some .a0 | 11 => some .a1 | _ => none
+  | 0 => some .zero | 1 => some .ra | 12 => some .a2 | 13 => some .a3
+  | 14 => some .a4 | 10 => some .a0 | 11 => some .a1 | _ => none
 
 def GPR.read (s : Machine) : GPR → Option Address
   | .zero => some 0#64
   | .ra => s.regs.get? .x1
-  | .t0 => s.regs.get? .x5
-  | .t1 => s.regs.get? .x6
-  | .t2 => s.regs.get? .x7
+  | .a2 => s.regs.get? .x12
+  | .a3 => s.regs.get? .x13
+  | .a4 => s.regs.get? .x14
   | .a0 => s.regs.get? .x10
   | .a1 => s.regs.get? .x11
 
 def GPR.write (s : Machine) (v : Address) : GPR → Machine
   | .zero => s
   | .ra => put s .x1 v
-  | .t0 => put s .x5 v
-  | .t1 => put s .x6 v
-  | .t2 => put s .x7 v
+  | .a2 => put s .x12 v
+  | .a3 => put s .x13 v
+  | .a4 => put s .x14 v
   | .a0 => put s .x10 v
   | .a1 => put s .x11 v
 
@@ -52,6 +52,7 @@ inductive Local where
   | storeDword (src dst : GPR) (offset : BitVec 12)
   | storeWord (src dst : GPR) (offset : BitVec 12)
   | branch (lhs rhs : GPR) (onEqual : Bool) (displacement : BitVec 13)
+  | jump (displacement : BitVec 21)
   | returnToLink
   deriving DecidableEq
 
@@ -65,6 +66,7 @@ def Local.lower (i : Local) : instruction :=
   | .storeDword src dst off => .STORE (off, r src, r dst, 4)
   | .storeWord src dst off => .STORE (off, r src, r dst, 8)
   | .branch lhs rhs sense off => .BTYPE (off, r rhs, r lhs, if sense then .BEQ else .BNE)
+  | .jump off => .JAL (off, r .zero)
   | .returnToLink => .JALR (0, r .ra, r .zero)
 
 def lowerToLocal : instruction → Option Local
@@ -84,6 +86,7 @@ def lowerToLocal : instruction → Option Local
     return .branch (← GPR.ofNumber lhs) (← GPR.ofNumber rhs) true imm
   | .BTYPE (imm, .Regidx rhs, .Regidx lhs, .BNE) => do
     return .branch (← GPR.ofNumber lhs) (← GPR.ofNumber rhs) false imm
+  | .JAL (imm, .Regidx 0) => some (.jump imm)
   | .JALR (0, .Regidx 1, .Regidx 0) => some .returnToLink
   | _ => none
 
@@ -112,6 +115,7 @@ def Store.commit (place : Placement) (s : Machine) (w : Store) : Machine :=
 def Local.target (i : Local) (regs : Registers) (pc next : Address) : Address :=
   match i with
   | .branch lhs rhs sense off => if (regs lhs == regs rhs) == sense then pc + off.signExtend 64 else next
+  | .jump off => pc + off.signExtend 64
   | .returnToLink => regs .ra
   | _ => next
 

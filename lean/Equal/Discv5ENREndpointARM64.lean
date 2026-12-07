@@ -1,4 +1,5 @@
 import Proofs.Discv5ENREndpointARM64Concurrency
+import Proofs.Discv5ENREndpointEthLib
 
 namespace ARM64.discv5_enr_endpoint
 
@@ -7,7 +8,10 @@ open Arm64 Discv5.ENREndpoint Discv5.ENREndpoint.ARM64 Discv5.Baseline
 theorem equal : Equal requirements := by
   constructor
   · intro s t trace entry finished
-    exact (expected_completed entry finished).1.2.2.2
+    have native := (expected_completed entry finished).1.2.2.2
+    refine ⟨native, ?_⟩
+    intro r ip ip6 udp udp6 decoded valid
+    exact (ethlibReference_eq decoded valid).trans (congrArg Except.ok native.symm)
   · intro s t trace entry finished
     exact ⟨(expected_completed entry finished).1.2.2.1, finished.2.1⟩
   · intro s t trace entry finished

@@ -1631,7 +1631,8 @@ END_FUNCTION discv5_send_packet
 
 /*
  * discv5_enr_endpoint(enr, endpoint) -> 1 when the record has a UDP endpoint:
- * "ip" and "udp", else "ip6" and "udp6", with a port above 0.
+ * Prefer "ip" and "udp". For "ip6", use "udp6" or inherit "udp" if
+ * "udp6" is absent. A selected port must be above 0.
  */
 LOCAL_FUNCTION discv5_enr_endpoint
     UNWIND_END_PROLOGUE
@@ -1641,9 +1642,9 @@ LOCAL_FUNCTION discv5_enr_endpoint
     mov     %rax, 16(%rsi)
     mov     %rax, 24(%rsi)
     mov     DISCV5_ENR_HAS(%rdi), %rcx
-    mov     %rcx, %rdx
-    and     $(DISCV5_HAS_IP4 | DISCV5_HAS_UDP4), %rdx
-    cmp     $(DISCV5_HAS_IP4 | DISCV5_HAS_UDP4), %rdx
+    mov     %ecx, %edx
+    and     $(DISCV5_HAS_IP4 | DISCV5_HAS_UDP4), %edx
+    cmp     $(DISCV5_HAS_IP4 | DISCV5_HAS_UDP4), %edx
     jne     1f
     mov     DISCV5_ENR_UDP4(%rdi), %rdx
     test    %rdx, %rdx
@@ -1654,12 +1655,16 @@ LOCAL_FUNCTION discv5_enr_endpoint
     mov     %edx, DISCV5_EP_ADDRESS(%rsi)
     mov     $1, %eax
     ret
-1:  mov     %rcx, %rdx
-    and     $(DISCV5_HAS_IP6 | DISCV5_HAS_UDP6), %rdx
-    cmp     $(DISCV5_HAS_IP6 | DISCV5_HAS_UDP6), %rdx
-    jne     2f
-    mov     DISCV5_ENR_UDP6(%rdi), %rdx
-    test    %rdx, %rdx
+1:  test    $DISCV5_HAS_IP6, %cl
+    jz      2f
+    test    $DISCV5_HAS_UDP6, %cl
+    jnz     3f
+    test    $DISCV5_HAS_UDP4, %cl
+    jz      2f
+    mov     DISCV5_ENR_UDP4(%rdi), %rdx
+    jmp     4f
+3:  mov     DISCV5_ENR_UDP6(%rdi), %rdx
+4:  test    %rdx, %rdx
     jz      2f
     mov     %rdx, DISCV5_EP_PORT(%rsi)
     movq    $6, DISCV5_EP_FAMILY(%rsi)
@@ -1669,8 +1674,7 @@ LOCAL_FUNCTION discv5_enr_endpoint
     mov     %rdx, DISCV5_EP_ADDRESS+8(%rsi)
     mov     $1, %eax
     ret
-2:  xor     %eax, %eax
-    ret
+2:  ret
 END_FUNCTION discv5_enr_endpoint
 
 /* ---------------------------------------------------------------- Sessions and challenges */

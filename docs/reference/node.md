@@ -483,7 +483,9 @@ discv5_enr_endpoint(enr, endpoint) -> 1 or 0
 
 ### Function does
 
-- Returns 1 and writes "ip" and "udp" when both are present with a port above 0, else "ip6" and "udp6" on the same terms; else returns 0.
+- Returns 1 and writes `ip` and `udp` when both are present and the port is above 0.
+- Otherwise tries `ip6` with `udp6`, inheriting `udp` when `udp6` is absent. An explicit `udp6` port of 0 prevents inheritance.
+- Returns 0 and clears the output if no usable endpoint is present.
 
 ### Function never
 
@@ -506,6 +508,8 @@ discv5_enr_endpoint(enr, endpoint) -> 1 or 0
 - Keep the checked record's endpoint fields readable and lend an exclusive 32-byte endpoint output that is disjoint from the input and code.
 
 ### Proofs
+
+All three `equal` proofs relate the native output to EthLib’s `Enr.endpoints` for successfully decoded records represented by the native input fields.
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. Rejection clears the endpoint, and the execution trace depends on the presence of a usable IPv4 or IPv6 endpoint. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENREndpointARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including output initialization and consumption of the eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENREndpointX86_64.lean)

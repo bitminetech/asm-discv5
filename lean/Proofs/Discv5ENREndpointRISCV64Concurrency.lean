@@ -32,10 +32,10 @@ private theorem registers_equal {s t : Machine} {rf : Registers}
     | contradiction
     | exact pcEq
     | exact nextEq
-    | exact (sameS .t0).trans (sameT .t0).symm
+    | exact (sameS .a2).trans (sameT .a2).symm
     | exact (sameS .a0).trans (sameT .a0).symm
-    | exact (sameS .t1).trans (sameT .t1).symm
-    | exact (sameS .t2).trans (sameT .t2).symm
+    | exact (sameS .a3).trans (sameT .a3).symm
+    | exact (sameS .a4).trans (sameT .a4).symm
 
 private theorem insertIndependently (s : Machine) (p a : Address) (v b : BitVec 8) (apart : p ≠ a) :
     (patch (patch s p v) a b).mem = (patch (patch s a b) p v).mem := by

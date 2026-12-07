@@ -1,4 +1,5 @@
 import Models.Discv5ENREndpointRISCV64Flow
+import Reference.Discv5ENREndpointEthLib
 
 namespace Discv5.ENREndpoint.RISCV64
 
@@ -56,6 +57,10 @@ structure PublicEq (a b : Machine) (left right : Placement) : Prop where
   outputAddress : destination a = destination b
   layout4 : route4 (fields left.mapping (source a)) = route4 (fields right.mapping (source b))
   layout6 : route6 (fields left.mapping (source a)) = route6 (fields right.mapping (source b))
+  specific6 : (fields left.mapping (source a)).presence.getLsbD 3 =
+    (fields right.mapping (source b)).presence.getLsbD 3
+  inherit4 : (fields left.mapping (source a)).presence.getLsbD 1 =
+    (fields right.mapping (source b)).presence.getLsbD 1
   nonzero4 : ((fields left.mapping (source a)).port4 = 0#64) ↔ ((fields right.mapping (source b)).port4 = 0#64)
   nonzero6 : ((fields left.mapping (source a)).port6 = 0#64) ↔ ((fields right.mapping (source b)).port6 = 0#64)
 
@@ -74,16 +79,19 @@ def time (cost : Observation → Nat) (events : List Observation) : Nat := (even
 def requirements : Requirements where
   image := Image.riscv64
   reference := ∀ place s t events, Entry place s → Completed s t events →
-    let result := reference (fields place.mapping (source s))
-    t.regs.get? .x10 = some result.1 ∧ readEndpoint place t (destination s) = result.2
+    let f := fields place.mapping (source s)
+    let result := reference f
+    (t.regs.get? .x10 = some result.1 ∧ readEndpoint place t (destination s) = result.2) ∧
+    ∀ r ip ip6 udp udp6, DecodedLayout r f ip ip6 udp udp6 →
+      (∃ pair, r.endpoints = .ok pair) → ethlibReference r = .ok result
   abi := ∀ place s t events, Entry place s → Completed s t events →
     Kept s t ∧ t.regs.get? .PC = some (link s)
   memorySafety := ∀ place s t events, Entry place s → Completed s t events →
     (∀ event ∈ events, Granted place s event) ∧
     ∀ a, ¬Owned place (destination s) a → t.mem[a.toNat]? = s.mem[a.toNat]?
-  termination := ∀ place s, Entry place s → ∃ t events, Completed s t events ∧ events.length ≤ 24 ∧
+  termination := ∀ place s, Entry place s → ∃ t events, Completed s t events ∧ events.length ≤ 32 ∧
     (∀ other trace, Completed s other trace → other = t ∧ trace = events) ∧
-    ∀ mid steps, Replay (pc s) (link s) s steps mid → steps.length ≤ 24
+    ∀ mid steps, Replay (pc s) (link s) s steps mid → steps.length ≤ 32
   concurrency := ∀ place s t events, Entry place s → Completed s t events →
     ∀ a b, Peer place s a → ∀ mid before after,
       Replay (pc s) (link s) s before mid →

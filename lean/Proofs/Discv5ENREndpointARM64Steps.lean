@@ -149,7 +149,7 @@ theorem onSite {initial s t : State} (entry : Entry initial) (active : Active in
   have noReturn (same : s.pc = link initial) : False := by
     apply entry.returnOutside
     rw [← same, atPC]
-    exact region_offset (code initial) entry.codeValid _ (by change 4 * i.val < 116; have bound := i.isLt; omega)
+    exact region_offset (code initial) entry.codeValid _ (by change 4 * i.val < 124; have bound := i.isLt; omega)
   have fetched := fetch_image resident i
   rw [← atPC] at fetched
   refine ⟨?_, frame, keep⟩

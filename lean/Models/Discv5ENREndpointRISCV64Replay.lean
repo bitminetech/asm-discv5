@@ -11,13 +11,13 @@ open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
 open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.LoadBE.RISCV64 (Encoding Site Machine granulesAt)
 
-abbrev Slot := Fin 33
+abbrev Slot := Fin 39
 
 def siteAt (i : Slot) : Site := sites[i.val]'(by exact i.isLt)
 def sitePC (base : Address) (i : Slot) : Address := base + BitVec.ofNat 64 (siteAt i).offset
 
 def volatile : Register → Bool
-  | .PC | .nextPC | .x5 | .x6 | .x7 | .x10 => true
+  | .PC | .nextPC | .x12 | .x13 | .x14 | .x10 => true
   | _ => false
 
 structure Kept (s t : Machine) : Prop where
@@ -28,6 +28,7 @@ structure Kept (s t : Machine) : Prop where
   choice : t.choiceState = s.choiceState
 
 def executeScalar : instruction → SailM ExecutionResult
+  | .JAL (imm, dst) => execute_JAL imm dst
   | .ITYPE (imm, src, dst, op) => execute_ITYPE imm src dst op
   | .BTYPE (imm, rhs, lhs, op) => execute_BTYPE imm rhs lhs op
   | .LOAD (imm, src, dst, unsigned, width) => execute_LOAD imm src dst unsigned width

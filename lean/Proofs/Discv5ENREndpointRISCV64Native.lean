@@ -74,6 +74,9 @@ theorem native_scalar {place : Placement} {base p dst : Address} {initial s : Ma
       exact ⟨a, b, c, d⟩
     · rw [if_neg condition, if_neg condition]
       exact ⟨known, atNext, rfl, ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩⟩
+  | jump off =>
+    obtain ⟨a, b, c, d⟩ := updateNext s rf known (cur + off.signExtend 64)
+    exact ⟨_, run_jump s off cur next atPC atNext aligned (boundary.profile s live).1, a, b, c, d⟩
   | returnToLink =>
     obtain ⟨a, b, c, d⟩ := updateNext s rf known (rf .ra)
     exact ⟨_, run_link_return s (rf .ra) next (known .ra) atNext aligned

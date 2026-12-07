@@ -219,7 +219,7 @@ private theorem instruction_patch (base : Addr) (s : State) (i : Instr) (a : Add
     (program base).evalInst i (patch s a b) = patch ((program base).evalInst i s) a b := by
   simp only [instructions, List.mem_cons, List.not_mem_nil, or_false] at body
   rcases body with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact store_pair_patch base s a b _ _ _ _ (outside.2.2 _ _ rfl)
   · exact store_pair_patch base s a b _ _ _ _ (outside.2.2 _ _ rfl)
   · exact load64_patch base s a b _ _ _ (outside.2.1 _ _ rfl)
@@ -237,6 +237,8 @@ private theorem instruction_patch (base : Addr) (s : State) (i : Instr) (a : Add
   · simp [Program.evalInst, execInstWithSvc, patch] <;> first | rfl | (split <;> rfl)
   · simp [Program.evalInst, execInstWithSvc, patch] <;> first | rfl | (split <;> rfl)
   · simp [Program.evalInst, execInstWithSvc, patch] <;> first | rfl | (split <;> rfl)
+  · simp [Program.evalInst, execInstWithSvc, patch] <;> first | rfl | (split <;> rfl)
+  · exact load64_patch base s a b _ _ _ (outside.2.1 _ _ rfl)
   · simp [Program.evalInst, execInstWithSvc, patch] <;> first | rfl | (split <;> rfl)
   · exact load64_patch base s a b _ _ _ (outside.2.1 _ _ rfl)
   · simp [Program.evalInst, execInstWithSvc, patch] <;> first | rfl | (split <;> rfl)

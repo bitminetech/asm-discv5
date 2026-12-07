@@ -1630,7 +1630,8 @@ END_FUNCTION discv5_send_packet
 
 /*
  * discv5_enr_endpoint(enr, endpoint) -> 1 when the record has a UDP endpoint:
- * "ip" and "udp", else "ip6" and "udp6", with a port above 0.
+ * Prefer "ip" and "udp". For "ip6", use "udp6" or inherit "udp" if
+ * "udp6" is absent. A selected port must be above 0.
  */
 LOCAL_FUNCTION discv5_enr_endpoint
     UNWIND_END_PROLOGUE
@@ -1649,11 +1650,13 @@ LOCAL_FUNCTION discv5_enr_endpoint
     str     w10, [x1, #DISCV5_EP_ADDRESS]
     mov     x0, #1
     ret
-1:  and     x10, x9, #(DISCV5_HAS_IP6 | DISCV5_HAS_UDP6)
-    cmp     x10, #(DISCV5_HAS_IP6 | DISCV5_HAS_UDP6)
-    b.ne    2f
-    ldr     x10, [x0, #DISCV5_ENR_UDP6]
-    cbz     x10, 2f
+1:  tbz     x9, #2, 2f
+    tbnz    x9, #3, 3f
+    tbz     x9, #1, 2f
+    ldr     x10, [x0, #DISCV5_ENR_UDP4]
+    b       4f
+3:  ldr     x10, [x0, #DISCV5_ENR_UDP6]
+4:  cbz     x10, 2f
     str     x10, [x1, #DISCV5_EP_PORT]
     mov     x10, #6
     str     x10, [x1, #DISCV5_EP_FAMILY]

@@ -9,8 +9,7 @@ public import EthLib.Serialization.Rlp.Scalar
 
 Typed values as RLP items.
 
-Source: Appendix B of the Yellow Paper, Shanghai version, in
-[`Paper.tex` at `efc5f9a`](https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex).
+Source: Appendix B of the Yellow Paper, Shanghai version, in [`Paper.tex` at `efc5f9a`][paper].
 
 A codec writes a value as an item, and reads an item back as a value.
 
@@ -24,6 +23,8 @@ A codec writes a value as an item, and reads an item back as a value.
 - So the recipient of a transaction is 20 bytes, or the empty byte string for a contract creation.
 
 Decoding a value is strict: it accepts exactly the items that the codec writes.
+
+[paper]: https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex
 -/
 
 @[expose] public section
@@ -123,6 +124,16 @@ instance : Codec U256 where
 instance : Codec UInt64 where
   toItem x := .scalar x.toNat
   ofItem item := do return UInt64.ofNat (← item.toScalarBelow 64)
+
+/-- A 32-bit integer is a scalar below 2^32, so it has at most 4 bytes. -/
+instance : Codec UInt32 where
+  toItem x := .scalar x.toNat
+  ofItem item := do return UInt32.ofNat (← item.toScalarBelow 32)
+
+/-- A 16-bit integer, such as a port, is a scalar below 2^16, so it has at most 2 bytes. -/
+instance : Codec UInt16 where
+  toItem x := .scalar x.toNat
+  ofItem item := do return UInt16.ofNat (← item.toScalarBelow 16)
 
 /-- A byte is a scalar below 2^8, so it has at most 1 byte. -/
 instance : Codec UInt8 where

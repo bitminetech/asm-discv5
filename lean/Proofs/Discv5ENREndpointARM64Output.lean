@@ -140,9 +140,9 @@ private theorem ipv4_chain (m : Memory) (p : Addr) (r : RecordFields) :
 
 private theorem ipv6_chain (m : Memory) (p : Addr) (r : RecordFields) :
     ipv6Write m p r =
-      put64 (put64 (put64 (put64 m p 0 r.port6) p 8 6) p 16 r.ip6Low) p 24 r.ip6High := by
+      put64 (put64 (put64 (put64 m p 0 (selectedPort6 r)) p 8 6) p 16 r.ip6Low) p 24 r.ip6High := by
   unfold ipv6Write put64
-  change _ = (((m.write64 (p + 0#64) r.port6).write64 (p + 8#64) 6).write64
+  change _ = (((m.write64 (p + 0#64) (selectedPort6 r)).write64 (p + 8#64) 6).write64
     (p + 16#64) r.ip6Low).write64 (p + 24#64) r.ip6High
   rw [BitVec.add_zero]
 
@@ -161,7 +161,7 @@ private theorem decode_ipv4 (m : Memory) (p : Addr) (r : RecordFields) :
       word_other _ p 24 0 _ (by decide) (by decide) (by decide), clear_hi] <;> rfl
 
 private theorem decode_ipv6 (m : Memory) (p : Addr) (r : RecordFields) :
-    readEndpoint (ipv6Write m p r) p = ⟨r.port6, 6, r.ip6Low, r.ip6High⟩ := by
+    readEndpoint (ipv6Write m p r) p = ⟨(selectedPort6 r), 6, r.ip6Low, r.ip6High⟩ := by
   rw [read_words, ipv6_chain]
   congr 1
   · rw [word_other _ p 0 24 _ (by decide) (by decide) (by decide),

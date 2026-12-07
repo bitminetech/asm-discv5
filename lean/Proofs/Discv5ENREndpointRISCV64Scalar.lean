@@ -73,18 +73,18 @@ theorem GPR.run_read (s : Machine) (r : GPR) (v : Address) (h : r.read s = some 
     have value : s.regs.get? .x1 = some v := h
     simp [GPR.number, rX_bits, rX, Sail.BitVec.toNatInt, regval_from_reg,
       Discv5.RISCV64.LinuxRAM.run_read s .x1 v value]
-  case t0 =>
-    have value : s.regs.get? .x5 = some v := h
+  case a2 =>
+    have value : s.regs.get? .x12 = some v := h
     simp [GPR.number, rX_bits, rX, Sail.BitVec.toNatInt, regval_from_reg,
-      Discv5.RISCV64.LinuxRAM.run_read s .x5 v value]
-  case t1 =>
-    have value : s.regs.get? .x6 = some v := h
+      Discv5.RISCV64.LinuxRAM.run_read s .x12 v value]
+  case a3 =>
+    have value : s.regs.get? .x13 = some v := h
     simp [GPR.number, rX_bits, rX, Sail.BitVec.toNatInt, regval_from_reg,
-      Discv5.RISCV64.LinuxRAM.run_read s .x6 v value]
-  case t2 =>
-    have value : s.regs.get? .x7 = some v := h
+      Discv5.RISCV64.LinuxRAM.run_read s .x13 v value]
+  case a4 =>
+    have value : s.regs.get? .x14 = some v := h
     simp [GPR.number, rX_bits, rX, Sail.BitVec.toNatInt, regval_from_reg,
-      Discv5.RISCV64.LinuxRAM.run_read s .x7 v value]
+      Discv5.RISCV64.LinuxRAM.run_read s .x14 v value]
   case a0 =>
     have value : s.regs.get? .x10 = some v := h
     simp [GPR.number, rX_bits, rX, Sail.BitVec.toNatInt, regval_from_reg,
@@ -123,9 +123,9 @@ theorem agrees_write {s : Machine} {rf : Registers} (live : agrees s rf) (r : GP
     cases r
     · exact live .zero
     · exact read_put s .x1 v
-    · exact read_put s .x5 v
-    · exact read_put s .x6 v
-    · exact read_put s .x7 v
+    · exact read_put s .x12 v
+    · exact read_put s .x13 v
+    · exact read_put s .x14 v
     · exact read_put s .x10 v
     · exact read_put s .x11 v
   · have result : setReg rf r v i = rf i := by simp [setReg, same]
@@ -144,7 +144,7 @@ theorem site_listed (i : Slot) : siteAt i ∈ sites := List.getElem_mem (by exac
 private theorem normalize_site {i : Site} (member : i ∈ sites) :
     executeLeaf i.instr = executeScalar ((lowerToLocal i.scalar).getD .returnToLink).lower := by
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 theorem execute_scalar_of_site (i : Slot) :
     executeLeaf (siteAt i).instr = executeScalar (localAt i).lower :=
@@ -153,7 +153,7 @@ theorem execute_scalar_of_site (i : Slot) :
 private theorem local_word {i : Site} (member : i ∈ sites) :
     ((lowerToLocal i.scalar).getD .returnToLink).lower = i.scalar := by
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 theorem local_pinned (i : Slot) : (localAt i).lower = (siteAt i).scalar :=
   local_word (site_listed i)
@@ -211,6 +211,18 @@ theorem run_branch (s : Machine) (rf : Registers) (known : agrees s rf)
         lhs.run_read s _ (known lhs), rhs.run_read s _ (known rhs), run_read s .PC current atPC, yes]
     · simp [Local.lower, executeScalar, execute_BTYPE, run_bind, run_pure, equal, RETIRE_SUCCESS,
         lhs.run_read s _ (known lhs), rhs.run_read s _ (known rhs)]
+
+theorem run_jump (s : Machine) (imm : BitVec 21) (current next : Address)
+    (atPC : s.regs.get? .PC = some current) (atNext : s.regs.get? .nextPC = some next)
+    (aligned : Sail.BitVec.access (current + imm.signExtend 64) 0 = 0#1)
+    (compressed : (currentlyEnabled .Ext_Zca).run s = .ok true s) :
+    (executeScalar (Local.jump imm).lower).run s =
+      .ok (.Retire_Success ()) (put s .nextPC (current + imm.signExtend 64)) := by
+  have destination := permit_jump s (current + imm.signExtend 64) aligned compressed
+  simp only [Local.lower, executeScalar, execute_JAL, get_next_pc, run_bind,
+    run_read s .nextPC next atNext, run_read s .PC current atPC]
+  rw [show sign_extend (m := 64) imm = imm.signExtend 64 from rfl, destination]
+  rfl
 
 private theorem read_mapped {place : Placement} {initial s : Machine} {base p dst : Address}
     (platform : LinuxBoundary place base p dst initial) (stable : Stable place base p initial s)

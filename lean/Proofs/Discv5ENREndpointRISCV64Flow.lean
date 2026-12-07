@@ -9,6 +9,7 @@ open Discv5.LoadBE.RISCV64 (Encoding)
 def jumpOffset (l : Local) (width : Address) : Address :=
   match l with
   | .branch _ _ _ off => off.signExtend 64
+  | .jump off => off.signExtend 64
   | _ => width
 
 def slotOffset (i : Slot) : Address := BitVec.ofNat 64 (siteAt i).offset
@@ -44,11 +45,11 @@ private theorem target_matches_aux (c : Control) (l : Local) (loc width base : A
   cases c with
   | advance following =>
     cases l with
-    | add | mask | dword | word | storeDword | storeWord => exact base_add safe.2
+    | add | mask | dword | word | storeDword | storeWord | jump => exact base_add safe.2
     | branch | returnToLink => exact False.elim safe.1
   | branch yes no =>
     cases l with
-    | add | mask | dword | word | storeDword | storeWord | returnToLink => exact False.elim safe.1
+    | add | mask | dword | word | storeDword | storeWord | jump | returnToLink => exact False.elim safe.1
     | branch lhs rhs sense off =>
       let test := ((rf lhs == rf rhs) == sense) = true
       change (if test then base + loc + off.signExtend 64 else base + loc + width) =

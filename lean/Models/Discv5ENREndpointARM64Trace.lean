@@ -9,14 +9,18 @@ def destination (s : State) : Addr := s.readReg64 (.gpr 1)
 def link (s : State) : Addr := s.readReg64 .lr
 
 def route4 (r : RecordFields) : Bool := (r.presence &&& 3#64) == 3#64
-def route6 (r : RecordFields) : Bool := (r.presence &&& 12#64) == 12#64
+def route6 (r : RecordFields) : Bool := r.presence.getLsbD 2
+
+def reject6 : List Site := [29,30]
+
+def portTail (port : Addr) : List Site :=
+  [21] ++ if port = 0#64 then reject6 else [22,23,24,25,26,27,28]
 
 def tail6 (r : RecordFields) : List Site :=
-  [15,16,17] ++
-    if route6 r then [18,19] ++
-      if r.port6 = 0#64 then [27,28]
-      else [20,21,22,23,24,25,26]
-    else [27,28]
+  [15] ++ if route6 r then
+    [16] ++ if r.presence.getLsbD 3 then [20] ++ portTail r.port6
+    else [17] ++ if r.presence.getLsbD 1 then [18,19] ++ portTail r.port4 else reject6
+  else reject6
 
 def route (r : RecordFields) : List Site :=
   [0,1,2,3,4,5] ++
@@ -28,16 +32,16 @@ def route (r : RecordFields) : List Site :=
 def observationAt (initial : State) (i : Site) : Observation :=
   let read := match i.val with
     | 2 => some (source initial + 120#64, 8)
-    | 6 => some (source initial + 88#64, 8)
+    | 6 | 18 => some (source initial + 88#64, 8)
     | 11 => some (source initial + 80#64, 4)
-    | 18 => some (source initial + 112#64, 8)
-    | 23 => some (source initial + 96#64, 16)
+    | 20 => some (source initial + 112#64, 8)
+    | 25 => some (source initial + 96#64, 16)
     | _ => none
   let write := match i.val with
     | 0 => some (destination initial, 16)
-    | 1 | 24 => some (destination initial + 16#64, 16)
-    | 8 | 20 => some (destination initial, 8)
-    | 10 | 22 => some (destination initial + 8#64, 8)
+    | 1 | 26 => some (destination initial + 16#64, 16)
+    | 8 | 22 => some (destination initial, 8)
+    | 10 | 24 => some (destination initial + 8#64, 8)
     | 12 => some (destination initial + 16#64, 4)
     | _ => none
   ⟨sitePC initial.pc i, instructionAt i, read, write⟩

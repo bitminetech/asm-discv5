@@ -328,9 +328,9 @@ private theorem put_ipv4 {initial s : State} (entry : Entry initial) (active : A
   exact onSite entry active 12 pc write observed (Frame.write32 _ 16 _ (by decide)) rfl
 
 private theorem load_ipv6 {initial s : State} (entry : Entry initial) (active : Active initial s)
-    (pc : s.pc = sitePC initial.pc 23) (src : source s = source initial) :
+    (pc : s.pc = sitePC initial.pc 25) (src : source s = source initial) :
     Segment initial s (((s.writeReg64 (.gpr 10) (fields initial.mem (source initial)).ip6Low).writeReg64
-      (.gpr 11) (fields initial.mem (source initial)).ip6High).advancePC) [23] := by
+      (.gpr 11) (fields initial.mem (source initial)).ip6High).advancePC) [25] := by
   have loan0 := inputSlice entry active.frame 96 8 (by decide) (by decide)
   have loan1 := inputSlice entry active.frame 104 8 (by decide) (by decide)
   have same0 := read64_same _ loan0.2
@@ -340,7 +340,7 @@ private theorem load_ipv6 {initial s : State} (entry : Entry initial) (active : 
   have native := load_pair initial.pc s (.gpr 10) (.gpr 11) 0 96#64
     (by change s.mem.canRead (source s + 96#64) 8 = true; rw [src]; exact loan0.1)
     (by change s.mem.canRead (source s + 96#64 + 8#64) 8 = true; rw [src, addressEq]; exact loan1.1)
-  have effect : (program initial.pc).evalInst (instructionAt 23) s =
+  have effect : (program initial.pc).evalInst (instructionAt 25) s =
       ((s.writeReg64 (.gpr 10) (fields initial.mem (source initial)).ip6Low).writeReg64 (.gpr 11)
         (fields initial.mem (source initial)).ip6High).advancePC := by
     change (program initial.pc).evalInst _ s =
@@ -348,18 +348,18 @@ private theorem load_ipv6 {initial s : State} (entry : Entry initial) (active : 
         (s.mem.read64 (source s + 96#64 + 8#64))).advancePC at native
     rw [src, addressEq, same0, same1] at native
     exact native
-  have event : observe s (instructionAt 23) = observationAt initial 23 := by
+  have event : observe s (instructionAt 25) = observationAt initial 25 := by
     change (⟨s.pc, _, some (source s + 96#64, 16), none⟩ : Observation) = _
     rw [pc, src]
     rfl
-  exact onSite entry active 23 pc effect event (Frame.refl _ _)
+  exact onSite entry active 25 pc effect event (Frame.refl _ _)
     ((kept_x11 _ _).trans (kept_x10 _ _))
 
 def ipv4Write (m : Memory) (p : Addr) (r : RecordFields) : Memory :=
   ((m.write64 p r.port4).write64 (p + 8#64) 4).write32 (p + 16#64) r.ip4
 
 def ipv6Write (m : Memory) (p : Addr) (r : RecordFields) : Memory :=
-  (((m.write64 p r.port6).write64 (p + 8#64) 6).write64 (p + 16#64) r.ip6Low).write64 (p + 24#64) r.ip6High
+  (((m.write64 p (selectedPort6 r)).write64 (p + 8#64) 6).write64 (p + 16#64) r.ip6Low).write64 (p + 24#64) r.ip6High
 
 private theorem emit_ipv4 {initial s : State} (entry : Entry initial) (active : Active initial s)
     (pc : s.pc = sitePC initial.pc 8) (src : source s = source initial)
@@ -401,9 +401,9 @@ private theorem emit_ipv4 {initial s : State} (entry : Entry initial) (active : 
   simp [BitVec.zeroExtend]
 
 private theorem emit_ipv6 {initial s : State} (entry : Entry initial) (active : Active initial s)
-    (pc : s.pc = sitePC initial.pc 20) (src : source s = source initial)
-    (port : s.readReg64 (.gpr 10) = (fields initial.mem (source initial)).port6) :
-    ∃ t, Segment initial s t [20,21,22,23,24,25,26] ∧ t.pc = link initial ∧
+    (pc : s.pc = sitePC initial.pc 22) (src : source s = source initial)
+    (port : s.readReg64 (.gpr 10) = selectedPort6 (fields initial.mem (source initial))) :
+    ∃ t, Segment initial s t [22,23,24,25,26,27,28] ∧ t.pc = link initial ∧
       t.mem = ipv6Write s.mem (destination initial) (fields initial.mem (source initial)) ∧
       t.readReg64 .x0 = 1#64 := by
   let m := storeOutput64 initial s 10 0
@@ -412,26 +412,26 @@ private theorem emit_ipv6 {initial s : State} (entry : Entry initial) (active : 
   let v := ((u.writeReg64 (.gpr 10) (fields initial.mem (source initial)).ip6Low).writeReg64
     (.gpr 11) (fields initial.mem (source initial)).ip6High).advancePC
   let w := storeOutputPair initial v (.gpr 10) (.gpr 11) 16
-  have event : observationAt initial 20 =
-      ⟨sitePC initial.pc 20, instructionAt 20, none, some (destination initial + BitVec.ofNat 64 0, 8)⟩ := by
-    change _ = (⟨sitePC initial.pc 20, instructionAt 20, none, some (destination initial + 0#64, 8)⟩ : Observation)
+  have event : observationAt initial 22 =
+      ⟨sitePC initial.pc 22, instructionAt 22, none, some (destination initial + BitVec.ofNat 64 0, 8)⟩ := by
+    change _ = (⟨sitePC initial.pc 22, instructionAt 22, none, some (destination initial + 0#64, 8)⟩ : Observation)
     rw [BitVec.add_zero]
     rfl
-  have first := put64_at entry active 20 10 0 (by decide) pc rfl event
-  have mp : m.pc = sitePC initial.pc 21 := nextPC 20 21 pc rfl
-  have second := immediate_at entry (active.advance first) 21 10 6 (by simp [Volatile]) mp rfl rfl
-  have np : n.pc = sitePC initial.pc 22 := nextPC 21 22 mp rfl
+  have first := put64_at entry active 22 10 0 (by decide) pc rfl event
+  have mp : m.pc = sitePC initial.pc 23 := nextPC 22 23 pc rfl
+  have second := immediate_at entry (active.advance first) 23 10 6 (by simp [Volatile]) mp rfl rfl
+  have np : n.pc = sitePC initial.pc 24 := nextPC 23 24 mp rfl
   have prefix3 := first.trans second
-  have third := put64_at entry (active.advance prefix3) 22 10 8 (by decide) np rfl rfl
-  have up : u.pc = sitePC initial.pc 23 := nextPC 22 23 np rfl
+  have third := put64_at entry (active.advance prefix3) 24 10 8 (by decide) np rfl rfl
+  have up : u.pc = sitePC initial.pc 25 := nextPC 24 25 np rfl
   have prefix4 := prefix3.trans third
   have fourth := load_ipv6 entry (active.advance prefix4) up src
-  have vp : v.pc = sitePC initial.pc 24 := nextPC 23 24 up rfl
+  have vp : v.pc = sitePC initial.pc 26 := nextPC 25 26 up rfl
   have prefix5 := prefix4.trans fourth
-  have fifth := putPair_at entry (active.advance prefix5) 24 (.gpr 10) (.gpr 11) 16 (by decide) vp rfl rfl
-  have wp : w.pc = sitePC initial.pc 25 := nextPC 24 25 vp rfl
+  have fifth := putPair_at entry (active.advance prefix5) 26 (.gpr 10) (.gpr 11) 16 (by decide) vp rfl rfl
+  have wp : w.pc = sitePC initial.pc 27 := nextPC 26 27 vp rfl
   have prefix6 := prefix5.trans fifth
-  obtain ⟨t, tail, returned, memory, value⟩ := finish entry (active.advance prefix6) 25 26 1 wp rfl rfl rfl rfl rfl
+  obtain ⟨t, tail, returned, memory, value⟩ := finish entry (active.advance prefix6) 27 28 1 wp rfl rfl rfl rfl rfl
   refine ⟨t, prefix6.trans tail, returned, memory.trans ?_, value⟩
   unfold ipv6Write
   change (((s.mem.write64 (destination initial + 0#64) (s.readReg64 (.gpr 10))).write64
@@ -444,9 +444,70 @@ theorem accepts4_route (r : RecordFields) : accepts4 r = (route4 r && (r.port4 !
   unfold accepts4 route4
   rw [flags4]
 
-theorem accepts6_route (r : RecordFields) : accepts6 r = (route6 r && (r.port6 != 0#64)) := by
-  unfold accepts6 route6
-  rw [flags6]
+theorem accepts6_route (r : RecordFields) : accepts6 r = (route6 r && (selectedPort6 r != 0#64)) := rfl
+
+private theorem test6Bit {initial s : State} (entry : Entry initial) (active : Active initial s)
+    (i yes no : Site) (bit : Nat) (nzero : Bool) (disp : Addr)
+    (pc : s.pc = sitePC initial.pc i)
+    (opcode : instructionAt i = .tbz .W32 nzero (.gpr 9) bit disp)
+    (branch : 4 * i.val + disp.toNat = 4 * yes.val) (fall : i.val + 1 = no.val)
+    (event : observationAt initial i = ⟨sitePC initial.pc i, instructionAt i, none, none⟩)
+    (selected : Bool) (condition : ((s.readReg64 (.gpr 9)).getLsbD bit == nzero) = selected) :
+    let t := s.setPC (sitePC initial.pc (if selected then yes else no))
+    Segment initial s t [i] := by
+  have effect : (program initial.pc).evalInst (instructionAt i) s =
+      s.setPC (sitePC initial.pc (if selected then yes else no)) := by
+    rw [opcode]
+    change (if ((s.readReg64 (.gpr 9)).getLsbD bit == nzero) then s.setPC (s.pc + disp)
+      else s.setPC (s.pc + 4#64)) = _
+    have target := forwardPC initial.pc i yes disp branch
+    have after := nextPC i no (s := s.setPC (sitePC initial.pc i)) rfl fall
+    rw [condition, pc, target]
+    change (if selected then s.setPC (sitePC initial.pc yes) else s.setPC (sitePC initial.pc i + 4#64)) = _
+    rw [show sitePC initial.pc i + 4#64 = sitePC initial.pc no from after]
+    cases selected <;> rfl
+  have seen : observe s (instructionAt i) = observationAt initial i := by
+    rw [event, opcode]
+    change (⟨s.pc, _, none, none⟩ : Observation) = _
+    rw [pc]
+  exact onSite entry active i pc effect seen (Frame.refl _ _) rfl
+
+private theorem selected_port {initial s : State} (entry : Entry initial) (active : Active initial s)
+    (pc : s.pc = sitePC initial.pc 21) (src : source s = source initial)
+    (port : s.readReg64 (.gpr 10) = selectedPort6 (fields initial.mem (source initial))) :
+    let r := fields initial.mem (source initial)
+    ∃ t, Segment initial s t (portTail (selectedPort6 r)) ∧ t.pc = link initial ∧
+      t.mem = (if selectedPort6 r = 0#64 then s.mem else ipv6Write s.mem (destination initial) r) ∧
+      t.readReg64 .x0 = (if selectedPort6 r = 0#64 then 0#64 else 1#64) := by
+  let r := fields initial.mem (source initial)
+  by_cases zero : selectedPort6 (fields initial.mem (source initial)) = 0#64
+  · have effect : (program initial.pc).evalInst (instructionAt 21) s = s.setPC (sitePC initial.pc 29) := by
+      change (if s.readReg64 (.gpr 10) == 0#64 then s.setPC (s.pc + 32#64) else s.advancePC) = _
+      rw [port, show selectedPort6 (fields initial.mem (source initial)) = 0#64 from zero]
+      change s.setPC (s.pc + 32#64) = _
+      rw [pc, forwardPC initial.pc 21 29 (32#64) (by decide)]
+    have seen : observe s (instructionAt 21) = observationAt initial 21 := by
+      change (⟨s.pc, _, none, none⟩ : Observation) = _
+      rw [pc]
+      rfl
+    have branch := onSite entry active 21 pc effect seen (Frame.refl _ _) rfl
+    obtain ⟨t, tail, returned, mem, value⟩ :=
+      finish entry (active.advance branch) 29 30 0 rfl rfl rfl rfl rfl rfl
+    exact ⟨t, by simpa [portTail, reject6, r, zero] using branch.trans tail, returned,
+      by simpa [zero] using mem, by simpa [zero] using value⟩
+  · have effect : (program initial.pc).evalInst (instructionAt 21) s = s.setPC (sitePC initial.pc 22) := by
+      change (if s.readReg64 (.gpr 10) == 0#64 then s.setPC (s.pc + 32#64) else s.advancePC) = _
+      rw [port, show (selectedPort6 (fields initial.mem (source initial)) == 0#64) = false from beq_eq_false_iff_ne.mpr zero]
+      change s.setPC (s.pc + 4#64) = _
+      rw [nextPC 21 22 pc rfl]
+    have seen : observe s (instructionAt 21) = observationAt initial 21 := by
+      change (⟨s.pc, _, none, none⟩ : Observation) = _
+      rw [pc]
+      rfl
+    have branch := onSite entry active 21 pc effect seen (Frame.refl _ _) rfl
+    obtain ⟨t, tail, returned, mem, value⟩ := emit_ipv6 entry (active.advance branch) rfl src port
+    exact ⟨t, by simpa [portTail, r, zero] using branch.trans tail, returned,
+      by simpa [zero] using mem, by simpa [zero] using value⟩
 
 private theorem run6 {initial s : State} (entry : Entry initial) (active : Active initial s)
     (atPC : s.pc = sitePC initial.pc 15) (src : source s = source initial)
@@ -456,38 +517,84 @@ private theorem run6 {initial s : State} (entry : Entry initial) (active : Activ
       t.mem = (if accepts6 r then ipv6Write s.mem (destination initial) r else s.mem) ∧
       t.readReg64 .x0 = (if accepts6 r then 1#64 else 0#64) := by
   let r := fields initial.mem (source initial)
-  obtain ⟨m, mask, pos, memory, pointer, _⟩ :=
-    checkMask entry active 15 16 17 18 27 12 40 atPC rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl flags
-  change m.pc = sitePC initial.pc (if route6 r then 18 else 27) at pos
-  by_cases included : route6 r = true
-  · rw [if_pos included] at pos
-    obtain ⟨n, port, next, still, src', _, value⟩ :=
-      checkPort entry (active.advance mask) 18 19 20 27 112 32 pos (pointer.trans src)
-        (by decide) (by decide) rfl rfl rfl rfl rfl rfl rfl
-    change n.pc = sitePC initial.pc (if r.port6 = 0#64 then 27 else 20) at next
-    have prefixRun := mask.trans port
-    by_cases zero : r.port6 = 0#64
-    · rw [if_pos zero] at next
-      obtain ⟨t, rest, returned, unchanged, ret⟩ :=
-        finish entry (active.advance prefixRun) 27 28 0 next rfl rfl rfl rfl rfl
-      have rejected : accepts6 r = false := by simp [accepts6_route, included, zero]
-      exact ⟨t, by simpa [tail6, r, included, zero] using prefixRun.trans rest,
-        returned, by rw [rejected, if_neg (by decide : false ≠ true)]; exact unchanged.trans (still.trans memory),
-        by rw [rejected, if_neg (by decide : false ≠ true)]; exact ret⟩
-    · rw [if_neg zero] at next
-      obtain ⟨t, rest, returned, written, ret⟩ :=
-        emit_ipv6 entry (active.advance prefixRun) next (src'.trans (pointer.trans src)) value
-      have accepted : accepts6 r = true := by simp [accepts6_route, included, zero]
-      exact ⟨t, by simpa [tail6, r, included, zero] using prefixRun.trans rest,
-        returned, by rw [accepted, if_pos (rfl : true = true)]; exact written.trans (congrArg (fun m => ipv6Write m _ r) (still.trans memory)),
-        by rw [accepted, if_pos (rfl : true = true)]; exact ret⟩
-  · rw [if_neg included] at pos
-    obtain ⟨t, rest, returned, unchanged, ret⟩ :=
-      finish entry (active.advance mask) 27 28 0 pos rfl rfl rfl rfl rfl
-    have rejected : accepts6 r = false := by cases h : route6 r <;> simp_all [accepts6_route]
-    exact ⟨t, by simpa [tail6, r, included] using mask.trans rest,
-      returned, by rw [rejected, if_neg (by decide : false ≠ true)]; exact unchanged.trans memory,
-      by rw [rejected, if_neg (by decide : false ≠ true)]; exact ret⟩
+  cases addr : (fields initial.mem (source initial)).presence.getLsbD 2 with
+  | false =>
+    have addrElem : (fields initial.mem (source initial)).presence[2] = false := by simpa using addr
+    have reject := test6Bit entry active 15 29 16 2 false 56 atPC rfl (by decide) rfl rfl true (by rw [flags, addr]; rfl)
+    obtain ⟨t, tail, returned, mem, value⟩ :=
+      finish entry (active.advance reject) 29 30 0 rfl rfl rfl rfl rfl rfl
+    exact ⟨t, by simpa [tail6, route6, addr, addrElem, r, reject6] using reject.trans tail, returned,
+      by simpa [accepts6, addr, addrElem, r] using mem, by simpa [accepts6, addr, addrElem, r] using value⟩
+  | true =>
+    have addrElem : (fields initial.mem (source initial)).presence[2] = true := by simpa using addr
+    let a := s.setPC (sitePC initial.pc 16)
+    have begin := test6Bit entry active 15 29 16 2 false 56 atPC rfl (by decide) rfl rfl false (by rw [flags, addr]; rfl)
+    have aActive := active.advance begin
+    cases specific : (fields initial.mem (source initial)).presence.getLsbD 3 with
+    | true =>
+      have specificElem : (fields initial.mem (source initial)).presence[3] = true := by simpa using specific
+      have select := test6Bit entry aActive 16 20 17 3 true 16 rfl rfl (by decide) rfl rfl true
+        (by change ((s.readReg64 (.gpr 9)).getLsbD 3 == true) = _; rw [flags, specific]; rfl)
+      let b := a.setPC (sitePC initial.pc 20)
+      have head := begin.trans select
+      have read := read64_at entry (active.advance head) 20 10 112 (by decide) (by decide)
+        (by simp [Volatile]) rfl src rfl rfl
+      let c := loadRecord64 initial b 10 112
+      have head := head.trans read
+      have bitPort : c.readReg64 (.gpr 10) = selectedPort6 r := by
+        change r.port6 = _
+        simp [selectedPort6, specific, specificElem, r]
+      obtain ⟨t, tail, returned, mem, value⟩ :=
+        selected_port entry (active.advance head) (nextPC 20 21 (s := b) rfl rfl) src bitPort
+      exact ⟨t, by simpa [tail6, route6, addr, addrElem, specific, specificElem, selectedPort6, r] using head.trans tail, returned,
+        by simpa [accepts6, addr, addrElem, ne_eq, r] using mem,
+        by simpa [accepts6, addr, addrElem, ne_eq, r] using value⟩
+    | false =>
+      have specificElem : (fields initial.mem (source initial)).presence[3] = false := by simpa using specific
+      let b := a.setPC (sitePC initial.pc 17)
+      have select := test6Bit entry aActive 16 20 17 3 true 16 rfl rfl (by decide) rfl rfl false
+        (by change ((s.readReg64 (.gpr 9)).getLsbD 3 == true) = _; rw [flags, specific]; rfl)
+      have head := begin.trans select
+      cases inherit : (fields initial.mem (source initial)).presence.getLsbD 1 with
+      | false =>
+        have inheritElem : (fields initial.mem (source initial)).presence[1] = false := by simpa using inherit
+        have skip := test6Bit entry (active.advance head) 17 29 18 1 false 48 rfl rfl (by decide) rfl rfl true
+          (by change ((s.readReg64 (.gpr 9)).getLsbD 1 == false) = _; rw [flags, inherit]; rfl)
+        have head := head.trans skip
+        obtain ⟨t, tail, returned, mem, value⟩ :=
+          finish entry (active.advance head) 29 30 0 rfl rfl rfl rfl rfl rfl
+        exact ⟨t, by simpa [tail6, route6, addr, addrElem, specific, specificElem, inherit, inheritElem, reject6, r] using head.trans tail, returned,
+          by simpa [accepts6, addr, addrElem, selectedPort6, specific, specificElem, inherit, inheritElem, r] using mem,
+          by simpa [accepts6, addr, addrElem, selectedPort6, specific, specificElem, inherit, inheritElem, r] using value⟩
+      | true =>
+        have inheritElem : (fields initial.mem (source initial)).presence[1] = true := by simpa using inherit
+        let c := b.setPC (sitePC initial.pc 18)
+        have useInherited := test6Bit entry (active.advance head) 17 29 18 1 false 48 rfl rfl (by decide) rfl rfl false
+          (by change ((s.readReg64 (.gpr 9)).getLsbD 1 == false) = _; rw [flags, inherit]; rfl)
+        have head := head.trans useInherited
+        have read := read64_at entry (active.advance head) 18 10 88 (by decide) (by decide)
+          (by simp [Volatile]) rfl src rfl rfl
+        let d := loadRecord64 initial c 10 88
+        have head := head.trans read
+        have effect : (program initial.pc).evalInst (instructionAt 19) d = d.setPC (sitePC initial.pc 21) := by
+          change d.setPC (d.pc + 8#64) = _
+          have pos : d.pc = sitePC initial.pc 19 := nextPC 18 19 (s := c) rfl rfl
+          rw [pos, forwardPC initial.pc 19 21 (8#64) (by decide)]
+        have pos : d.pc = sitePC initial.pc 19 := nextPC 18 19 (s := c) rfl rfl
+        have seen : observe d (instructionAt 19) = observationAt initial 19 := by
+          change (⟨d.pc, _, none, none⟩ : Observation) = _
+          rw [pos]
+          rfl
+        have jump := onSite entry (active.advance head) 19 pos effect seen (Frame.refl _ _) rfl
+        have head := head.trans jump
+        have bitPort : (d.setPC (sitePC initial.pc 21)).readReg64 (.gpr 10) = selectedPort6 r := by
+          change r.port4 = _
+          simp [selectedPort6, specific, specificElem, inherit, inheritElem, r]
+        obtain ⟨t, tail, returned, mem, value⟩ :=
+          selected_port entry (active.advance head) rfl src bitPort
+        exact ⟨t, by simpa [tail6, route6, addr, addrElem, specific, specificElem, inherit, inheritElem, selectedPort6, r] using head.trans tail, returned,
+          by simpa [accepts6, addr, addrElem, ne_eq, r] using mem,
+          by simpa [accepts6, addr, addrElem, ne_eq, r] using value⟩
 
 def rendered (s : State) : Memory :=
   let r := fields s.mem (source s)

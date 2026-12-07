@@ -202,7 +202,7 @@ def finishIPv6 (place : Placement) (s : Machine) : Machine :=
   let p := destination s
   let f := fields place.mapping (source s)
   writeOutput place (writeOutput place (writeOutput place (writeOutput place (clearOutput place s)
-    p 0 8 f.port6) p 8 8 6) p 16 8 f.ip6Low) p 24 8 f.ip6High
+    p 0 8 (selectedPort6 f)) p 8 8 6) p 16 8 f.ip6Low) p 24 8 f.ip6High
 
 def rendered (place : Placement) (s : Machine) : Machine :=
   let f := fields place.mapping (source s)
@@ -214,17 +214,16 @@ theorem written_rendered (place : Placement) (s : Machine) :
   have accepted4 (r : RecordFields) : accepts4 r = (route4 r && (r.port4 != 0#64)) := by
     unfold accepts4 route4
     rw [flags4]
-  have accepted6 (r : RecordFields) : accepts6 r = (route6 r && (r.port6 != 0#64)) := by
-    unfold accepts6 route6
-    rw [flags6]
   change writeEvents place s (footprints (source s) (destination s) f (route f)) =
     (if accepts4 f then finishIPv4 place s else if accepts6 f then finishIPv6 place s else clearOutput place s)
-  rw [accepted4, accepted6]
-  cases q4 : route4 f <;> cases q6 : route6 f <;>
+  rw [accepted4]
+  cases q4 : route4 f <;> cases q6 : f.presence[2] <;>
+    cases spec : f.presence[3] <;> cases inherit : f.presence[1] <;>
     by_cases p4 : f.port4 = 0#64 <;> by_cases p6 : f.port6 = 0#64
   all_goals
-    simp [route, tail6, q4, q6, p4, p6]
-    simp [footprints, storeAt, writeEvents, Store.commit, clearOutput, finishIPv4, finishIPv6, writeOutput, f, p4, p6]
+    simp [route, tail6, portTail, q4, route6, q6, spec, inherit, p4, p6, accepts6, selectedPort6]
+    simp [footprints, storeAt, writeEvents, Store.commit, clearOutput, finishIPv4, finishIPv6,
+      writeOutput, f, selectedPort6, spec, inherit, p4, p6]
 
 private theorem clearWord0 {place : Placement} {s : Machine} (entry : Entry place s) :
     endpointWord place (clearOutput place s) (destination s + BitVec.ofNat 64 0) = 0 := by
@@ -317,21 +316,21 @@ private theorem output4 {place : Placement} {s : Machine} (entry : Entry place s
 
 private theorem output6 {place : Placement} {s : Machine} (entry : Entry place s) :
     readEndpoint place (finishIPv6 place s) (destination s) =
-      ⟨(fields place.mapping (source s)).port6, 6,
+      ⟨selectedPort6 (fields place.mapping (source s)), 6,
         (fields place.mapping (source s)).ip6Low, (fields place.mapping (source s)).ip6High⟩ := by
   let p := destination s
   let f := fields place.mapping (source s)
-  let a := writeOutput place (clearOutput place s) p 0 8 f.port6
+  let a := writeOutput place (clearOutput place s) p 0 8 (selectedPort6 f)
   let b := writeOutput place a p 8 8 6
   let c := writeOutput place b p 16 8 f.ip6Low
   let d := writeOutput place c p 24 8 f.ip6High
-  change readEndpoint place d p = ⟨f.port6, 6, f.ip6Low, f.ip6High⟩
+  change readEndpoint place d p = ⟨selectedPort6 f, 6, f.ip6Low, f.ip6High⟩
   apply readFromWords
   · unfold d c b
     rw [otherWord entry 0 24 8 (by decide) (by decide) (Or.inr rfl) (by decide) f.ip6High (by decide),
       otherWord entry 0 16 8 (by decide) (by decide) (Or.inr rfl) (by decide) f.ip6Low (by decide),
       otherWord entry 0 8 8 (by decide) (by decide) (Or.inr rfl) (by decide) 6 (by decide)]
-    exact storeWord entry 0 (by decide) (by decide) f.port6
+    exact storeWord entry 0 (by decide) (by decide) (selectedPort6 f)
   · unfold d c
     rw [otherWord entry 8 24 8 (by decide) (by decide) (Or.inr rfl) (by decide) f.ip6High (by decide),
       otherWord entry 8 16 8 (by decide) (by decide) (Or.inr rfl) (by decide) f.ip6Low (by decide)]

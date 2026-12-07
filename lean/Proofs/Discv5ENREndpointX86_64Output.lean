@@ -5,7 +5,7 @@ namespace Discv5.ENREndpoint.X86_64
 
 set_option Elab.async false
 set_option maxRecDepth 4096
-set_option maxHeartbeats 350000
+set_option maxHeartbeats 1250000
 
 open X86
 open Discv5.Bucket.X86_64 (read_written_byte read_write_word readN_bit)
@@ -176,7 +176,7 @@ theorem rendered_reference (s : Cpu) :
   by_cases four : accepts4 (fields s.mem (source s)) = true
   · simpa only [rendered, reference, if_pos four] using finish4Read s
   · by_cases six : accepts6 (fields s.mem (source s)) = true
-    · have h := copy6 (clearOutput s) (destination s) (fields s.mem (source s)).port6
+    · have h := copy6 (clearOutput s) (destination s) (selectedPort6 (fields s.mem (source s)))
         (fields s.mem (source s)).ip6Low (fields s.mem (source s)).ip6High
       simpa only [rendered, reference, if_neg four, if_pos six] using h
     · simpa only [rendered, reference, if_neg four, if_neg six] using clearRead s

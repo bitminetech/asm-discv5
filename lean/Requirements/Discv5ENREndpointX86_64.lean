@@ -1,5 +1,6 @@
 import Models.Discv5ENREndpointX86_64Trace
 import Proofs.Baseline
+import Reference.Discv5ENREndpointEthLib
 
 namespace Discv5.ENREndpoint.X86_64
 
@@ -68,6 +69,8 @@ structure PublicEq (a b : Cpu) : Prop where
   link : continuation a = continuation b
   layout4 : route4 (fields a.mem (source a)) = route4 (fields b.mem (source b))
   layout6 : route6 (fields a.mem (source a)) = route6 (fields b.mem (source b))
+  specific6 : (fields a.mem (source a)).presence.getLsbD 3 = (fields b.mem (source b)).presence.getLsbD 3
+  inherit4 : (fields a.mem (source a)).presence.getLsbD 1 = (fields b.mem (source b)).presence.getLsbD 1
   nonzero4 : ((fields a.mem (source a)).port4 = 0#64) ↔ ((fields b.mem (source b)).port4 = 0#64)
   nonzero6 : ((fields a.mem (source a)).port6 = 0#64) ↔ ((fields b.mem (source b)).port6 = 0#64)
 
@@ -80,15 +83,19 @@ def time (cost : Observation → Nat) (events : List Observation) : Nat := (even
 def requirements : Requirements where
   image := Image.x86_64
   reference := ∀ g s t trace, Entry g s → Completed s t trace →
-    (t.regs.rax, readEndpoint t.mem (destination s)) = reference (fields s.mem (source s))
+    let f := fields s.mem (source s)
+    let actual := (t.regs.rax, readEndpoint t.mem (destination s))
+    actual = reference f ∧
+    ∀ r ip ip6 udp udp6, DecodedLayout r f ip ip6 udp udp6 →
+      (∃ pair, r.endpoints = .ok pair) → ethlibReference r = .ok actual
   abi := ∀ g s t trace, Entry g s → Completed s t trace →
     kept t = kept s ∧ t.rip = continuation s ∧ t.regs.rsp = s.regs.rsp + 8#64
   memorySafety := ∀ g s t trace, Entry g s → Completed s t trace →
     (∀ event ∈ trace, Granted g s event) ∧
     ∀ a, ¬(output s).Contains a → t.mem.read a = s.mem.read a
-  termination := ∀ g s, Entry g s → ∃ t events, Completed s t events ∧ events.length ≤ 28 ∧
+  termination := ∀ g s, Entry g s → ∃ t events, Completed s t events ∧ events.length ≤ 32 ∧
     (∀ other trace, Completed s other trace → other = t ∧ trace = events) ∧
-    ∀ mid trace, Replay s.rip (continuation s) s trace mid → trace.length ≤ 28
+    ∀ mid trace, Replay s.rip (continuation s) s trace mid → trace.length ≤ 32
   concurrency := ∀ g s t events, Entry g s → Completed s t events →
     ∀ a b, Outside s a → ∀ mid head tail,
       Replay s.rip (continuation s) s head mid →

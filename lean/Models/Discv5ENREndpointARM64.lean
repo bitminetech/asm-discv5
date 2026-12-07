@@ -26,9 +26,11 @@ def instructions : List Instr :=
    .str .W32 (.gpr 10) (.Offset (.gpr 1) 16),
    .moveWide .W64 .MOVZ .x0 1 0,
    .ret .lr,
-   .logicalImm .W64 .AND (.gpr 10) (.gpr 9) 12,
-   .addSubImm .W64 .SUBS .xzr (.gpr 10) 12 false,
-   .bCond .NE 40,
+   .tbz .W32 false (.gpr 9) 2 56,
+   .tbz .W32 true (.gpr 9) 3 16,
+   .tbz .W32 false (.gpr 9) 1 48,
+   .ldr .W64 .X64 false (.gpr 10) (.Offset .x0 88),
+   .b 8,
    .ldr .W64 .X64 false (.gpr 10) (.Offset .x0 112),
    .cbz .W64 false (.gpr 10) 32,
    .str .X64 (.gpr 10) (.Offset (.gpr 1) 0),
@@ -41,7 +43,7 @@ def instructions : List Instr :=
    .moveWide .W64 .MOVZ .x0 0 0,
    .ret .lr]
 
-abbrev Site := Fin 29
+abbrev Site := Fin 31
 
 def instructionAt (i : Site) : Instr := instructions[i.val]'(by exact i.isLt)
 def sitePC (base : Addr) (i : Site) : Addr := base + BitVec.ofNat 64 (4 * i.val)

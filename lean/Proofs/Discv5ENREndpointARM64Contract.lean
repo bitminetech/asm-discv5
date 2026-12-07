@@ -7,8 +7,8 @@ open Discv5.Zero.ARM64 (Within allPerm_split)
 
 set_option linter.unusedSimpArgs false
 
-theorem expected_bound (r : RecordFields) : (route r).length ≤ 20 := by
-  unfold route tail6
+theorem expected_bound (r : RecordFields) : (route r).length ≤ 23 := by
+  unfold route tail6 portTail reject6
   repeat' split
   all_goals decide
 
@@ -48,15 +48,15 @@ theorem event_granted {s : State} (entry : Entry s) (i : Site) :
     have span : (code s).Contains (sitePC s.pc i + BitVec.ofNat 64 k) := by
       unfold sitePC
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact region_offset (code s) entry.codeValid _ (by change 4 * i.val + k < 116; have lim := i.isLt; omega)
+      exact region_offset (code s) entry.codeValid _ (by change 4 * i.val + k < 124; have lim := i.isLt; omega)
     exact ⟨span, exec_byte _ _ _ fits (entry.loaded i).2.1⟩
   · intro a w actual
     change (match i.val with
       | 2 => some (source s + 120#64, 8)
-      | 6 => some (source s + 88#64, 8)
+      | 6 | 18 => some (source s + 88#64, 8)
       | 11 => some (source s + 80#64, 4)
-      | 18 => some (source s + 112#64, 8)
-      | 23 => some (source s + 96#64, 16)
+      | 20 => some (source s + 112#64, 8)
+      | 25 => some (source s + 96#64, 16)
       | _ => none) = some (a, w) at actual
     split at actual
     all_goals try contradiction
@@ -70,9 +70,9 @@ theorem event_granted {s : State} (entry : Entry s) (i : Site) :
   · intro a w actual
     change (match i.val with
       | 0 => some (destination s, 16)
-      | 1 | 24 => some (destination s + 16#64, 16)
-      | 8 | 20 => some (destination s, 8)
-      | 10 | 22 => some (destination s + 8#64, 8)
+      | 1 | 26 => some (destination s + 16#64, 16)
+      | 8 | 22 => some (destination s, 8)
+      | 10 | 24 => some (destination s + 8#64, 8)
       | 12 => some (destination s + 16#64, 4)
       | _ => none) = some (a, w) at actual
     split at actual
@@ -129,17 +129,17 @@ theorem expected_completed {s t : State} {events : List Observation} (entry : En
 theorem public_trace {a b : State} (pub : PublicEq a b) : fullTrace a = fullTrace b := by
   unfold fullTrace
   have routeEq : route (fields a.mem (source a)) = route (fields b.mem (source b)) := by
-    unfold route tail6
-    rw [pub.layout4, pub.layout6]
-    by_cases v4 : (fields a.mem (source a)).port4 = 0#64
-    · have w4 := pub.nonzero4.mp v4
-      by_cases v6 : (fields a.mem (source a)).port6 = 0#64
-      · simp only [if_pos v4, if_pos w4, if_pos v6, if_pos (pub.nonzero6.mp v6)]
-      · simp only [if_pos v4, if_pos w4, if_neg v6, if_neg (fun h => v6 (pub.nonzero6.mpr h))]
-    · have w4 : (fields b.mem (source b)).port4 ≠ 0#64 := fun h => v4 (pub.nonzero4.mpr h)
-      by_cases v6 : (fields a.mem (source a)).port6 = 0#64
-      · simp only [if_neg v4, if_neg w4, if_pos v6, if_pos (pub.nonzero6.mp v6)]
-      · simp only [if_neg v4, if_neg w4, if_neg v6, if_neg (fun h => v6 (pub.nonzero6.mpr h))]
+    unfold route tail6 portTail reject6
+    rw [pub.layout4, pub.layout6, pub.specific6, pub.inherit4]
+    by_cases h4 : (fields a.mem (source a)).port4 = 0#64
+    · have k4 := pub.nonzero4.mp h4
+      by_cases h6 : (fields a.mem (source a)).port6 = 0#64
+      · simp only [if_pos h4, if_pos k4, if_pos h6, if_pos (pub.nonzero6.mp h6)]
+      · simp only [if_pos h4, if_pos k4, if_neg h6, if_neg (fun h => h6 (pub.nonzero6.mpr h))]
+    · have k4 : (fields b.mem (source b)).port4 ≠ 0#64 := fun h => h4 (pub.nonzero4.mpr h)
+      by_cases h6 : (fields a.mem (source a)).port6 = 0#64
+      · simp only [if_neg h4, if_neg k4, if_pos h6, if_pos (pub.nonzero6.mp h6)]
+      · simp only [if_neg h4, if_neg k4, if_neg h6, if_neg (fun h => h6 (pub.nonzero6.mpr h))]
   rw [routeEq]
   apply List.map_inj_left.mpr
   intro i _

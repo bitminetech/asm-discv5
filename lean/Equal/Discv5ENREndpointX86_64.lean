@@ -1,14 +1,18 @@
 import Proofs.Discv5ENREndpointX86_64Contract
 import Proofs.Discv5ENREndpointX86_64Concurrency
+import Proofs.Discv5ENREndpointEthLib
 
 namespace X86_64.discv5_enr_endpoint
 
-open Discv5.ENREndpoint.X86_64 Discv5.Baseline
+open Discv5.ENREndpoint Discv5.ENREndpoint.X86_64 Discv5.Baseline
 
 theorem equal : Equal requirements where
   reference := by
     intro g s t trace entry completed
-    exact (expected_completed entry completed).1.2.2.2.2
+    have native := (expected_completed entry completed).1.2.2.2.2
+    refine ⟨native, ?_⟩
+    intro r ip ip6 udp udp6 decoded valid
+    exact (ethlibReference_eq decoded valid).trans (congrArg Except.ok native.symm)
   abi := by
     intro g s t trace entry completed
     have h := (expected_completed entry completed).1
@@ -24,7 +28,7 @@ theorem equal : Equal requirements where
   termination := by
     intro g s entry
     obtain ⟨t, run⟩ := verified_run entry
-    have bound : (fullTrace s).length ≤ 28 := by
+    have bound : (fullTrace s).length ≤ 32 := by
       rw [fullTrace, List.length_map]
       exact expected_bound _
     refine ⟨t, fullTrace s, run.1, bound, ?_, ?_⟩
