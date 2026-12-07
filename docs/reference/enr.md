@@ -190,7 +190,7 @@ discv5_local_record(state, record) -> status
 ### Caller must
 
 - Pass a state from `discv5_init`.
-- Set the `size` field of `record` to the writable buffer size in bytes. The capacity and cached record length are public for the ARM64 trace claim.
+- Set the `size` field of `record` to the writable buffer size in bytes. The capacity and cached record length are public for the ARM64 and x86-64 trace claims.
 - Keep every output and scratch buffer apart from the inputs and from each other.
 - Pass buffers that start at a multiple of 8.
 
@@ -218,6 +218,7 @@ discv5_local_record(state, record) -> status
 
 ### Proofs
 
+- `equal` covers x86-64 on Linux, Windows, and macOS. It verifies the header, exact cached EthLib encoding, the unchanged output on insufficient capacity, and the linked copy call. [Expected Lean statement](../../lean/Requirements/Discv5LocalRecordX86_64.lean)
 - `equal` covers ARM64 on Linux, Windows, and macOS. It verifies the header, exact cached bytes, the insufficient-capacity return, and the linked copy call. When the cache contains the pinned EthLib ENR encoding, the returned bytes equal that encoding. [Expected Lean statement](../../lean/Requirements/Discv5LocalRecordARM64.lean)
 
 ## Function `discv5_copy`
