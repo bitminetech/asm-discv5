@@ -784,6 +784,7 @@ discv5_bucket(state, id) -> bucket
 
 - Keep the local and candidate node IDs readable and stable through return. Treat both IDs and their addresses as public.
 - Provide the ABI stack frame and keep it private, including saved register values. On ARM64 the frame is 96 bytes aligned to 16 bytes and must be separate from both ID loans, both code ranges, and the continuation.
+- On RISC-V, provide a private 112-byte ordinary RAM frame below the stack pointer, aligned to 16 bytes. Its physical backing must be separate from both ID loans, both code ranges, and the active translation metadata.
 
 ### Function does
 
@@ -813,6 +814,7 @@ discv5_bucket(state, id) -> bucket
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It proves that the caller establishes the verified `discv5_log_distance` contract and that the linked call reaches its exact image. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5BucketARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. The caller provides 64 bytes below the entry stack pointer and a separate eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5BucketX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux, including the relaxed branch to the verified log-distance routine and restoration of the stack pointer and saved registers. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5BucketRISCV64.lean)
 
 ## Function `discv5_node_find`
 
@@ -1105,6 +1107,10 @@ discv5_node_remove(scratch, slot) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `slot` | state | `NodeSlot` |
 
+### Caller must
+
+- Pass a slot in the scratch context's routing table, keep the table exclusively writable through return, and keep the context's state pointer and current time stable. Slot markers, buckets, and unsigned insertion ages are public routing metadata.
+
 ### Function does
 
 - Gives the place of a member to the newest replacement of its bucket, which is checked at once.
@@ -1123,6 +1129,10 @@ discv5_node_remove(scratch, slot) -> nothing
 - Symbol: `discv5_node_remove`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `slot`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS. For equally recent replacements in the same bucket, the highest-index slot is promoted. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5NodeRemoveARM64.lean)
 
 ## Function `discv5_msg_finish`
 

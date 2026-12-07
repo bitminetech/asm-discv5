@@ -545,6 +545,7 @@
       "isa": "riscv64",
       "profile": "position-independent-core-leaf",
       "entryAlignment": 4,
+      "executableExtent": 80,
       "document": "node.md",
       "expectedModule": "Requirements.Discv5ItemUIntRISCV64",
       "requirements": "Discv5.ItemUInt.RISCV64.requirements",
@@ -558,6 +559,28 @@
       "expectedModule": "Requirements.Discv5ENREndpointX86_64",
       "requirements": "Discv5.ENREndpoint.X86_64.requirements",
       "proofModule": "Equal.Discv5ENREndpointX86_64"
+    },
+    {
+      "function": "discv5_node_remove",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodeRemoveARM64",
+      "requirements": "Discv5.Requirements.NodeRemove.ARM64.requirements",
+      "proofModule": "Equal.Discv5NodeRemoveARM64"
+    },
+    {
+      "function": "discv5_bucket",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 84,
+      "localCalls": [{"function": "discv5_log_distance", "offset": 32}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5BucketRISCV64",
+      "requirements": "Discv5.Bucket.RISCV64.requirements",
+      "proofModule": "Equal.Discv5BucketRISCV64"
     }
   ]
 }
