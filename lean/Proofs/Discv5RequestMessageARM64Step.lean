@@ -1,0 +1,159 @@
+import Proofs.Discv5RequestMessageARM64Memory
+import Proofs.Discv5ActionARM64Scalar
+import Proofs.Discv5NodeCountARM64Step
+
+namespace Discv5.RequestMessage.ARM64
+
+open Arm64 Discv5.Baseline
+open Discv5.Model.NodeCount.ARM64 (writeAt eval_constant eval_move eval_add eval_load8 eval_load64 write_same write_other)
+open Discv5.Bucket.ARM64 (savedBytes saved_length)
+
+set_option maxRecDepth 4096
+
+def clobbered (r : BitVec 5) : Bool :=
+  [0#5, 1, 2, 3, 4, 5, 6, 7, 9, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].contains r
+
+structure CoreFrame (s t : State) : Prop where
+  ambient : ambient t = ambient s
+  registers : ∀ r, clobbered r = false →
+    t.readReg64 (.gpr r) = s.readReg64 (.gpr r)
+
+theorem CoreFrame.refl (s : State) : CoreFrame s s :=
+  ⟨rfl, fun _ _ => rfl⟩
+
+theorem CoreFrame.trans {s t u : State} (left : CoreFrame s t) (right : CoreFrame t u) :
+    CoreFrame s u :=
+  ⟨right.ambient.trans left.ambient, fun r preserved =>
+    (right.registers r preserved).trans (left.registers r preserved)⟩
+
+theorem CoreFrame.live {s t : State} (frame : CoreFrame s t) : t.status = s.status :=
+  show (ARM64.ambient t).status = (ARM64.ambient s).status from congrArg State.status frame.ambient
+
+theorem core_write (s : State) (r : BitVec 5) (v pc : Address) (scratch : clobbered r = true) :
+    CoreFrame s (writeAt s r v pc) := by
+  refine ⟨rfl, ?_⟩
+  intro q protectedReg
+  apply write_other
+  intro same
+  subst q
+  rw [scratch] at protectedReg
+  contradiction
+
+theorem core_pc (s : State) (p : Address) : CoreFrame s (s.setPC p) :=
+  ⟨rfl, fun _ _ => rfl⟩
+
+theorem core_flags (s : State) (p : Address) (flags : PState) :
+    CoreFrame s ((s.setPState flags).setPC p) :=
+  ⟨rfl, fun _ _ => rfl⟩
+
+def spilled (s : State) : Memory := s.mem.writeBytes (stack s).base (savedBytes s 6)
+
+structure Cursor (initial : State) (i : Site) (s : State) : Prop where
+  pc : s.pc = sitePC initial.pc i
+  live : s.status = .Running
+  mem : MemFrame initial s.mem
+  sp : s.sp = (stack initial).base
+  frame : CoreFrame initial s
+
+theorem site_add (base : Address) (a b : Site) (disp : Address)
+    (same : BitVec.ofNat 64 (4 * a.val) + disp = BitVec.ofNat 64 (4 * b.val)) :
+    sitePC base a + disp = sitePC base b := by
+  simpa only [sitePC, BitVec.add_assoc] using congrArg (base + ·) same
+
+theorem Cursor.instruction {initial s t : State} {i : Site} (entry : Entry initial)
+    (cursor : Cursor initial i s) (effect : (program initial.pc).evalInst instructions[i.val]! s = t)
+    (event : observe s instructions[i.val]! = e) :
+    Replay initial.pc (returnPC initial) s [e] t := by
+  have step := retire_at entry i (caller_live entry cursor.mem) cursor.live cursor.pc effect
+  rw [event] at step
+  exact step
+
+theorem Cursor.write {initial s : State} {i j : Site} (entry : Entry initial)
+    (cursor : Cursor initial i s) (r : BitVec 5) (v : Address) (scratch : clobbered r = true)
+    (effect : (program initial.pc).evalInst instructions[i.val]! s = writeAt s r v (sitePC initial.pc j))
+    (event : observe s instructions[i.val]! = ⟨sitePC initial.pc i, access, none⟩) :
+    let t := writeAt s r v (sitePC initial.pc j)
+    Replay initial.pc (returnPC initial) s [⟨sitePC initial.pc i, access, none⟩] t ∧ Cursor initial j t :=
+  ⟨cursor.instruction entry effect event, rfl, cursor.live, cursor.mem, cursor.sp,
+    cursor.frame.trans (core_write s r v _ scratch)⟩
+
+theorem Cursor.jump {initial s : State} {i j : Site} (entry : Entry initial) (cursor : Cursor initial i s)
+    (effect : (program initial.pc).evalInst instructions[i.val]! s = s.setPC (sitePC initial.pc j))
+    (event : observe s instructions[i.val]! = ⟨sitePC initial.pc i, none, none⟩) :
+    let t := s.setPC (sitePC initial.pc j)
+    Replay initial.pc (returnPC initial) s [⟨sitePC initial.pc i, none, none⟩] t ∧ Cursor initial j t :=
+  ⟨cursor.instruction entry effect event, rfl, cursor.live, cursor.mem, cursor.sp,
+    cursor.frame.trans (core_pc s _)⟩
+
+theorem Cursor.constantAt {initial s : State} {i j : Site} (entry : Entry initial) (cursor : Cursor initial i s)
+    (r : BitVec 5) (value : BitVec 16) (scratch : clobbered r = true) (valid : r ≠ 31#5)
+    (code : instructions[i.val]! = .moveWide .W64 .MOVZ (.gpr r) value 0)
+    (next : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * j.val)) :
+    let t := writeAt s r (value.zeroExtend 64) (sitePC initial.pc j)
+    Replay initial.pc (returnPC initial) s [⟨sitePC initial.pc i, none, none⟩] t ∧ Cursor initial j t := by
+  apply cursor.write entry r _ scratch
+  · rw [code]
+    change execInstWithSvc noSyscalls (Discv5.Model.NodeCount.ARM64.constant r value) s = _
+    rw [eval_constant s r value valid, cursor.pc, site_add _ i j _ next]
+  · rw [code]
+    exact congrArg (fun p => (⟨p, none, none⟩ : Access)) cursor.pc
+
+theorem Cursor.moveAt {initial s : State} {i j : Site} (entry : Entry initial) (cursor : Cursor initial i s)
+    (r src : BitVec 5) (scratch : clobbered r = true) (valid : r ≠ 31#5)
+    (code : instructions[i.val]! = .logicalShift .W64 .ORR (.gpr r) .xzr (.gpr src) .LSL 0)
+    (next : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * j.val)) :
+    let t := writeAt s r (s.readReg64 (.gpr src)) (sitePC initial.pc j)
+    Replay initial.pc (returnPC initial) s [⟨sitePC initial.pc i, none, none⟩] t ∧ Cursor initial j t := by
+  apply cursor.write entry r _ scratch
+  · rw [code]
+    change execInstWithSvc noSyscalls (Discv5.Model.NodeCount.ARM64.move r src) s = _
+    rw [eval_move s r src valid, cursor.pc, site_add _ i j _ next]
+  · rw [code]
+    exact congrArg (fun p => (⟨p, none, none⟩ : Access)) cursor.pc
+
+theorem Cursor.addAt {initial s : State} {i j : Site} (entry : Entry initial) (cursor : Cursor initial i s)
+    (r src : BitVec 5) (value : BitVec 12) (scratch : clobbered r = true) (valid : r ≠ 31#5)
+    (code : instructions[i.val]! = .addSubImm .W64 .ADD (.gpr r) (.gpr src) value false)
+    (next : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * j.val)) :
+    let t := writeAt s r (s.readReg64 (.gpr src) + value.zeroExtend 64) (sitePC initial.pc j)
+    Replay initial.pc (returnPC initial) s [⟨sitePC initial.pc i, none, none⟩] t ∧ Cursor initial j t := by
+  apply cursor.write entry r _ scratch
+  · rw [code]
+    change execInstWithSvc noSyscalls (Discv5.Model.NodeCount.ARM64.add r src value) s = _
+    rw [eval_add s r src value valid, cursor.pc, site_add _ i j _ next]
+  · rw [code]
+    exact congrArg (fun p => (⟨p, none, none⟩ : Access)) cursor.pc
+
+theorem Cursor.addRegsAt {initial s : State} {i j : Site} (entry : Entry initial) (cursor : Cursor initial i s)
+    (r a b : BitVec 5) (scratch : clobbered r = true)
+    (code : instructions[i.val]! = .addSubShift .W64 .ADD (.gpr r) (.gpr a) (.gpr b) .LSL 0)
+    (next : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * j.val)) :
+    let t := writeAt s r (s.readReg64 (.gpr a) + s.readReg64 (.gpr b)) (sitePC initial.pc j)
+    Replay initial.pc (returnPC initial) s [⟨sitePC initial.pc i, none, none⟩] t ∧ Cursor initial j t := by
+  apply cursor.write entry r _ scratch
+  · rw [code]
+    change (Discv5.Action.ARM64.program initial.pc).evalInst
+      (.addSubShift .W64 .ADD (.gpr r) (.gpr a) (.gpr b) .LSL 0) s = _
+    rw [Discv5.Action.ARM64.add_gpr]
+    change writeAt s r _ (s.pc + 4#64) = _
+    rw [cursor.pc, site_add _ i j _ next]
+  · rw [code]
+    exact congrArg (fun p => (⟨p, none, none⟩ : Access)) cursor.pc
+
+theorem Cursor.subRegsAt {initial s : State} {i j : Site} (entry : Entry initial) (cursor : Cursor initial i s)
+    (r a b : BitVec 5) (scratch : clobbered r = true)
+    (code : instructions[i.val]! = .addSubShift .W64 .SUB (.gpr r) (.gpr a) (.gpr b) .LSL 0)
+    (next : BitVec.ofNat 64 (4 * i.val) + 4#64 = BitVec.ofNat 64 (4 * j.val)) :
+    let t := writeAt s r (s.readReg64 (.gpr a) - s.readReg64 (.gpr b)) (sitePC initial.pc j)
+    Replay initial.pc (returnPC initial) s [⟨sitePC initial.pc i, none, none⟩] t ∧ Cursor initial j t := by
+  apply cursor.write entry r _ scratch
+  · rw [code]
+    change (Discv5.Action.ARM64.program initial.pc).evalInst
+      (.addSubShift .W64 .SUB (.gpr r) (.gpr a) (.gpr b) .LSL 0) s = _
+    rw [Discv5.Action.ARM64.sub_gpr]
+    change writeAt s r _ (s.pc + 4#64) = _
+    rw [cursor.pc, site_add _ i j _ next]
+  · rw [code]
+    exact congrArg (fun p => (⟨p, none, none⟩ : Access)) cursor.pc
+
+end Discv5.RequestMessage.ARM64

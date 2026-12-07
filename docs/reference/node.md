@@ -1427,6 +1427,11 @@ discv5_request_message(scratch, request) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `request` | input | `Request` |
 
+### Caller must
+
+- Supply a stable readable request and state sequence, and at most three distances for FINDNODE.
+- Supply writable scratch buffers and private stack frames separate from the inputs and code.
+
 ### Function does
 
 - Writes PING [request-id, enr-seq] or FINDNODE [request-id, [distance, ...]], the request ID as 8 bytes big endian.
@@ -1445,6 +1450,10 @@ discv5_request_message(scratch, request) -> nothing
 - Symbol: `discv5_request_message`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `request`.
+
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It checks the final wire bytes against EthLib’s typed PING and FINDNODE encoder, including the eight-byte request ID and the four linked calls. [Expected Lean statement](../../lean/Requirements/Discv5RequestMessageARM64.lean)
 
 ## Function `discv5_request_start`
 
