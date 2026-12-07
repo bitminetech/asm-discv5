@@ -1790,6 +1790,7 @@ discv5_item_uint(scratch, item) -> value, ok
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including the raw register values on each rejection path. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ItemUIntARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return slot and zeroed result registers on rejection. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ItemUIntX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux, including the aligned item reads and an 80-byte executable extent. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ItemUIntRISCV64.lean)
 
 ## Function `discv5_handle_message`
 
