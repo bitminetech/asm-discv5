@@ -1737,6 +1737,7 @@ discv5_lookup_distances(target, id) -> distances, count
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It checks the linked log-distance call and both result registers for every possible distance, along with the private stack and return behavior. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LookupDistancesARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks both result registers, the linked EthLib-backed log-distance call, and the private stack and return slot. [Expected Lean statement](../../lean/Requirements/Discv5LookupDistancesX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. It checks the linked log-distance call, both result registers, and all 13 saved registers. The 138-byte symbol has a 140-byte executable extent for Sail’s final compressed-return fetch. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5LookupDistancesRISCV64.lean)
 
 ## Function `discv5_lookup_advance`
 
