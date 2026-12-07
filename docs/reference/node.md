@@ -445,9 +445,15 @@ discv5_send_packet(scratch, endpoint) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `endpoint` | input | `Endpoint` |
 
+### Caller must
+
+- Supply a prepared packet of at most 1280 bytes and a readable UDP endpoint. Keep both stable while the action is assembled.
+- Supply a well-formed action buffer whose capacity describes its actual writable extent. Lend that buffer and the private call stack exclusively for the duration of the call.
+
 ### Function does
 
 - Copies the endpoint and the packet bytes into the action.
+- Leaves the action buffer and its used length unchanged when the action does not fit.
 
 ### Function never
 
@@ -463,6 +469,10 @@ discv5_send_packet(scratch, endpoint) -> nothing
 - Symbol: `discv5_send_packet`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `endpoint`.
+
+### Proofs
+
+- `equal` covers x86-64 on Linux, Windows, and macOS. It checks the SEND layout, the EthLib UDP endpoint fields, both native copy calls, zeroed padding, the capacity-rejection path, and the first ABI return. [Expected Lean statement](../../lean/Requirements/Discv5SendPacketX86_64.lean)
 
 ## Function `discv5_enr_endpoint`
 

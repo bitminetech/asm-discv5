@@ -1,6 +1,30 @@
 {
   "claims": [
     {
+      "function": "discv5_send_packet",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 110,
+      "localCalls": [
+        {
+          "function": "discv5_action",
+          "offset": 45
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 70
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 90
+        }
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SendPacketX86_64",
+      "requirements": "Discv5.SendPacket.X86_64.requirements",
+      "proofModule": "Equal.Discv5SendPacketX86_64"
+    },
+    {
       "function": "discv5_shell_now",
       "isa": "arm64",
       "os": "linux",
