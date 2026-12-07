@@ -1360,9 +1360,15 @@ discv5_emit_found(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply step scratch with an already validated node ID and a cached record containing the pinned EthLib ENR encoding.
+- Keep the record, node ID, scratch metadata, and linked code stable. Lend the action buffer and private stack exclusively, with distinct backing from the input loans.
+- Treat the record length and action-buffer layout as public for the trace claim.
+
 ### Function does
 
-- Copies the node ID and the record into the action.
+- Copies the node ID and record into a NODE_FOUND action with the length and zero alignment padding. A full action buffer stays unchanged.
 
 ### Function never
 
@@ -1378,6 +1384,10 @@ discv5_emit_found(scratch) -> nothing
 - Symbol: `discv5_emit_found`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It verifies publication of the validated node ID and exact EthLib encoding, full-buffer behavior, and the linked reservation and two copy calls. [Expected Lean statement](../../lean/Requirements/Discv5EmitFoundARM64.lean)
 
 ## Function `discv5_emit_done`
 
