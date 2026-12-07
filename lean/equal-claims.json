@@ -1094,6 +1094,20 @@
       "proofModule": "Equal.Discv5EmitDoneARM64"
     },
     {
+      "function": "discv5_emit_done",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 79,
+      "localCalls": [
+        {"function": "discv5_action", "offset": 33},
+        {"function": "discv5_copy", "offset": 59}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5EmitDoneX86_64",
+      "requirements": "Discv5.EmitDone.X86_64.requirements",
+      "proofModule": "Equal.Discv5EmitDoneX86_64"
+    },
+    {
       "function": "discv5_owned_key",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
