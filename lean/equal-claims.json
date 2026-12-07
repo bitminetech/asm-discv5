@@ -410,6 +410,51 @@
       "requirements": "Discv5.Requirements.NodeCount.RISCV64.requirements",
       "proofModule": "Equal.Discv5NodeCountRISCV64",
       "supportModules": ["Proofs.Discv5NodeCountRISCV64Trace"]
+    },
+    {
+      "function": "discv5_bucket",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "localCalls": [{"function": "discv5_log_distance", "offset": 18}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5BucketX86_64",
+      "requirements": "Discv5.Bucket.X86_64.requirements",
+      "proofModule": "Equal.Discv5BucketX86_64",
+      "supportModules": ["Proofs.Discv5BucketX86_64Contract", "Proofs.Discv5LogDistanceX86_64"]
+    },
+    {
+      "function": "discv5_rlp_bytes",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "executableExtent": 112,
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RLPBytesRISCV64",
+      "requirements": "Discv5.RLPBytes.RISCV64.requirements",
+      "proofModule": "Equal.Discv5RLPBytesRISCV64",
+      "supportModules": ["Proofs.Discv5RLPBytesRISCV64Replay", "Proofs.Discv5CopyRISCV64Contract"]
+    },
+    {
+      "function": "discv5_msg_field",
+      "isa": "arm64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5MsgFieldARM64",
+      "requirements": "Discv5.Requirements.MsgField.ARM64.requirements",
+      "proofModule": "Equal.Discv5MsgFieldARM64",
+      "supportModules": ["Proofs.Discv5MsgFieldARM64Trace"]
+    },
+    {
+      "function": "discv5_ip_lan",
+      "isa": "riscv64",
+      "profile": "position-independent-core-leaf",
+      "entryAlignment": 4,
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5IPLANRISCV64",
+      "requirements": "Discv5.IPLAN.RISCV64.requirements",
+      "proofModule": "Equal.Discv5IPLANRISCV64",
+      "supportModules": ["Proofs.Discv5IPLANRISCV64Concurrency"]
     }
   ]
 }

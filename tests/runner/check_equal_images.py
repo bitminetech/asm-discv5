@@ -38,6 +38,36 @@ def x86_calls(body, bindings):
     return branches
 
 
+def riscv_calls(body, bindings):
+    """Decode RV64 compressed boundaries and the signed direct JAL destinations."""
+    branches = {}
+    offset = 0
+    while offset < len(body):
+        half = int.from_bytes(body[offset:offset + 2], "little")
+        if half & 3 != 3:
+            if half & 0xF07F in {0x8002, 0x9002} and half != 0x8082:
+                raise ValueError(f"unsupported RISC-V compressed indirect transfer at {offset:#x}")
+            offset += 2
+            continue
+        if half & 0x1F == 0x1F or offset + 4 > len(body):
+            raise ValueError(f"unsupported RISC-V encoding at {offset:#x}")
+        word = int.from_bytes(body[offset:offset + 4], "little")
+        op = word & 0x7F
+        rd = (word >> 7) & 31
+        if op == 0x67 and word != 0x00008067:
+            raise ValueError(f"unsupported RISC-V indirect transfer at {offset:#x}")
+        if op == 0x6F and rd != 0:
+            if rd != 1:
+                raise ValueError(f"unsupported RISC-V link register at {offset:#x}")
+            encoded = ((word >> 31) << 20) | (((word >> 12) & 255) << 12)
+            encoded |= (((word >> 20) & 1) << 11) | (((word >> 21) & 1023) << 1)
+            branches[offset] = offset + (encoded ^ (1 << 20)) - (1 << 20)
+        offset += 4
+    if offset != len(body) or set(branches) != {call["offset"] for call in bindings}:
+        raise ValueError("reviewed call sites do not match the RISC-V JAL instructions")
+    return branches
+
+
 def bind_local_calls(checked, expected):
     by_key = {(claim["isa"], claim["function"]): claim for claim in checked}
     for claim in checked:
@@ -45,7 +75,7 @@ def bind_local_calls(checked, expected):
         bindings = claim.get("localCalls", [])
         if not bindings:
             continue
-        decode = {"arm64": arm64_calls, "x86_64": x86_calls}.get(isa)
+        decode = {"arm64": arm64_calls, "x86_64": x86_calls, "riscv64": riscv_calls}.get(isa)
         if decode is None:
             raise ValueError(f"{fn}: unsupported direct-call binding on {isa}")
         branches = decode(expected[isa, fn], bindings)
@@ -60,9 +90,20 @@ def bind_local_calls(checked, expected):
                 for kind in ("archive", "runner", "node"):
                     source, destination = records[kind], other[kind]
                     caller_pc, callee_pc = int(source["address"], 16), int(destination["address"], 16)
-                    if source["sha256"] != destination["sha256"] or caller_pc + branches[offset] != callee_pc:
-                        raise ValueError(f"{target}/{kind}: {fn}+{offset:#x} does not bind to {name}")
-                    locations[kind] = {"instruction": hex(caller_pc + offset), "destination": hex(callee_pc)}
+                    if source["sha256"] != destination["sha256"]:
+                        raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
+                    if isa == "riscv64" and kind == "archive":
+                        matching = [reloc for reloc in source["localRelocations"]
+                                    if reloc["offset"] == offset and reloc.get("targetSymbol") == name
+                                    and reloc.get("targetAddress") == hex(callee_pc)]
+                        if len(matching) != 1:
+                            raise ValueError(f"{target}/{kind}: {fn}+{offset:#x} lacks a call relocation to {name}")
+                        instruction_pc = caller_pc + matching[0]["archiveOffset"]
+                    else:
+                        if caller_pc + branches[offset] != callee_pc:
+                            raise ValueError(f"{target}/{kind}: {fn}+{offset:#x} does not bind to {name}")
+                        instruction_pc = caller_pc + offset
+                    locations[kind] = {"instruction": hex(instruction_pc), "destination": hex(callee_pc)}
                 bound.append({"symbol": name, "theorem": callee["theorem"], "offset": offset,
                               "locations": locations})
             records["linkedCalls"] = bound

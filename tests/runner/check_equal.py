@@ -47,12 +47,13 @@ def read_claims(trusted):
             raise ValueError(f"invalid or duplicate core claim for {isa}.{fn}")
         keys.add((fn, isa))
         calls = claim.get("localCalls", [])
-        if (profile == LEAF and calls) or (profile == DIRECT_CALL and (not calls or isa == "riscv64")):
+        if (profile == LEAF and calls) or (profile == DIRECT_CALL and not calls):
             raise ValueError(f"{fn}: invalid call profile for {isa}")
         offsets = set()
+        call_alignment = {"arm64": 4, "x86_64": 1, "riscv64": 2}[isa]
         for call in calls:
             offset = call["offset"]
-            if (type(offset) is not int or offset < 0 or (isa == "arm64" and offset % 4) or offset in offsets
+            if (type(offset) is not int or offset < 0 or offset % call_alignment or offset in offsets
                 or not re.fullmatch(r"discv5_[a-z0-9_]+", call["function"])):
                 raise ValueError(f"{fn}: invalid or duplicate call binding")
             offsets.add(offset)

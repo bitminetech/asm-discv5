@@ -88,7 +88,7 @@ def text_relocations(obj, section):
     return relocations
 
 
-def relocate_text(body, address, isa, symbols, relocations, calls):
+def relocate_text(body, address, isa, symbols, relocations, calls, translate=None):
     applied = []
     for site, kind, target in relocations:
         if kind == "R_RISCV_ALIGN":
@@ -130,6 +130,8 @@ def relocate_text(body, address, isa, symbols, relocations, calls):
         width, bits, positions = RISCV_BRANCHES[kind]
         index = site - address
         destination = symbol_address(symbols, target)
+        if translate is not None:
+            destination = translate(destination)
         displacement = destination - site
         if (index < 0 or index + width > len(body) or
             not address <= destination < address + len(body) or displacement % 2 or
@@ -141,6 +143,58 @@ def relocate_text(body, address, isa, symbols, relocations, calls):
         body[index:index + width] = word.to_bytes(width, "little")
         applied.append({"offset": index, "type": kind, "targetOffset": destination - address})
     return applied
+
+
+def normalize_riscv_calls(binary, text, base, address, expected, symbols, relocations, calls):
+    """Validate supported AUIPC/JALR link relaxations before comparing archive bytes."""
+    source_size = len(expected) + 4 * len(calls)
+    offset = address - base
+    source = text[offset:offset + source_size]
+    if len(source) != source_size:
+        raise ValueError(f"{binary}: relaxed caller exceeds the archive text section")
+    unwind = subprocess.check_output(["llvm-objdump", "--dwarf=frames", binary], text=True)
+    extent = (address, address + source_size)
+    ranges = [(int(start, 16), int(end, 16))
+              for start, end in re.findall(r"FDE cie=\S+ pc=([0-9a-f]+)\.\.\.([0-9a-f]+)", unwind)]
+    if ranges.count(extent) != 1:
+        raise ValueError(f"{binary}: archive extent does not match the modeled direct-call relaxations")
+
+    locations = []
+    retained = []
+    consumed = set()
+    normalized = bytearray()
+    copied = 0
+    for index, (linked_offset, target) in enumerate(sorted(calls.items())):
+        raw_offset = linked_offset + 4 * index
+        site = address + raw_offset
+        pair = source[raw_offset:raw_offset + 8]
+        jal = expected[linked_offset:linked_offset + 4]
+        if (raw_offset < copied or pair != bytes.fromhex("97 00 00 00 e7 80 00 00") or
+            len(jal) != 4 or int.from_bytes(jal, "little") & 0xFFF != 0x0EF):
+            raise ValueError(f"{binary}: unsupported RISC-V direct-call relaxation at {site:#x}")
+        link = (site, "R_RISCV_CALL_PLT", target)
+        relax = (site, "R_RISCV_RELAX", "*ABS*")
+        if relocations.count(link) != 1 or relocations.count(relax) != 1:
+            raise ValueError(f"{binary}: missing or ambiguous RISC-V relocation pair at {site:#x}")
+        consumed.update((link, relax))
+        locations.append(site)
+        normalized.extend(source[copied:raw_offset])
+        normalized.extend(jal)
+        copied = raw_offset + 8
+        retained.append({"offset": linked_offset, "archiveOffset": raw_offset,
+                         "type": "R_RISCV_CALL_PLT+R_RISCV_RELAX", "targetSymbol": target,
+                         "targetAddress": hex(symbol_address(symbols, target))})
+    normalized.extend(source[copied:])
+
+    def translate(pc):
+        if any(site + 4 <= pc < site + 8 for site in locations):
+            raise ValueError(f"{binary}: relocation addresses bytes removed by relaxation")
+        return pc - 4 * sum(site + 8 <= pc for site in locations)
+
+    remaining = [(translate(site), kind, target) for site, kind, target in relocations
+                 if address - 15 <= site < address + source_size and (site, kind, target) not in consumed]
+    retained.extend(relocate_text(normalized, address, "riscv64", symbols, remaining, calls, translate))
+    return normalized, retained
 
 
 def check_x86_calls(binary, start, body, bindings):
@@ -238,7 +292,10 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
             raise ValueError(f"{artifact}: modeled range at {symbol} falls outside {section}")
         actual = data[offset:offset + len(expected)]
         calls = (call_bindings or {}).get(symbol, {})
-        applied = relocate_text(actual, address, isa, symbols, relocations, calls)
+        if archive and isa == "riscv64" and calls:
+            actual, applied = normalize_riscv_calls(binary, data, base, address, expected, symbols, relocations, calls)
+        else:
+            applied = relocate_text(actual, address, isa, symbols, relocations, calls)
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         if isa == "x86_64" and calls and not archive:

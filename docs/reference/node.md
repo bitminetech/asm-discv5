@@ -803,6 +803,7 @@ discv5_bucket(state, id) -> bucket
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. It proves that the caller establishes the verified `discv5_log_distance` contract and that the linked call reaches its exact image. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5BucketARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS. The caller provides 64 bytes below the entry stack pointer and a separate eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5BucketX86_64.lean)
 
 ## Function `discv5_node_find`
 
@@ -938,6 +939,7 @@ discv5_ip_lan(endpoint) -> 1 or 0
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS, including the IPv4-mapped IPv6 path. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5IPLANARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including the eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5IPLANX86_64.lean)
+- `equal` covers the local RISC-V entry on Linux. It uses the ABI-aligned endpoint and all live fetches fit the 172-byte executable extent. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5IPLANRISCV64.lean)
 
 ## Function `discv5_prefix_equal`
 
@@ -1703,6 +1705,11 @@ discv5_msg_field(scratch, k) -> item or 0
 | `scratch` | scratch | `StepScratch` |
 | `k` | input | u64 in a register |
 
+### Caller must
+
+- Supply a successfully decoded RLP list in the scratch Items buffer. Keep its header, root, and immediate-child subtree counts readable and stable through return.
+- Treat the index and the record layout used for traversal as public. The field payload bytes may remain private.
+
 ### Function does
 
 - Returns the asm-rlp `Item` of field k (0 is the request ID), or 0 when the list is shorter.
@@ -1722,6 +1729,10 @@ discv5_msg_field(scratch, k) -> item or 0
 - Symbol: `discv5_msg_field`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the item or 0, not a status.
 - Argument order: `scratch`, `k`.
+
+### Proofs
+
+- `equal` covers the local ARM64 entry on Linux, Windows, and macOS, for every unsigned index and every permitted decoded list. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5MsgFieldARM64.lean)
 
 ## Function `discv5_item_uint`
 
