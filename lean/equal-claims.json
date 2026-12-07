@@ -549,6 +549,15 @@
       "expectedModule": "Requirements.Discv5ItemUIntRISCV64",
       "requirements": "Discv5.ItemUInt.RISCV64.requirements",
       "proofModule": "Equal.Discv5ItemUIntRISCV64"
+    },
+    {
+      "function": "discv5_enr_endpoint",
+      "isa": "x86_64",
+      "profile": "position-independent-core-leaf",
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ENREndpointX86_64",
+      "requirements": "Discv5.ENREndpoint.X86_64.requirements",
+      "proofModule": "Equal.Discv5ENREndpointX86_64"
     }
   ]
 }

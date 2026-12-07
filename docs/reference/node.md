@@ -498,6 +498,7 @@ discv5_enr_endpoint(enr, endpoint) -> 1 or 0
 ### Proofs
 
 - `equal` covers the local ARM64 entry on Linux, Windows, and macOS. Rejection clears the endpoint, and the execution trace depends on the presence of a usable IPv4 or IPv6 endpoint. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENREndpointARM64.lean)
+- `equal` covers the local x86-64 entry on Linux, Windows, and macOS, including output initialization and consumption of the eight-byte return slot. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5ENREndpointX86_64.lean)
 
 ## Function `discv5_session_find`
 
