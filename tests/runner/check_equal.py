@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -23,6 +24,8 @@ TARGETS = {
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 HASH = re.compile(r"[0-9a-f]{40}")
 LOCAL_ROOTS = {"Reference", "Models", "Proofs", "Requirements"}
+PINNED_SOURCE_ROOTS = {root: Path("lean") for root in LOCAL_ROOTS}
+PINNED_SOURCE_ROOTS["EthLib"] = Path("lean/Imports/ethlib")
 STACK = "--tstack=400000"
 LEAF = "position-independent-core-leaf"
 DIRECT_CALL = "position-independent-core-direct-call"
@@ -136,9 +139,10 @@ def check_context(args, claims):
         raise ValueError("the expected source checkout must be clean")
     fixed = [WORKFLOW, REGISTRY, ".gitmodules", "lean/Imports", "lean/Models/SailPlatform", "lakefile.toml",
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
-             "docs/models/byte-helpers.md"]
+             "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py"]
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
                     args.revision, args.commit, "--", *fixed], check=True)
+    subprocess.run([sys.executable, "-I", str(args.trusted / "tests/runner/check_ethlib.py")], check=True)
     if (args.trusted / "lean-toolchain").read_text().strip() != TOOLCHAIN:
         raise ValueError("unexpected pinned Lean toolchain")
     for claim in claims:
@@ -173,7 +177,7 @@ def build_expected(trusted, claims):
     for name in imports:
         if not IDENTIFIER.fullmatch(name):
             raise ValueError(f"invalid pinned import {name!r}")
-        if name.split(".")[0] in LOCAL_ROOTS:
+        if name.split(".")[0] in PINNED_SOURCE_ROOTS:
             targets.add(name)
     subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],
                    cwd=trusted, check=True)
@@ -188,10 +192,10 @@ def check_pinned_dependencies(args, output, imported_proofs):
             root = name.split(".")[0]
             if root == "Equal" and name not in imported_proofs:
                 raise ValueError(f"proof imported an unregistered equal module: {name}")
-            if root in LOCAL_ROOTS:
+            if root in PINNED_SOURCE_ROOTS:
                 if not IDENTIFIER.fullmatch(name):
                     raise ValueError(f"invalid Lean dependency {name!r}")
-                path = Path("lean") / module_path(name)
+                path = PINNED_SOURCE_ROOTS[root] / module_path(name)
                 if not (args.trusted / path).is_file():
                     raise ValueError(f"missing reviewed source for {name}")
                 paths.append(str(path))

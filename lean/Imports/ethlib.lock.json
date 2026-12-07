@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/ethereum/EthLib",
+  "commit": "c8ebfeda63e6603abb6e4db4531f2888bc6b49ec",
+  "sha256": {
+    "EthLib/Base/Base64.lean": "95222e7bfb2f2a88f9a89d8919c6f0d73e1d432cf1f9995c3160aaf1baa1ca70",
+    "EthLib/Base/ByteOrder.lean": "79237e22bd0686015131334e403955e5b2e178dd89d391cb20aeede85fd92cfd",
+    "EthLib/Networking/Discv5/Distance.lean": "3c3ff3ac7ab79c7539be41e1be68a01f2b0df0d927abdf7f58c9d939483d31b4",
+    "EthLib/Serialization/Rlp/Decode.lean": "706e995f7b481cafbdb7b03a50c5e952f6de273b7ec8f2e0d9f8e5ccf8e439b7",
+    "EthLib/Serialization/Rlp/Encode.lean": "7695312bb6ac496c7c58b9850e25baa87d3b8843c0a08f5a66971bdd8736d007",
+    "EthLib/Serialization/Rlp/Item.lean": "5db046b72ff4d291992539425fc85b233a5362568ede151f9dd3a277c2527e91",
+    "EthLib/Serialization/Rlp/Scalar.lean": "b07b1bc1b8a15d325261e2112569b5a3fc8b7e40227108a89f43004d78d87136",
+    "LICENSE": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673"
+  }
+}

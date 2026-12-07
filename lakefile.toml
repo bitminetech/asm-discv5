@@ -31,6 +31,20 @@ roots = ["Arm64"]
 globs = ["Arm64.Trusted.ISA.*", "Arm64.Trusted.Syscalls.*", "Arm64.Trusted.Syscalls"]
 
 [[lean_lib]]
+name = "ImportedEthLib"
+srcDir = "lean/Imports/ethlib"
+roots = ["EthLib"]
+globs = [
+  "EthLib.Base.Base64",
+  "EthLib.Base.ByteOrder",
+  "EthLib.Networking.Discv5.Distance",
+  "EthLib.Serialization.Rlp.Decode",
+  "EthLib.Serialization.Rlp.Encode",
+  "EthLib.Serialization.Rlp.Item",
+  "EthLib.Serialization.Rlp.Scalar",
+]
+
+[[lean_lib]]
 name = "Reference"
 srcDir = "lean"
 globs = ["Reference.+"]

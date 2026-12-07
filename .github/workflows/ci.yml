@@ -193,6 +193,7 @@ jobs:
       - name: Check supporting proofs and run reference vectors
         run: |
           echo "fe2cd0410d6af4770e4bdd8b1820c9735eeb52b00f53052d5dfc67fc72f0ac93  lean/Models/SailPlatform/LeanRV64D/RiscvExtras.lean" | sha256sum -c -
+          python3 -I tests/runner/check_ethlib.py
           lake build Proofs Models.Discv5ByteEqualImage Models.Discv5LoadBEImage Models.Discv5StoreBEImage
           lake env lean --tstack=400000 tests/runner/lean/CheckByteHelperAxioms.lean
           lake env leanchecker --fresh Proofs
