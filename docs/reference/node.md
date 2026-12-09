@@ -598,7 +598,7 @@ discv5_session_put(scratch, id, endpoint, write_key, read_key) -> session
 ### Function does
 
 - Uses the slot of the same node and endpoint, else a free slot, else the slot used longest ago.
-- Sets the message counter to 0 and the last use to now.
+- Sets the message counter to 0 and stores `now + 1` as the last-use marker, saturating at the largest `u64`. The two largest ticks share a marker. When occupied slots have equal oldest markers, the first slot is reused.
 
 ### Function never
 

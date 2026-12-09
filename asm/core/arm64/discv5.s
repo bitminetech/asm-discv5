@@ -1751,7 +1751,9 @@ LOCAL_FUNCTION discv5_session_put
     stp     x9, x10, [x23, #DISCV5_S_READ_KEY]
     str     xzr, [x23, #DISCV5_S_COUNTER]
     NOW     x9
-    add     x9, x9, #1
+    /* Saturate now + 1 so the occupancy marker never wraps to zero. */
+    adds    x9, x9, #1
+    csinv   x9, x9, xzr, cc
     str     x9, [x23, #DISCV5_S_USED]
     mov     x0, x23
     LEAVE   0

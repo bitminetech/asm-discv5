@@ -26,7 +26,7 @@
  * Frame of a non-leaf function: ra and s0-s11 at sp, then bytes of locals
  * at sp + FL. bytes is a multiple of 16. A large frame moves sp with t0.
  */
-.macro ENTER bytes
+.macro ENTER bytes, save_s8_s9=1
 .if (\bytes + FL) <= 2032
     addi    sp, sp, -(\bytes + FL)
 .else
@@ -52,10 +52,12 @@
     UNWIND_SAVE s6, 56
     sd      s7, 64(sp)
     UNWIND_SAVE s7, 64
+    .if \save_s8_s9
     sd      s8, 72(sp)
     UNWIND_SAVE s8, 72
     sd      s9, 80(sp)
     UNWIND_SAVE s9, 80
+    .endif
     sd      s10, 88(sp)
     UNWIND_SAVE s10, 88
     sd      s11, 96(sp)
@@ -63,7 +65,7 @@
     UNWIND_END_PROLOGUE
 .endm
 
-.macro LEAVE bytes
+.macro LEAVE bytes, save_s8_s9=1
     UNWIND_BEGIN_EPILOGUE
     ld      ra, 0(sp)
     UNWIND_RESTORE ra
@@ -83,10 +85,12 @@
     UNWIND_RESTORE s6
     ld      s7, 64(sp)
     UNWIND_RESTORE s7
+    .if \save_s8_s9
     ld      s8, 72(sp)
     UNWIND_RESTORE s8
     ld      s9, 80(sp)
     UNWIND_RESTORE s9
+    .endif
     ld      s10, 88(sp)
     UNWIND_RESTORE s10
     ld      s11, 96(sp)
@@ -1794,7 +1798,8 @@ END_FUNCTION discv5_session_find
  * s5 slot, s6 slots left, s7 the oldest.
  */
 LOCAL_FUNCTION discv5_session_put
-    ENTER   0
+    /* Unused s8/s9 saves leave room for marker saturation in the linked layout. */
+    ENTER   0, 0
     mv      s10, a0
     mv      s1, a1
     mv      s2, a2
@@ -1834,10 +1839,13 @@ LOCAL_FUNCTION discv5_session_put
     sd      t0, DISCV5_S_READ_KEY+8(s5)
     sd      zero, DISCV5_S_COUNTER(s5)
     NOW     t0
+    /* Saturate now + 1 so the occupancy marker never wraps to zero. */
     addi    t0, t0, 1
+    seqz    t1, t0
+    sub     t0, t0, t1
     sd      t0, DISCV5_S_USED(s5)
     mv      a0, s5
-    LEAVE   0
+    LEAVE   0, 0
 END_FUNCTION discv5_session_put
 
 /*

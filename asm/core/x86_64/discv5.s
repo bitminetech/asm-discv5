@@ -1762,7 +1762,9 @@ LOCAL_FUNCTION discv5_session_put
     mov     %rax, DISCV5_S_READ_KEY+8(%r14)
     movq    $0, DISCV5_S_COUNTER(%r14)
     NOW     %rax
-    inc     %rax
+    /* Saturate now + 1 so the occupancy marker never wraps to zero. */
+    add     $1, %rax
+    sbb     $0, %rax
     mov     %rax, DISCV5_S_USED(%r14)
     mov     %r14, %rax
     LEAVE   8
