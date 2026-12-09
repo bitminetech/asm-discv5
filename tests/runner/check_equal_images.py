@@ -35,7 +35,7 @@ def arm64_calls(body, bindings, syscall=None):
     return branches
 
 
-def x86_calls(body, bindings):
+def x86_calls(body, bindings, syscall=None):
     """Read signed CALL displacements from linked, separately disassembled sites."""
     branches = {}
     for call in bindings:
@@ -44,6 +44,8 @@ def x86_calls(body, bindings):
         if len(encoding) != 5 or encoding[0] != 0xE8:
             raise ValueError(f"reviewed x86-64 call at {offset:#x} is not a direct CALL")
         branches[offset] = offset + 5 + int.from_bytes(encoding[1:], "little", signed=True)
+    if syscall is not None and body[syscall:syscall + 2] != b"\x0f\x05":
+        raise ValueError(f"reviewed x86-64 syscall at {syscall:#x} is not SYSCALL")
     return branches
 
 
@@ -296,6 +298,8 @@ def verify(build, claims, modeled, modeled_data=None):
                 arm64_calls(body, shell_calls, syscall)
             elif isa == "riscv64":
                 riscv_calls(body, shell_calls, syscall)
+            elif claim["profile"] == registry["SHELL_X86_CLOCK_ENTROPY"]:
+                x86_calls(body, shell_calls, syscall)
         else:
             calls = build / f"linux-{isa}" / "calls.txt"
             actual_calls = {callee for caller, callee in (row.split() for row in calls.read_text().splitlines())
