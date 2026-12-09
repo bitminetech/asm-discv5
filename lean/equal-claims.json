@@ -932,6 +932,22 @@
       "proofModule": "Equal.Discv5IPFitsX86_64"
     },
     {
+      "function": "discv5_ip_fits",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 320,
+      "localCalls": [
+        {"function": "discv5_ip_lan", "offset": 90},
+        {"function": "discv5_prefix_equal", "offset": 182},
+        {"function": "discv5_ip_lan", "offset": 208}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5IPFitsRISCV64",
+      "requirements": "Discv5.IPFits.RISCV64.requirements",
+      "proofModule": "Equal.Discv5IPFitsRISCV64"
+    },
+    {
       "function": "discv5_wakeup",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
