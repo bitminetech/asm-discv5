@@ -317,7 +317,7 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
     return normalized, retained, data_targets
 
 
-def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=None):
+def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=None, import_got=False):
     """Confirm instruction boundaries, direct calls and the approved Linux syscall."""
     end = start + len(body)
     disassembly = subprocess.check_output(
@@ -336,7 +336,7 @@ def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=Non
             raise ValueError(f"{binary}: incomplete x86-64 instruction coverage at {ip:#x}")
         next_ip += len(encoded)
         if mnemonic.startswith("call"):
-            if len(encoded) != 5 or encoded[0] != 0xE8:
+            if not (len(encoded) == 5 and encoded[0] == 0xE8) and not (import_got and offset == import_call and len(encoded) == 6 and encoded[:2] == b"\xff\x15"):
                 raise ValueError(f"{binary}: indirect or unsupported x86-64 CALL at {ip:#x}")
             calls.add(offset)
         elif mnemonic.startswith("j") or mnemonic.startswith("loop"):
@@ -399,7 +399,7 @@ def check_linked_mapping(binary, os_name, address, size):
 
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False,
-                system_clock_import=None, x86_syscall=None, x86_import_call=None):
+                system_clock_import=None, x86_syscall=None, x86_import_call=None, x86_import_got=False):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -433,13 +433,14 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 if not archive or isa not in {"arm64", "x86_64"}:
                     raise ValueError(f"{artifact}: unsupported archived clock import")
                 site = system_clock_import["offset"]
-                relocation_site = site if isa == "arm64" else site + 1
-                binding = (address + relocation_site, system_clock_import["type"], system_clock_import["symbol"])
+                got = system_clock_import["type"] == "X86_64_RELOC_GOT"
+                relocation_site = site if isa == "arm64" else site + (2 if got else 1)
+                binding = (address + relocation_site, system_clock_import["type"], system_clock_import["symbol"] + ("@GOTPCREL" if got else ""))
                 undefined = subprocess.check_output(
                     ["llvm-nm", "--undefined-only", "--format=just-symbols", binary], text=True).splitlines()
-                unlinked = b"\x00\x00\x00\x94" if isa == "arm64" else b"\xe8\x00\x00\x00\x00"
+                unlinked = b"\x00\x00\x00\x94" if isa == "arm64" else (b"\xff\x15\x00\x00\x00\x00" if got else b"\xe8\x00\x00\x00\x00")
                 if (relocations.count(binding) != 1 or actual[site:site + len(unlinked)] != unlinked or
-                    undefined.count(binding[2]) != 1):
+                    undefined.count(system_clock_import["symbol"]) != 1):
                     raise ValueError(f"{artifact}: missing the reviewed clock import relocation")
                 remaining = [reloc for reloc in relocations if reloc != binding]
                 actual[relocation_site:relocation_site + 4] = expected[relocation_site:relocation_site + 4]
@@ -451,7 +452,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         if isa == "x86_64" and (calls or verify_leaf) and not archive:
-            check_x86_calls(binary, address, actual, calls, x86_syscall, x86_import_call)
+            check_x86_calls(binary, address, actual, calls, x86_syscall, x86_import_call, x86_import_got)
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
         if clock_relocation is not None:

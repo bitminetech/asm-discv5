@@ -38,6 +38,24 @@
     },
     {
       "function": "discv5_shell_now",
+      "isa": "x86_64",
+      "os": "macos",
+      "profile": "linked-shell-macos-x86-64-eager-clock",
+      "environment": {
+        "operation": "clock_gettime_nsec_np",
+        "library": "libSystem",
+        "clock": 6,
+        "offset": 9
+      },
+      "entryAlignment": 1,
+      "executableExtent": 30,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellNowX86_64MacOS",
+      "requirements": "Discv5.ShellNow.X86_64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellNowX86_64MacOS"
+    },
+    {
+      "function": "discv5_shell_now",
       "isa": "arm64",
       "os": "windows",
       "profile": "linked-shell-windows-arm64-clock",

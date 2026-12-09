@@ -196,12 +196,25 @@ def macos_clock_slot(binary, library, symbol, slot):
     binding = subprocess.check_output(["llvm-objdump", "--macho", "--bind", binary], text=True)
     rows = [r.split() for r in binding.splitlines() if r.startswith("__DATA_CONST ")]
     matches = [r for r in rows if len(r) == 7 and int(r[2], 16) == slot]
-    if matches != [["__DATA_CONST", "__got", hex(slot), "pointer", "0", library, symbol]]:
+    if (len(matches) != 1 or matches[0][:2] != ["__DATA_CONST", "__got"] or
+        matches[0][3:] != ["pointer", "0", library, symbol]):
         raise ValueError(f"{binary}: GOT is not bound to the named library at load time")
     for mode in ("--lazy-bind", "--weak-bind"):
         other = subprocess.check_output(["llvm-objdump", "--macho", mode, binary], text=True)
-        if any(hex(slot) in line.split() for line in other.splitlines()):
+        if any(any(token.lower() == hex(slot) for token in line.split()) for line in other.splitlines()):
             raise ValueError(f"{binary}: GOT slot also has a lazy or weak binding")
+
+
+def linked_macos_x86_clock(binary, evidence, body, expected, environment):
+    offset = expected["offset"]
+    encoded = body[offset:offset + 6]
+    if len(encoded) != 6 or encoded[:2] != b"\xff\x15":
+        raise ValueError(f"{binary}: unsupported macOS clock GOT call")
+    instruction = int(evidence["address"], 16) + offset
+    slot = instruction + 6 + int.from_bytes(encoded[2:], "little", signed=True)
+    macos_clock_slot(binary, environment["library"], expected["symbol"], slot)
+    return {"instruction": hex(instruction), "slot": hex(slot),
+            "library": environment["library"], "symbol": expected["symbol"]}
 
 
 def linked_windows_x86_clock(binary, tools, evidence, body, stub_image, expected, environment):
@@ -266,12 +279,13 @@ def verify(build, claims, modeled, modeled_data=None):
         body = expected[registry["image_isa"](claim), fn]
         environment = registry["environment_boundary"](claim)
         clock_import = registry["system_clock_import"](claim)
+        direct_got = claim["profile"] == registry["SHELL_MACOS_X86_CLOCK"]
         stub_image = None
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
         if shell:
             shell_calls = registry["shell_calls"](claim)
             syscall = None if environment is None or clock_import is not None else environment["offset"]
-            if clock_import is not None:
+            if clock_import is not None and not direct_got:
                 extent = claim["executableExtent"]
                 stub_length = 6 if isa == "x86_64" else 12
                 if len(body) != extent + stub_length:
@@ -303,8 +317,8 @@ def verify(build, claims, modeled, modeled_data=None):
                                              verify_loader=True, call_bindings={symbol: native_calls},
                                              data_bindings={symbol: local_data},
                                              member="shell.o" if shell else "discv5.o",
-                                             system_clock_import=clock_import if os_name == "windows" else None)
-            if os_name == "macos" and clock_import is not None:
+                                             system_clock_import=clock_import if os_name == "windows" or direct_got else None)
+            if os_name == "macos" and clock_import is not None and not direct_got:
                 archive[symbol]["clockImportRelocations"] = macos_archive_clock(
                     directory / "libasm-discv5.a", tools, archive[symbol], body, stub_image, clock_import)
             suffix = ".exe" if os_name == "windows" else ""
@@ -327,9 +341,13 @@ def verify(build, claims, modeled, modeled_data=None):
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
                     entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell,
                     x86_syscall=environment["offset"] if isa == "x86_64" and environment is not None and clock_import is None else None,
-                    x86_import_call=clock_import["offset"] if isa == "x86_64" and clock_import is not None else None)[symbol]
+                    x86_import_call=clock_import["offset"] if isa == "x86_64" and clock_import is not None else None,
+                    x86_import_got=direct_got)[symbol]
                 if clock_import is not None:
-                    if isa == "x86_64":
+                    if direct_got:
+                        record[name]["clockImport"] = linked_macos_x86_clock(
+                            binary, record[name], body, clock_import, environment)
+                    elif isa == "x86_64":
                         record[name]["clockImport"] = linked_windows_x86_clock(
                             binary, tools, record[name], body, stub_image, clock_import, environment)
                     else:
