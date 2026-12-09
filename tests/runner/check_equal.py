@@ -367,20 +367,33 @@ def replay_target(args, claims, image, lean, lean_path, audits, work):
 
 def export_images(args, claims, image, lean, lean_path, work):
     imports = "\n".join(f"import {name}" for name in sorted({claim["expectedModule"] for claim in claims}))
-    lines = [imports, "def main : IO Unit := do"]
+    rows = []
     for claim in claims:
         view = claim["requirements"] + ".image"
         header = f"{image_isa(claim)} {claim['function']}"
-        lines.append(f'  IO.println ("{header} " ++ String.intercalate " " ({view}.map toString))')
+        rows.append(f'  IO.println ("{header} " ++ String.intercalate " " ({view}.map toString))')
         for binding in claim.get("localData", []):
             name, data_view = binding["name"], binding["view"]
-            lines.append(f'  IO.println ("DATA {header} {name} " ++ toString (({data_view}).1) ++ " " ++ '
-                         f'String.intercalate " " (({data_view}).2.map toString))')
+            rows.append(f'  IO.println ("DATA {header} {name} " ++ toString (({data_view}).1) ++ " " ++ '
+                        f'String.intercalate " " (({data_view}).2.map toString))')
+    # Elaborating a single do block eventually exceeds Lean's recursion limit.
+    lines = [imports]
+    groups = []
+    batch_size = 32
+    for start in range(0, len(rows), batch_size):
+        group = f"exportImages{start // batch_size}"
+        groups.append(group)
+        lines.extend([f"private def {group} : IO Unit := do", *rows[start:start + batch_size]])
+    lines.extend(["def main : IO Unit := do", *(f"  {group}" for group in groups)])
     report = work / "EqualImages.lean"
     report.write_text("\n".join(lines) + "\n")
     command = docker(image, work, ((args.trusted, "ro"), (work, "ro"), (lean.parent.parent, "ro")))
-    result = subprocess.check_output(command + ["env", f"LEAN_PATH={lean_path}", str(lean), STACK,
-                                                "--run", str(report)])
+    try:
+        result = subprocess.check_output(command + ["env", f"LEAN_PATH={lean_path}", str(lean), STACK,
+                                                    "--run", str(report)])
+    except subprocess.CalledProcessError as error:
+        sys.stderr.write(error.output.decode(errors="replace"))
+        raise
     path = work / "equal-images.txt"
     data_path = work / "equal-data.txt"
     rows = result.splitlines(keepends=True)
