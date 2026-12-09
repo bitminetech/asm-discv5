@@ -2729,6 +2729,7 @@ discv5_wakeup(scratch) -> nothing
 
 - Supply stable readable timer state and a valid action buffer, and keep the private stack separate from the timer, action, and code regions.
 - Keep the refresh-enabled and active-request indicators public for the architectural trace model.
+- On Linux RISC-V, also treat the addresses used by the function and action-buffer occupancy as public. Supply the ordinary-RAM grants and separate loans for the wrapper and nested action stack.
 
 ### Function does
 
@@ -2753,6 +2754,7 @@ discv5_wakeup(scratch) -> nothing
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It checks the earliest deadline, the linked `discv5_action` call, the action record, and the first return within 424 retired instructions. [Expected Lean statement](../../lean/Requirements/Discv5WakeupARM64.lean)
 - `equal` covers the local x86-64 entry on Linux, Windows, and macOS. It checks the earliest deadline over all 32 slots, the linked `discv5_action` call, the exact WAKEUP record, and the first return within 352 retired instructions. [Target assumptions](../models/byte-helpers.md#assumptions) · [Expected Lean statement](../../lean/Requirements/Discv5WakeupX86_64.lean)
+- `equal` covers Linux RISC-V. It checks the earliest deadline over all 32 slots, the linked `discv5_action` call, the published count and WAKEUP record, and the first return within 554 modeled steps. The public trace is independent of deadline values. [Expected Lean statement](../../lean/Requirements/Discv5WakeupRISCV64.lean)
 
 ## Type `Config`
 

@@ -4303,31 +4303,76 @@ END_FUNCTION discv5_timers
 
 /* discv5_wakeup(scratch): a WAKEUP action for the next timer: the next check, refresh or request deadline. s1 state, s2 time. */
 LOCAL_FUNCTION discv5_wakeup
-    ENTER   0
-    mv      s10, a0
-    STATE   s1
-    ld      s2, DISCV5_ST_NEXT_PING(s1)
-    ld      t0, DISCV5_ST_NEXT_REFRESH(s1)
-    beqz    t0, 1f
-    bgeu    t0, s2, 1f
-    mv      s2, t0
+    c.addi16sp sp, -FL
+    UNWIND_ALLOC FL
+    c.sdsp  ra, 0(sp)
+    UNWIND_SAVE ra, 0
+    c.sdsp  s0, 8(sp)
+    UNWIND_SAVE s0, 8
+    c.sdsp  s1, 16(sp)
+    UNWIND_SAVE s1, 16
+    c.sdsp  s10, 88(sp)
+    UNWIND_SAVE s10, 88
+    UNWIND_END_PROLOGUE
+    c.mv    s10, a0
+    ld      s1, 8(s10)
+
+    /* Scheduler flags are public. Compare enabled deadlines without branching. */
+    .option push
+    .option norvc
+    ld      s0, DISCV5_ST_NEXT_PING(s1)
+    ld      a4, DISCV5_ST_NEXT_REFRESH(s1)
+    .option pop
+    c.beqz  a4, 1f
+    .option push
+    .option norvc
+    sltu    a3, a4, s0
+    sub     a3, zero, a3
+    xor     a4, a4, s0
+    and     a4, a4, a3
+    xor     s0, s0, a4
+    .option pop
 1:  ADDO    t1, s1, DISCV5_ST_REQUESTS
     li      t2, DISCV5_REQUEST_SLOTS
-2:  lbu     t0, DISCV5_R_STATE(t1)
-    beqz    t0, 3f
-    ld      t0, DISCV5_R_DEADLINE(t1)
-    bgeu    t0, s2, 3f
-    mv      s2, t0
+2:  lbu     a4, DISCV5_R_STATE(t1)
+    c.beqz  a4, 3f
+    ld      a4, DISCV5_R_DEADLINE(t1)
+    sltu    a3, a4, s0
+    sub     a3, zero, a3
+    c.xor   a4, s0
+    c.and   a4, a3
+    c.xor   s0, a4
 3:  addi    t1, t1, DISCV5_R_SIZE
-    addi    t2, t2, -1
+    c.addi  t2, -1
     bnez    t2, 2b
-    mv      a0, s10
-    li      a1, DISCV5_ACTION_WAKEUP
-    li      a2, DISCV5_ACT_WAKEUP_SIZE
+    c.mv    a0, s10
+    c.li    a1, DISCV5_ACTION_WAKEUP
+    c.li    a2, DISCV5_ACT_WAKEUP_SIZE
     call    discv5_action
-    beqz    a0, 9f
-    sd      s2, DISCV5_ACT_WAKEUP_AT(a0)
-9:  LEAVE   0
+    c.beqz  a0, 9f
+    c.sd    s0, DISCV5_ACT_WAKEUP_AT(a0)
+9:  UNWIND_BEGIN_EPILOGUE
+    c.ldsp  ra, 0(sp)
+    UNWIND_RESTORE ra
+    c.ldsp  s0, 8(sp)
+    UNWIND_RESTORE s0
+    c.ldsp  s1, 16(sp)
+    UNWIND_RESTORE s1
+    c.ldsp  s10, 88(sp)
+    UNWIND_RESTORE s10
+    c.addi16sp sp, FL
+    UNWIND_FREE FL
+    UNWIND_END_EPILOGUE
+    c.jr    ra
+    /* Keep the surrounding function layout and call relocations stable. */
+    .rept   10
+    c.nop
+    .endr
+    /* Keep the FDE extent after removing the unused register-save rules.
+     * DW_CFA_nop does not change the unwind state. */
+    .rept   40
+    .cfi_escape 0x00
+    .endr
 END_FUNCTION discv5_wakeup
 
 /* ---------------------------------------------------------------- discv5_step */

@@ -812,6 +812,18 @@
       "proofModule": "Equal.Discv5WakeupX86_64"
     },
     {
+      "function": "discv5_wakeup",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 142,
+      "localCalls": [{"function": "discv5_action", "offset": 102}],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5WakeupRISCV64",
+      "requirements": "Discv5.Wakeup.RISCV64.requirements",
+      "proofModule": "Equal.Discv5WakeupRISCV64"
+    },
+    {
       "function": "discv5_request_message",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
