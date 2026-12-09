@@ -36,6 +36,24 @@
       "proofModule": "Equal.Discv5ShellNowARM64Windows"
     },
     {
+      "function": "discv5_shell_now",
+      "isa": "arm64",
+      "os": "macos",
+      "profile": "linked-shell-macos-arm64-eager-clock",
+      "environment": {
+        "operation": "clock_gettime_nsec_np",
+        "library": "libSystem",
+        "clock": 6,
+        "offset": 24
+      },
+      "entryAlignment": 4,
+      "executableExtent": 60,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellNowARM64MacOS",
+      "requirements": "Discv5.ShellNow.ARM64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellNowARM64MacOS"
+    },
+    {
       "function": "discv5_shell_clock",
       "isa": "riscv64",
       "os": "linux",

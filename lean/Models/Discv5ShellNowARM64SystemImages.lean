@@ -19,11 +19,11 @@ private def leaveWords : List (BitVec 32) :=
 def words : Target → List (BitVec 32)
   | .windows => enterWords ++ [0x94000374] ++ leaveWords
   | .macos => enterWords ++
-      [0xd28000c0, 0x940011df, 0xd2884809, 0xf2a001e9, 0x9ac90800] ++ leaveWords
+      [0xd28000c0, 0x94000009, 0xd2884809, 0xf2a001e9, 0x9ac90800] ++ leaveWords
 
 def importWords : Target → List (BitVec 32)
   | .windows => [0xb0000010, 0xf9456e10, 0xd61f0200]
-  | .macos => [0xd0000050, 0xf9401610, 0xd61f0200]
+  | .macos => [0xd0000050, 0xf9400e10, 0xd61f0200]
 
 def image (target : Target) : List UInt8 := arm64Image (words target)
 def importImage (target : Target) : List UInt8 := arm64Image (importWords target)
@@ -34,7 +34,7 @@ def callSite : Target → Nat
 
 def branchDelta : Target → Address
   | .windows => 0xdd0
-  | .macos => 0x477c
+  | .macos => 0x24
 
 def slotPageDelta : Target → Address
   | .windows => 0x1000
@@ -42,7 +42,7 @@ def slotPageDelta : Target → Address
 
 def slotInPage : Target → Address
   | .windows => 0xad8
-  | .macos => 0x28
+  | .macos => 0x18
 
 def sitePC (base : Address) (site : Nat) : Address := base + BitVec.ofNat 64 (4 * site)
 def importPC (target : Target) (base : Address) : Address :=

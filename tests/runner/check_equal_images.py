@@ -9,6 +9,7 @@ import re
 import runpy
 import subprocess
 import sys
+import tempfile
 
 
 def arm64_calls(body, bindings, syscall=None):
@@ -158,11 +159,56 @@ def windows_clock_slot(binary, library, symbol, slot):
         raise ValueError(f"{binary}: ARM64 clock stub points outside the named IAT entry")
 
 
+def macos_archive_clock(archive, tools, evidence, body, stub_image, expected):
+    with tempfile.TemporaryDirectory(prefix="discv5-clock-") as directory:
+        obj = Path(directory) / "shell.o"
+        obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "shell.o"]))
+        base, data = tools["text_bytes"](obj, "__text")
+        symbols = subprocess.check_output(["llvm-nm", "--defined-only", obj], text=True)
+        start = int(evidence["address"], 16)
+        stub = start + arm64_calls(body, [expected])[expected["offset"]]
+        if tools["symbol_address"](symbols, ".Lshell_now_clock") != stub or stub != start + len(body):
+            raise ValueError(f"{archive}: clock call does not reach its local thunk")
+        actual = data[stub-base:stub-base+12]
+        if actual != bytes.fromhex("10000090100240f900021fd6"):
+            raise ValueError(f"{archive}: unexpected unrelocated GOT thunk")
+        relocated = tools["text_relocations"](obj, "__text")
+        pair = [(stub, "ARM64_RELOC_GOT_LOAD_PAGE21", expected["symbol"]),
+                (stub+4, "ARM64_RELOC_GOT_LOAD_PAGEOFF12", expected["symbol"])]
+        touches = [r for r in relocated if stub <= r[0] < stub + 12]
+        if sorted(touches) != sorted(pair):
+            raise ValueError(f"{archive}: GOT thunk relocations differ from the named pair")
+        undefined = subprocess.check_output(["llvm-nm", "--undefined-only", "--format=just-symbols", obj], text=True).splitlines()
+        if undefined.count(expected["symbol"]) != 1:
+            raise ValueError(f"{archive}: missing named clock import")
+        return {"stub": hex(stub), "symbol": expected["symbol"],
+                "relocations": [{"address": hex(a), "type": k, "symbol": n} for a, k, n in pair]}
+
+
+def macos_clock_slot(binary, library, symbol, slot):
+    indirect = subprocess.check_output(["llvm-objdump", "--macho", "--indirect-symbols", binary], text=True)
+    blocks = re.findall(r"^Indirect symbols for \(__DATA_CONST,__got\)[^\n]*\n(.*?)(?=^Indirect symbols|\Z)", indirect, re.M | re.S)
+    if len(blocks) != 1:
+        raise ValueError(f"{binary}: no unique non-lazy GOT")
+    entries = [(int(a, 16), n) for a, n in re.findall(r"^\s*(0x[0-9a-f]+)\s+\d+\s+(\S+)$", blocks[0], re.M)]
+    if [(a, n) for a, n in entries if a == slot] != [(slot, symbol)]:
+        raise ValueError(f"{binary}: GOT does not name the clock symbol")
+    binding = subprocess.check_output(["llvm-objdump", "--macho", "--bind", binary], text=True)
+    rows = [r.split() for r in binding.splitlines() if r.startswith("__DATA_CONST ")]
+    matches = [r for r in rows if len(r) == 7 and int(r[2], 16) == slot]
+    if matches != [["__DATA_CONST", "__got", hex(slot), "pointer", "0", library, symbol]]:
+        raise ValueError(f"{binary}: GOT is not bound to the named library at load time")
+    for mode in ("--lazy-bind", "--weak-bind"):
+        other = subprocess.check_output(["llvm-objdump", "--macho", mode, binary], text=True)
+        if any(hex(slot) in line.split() for line in other.splitlines()):
+            raise ValueError(f"{binary}: GOT slot also has a lazy or weak binding")
+
+
 def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expected, environment):
     call_pc = int(evidence["address"], 16) + expected["offset"]
     destination = arm64_calls(body, [expected])[expected["offset"]]
     stub = int(evidence["address"], 16) + destination
-    start, data = tools["text_bytes"](binary, ".text")
+    start, data = tools["text_bytes"](binary, "__text" if os_name == "macos" else ".text")
     position = stub - start
     if not 0 <= position <= len(data) - 12 or data[position:position + 12] != stub_image:
         raise ValueError(f"{binary}: clock stub differs from the modeled image")
@@ -175,9 +221,12 @@ def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expe
     symbol, library = expected["symbol"], environment["library"]
     record = {"instruction": hex(call_pc), "stub": hex(stub), "slot": hex(slot),
               "library": library, "symbol": symbol, "stubSha256": hashlib.sha256(stub_image).hexdigest()}
-    if os_name != "windows":
+    if os_name == "windows":
+        windows_clock_slot(binary, library, symbol, slot)
+    elif os_name == "macos":
+        macos_clock_slot(binary, library, symbol, slot)
+    else:
         raise ValueError(f"{binary}: unsupported clock import platform")
-    windows_clock_slot(binary, library, symbol, slot)
     return record
 
 
@@ -237,7 +286,10 @@ def verify(build, claims, modeled, modeled_data=None):
                                              verify_loader=True, call_bindings={symbol: native_calls},
                                              data_bindings={symbol: local_data},
                                              member="shell.o" if shell else "discv5.o",
-                                             system_clock_import=clock_import)
+                                             system_clock_import=clock_import if os_name == "windows" else None)
+            if os_name == "macos" and clock_import is not None:
+                archive[symbol]["clockImportRelocations"] = macos_archive_clock(
+                    directory / "libasm-discv5.a", tools, archive[symbol], body, stub_image, clock_import)
             suffix = ".exe" if os_name == "windows" else ""
             record = {
                 "profile": f"{os_name}-{abi}-{claim['profile']}",
