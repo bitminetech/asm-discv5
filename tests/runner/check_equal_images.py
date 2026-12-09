@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 import hashlib
 import json
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -145,6 +146,41 @@ def read_local_data(path, claims):
     return exported
 
 
+def windows_clock_slot(binary, library, symbol, slot):
+    headers = subprocess.check_output(["llvm-objdump", "-p", binary], text=True)
+    preferred, = re.findall(r"^ImageBase\s+([0-9a-f]+)$", headers, re.M)
+    imports = subprocess.check_output(["llvm-readobj", "--coff-imports", binary], text=True)
+    block, = (section for section in re.findall(r"^Import \{\n(.*?)^\}", imports, re.M | re.S)
+              if f"  Name: {library}" in section.splitlines())
+    rva, = re.findall(r"^  ImportAddressTableRVA: (0x[0-9a-fA-F]+)$", block, re.M)
+    symbols = re.findall(r"^  Symbol: (\S+) \(\d+\)$", block, re.M)
+    if symbols.count(symbol) != 1 or int(preferred, 16) + int(rva, 16) + 8 * symbols.index(symbol) != slot:
+        raise ValueError(f"{binary}: ARM64 clock stub points outside the named IAT entry")
+
+
+def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expected, environment):
+    call_pc = int(evidence["address"], 16) + expected["offset"]
+    destination = arm64_calls(body, [expected])[expected["offset"]]
+    stub = int(evidence["address"], 16) + destination
+    start, data = tools["text_bytes"](binary, ".text")
+    position = stub - start
+    if not 0 <= position <= len(data) - 12 or data[position:position + 12] != stub_image:
+        raise ValueError(f"{binary}: clock stub differs from the modeled image")
+    tools["check_linked_mapping"](binary, os_name, stub, 12)
+    page, load, branch = (int.from_bytes(stub_image[i:i + 4], "little") for i in (0, 4, 8))
+    if (page & 0x9F00001F != 0x90000010 or load & 0xFFC003FF != 0xF9400210 or branch != 0xD61F0200):
+        raise ValueError(f"{binary}: unsupported ARM64 clock thunk instruction")
+    pages = tools["signed"]((((page >> 5) & 0x7FFFF) << 2) | ((page >> 29) & 3), 21)
+    slot = (stub & ~0xFFF) + 0x1000 * pages + 8 * ((load >> 10) & 0xFFF)
+    symbol, library = expected["symbol"], environment["library"]
+    record = {"instruction": hex(call_pc), "stub": hex(stub), "slot": hex(slot),
+              "library": library, "symbol": symbol, "stubSha256": hashlib.sha256(stub_image).hexdigest()}
+    if os_name != "windows":
+        raise ValueError(f"{binary}: unsupported clock import platform")
+    windows_clock_slot(binary, library, symbol, slot)
+    return record
+
+
 def verify(build, claims, modeled, modeled_data=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
@@ -164,11 +200,19 @@ def verify(build, claims, modeled, modeled_data=None):
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
         environment = registry["environment_boundary"](claim)
+        clock_import = registry["system_clock_import"](claim)
+        stub_image = None
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
         if shell:
             shell_calls = registry["shell_calls"](claim)
-            syscall = None if environment is None else environment["offset"]
-            if isa == "arm64":
+            syscall = None if environment is None or clock_import is not None else environment["offset"]
+            if clock_import is not None:
+                extent = claim["executableExtent"]
+                if len(body) != extent + 12:
+                    raise ValueError(f"{fn}: expected the exact caller and import thunk images")
+                body, stub_image = body[:extent], body[extent:]
+                arm64_calls(body, [clock_import])
+            elif isa == "arm64":
                 arm64_calls(body, shell_calls, syscall)
             elif isa == "riscv64":
                 riscv_calls(body, shell_calls, syscall)
@@ -192,7 +236,8 @@ def verify(build, claims, modeled, modeled_data=None):
             archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
                                              verify_loader=True, call_bindings={symbol: native_calls},
                                              data_bindings={symbol: local_data},
-                                             member="shell.o" if shell else "discv5.o")
+                                             member="shell.o" if shell else "discv5.o",
+                                             system_clock_import=clock_import)
             suffix = ".exe" if os_name == "windows" else ""
             record = {
                 "profile": f"{os_name}-{abi}-{claim['profile']}",
@@ -212,6 +257,9 @@ def verify(build, claims, modeled, modeled_data=None):
                     binary, os_name, isa, image, verify_loader=True, call_bindings={symbol: native_calls},
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
                     entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell)[symbol]
+                if clock_import is not None:
+                    record[name]["clockImport"] = linked_clock_import(
+                        binary, os_name, tools, record[name], body, stub_image, clock_import, environment)
             if environment is not None:
                 locations = registry["environment_locations"](record, environment)
                 record["environment"] = {**environment, "locations": locations}

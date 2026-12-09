@@ -1,6 +1,23 @@
 {
   "claims": [
     {
+      "function": "discv5_shell_now",
+      "isa": "arm64",
+      "os": "windows",
+      "profile": "linked-shell-windows-arm64-clock",
+      "environment": {
+        "operation": "GetTickCount64",
+        "library": "KERNEL32.dll",
+        "offset": 20
+      },
+      "entryAlignment": 4,
+      "executableExtent": 44,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellNowARM64Windows",
+      "requirements": "Discv5.ShellNow.ARM64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellNowARM64Windows"
+    },
+    {
       "function": "discv5_shell_clock",
       "isa": "riscv64",
       "os": "linux",

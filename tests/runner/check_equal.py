@@ -33,13 +33,19 @@ SHELL_LEAF = "position-independent-shell-leaf"
 SHELL_RV64_CLOCK = "position-independent-shell-linux-rv64-clock"
 SHELL_ARM64_CLOCK = "position-independent-shell-linux-arm64-clock"
 SHELL_RV64_CLOCK_ENTROPY = "position-independent-shell-linux-rv64-clock-entropy"
+SHELL_WINDOWS_ARM64_CLOCK = "linked-shell-windows-arm64-clock"
 LINUX_RV64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 10}
 LINUX_ARM64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 16}
 LINUX_RV64_ENTROPY = {"operation": "getrandom", "number": 278, "length": 32, "flags": 0, "offset": 42}
+WINDOWS_ARM64_CLOCK = {"operation": "GetTickCount64", "library": "KERNEL32.dll", "offset": 20}
 SHELL_ENVIRONMENT_TARGETS = {
     SHELL_RV64_CLOCK: (("discv5_shell_now", "riscv64", "linux"), LINUX_RV64_CLOCK),
     SHELL_ARM64_CLOCK: (("discv5_shell_now", "arm64", "linux"), LINUX_ARM64_CLOCK),
     SHELL_RV64_CLOCK_ENTROPY: (("discv5_shell_clock", "riscv64", "linux"), LINUX_RV64_ENTROPY),
+    SHELL_WINDOWS_ARM64_CLOCK: (("discv5_shell_now", "arm64", "windows"), WINDOWS_ARM64_CLOCK),
+}
+SYSTEM_CLOCK_IMPORTS = {
+    SHELL_WINDOWS_ARM64_CLOCK: {"symbol": "GetTickCount64", "type": "IMAGE_REL_ARM64_BRANCH26"},
 }
 SHELL_PROFILES = {SHELL_LEAF, *SHELL_ENVIRONMENT_TARGETS}
 PLATFORM_NAMESPACES = {"linux": "Linux", "windows": "Windows", "macos": "MacOS"}
@@ -71,8 +77,15 @@ def environment_boundary(claim):
         return None
     key, operation = target
     if claim_key(claim) != key or claim.get("environment") != operation:
-        raise ValueError("invalid Linux shell environment boundary")
+        raise ValueError("invalid shell environment boundary")
     return operation
+
+
+def system_clock_import(claim):
+    binding = SYSTEM_CLOCK_IMPORTS.get(claim["profile"])
+    if binding is None:
+        return None
+    return {**binding, "offset": environment_boundary(claim)["offset"]}
 
 
 def shell_calls(claim):

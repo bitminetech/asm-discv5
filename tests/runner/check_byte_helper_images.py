@@ -391,7 +391,8 @@ def check_linked_mapping(binary, os_name, address, size):
 
 
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
-                executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False):
+                executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False,
+                system_clock_import=None):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -413,6 +414,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         actual = data[offset:offset + len(expected)]
         calls = (call_bindings or {}).get(symbol, {})
         bindings = (data_bindings or {}).get(symbol, [])
+        clock_relocation = None
         archive_targets = {}
         if archive and isa == "riscv64" and (calls or bindings):
             actual, applied, archive_targets = normalize_riscv_calls(
@@ -420,6 +422,19 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         else:
             remaining = relocations
             applied = []
+            if system_clock_import is not None:
+                if not archive or isa != "arm64":
+                    raise ValueError(f"{artifact}: expected an archived ARM64 clock import")
+                site = system_clock_import["offset"]
+                binding = (address + site, system_clock_import["type"], system_clock_import["symbol"])
+                undefined = subprocess.check_output(
+                    ["llvm-nm", "--undefined-only", "--format=just-symbols", binary], text=True).splitlines()
+                if (relocations.count(binding) != 1 or actual[site:site + 4] != b"\x00\x00\x00\x94" or
+                    undefined.count(binding[2]) != 1):
+                    raise ValueError(f"{artifact}: missing the reviewed ARM64 clock import relocation")
+                remaining = [reloc for reloc in relocations if reloc != binding]
+                actual[site:site + 4] = expected[site:site + 4]
+                clock_relocation = {"instruction": hex(binding[0]), "type": binding[1], "symbol": binding[2]}
             if archive and isa == "x86_64" and bindings:
                 applied, remaining = relocate_x86_data(actual, address, symbols, relocations, bindings, os_name)
             applied.extend(relocate_text(actual, address, isa, symbols, remaining, calls))
@@ -429,6 +444,8 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
             check_x86_calls(binary, address, actual, calls)
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
+        if clock_relocation is not None:
+            record["clockImportRelocation"] = clock_relocation
         if bindings:
             record["localData"] = bind_data_bytes(binary, os_name, base, data, address, actual, isa, bindings,
                                                   archive_targets, relocations, archive)
@@ -449,7 +466,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
 
 
 def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None, data_bindings=None,
-                  member="discv5.o"):
+                  member="discv5.o", system_clock_import=None):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     if members.count(member) != 1:
         raise ValueError(f"{archive}: expected one {member} member")
@@ -457,7 +474,8 @@ def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindi
         obj = Path(directory) / member
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, member]))
         return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader,
-                           call_bindings=call_bindings, data_bindings=data_bindings)
+                           call_bindings=call_bindings, data_bindings=data_bindings,
+                           system_clock_import=system_clock_import)
 
 
 def main():
