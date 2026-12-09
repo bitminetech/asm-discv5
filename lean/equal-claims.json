@@ -2,6 +2,24 @@
   "claims": [
     {
       "function": "discv5_shell_now",
+      "isa": "x86_64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-x86-64-clock",
+      "environment": {
+        "operation": "clock_gettime",
+        "number": 228,
+        "clock": "CLOCK_MONOTONIC",
+        "offset": 17
+      },
+      "entryAlignment": 1,
+      "executableExtent": 61,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellNowX86_64Linux",
+      "requirements": "Discv5.ShellNow.X86_64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellNowX86_64Linux"
+    },
+    {
+      "function": "discv5_shell_now",
       "isa": "arm64",
       "os": "windows",
       "profile": "linked-shell-windows-arm64-clock",

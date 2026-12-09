@@ -256,7 +256,8 @@ def verify(build, claims, modeled, modeled_data=None):
                 record[name] = tools["check_image"](
                     binary, os_name, isa, image, verify_loader=True, call_bindings={symbol: native_calls},
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
-                    entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell)[symbol]
+                    entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell,
+                    x86_syscall=environment["offset"] if isa == "x86_64" and environment is not None else None)[symbol]
                 if clock_import is not None:
                     record[name]["clockImport"] = linked_clock_import(
                         binary, os_name, tools, record[name], body, stub_image, clock_import, environment)

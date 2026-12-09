@@ -317,14 +317,15 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
     return normalized, retained, data_targets
 
 
-def check_x86_calls(binary, start, body, bindings):
-    """Confirm every instruction boundary and direct call in a linked x86-64 range."""
+def check_x86_calls(binary, start, body, bindings, syscall=None):
+    """Confirm instruction boundaries, direct calls and the approved Linux syscall."""
     end = start + len(body)
     disassembly = subprocess.check_output(
         ["llvm-objdump", "-d", f"--start-address={start:#x}", f"--stop-address={end:#x}", binary],
         text=True)
     next_ip = start
     calls = set()
+    syscalls = set()
     for address, encoding, mnemonic, operands in re.findall(
         r"^\s*([0-9a-f]+):\s*((?:[0-9a-f]{2} )+)[ \t]+(\S+)[ \t]*([^\n]*)$", disassembly, re.M
     ):
@@ -342,8 +343,14 @@ def check_x86_calls(binary, start, body, bindings):
             match = re.match(r"0x([0-9a-f]+)\b", operands)
             if not match or not start <= int(match[1], 16) < end:
                 raise ValueError(f"{binary}: unsupported x86-64 branch at {ip:#x}")
+        elif mnemonic in {"syscall", "sysenter", "int", "int3", "into"}:
+            if mnemonic != "syscall" or encoded != b"\x0f\x05":
+                raise ValueError(f"{binary}: unsupported x86-64 system transfer at {ip:#x}")
+            syscalls.add(offset)
     if next_ip != end or calls != set(bindings):
         raise ValueError(f"{binary}: x86-64 decode or call offsets differ from the reviewed range")
+    if syscalls != (set() if syscall is None else {syscall}):
+        raise ValueError(f"{binary}: x86-64 syscall sites differ from the reviewed range")
 
 
 def check_linked_mapping(binary, os_name, address, size):
@@ -392,7 +399,7 @@ def check_linked_mapping(binary, os_name, address, size):
 
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False,
-                system_clock_import=None):
+                system_clock_import=None, x86_syscall=None):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -441,7 +448,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         if isa == "x86_64" and (calls or verify_leaf) and not archive:
-            check_x86_calls(binary, address, actual, calls)
+            check_x86_calls(binary, address, actual, calls, x86_syscall)
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
         if clock_relocation is not None:
