@@ -115,6 +115,26 @@
       "proofModule": "Equal.Discv5ShellClockRISCV64Linux"
     },
     {
+      "function": "discv5_shell_clock",
+      "isa": "arm64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-arm64-clock-entropy",
+      "environment": {
+        "operation": "getrandom",
+        "number": 278,
+        "length": 32,
+        "flags": 0,
+        "offset": 56
+      },
+      "entryAlignment": 4,
+      "executableExtent": 96,
+      "localCalls": [{"offset": 28, "function": "discv5_shell_now"}],
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellClockARM64Linux",
+      "requirements": "Discv5.ShellClock.ARM64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellClockARM64Linux"
+    },
+    {
       "function": "discv5_send_packet",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

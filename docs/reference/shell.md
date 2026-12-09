@@ -116,8 +116,8 @@ discv5_shell_clock(tick) -> status
 
 ### Caller must
 
-- On Linux RISC-V, give the function exclusive use of the 40-byte `tick` output and the 80-byte stack region covering its own frame and the nested clock frame. Discard `tick` after failure, which can leave part of the output written.
-- On Linux RISC-V, provide the synchronous `clock_gettime` and `getrandom` boundaries with the Linux RV64 ABI. Neither operation keeps access to the buffers when it returns.
+- On Linux RISC-V and ARM64, give the function exclusive use of the 40-byte `tick` output and the 80-byte stack region covering its own frame and the nested clock frame. Align `tick` to 8 bytes. Discard `tick` after failure, which can leave part of the output written.
+- On Linux RISC-V and ARM64, provide synchronous `clock_gettime` and `getrandom` with the target's Linux syscall ABI. Each operation releases its buffer lease on return.
 
 ### Function does
 
@@ -145,6 +145,7 @@ discv5_shell_clock(tick) -> status
 ### Proofs
 
 - `equal` covers Linux RISC-V with the checked local `discv5_shell_now` call and the declared `getrandom` boundary, including errors and short replies. It bounds modeled observations by 49 and accounts for multiplication and division costs using public operands. Time spent inside Linux is outside this timing model. [Expected Lean statement](../../lean/Requirements/Discv5ShellClockRISCV64Linux.lean) · [Linux v6.12 syscall assignment](https://github.com/torvalds/linux/blob/v6.12/include/uapi/asm-generic/unistd.h) · [Linux v6.12 getrandom implementation](https://github.com/torvalds/linux/blob/v6.12/drivers/char/random.c)
+- `equal` covers Linux ARM64 with the checked local `discv5_shell_now` call and synchronous `getrandom`, including errors and short copies. It bounds native execution prefixes by 41 instructions and excludes syscall latency from the public timing model. [Expected Lean statement](../../lean/Requirements/Discv5ShellClockARM64Linux.lean)
 
 ## Function `discv5_shell_send`
 
