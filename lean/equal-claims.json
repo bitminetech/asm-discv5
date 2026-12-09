@@ -585,6 +585,22 @@
       "proofModule": "Equal.Discv5EntrySetARM64"
     },
     {
+      "function": "discv5_entry_set",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 256,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 158},
+        {"function": "discv5_copy", "offset": 202},
+        {"function": "discv5_copy", "offset": 214}
+      ],
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5EntrySetRISCV64",
+      "requirements": "Discv5.EntrySet.RISCV64.requirements",
+      "proofModule": "Equal.Discv5EntrySetRISCV64"
+    },
+    {
       "function": "discv5_equal",
       "isa": "arm64",
       "profile": "position-independent-core-leaf",
