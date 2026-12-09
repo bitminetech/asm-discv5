@@ -1770,6 +1770,7 @@ discv5_candidate_insert(scratch, lookup, node) -> 1 or 0
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It verifies duplicate rejection, the insertion order by EthLib distance, bounded table movement, and all five linked calls. [Expected Lean statement](../../lean/Requirements/Discv5CandidateInsertARM64.lean)
 - `equal` covers Linux RISC-V. It verifies the EthLib distance order, rollback on rejection, memory permissions, and trace equality for inputs with the same public ordering data. It checks all five linked calls and bounds native retirement by 26,000 instructions. [Expected Lean statement](../../lean/Requirements/Discv5CandidateInsertRISCV64.lean)
+- `equal` covers x86-64 on Linux, Windows, and macOS. It verifies the EthLib distance order, rollback on rejection, and trace equality for the same public ordering data with arbitrary private payloads. It checks all five linked calls and bounds native retirement by 10,000 instructions. [Expected Lean statement](../../lean/Requirements/Discv5CandidateInsertX86_64.lean)
 
 ## Function `discv5_lookup_distances`
 

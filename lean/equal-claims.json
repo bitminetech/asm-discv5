@@ -1504,6 +1504,24 @@
       "proofModule": "Equal.Discv5CandidateInsertRISCV64"
     },
     {
+      "function": "discv5_candidate_insert",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 1,
+      "executableExtent": 246,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 39},
+        {"function": "discv5_candidate_find", "offset": 59},
+        {"function": "discv5_closer", "offset": 100},
+        {"function": "discv5_copy", "offset": 159},
+        {"function": "discv5_copy", "offset": 186}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5CandidateInsertX86_64",
+      "requirements": "Discv5.CandidateInsert.X86_64.requirements",
+      "proofModule": "Equal.Discv5CandidateInsertX86_64"
+    },
+    {
       "function": "discv5_candidate_find",
       "isa": "x86_64",
       "profile": "position-independent-core-direct-call",
