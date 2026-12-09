@@ -20,6 +20,7 @@ from the same CI attempt covering every supported OS for that ISA.
 
 import argparse
 import glob
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -150,6 +151,9 @@ def checked_proofs(receipt_path, roles):
                     raise ValueError(f"incorrect environment binding for {target}.{function}")
             elif "environment" in record:
                 raise ValueError(f"unregistered environment binding for {target}.{function}")
+            rng_import = registry["system_rng_import"](claim)
+            if rng_import is not None:
+                validate_rng_evidence(claim, record, kinds, rng_import)
             expected_calls = {(call["offset"], call["function"]) for call in claim.get("localCalls", [])}
             calls = record.get("linkedCalls", [])
             if {(call["offset"], call["symbol"]) for call in calls} != expected_calls or len(calls) != len(expected_calls):
@@ -163,6 +167,54 @@ def checked_proofs(receipt_path, roles):
         raise ValueError("equal receipt is missing verified callee claims")
     return {(function, isa) for (function, isa), targets in checked.items()
             if all(f"{os_name}-{isa}" in targets for os_name, machine in SUPPORTED if machine == isa)}
+
+
+def validate_rng_evidence(claim, record, kinds, binding):
+    """Validate named RNG evidence and its call/thunk/IAT address relationships."""
+    env, isa = claim["environment"], claim["isa"]
+    offset = binding["offset"]
+    address = int(record["archive"]["address"], 16)
+    instruction = address + offset
+    relocation = record["archive"].get("rngImportRelocation")
+    expected = {"instruction": hex(instruction), "relocation": hex(instruction + (isa == "x86_64")),
+                "type": binding["type"], "symbol": binding["symbol"]}
+    if relocation != expected:
+        raise ValueError("incorrect named RNG archive relocation")
+    for kind in kinds - {"archive"}:
+        artifact = record[kind]
+        evidence = artifact.get("rngImport", {})
+        pc = int(artifact["address"], 16) + offset
+        try:
+            stub = int(evidence["stub"], 16)
+            slot = int(evidence["slot"], 16)
+            call = bytes.fromhex(evidence["callEncoding"])
+            code = bytes.fromhex(evidence["stubEncoding"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("missing named RNG call, thunk or slot") from error
+        if (evidence.get("instruction") != hex(pc) or evidence.get("artifactSha256") != artifact["sha256"] or
+            evidence.get("library") != env["library"] or evidence.get("symbol") != binding["symbol"] or
+            evidence.get("apiAbi") != env["apiAbi"] or hashlib.sha256(code).hexdigest() != evidence.get("stubSha256")):
+            raise ValueError("named RNG evidence does not match its artifact or import")
+        if isa == "x86_64":
+            if len(call) != 5 or call[0] != 0xe8 or len(code) != 6 or code[:2] != b"\xff\x25":
+                raise ValueError("invalid named RNG x86 call or thunk")
+            target = pc + 5 + int.from_bytes(call[1:], "little", signed=True)
+            expected_slot = stub + 6 + int.from_bytes(code[2:], "little", signed=True)
+        else:
+            if len(call) != 4 or len(code) != 12:
+                raise ValueError("invalid named RNG ARM64 call or thunk")
+            word = int.from_bytes(call, "little")
+            page, load, branch = (int.from_bytes(code[i:i+4], "little") for i in (0, 4, 8))
+            if (word >> 26 != 0b100101 or page & 0x9f00001f != 0x90000010 or
+                load & 0xffc003ff != 0xf9400210 or branch != 0xd61f0200):
+                raise ValueError("invalid named RNG ARM64 call or thunk")
+            imm = word & 0x03ffffff
+            target = pc + 4 * ((imm ^ (1 << 25)) - (1 << 25))
+            pages = (((page >> 5) & 0x7ffff) << 2) | ((page >> 29) & 3)
+            pages = (pages ^ (1 << 20)) - (1 << 20)
+            expected_slot = (stub & ~0xfff) + 4096 * pages + 8 * ((load >> 10) & 0xfff)
+        if target != stub or expected_slot != slot:
+            raise ValueError("named RNG call, thunk and slot are inconsistent")
 
 
 def table(function, role, results_dir, graphs, roles, proofs):

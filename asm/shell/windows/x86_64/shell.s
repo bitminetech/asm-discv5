@@ -186,8 +186,7 @@ FUNCTION discv5_shell_clock
     mov     %rdi, %rbx
     mov     $DISCV5_OS_ERROR, %ebp
     call    discv5_shell_now
-    test    %rax, %rax
-    jz      9f
+    .fill   5, 1, 0x90                /* valid zero clock falls through */
     mov     %rax, DISCV5_TICK_NOW(%rbx)
     xor     %ecx, %ecx
     lea     DISCV5_TICK_ENTROPY(%rbx), %rdx

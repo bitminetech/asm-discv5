@@ -96,7 +96,12 @@ def bind_local_calls(checked, expected, registry):
             raise ValueError(f"{fn}: unsupported direct-call binding on {isa}")
         body = expected[registry["image_isa"](claim), fn]
         environment = registry["environment_boundary"](claim)
-        branches = decode(body, bindings) if environment is None else decode(body, bindings, environment["offset"])
+        rng_import = registry["system_rng_import"](claim)
+        if rng_import is not None:
+            body = body[:claim["executableExtent"]]
+            branches = decode(body, [*bindings, rng_import])
+        else:
+            branches = decode(body, bindings) if environment is None else decode(body, bindings, environment["offset"])
         for target, records in claim["artifacts"].items():
             bound = []
             for binding in bindings:
@@ -235,9 +240,9 @@ def linked_windows_x86_clock(binary, tools, evidence, body, stub_image, expected
             "apiAbi": environment["apiAbi"], "stubSha256": hashlib.sha256(stub_image).hexdigest()}
 
 
-def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expected, environment):
+def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expected, environment, local_calls=()):
     call_pc = int(evidence["address"], 16) + expected["offset"]
-    destination = arm64_calls(body, [expected])[expected["offset"]]
+    destination = arm64_calls(body, [*local_calls, expected])[expected["offset"]]
     stub = int(evidence["address"], 16) + destination
     start, data = tools["text_bytes"](binary, "__text" if os_name == "macos" else ".text")
     position = stub - start
@@ -280,7 +285,8 @@ def verify(build, claims, modeled, modeled_data=None):
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
         environment = registry["environment_boundary"](claim)
-        clock_import = registry["system_clock_import"](claim)
+        rng_import = registry["system_rng_import"](claim)
+        clock_import = registry["system_clock_import"](claim) or rng_import
         direct_got = claim["profile"] == registry["SHELL_MACOS_X86_CLOCK"]
         stub_image = None
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
@@ -293,7 +299,8 @@ def verify(build, claims, modeled, modeled_data=None):
                 if len(body) != extent + stub_length:
                     raise ValueError(f"{fn}: expected the exact caller and import thunk images")
                 body, stub_image = body[:extent], body[extent:]
-                (x86_calls if isa == "x86_64" else arm64_calls)(body, [clock_import])
+                (x86_calls if isa == "x86_64" else arm64_calls)(
+                    body, [*shell_calls, clock_import] if rng_import is not None else [clock_import])
             elif isa == "arm64":
                 arm64_calls(body, shell_calls, syscall)
             elif isa == "riscv64":
@@ -322,6 +329,8 @@ def verify(build, claims, modeled, modeled_data=None):
                                              data_bindings={symbol: local_data},
                                              member="shell.o" if shell else "discv5.o",
                                              system_clock_import=clock_import if os_name == "windows" or direct_got else None)
+            if rng_import is not None:
+                archive[symbol]["rngImportRelocation"] = archive[symbol].pop("clockImportRelocation")
             if os_name == "macos" and clock_import is not None and not direct_got:
                 archive[symbol]["clockImportRelocations"] = macos_archive_clock(
                     directory / "libasm-discv5.a", tools, archive[symbol], body, stub_image, clock_import)
@@ -356,7 +365,15 @@ def verify(build, claims, modeled, modeled_data=None):
                             binary, tools, record[name], body, stub_image, clock_import, environment)
                     else:
                         record[name]["clockImport"] = linked_clock_import(
-                            binary, os_name, tools, record[name], body, stub_image, clock_import, environment)
+                            binary, os_name, tools, record[name], body, stub_image, clock_import, environment,
+                            shell_calls if rng_import is not None else ())
+                    if rng_import is not None:
+                        imported = record[name].pop("clockImport")
+                        site = rng_import["offset"]
+                        imported.update({"apiAbi": environment["apiAbi"],
+                                         "artifactSha256": record[name]["sha256"], "stubEncoding": stub_image.hex(),
+                                         "callEncoding": body[site:site + (5 if isa == "x86_64" else 4)].hex()})
+                        record[name]["rngImport"] = imported
             if environment is not None:
                 locations = registry["environment_locations"](record, environment)
                 record["environment"] = {**environment, "locations": locations}

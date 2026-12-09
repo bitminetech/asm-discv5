@@ -165,7 +165,7 @@ FUNCTION discv5_shell_clock
     mov     x19, x0
     mov     x20, #DISCV5_OS_ERROR
     bl      discv5_shell_now
-    cbz     x0, 9f
+    mov     x0, x0                    /* valid zero clock falls through */
     str     x0, [x19, #DISCV5_TICK_NOW]
     mov     x0, #0
     add     x1, x19, #DISCV5_TICK_ENTROPY

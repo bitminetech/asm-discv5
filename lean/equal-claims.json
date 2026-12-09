@@ -155,6 +155,28 @@
       "proofModule": "Equal.Discv5ShellClockX86_64Linux"
     },
     {
+      "function": "discv5_shell_clock",
+      "isa": "arm64",
+      "os": "windows",
+      "profile": "linked-shell-windows-arm64-rng",
+      "environment": {
+        "operation": "BCryptGenRandom",
+        "library": "bcrypt.dll",
+        "apiAbi": "windows-arm64",
+        "handle": 0,
+        "length": 32,
+        "flags": 2,
+        "offset": 56
+      },
+      "entryAlignment": 4,
+      "executableExtent": 92,
+      "localCalls": [{"offset": 28, "function": "discv5_shell_now"}],
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellClockARM64Windows",
+      "requirements": "Discv5.ShellClock.ARM64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellClockARM64Windows"
+    },
+    {
       "function": "discv5_send_packet",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

@@ -36,6 +36,8 @@ SHELL_RV64_CLOCK_ENTROPY = "position-independent-shell-linux-rv64-clock-entropy"
 SHELL_ARM64_CLOCK_ENTROPY = "position-independent-shell-linux-arm64-clock-entropy"
 SHELL_X86_CLOCK = "position-independent-shell-linux-x86-64-clock"
 SHELL_X86_CLOCK_ENTROPY = "position-independent-shell-linux-x86-64-clock-entropy"
+SHELL_WINDOWS_ARM64_RNG = "linked-shell-windows-arm64-rng"
+SHELL_WINDOWS_X86_RNG = "linked-shell-windows-x86-64-rng"
 SHELL_WINDOWS_X86_CLOCK = "linked-shell-windows-x86-64-clock"
 SHELL_WINDOWS_ARM64_CLOCK = "linked-shell-windows-arm64-clock"
 SHELL_MACOS_X86_CLOCK = "linked-shell-macos-x86-64-eager-clock"
@@ -48,6 +50,8 @@ LINUX_X86_CLOCK = {"operation": "clock_gettime", "number": 228, "clock": "CLOCK_
 LINUX_X86_ENTROPY = {"operation": "getrandom", "number": 318, "length": 32, "flags": 0, "offset": 51}
 WINDOWS_X86_CLOCK = {"operation": "GetTickCount64", "library": "KERNEL32.dll", "apiAbi": "win64", "offset": 4}
 WINDOWS_ARM64_CLOCK = {"operation": "GetTickCount64", "library": "KERNEL32.dll", "offset": 20}
+WINDOWS_ARM64_RNG = {"operation": "BCryptGenRandom", "library": "bcrypt.dll", "apiAbi": "windows-arm64", "handle": 0, "length": 32, "flags": 2, "offset": 56}
+WINDOWS_X86_RNG = {"operation": "BCryptGenRandom", "library": "bcrypt.dll", "apiAbi": "win64", "handle": 0, "length": 32, "flags": 2, "offset": 53}
 MACOS_X86_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 6, "offset": 9}
 MACOS_ARM64_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 6, "offset": 24}
 SHELL_ENVIRONMENT_TARGETS = {
@@ -57,6 +61,8 @@ SHELL_ENVIRONMENT_TARGETS = {
     SHELL_ARM64_CLOCK_ENTROPY: (("discv5_shell_clock", "arm64", "linux"), LINUX_ARM64_ENTROPY),
     SHELL_X86_CLOCK: (("discv5_shell_now", "x86_64", "linux"), LINUX_X86_CLOCK),
     SHELL_X86_CLOCK_ENTROPY: (("discv5_shell_clock", "x86_64", "linux"), LINUX_X86_ENTROPY),
+    SHELL_WINDOWS_ARM64_RNG: (("discv5_shell_clock", "arm64", "windows"), WINDOWS_ARM64_RNG),
+    SHELL_WINDOWS_X86_RNG: (("discv5_shell_clock", "x86_64", "windows"), WINDOWS_X86_RNG),
     SHELL_WINDOWS_X86_CLOCK: (("discv5_shell_now", "x86_64", "windows"), WINDOWS_X86_CLOCK),
     SHELL_WINDOWS_ARM64_CLOCK: (("discv5_shell_now", "arm64", "windows"), WINDOWS_ARM64_CLOCK),
     SHELL_MACOS_X86_CLOCK: (("discv5_shell_now", "x86_64", "macos"), MACOS_X86_CLOCK),
@@ -109,9 +115,17 @@ def system_clock_import(claim):
     return {**binding, "offset": environment_boundary(claim)["offset"]}
 
 
+def system_rng_import(claim):
+    """Return the exact named Windows RNG relocation for its reviewed profiles."""
+    binding = {SHELL_WINDOWS_ARM64_RNG: {"symbol": "BCryptGenRandom", "type": "IMAGE_REL_ARM64_BRANCH26"},
+               SHELL_WINDOWS_X86_RNG: {"symbol": "BCryptGenRandom", "type": "IMAGE_REL_AMD64_REL32"}}.get(claim["profile"])
+    return None if binding is None else {**binding, "offset": environment_boundary(claim)["offset"]}
+
+
 def shell_calls(claim):
     """Accept only the target-specific checked local clock call."""
-    offsets = {SHELL_RV64_CLOCK_ENTROPY: 20, SHELL_ARM64_CLOCK_ENTROPY: 28, SHELL_X86_CLOCK_ENTROPY: 22}
+    offsets = {SHELL_RV64_CLOCK_ENTROPY: 20, SHELL_ARM64_CLOCK_ENTROPY: 28, SHELL_X86_CLOCK_ENTROPY: 22,
+               SHELL_WINDOWS_ARM64_RNG: 28, SHELL_WINDOWS_X86_RNG: 22}
     offset = offsets.get(claim["profile"])
     expected = [] if offset is None else [{"offset": offset, "function": "discv5_shell_now"}]
     if claim.get("localCalls", []) != expected:
