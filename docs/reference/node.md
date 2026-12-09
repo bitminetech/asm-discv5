@@ -1379,6 +1379,7 @@ discv5_emit_found(scratch) -> nothing
 - Supply step scratch with an already validated node ID and a cached record containing the pinned EthLib ENR encoding.
 - Keep the record, node ID, scratch metadata, and linked code stable. Lend the action buffer and private stack exclusively, with distinct backing from the input loans.
 - Treat the record length and action-buffer layout as public for the trace claim.
+- On Linux RISC-V, also treat the ENR cache offset as public. Provide the ordinary-RAM grants and separate caller and callee stack loans.
 
 ### Function does
 
@@ -1402,6 +1403,7 @@ discv5_emit_found(scratch) -> nothing
 ### Proofs
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It verifies publication of the validated node ID and exact EthLib encoding, full-buffer behavior, and the linked reservation and two copy calls. [Expected Lean statement](../../lean/Requirements/Discv5EmitFoundARM64.lean)
+- `equal` covers Linux RISC-V. It verifies the node ID, exact EthLib encoding, length and zero padding, and full-buffer behavior, using the linked reservation and two copy calls. The modeled execution bound is 5,000 events. [Expected Lean statement](../../lean/Requirements/Discv5EmitFoundRISCV64.lean)
 
 ## Function `discv5_emit_done`
 
