@@ -168,7 +168,7 @@ END_FUNCTION discv5_shell_endpoint
 LOCAL_FUNCTION discv5_shell_now
     SENTER  8
     mov     $OS_CLOCK_MONOTONIC, %edi
-    CALL_GLOBAL clock_gettime_nsec_np
+    call    *_clock_gettime_nsec_np@GOTPCREL(%rip)
     xor     %edx, %edx
     mov     $1000000, %ecx
     div     %rcx

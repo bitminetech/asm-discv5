@@ -154,12 +154,18 @@ END_FUNCTION discv5_shell_endpoint
 LOCAL_FUNCTION discv5_shell_now
     SENTER  0
     mov     x0, #OS_CLOCK_MONOTONIC
-    CALL_GLOBAL clock_gettime_nsec_np
+    bl      .Lshell_now_clock
     mov     x9, #16960
     movk    x9, #15, lsl #16                /* 1000000 */
     udiv    x0, x0, x9
     SLEAVE  0
 END_FUNCTION discv5_shell_now
+
+/* The non-lazy GOT entry is bound before the first clock call. */
+.Lshell_now_clock:
+    adrp    x16, _clock_gettime_nsec_np@GOTPAGE
+    ldr     x16, [x16, _clock_gettime_nsec_np@GOTPAGEOFF]
+    br      x16
 
 /*
  * discv5_shell_clock(tick) -> status: the time in milliseconds and 32 random
