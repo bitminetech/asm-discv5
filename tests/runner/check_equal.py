@@ -34,12 +34,14 @@ SHELL_RV64_CLOCK = "position-independent-shell-linux-rv64-clock"
 SHELL_ARM64_CLOCK = "position-independent-shell-linux-arm64-clock"
 SHELL_RV64_CLOCK_ENTROPY = "position-independent-shell-linux-rv64-clock-entropy"
 SHELL_X86_CLOCK = "position-independent-shell-linux-x86-64-clock"
+SHELL_WINDOWS_X86_CLOCK = "linked-shell-windows-x86-64-clock"
 SHELL_WINDOWS_ARM64_CLOCK = "linked-shell-windows-arm64-clock"
 SHELL_MACOS_ARM64_CLOCK = "linked-shell-macos-arm64-eager-clock"
 LINUX_RV64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 10}
 LINUX_ARM64_CLOCK = {"operation": "clock_gettime", "number": 113, "clock": "CLOCK_MONOTONIC", "offset": 16}
 LINUX_RV64_ENTROPY = {"operation": "getrandom", "number": 278, "length": 32, "flags": 0, "offset": 42}
 LINUX_X86_CLOCK = {"operation": "clock_gettime", "number": 228, "clock": "CLOCK_MONOTONIC", "offset": 17}
+WINDOWS_X86_CLOCK = {"operation": "GetTickCount64", "library": "KERNEL32.dll", "apiAbi": "win64", "offset": 4}
 WINDOWS_ARM64_CLOCK = {"operation": "GetTickCount64", "library": "KERNEL32.dll", "offset": 20}
 MACOS_ARM64_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 6, "offset": 24}
 SHELL_ENVIRONMENT_TARGETS = {
@@ -47,10 +49,12 @@ SHELL_ENVIRONMENT_TARGETS = {
     SHELL_ARM64_CLOCK: (("discv5_shell_now", "arm64", "linux"), LINUX_ARM64_CLOCK),
     SHELL_RV64_CLOCK_ENTROPY: (("discv5_shell_clock", "riscv64", "linux"), LINUX_RV64_ENTROPY),
     SHELL_X86_CLOCK: (("discv5_shell_now", "x86_64", "linux"), LINUX_X86_CLOCK),
+    SHELL_WINDOWS_X86_CLOCK: (("discv5_shell_now", "x86_64", "windows"), WINDOWS_X86_CLOCK),
     SHELL_WINDOWS_ARM64_CLOCK: (("discv5_shell_now", "arm64", "windows"), WINDOWS_ARM64_CLOCK),
     SHELL_MACOS_ARM64_CLOCK: (("discv5_shell_now", "arm64", "macos"), MACOS_ARM64_CLOCK),
 }
 SYSTEM_CLOCK_IMPORTS = {
+    SHELL_WINDOWS_X86_CLOCK: {"symbol": "GetTickCount64", "type": "IMAGE_REL_AMD64_REL32"},
     SHELL_WINDOWS_ARM64_CLOCK: {"symbol": "GetTickCount64", "type": "IMAGE_REL_ARM64_BRANCH26"},
     SHELL_MACOS_ARM64_CLOCK: {"symbol": "_clock_gettime_nsec_np", "type": "ARM64_GOT_PAIR"},
 }

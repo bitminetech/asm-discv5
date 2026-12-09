@@ -156,7 +156,7 @@ def windows_clock_slot(binary, library, symbol, slot):
     rva, = re.findall(r"^  ImportAddressTableRVA: (0x[0-9a-fA-F]+)$", block, re.M)
     symbols = re.findall(r"^  Symbol: (\S+) \(\d+\)$", block, re.M)
     if symbols.count(symbol) != 1 or int(preferred, 16) + int(rva, 16) + 8 * symbols.index(symbol) != slot:
-        raise ValueError(f"{binary}: ARM64 clock stub points outside the named IAT entry")
+        raise ValueError(f"{binary}: clock stub points outside the named IAT entry")
 
 
 def macos_archive_clock(archive, tools, evidence, body, stub_image, expected):
@@ -202,6 +202,22 @@ def macos_clock_slot(binary, library, symbol, slot):
         other = subprocess.check_output(["llvm-objdump", "--macho", mode, binary], text=True)
         if any(hex(slot) in line.split() for line in other.splitlines()):
             raise ValueError(f"{binary}: GOT slot also has a lazy or weak binding")
+
+
+def linked_windows_x86_clock(binary, tools, evidence, body, stub_image, expected, environment):
+    start_pc = int(evidence["address"], 16)
+    offset = expected["offset"]
+    stub = start_pc + x86_calls(body, [expected])[offset]
+    base, data = tools["text_bytes"](binary, ".text")
+    pos = stub - base
+    if not 0 <= pos <= len(data) - 6 or data[pos:pos+6] != stub_image or stub_image[:2] != b"\xff\x25":
+        raise ValueError(f"{binary}: x86 clock import thunk differs from modeled image")
+    tools["check_linked_mapping"](binary, "windows", stub, 6)
+    slot = stub + 6 + int.from_bytes(stub_image[2:], "little", signed=True)
+    windows_clock_slot(binary, environment["library"], expected["symbol"], slot)
+    return {"instruction": hex(start_pc + offset), "stub": hex(stub), "slot": hex(slot),
+            "library": environment["library"], "symbol": expected["symbol"],
+            "apiAbi": environment["apiAbi"], "stubSha256": hashlib.sha256(stub_image).hexdigest()}
 
 
 def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expected, environment):
@@ -257,10 +273,11 @@ def verify(build, claims, modeled, modeled_data=None):
             syscall = None if environment is None or clock_import is not None else environment["offset"]
             if clock_import is not None:
                 extent = claim["executableExtent"]
-                if len(body) != extent + 12:
+                stub_length = 6 if isa == "x86_64" else 12
+                if len(body) != extent + stub_length:
                     raise ValueError(f"{fn}: expected the exact caller and import thunk images")
                 body, stub_image = body[:extent], body[extent:]
-                arm64_calls(body, [clock_import])
+                (x86_calls if isa == "x86_64" else arm64_calls)(body, [clock_import])
             elif isa == "arm64":
                 arm64_calls(body, shell_calls, syscall)
             elif isa == "riscv64":
@@ -309,10 +326,15 @@ def verify(build, claims, modeled, modeled_data=None):
                     binary, os_name, isa, image, verify_loader=True, call_bindings={symbol: native_calls},
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
                     entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell,
-                    x86_syscall=environment["offset"] if isa == "x86_64" and environment is not None else None)[symbol]
+                    x86_syscall=environment["offset"] if isa == "x86_64" and environment is not None and clock_import is None else None,
+                    x86_import_call=clock_import["offset"] if isa == "x86_64" and clock_import is not None else None)[symbol]
                 if clock_import is not None:
-                    record[name]["clockImport"] = linked_clock_import(
-                        binary, os_name, tools, record[name], body, stub_image, clock_import, environment)
+                    if isa == "x86_64":
+                        record[name]["clockImport"] = linked_windows_x86_clock(
+                            binary, tools, record[name], body, stub_image, clock_import, environment)
+                    else:
+                        record[name]["clockImport"] = linked_clock_import(
+                            binary, os_name, tools, record[name], body, stub_image, clock_import, environment)
             if environment is not None:
                 locations = registry["environment_locations"](record, environment)
                 record["environment"] = {**environment, "locations": locations}
