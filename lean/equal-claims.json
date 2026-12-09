@@ -92,6 +92,31 @@
       "proofModule": "Equal.Discv5SendPacketX86_64"
     },
     {
+      "function": "discv5_send_packet",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 124,
+      "localCalls": [
+        {
+          "function": "discv5_action",
+          "offset": 54
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 72
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 90
+        }
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SendPacketRISCV64",
+      "requirements": "Discv5.SendPacket.RISCV64.requirements",
+      "proofModule": "Equal.Discv5SendPacketRISCV64"
+    },
+    {
       "function": "discv5_shell_now",
       "isa": "arm64",
       "os": "linux",
