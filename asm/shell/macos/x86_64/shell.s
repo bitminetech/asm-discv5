@@ -166,13 +166,19 @@ END_FUNCTION discv5_shell_endpoint
 
 /* discv5_shell_now() -> milliseconds of CLOCK_MONOTONIC, or 0 when the clock fails. */
 LOCAL_FUNCTION discv5_shell_now
-    SENTER  8
+    sub     $8, %rsp
+    UNWIND_ALLOC 8
+    UNWIND_END_PROLOGUE
     mov     $OS_CLOCK_MONOTONIC, %edi
     call    *_clock_gettime_nsec_np@GOTPCREL(%rip)
     xor     %edx, %edx
     mov     $1000000, %ecx
     div     %rcx
-    SLEAVE  8
+    UNWIND_BEGIN_EPILOGUE
+    add     $8, %rsp
+    UNWIND_FREE 8
+    UNWIND_END_EPILOGUE
+    ret
 END_FUNCTION discv5_shell_now
 
 /*
