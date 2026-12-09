@@ -1137,6 +1137,7 @@ discv5_ip_fits(scratch, endpoint, bucket, exclude) -> 1 or 0
 ### Proofs
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It checks the 442-slot scan, the disabled limits, the exclusion, and all three linked calls. It also verifies the private stack, access grants, and the public address trace. [Expected Lean statement](../../lean/Requirements/Discv5IPFitsARM64.lean)
+- `equal` covers x86-64 on Linux, Windows, and macOS. It checks the reference policy across all 442 slots, including the linked subnet and LAN classifiers, with grants for every access and an equal trace for public-equivalent inputs. It bounds the run by 104,412 modeled observations. [Expected Lean statement](../../lean/Requirements/Discv5IPFitsX86_64.lean)
 
 ## Function `discv5_node_add`
 

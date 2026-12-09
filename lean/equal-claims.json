@@ -881,6 +881,21 @@
       "proofModule": "Equal.Discv5IPFitsARM64"
     },
     {
+      "function": "discv5_ip_fits",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 312,
+      "localCalls": [
+        {"function": "discv5_ip_lan", "offset": 68},
+        {"function": "discv5_prefix_equal", "offset": 178},
+        {"function": "discv5_ip_lan", "offset": 207}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5IPFitsX86_64",
+      "requirements": "Discv5.IPFits.X86_64.requirements",
+      "proofModule": "Equal.Discv5IPFitsX86_64"
+    },
+    {
       "function": "discv5_wakeup",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
