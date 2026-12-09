@@ -485,6 +485,21 @@
       "proofModule": "Equal.Discv5EmitFoundRISCV64"
     },
     {
+      "function": "discv5_emit_found",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 116,
+      "localCalls": [
+        {"function": "discv5_action", "offset": 41},
+        {"function": "discv5_copy", "offset": 76},
+        {"function": "discv5_copy", "offset": 96}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5EmitFoundX86_64Contract",
+      "requirements": "Discv5.EmitFound.X86_64.requirements",
+      "proofModule": "Equal.Discv5EmitFoundX86_64"
+    },
+    {
       "function": "discv5_local_record",
       "isa": "x86_64",
       "profile": "position-independent-core-direct-call",

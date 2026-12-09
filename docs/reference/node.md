@@ -1379,7 +1379,8 @@ discv5_emit_found(scratch) -> nothing
 - Supply step scratch with an already validated node ID and a cached record containing the pinned EthLib ENR encoding.
 - Keep the record, node ID, scratch metadata, and linked code stable. Lend the action buffer and private stack exclusively, with distinct backing from the input loans.
 - Treat the record length and action-buffer layout as public for the trace claim.
-- On Linux RISC-V, also treat the ENR cache offset as public. Provide the ordinary-RAM grants and separate caller and callee stack loans.
+- On x86-64 and Linux RISC-V, also treat the ENR cache offset and the addresses used by the function as public. Provide the ordinary-RAM grants, including the private stack needed by the linked calls.
+- On x86-64, the timing model holds scheduling and cache context fixed and assumes that `REP MOVSB` cost depends on public addresses and length.
 
 ### Function does
 
@@ -1403,6 +1404,7 @@ discv5_emit_found(scratch) -> nothing
 ### Proofs
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It verifies publication of the validated node ID and exact EthLib encoding, full-buffer behavior, and the linked reservation and two copy calls. [Expected Lean statement](../../lean/Requirements/Discv5EmitFoundARM64.lean)
+- `equal` covers x86-64 on Linux, Windows, and macOS. It verifies the exact NODE_FOUND record and full-buffer behavior through the linked reservation and both copies, and bounds the native execution by 1,000 modeled events. [Expected Lean statement](../../lean/Requirements/Discv5EmitFoundX86_64Contract.lean)
 - `equal` covers Linux RISC-V. It verifies the node ID, exact EthLib encoding, length and zero padding, and full-buffer behavior, using the linked reservation and two copy calls. The modeled execution bound is 5,000 events. [Expected Lean statement](../../lean/Requirements/Discv5EmitFoundRISCV64.lean)
 
 ## Function `discv5_emit_done`
