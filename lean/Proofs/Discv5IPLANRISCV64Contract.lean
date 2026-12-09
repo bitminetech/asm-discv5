@@ -1,4 +1,4 @@
-import Proofs.Discv5IPLANRISCV64Replay
+import Proofs.Discv5IPLANRISCV64PartialReplay
 import Proofs.Discv5IPLANRISCV64Paths
 import Requirements.Discv5IPLANRISCV64
 
@@ -185,7 +185,7 @@ private theorem eval_size (m : LinuxMapping) (fuel : Nat) :
       exact ih _ _ _ result
 
 structure VerifiedRun (place : Placement) (s t : Machine) : Prop where
-  script : Script place (pc s) (endpoint s) (link s) s s (programEvents place s) t
+  script : PartialScript place (pc s) (endpoint s) (link s) s s (programEvents place s) t
   returned : t.regs.get? .PC = some (link s)
   value : t.regs.get? .x10 = some (reference (family place.mapping (endpoint s)) (address place.mapping (endpoint s)))
   kept : Kept s t
@@ -197,14 +197,17 @@ theorem VerifiedRun.completed {place : Placement} {s t : Machine} (result : Veri
 
 theorem run_verified {place : Placement} {s : Machine} (entry : Entry place s) :
     ∃ t, VerifiedRun place s t := by
-  obtain ⟨rf, known⟩ := entry.fullRegs
-  have zero : rf .zero = 0#64 := (Option.some.inj (known .zero)).symm
-  have pointer : rf .a0 = endpoint s := by
-    have r : s.regs.get? .x10 = some (rf .a0) := known .a0
-    simp [endpoint, r]
-  have linkEq : rf .ra = link s := by
-    have r : s.regs.get? .x1 = some (rf .ra) := known .ra
-    simp [link, r]
+  let rf : Registers := fun r => (r.read s).getD 0
+  have zero : rf .zero = 0#64 := rfl
+  have pointer : rf .a0 = endpoint s := by simp [rf, GPR.read, entry.pointerReg]
+  have linkEq : rf .ra = link s := by simp [rf, GPR.read, entry.linkReg]
+  have known : AgreesOn s rf [.zero, .ra, .a0] := by
+    intro r member
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl | rfl
+    · rfl
+    · simp [rf, GPR.read, entry.linkReg]
+    · simp [rf, GPR.read, entry.pointerReg]
   have valid : family place.mapping (rf .a0) = 4#64 ∨ family place.mapping (rf .a0) = 6#64 := by
     rw [pointer]
     exact entry.familyValid
@@ -221,9 +224,10 @@ theorem run_verified {place : Placement} {s : Machine} (entry : Entry place s) :
   have grants : ∀ e ∈ out.events, ReadGranted (endpoint s) e.read := by
     rw [records]
     exact fun _ member => expected_granted entry member
-  obtain ⟨t, script, returned, agreed, kept, memory⟩ :=
-    eval_replay entry.environment 33 0 rf s out evaluation (Stable.refl _ _ _ _) known atStart linkEq grants
-  have value : t.regs.get? .x10 = some (out.registers .a0) := agreed .a0
+  obtain ⟨t, available, script, returned, agreed, a0, kept, memory⟩ :=
+    eval_replay_on entry.environment 33 0 rf s out 53 [.zero, .ra, .a0] evaluation
+      (Stable.refl _ _ _ _) known (by simp) (by simp) (by simp) entry_defined_paths atStart linkEq grants
+  have value : t.regs.get? .x10 = some (out.registers .a0) := agreed .a0 a0
   refine ⟨t, records ▸ script, returned, answer ▸ value, kept, memory, ?_⟩
   unfold programTrace
   rw [List.length_map, ← records]

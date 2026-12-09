@@ -192,56 +192,56 @@ theorem retire_site {s updated : Machine} (i : Slot)
   simp only [retireDecoded, run_bind, readPC, run_next_pc, execute_scalar_of_site i,
     effect, run_tick _ _ atNext, run_pure]
 
-private theorem run_add (s : Machine) (rf : Registers) (known : agrees s rf)
-    (dst src : GPR) (imm : BitVec 12) :
+theorem run_add (s : Machine) (rf : Registers)
+    (dst src : GPR) (known : src.read s = some (rf src)) (imm : BitVec 12) :
     (executeScalar (Local.add dst src imm).lower).run s =
       .ok (.Retire_Success ()) (dst.write s (rf src + imm.signExtend 64)) := by
   simp only [Local.lower, executeScalar, execute_ITYPE, run_bind, run_pure,
-    src.run_read s _ (known src)]
+    src.run_read s _ known]
   exact (GPR.run_write s dst _ ▸ rfl)
 
-private theorem run_mask (s : Machine) (rf : Registers) (known : agrees s rf)
-    (dst src : GPR) (imm : BitVec 12) :
+theorem run_mask (s : Machine) (rf : Registers)
+    (dst src : GPR) (known : src.read s = some (rf src)) (imm : BitVec 12) :
     (executeScalar (Local.mask dst src imm).lower).run s =
       .ok (.Retire_Success ()) (dst.write s (rf src &&& imm.signExtend 64)) := by
   simp only [Local.lower, executeScalar, execute_ITYPE, run_bind, run_pure,
-    src.run_read s _ (known src)]
+    src.run_read s _ known]
   rw [show sign_extend (m := 64) imm = imm.signExtend 64 from rfl, dst.run_write s _]
   rfl
 
-private theorem run_upper (s : Machine) (dst : GPR) (imm : BitVec 20) :
+theorem run_upper (s : Machine) (dst : GPR) (imm : BitVec 20) :
     (executeScalar (Local.upper dst imm).lower).run s =
       .ok (.Retire_Success ()) (dst.write s ((imm ++ 0#12).signExtend 64)) := by
   simp only [Local.lower, executeScalar, execute_UTYPE, run_bind, run_pure]
   rw [show sign_extend (m := 64) (imm +++ 0#12) = (imm ++ 0#12).signExtend 64 from rfl, dst.run_write s _]
   rfl
 
-private theorem run_shl (s : Machine) (rf : Registers) (known : agrees s rf)
-    (dst src : GPR) (amt : BitVec 6) :
+theorem run_shl (s : Machine) (rf : Registers)
+    (dst src : GPR) (known : src.read s = some (rf src)) (amt : BitVec 6) :
     (executeScalar (Local.shl dst src amt).lower).run s =
       .ok (.Retire_Success ()) (dst.write s (rf src <<< amt.toNat)) := by
   simp only [Local.lower, executeScalar, execute_SHIFTIOP, run_bind, run_pure,
-    src.run_read s _ (known src)]
+    src.run_read s _ known]
   have bits : Sail.BitVec.extractLsb amt ((↑Functions.log2_xlen : Int) -i 1) 0 = amt := by
     apply BitVec.eq_of_toNat_eq
     simp [Sail.BitVec.extractLsb, Functions.log2_xlen, amt.isLt]
   rw [bits]
   exact (dst.run_write s (rf src <<< amt.toNat) ▸ rfl)
 
-private theorem run_shr (s : Machine) (rf : Registers) (known : agrees s rf)
-    (dst src : GPR) (amt : BitVec 6) :
+theorem run_shr (s : Machine) (rf : Registers)
+    (dst src : GPR) (known : src.read s = some (rf src)) (amt : BitVec 6) :
     (executeScalar (Local.shr dst src amt).lower).run s =
       .ok (.Retire_Success ()) (dst.write s (rf src >>> amt.toNat)) := by
   simp only [Local.lower, executeScalar, execute_SHIFTIOP, run_bind, run_pure,
-    src.run_read s _ (known src)]
+    src.run_read s _ known]
   have bits : Sail.BitVec.extractLsb amt ((↑Functions.log2_xlen : Int) -i 1) 0 = amt := by
     apply BitVec.eq_of_toNat_eq
     simp [Sail.BitVec.extractLsb, Functions.log2_xlen, amt.isLt]
   rw [bits]
   exact (dst.run_write s (rf src >>> amt.toNat) ▸ rfl)
 
-private theorem run_branch (s : Machine) (rf : Registers) (known : agrees s rf)
-    (lhs rhs : GPR) (sense : Bool) (imm : BitVec 13) (current : Address)
+theorem run_branch (s : Machine) (rf : Registers)
+    (lhs rhs : GPR) (left : lhs.read s = some (rf lhs)) (right : rhs.read s = some (rf rhs)) (sense : Bool) (imm : BitVec 13) (current : Address)
     (atPC : s.regs.get? .PC = some current)
     (aligned : ((rf lhs == rf rhs) == sense) = true →
       Sail.BitVec.access (current + imm.signExtend 64) 0 = 0#1)
@@ -255,18 +255,18 @@ private theorem run_branch (s : Machine) (rf : Registers) (known : agrees s rf)
   by_cases equal : rf lhs = rf rhs
   · cases sense
     · simp [Local.lower, executeScalar, execute_BTYPE, run_bind, run_pure, equal, RETIRE_SUCCESS,
-        lhs.run_read s _ (known lhs), rhs.run_read s _ (known rhs)]
+        lhs.run_read s _ left, rhs.run_read s _ right]
     · have yes := jump (by simp [equal])
       simp [Local.lower, executeScalar, execute_BTYPE, run_bind, run_pure, off, equal,
-        lhs.run_read s _ (known lhs), rhs.run_read s _ (known rhs), run_read s .PC current atPC, yes]
+        lhs.run_read s _ left, rhs.run_read s _ right, run_read s .PC current atPC, yes]
   · cases sense
     · have yes := jump (by simp [equal])
       simp [Local.lower, executeScalar, execute_BTYPE, run_bind, run_pure, off, equal,
-        lhs.run_read s _ (known lhs), rhs.run_read s _ (known rhs), run_read s .PC current atPC, yes]
+        lhs.run_read s _ left, rhs.run_read s _ right, run_read s .PC current atPC, yes]
     · simp [Local.lower, executeScalar, execute_BTYPE, run_bind, run_pure, equal, RETIRE_SUCCESS,
-        lhs.run_read s _ (known lhs), rhs.run_read s _ (known rhs)]
+        lhs.run_read s _ left, rhs.run_read s _ right]
 
-private theorem run_jump (s : Machine) (imm : BitVec 21) (current next : Address)
+theorem run_jump (s : Machine) (imm : BitVec 21) (current next : Address)
     (atPC : s.regs.get? .PC = some current) (atNext : s.regs.get? .nextPC = some next)
     (aligned : Sail.BitVec.access (current + imm.signExtend 64) 0 = 0#1)
     (compressed : (currentlyEnabled .Ext_Zca).run s = .ok true s) :
@@ -307,13 +307,13 @@ private theorem read_mapped {place : Placement} {initial s : Machine} {base p : 
     MonadLift.monadLift, Functor.map, EStateM.map, EStateM.run, bind, EStateM.bind,
     pure, EStateM.pure, source, nativeRead]
 
-private theorem run_byte {place : Placement} {initial s : Machine} {base p : Address}
+theorem run_byte {place : Placement} {initial s : Machine} {base p : Address}
     (platform : LinuxBoundary place base p initial) (stable : Stable place base p initial s)
-    (rf : Registers) (known : agrees s rf) (dst src : GPR) (imm : BitVec 12)
+    (rf : Registers) (dst src : GPR) (known : src.read s = some (rf src)) (imm : BitVec 12)
     (loan : Span (input p) (rf src + imm.signExtend 64) 1) :
     (executeScalar (Local.byte dst src imm).lower).run s =
       .ok (.Retire_Success ()) (dst.write s ((place.mapping.byteAt (rf src + imm.signExtend 64)).zeroExtend 64)) := by
-  have water := read_mapped platform stable src (rf src) (known src) (imm.signExtend 64) 1 (.inl rfl) loan
+  have water := read_mapped platform stable src (rf src) known (imm.signExtend 64) 1 (.inl rfl) loan
     (by intro fact; omega)
   have limit : (LeanRV64D.assert ((1 : Nat) ≤b Functions.xlen_bytes)
       "extensions/I/base_insts.sail:289.28-289.29").run s = .ok () s := rfl
@@ -335,14 +335,14 @@ private theorem run_byte {place : Placement} {initial s : Machine} {base p : Add
     simp only [run_bind, committed, run_pure, RETIRE_SUCCESS]
   exact effect
 
-private theorem run_word {place : Placement} {initial s : Machine} {base p : Address}
+theorem run_word {place : Placement} {initial s : Machine} {base p : Address}
     (platform : LinuxBoundary place base p initial) (stable : Stable place base p initial s)
-    (rf : Registers) (known : agrees s rf) (dst src : GPR) (imm : BitVec 12)
+    (rf : Registers) (dst src : GPR) (known : src.read s = some (rf src)) (imm : BitVec 12)
     (loan : Span (input p) (rf src + imm.signExtend 64) 8)
     (aligned : (rf src + imm.signExtend 64).toNat % 8 = 0) :
     (executeScalar (Local.word dst src imm).lower).run s =
       .ok (.Retire_Success ()) (dst.write s (mappedBytes place.mapping (rf src + imm.signExtend 64) 8)) := by
-  have ram := read_mapped platform stable src (rf src) (known src) (imm.signExtend 64) 8 (.inr rfl) loan
+  have ram := read_mapped platform stable src (rf src) known (imm.signExtend 64) 8 (.inr rfl) loan
     (fun _ => aligned)
   have limit : (LeanRV64D.assert ((8 : Nat) ≤b Functions.xlen_bytes)
       "extensions/I/base_insts.sail:289.28-289.29").run s = .ok () s := rfl
@@ -403,22 +403,22 @@ theorem native_scalar {place : Placement} {base p : Address} {initial s : Machin
       ScalarResult s after (op.update rf place.mapping) (op.target rf cur next) := by
   cases op with
   | add dst src imm =>
-    exact ⟨_, run_add s rf known dst src imm, storeRegister s rf known dst _ next scratch atNext⟩
+    exact ⟨_, run_add s rf dst src (known src) imm, storeRegister s rf known dst _ next scratch atNext⟩
   | mask dst src imm =>
-    exact ⟨_, run_mask s rf known dst src imm, storeRegister s rf known dst _ next scratch atNext⟩
+    exact ⟨_, run_mask s rf dst src (known src) imm, storeRegister s rf known dst _ next scratch atNext⟩
   | shl dst src amount =>
-    exact ⟨_, run_shl s rf known dst src amount, storeRegister s rf known dst _ next scratch atNext⟩
+    exact ⟨_, run_shl s rf dst src (known src) amount, storeRegister s rf known dst _ next scratch atNext⟩
   | shr dst src amount =>
-    exact ⟨_, run_shr s rf known dst src amount, storeRegister s rf known dst _ next scratch atNext⟩
+    exact ⟨_, run_shr s rf dst src (known src) amount, storeRegister s rf known dst _ next scratch atNext⟩
   | upper dst imm =>
     exact ⟨_, run_upper s dst imm, storeRegister s rf known dst _ next scratch atNext⟩
   | byte dst src imm =>
     have grant := loan _ _ rfl
-    exact ⟨_, run_byte boundary live rf known dst src imm grant.1,
+    exact ⟨_, run_byte boundary live rf dst src (known src) imm grant.1,
       storeRegister s rf known dst _ next scratch atNext⟩
   | word dst src imm =>
     have grant := loan _ _ rfl
-    exact ⟨_, run_word boundary live rf known dst src imm grant.1 (grant.2 rfl),
+    exact ⟨_, run_word boundary live rf dst src (known src) imm grant.1 (grant.2 rfl),
       storeRegister s rf known dst _ next scratch atNext⟩
   | branch lhs rhs sense off =>
     change Sail.BitVec.access
@@ -426,7 +426,7 @@ theorem native_scalar {place : Placement} {base p : Address} {initial s : Machin
     have alignedTaken (taken : ((rf lhs == rf rhs) == sense) = true) :
         Sail.BitVec.access (cur + off.signExtend 64) 0 = 0#1 := by
       rwa [if_pos taken] at aligned
-    have executed := run_branch s rf known lhs rhs sense off cur atPC alignedTaken (boundary.profile s live).1
+    have executed := run_branch s rf lhs rhs (known lhs) (known rhs) sense off cur atPC alignedTaken (boundary.profile s live).1
     let taken := ((rf lhs == rf rhs) == sense) = true
     let jumpTo := cur + off.signExtend 64
     refine ⟨if taken then put s .nextPC jumpTo else s, executed, ?_⟩

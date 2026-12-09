@@ -20,7 +20,8 @@ structure Entry (place : Placement) (s : Machine) : Prop where
   endpointAlignment : (endpoint s).toNat % 8 = 0
   sp : ∃ sp, s.regs.get? .x2 = some sp ∧ sp.toNat % 16 = 0
   initialPC : s.regs.get? .PC = some (pc s)
-  fullRegs : ∃ rf, agrees s rf
+  pointerReg : s.regs.get? .x10 = some (endpoint s)
+  linkReg : s.regs.get? .x1 = some (link s)
   familyValid : family place.mapping (endpoint s) = 4#64 ∨ family place.mapping (endpoint s) = 6#64
   returnAligned : Sail.BitVec.access (link s) 0 = 0#1
   returnOutside : ¬(code (pc s)).Contains (link s)

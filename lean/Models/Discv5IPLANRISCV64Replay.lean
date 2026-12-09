@@ -87,11 +87,6 @@ structure LinuxBoundary (place : Placement) (base p : Address) (initial : Machin
   dataRAM : ∀ s, Stable place base p initial s → ∀ a w,
     (w = 1 ∨ w = 8) → (w = 8 → a.toNat % 8 = 0) → Span (input p) a w →
     ReadAt place.mapping s a (place.backing a) w (.Load .Data)
-  fetchContiguous : ∀ a w, (w = 2 ∨ w = 4) → Span (code base) a w →
-    ∀ i < w, place.backing (a + BitVec.ofNat 64 i) = place.backing a + BitVec.ofNat 64 i
-  dataContiguous : ∀ a w, (w = 1 ∨ w = 8) → (w = 8 → a.toNat % 8 = 0) → Span (input p) a w →
-    ∀ i < w, place.backing (a + BitVec.ofNat 64 i) = place.backing a + BitVec.ofNat 64 i
-  ordinaryBacking : ∀ a, leased p base a → place.ordinary (place.backing a)
   unmasked : ∀ s, Stable place base p initial s → ∀ a, (input p).Contains a →
     (transform_effective_address (.Virtaddr a) (.Load .Data)).run s = .ok (.Virtaddr a) s
   dataProfile : ∀ s, Stable place base p initial s →
