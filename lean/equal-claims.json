@@ -1434,6 +1434,24 @@
       "proofModule": "Equal.Discv5CandidateInsertARM64"
     },
     {
+      "function": "discv5_candidate_insert",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 236,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 48},
+        {"function": "discv5_candidate_find", "offset": 58},
+        {"function": "discv5_closer", "offset": 92},
+        {"function": "discv5_copy", "offset": 144},
+        {"function": "discv5_copy", "offset": 172}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5CandidateInsertRISCV64",
+      "requirements": "Discv5.CandidateInsert.RISCV64.requirements",
+      "proofModule": "Equal.Discv5CandidateInsertRISCV64"
+    },
+    {
       "function": "discv5_candidate_find",
       "isa": "x86_64",
       "profile": "position-independent-core-direct-call",
