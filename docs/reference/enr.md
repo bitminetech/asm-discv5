@@ -741,6 +741,7 @@ discv5_entry_set(state, key, key_len, value, value_len) -> 0 or 1
 ### Proofs
 
 - `equal` covers ARM64 on Linux, Windows, and macOS. It verifies insertion and replacement using the EthLib ENR key order, full-table rejection, exact slot updates, and the three linked copy calls. [Expected Lean statement](../../lean/Requirements/Discv5EntrySetARM64.lean)
+- `equal` covers x86-64 on Linux, Windows, and macOS with the SysV core calling convention. It verifies the same behavior, rollback and observed writes, native execution progress, and the linked copy calls. [Expected Lean statement](../../lean/Requirements/Discv5EntrySetX86_64.lean)
 
 ## Function `discv5_record_build`
 

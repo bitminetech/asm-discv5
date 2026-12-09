@@ -545,6 +545,31 @@
     },
     {
       "function": "discv5_entry_set",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 1,
+      "executableExtent": 285,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 175
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 236
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 256
+        }
+      ],
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5EntrySetX86_64",
+      "requirements": "Discv5.EntrySet.X86_64.requirements",
+      "proofModule": "Equal.Discv5EntrySetX86_64"
+    },
+    {
+      "function": "discv5_entry_set",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
       "entryAlignment": 4,
