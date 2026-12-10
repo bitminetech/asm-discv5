@@ -384,7 +384,7 @@ FUNCTION discv5_shell_close
     ldr     x0, [x19, #DISCV5_SHELL_SOCKET]
     cmn     x0, #1
     b.eq    9f
-    CALL_GLOBAL close
+    CALL_GLOBAL close$NOCANCEL
     mov     x9, #-1
     str     x9, [x19, #DISCV5_SHELL_SOCKET]
 9:  mov     x0, #DISCV5_OK
