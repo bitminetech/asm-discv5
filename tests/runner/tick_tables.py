@@ -176,10 +176,27 @@ def validate_rng_evidence(claim, record, kinds, binding):
     address = int(record["archive"]["address"], 16)
     instruction = address + offset
     relocation = record["archive"].get("rngImportRelocation")
-    expected = {"instruction": hex(instruction), "relocation": hex(instruction + (isa == "x86_64")),
-                "type": binding["type"], "symbol": binding["symbol"]}
-    if relocation != expected:
-        raise ValueError("incorrect named RNG archive relocation")
+    if claim["profile"] == "linked-shell-macos-arm64-rng":
+        evidence = record["archive"].get("rngImportRelocations", {})
+        try:
+            stub = int(evidence["stub"], 16)
+            call = bytes.fromhex(evidence["callEncoding"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("missing macOS named RNG archive evidence") from error
+        pair = [{"address": hex(stub), "type": "ARM64_RELOC_GOT_LOAD_PAGE21", "symbol": binding["symbol"]},
+                {"address": hex(stub + 4), "type": "ARM64_RELOC_GOT_LOAD_PAGEOFF12", "symbol": binding["symbol"]}]
+        word = int.from_bytes(call, "little")
+        immediate = ((word & 0x03ffffff) ^ (1 << 25)) - (1 << 25)
+        target = instruction + 4 * immediate
+        if (len(call) != 4 or word >> 26 != 0b100101 or target != stub or
+            evidence.get("instruction") != hex(instruction) or evidence.get("artifactSha256") != record["archive"]["sha256"] or
+            evidence.get("symbol") != binding["symbol"] or evidence.get("relocations") != pair):
+            raise ValueError("incorrect macOS named RNG archive binding")
+    else:
+        expected = {"instruction": hex(instruction), "relocation": hex(instruction + (isa == "x86_64")),
+                    "type": binding["type"], "symbol": binding["symbol"]}
+        if relocation != expected:
+            raise ValueError("incorrect named RNG archive relocation")
     for kind in kinds - {"archive"}:
         artifact = record[kind]
         evidence = artifact.get("rngImport", {})

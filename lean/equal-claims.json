@@ -199,6 +199,27 @@
       "proofModule": "Equal.Discv5ShellClockX86_64Windows"
     },
     {
+      "function": "discv5_shell_clock",
+      "isa": "arm64",
+      "os": "macos",
+      "profile": "linked-shell-macos-arm64-rng",
+      "environment": {
+        "operation": "getentropy",
+        "library": "libSystem",
+        "apiAbi": "aapcs64",
+        "length": 32,
+        "offset": 48
+      },
+      "entryAlignment": 4,
+      "executableExtent": 84,
+      "localCalls": [{"offset": 28, "function": "discv5_shell_now"}],
+      "macosSymbol": "_discv5_shell_clock",
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellClockARM64Macos",
+      "requirements": "Discv5.ShellClock.ARM64.Macos.requirements",
+      "proofModule": "Equal.Discv5ShellClockARM64Macos"
+    },
+    {
       "function": "discv5_send_packet",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

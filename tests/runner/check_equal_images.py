@@ -166,15 +166,16 @@ def windows_clock_slot(binary, library, symbol, slot):
         raise ValueError(f"{binary}: clock stub points outside the named IAT entry")
 
 
-def macos_archive_clock(archive, tools, evidence, body, stub_image, expected):
+def macos_archive_clock(archive, tools, evidence, body, stub_image, expected, local_calls=(), rng=False):
     with tempfile.TemporaryDirectory(prefix="discv5-clock-") as directory:
         obj = Path(directory) / "shell.o"
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "shell.o"]))
         base, data = tools["text_bytes"](obj, "__text")
         symbols = subprocess.check_output(["llvm-nm", "--defined-only", obj], text=True)
         start = int(evidence["address"], 16)
-        stub = start + arm64_calls(body, [expected])[expected["offset"]]
-        if tools["symbol_address"](symbols, ".Lshell_now_clock") != stub or stub != start + len(body):
+        stub = start + arm64_calls(body, [*local_calls, expected])[expected["offset"]]
+        symbol = ".Lshell_clock_entropy" if rng else ".Lshell_now_clock"
+        if tools["symbol_address"](symbols, symbol) != stub or (not rng and stub != start + len(body)):
             raise ValueError(f"{archive}: clock call does not reach its local thunk")
         actual = data[stub-base:stub-base+12]
         if actual != bytes.fromhex("10000090100240f900021fd6"):
@@ -319,7 +320,7 @@ def verify(build, claims, modeled, modeled_data=None):
             directory = build / target
             symbol = claim.get("macosSymbol", fn) if os_name == "macos" else fn
             native_calls = calls_at
-            if os_name == "macos":
+            if os_name == "macos" and (not shell or rng_import is None):
                 native_calls = {offset: registered[isa, callee].get("macosSymbol", callee)
                                 for offset, callee in calls_at.items()}
             image = {symbol: body}
@@ -329,11 +330,20 @@ def verify(build, claims, modeled, modeled_data=None):
                                              data_bindings={symbol: local_data},
                                              member="shell.o" if shell else "discv5.o",
                                              system_clock_import=clock_import if os_name == "windows" or direct_got else None)
-            if rng_import is not None:
+            if rng_import is not None and os_name == "windows":
                 archive[symbol]["rngImportRelocation"] = archive[symbol].pop("clockImportRelocation")
             if os_name == "macos" and clock_import is not None and not direct_got:
-                archive[symbol]["clockImportRelocations"] = macos_archive_clock(
-                    directory / "libasm-discv5.a", tools, archive[symbol], body, stub_image, clock_import)
+                imported = macos_archive_clock(
+                    directory / "libasm-discv5.a", tools, archive[symbol], body, stub_image, clock_import,
+                    shell_calls if rng_import is not None else (), rng_import is not None)
+                if rng_import is None:
+                    archive[symbol]["clockImportRelocations"] = imported
+                else:
+                    site = rng_import["offset"]
+                    imported.update({"instruction": hex(int(archive[symbol]["address"], 16) + site),
+                                     "callEncoding": body[site:site+4].hex(),
+                                     "artifactSha256": archive[symbol]["sha256"]})
+                    archive[symbol]["rngImportRelocations"] = imported
             suffix = ".exe" if os_name == "windows" else ""
             record = {
                 "profile": f"{os_name}-{abi}-{claim['profile']}",
