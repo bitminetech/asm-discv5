@@ -384,6 +384,58 @@
       "proofModule": "Equal.Discv5ShellCloseLinuxRISCV64"
     },
     {
+      "function": "discv5_shell_close",
+      "isa": "arm64",
+      "os": "macos",
+      "profile": "linked-shell-macos-arm64-lazy-close",
+      "environment": {
+        "operation": "close$NOCANCEL",
+        "library": "libSystem",
+        "apiAbi": "aapcs64",
+        "offset": 36,
+        "stubDelta": 17424,
+        "helperDelta": 336,
+        "commonDelta": -96,
+        "lazyBindIndex": 98,
+        "slotDelta": 54576,
+        "cookieDelta": 54736,
+        "binderSlotDelta": 38184
+      },
+      "entryAlignment": 4,
+      "executableExtent": 72,
+      "document": "shell.md",
+      "macosSymbol": "_discv5_shell_close",
+      "expectedModule": "Requirements.Discv5ShellCloseARM64MacOS",
+      "requirements": "Discv5.ShellClose.ARM64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellCloseARM64MacOS"
+    },
+    {
+      "function": "discv5_shell_close",
+      "isa": "x86_64",
+      "os": "macos",
+      "profile": "linked-shell-macos-x86-64-lazy-close",
+      "environment": {
+        "operation": "close$NOCANCEL",
+        "library": "libSystem",
+        "apiAbi": "sysv",
+        "offset": 35,
+        "stubDelta": 22038,
+        "helperDelta": 196,
+        "commonDelta": -76,
+        "lazyBindIndex": 98,
+        "slotDelta": 39104,
+        "cookieDelta": 39264,
+        "binderSlotDelta": 35000
+      },
+      "entryAlignment": 1,
+      "executableExtent": 57,
+      "document": "shell.md",
+      "macosSymbol": "_discv5_shell_close",
+      "expectedModule": "Requirements.Discv5ShellCloseX86_64MacOS",
+      "requirements": "Discv5.ShellClose.X86_64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellCloseX86_64MacOS"
+    },
+    {
       "function": "discv5_shell_endpoint",
       "isa": "arm64",
       "os": "linux",

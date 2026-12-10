@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import struct
 import runpy
 import subprocess
 import sys
@@ -295,6 +296,141 @@ def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expe
     return record
 
 
+def _slice(path, tools, section, address, length):
+    base, data = tools["text_bytes"](path, section)
+    start = address - base
+    if not 0 <= start <= len(data) - length:
+        raise ValueError(f"{path}: close binding range outside {section}")
+    return bytes(data[start:start + length])
+
+
+def _macho_lazy_record(path, index, slot, symbol):
+    data = path.read_bytes()
+    magic, _, _, file_type, count, size, flags, _ = struct.unpack_from("<8I", data)
+    if magic != 0xfeedfacf or file_type != 2 or (flags & 0x80) == 0:
+        raise ValueError(f"{path}: close binding requires a two-level Mach-O executable")
+    if 32 + size > len(data):
+        raise ValueError(f"{path}: invalid Mach-O load command extent")
+    at = 32
+    segments, libraries, bind_info = [], [], []
+    for _ in range(count):
+        cmd, extent = struct.unpack_from("<II", data, at)
+        if extent < 8 or at + extent > 32 + size:
+            raise ValueError(f"{path}: invalid close binding load command")
+        if cmd == 0x19:
+            name, addr = struct.unpack_from("<16sQ", data, at + 8)
+            segments.append((name.rstrip(b"\x00"), addr))
+        elif cmd in {0xc, 0x80000018, 0x8000001f, 0x80000020, 0x80000023}:
+            offset, = struct.unpack_from("<I", data, at + 8)
+            libraries.append((cmd, data[at + offset:at + extent].split(b"\0", 1)[0]))
+        elif cmd == 0x80000022:
+            bind_info.append(struct.unpack_from("<II", data, at + 32))
+        at += extent
+    if len(bind_info) != 1 or libraries != [(0xc, b"/usr/lib/libSystem.B.dylib")]:
+        raise ValueError(f"{path}: unexpected libSystem ordinal or lazy-bind table")
+    if len(segments) <= 3 or segments[3] != (b"__DATA", slot - 0x30):
+        raise ValueError(f"{path}: reviewed lazy bind record does not address the slot")
+    base, length = bind_info[0]
+    # SET_SEGMENT_AND_OFFSET_ULEB(__DATA,0x30), SET_DYLIB_ORDINAL_IMM(1),
+    # SET_SYMBOL_TRAILING_FLAGS_IMM(0), DO_BIND, DONE.
+    opcodes = b"\x73\x30\x11\x40" + symbol.encode("ascii") + b"\x00\x90\x00"
+    if base + length > len(data) or not 0 <= index <= length - len(opcodes):
+        raise ValueError(f"{path}: out of bounds lazy bind record")
+    if data[base + index:base + index + len(opcodes)] != opcodes:
+        raise ValueError(f"{path}: lazy bind program does not bind this slot to {symbol}")
+    return opcodes
+
+
+def _checked_code(path, tools, section, address, expected):
+    tools["check_linked_mapping"](path, "macos", address, len(expected))
+    actual = _slice(path, tools, section, address, len(expected))
+    if actual != expected:
+        raise ValueError(f"{path}: bytes of {section} at {address:#x} differ from the close image")
+
+
+def _signed(word, width):
+    return (word ^ (1 << (width - 1))) - (1 << (width - 1))
+
+
+def _a64_adrp(pc, word):
+    return (pc & ~0xfff) + 4096 * _signed(((word >> 29) & 3) | (((word >> 5) & 0x7ffff) << 2), 21)
+
+
+def bind_macos_lazy_close(path, tools, environment, address, body, stub_image, helper_image, common_image):
+    """Bind the archive-resolved call, helper path, and named dyld services."""
+    site = environment["offset"]
+    symbol = "_close$NOCANCEL"
+    instruction = address + site
+    if environment["apiAbi"] == "aapcs64":
+        word = int.from_bytes(body[site:site + 4], "little")
+        if word >> 26 != 0x25:
+            raise ValueError(f"{path}: close call is not BL")
+        stub = instruction + 4 * _signed(word & 0x3ffffff, 26)
+        adrp, load, jump = struct.unpack("<III", stub_image)
+        if adrp & 0x9f00001f != 0x90000010 or load & 0xffc003ff != 0xf9400210 or jump != 0xd61f0200:
+            raise ValueError(f"{path}: unexpected A64 close stub")
+        slot = _a64_adrp(stub, adrp) + 8 * ((load >> 10) & 0xfff)
+        lit, branch, index = struct.unpack("<III", helper_image)
+        if lit != 0x18000050 or branch >> 26 != 5:
+            raise ValueError(f"{path}: unexpected A64 lazy helper")
+        helper = int.from_bytes(_slice(path, tools, "__la_symbol_ptr", slot, 8), "little")
+        common = helper + 4 + 4 * _signed(branch & 0x3ffffff, 26)
+        ca, add, push, ba, bl, br = struct.unpack("<6I", common_image)
+        if (ca & 0x9f00001f != 0x90000011 or add & 0xffc003ff != 0x91000231 or
+            push != 0xa9bf47f0 or ba & 0x9f00001f != 0x90000010 or
+            bl & 0xffc003ff != 0xf9400210 or br != 0xd61f0200):
+            raise ValueError(f"{path}: unexpected A64 binder tail")
+        cookie = _a64_adrp(common, ca) + ((add >> 10) & 0xfff)
+        binder = _a64_adrp(common + 12, ba) + 8 * ((bl >> 10) & 0xfff)
+    else:
+        if body[site] != 0xe8 or stub_image[:2] != b"\xff\x25" or helper_image[:1] != b"\x68" or helper_image[5:6] != b"\xe9":
+            raise ValueError(f"{path}: unexpected x86-64 close call, stub, or helper")
+        if common_image[:3] != b"\x4c\x8d\x1d" or common_image[7:11] != b"\x41\x53\xff\x25":
+            raise ValueError(f"{path}: unexpected x86-64 binder tail")
+        stub = instruction + 5 + int.from_bytes(body[site + 1:site + 5], "little", signed=True)
+        slot = stub + 6 + int.from_bytes(stub_image[2:], "little", signed=True)
+        helper = int.from_bytes(_slice(path, tools, "__la_symbol_ptr", slot, 8), "little")
+        index = int.from_bytes(helper_image[1:5], "little", signed=True)
+        common = helper + 10 + int.from_bytes(helper_image[6:], "little", signed=True)
+        cookie = common + 7 + int.from_bytes(common_image[3:7], "little", signed=True)
+        binder = common + 15 + int.from_bytes(common_image[11:], "little", signed=True)
+
+    # These model constants describe the three link-time code/data transfers.
+    for name, actual in (("stubDelta", stub-address), ("helperDelta", helper-stub),
+                         ("commonDelta", common-helper), ("lazyBindIndex", index),
+                         ("slotDelta", slot-address), ("cookieDelta", cookie-address),
+                         ("binderSlotDelta", binder-address)):
+        if environment[name] != actual:
+            raise ValueError(f"{path}: close {name} differs from modeled address")
+    _checked_code(path, tools, "__stubs", stub, stub_image)
+    _checked_code(path, tools, "__stub_helper", helper, helper_image)
+    _checked_code(path, tools, "__stub_helper", common, common_image)
+    symbol_table = subprocess.check_output(["llvm-nm", "--defined-only", path], text=True)
+    if re.findall(r"^([0-9a-f]+) [dDbB] __dyld_private$", symbol_table, re.M) != [f"{cookie:016x}"]:
+        raise ValueError(f"{path}: incorrect dyld binder loader cookie")
+    rebases = subprocess.check_output(["llvm-objdump", "--macho", "--rebase", path], text=True)
+    if len(re.findall(rf"^__DATA\s+__la_symbol_ptr\s+{slot:#x}\s+pointer\s*$", rebases, re.M)) != 1:
+        raise ValueError(f"{path}: unresolved close pointer does not rebase to helper")
+    lazy = subprocess.check_output(["llvm-objdump", "--macho", "--lazy-bind", path], text=True)
+    if len(re.findall(rf"^__DATA\s+__la_symbol_ptr\s+{slot:#x}\s+libSystem\s+{re.escape(symbol)}\s*$", lazy, re.M)) != 1:
+        raise ValueError(f"{path}: close slot does not use the expected lazy libSystem bind")
+    indirect = subprocess.check_output(["llvm-objdump", "--macho", "--indirect-symbols", path], text=True)
+    for section, target in (("__TEXT,__stubs", stub), ("__DATA,__la_symbol_ptr", slot)):
+        blocks = re.findall(rf"^Indirect symbols for \({section}\)[^\n]*\n(.*?)(?=^Indirect symbols|\Z)",
+                            indirect, re.M | re.S)
+        if len(blocks) != 1 or re.findall(rf"^\s*{target:#018x}\s+\d+\s+(\S+)$",
+                                          blocks[0], re.M) != [symbol]:
+            raise ValueError(f"{path}: missing named close entry in {section}")
+    macos_clock_slot(path, environment["library"], "dyld_stub_binder", binder)
+    opcodes = _macho_lazy_record(path, index, slot, symbol)
+    return {"instruction": hex(instruction), "stub": hex(stub), "slot": hex(slot),
+            "helper": hex(helper), "common": hex(common), "loaderCookie": hex(cookie),
+            "binderSlot": hex(binder), "index": index, "symbol": symbol,
+            "bindEncoding": opcodes.hex(),
+            "stubEncoding": stub_image.hex(), "helperEncoding": helper_image.hex(),
+            "commonEncoding": common_image.hex(), "artifactSha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
 def verify(build, claims, modeled, modeled_data=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
@@ -317,12 +453,24 @@ def verify(build, claims, modeled, modeled_data=None):
         rng_import = registry["system_rng_import"](claim)
         clock_import = registry["system_clock_import"](claim) or rng_import
         direct_got = claim["profile"] == registry["SHELL_MACOS_X86_CLOCK"]
+        close_import = registry["system_macos_close_import"](claim)
+        close_linked = None
         stub_image = None
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
         if shell:
             shell_calls = registry["shell_calls"](claim)
-            syscall = None if environment is None or clock_import is not None else environment["offset"]
-            if clock_import is not None and not direct_got:
+            syscall = None if environment is None or clock_import is not None or close_import is not None else environment["offset"]
+            if close_import is not None:
+                extent = claim["executableExtent"]
+                stub_len, helper_len, common_len = (6, 10, 15) if isa == "x86_64" else (12, 12, 24)
+                stub_end = extent + stub_len
+                helper_end = stub_end + helper_len
+                if shell_calls or len(body) != helper_end + common_len:
+                    raise ValueError(f"{fn}: expected the exact caller, lazy stub and two helper images")
+                close_linked = (body[extent:stub_end], body[stub_end:helper_end], body[helper_end:])
+                body = body[:extent]
+                (x86_calls if isa == "x86_64" else arm64_calls)(body, [close_import])
+            elif clock_import is not None and not direct_got:
                 extent = claim["executableExtent"]
                 stub_length = 6 if isa == "x86_64" else 12
                 if len(body) != extent + stub_length:
@@ -359,7 +507,9 @@ def verify(build, claims, modeled, modeled_data=None):
                                              verify_loader=True, call_bindings={symbol: native_calls},
                                              data_bindings={symbol: local_data},
                                              member="shell.o" if shell else "discv5.o",
-                                             system_clock_import=clock_import if os_name == "windows" or direct_got else None)
+                                             system_clock_import=close_import or (clock_import if os_name == "windows" or direct_got else None))
+            if close_import is not None:
+                archive[symbol]["closeImportRelocation"] = archive[symbol].pop("clockImportRelocation")
             if rng_import is not None and os_name == "windows":
                 archive[symbol]["rngImportRelocation"] = archive[symbol].pop("clockImportRelocation")
             if os_name == "macos" and clock_import is not None and not direct_got:
@@ -397,9 +547,13 @@ def verify(build, claims, modeled, modeled_data=None):
                     binary, os_name, isa, image, verify_loader=True, call_bindings={symbol: native_calls},
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
                     entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell,
-                    x86_syscall=environment["offset"] if isa == "x86_64" and environment is not None and clock_import is None else None,
-                    x86_import_call=clock_import["offset"] if isa == "x86_64" and clock_import is not None else None,
+                    x86_syscall=syscall if shell and isa == "x86_64" else None,
+                    x86_import_call=(clock_import or close_import)["offset"]
+                    if isa == "x86_64" and (clock_import or close_import) is not None else None,
                     x86_import_got=direct_got)[symbol]
+                if close_import is not None:
+                    record[name]["closeImport"] = bind_macos_lazy_close(
+                        binary, tools, environment, int(record[name]["address"], 16), body, *close_linked)
                 if clock_import is not None:
                     if direct_got:
                         record[name]["clockImport"] = linked_macos_x86_clock(

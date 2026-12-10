@@ -272,6 +272,8 @@ discv5_shell_close(context) -> status
 - On Linux ARM64, provide an 8-byte-aligned, readable and writable 64-byte context, a 16-byte-aligned stack pointer, and an aligned executable return address. Keep the checked instructions stable throughout the call.
 - On Linux x86-64, supply a valid, 8-byte-aligned 64-byte context and an ABI-aligned stack with a readable return slot outside the context. Supply a canonical return address and stack pointer after return. Keep the checked code, mappings, and return slot stable.
 - On Linux RISC-V, supply a valid context in ordinary RAM and an executable return address. Keep the address translations, checked code, and return address stable. Keep the context's physical backing separate from unrelated writes.
+- On macOS, provide a valid, 8-byte-aligned, readable and writable 64-byte context containing a live owned unguarded blocking UDP descriptor or the closed sentinel. Supply an ABI-aligned stack with 80 readable and writable bytes below the entry stack pointer. On x86-64, also provide a readable 8-byte return slot and clear the direction flag.
+- For the checked macOS builds, use the linked dyld stub and `libSystem` binding for `close$NOCANCEL`. Keep the wrapper and loader code, loader data, context, and stack in disjoint regions. Keep the checked instructions, address mappings, return address, and loader data stable except for authorized dyld binding of the import slot. Serialize access to the same context and keep peer operations outside the caller’s context, stack, and live descriptor authority.
 
 ### Returns
 
@@ -280,11 +282,12 @@ discv5_shell_close(context) -> status
 ### Function does
 
 - Closes an open socket and marks the context closed.
+- macOS uses `close$NOCANCEL` so a pending deferred pthread cancellation cannot interrupt descriptor release at the close call.
 - Windows: then stops Winsock when `discv5_shell_open` started it.
 
 ### Function never
 
-- Writes more than `context` and its own stack.
+- Writes outside `context` and its own stack directly. The macOS dynamic loader can update its own import slot.
 - Keeps a pointer after it returns.
 
 ### Limits
@@ -303,6 +306,8 @@ discv5_shell_close(context) -> status
 - Linux ARM64. The `equal` proof checks the exact 8-byte socket field, required machine state, and at most 10 modeled steps with no private stack use. It checks that the `close` syscall detaches the owned descriptor, preserves a later reuse of its number by another owner, and retains no accesses to the caller's buffer. The entry address, context address, return address, and raw descriptor or sentinel are public. [Expected Lean statement](../../lean/Requirements/Discv5ShellCloseARM64Linux.lean)
 - Linux x86-64 and RISC-V. Each `equal` proof bounds execution by nine modeled steps with no private stack use. It checks the 8-byte socket field, machine state, descriptor and completion effects, and permitted peer writes at any instruction prefix. The x86-64 caller return slot and its address are public. [x86-64 requirements](../../lean/Requirements/Discv5ShellCloseX86_64Linux.lean) [RISC-V requirements](../../lean/Requirements/Discv5ShellCloseLinuxRISCV64.lean)
 - The trusted Linux environment dispatches `close` using syscall 3 on x86-64 and 57 on ARM64 and RISC-V. It eventually completes the operation and preserves the declared userspace state with the result in the ABI result register. A late error can follow descriptor detachment. [Linux close reference](../../lean/Reference/Discv5ShellCloseLinux.lean)
+- macOS ARM64 and x86-64. Each `equal` proof checks the linked wrapper, dyld stub and lazy binding helper, the 8-byte socket field, native ABI preservation, and permitted peer activity. It covers closed, already-bound, and lazy binding paths in at most 31 modeled steps. The wrapper and loader addresses, binding state, context address, stack pointer, continuation, and descriptor are public. [ARM64 requirements](../../lean/Requirements/Discv5ShellCloseARM64MacOS.lean) [x86-64 requirements](../../lean/Requirements/Discv5ShellCloseX86_64MacOS.lean)
+- The trusted macOS environment resolves the `libSystem` import with dyld, detaches the owned descriptor, and completes the call without retaining caller memory. A late `errno` can follow detachment. The descriptor number can be reused by another owner after detachment. [macOS close reference](../../lean/Reference/Discv5ShellCloseMacOS.lean)
 
 ## Function `discv5_shell_sockaddr`
 

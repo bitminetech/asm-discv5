@@ -398,7 +398,7 @@ FUNCTION discv5_shell_close
     je      9f
     movq    $-1, DISCV5_SHELL_SOCKET(%rbx)
     mov     %eax, %edi
-    CALL_GLOBAL close
+    CALL_GLOBAL close$NOCANCEL
 9:  xor     %eax, %eax
     SLEAVE  8
 END_FUNCTION discv5_shell_close

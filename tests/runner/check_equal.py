@@ -58,7 +58,21 @@ WINDOWS_ARM64_RNG = {"operation": "BCryptGenRandom", "library": "bcrypt.dll", "a
 WINDOWS_X86_RNG = {"operation": "BCryptGenRandom", "library": "bcrypt.dll", "apiAbi": "win64", "handle": 0, "length": 32, "flags": 2, "offset": 53}
 MACOS_X86_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 6, "offset": 9}
 MACOS_ARM64_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 6, "offset": 24}
+SHELL_MACOS_ARM64_CLOSE = "linked-shell-macos-arm64-lazy-close"
+SHELL_MACOS_X86_CLOSE = "linked-shell-macos-x86-64-lazy-close"
+SYSTEM_MACOS_CLOSE_IMPORTS = {
+    SHELL_MACOS_ARM64_CLOSE: {"symbol": "_close$NOCANCEL", "type": "ARM64_RELOC_BRANCH26"},
+    SHELL_MACOS_X86_CLOSE: {"symbol": "_close$NOCANCEL", "type": "X86_64_RELOC_BRANCH"},
+}
 SHELL_ENVIRONMENT_TARGETS = {
+    SHELL_MACOS_ARM64_CLOSE: (("discv5_shell_close", "arm64", "macos"),
+        {"operation": "close$NOCANCEL", "library": "libSystem", "apiAbi": "aapcs64", "offset": 36,
+         "stubDelta": 17424, "helperDelta": 336, "commonDelta": -96, "lazyBindIndex": 98,
+         "slotDelta": 54576, "cookieDelta": 54736, "binderSlotDelta": 38184}),
+    SHELL_MACOS_X86_CLOSE: (("discv5_shell_close", "x86_64", "macos"),
+        {"operation": "close$NOCANCEL", "library": "libSystem", "apiAbi": "sysv", "offset": 35,
+         "stubDelta": 22038, "helperDelta": 196, "commonDelta": -76, "lazyBindIndex": 98,
+         "slotDelta": 39104, "cookieDelta": 39264, "binderSlotDelta": 35000}),
     SHELL_RV64_CLOCK: (("discv5_shell_now", "riscv64", "linux"), LINUX_RV64_CLOCK),
     SHELL_ARM64_CLOCK: (("discv5_shell_now", "arm64", "linux"), LINUX_ARM64_CLOCK),
     "position-independent-shell-linux-arm64-close":
@@ -125,6 +139,11 @@ def system_clock_import(claim):
     if binding is None:
         return None
     return {**binding, "offset": environment_boundary(claim)["offset"]}
+
+
+def system_macos_close_import(claim):
+    binding = SYSTEM_MACOS_CLOSE_IMPORTS.get(claim["profile"])
+    return None if binding is None else {**binding, "offset": environment_boundary(claim)["offset"]}
 
 
 def system_rng_import(claim):
