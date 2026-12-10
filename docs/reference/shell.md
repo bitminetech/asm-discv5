@@ -149,6 +149,7 @@ discv5_shell_clock(tick) -> status
 - `equal` covers Linux ARM64 with the checked local `discv5_shell_now` call and synchronous `getrandom`, including errors and short copies. It bounds native execution prefixes by 41 instructions and excludes syscall latency from the public timing model. [Expected Lean statement](../../lean/Requirements/Discv5ShellClockARM64Linux.lean)
 - `equal` covers Linux x86-64 with the checked local `discv5_shell_now` call and synchronous `getrandom`, including errors and short copies. It bounds native observations by 47 and excludes syscall latency from the public timing model. [Expected Lean statement](../../lean/Requirements/Discv5ShellClockX86_64Linux.lean)
 - `equal` covers Windows ARM64 with the checked local `discv5_shell_now` call and the named `BCryptGenRandom` import. It preserves a valid zero clock value, verifies the status and entropy on success, and bounds all writes from `BCryptGenRandom` to its 32-byte output buffer. It bounds native observations by 46 and excludes time inside the OS calls from the public timing model. [Expected Lean statement](../../lean/Requirements/Discv5ShellClockARM64Windows.lean)
+- `equal` covers Windows x86-64 with the checked local `discv5_shell_now` call and the named `BCryptGenRandom` import. It preserves a valid zero clock value, verifies status and entropy, and bounds native observations by 41. Time inside the OS calls is excluded from the public timing model. [Expected Lean statement](../../lean/Requirements/Discv5ShellClockX86_64Windows.lean)
 
 ## Function `discv5_shell_send`
 
