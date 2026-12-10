@@ -805,6 +805,7 @@ discv5_set_endpoint(state, endpoint) -> 0 or 1
 - Supply a readable endpoint and a writable, initialized table of up to 16 valid entries in ENR key order.
 - Keep the endpoint, table, and private stack disjoint. Serialize access to the shared table.
 - On ARM64, supply a 16-byte-aligned stack pointer with 208 private bytes for this function and its callees. The loader must keep the checked linked code and ENR key literals stable throughout the call.
+- On x86-64, meet System V entry alignment and provide a readable return address and 160 private bytes below the entry stack pointer. Keep the checked linked code and ENR key literals stable throughout the call.
 
 ### Function does
 
@@ -834,6 +835,7 @@ discv5_set_endpoint(state, endpoint) -> 0 or 1
 ### Proofs
 
 - ARM64 Linux, Windows, and macOS. The `equal` proof covers every table byte, partial updates, and the full `u64` port input. It checks four linked call sites and four ENR key literals, with a bound of 13,200 retired instructions and a 208-byte stack loan. [ARM64 requirements](../../lean/Requirements/Discv5SetEndpointARM64.lean)
+- x86-64 Linux, Windows, and macOS. The `equal` proof checks every table byte, partial updates, the four linked call sites and ENR key literals, and the required machine state. Every execution retires at most 13,200 instructions and uses at most 160 bytes below its entry stack pointer. [x86-64 requirements](../../lean/Requirements/Discv5SetEndpointX86_64.lean)
 
 ## Function `discv5_owned_key`
 
