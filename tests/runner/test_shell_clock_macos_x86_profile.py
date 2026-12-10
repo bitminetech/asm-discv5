@@ -1,10 +1,18 @@
 import copy
 import hashlib
+import importlib.util
+from pathlib import Path
 import unittest
 from unittest.mock import patch
-import check_equal as check
-import check_equal_images as images
-import tick_tables as tables
+ROOT = Path(__file__).resolve().parent
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+check, images, tables = map(load, ("check_equal", "check_equal_images", "tick_tables"))
 
 class IntelMacClockTest(unittest.TestCase):
     def fixture(self):
