@@ -1,6 +1,8 @@
 import Requirements.Discv5NodeAddARM64
 import Proofs.Discv5NodeAddARM64StackClosure
 import Proofs.Discv5NodeAddARM64Timer
+import Proofs.Discv5NodeAddARM64Ambient
+import Proofs.Discv5NodeAddARM64X18
 import Equal.Discv5ENREndpointARM64
 import Equal.Discv5ByteEqualARM64
 import Equal.Discv5NodeFindARM64
@@ -40,7 +42,8 @@ theorem equal : Equal requirements where
   abi := by
     intro s u enr entry run returned
     obtain ⟨_, executed⟩ := native_first_return_spec entry children run returned
-    exact ⟨executed.sp,executed.nonvolatile⟩
+    exact ⟨executed.sp, native_first_return_ambient entry children run returned,
+      native_first_return_x18 entry children run returned, executed.nonvolatile⟩
   memorySafety := by
     intro s u enr n entry segment
     exact ⟨(native_prefix_stack_bounds entry children segment).1,

@@ -256,22 +256,23 @@ theorem supported_patch (base : Address) (s : State) (a : Address) (b : BitVec 8
     (i : Instr) (supported : supportedInstruction i = true)
     (apart : PeerSeparate a (observe s i)) :
     (program base).evalInst i (patch s a b) = patch ((program base).evalInst i s) a b := by
-  cases i <;> simp only [supportedInstruction] at supported <;> try contradiction
+  replace supported : supportedKind i = true := (Bool.and_eq_true_iff.mp supported).1
+  cases i <;> simp only [supportedKind] at supported <;> try contradiction
   all_goals try exact pure_patch base s a b _ (by trivial)
   case ldr w sz signed rt mode =>
-    cases sz <;> simp only [supportedInstruction] at supported <;> try contradiction
+    cases sz <;> try simp only [supportedKind] at supported <;> try contradiction
     all_goals apply load_patch
     all_goals first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl) | exact apart.2.1 _ _ rfl
   case str sz rt mode =>
-    cases sz <;> simp only [supportedInstruction] at supported <;> try contradiction
+    cases sz <;> try simp only [supportedKind] at supported <;> try contradiction
     all_goals apply store_patch
     all_goals first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl) | exact apart.2.2 _ _ rfl
   case ldp w signed rt1 rt2 mode =>
-    cases w <;> cases signed <;> simp only [supportedInstruction] at supported <;> try contradiction
+    cases w <;> cases signed <;> try simp only [supportedKind] at supported <;> try contradiction
     apply load_pair_patch
     exact apart.2.1 _ _ rfl
   case stp w rt1 rt2 mode =>
-    cases w <;> simp only [supportedInstruction] at supported <;> try contradiction
+    cases w <;> try simp only [supportedKind] at supported <;> try contradiction
     apply store_pair_patch
     exact apart.2.2 _ _ rfl
 

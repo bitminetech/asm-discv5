@@ -152,7 +152,7 @@ inductive AccessRetires (base stop : Address) : State → List Access → State 
 
 def eventAccess (e : Event) : Access := ⟨eventPC e,eventRead e,eventWrite e⟩
 
-def supportedInstruction : Instr → Bool
+def supportedKind : Instr → Bool
   | .logicalShift .. | .addSubImm .. | .addSubShift .. | .moveWide .. |
     .dataProc3 .. | .dataProc1 .. | .logicalImm .. | .tbz .. | .bCond .. | .b .. | .bl .. | .adr .. | .cbz .. |
     .condSelect .. | .bitfield .. | .dataProc2 .. | .ret .. => true
@@ -160,6 +160,19 @@ def supportedInstruction : Instr → Bool
   | .str .B8 _ _ | .str .W32 _ _ | .str .X64 _ _ => true
   | .ldp .W64 false _ _ _ | .stp .W64 _ _ _ => true
   | _ => false
+
+def x18Safe : Instr → Bool
+  | .logicalShift _ _ rd .. | .addSubImm _ _ rd .. | .addSubShift _ _ rd .. |
+    .moveWide _ _ rd .. | .dataProc3 _ _ rd .. | .dataProc1 _ _ rd .. |
+    .logicalImm _ _ rd .. | .condSelect _ _ rd .. | .bitfield _ _ rd .. |
+    .dataProc2 _ _ rd .. | .adr _ rd .. => decide (rd ≠ .gpr 18)
+  | .ldr _ _ _ rt mode => decide (rt ≠ .gpr 18) && decide (mode.baseReg ≠ .gpr 18)
+  | .str _ _ mode => decide (mode.baseReg ≠ .gpr 18)
+  | .ldp _ _ rt rt2 mode => decide (rt ≠ .gpr 18) && decide (rt2 ≠ .gpr 18) && decide (mode.baseReg ≠ .gpr 18)
+  | .stp _ _ _ mode => decide (mode.baseReg ≠ .gpr 18)
+  | _ => true
+
+def supportedInstruction (i : Instr) : Bool := supportedKind i && x18Safe i
 
 def patch (s : State) (a : Address) (b : BitVec 8) : State := s.setMem (s.mem.write8 a b)
 def PeerSeparate (peer : Address) (e : Access) : Prop :=

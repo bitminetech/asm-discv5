@@ -1190,7 +1190,7 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 
 ### Proofs
 
-- ARM64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot, record bytes, routing policy, refresh timer, all 13 linked call sites, permitted concurrent accesses, and the public address trace. It bounds every execution by 215,171 retired instructions and 224 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddARM64.lean)
+- ARM64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot, record bytes, routing policy, refresh timer, all 13 linked call sites, permitted concurrent accesses, and the public address trace. Every execution stays within 215,171 retired instructions and 224 private stack bytes and preserves the required integer, SIMD, floating-point and platform state, including `x18`. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddARM64.lean)
 
 ## Function `discv5_node_remove`
 

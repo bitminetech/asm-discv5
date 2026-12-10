@@ -43,7 +43,9 @@ def requirements : Requirements where
       ∀ a, u.mem.perm a = s.mem.perm a)
   abi := ∀ s u enr, Entry s enr →
     StepsUntil (program s.pc) (fun st => st.pc = continuation s) s u → u.pc = continuation s →
-    u.sp = s.sp ∧ ∀ r : BitVec 5, 19≤r.toNat → r.toNat≤30 → u.readReg64 (.gpr r) = s.readReg64 (.gpr r)
+    u.sp = s.sp ∧ Discv5.NodeFind.ARM64.keptMachine u = Discv5.NodeFind.ARM64.keptMachine s ∧
+    u.readReg64 (.gpr 18) = s.readReg64 (.gpr 18) ∧
+    ∀ r : BitVec 5, 19≤r.toNat → r.toNat≤30 → u.readReg64 (.gpr r) = s.readReg64 (.gpr r)
   memorySafety := ∀ s u enr n, Entry s enr →
     RetiresUntil (program s.pc) (fun st => st.pc = continuation s) n s u →
     (stack s).base.toNat ≤ u.sp.toNat ∧ u.sp.toNat ≤ s.sp.toNat ∧
