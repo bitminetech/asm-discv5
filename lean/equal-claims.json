@@ -532,6 +532,30 @@
       "proofModule": "Equal.Discv5ShellSendX86_64Linux"
     },
     {
+      "function": "discv5_shell_send",
+      "isa": "arm64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-arm64-send",
+      "environment": {
+        "operation": "sendto",
+        "number": 206,
+        "flags": 0,
+        "offset": 120
+      },
+      "localCalls": [
+        {
+          "offset": 80,
+          "function": "discv5_shell_sockaddr"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 168,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSendARM64Linux",
+      "requirements": "Discv5.ShellSend.ARM64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellSendARM64Linux"
+    },
+    {
       "function": "discv5_shell_sockaddr",
       "isa": "riscv64",
       "os": "linux",

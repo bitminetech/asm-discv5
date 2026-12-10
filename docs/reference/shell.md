@@ -179,8 +179,8 @@ discv5_shell_send(context, action, event) -> status
 ### Caller must
 
 - Pass the context of an open socket and keep its descriptor live throughout the call.
-- On checked Linux x86-64, supply 8-byte-aligned context, action and event addresses. For a SEND action, provide the complete action, a well-formed endpoint, and a readable payload of at most 1280 bytes. For another kind, provide the readable action header. Provide a writable 24-byte event, 192 readable and writable bytes below the ABI-aligned stack pointer, and a readable 8-byte return slot. Keep the event and private stack separate from the input regions and checked code.
-- Keep the Linux x86-64 wrapper and its linked `discv5_shell_sockaddr` code stable, with an executable return address outside both. Allow the synchronous Linux x86-64 `sendto` to read the declared payload and destination while the call is outstanding.
+- On checked Linux ARM64 and x86-64, supply 8-byte-aligned context, action and event addresses. For a SEND action, provide the complete action, a well-formed endpoint, and a readable payload of at most 1280 bytes. For another kind, provide the readable action header. Provide a writable 24-byte event, 192 readable and writable bytes below the ABI-aligned stack pointer. On x86-64, also provide a readable 8-byte return slot. Keep the event and private stack separate from the input regions and checked code.
+- Keep the Linux wrapper and its linked `discv5_shell_sockaddr` code stable, with an executable return address outside both. Allow the synchronous Linux `sendto` to read the declared payload and destination while the call is outstanding.
 
 ### Function does
 
@@ -205,7 +205,7 @@ discv5_shell_send(context, action, event) -> status
 
 ### Proofs
 
-- Linux x86-64 `equal` covers the actual `discv5_shell_sockaddr` call and the `sendto` syscall with flags zero. It checks the sent request, exact event, ABI, memory grants, and peer activity at instruction prefixes, including inside the child. It accounts for Linux acceptance, including short acceptance, and errors in at most 72 modeled observations. The timing model uses public addresses, action and socket families, payload length, and the error outcome. Syscall latency and datagram delivery are outside the model. [Expected Lean statement](../../lean/Requirements/Discv5ShellSendX86_64Linux.lean) [Send reference](../../lean/Reference/Discv5ShellSend.lean)
+- On Linux ARM64 and x86-64, `equal` covers the actual `discv5_shell_sockaddr` call and the `sendto` syscall with flags zero. It checks the sent request, exact event, ABI, memory grants, and peer activity at instruction prefixes, including inside the child. It accounts for Linux acceptance, including short acceptance, and errors in at most 65 modeled observations on ARM64 and 72 on x86-64. The timing model uses public addresses, action and socket families, payload length, and the error outcome. Syscall latency and datagram delivery are outside the model. [ARM64 requirements](../../lean/Requirements/Discv5ShellSendARM64Linux.lean) [x86-64 requirements](../../lean/Requirements/Discv5ShellSendX86_64Linux.lean) [Send reference](../../lean/Reference/Discv5ShellSend.lean)
 
 ## Function `discv5_shell_receive`
 

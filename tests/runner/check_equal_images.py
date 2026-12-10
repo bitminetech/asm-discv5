@@ -50,6 +50,19 @@ def x86_calls(body, bindings, syscall=None):
     return branches
 
 
+def linux_arm64_send_boundary(body, bindings, environment):
+    """Bind sendto to the reviewed Linux ARM64 argument setup and SVC."""
+    site = environment["offset"]
+    flags, address, number = struct.unpack("<III", body[site - 12:site])
+    if flags != 0xD2800003 or environment["flags"] != 0:
+        raise ValueError("ARM64 sendto must clear the flags argument in x3")
+    if address != 0x910103E4:
+        raise ValueError("ARM64 sendto must place the stack sockaddr pointer in x4")
+    if number != (0xD2800008 | (environment["number"] << 5)):
+        raise ValueError("ARM64 sendto syscall number does not match the x8 load")
+    return arm64_calls(body, bindings, site)
+
+
 def linux_x86_send_boundary(body, bindings, environment):
     """Bind sendto to the reviewed Linux x86-64 argument setup and SYSCALL."""
     site = environment["offset"]
@@ -491,6 +504,8 @@ def verify(build, claims, modeled, modeled_data=None):
                 body, stub_image = body[:extent], body[extent:]
                 (x86_calls if isa == "x86_64" else arm64_calls)(
                     body, [*shell_calls, clock_import] if rng_import is not None else [clock_import])
+            elif claim["profile"] == registry["SHELL_LINUX_ARM64_SEND"]:
+                linux_arm64_send_boundary(body, shell_calls, environment)
             elif isa == "arm64":
                 arm64_calls(body, shell_calls, syscall)
             elif isa == "riscv64":
