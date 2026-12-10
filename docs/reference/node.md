@@ -601,6 +601,7 @@ discv5_session_put(scratch, id, endpoint, write_key, read_key) -> session
 - Serialize access to the session table. Read-only inputs may overlap one another. Keep the writable destination and private stack separate from the other argument buffers and the linked code under their declared loans.
 - On ARM64, provide a 16-byte-aligned stack pointer with 192 private bytes for the function and its callees. Prepare the wrapper's 96-byte frame for writes and saved-register reads. The loader establishes the linked code images and executable continuation.
 - On x86-64, provide 128 writable private stack bytes below the entry stack pointer and a readable 8-byte return slot at the entry stack pointer.
+- On RISC-V, provide a 16-byte-aligned stack pointer with 224 private bytes for the function and its callees. Keep the code, address translations, and declared RAM loans stable throughout the call.
 
 ### Function does
 
@@ -626,6 +627,7 @@ discv5_session_put(scratch, id, endpoint, write_key, read_key) -> session
 
 - ARM64 Linux, Windows, and macOS. The `equal` proof checks the exact 112-byte slot, preservation of the other slots, the three linked calls, every executed memory access and its permissions, the required machine state including `x18`, and the public address trace. It bounds each execution by 123,269 retired instructions and 192 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5SessionPutARM64Boundary.lean)
 - x86-64 Linux, Windows, and macOS. The `equal` proof covers the exact 112-byte slot, preservation of the other slots, the three linked calls, actual memory grants, permitted concurrent writes, and the public address trace. It verifies the required machine state and the modular stack pointer update on return. It bounds each execution by 157,585 retired instructions and 128 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5SessionPutX86_64Boundary.lean)
+- RISC-V Linux. The `equal` proof checks the exact 112-byte slot, preservation of the other slots, all three linked calls, memory grants, permitted peer writes at every native prefix, and the public trace. Each execution retires at most 155,945 instructions and uses at most 224 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5SessionPutRISCV64.lean)
 
 ## Function `discv5_challenge_find`
 

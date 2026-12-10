@@ -1955,6 +1955,22 @@
       "proofModule": "Equal.Discv5SessionPutX86_64"
     },
     {
+      "function": "discv5_session_put",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 208,
+      "localCalls": [
+        {"function": "discv5_session_find", "offset": 34},
+        {"function": "discv5_copy", "offset": 104},
+        {"function": "discv5_copy", "offset": 118}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SessionPutRISCV64",
+      "requirements": "Discv5.SessionPut.RISCV64.requirements",
+      "proofModule": "Equal.Discv5SessionPutRISCV64"
+    },
+    {
       "function": "discv5_challenge_find",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
