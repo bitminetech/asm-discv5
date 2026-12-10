@@ -1177,6 +1177,7 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 - Supply the checked ENR and its original record bytes. The caller establishes signature verification, that the bytes decode to the supplied ENR, and that the node ID matches the compressed key.
 - Supply valid scratch, ENR, record and state regions. The record payload occupies 1 to 300 bytes inside its `ByteList`. Serialize access to the routing state and keep the writable table and timer separate from the inputs, private stack and code.
 - On ARM64, align the argument and state buffers to 8 bytes and provide a 16-byte-aligned stack pointer with 224 private bytes for this function and its callees. The loader establishes the linked code images and executable continuation.
+- On x86-64, align the argument and state buffers to 8 bytes. Provide a readable return slot and 192 private bytes below the ABI-aligned entry stack pointer. Keep the caller-owned record payload outside that private stack. Read-only input ranges may overlap one another.
 
 ### Function does
 
@@ -1205,6 +1206,7 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 ### Proofs
 
 - ARM64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot, record bytes, routing policy, refresh timer, all 13 linked call sites, permitted concurrent accesses, and the public address trace. Every execution stays within 215,171 retired instructions and 224 private stack bytes and preserves the required integer, SIMD, floating-point and platform state, including `x18`. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddARM64.lean)
+- x86-64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot and record bytes, the routing decision, refresh timer, all 13 linked call sites, memory grants, permitted concurrent accesses, and the public address trace. It preserves the required machine state and checks the modular stack pointer update on return. Every execution stays within 256,970 modeled instructions and 192 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddX86_64.lean)
 
 ## Function `discv5_node_remove`
 
