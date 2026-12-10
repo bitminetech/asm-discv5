@@ -508,6 +508,30 @@
       "proofModule": "Equal.Discv5ShellEndpointX86_64MacOS"
     },
     {
+      "function": "discv5_shell_send",
+      "isa": "x86_64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-x86-64-send",
+      "environment": {
+        "operation": "sendto",
+        "number": 44,
+        "flags": 0,
+        "offset": 117
+      },
+      "localCalls": [
+        {
+          "offset": 76,
+          "function": "discv5_shell_sockaddr"
+        }
+      ],
+      "entryAlignment": 1,
+      "executableExtent": 160,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSendX86_64Linux",
+      "requirements": "Discv5.ShellSend.X86_64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellSendX86_64Linux"
+    },
+    {
       "function": "discv5_shell_sockaddr",
       "isa": "riscv64",
       "os": "linux",

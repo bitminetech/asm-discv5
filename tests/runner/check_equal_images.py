@@ -50,6 +50,19 @@ def x86_calls(body, bindings, syscall=None):
     return branches
 
 
+def linux_x86_send_boundary(body, bindings, environment):
+    """Bind sendto to the reviewed Linux x86-64 argument setup and SYSCALL."""
+    site = environment["offset"]
+    if body[site - 11:site - 8] != bytes.fromhex("45 31 d2") or environment["flags"] != 0:
+        raise ValueError("x86-64 sendto must clear the flags argument in r10d")
+    if body[site - 8:site - 5] != bytes.fromhex("49 89 e0"):
+        raise ValueError("x86-64 sendto must place the stack sockaddr pointer in r8")
+    number = b"\xb8" + environment["number"].to_bytes(4, "little")
+    if body[site - 5:site] != number:
+        raise ValueError("x86-64 sendto syscall number does not match the EAX load")
+    return x86_calls(body, bindings, site)
+
+
 def riscv_calls(body, bindings, syscall=None):
     """Decode instruction boundaries, direct JAL destinations, and a registered ECALL."""
     branches = {}
@@ -484,6 +497,8 @@ def verify(build, claims, modeled, modeled_data=None):
                 riscv_calls(body, shell_calls, syscall)
             elif claim["profile"] == registry["SHELL_X86_CLOCK_ENTROPY"]:
                 x86_calls(body, shell_calls, syscall)
+            elif claim["profile"] == registry["SHELL_LINUX_X86_SEND"]:
+                linux_x86_send_boundary(body, shell_calls, environment)
         else:
             calls = build / f"linux-{isa}" / "calls.txt"
             actual_calls = {callee for caller, callee in (row.split() for row in calls.read_text().splitlines())

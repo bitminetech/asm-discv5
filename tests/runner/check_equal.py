@@ -36,6 +36,7 @@ SHELL_RV64_CLOCK_ENTROPY = "position-independent-shell-linux-rv64-clock-entropy"
 SHELL_ARM64_CLOCK_ENTROPY = "position-independent-shell-linux-arm64-clock-entropy"
 SHELL_X86_CLOCK = "position-independent-shell-linux-x86-64-clock"
 SHELL_X86_CLOCK_ENTROPY = "position-independent-shell-linux-x86-64-clock-entropy"
+SHELL_LINUX_X86_SEND = "position-independent-shell-linux-x86-64-send"
 SHELL_MACOS_X86_RNG = "linked-shell-macos-x86_64-rng"
 SHELL_MACOS_ARM64_RNG = "linked-shell-macos-arm64-rng"
 SHELL_WINDOWS_ARM64_RNG = "linked-shell-windows-arm64-rng"
@@ -65,6 +66,8 @@ SYSTEM_MACOS_CLOSE_IMPORTS = {
     SHELL_MACOS_X86_CLOSE: {"symbol": "_close$NOCANCEL", "type": "X86_64_RELOC_BRANCH"},
 }
 SHELL_ENVIRONMENT_TARGETS = {
+    SHELL_LINUX_X86_SEND: (("discv5_shell_send", "x86_64", "linux"),
+        {"operation": "sendto", "number": 44, "flags": 0, "offset": 117}),
     SHELL_MACOS_ARM64_CLOSE: (("discv5_shell_close", "arm64", "macos"),
         {"operation": "close$NOCANCEL", "library": "libSystem", "apiAbi": "aapcs64", "offset": 36,
          "stubDelta": 17424, "helperDelta": 336, "commonDelta": -96, "lazyBindIndex": 98,
@@ -156,11 +159,13 @@ def system_rng_import(claim):
 
 
 def shell_calls(claim):
-    """Accept only the target-specific checked local clock call."""
+    """Return the checked local calls for the selected shell profile."""
     offsets = {SHELL_RV64_CLOCK_ENTROPY: 20, SHELL_ARM64_CLOCK_ENTROPY: 28, SHELL_X86_CLOCK_ENTROPY: 22,
                SHELL_WINDOWS_ARM64_RNG: 28, SHELL_WINDOWS_X86_RNG: 22, SHELL_MACOS_ARM64_RNG: 28, SHELL_MACOS_X86_RNG: 22}
     offset = offsets.get(claim["profile"])
     expected = [] if offset is None else [{"offset": offset, "function": "discv5_shell_now"}]
+    if claim["profile"] == SHELL_LINUX_X86_SEND:
+        expected = [{"offset": 76, "function": "discv5_shell_sockaddr"}]
     if claim.get("localCalls", []) != expected:
         raise ValueError("invalid local calls for the shell boundary profile")
     return expected
