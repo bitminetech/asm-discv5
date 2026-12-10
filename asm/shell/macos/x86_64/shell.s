@@ -195,7 +195,7 @@ FUNCTION discv5_shell_clock
     mov     %rax, DISCV5_TICK_NOW(%rbx)
     lea     DISCV5_TICK_ENTROPY(%rbx), %rdi
     mov     $32, %esi
-    CALL_GLOBAL getentropy
+    call    .Lshell_clock_entropy
     test    %eax, %eax
     jnz     9f
     xor     %ebp, %ebp
@@ -402,3 +402,7 @@ FUNCTION discv5_shell_close
 9:  xor     %eax, %eax
     SLEAVE  8
 END_FUNCTION discv5_shell_close
+
+/* Eager named import for the clock entropy boundary. */
+.Lshell_clock_entropy:
+    jmp *_getentropy@GOTPCREL(%rip)

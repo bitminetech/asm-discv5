@@ -180,7 +180,7 @@ FUNCTION discv5_shell_clock
     str     x0, [x19, #DISCV5_TICK_NOW]
     add     x0, x19, #DISCV5_TICK_ENTROPY
     mov     x1, #32
-    CALL_GLOBAL getentropy
+    bl      .Lshell_clock_entropy
     cbnz    w0, 9f
     mov     x20, #DISCV5_OK
 9:  mov     x0, x20
@@ -390,3 +390,9 @@ FUNCTION discv5_shell_close
 9:  mov     x0, #DISCV5_OK
     SLEAVE  0
 END_FUNCTION discv5_shell_close
+
+/* Eager named import for the clock entropy boundary. */
+.Lshell_clock_entropy:
+    adrp x16, _getentropy@GOTPAGE
+    ldr x16, [x16, _getentropy@GOTPAGEOFF]
+    br x16
