@@ -350,6 +350,40 @@
       "proofModule": "Equal.Discv5ShellCloseARM64Linux"
     },
     {
+      "function": "discv5_shell_close",
+      "isa": "x86_64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-x86-64-close",
+      "environment": {
+        "operation": "close",
+        "number": 3,
+        "offset": 24
+      },
+      "entryAlignment": 1,
+      "executableExtent": 29,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellCloseX86_64Linux",
+      "requirements": "Discv5.ShellClose.X86_64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellCloseX86_64Linux"
+    },
+    {
+      "function": "discv5_shell_close",
+      "isa": "riscv64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-rv64-close",
+      "environment": {
+        "operation": "close",
+        "number": 57,
+        "offset": 20
+      },
+      "entryAlignment": 4,
+      "executableExtent": 28,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellCloseLinuxRISCV64",
+      "requirements": "Discv5.ShellClose.LinuxRISCV64.requirements",
+      "proofModule": "Equal.Discv5ShellCloseLinuxRISCV64"
+    },
+    {
       "function": "discv5_shell_endpoint",
       "isa": "arm64",
       "os": "linux",

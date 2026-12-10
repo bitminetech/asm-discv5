@@ -270,6 +270,8 @@ discv5_shell_close(context) -> status
 
 - Serialize access to a valid `ShellContext` and retain ownership of any live socket until close is dispatched.
 - On Linux ARM64, provide an 8-byte-aligned, readable and writable 64-byte context, a 16-byte-aligned stack pointer, and an aligned executable return address. Keep the checked instructions stable throughout the call.
+- On Linux x86-64, supply a valid, 8-byte-aligned 64-byte context and an ABI-aligned stack with a readable return slot outside the context. Supply a canonical return address and stack pointer after return. Keep the checked code, mappings, and return slot stable.
+- On Linux RISC-V, supply a valid context in ordinary RAM and an executable return address. Keep the address translations, checked code, and return address stable. Keep the context's physical backing separate from unrelated writes.
 
 ### Returns
 
@@ -299,7 +301,8 @@ discv5_shell_close(context) -> status
 ### Proofs
 
 - Linux ARM64. The `equal` proof checks the exact 8-byte socket field, required machine state, and at most 10 modeled steps with no private stack use. It checks that the `close` syscall detaches the owned descriptor, preserves a later reuse of its number by another owner, and retains no accesses to the caller's buffer. The entry address, context address, return address, and raw descriptor or sentinel are public. [Expected Lean statement](../../lean/Requirements/Discv5ShellCloseARM64Linux.lean)
-- The trusted Linux environment dispatches syscall 57 to `close`, eventually completes it, and preserves the declared userspace state with the result in `x0`. A late error can follow descriptor detachment. [Linux close reference](../../lean/Reference/Discv5ShellCloseLinux.lean)
+- Linux x86-64 and RISC-V. Each `equal` proof bounds execution by nine modeled steps with no private stack use. It checks the 8-byte socket field, machine state, descriptor and completion effects, and permitted peer writes at any instruction prefix. The x86-64 caller return slot and its address are public. [x86-64 requirements](../../lean/Requirements/Discv5ShellCloseX86_64Linux.lean) [RISC-V requirements](../../lean/Requirements/Discv5ShellCloseLinuxRISCV64.lean)
+- The trusted Linux environment dispatches `close` using syscall 3 on x86-64 and 57 on ARM64 and RISC-V. It eventually completes the operation and preserves the declared userspace state with the result in the ABI result register. A late error can follow descriptor detachment. [Linux close reference](../../lean/Reference/Discv5ShellCloseLinux.lean)
 
 ## Function `discv5_shell_sockaddr`
 

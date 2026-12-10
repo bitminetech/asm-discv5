@@ -63,6 +63,10 @@ SHELL_ENVIRONMENT_TARGETS = {
     SHELL_ARM64_CLOCK: (("discv5_shell_now", "arm64", "linux"), LINUX_ARM64_CLOCK),
     "position-independent-shell-linux-arm64-close":
         (("discv5_shell_close", "arm64", "linux"), {"operation": "close", "number": 57, "offset": 28}),
+    "position-independent-shell-linux-x86-64-close":
+        (("discv5_shell_close", "x86_64", "linux"), {"operation": "close", "number": 3, "offset": 24}),
+    "position-independent-shell-linux-rv64-close":
+        (("discv5_shell_close", "riscv64", "linux"), {"operation": "close", "number": 57, "offset": 20}),
     SHELL_RV64_CLOCK_ENTROPY: (("discv5_shell_clock", "riscv64", "linux"), LINUX_RV64_ENTROPY),
     SHELL_ARM64_CLOCK_ENTROPY: (("discv5_shell_clock", "arm64", "linux"), LINUX_ARM64_ENTROPY),
     SHELL_X86_CLOCK: (("discv5_shell_now", "x86_64", "linux"), LINUX_X86_CLOCK),
