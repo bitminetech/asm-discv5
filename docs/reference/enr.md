@@ -834,7 +834,7 @@ discv5_set_endpoint(state, endpoint) -> 0 or 1
 
 ### Proofs
 
-- ARM64 Linux, Windows, and macOS. The `equal` proof covers every table byte, partial updates, and the full `u64` port input. It checks four linked call sites and four ENR key literals, with a bound of 13,200 retired instructions and a 208-byte stack loan. [ARM64 requirements](../../lean/Requirements/Discv5SetEndpointARM64.lean)
+- ARM64 Linux, Windows, and macOS. The `equal` proof covers every table byte, partial updates, and the full `u64` port input. It checks four linked call sites and four ENR key literals, with a bound of 13,200 retired instructions and a 208-byte stack loan. Every native execution prefix preserves `x18`, including while executing linked callees. [ARM64 requirements](../../lean/Requirements/Discv5SetEndpointARM64.lean)
 - x86-64 Linux, Windows, and macOS. The `equal` proof checks every table byte, partial updates, the four linked call sites and ENR key literals, and the required machine state. Every execution retires at most 13,200 instructions and uses at most 160 bytes below its entry stack pointer. [x86-64 requirements](../../lean/Requirements/Discv5SetEndpointX86_64.lean)
 
 ## Function `discv5_owned_key`

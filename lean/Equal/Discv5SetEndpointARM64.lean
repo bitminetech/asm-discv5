@@ -1,6 +1,7 @@
 import Requirements.Discv5SetEndpointARM64
 import Proofs.Discv5SetEndpointARM64RawCompleted
 import Proofs.Discv5SetEndpointARM64PeerPatch
+import Proofs.Discv5SetEndpointARM64X18Native
 
 namespace Discv5.SetEndpoint.ARM64
 open Arm64 Discv5.Baseline
@@ -10,7 +11,8 @@ theorem _root_.ARM64.discv5_set_endpoint.equal : Equal requirements := by
   · intro s t events entry done
     exact ⟨(checked_completed entry done).result, raw_completed entry done⟩
   · intro s t events entry done
-    exact ⟨done.2.2, done.2.1, (checked_completed entry done).abi⟩
+    exact ⟨done.2.2, done.2.1, (checked_completed entry done).abi.1,
+      (checked_completed entry done).abi.2, fun n u segment => completed_native_prefix_x18 entry done segment⟩
   · intro s t events entry done
     exact ⟨(all_retirements_granted entry done).1, (all_retirements_granted entry done).2,
       (checked_completed entry done).result.2.2.2.perms⟩

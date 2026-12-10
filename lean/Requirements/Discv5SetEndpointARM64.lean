@@ -12,7 +12,9 @@ def requirements : Requirements where
           (Discv5.EntrySet.ARM64.oldByte s s.mem) (requestedEntries s)).bytes slot off
   abi := ∀ s t events, Entry s → Completed s t events →
     t.status = .Running ∧ t.pc = continuation s ∧ t.sp = s.sp ∧
-      ∀ r : BitVec 5, 19 ≤ r.toNat → r.toNat ≤ 30 → t.readReg64 (.gpr r) = s.readReg64 (.gpr r)
+      (∀ r : BitVec 5, 19 ≤ r.toNat → r.toNat ≤ 30 → t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧
+      ∀ n u, RetiresUntil (program s.pc) (fun st => st.pc = continuation s) n s u →
+        u.readReg64 (.gpr 18) = s.readReg64 (.gpr 18)
   memorySafety := ∀ s t events, Entry s → Completed s t events →
     AllDirect s events ∧ AllNested s events ∧ ∀ a, t.mem.perm a = s.mem.perm a
   termination := ∀ s, Entry s → ∃ t events, Completed s t events ∧ events.length ≤ 13200 ∧
