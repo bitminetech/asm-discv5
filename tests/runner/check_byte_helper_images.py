@@ -201,10 +201,15 @@ def relocate_riscv_data(source, normalized, address, symbols, relocations, calls
         first = (first & 0xFFF) | ((upper & 0xFFFFF) << 12)
         second = (second & 0xFFFFF) | ((lower & 0xFFF) << 20)
         normalized[offset:offset + 8] = first.to_bytes(4, "little") + second.to_bytes(4, "little")
-        destination = symbol_address(symbols, high[0][2])
+        target = high[0][2]
+        expression = re.fullmatch(r"([^+\s-]+)([+-]0x[0-9a-f]+)?", target)
+        if expression is None:
+            raise ValueError(f"RISC-V local data {name} has an invalid relocation target {target!r}")
+        symbol, addend = expression.groups()
+        destination = symbol_address(symbols, symbol) + (int(addend, 16) if addend else 0)
         targets[name] = destination
         applied.append({"offset": offset, "archiveOffset": raw_offset, "type": "R_RISCV_PCREL_HI20+LO12_I",
-                        "targetSymbol": high[0][2], "targetAddress": hex(destination)})
+                        "targetSymbol": target, "targetAddress": hex(destination)})
         consumed.update((*high, *low, *relax))
     return applied, consumed, targets
 
