@@ -83,7 +83,7 @@ theorem ip4_store_port {g : Grants} {initial before after : Cpu} (entry : Entry 
   refine ⟨t,_,path,?_,⟨tc,tframe,tsp,regs.1.trans wstate,regs.2.2.2.2.2.2.trans wdir,?_,?_,?_,?_,?_,?_,?_,?_⟩⟩
   · simp only [List.length_append,List.length_map,List.length_cons,List.length_nil]; omega
   · have : t.regs.r12 = initial.rip-3720#64 := regs.2.2.1.trans wkey
-    rw [this]; simp [literalRegion,expectedUDP]; bv_decide
+    rw [this]; simp [literalRegion,expectedUDP]; simp [BitVec.sub_eq_add_neg]
   · rw [regs.2.2.2.1,wlen]; decide
   · rw [regs.2.2.2.2.1]; exact wwidth
   · exact value
@@ -156,7 +156,7 @@ theorem ip6_store_port {g : Grants} {initial before after : Cpu} (entry : Entry 
   refine ⟨t,_,path,?_,⟨tc,tframe,tsp,regs.1.trans wstate,regs.2.2.2.2.2.2.trans wdir,?_,?_,?_,?_,?_,?_,?_,?_⟩⟩
   · simp only [List.length_append,List.length_map,List.length_cons,List.length_nil]; omega
   · have : t.regs.r12 = initial.rip-3712#64 := regs.2.2.1.trans wkey
-    rw [this]; simp [literalRegion,expectedUDP6]; bv_decide
+    rw [this]; simp [literalRegion,expectedUDP6]; simp [BitVec.sub_eq_add_neg]
   · rw [regs.2.2.2.1,wlen]; decide
   · rw [regs.2.2.2.2.1]; exact wwidth
   · exact value

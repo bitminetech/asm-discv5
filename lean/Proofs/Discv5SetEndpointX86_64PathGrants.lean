@@ -79,7 +79,7 @@ theorem ip4_call_frame_granted {g : Grants} {initial s : Cpu} (entry : Entry g i
   have vsp : v.regs.rsp = initial.regs.rsp-72#64 := (ip4_registers initial s).2.2.2.2.2.trans sp
   have vf : StackFrame initial v.mem := by simpa [v,ip4Setup,movePC] using frame
   have uf : StackFrame initial u.mem := StackFrame.linked entry vf vsp 18 (entrySetTarget initial.rip)
-  have usp : u.regs.rsp = initial.regs.rsp-80#64 := by simp only [u,linked,Regs.set,vsp]; bv_decide
+  have usp : u.regs.rsp = initial.regs.rsp-80#64 := by simp only [u,linked,Regs.set,vsp]; simp [BitVec.sub_eq_add_neg, BitVec.add_assoc]
   have ptr : u.regs.rdi = initial.regs.rdi := by simp [u,linked,v,ip4Setup,movePC,Regs.set,state]
   have vptr : v.regs.rdi = initial.regs.rdi := by simp [v,ip4Setup,movePC,Regs.set,state]
   have tableEq : Discv5.EntrySet.X86_64.table u = table initial := by
@@ -113,7 +113,7 @@ theorem ip6_call_frame_granted {g : Grants} {initial s : Cpu} (entry : Entry g i
   have vsp : v.regs.rsp = initial.regs.rsp-72#64 := (ip6_registers initial s).2.2.2.2.2.trans sp
   have vf : StackFrame initial v.mem := by simpa [v,ip6Setup,movePC] using frame
   have uf : StackFrame initial u.mem := StackFrame.linked entry vf vsp 30 (entrySetTarget initial.rip)
-  have usp : u.regs.rsp = initial.regs.rsp-80#64 := by simp only [u,linked,Regs.set,vsp]; bv_decide
+  have usp : u.regs.rsp = initial.regs.rsp-80#64 := by simp only [u,linked,Regs.set,vsp]; simp [BitVec.sub_eq_add_neg, BitVec.add_assoc]
   have ptr : u.regs.rdi = initial.regs.rdi := by simp [u,linked,v,ip6Setup,movePC,Regs.set,state]
   have vptr : v.regs.rdi = initial.regs.rdi := by simp [v,ip6Setup,movePC,Regs.set,state]
   have tableEq : Discv5.EntrySet.X86_64.table u = table initial := by
@@ -379,7 +379,7 @@ theorem ip4_store_port_granted {g : Grants} {initial before after : Cpu} (entry 
     simpa using branches.append storeGrant
   · simp only [List.length_append,List.length_map,List.length_cons,List.length_nil]; omega
   · have : t.regs.r12 = initial.rip-3720#64 := regs.2.2.1.trans wkey
-    rw [this]; simp [literalRegion,expectedUDP]; bv_decide
+    rw [this]; simp [literalRegion,expectedUDP]; simp [BitVec.sub_eq_add_neg]
   · rw [regs.2.2.2.1,wlen]; decide
   · rw [regs.2.2.2.2.1]; exact wwidth
   · exact value
@@ -463,7 +463,7 @@ theorem ip6_store_port_granted {g : Grants} {initial before after : Cpu} (entry 
     simpa using branches.append storeGrant
   · simp only [List.length_append,List.length_map,List.length_cons,List.length_nil]; omega
   · have : t.regs.r12 = initial.rip-3712#64 := regs.2.2.1.trans wkey
-    rw [this]; simp [literalRegion,expectedUDP6]; bv_decide
+    rw [this]; simp [literalRegion,expectedUDP6]; simp [BitVec.sub_eq_add_neg]
   · rw [regs.2.2.2.1,wlen]; decide
   · rw [regs.2.2.2.2.1]; exact wwidth
   · exact value
@@ -503,7 +503,7 @@ theorem udp_call_granted {g : Grants} {initial before after stored : Cpu} {v6 : 
   have usp : u.regs.rsp = initial.regs.rsp-80#64 := by
     change v.regs.rsp - 8#64 = _
     rw [vsp]
-    bv_decide
+    simp [BitVec.sub_eq_add_neg, BitVec.add_assoc]
   have tableEq : Discv5.EntrySet.X86_64.table u = table initial := by
     simp [u,secondLinked,linked,secondSetup,movePC,Regs.set,Discv5.EntrySet.X86_64.table,
       Discv5.EntrySet.X86_64.countAddress,Discv5.EntrySet.X86_64.stateAddress,
