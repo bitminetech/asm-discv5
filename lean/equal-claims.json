@@ -1826,6 +1826,22 @@
       "proofModule": "Equal.Discv5SessionFindRISCV64"
     },
     {
+      "function": "discv5_session_put",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 240,
+      "localCalls": [
+        {"function": "discv5_session_find", "offset": 60},
+        {"function": "discv5_copy", "offset": 152},
+        {"function": "discv5_copy", "offset": 168}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SessionPutARM64Boundary",
+      "requirements": "Discv5.SessionPut.ExpectedARM64.requirements",
+      "proofModule": "Equal.Discv5SessionPutARM64"
+    },
+    {
       "function": "discv5_challenge_find",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

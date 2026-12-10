@@ -595,9 +595,15 @@ discv5_session_put(scratch, id, endpoint, write_key, read_key) -> session
 | `write_key` | input | 16 bytes |
 | `read_key` | input | 16 bytes |
 
+### Caller must
+
+- Supply a valid `StepScratch` with a readable current tick and state pointer, a readable 256-slot table with a writable selected slot, and readable argument buffers of the declared sizes.
+- Serialize access to the session table. Read-only inputs may overlap one another. Keep the writable destination and private stack separate from the other argument buffers and the linked code under their declared loans.
+- On ARM64, provide a 16-byte-aligned stack pointer with 192 private bytes for the function and its callees. Prepare the wrapper's 96-byte frame for writes and saved-register reads. The loader establishes the linked code images and executable continuation.
+
 ### Function does
 
-- Uses the slot of the same node and endpoint, else a free slot, else the slot used longest ago.
+- Uses the first occupied slot with the same node and endpoint, else the first free slot, else the slot used longest ago.
 - Sets the message counter to 0 and stores `now + 1` as the last-use marker, saturating at the largest `u64`. The two largest ticks share a marker. When occupied slots have equal oldest markers, the first slot is reused.
 
 ### Function never
@@ -614,6 +620,10 @@ discv5_session_put(scratch, id, endpoint, write_key, read_key) -> session
 - Symbol: `discv5_session_put`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the slot, not a status.
 - Argument order: `scratch`, `id`, `endpoint`, `write_key`, `read_key`.
+
+### Proofs
+
+- ARM64 Linux, Windows, and macOS. The `equal` proof checks the exact 112-byte slot, preservation of the other slots, the three linked calls, every executed memory access and its permissions, the required machine state including `x18`, and the public address trace. It bounds each execution by 123,269 retired instructions and 192 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5SessionPutARM64Boundary.lean)
 
 ## Function `discv5_challenge_find`
 
