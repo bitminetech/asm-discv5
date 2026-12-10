@@ -36,6 +36,7 @@ srcDir = "lean/Imports/ethlib"
 roots = ["EthLib"]
 globs = [
   "EthLib.Base.Address",
+  "EthLib.Cryptography.Hash.Keccak",
   "EthLib.Base.Base64",
   "EthLib.Base.BigEndian",
   "EthLib.Base.ByteOrder",

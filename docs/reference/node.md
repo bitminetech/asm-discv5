@@ -1158,6 +1158,12 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 | `enr` | input | [`Enr`](enr.md#type-enr) |
 | `record` | input | [`ByteList`](enr.md#type-bytelist) |
 
+### Caller must
+
+- Supply the checked ENR and its original record bytes. The caller establishes signature verification, that the bytes decode to the supplied ENR, and that the node ID matches the compressed key.
+- Supply valid scratch, ENR, record and state regions. The record payload occupies 1 to 300 bytes inside its `ByteList`. Serialize access to the routing state and keep the writable table and timer separate from the inputs, private stack and code.
+- On ARM64, align the argument and state buffers to 8 bytes and provide a 16-byte-aligned stack pointer with 224 private bytes for this function and its callees. The loader establishes the linked code images and executable continuation.
+
 ### Function does
 
 - Leaves out the local node and records with no UDP endpoint.
@@ -1165,7 +1171,7 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 - Leaves out a new node when `discv5_ip_fits` refuses its endpoint.
 - Keeps the old record of a known node when `discv5_ip_fits` refuses the endpoint of the newer record, with the node itself not counted.
 - Adds a member while its bucket has fewer than 16, else a replacement; with 10 replacements the oldest gives way.
-- Sets the first refresh lookup one interval ahead when it adds the first node.
+- Schedules a refresh lookup 1,000 milliseconds after the current time when it installs a record and the refresh timer is zero.
 
 ### Function never
 
@@ -1181,6 +1187,10 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 - Symbol: `discv5_node_add`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the slot or 0, not a status.
 - Argument order: `scratch`, `enr`, `record`.
+
+### Proofs
+
+- ARM64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot, record bytes, routing policy, refresh timer, all 13 linked call sites, permitted concurrent accesses, and the public address trace. It bounds every execution by 215,171 retired instructions and 224 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddARM64.lean)
 
 ## Function `discv5_node_remove`
 

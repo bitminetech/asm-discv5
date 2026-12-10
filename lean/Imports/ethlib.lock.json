@@ -18,7 +18,8 @@
     "EthLib/Serialization/Rlp/Encode.lean": "7695312bb6ac496c7c58b9850e25baa87d3b8843c0a08f5a66971bdd8736d007",
     "EthLib/Serialization/Rlp/Item.lean": "5db046b72ff4d291992539425fc85b233a5362568ede151f9dd3a277c2527e91",
     "EthLib/Serialization/Rlp/Scalar.lean": "b07b1bc1b8a15d325261e2112569b5a3fc8b7e40227108a89f43004d78d87136",
-    "LICENSE": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673"
+    "LICENSE": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673",
+    "EthLib/Cryptography/Hash/Keccak.lean": "b0164a008c35e52c3bdb07a5833917f26169ee4e55a040eade3df11e06eb7c64"
   },
   "sourceCommits": {
     "EthLib/Base/Address.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
@@ -27,6 +28,7 @@
     "EthLib/Base/Fork.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
     "EthLib/Base/U256.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
     "EthLib/Networking/Discv5/Message.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d",
-    "EthLib/Serialization/Rlp/Codec.lean": "2fd2ea60c1a77889295af8be27e466ea86af9263"
+    "EthLib/Serialization/Rlp/Codec.lean": "2fd2ea60c1a77889295af8be27e466ea86af9263",
+    "EthLib/Cryptography/Hash/Keccak.lean": "83312b82c61142a352f4d29a936ed34a136d7c4d"
   }
 }
