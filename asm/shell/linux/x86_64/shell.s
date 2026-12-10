@@ -364,25 +364,36 @@ FUNCTION discv5_shell_receive
     sub     %rcx, %rax
     jae     1f
     xor     %eax, %eax
-1:  xor     %edx, %edx
+1:  mov     %rax, %r14
+    xor     %edx, %edx
     mov     $1000, %ecx
     div     %rcx
     mov     %rax, 144(%rsp)
     imul    $1000000, %rdx, %rdx
     mov     %rdx, 152(%rsp)
-    mov     DISCV5_SHELL_SOCKET(%rbx), %rax
+    lea     144(%rsp), %rdx
+4:  mov     DISCV5_SHELL_SOCKET(%rbx), %rax
     mov     %eax, 136(%rsp)
     movl    $OS_POLLIN, 140(%rsp)           /* events, then revents 0 */
     lea     136(%rsp), %rdi
     mov     $1, %esi
-    lea     144(%rsp), %rdx
     xor     %r10d, %r10d
     mov     $8, %r8d
     SYSCALL SYS_PPOLL
     IF_ERROR 7f
     xor     %r13d, %r13d
     test    %rax, %rax
+    jnz     6f
+    test    %r14, %r14
     jz      8f
+    call    discv5_shell_now
+    cmp     (%rbp), %rax
+    jae     8f
+    /* The kernel timer reached its horizon before the caller's deadline. */
+    xor     %r14d, %r14d
+    xor     %edx, %edx
+    jmp     4b
+6:
     movl    $OS_SOCKADDR_SIZE, 128(%rsp)
     mov     DISCV5_SHELL_SOCKET(%rbx), %rdi
     lea     DISCV5_EV_DG_DATA(%r12), %rsi
