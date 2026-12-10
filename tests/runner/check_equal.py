@@ -61,6 +61,8 @@ MACOS_ARM64_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem
 SHELL_ENVIRONMENT_TARGETS = {
     SHELL_RV64_CLOCK: (("discv5_shell_now", "riscv64", "linux"), LINUX_RV64_CLOCK),
     SHELL_ARM64_CLOCK: (("discv5_shell_now", "arm64", "linux"), LINUX_ARM64_CLOCK),
+    "position-independent-shell-linux-arm64-close":
+        (("discv5_shell_close", "arm64", "linux"), {"operation": "close", "number": 57, "offset": 28}),
     SHELL_RV64_CLOCK_ENTROPY: (("discv5_shell_clock", "riscv64", "linux"), LINUX_RV64_ENTROPY),
     SHELL_ARM64_CLOCK_ENTROPY: (("discv5_shell_clock", "arm64", "linux"), LINUX_ARM64_ENTROPY),
     SHELL_X86_CLOCK: (("discv5_shell_now", "x86_64", "linux"), LINUX_X86_CLOCK),

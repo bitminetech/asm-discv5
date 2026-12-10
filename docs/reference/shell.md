@@ -266,6 +266,11 @@ discv5_shell_close(context) -> status
 |---|---|---|
 | `context` | resource context | `ShellContext` |
 
+### Caller must
+
+- Serialize access to a valid `ShellContext` and retain ownership of any live socket until close is dispatched.
+- On Linux ARM64, provide an 8-byte-aligned, readable and writable 64-byte context, a 16-byte-aligned stack pointer, and an aligned executable return address. Keep the checked instructions stable throughout the call.
+
 ### Returns
 
 - `DISCV5_OK`: The socket is closed.
@@ -290,6 +295,11 @@ discv5_shell_close(context) -> status
 - Symbol: `discv5_shell_close` (`_discv5_shell_close` on macOS).
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6); OS calls use the native convention.
 - Argument order: `context`.
+
+### Proofs
+
+- Linux ARM64. The `equal` proof checks the exact 8-byte socket field, required machine state, and at most 10 modeled steps with no private stack use. It checks that the `close` syscall detaches the owned descriptor, preserves a later reuse of its number by another owner, and retains no accesses to the caller's buffer. The entry address, context address, return address, and raw descriptor or sentinel are public. [Expected Lean statement](../../lean/Requirements/Discv5ShellCloseARM64Linux.lean)
+- The trusted Linux environment dispatches syscall 57 to `close`, eventually completes it, and preserves the declared userspace state with the result in `x0`. A late error can follow descriptor detachment. [Linux close reference](../../lean/Reference/Discv5ShellCloseLinux.lean)
 
 ## Function `discv5_shell_sockaddr`
 

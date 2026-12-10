@@ -333,6 +333,23 @@
       "proofModule": "Equal.Discv5ShellNowARM64Linux"
     },
     {
+      "function": "discv5_shell_close",
+      "isa": "arm64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-arm64-close",
+      "environment": {
+        "operation": "close",
+        "number": 57,
+        "offset": 28
+      },
+      "entryAlignment": 4,
+      "executableExtent": 40,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellCloseARM64Linux",
+      "requirements": "Discv5.ShellClose.ARM64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellCloseARM64Linux"
+    },
+    {
       "function": "discv5_shell_endpoint",
       "isa": "arm64",
       "os": "linux",
