@@ -36,11 +36,13 @@ SHELL_RV64_CLOCK_ENTROPY = "position-independent-shell-linux-rv64-clock-entropy"
 SHELL_ARM64_CLOCK_ENTROPY = "position-independent-shell-linux-arm64-clock-entropy"
 SHELL_X86_CLOCK = "position-independent-shell-linux-x86-64-clock"
 SHELL_X86_CLOCK_ENTROPY = "position-independent-shell-linux-x86-64-clock-entropy"
+SHELL_MACOS_X86_RNG = "linked-shell-macos-x86_64-rng"
 SHELL_MACOS_ARM64_RNG = "linked-shell-macos-arm64-rng"
 SHELL_WINDOWS_ARM64_RNG = "linked-shell-windows-arm64-rng"
 SHELL_WINDOWS_X86_RNG = "linked-shell-windows-x86-64-rng"
 SHELL_WINDOWS_X86_CLOCK = "linked-shell-windows-x86-64-clock"
 SHELL_WINDOWS_ARM64_CLOCK = "linked-shell-windows-arm64-clock"
+MACOS_X86_RNG = {"operation": "getentropy", "library": "libSystem", "apiAbi": "sysv", "length": 32, "offset": 44}
 MACOS_ARM64_RNG = {"operation": "getentropy", "library": "libSystem", "apiAbi": "aapcs64", "length": 32, "offset": 48}
 SHELL_MACOS_X86_CLOCK = "linked-shell-macos-x86-64-eager-clock"
 SHELL_MACOS_ARM64_CLOCK = "linked-shell-macos-arm64-eager-clock"
@@ -63,6 +65,7 @@ SHELL_ENVIRONMENT_TARGETS = {
     SHELL_ARM64_CLOCK_ENTROPY: (("discv5_shell_clock", "arm64", "linux"), LINUX_ARM64_ENTROPY),
     SHELL_X86_CLOCK: (("discv5_shell_now", "x86_64", "linux"), LINUX_X86_CLOCK),
     SHELL_X86_CLOCK_ENTROPY: (("discv5_shell_clock", "x86_64", "linux"), LINUX_X86_ENTROPY),
+    SHELL_MACOS_X86_RNG: (("discv5_shell_clock", "x86_64", "macos"), MACOS_X86_RNG),
     SHELL_MACOS_ARM64_RNG: (("discv5_shell_clock", "arm64", "macos"), MACOS_ARM64_RNG),
     SHELL_WINDOWS_ARM64_RNG: (("discv5_shell_clock", "arm64", "windows"), WINDOWS_ARM64_RNG),
     SHELL_WINDOWS_X86_RNG: (("discv5_shell_clock", "x86_64", "windows"), WINDOWS_X86_RNG),
@@ -120,7 +123,8 @@ def system_clock_import(claim):
 
 def system_rng_import(claim):
     """Return the exact named RNG relocation for its reviewed profiles."""
-    binding = {SHELL_MACOS_ARM64_RNG: {"symbol": "_getentropy", "type": "ARM64_GOT_PAIR"},
+    binding = {SHELL_MACOS_X86_RNG: {"symbol": "_getentropy", "type": "X86_64_RELOC_GOT"},
+               SHELL_MACOS_ARM64_RNG: {"symbol": "_getentropy", "type": "ARM64_GOT_PAIR"},
                SHELL_WINDOWS_ARM64_RNG: {"symbol": "BCryptGenRandom", "type": "IMAGE_REL_ARM64_BRANCH26"},
                SHELL_WINDOWS_X86_RNG: {"symbol": "BCryptGenRandom", "type": "IMAGE_REL_AMD64_REL32"}}.get(claim["profile"])
     return None if binding is None else {**binding, "offset": environment_boundary(claim)["offset"]}
@@ -129,7 +133,7 @@ def system_rng_import(claim):
 def shell_calls(claim):
     """Accept only the target-specific checked local clock call."""
     offsets = {SHELL_RV64_CLOCK_ENTROPY: 20, SHELL_ARM64_CLOCK_ENTROPY: 28, SHELL_X86_CLOCK_ENTROPY: 22,
-               SHELL_WINDOWS_ARM64_RNG: 28, SHELL_WINDOWS_X86_RNG: 22, SHELL_MACOS_ARM64_RNG: 28}
+               SHELL_WINDOWS_ARM64_RNG: 28, SHELL_WINDOWS_X86_RNG: 22, SHELL_MACOS_ARM64_RNG: 28, SHELL_MACOS_X86_RNG: 22}
     offset = offsets.get(claim["profile"])
     expected = [] if offset is None else [{"offset": offset, "function": "discv5_shell_now"}]
     if claim.get("localCalls", []) != expected:

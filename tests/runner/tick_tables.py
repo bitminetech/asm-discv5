@@ -192,6 +192,21 @@ def validate_rng_evidence(claim, record, kinds, binding):
             evidence.get("instruction") != hex(instruction) or evidence.get("artifactSha256") != record["archive"]["sha256"] or
             evidence.get("symbol") != binding["symbol"] or evidence.get("relocations") != pair):
             raise ValueError("incorrect macOS named RNG archive binding")
+    elif claim["profile"] == "linked-shell-macos-x86_64-rng":
+        evidence = record["archive"].get("rngImportRelocations", {})
+        try:
+            stub = int(evidence["stub"], 16)
+            call = bytes.fromhex(evidence["callEncoding"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("missing macOS named RNG archive evidence") from error
+        relocation = [{"address": hex(stub + 2), "type": "X86_64_RELOC_GOT", "symbol": binding["symbol"]}]
+        branches = [r for r in record["archive"].get("localRelocations", []) if r.get("offset") == offset + 1]
+        branch = {"offset": offset + 1, "type": "X86_64_RELOC_BRANCH", "targetSymbol": ".Lshell_clock_entropy"}
+        if (branches != [branch] or len(call) != 5 or call[0] != 0xe8 or
+            instruction + 5 + int.from_bytes(call[1:], "little", signed=True) != stub or
+            evidence.get("instruction") != hex(instruction) or evidence.get("artifactSha256") != record["archive"]["sha256"] or
+            evidence.get("symbol") != binding["symbol"] or evidence.get("relocations") != relocation):
+            raise ValueError("incorrect macOS named RNG archive binding")
     else:
         expected = {"instruction": hex(instruction), "relocation": hex(instruction + (isa == "x86_64")),
                     "type": binding["type"], "symbol": binding["symbol"]}

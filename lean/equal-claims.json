@@ -220,6 +220,27 @@
       "proofModule": "Equal.Discv5ShellClockARM64Macos"
     },
     {
+      "function": "discv5_shell_clock",
+      "isa": "x86_64",
+      "os": "macos",
+      "profile": "linked-shell-macos-x86_64-rng",
+      "environment": {
+        "operation": "getentropy",
+        "library": "libSystem",
+        "apiAbi": "sysv",
+        "length": 32,
+        "offset": 44
+      },
+      "entryAlignment": 1,
+      "executableExtent": 73,
+      "localCalls": [{"offset": 22, "function": "discv5_shell_now"}],
+      "macosSymbol": "_discv5_shell_clock",
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellClockX86_64Macos",
+      "requirements": "Discv5.ShellClock.X86_64.Macos.requirements",
+      "proofModule": "Equal.Discv5ShellClockX86_64Macos"
+    },
+    {
       "function": "discv5_send_packet",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

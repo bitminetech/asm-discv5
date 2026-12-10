@@ -193,6 +193,34 @@ def macos_archive_clock(archive, tools, evidence, body, stub_image, expected, lo
                 "relocations": [{"address": hex(a), "type": k, "symbol": n} for a, k, n in pair]}
 
 
+def macos_archive_x86_rng(archive, tools, evidence, body, expected, local_calls):
+    with tempfile.TemporaryDirectory(prefix="discv5-rng-") as directory:
+        obj = Path(directory) / "shell.o"
+        obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "shell.o"]))
+        base, data = tools["text_bytes"](obj, "__text")
+        start = int(evidence["address"], 16)
+        stub = start + x86_calls(body, [*local_calls, expected])[expected["offset"]]
+        symbols = subprocess.check_output(["llvm-nm", "--defined-only", obj], text=True)
+        if tools["symbol_address"](symbols, ".Lshell_clock_entropy") != stub:
+            raise ValueError(f"{archive}: RNG call does not reach its local thunk")
+        if data[stub-base:stub-base+6] != bytes.fromhex("ff2500000000"):
+            raise ValueError(f"{archive}: unexpected unrelocated RNG thunk")
+        call_site = start + expected["offset"] + 1
+        relocations = tools["text_relocations"](obj, "__text")
+        call_relocations = [r for r in relocations if r[0] == call_site]
+        if call_relocations != [(call_site, "X86_64_RELOC_BRANCH", ".Lshell_clock_entropy")]:
+            raise ValueError(f"{archive}: RNG call relocation differs from the named thunk")
+        expected_reloc = (stub + 2, "X86_64_RELOC_GOT", expected["symbol"] + "@GOTPCREL")
+        touches = [r for r in relocations if stub <= r[0] < stub + 6]
+        if touches != [expected_reloc]:
+            raise ValueError(f"{archive}: RNG thunk relocation differs from the named GOT entry")
+        undefined = subprocess.check_output(["llvm-nm", "--undefined-only", "--format=just-symbols", obj], text=True).splitlines()
+        if undefined.count(expected["symbol"]) != 1:
+            raise ValueError(f"{archive}: missing named RNG import")
+        return {"stub": hex(stub), "symbol": expected["symbol"],
+                "relocations": [{"address": hex(stub + 2), "type": "X86_64_RELOC_GOT", "symbol": expected["symbol"]}]}
+
+
 def macos_clock_slot(binary, library, symbol, slot):
     indirect = subprocess.check_output(["llvm-objdump", "--macho", "--indirect-symbols", binary], text=True)
     blocks = re.findall(r"^Indirect symbols for \(__DATA_CONST,__got\)[^\n]*\n(.*?)(?=^Indirect symbols|\Z)", indirect, re.M | re.S)
@@ -225,17 +253,17 @@ def linked_macos_x86_clock(binary, evidence, body, expected, environment):
             "library": environment["library"], "symbol": expected["symbol"]}
 
 
-def linked_windows_x86_clock(binary, tools, evidence, body, stub_image, expected, environment):
+def linked_x86_import(binary, tools, evidence, body, stub_image, expected, environment, os_name="windows"):
     start_pc = int(evidence["address"], 16)
     offset = expected["offset"]
     stub = start_pc + x86_calls(body, [expected])[offset]
-    base, data = tools["text_bytes"](binary, ".text")
+    base, data = tools["text_bytes"](binary, "__text" if os_name == "macos" else ".text")
     pos = stub - base
     if not 0 <= pos <= len(data) - 6 or data[pos:pos+6] != stub_image or stub_image[:2] != b"\xff\x25":
         raise ValueError(f"{binary}: x86 clock import thunk differs from modeled image")
-    tools["check_linked_mapping"](binary, "windows", stub, 6)
+    tools["check_linked_mapping"](binary, os_name, stub, 6)
     slot = stub + 6 + int.from_bytes(stub_image[2:], "little", signed=True)
-    windows_clock_slot(binary, environment["library"], expected["symbol"], slot)
+    (macos_clock_slot if os_name == "macos" else windows_clock_slot)(binary, environment["library"], expected["symbol"], slot)
     return {"instruction": hex(start_pc + offset), "stub": hex(stub), "slot": hex(slot),
             "library": environment["library"], "symbol": expected["symbol"],
             "apiAbi": environment["apiAbi"], "stubSha256": hashlib.sha256(stub_image).hexdigest()}
@@ -323,6 +351,8 @@ def verify(build, claims, modeled, modeled_data=None):
             if os_name == "macos" and (not shell or rng_import is None):
                 native_calls = {offset: registered[isa, callee].get("macosSymbol", callee)
                                 for offset, callee in calls_at.items()}
+            if os_name == "macos" and isa == "x86_64" and rng_import is not None:
+                native_calls = {**native_calls, rng_import["offset"]: ".Lshell_clock_entropy"}
             image = {symbol: body}
             local_data = [expected_data[isa, fn, binding["name"]] for binding in claim.get("localData", [])]
             archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
@@ -333,15 +363,19 @@ def verify(build, claims, modeled, modeled_data=None):
             if rng_import is not None and os_name == "windows":
                 archive[symbol]["rngImportRelocation"] = archive[symbol].pop("clockImportRelocation")
             if os_name == "macos" and clock_import is not None and not direct_got:
-                imported = macos_archive_clock(
-                    directory / "libasm-discv5.a", tools, archive[symbol], body, stub_image, clock_import,
-                    shell_calls if rng_import is not None else (), rng_import is not None)
+                if isa == "x86_64" and rng_import is not None:
+                    imported = macos_archive_x86_rng(
+                        directory / "libasm-discv5.a", tools, archive[symbol], body, clock_import, shell_calls)
+                else:
+                    imported = macos_archive_clock(
+                        directory / "libasm-discv5.a", tools, archive[symbol], body, stub_image, clock_import,
+                        shell_calls if rng_import is not None else (), rng_import is not None)
                 if rng_import is None:
                     archive[symbol]["clockImportRelocations"] = imported
                 else:
                     site = rng_import["offset"]
                     imported.update({"instruction": hex(int(archive[symbol]["address"], 16) + site),
-                                     "callEncoding": body[site:site+4].hex(),
+                                     "callEncoding": body[site:site+(5 if isa == "x86_64" else 4)].hex(),
                                      "artifactSha256": archive[symbol]["sha256"]})
                     archive[symbol]["rngImportRelocations"] = imported
             suffix = ".exe" if os_name == "windows" else ""
@@ -371,8 +405,8 @@ def verify(build, claims, modeled, modeled_data=None):
                         record[name]["clockImport"] = linked_macos_x86_clock(
                             binary, record[name], body, clock_import, environment)
                     elif isa == "x86_64":
-                        record[name]["clockImport"] = linked_windows_x86_clock(
-                            binary, tools, record[name], body, stub_image, clock_import, environment)
+                        record[name]["clockImport"] = linked_x86_import(
+                            binary, tools, record[name], body, stub_image, clock_import, environment, os_name)
                     else:
                         record[name]["clockImport"] = linked_clock_import(
                             binary, os_name, tools, record[name], body, stub_image, clock_import, environment,
