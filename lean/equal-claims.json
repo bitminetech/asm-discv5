@@ -773,6 +773,29 @@
       "proofModule": "Equal.Discv5SetEndpointX86_64"
     },
     {
+      "function": "discv5_set_endpoint",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 204,
+      "localCalls": [
+        {"function": "discv5_entry_set", "offset": 62},
+        {"function": "discv5_entry_set", "offset": 106},
+        {"function": "discv5_store_be", "offset": 150},
+        {"function": "discv5_entry_set", "offset": 164}
+      ],
+      "localData": [
+        {"name": "ip", "site": 46, "view": "Discv5.SetEndpoint.RISCV64.expectedIP"},
+        {"name": "udp", "site": 70, "view": "Discv5.SetEndpoint.RISCV64.expectedUDP"},
+        {"name": "ip6", "site": 90, "view": "Discv5.SetEndpoint.RISCV64.expectedIP6"},
+        {"name": "udp6", "site": 114, "view": "Discv5.SetEndpoint.RISCV64.expectedUDP6"}
+      ],
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5SetEndpointRISCV64",
+      "requirements": "Discv5.SetEndpoint.RISCV64.requirements",
+      "proofModule": "Equal.Discv5SetEndpointRISCV64"
+    },
+    {
       "function": "discv5_equal",
       "isa": "arm64",
       "profile": "position-independent-core-leaf",
