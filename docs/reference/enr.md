@@ -800,12 +800,20 @@ discv5_set_endpoint(state, endpoint) -> 0 or 1
 | `state` | state | [`State`](node.md#type-state) |
 | `endpoint` | input | [`Endpoint`](node.md#type-endpoint) |
 
+### Caller must
+
+- Supply a readable endpoint and a writable, initialized table of up to 16 valid entries in ENR key order.
+- Keep the endpoint, table, and private stack disjoint. Serialize access to the shared table.
+- On ARM64, supply a 16-byte-aligned stack pointer with 208 private bytes for this function and its callees. The loader must keep the checked linked code and ENR key literals stable throughout the call.
+
 ### Function does
 
 - Sets "ip" (4 bytes) and "udp" for family 4, or "ip6" (16 bytes) and "udp6" for family 6.
 - Sets no port entry for port 0, and no entry at all for another family.
 - Writes a port below 256 as 1 byte, else 2 bytes.
-- Returns 1 when an entry did not fit, else 0. The caller restores the entries then.
+- For a port of at least 65536, the two bytes are the low 16 bits, in big-endian order.
+- Retains a successful entry update if another entry does not fit.
+- Returns 1 when an entry did not fit, else 0. `discv5_record_change` restores its snapshot on failure.
 
 ### Function never
 
@@ -822,6 +830,10 @@ discv5_set_endpoint(state, endpoint) -> 0 or 1
 - Symbol: `discv5_set_endpoint`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 0 or 1, not a status.
 - Argument order: `state`, `endpoint`.
+
+### Proofs
+
+- ARM64 Linux, Windows, and macOS. The `equal` proof covers every table byte, partial updates, and the full `u64` port input. It checks four linked call sites and four ENR key literals, with a bound of 13,200 retired instructions and a 208-byte stack loan. [ARM64 requirements](../../lean/Requirements/Discv5SetEndpointARM64.lean)
 
 ## Function `discv5_owned_key`
 
