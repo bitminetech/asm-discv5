@@ -364,7 +364,8 @@ FUNCTION discv5_shell_receive
     msub    x11, x12, x9, x11
     cmp     x11, #0
     cinc    x12, x12, ne                  /* ceiling without overflow in the numerator */
-    add     x24, x0, x12                   /* absolute Mach continuous tick */
+    adds    x24, x0, x12                  /* absolute Mach continuous tick */
+    b.cs    Lrecv_unarmed                /* no remaining Mach tick can reach until */
 
     mov     w0, #0                       /* PTHREAD_CANCEL_DISABLE */
     add     x1, sp, #RECV_CANCEL
