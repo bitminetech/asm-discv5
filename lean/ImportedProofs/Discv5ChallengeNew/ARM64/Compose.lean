@@ -99,7 +99,9 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
   }
   obtain ⟨t, trace, actual, ip, kept, result, _, _, frame, _, count⟩ :=
     copy_advance entry before source fits retFit alignment
-  obtain ⟨events, native, len⟩ := copy_replay (base := s.pc) actual.1
+  have ops := (_root_.ARM64.discv5_copy.equal.effects _ _ _
+    (copy_entry entry before source fits retFit alignment) actual).2
+  obtain ⟨events, native, len⟩ := copy_replay (base := s.pc) actual.1 ops
   have mem := copy_exact_memory entry before source fits retFit alignment actual
   have reg (r : BitVec 5) (r0 : r ≠ 0#5) (r1 : r ≠ 1#5) (r2 : r ≠ 2#5) (r3 : r ≠ 3#5) (lr : r ≠ 30#5) :
       t.readReg64 (.gpr r) = v.readReg64 (.gpr r) :=

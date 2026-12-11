@@ -19,7 +19,7 @@ theorem lookup_native {s v : State} {sha calls} (entry : Entry s sha calls)
   cases selected : matchedSlot s with
   | none =>
     rw [show lookupChoice s = [lookupChoiceCode] by simp [lookupChoice, selected]]
-    exact .retire live fetched (first.symm ▸ .nil mid)
+    exact .retire (.localStep (by decide)) live fetched (first.symm ▸ .nil mid)
   | some i =>
     have midPC : mid.pc = site s.pc 204 := by
       have addr : v.readReg64 .x0 = nodeAddress s i := by simpa [selected] using found
@@ -36,7 +36,7 @@ theorem lookup_native {s v : State} {sha calls} (entry : Entry s sha calls)
         have h : runDecoded [lookupChoiceCode] v = mid := rfl
         rw [← h, lookup_choice]; exact loaded)
       (finished.2.2.2.1.trans live)
-    exact .retire live fetched (first.symm ▸ tail)
+    exact .retire (.localStep (by decide)) live fetched (first.symm ▸ tail)
 
 theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     (frame : Frame s v.mem) (start : v.pc = site s.pc 200) (live : v.status = .Running)
