@@ -41,6 +41,8 @@ RANDOM_ARM64_EXTENT = 184
 
 MESSAGE_DECRYPT = runpy.run_path(str(Path(__file__).with_name("check_message_decrypt_arm64.py")))
 GCM_ARM64 = MESSAGE_DECRYPT["GCM_ARM64"]
+SEND_WHOAREYOU = runpy.run_path(str(Path(__file__).with_name("check_send_whoareyou_arm64_images.py")))
+CTR_ARM64 = SEND_WHOAREYOU["CTR_ARM64"]
 
 
 def riscv_import(spec):
@@ -100,6 +102,12 @@ def imported_call(claim):
             or specification != SHA256_RISCV64 or claim.get("entryAlignment") != 4
             or claim.get("executableExtent") != 120):
             raise ValueError("RISC-V Reseed requires its exact reviewed Copy and SHA-256 bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_send_whoareyou", "arm64", None):
+        if (claim.get("localCalls") != SEND_WHOAREYOU["LOCAL_CALLS"] or claim.get("localData")
+            or specification != CTR_ARM64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != 228):
+            raise ValueError("ARM64 WHOAREYOU requires its exact Copy, SendPacket, and AES CTR bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_message_decrypt", "arm64", None):
         if (claim.get("localCalls") != [MESSAGE_DECRYPT["COPY_CALL"]] or claim.get("localData")
@@ -248,6 +256,9 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec == CTR_ARM64:
+        SEND_WHOAREYOU["check_receipt"](target, record)
+        return
     if spec == GCM_ARM64:
         if keys != {"copyCall"}:
             raise ValueError(f"{target}: incomplete ARM64 message decryption evidence")
@@ -350,6 +361,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
     if any(imported_call(claim) == GCM_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5MessageDecrypt.ARM64.Code")
+    if any(imported_call(claim) == CTR_ARM64 for claim in claims):
+        examples.append("import Requirements.Discv5SendWhoareyouARM64")
     if any(imported_call(claim) == HASH_X86 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashX86_64.Call")
     if any(imported_call(claim) in (SHA256_X86, RANDOM_X86) for claim in claims):
@@ -367,6 +380,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
+            if spec == CTR_ARM64:
+                examples.extend(SEND_WHOAREYOU["lean_bindings"](record))
+                continue
             if spec == GCM_ARM64:
                 examples.extend(MESSAGE_DECRYPT["lean_bindings"](record))
                 continue
@@ -646,3 +662,95 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                                               leaf["module"], leaf["theorem"], leaf["requirements"],
                                               *consumers], check=True)
     return source, keccak, combined_path
+
+
+def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None):
+    """Build the ARM64 CTR proof beside the sealed EthLib Packet provider."""
+    if not claims or any(imported_call(claim) != CTR_ARM64 for claim in claims):
+        raise ValueError("unexpected claim in the ARM64 CTR proof environment")
+    root = Path(tempfile.mkdtemp(prefix="ctr-equal-", dir=trusted / ".lake"))
+    crypto = root / "crypto"
+    crypto.mkdir()
+    git(crypto, "init", "-q")
+    location = selected_source or "https://github.com/bitminetech/asm-crypto.git"
+    git(crypto, "fetch", "--quiet", "--depth", "1", str(location), CTR_ARM64["revision"])
+    git(crypto, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+    git(crypto, "fetch", "--quiet", "--depth", "1", str(location), SHA256_ARM64["revision"])
+    git(crypto, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
+    SEND_WHOAREYOU["check_crypto_source"](crypto)
+    pinned_source(crypto, trusted, CTR_ARM64, native_pin=crypto)
+
+    modules = (
+        CTR_ARM64["module"], "Proofs.AES128CTR.ARM64PlatformFrame",
+        SHA256_ARM64["module"], "Proofs.ARM64.ImportedLinearFetch",
+        "Proofs.HMACSHA256.ARM64FrameTrace",
+    )
+    subprocess.run(["lake", "build", *(f"+{module}:olean" for module in modules)], cwd=crypto, check=True)
+    upstream = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=crypto, text=True).strip()
+    mixed = root / "mixed"
+    local = trusted / ".lake/build/lib/lean"
+    imported = crypto / ".lake/build/lib/lean"
+    overlaps = {"Proofs.Baseline", "EthLib.Base.Bytes", "EthLib.Base.ByteOrder"}
+    for artifact in imported.rglob("*.olean"):
+        relative = artifact.relative_to(imported)
+        module = ".".join(relative.with_suffix("").parts)
+        if ((local / relative).is_file() and module not in overlaps and not module.startswith("Arm64.")):
+            raise ValueError(f"overlapping module providers for {module}")
+    shutil.copytree(local, mixed)
+    shutil.copytree(imported, mixed, dirs_exist_ok=True)
+
+    packet = root / "packet"
+    namespaced_packet = root / "packet-namespaced"
+    toolchain = lean.parent.parent
+    command = docker(image, trusted, ((trusted, "ro"), (toolchain, "ro"), (root, "rw")))
+    subprocess.run(command + ["python3", "-I", "tests/runner/build_ethlib_packet_provider.py",
+                              "--lean", str(lean), "--out", str(packet)], check=True)
+    subprocess.run(command + ["python3", "-I", "tests/runner/build_ethlib_packet_provider.py",
+                              "--lean", str(lean), "--out", str(namespaced_packet), "--namespaced"], check=True)
+    shutil.copytree(namespaced_packet / "EthLibPacket", mixed / "EthLibPacket")
+
+    local_baseline = (trusted / "lean/Proofs/Baseline.lean").read_text()
+    if not local_baseline.startswith("import Init\n"):
+        raise ValueError("unexpected local baseline import header")
+    generated = mixed / "Proofs/Baseline.lean"
+    generated.write_text((crypto / "lean/Proofs/Baseline.lean").read_text() + "\n" +
+                         local_baseline.removeprefix("import Init\n"))
+    for companion in generated.parent.glob("Baseline.olean.*"):
+        companion.unlink()
+
+    path = f"{mixed}:{lean_path}:{upstream}"
+    lean_command = command + ["env", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
+                              str(lean), "-DwarningAsError=true", "--tstack=400000"]
+    subprocess.run(lean_command + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
+                                   str(generated)], check=True)
+    built = set()
+    parser = trusted / "tests/runner/lean/EqualImports.lean"
+
+    def build_local(module):
+        if module in built:
+            return
+        if not re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module):
+            raise ValueError(f"unsupported local imported-proof module {module}")
+        relative = Path(*module.split(".")).with_suffix(".lean")
+        source = trusted / "lean" / relative
+        dependencies = subprocess.check_output([str(lean), "--run", str(parser), str(source)],
+                                               cwd=trusted, text=True).splitlines()
+        for dependency in dependencies:
+            if dependency.startswith(("ImportedProofs.", "Requirements.")):
+                build_local(dependency)
+        output = (mixed / relative).with_suffix(".olean")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(lean_command + ["-R", str(trusted / "lean"), "-o", str(output), str(source)], check=True)
+        built.add(module)
+
+    consumers = sorted(claim["expectedModule"] for claim in claims)
+    for claim in claims:
+        build_local(claim["expectedModule"])
+        for module in claim.get("supportModules", []):
+            build_local(module)
+    subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
+                                   "--namespaced", str(packet), path, *consumers], check=True)
+    subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
+                                   lean_path, upstream, path, CTR_ARM64["module"], CTR_ARM64["theorem"],
+                                   CTR_ARM64["requirements"], *consumers], check=True)
+    return crypto, path

@@ -815,6 +815,13 @@ discv5_send_whoareyou(scratch, challenge) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `challenge` | input | `ChallengeSlot` |
 
+### Caller must
+
+- Provide a readable WHOAREYOU challenge slot with a valid endpoint and a writable step scratch buffer.
+- Provide a writable action queue with a valid header, capacity, and eight-byte-aligned used count.
+- Keep the scratch, challenge slot, action queue, and private stack regions disjoint.
+- On ARM64, provide a 16-byte-aligned stack with 1,520 bytes available for the caller and its nested calls.
+
 ### Function does
 
 - Masks the bytes after the IV with the first 16 bytes of the challenged node ID and adds a SEND action.
@@ -834,6 +841,17 @@ discv5_send_whoareyou(scratch, challenge) -> nothing
 - Symbol: `discv5_send_whoareyou`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `challenge`.
+
+### Proofs
+
+The ARM64 proof covers the Linux, Windows, and macOS core wrapper. It checks
+the 63-byte WHOAREYOU packet against EthLib's pinned packet encoder, including
+the masking key derived from the first 16 bytes of the peer ID. The SEND action
+contains the stored endpoint and its core ABI padding when the queue has room.
+The queue contents and count are preserved when fewer than 120 bytes are available.
+
+- [ARM64 requirements](../../lean/Requirements/Discv5SendWhoareyouARM64.lean)
+- [ARM64 equality](../../lean/Equal/Discv5SendWhoareyouARM64.lean)
 
 ## Function `discv5_request_find`
 

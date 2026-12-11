@@ -2805,6 +2805,49 @@
       "proofModule": "Equal.Discv5HashX86_64"
     },
     {
+      "function": "discv5_send_whoareyou",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 228,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 104
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 172
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 184
+        },
+        {
+          "function": "discv5_send_packet",
+          "offset": 196
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "Proofs.AES128CTR.ARM64WrapperBaseline",
+        "theorem": "Crypto.AES128CTR.ARM64.aes128_ctr.equal",
+        "requirements": "Crypto.AES128CTR.ARM64.aes128_ctr.requirements",
+        "symbol": "crypto_aes128_ctr",
+        "abi": "aapcs64",
+        "offset": 124,
+        "referenceTheorem": "Discv5.SendWhoareyou.reference_agrees"
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SendWhoareyouARM64",
+      "requirements": "Discv5.SendWhoareyou.ARM64.requirements",
+      "proofModule": "Equal.Discv5SendWhoareyouARM64",
+      "supportModules": [
+        "ImportedProofs.Discv5SendWhoareyouARM64.Consequences"
+      ]
+    },
+    {
       "function": "discv5_message_decrypt",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",
