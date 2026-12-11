@@ -336,6 +336,7 @@ END_FUNCTION discv5_shell_send
 .set RECV_CANCEL, 168
 .set RECV_HANDLER, 176
 .set RECV_THREAD, 200
+.set RECV_FDSET, 208
 .set RECV_FRAME, 216
 .set RECV_KQCHANGE, RECV_ADDR
 .set RECV_KQRECEIPT, RECV_ADDR + 48
@@ -365,7 +366,8 @@ FUNCTION discv5_shell_receive
     mov     %rax, RECV_THREAD(%rsp)
     lea     Lrecv_cancel_close(%rip), %rcx
     mov     %rcx, RECV_HANDLER(%rsp)
-    mov     RECV_QUEUE(%rsp), %ecx
+    movq    $0, RECV_FDSET(%rsp)
+    lea     RECV_QUEUE(%rsp), %rcx
     mov     %rcx, RECV_HANDLER+8(%rsp)
     mov     8(%rax), %rcx                 /* pthread_cleanup_push SDK layout */
     mov     %rcx, RECV_HANDLER+16(%rsp)
@@ -408,18 +410,62 @@ FUNCTION discv5_shell_receive
     test    %eax, %eax
     js      Lrecv_timed_error
     movzwl  RECV_POLLS+6(%rsp), %r14d
+    test    %r14d, %r14d
+    jnz     Lrecv_release
+    cmpw    $OS_POLLIN, RECV_QUEUE+6(%rsp)
+    je      Lrecv_release
+
+    /* A failed poll association can report POLLNVAL. Fall back to a
+       cancellable select that inspects the live descriptors directly. */
+    xor     %edi, %edi
+    xor     %esi, %esi
+    CALL_GLOBAL pthread_setcancelstate
+    mov     RECV_POLLS(%rsp), %r15d
+    cmp     RECV_QUEUE(%rsp), %r15d
+    cmovb   RECV_QUEUE(%rsp), %r15d
+    mov     %r15d, %edi
+    shr     $5, %edi
+    inc     %edi
+    mov     $4, %esi
+    CALL_GLOBAL calloc
+    test    %rax, %rax
+    jz      Lrecv_select_alloc_error
+    mov     %rax, RECV_FDSET(%rsp)
+    mov     RECV_POLLS(%rsp), %ecx
+    btsl    %ecx, (%rax)
+    mov     RECV_QUEUE(%rsp), %ecx
+    btsl    %ecx, (%rax)
+    mov     RECV_CANCEL(%rsp), %edi
+    xor     %esi, %esi
+    CALL_GLOBAL pthread_setcancelstate
+    lea     1(%r15), %edi
+    mov     RECV_FDSET(%rsp), %rsi
+    xor     %edx, %edx
+    xor     %ecx, %ecx
+    xor     %r8d, %r8d
+    CALL_GLOBAL select$DARWIN_EXTSN
+    test    %eax, %eax
+    js      Lrecv_timed_error
+    mov     RECV_FDSET(%rsp), %rax
+    mov     RECV_POLLS(%rsp), %ecx
+    btl     %ecx, (%rax)
+    setc    %r14b
     jmp     Lrecv_release
+Lrecv_select_alloc_error:
+    ERRNO   %r13d
+    jmp     Lrecv_release_disabled
 Lrecv_timed_error:
     ERRNO   %r13d
 Lrecv_release:
     xor     %edi, %edi
     xor     %esi, %esi
     CALL_GLOBAL pthread_setcancelstate
+Lrecv_release_disabled:
     mov     RECV_THREAD(%rsp), %rax
     mov     RECV_HANDLER+16(%rsp), %rcx
     mov     %rcx, 8(%rax)                 /* pthread_cleanup_pop */
-    mov     RECV_QUEUE(%rsp), %edi
-    CALL_GLOBAL close$NOCANCEL
+    lea     RECV_QUEUE(%rsp), %rdi
+    call    Lrecv_cancel_close
 Lrecv_restore_cancel:
     mov     RECV_CANCEL(%rsp), %edi
     xor     %esi, %esi
@@ -484,6 +530,15 @@ Lrecv_datagram:
 9:  xor     %eax, %eax
     SLEAVE  RECV_FRAME
 Lrecv_cancel_close:
+    mov     RECV_FDSET-RECV_QUEUE(%rdi), %rax
+    mov     (%rdi), %edi
+    test    %rax, %rax
+    jz      Lrecv_cancel_close_fd
+    push    %rdi
+    mov     %rax, %rdi
+    CALL_GLOBAL free
+    pop     %rdi
+Lrecv_cancel_close_fd:
     jmp     _close$NOCANCEL
 END_FUNCTION discv5_shell_receive
 

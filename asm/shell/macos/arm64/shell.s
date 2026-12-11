@@ -323,6 +323,7 @@ END_FUNCTION discv5_shell_send
 .set RECV_CANCEL, 224
 .set RECV_HANDLER, 232
 .set RECV_THREAD, 256
+.set RECV_FDSET, 264
 .set RECV_LOCALS, 208
 .set RECV_KQCHANGE, RECV_ADDR
 .set RECV_KQRECEIPT, RECV_ADDR + 48
@@ -376,7 +377,8 @@ FUNCTION discv5_shell_receive
     CALL_GLOBAL pthread_self
     str     x0, [sp, #RECV_THREAD]
     adr     x9, Lrecv_cancel_close
-    ldr     w10, [sp, #RECV_QUEUE]
+    str     xzr, [sp, #RECV_FDSET]
+    add     x10, sp, #RECV_QUEUE
     stp     x9, x10, [sp, #RECV_HANDLER]
     ldr     x9, [x0, #8]                 /* pthread_cleanup_push SDK layout */
     str     x9, [sp, #(RECV_HANDLER + 16)]
@@ -419,7 +421,60 @@ FUNCTION discv5_shell_receive
     CALL_GLOBAL poll
     tbnz    w0, #31, Lrecv_timed_error
     ldrh    w22, [sp, #(RECV_POLLS + 6)]
+    cbnz    w22, Lrecv_release
+    ldrh    w9, [sp, #(RECV_QUEUE + 6)]
+    cmp     w9, #OS_POLLIN
+    b.eq    Lrecv_release
+
+    /* A failed poll association can report POLLNVAL. Fall back to a
+       cancellable select that inspects the live descriptors directly. */
+    mov     w0, #0
+    mov     x1, #0
+    CALL_GLOBAL pthread_setcancelstate
+    ldr     w9, [sp, #RECV_POLLS]
+    ldr     w10, [sp, #RECV_QUEUE]
+    cmp     w9, w10
+    csel    w24, w9, w10, hi
+    lsr     w0, w24, #5
+    add     w0, w0, #1
+    mov     w1, #4
+    CALL_GLOBAL calloc
+    cbz     x0, Lrecv_select_alloc_error
+    str     x0, [sp, #RECV_FDSET]
+    mov     x11, x0
+    ldr     w9, [sp, #RECV_POLLS]
+    lsr     w10, w9, #5
+    mov     w12, #1
+    lsl     w12, w12, w9
+    str     w12, [x11, w10, uxtw #2]
+    ldr     w9, [sp, #RECV_QUEUE]
+    lsr     w10, w9, #5
+    mov     w12, #1
+    lsl     w12, w12, w9
+    ldr     w13, [x11, w10, uxtw #2]
+    orr     w13, w13, w12
+    str     w13, [x11, w10, uxtw #2]
+    ldr     w0, [sp, #RECV_CANCEL]
+    mov     x1, #0
+    CALL_GLOBAL pthread_setcancelstate
+    add     w0, w24, #1
+    ldr     x1, [sp, #RECV_FDSET]
+    mov     x2, #0
+    mov     x3, #0
+    mov     x4, #0
+    CALL_GLOBAL select$DARWIN_EXTSN
+    tbnz    w0, #31, Lrecv_timed_error
+    ldr     x11, [sp, #RECV_FDSET]
+    ldr     w9, [sp, #RECV_POLLS]
+    lsr     w10, w9, #5
+    ldr     w12, [x11, w10, uxtw #2]
+    lsr     w12, w12, w9
+    and     w22, w12, #1
     b       Lrecv_release
+Lrecv_select_alloc_error:
+    ERRNO
+    mov     w23, w0
+    b       Lrecv_release_disabled
 Lrecv_timed_error:
     ERRNO
     mov     w23, w0
@@ -427,11 +482,12 @@ Lrecv_release:
     mov     w0, #0
     mov     x1, #0
     CALL_GLOBAL pthread_setcancelstate
+Lrecv_release_disabled:
     ldr     x10, [sp, #RECV_THREAD]
     ldr     x9, [sp, #(RECV_HANDLER + 16)]
     str     x9, [x10, #8]                /* pthread_cleanup_pop */
-    ldr     w0, [sp, #RECV_QUEUE]
-    CALL_GLOBAL close$NOCANCEL
+    add     x0, sp, #RECV_QUEUE
+    bl      Lrecv_cancel_close
 Lrecv_restore_cancel:
     ldr     w0, [sp, #RECV_CANCEL]
     mov     x1, #0
@@ -502,6 +558,15 @@ Lrecv_datagram:
 9:  mov     x0, #DISCV5_OK
     SLEAVE  RECV_LOCALS
 Lrecv_cancel_close:
+    ldr     x9, [x0, #(RECV_FDSET - RECV_QUEUE)]
+    ldr     w10, [x0]
+    cbz     x9, Lrecv_cancel_close_fd
+    stp     x10, x30, [sp, #-16]!
+    mov     x0, x9
+    CALL_GLOBAL free
+    ldp     x10, x30, [sp], #16
+Lrecv_cancel_close_fd:
+    mov     w0, w10
     b       _close$NOCANCEL
 END_FUNCTION discv5_shell_receive
 
