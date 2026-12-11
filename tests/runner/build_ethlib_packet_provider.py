@@ -8,7 +8,7 @@ import re
 import subprocess
 
 
-def build(root: Path, destination: Path, lean: Path) -> None:
+def build(root: Path, destination: Path, lean: Path, *, namespaced: bool = False) -> None:
     imports = root / "lean/Imports"
     vendor = imports / "ethlib-packet"
     manifest = json.loads((imports / "ethlib-packet.lock.json").read_text())
@@ -25,6 +25,13 @@ def build(root: Path, destination: Path, lean: Path) -> None:
 
     destination.mkdir(parents=True, exist_ok=False)
     built: set[str] = set()
+    source_root = destination / "source" if namespaced else vendor
+    if namespaced:
+        for name, path in files.items():
+            if name.endswith(".lean"):
+                target = source_root / name.replace("EthLib/", "EthLibPacket/", 1)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(re.sub(r"\bEthLib\b", "EthLibPacket", path.read_text()))
 
     def build_module(name: str) -> None:
         if name in built:
@@ -32,11 +39,14 @@ def build(root: Path, destination: Path, lean: Path) -> None:
         source = files[name]
         for module in re.findall(r"^(?:public )?import (EthLib\.[.\w]+)", source.read_text(), re.MULTILINE):
             build_module(module.replace(".", "/") + ".lean")
-        output = (destination / name).with_suffix(".olean")
+        module = name.replace("EthLib/", "EthLibPacket/", 1) if namespaced else name
+        output = (destination / module).with_suffix(".olean")
+        if namespaced:
+            source = source_root / module
         output.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
-            [str(lean), "-DwarningAsError=true", "-R", str(vendor), "-o", str(output), str(source)],
-            cwd=vendor, env={"LEAN_PATH": str(destination)}, check=True,
+            [str(lean), "-DwarningAsError=true", "-R", str(source_root), "-o", str(output), str(source)],
+            cwd=source_root, env={"LEAN_PATH": str(destination)}, check=True,
         )
         built.add(name)
 
@@ -50,8 +60,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lean", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--namespaced", action="store_true")
     args = parser.parse_args()
-    build(Path(__file__).resolve().parents[2], args.out.resolve(), args.lean.resolve())
+    build(Path(__file__).resolve().parents[2], args.out.resolve(), args.lean.resolve(), namespaced=args.namespaced)
 
 
 if __name__ == "__main__":
