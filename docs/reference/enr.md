@@ -664,11 +664,13 @@ discv5_hash(data, len, digest, keccak) -> nothing
 | `data` | input | len bytes |
 | `len` | input | u64 in a register, at most 304 |
 | `digest` | output | 32 bytes |
-| `keccak` | input | u64 in a register: 0 SHA-256, 1 Keccak-256 |
+| `keccak` | input | u64 in a register: 0 SHA-256, nonzero Keccak-256 |
 
 ### Caller must
 
-- Keep `digest` apart from `data`.
+- Keep the writable digest region disjoint from the readable input, the native images, and the active stack.
+- On ARM64, supply an 8-byte-aligned digest buffer and a 16-byte-aligned stack with 848 accessible bytes below the entry stack pointer. Keep the input and native images stable during the call, and lend the digest and stack exclusively.
+- Keep the ARM64 SHA-256 and Keccak-256 images mapped as prescribed by their checked native entry contracts.
 
 ### Function does
 
@@ -677,7 +679,7 @@ discv5_hash(data, len, digest, keccak) -> nothing
 ### Function never
 
 - Writes more than `digest` and its own stack.
-- Makes an OS call.
+- Makes an OS call or changes memory permissions.
 
 ### Limits
 
@@ -689,6 +691,12 @@ discv5_hash(data, len, digest, keccak) -> nothing
 - Symbol: `discv5_hash`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `data`, `len`, `digest`, `keccak`.
+
+### Proofs
+
+- [ARM64 requirements](../../lean/Requirements/Discv5HashARM64.lean) and [ARM64 equality](../../lean/Equal/Discv5HashARM64.lean) cover the whole wrapper on Linux, Windows, and macOS.
+- The ARM64 proof uses the registered `discv5_copy` proof and the independently checked SHA-256 and Keccak-256 proofs. The artifact check binds each call to its native image, including Keccak-256 round constants.
+- The ARM64 contract covers lengths 0–304 and every selector value. The proof covers a permitted peer schedule before each fetched instruction. It preserves the public control and address trace, the returned CPU state, and the digest.
 
 ## Function `discv5_entry_set`
 

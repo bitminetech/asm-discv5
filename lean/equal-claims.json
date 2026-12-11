@@ -2526,6 +2526,50 @@
         "ImportedProofs.Discv5ReseedARM64.FullSchedule",
         "ImportedProofs.Discv5ReseedARM64.WrapperBounds"
       ]
+    },
+    {
+      "function": "discv5_hash",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 132,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 72
+        }
+      ],
+      "importedCall": {
+        "sha256": {
+          "repository": "asm-crypto",
+          "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+          "module": "Proofs.ARM64.NativeEqual",
+          "theorem": "Crypto.ARM64.sha256.equal",
+          "requirements": "Crypto.ARM64.NativeRequirements.requirements",
+          "symbol": "crypto_sha256",
+          "abi": "aapcs64",
+          "offset": 88,
+          "textSHA256": "8c341cfdb8ad9f28a3c84008c8993ba79f1059ac316539aee04885fcbb174744"
+        },
+        "keccak256": {
+          "repository": "asm-crypto",
+          "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+          "module": "Proofs.Keccak256.ARM64Equal",
+          "theorem": "Crypto.Keccak256.ARM64.keccak256.equal",
+          "requirements": "Crypto.Keccak256.ARM64.keccak256.requirements",
+          "symbol": "crypto_keccak256",
+          "abi": "aapcs64",
+          "offset": 96,
+          "textSHA256": "924fd6b0e318aac7c44c316d1a88746f4ecc666ca2a0eb6a5423b4090b1013d6"
+        }
+      },
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5HashARM64",
+      "requirements": "Discv5.Hash.ARM64.requirements",
+      "proofModule": "Equal.Discv5HashARM64",
+      "supportModules": [
+        "ImportedProofs.Discv5HashARM64.Schedule"
+      ]
     }
   ]
 }

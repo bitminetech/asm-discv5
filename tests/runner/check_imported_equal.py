@@ -1,7 +1,6 @@
 """Prepare and audit the exact external assembly proof used by a local claim."""
 
 import hashlib
-import json
 from pathlib import Path
 import re
 import runpy
@@ -21,6 +20,16 @@ SHA256_ARM64 = {
     "offset": 100,
     "textSHA256": "8c341cfdb8ad9f28a3c84008c8993ba79f1059ac316539aee04885fcbb174744",
 }
+HASH = runpy.run_path(str(Path(__file__).with_name("check_hash_import.py")))
+HASH_ARM64 = {"sha256": {**SHA256_ARM64, "offset": 88}, "keccak256": HASH["KECCAK_ARM64"]}
+
+
+def import_leaves(spec):
+    if spec == HASH_ARM64:
+        return [spec["sha256"], spec["keccak256"]]
+    return [spec]
+
+
 CALL_OPCODE = bytes.fromhex("00000094")
 ARM64_RELOCATIONS = {
     "linux": "R_AARCH64_CALL26",
@@ -36,6 +45,11 @@ def imported_call(claim):
         if specification is not None:
             raise ValueError("an imported call requires its registered native profile")
         return None
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_hash", "arm64", None):
+        if (claim.get("localCalls") != [HASH["COPY_CALL"]] or claim.get("localData")
+            or specification != HASH_ARM64):
+            raise ValueError("the ARM64 Hash claim must match the exact two digest bindings")
+        return specification
     if ((claim["function"], claim["isa"], claim.get("os")) != ("discv5_reseed", "arm64", None)
         or claim.get("localCalls") or claim.get("localData")
         or specification != SHA256_ARM64):
@@ -47,17 +61,22 @@ def git(path, *args):
     return subprocess.check_output(["git", "-C", path, *args], text=True).strip()
 
 
-def pinned_source(path, trusted, spec):
+def pinned_source(path, trusted, spec, native_pin=None):
     if git(path, "rev-parse", "HEAD") != spec["revision"]:
         raise ValueError("imported proof source revision differs from the registered revision")
     if git(path, "status", "--porcelain", "--untracked-files=all"):
         raise ValueError("imported proof source must be clean")
     if (path / "lean-toolchain").read_bytes() != (trusted / "lean-toolchain").read_bytes():
         raise ValueError("the imported proof requires the same pinned Lean toolchain")
-    wanted = f'fetch {spec["repository"]} {spec["revision"]}'
+    native_revision = spec["revision"] if native_pin is None else SHA256_ARM64["revision"]
+    wanted = f'fetch {spec["repository"]} {native_revision}'
     recipe = (trusted / "platform/deps.sh").read_text().splitlines()
     if recipe.count(wanted) != 1:
         raise ValueError("native dependency source and imported proof revisions differ")
+    if native_pin is not None:
+        native = "asm/core/arm64/keccak.s"
+        if git(path, "rev-parse", f"HEAD:{native}") != git(native_pin, "rev-parse", f"HEAD:{native}"):
+            raise ValueError("Keccak-256 proof and native pins do not have identical assembly")
     submodule = "lean/Imports/arm64"
     expected = git(trusted, "ls-tree", "HEAD", submodule)
     actual = git(path, "ls-tree", "HEAD", submodule)
@@ -154,12 +173,39 @@ def exact_artifacts(build, spec, owned, tools, arm64_calls, source):
 
 
 def check_receipt(target, record, spec):
-    """Require the callee identities and relocation in a generated proof receipt."""
-    evidence = record.get("importedCall")
+    """Require exact callee and relocation evidence for each imported leaf."""
+    keys = {"importedCall", "importedCalls", "copyCall"} & record.keys()
     if spec is None:
-        if evidence is not None:
+        if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec != HASH_ARM64:
+        if keys != {"importedCall"}:
+            raise ValueError(f"{target}: expected the registered single imported call")
+        check_one_receipt(target, record, spec, record["importedCall"])
+        return
+    if keys != {"importedCalls", "copyCall"}:
+        raise ValueError(f"{target}: incomplete Hash imported-call evidence")
+    evidence = record["importedCalls"]
+    leaves = import_leaves(spec)
+    if set(evidence) != {leaf["symbol"] for leaf in leaves}:
+        raise ValueError(f"{target}: unexpected Hash import set")
+    for leaf in leaves:
+        check_one_receipt(target, record, leaf, evidence[leaf["symbol"]])
+    copy = record["copyCall"]
+    if set(copy) != {"archive", "runner", "node"}:
+        raise ValueError(f"{target}: incomplete Copy edge evidence")
+    for kind in copy:
+        linked = copy[kind]
+        if kind != "archive":
+            check_linked_receipt(target, record, kind, linked, HASH["COPY_CALL"]["offset"])
+        elif (set(linked) != {"instruction", "destination"} or
+              linked["instruction"] != hex(int(record[kind]["address"], 16) + HASH["COPY_CALL"]["offset"]) or
+              not re.fullmatch(r"0x[0-9a-f]+", linked["destination"])):
+            raise ValueError(f"{target}: incomplete archived Copy edge")
+
+
+def check_one_receipt(target, record, spec, evidence):
     os_name = target.removesuffix("-arm64")
     callee = "_" + spec["symbol"] if os_name == "macos" else spec["symbol"]
     if (not isinstance(evidence, dict)
@@ -173,24 +219,31 @@ def check_receipt(target, record, spec):
         }):
         raise ValueError(f"{target}: incomplete imported call evidence")
     for kind in ("runner", "node"):
-        linked = evidence[kind]
-        if set(linked) != {"instruction", "destination", "callEncoding"}:
-            raise ValueError(f"{target}: incomplete {kind} imported call evidence")
-        word = int.from_bytes(bytes.fromhex(linked["callEncoding"]), "little")
-        immediate = word & 0x03ffffff
-        if immediate & 0x02000000:
-            immediate -= 0x04000000
-        instruction = int(record[kind]["address"], 16) + spec["offset"]
-        if (not re.fullmatch(r"[0-9a-f]{8}", linked["callEncoding"])
-            or word >> 26 != 0b100101
-            or linked["instruction"] != hex(instruction)
-            or linked["destination"] != hex(instruction + 4 * immediate)):
-            raise ValueError(f"{target}: wrong {kind} imported call destination")
+        check_linked_receipt(target, record, kind, evidence[kind], spec["offset"])
+
+
+def check_linked_receipt(target, record, kind, linked, offset):
+    if set(linked) != {"instruction", "destination", "callEncoding"}:
+        raise ValueError(f"{target}: incomplete {kind} linked call evidence")
+    word = int.from_bytes(bytes.fromhex(linked["callEncoding"]), "little")
+    immediate = word & 0x03ffffff
+    if immediate & 0x02000000:
+        immediate -= 0x04000000
+    instruction = int(record[kind]["address"], 16) + offset
+    if (not re.fullmatch(r"[0-9a-f]{8}", linked["callEncoding"])
+        or word >> 26 != 0b100101
+        or linked["instruction"] != hex(instruction)
+        or linked["destination"] != hex(instruction + 4 * immediate)):
+        raise ValueError(f"{target}: wrong {kind} linked call destination")
 
 
 def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims):
-    """Check the six actual linked encodings with the ISA decoder used in Lean."""
-    examples = ["import ImportedProofs.Discv5ReseedARM64.Image"]
+    """Check actual linked encodings with the ISA decoder used in Lean."""
+    examples = []
+    if any(imported_call(claim) == SHA256_ARM64 for claim in claims):
+        examples.append("import ImportedProofs.Discv5ReseedARM64.Image")
+    if any(imported_call(claim) == HASH_ARM64 for claim in claims):
+        examples.append("import ImportedProofs.Discv5HashARM64.Selection")
     for claim in claims:
         spec = imported_call(claim)
         if spec is None:
@@ -198,6 +251,21 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
             for kind in ("runner", "node"):
+                if spec == HASH_ARM64:
+                    entries = [record["copyCall"][kind], *(record["importedCalls"][leaf["symbol"]][kind]
+                               for leaf in import_leaves(spec))]
+                    caller = record[kind]["address"]
+                    words = [f'{int.from_bytes(bytes.fromhex(row["callEncoding"]), "little"):#x}#32'
+                             for row in entries]
+                    copy, sha, keccak = [row["destination"] for row in entries]
+                    arguments = ", ".join(words)
+                    examples += [
+                        f"example : Discv5.Hash.ARM64.DigestRelocations {caller}#64 {sha}#64 {keccak}#64 "
+                        f"⟨{arguments}⟩ := ⟨by decide +kernel, by decide +kernel⟩",
+                        f"example : Arm64.decode {words[0]} = some (.bl ({copy}#64 - ({caller}#64 + 72#64))) "
+                        ":= by decide +kernel",
+                    ]
+                    continue
                 linked = record["importedCall"][kind]
                 branch = int.from_bytes(bytes.fromhex(linked["callEncoding"]), "little")
                 arguments = f'{record[kind]["address"]}#64 {linked["destination"]}#64 {branch:#x}#32'
@@ -210,24 +278,36 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     print("IMPORTED LINKED BRANCHES PASS")
 
 
-def build_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None):
-    """Join exact checked declaration providers and compile only pinned local sources."""
-    spec, = {json.dumps(spec, sort_keys=True)
-             for claim in claims if (spec := imported_call(claim)) is not None}
-    spec = json.loads(spec)
-    root = Path(tempfile.mkdtemp(prefix="imported-equal-", dir=trusted / ".lake"))
-    source = root / "source"
-    source.mkdir()
-    git(source, "init", "-q")
-    location = selected_source or f"https://github.com/bitminetech/{spec['repository']}.git"
-    git(source, "fetch", "--quiet", "--depth", "1", str(location), spec["revision"])
-    git(source, "checkout", "--quiet", "--detach", "FETCH_HEAD")
-    git(source, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
-    pinned_source(source, trusted, spec)
+KECCAK_REFERENCE_MODULE = "EthLib.Cryptography.Hash.Keccak"
 
-    subprocess.run(["lake", "build", f"+{spec['module']}:olean"], cwd=source, check=True)
-    upstream_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
-                                            cwd=source, text=True).strip()
+
+def build_overlay(trusted, claims, lean, lean_path, image, docker,
+                  selected_source=None, selected_keccak=None):
+    """Join exact checked declaration providers and compile only pinned local sources."""
+    has_hash = any(imported_call(claim) == HASH_ARM64 for claim in claims)
+    spec = SHA256_ARM64
+    root = Path(tempfile.mkdtemp(prefix="imported-equal-", dir=trusted / ".lake"))
+
+    def prepare(path, specification, local_source, *, native_pin=None):
+        path.mkdir()
+        git(path, "init", "-q")
+        location = local_source or f"https://github.com/bitminetech/{specification['repository']}.git"
+        git(path, "fetch", "--quiet", "--depth", "1", str(location), specification["revision"])
+        git(path, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+        git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
+        pinned_source(path, trusted, specification, native_pin)
+        modules = [specification["module"]]
+        if native_pin is not None:
+            modules.extend(("Proofs.HMACSHA256.ARM64Frame", "Proofs.ARM64.ImportedLinearFetch"))
+        subprocess.run(["lake", "build", *(f"+{module}:olean" for module in modules)], cwd=path, check=True)
+        return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
+                                       cwd=path, text=True).strip()
+
+    source = root / "source"
+    upstream_path = prepare(source, spec, selected_source)
+    keccak = root / "keccak" if has_hash else None
+    keccak_path = (prepare(keccak, HASH["KECCAK_ARM64"], selected_keccak, native_pin=source)
+                   if has_hash else None)
     mixed = root / "mixed"
     local_objects = trusted / ".lake/build/lib/lean"
     imported_objects = source / ".lake/build/lib/lean"
@@ -239,6 +319,19 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker, selected_sour
             if module not in allowed_overlap and not module.startswith("Arm64."):
                 raise ValueError(f"overlapping module providers for {module}")
     shutil.copytree(local_objects, mixed)
+    if keccak is not None:
+        keccak_objects = keccak / ".lake/build/lib/lean"
+        for artifact in sorted(keccak_objects.rglob("*.olean")):
+            relative = artifact.relative_to(keccak_objects)
+            if (local_objects / relative).is_file():
+                module = ".".join(relative.with_suffix("").parts)
+                # The named imported scope uses the exact upstream Keccak provider.
+                if (module not in allowed_overlap and module != KECCAK_REFERENCE_MODULE
+                        and not module.startswith("Arm64.")):
+                    raise ValueError(f"local and Keccak module providers overlap for {module}")
+        shutil.copytree(keccak_objects, mixed, dirs_exist_ok=True)
+    # Preserve the SHA provider at its native pin. Keccak's theorem closure is
+    # separately compared against its original declaration providers below.
     shutil.copytree(imported_objects, mixed, dirs_exist_ok=True)
 
     # Crypto uses a compatible superset of the Bytes declarations. Both original
@@ -253,7 +346,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker, selected_sour
         companion.unlink()
 
     toolchain = lean.parent.parent
-    combined_path = f"{mixed}:{lean_path}:{upstream_path}"
+    combined_path = ":".join(path for path in (str(mixed), lean_path, upstream_path, keccak_path) if path)
     command = docker(image, mixed, ((trusted, "ro"), (toolchain, "ro"), (mixed, "rw")))
     command += ["env", f"LEAN_PATH={combined_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
     flags = ["-DwarningAsError=true", "--tstack=400000"]
@@ -291,4 +384,9 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker, selected_sour
     subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                       spec["module"], spec["theorem"], spec["requirements"],
                                       *expected_modules], check=True)
-    return source, combined_path
+    if keccak is not None:
+        leaf = HASH["KECCAK_ARM64"]
+        subprocess.run(command + flags + ["--run", str(check), lean_path, keccak_path, combined_path,
+                                          leaf["module"], leaf["theorem"], leaf["requirements"],
+                                          "Requirements.Discv5HashARM64"], check=True)
+    return source, keccak, combined_path

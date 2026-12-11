@@ -171,7 +171,10 @@ def bind_local_calls(checked, expected, registry):
         environment = registry["environment_boundary"](claim)
         rng_import = registry["system_rng_import"](claim)
         send_imports = registry["system_windows_send_imports"](claim)
-        if send_imports:
+        imported_hash = registry["imported_call"](claim) == registry["IMPORTED"]["HASH_ARM64"]
+        if imported_hash:
+            branches = None
+        elif send_imports:
             branches = arm64_calls(body[:claim["executableExtent"]], [*bindings, *send_imports])
         elif rng_import is not None:
             body = body[:claim["executableExtent"]]
@@ -200,7 +203,12 @@ def bind_local_calls(checked, expected, registry):
                     caller_pc, callee_pc = int(source["address"], 16), int(destination["address"], 16)
                     if source["sha256"] != destination["sha256"]:
                         raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
-                    if isa == "riscv64" and kind == "archive":
+                    if imported_hash:
+                        linked = records["copyCall"][kind]
+                        instruction_pc = caller_pc + offset
+                        if (linked["instruction"], linked["destination"]) != (hex(instruction_pc), hex(callee_pc)):
+                            raise ValueError(f"{target}/{kind}: imported Hash's Copy edge differs")
+                    elif isa == "riscv64" and kind == "archive":
                         matching = [reloc for reloc in source["localRelocations"]
                                     if reloc["offset"] == offset and reloc.get("targetSymbol") == name
                                     and reloc.get("targetAddress") == hex(callee_pc)]
@@ -568,7 +576,7 @@ def bind_macos_lazy_close(path, tools, environment, address, body, stub_image, h
             "commonEncoding": common_image.hex(), "artifactSha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def verify(build, claims, modeled, modeled_data=None, imported_source=None):
+def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
     registry = runpy.run_path(str(here / "check_equal.py"))
@@ -592,10 +600,19 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None):
             native_calls = build / "linux-arm64" / "calls.txt"
             actual = {callee for caller, callee in (row.split() for row in native_calls.read_text().splitlines())
                       if caller == fn}
-            if actual != {spec["symbol"]}:
-                raise ValueError("built Reseed calls differ from the registered import")
-            artifacts = registry["IMPORTED"]["exact_artifacts"](
-                build, spec, body, tools, arm64_calls, imported_source)
+            support = registry["IMPORTED"]
+            leaves = support["import_leaves"](spec)
+            local = {call["function"] for call in claim.get("localCalls", ())}
+            if actual != {leaf["symbol"] for leaf in leaves} | local:
+                raise ValueError(f"{fn}: built calls differ from the registered imports")
+            if spec == support["HASH_ARM64"]:
+                if keccak_source is None:
+                    raise ValueError("missing exact Keccak-256 proof source")
+                artifacts = support["HASH"]["exact_artifacts"](
+                    build, leaves, body, expected[isa, "discv5_copy"], tools, arm64_calls,
+                    imported_source, keccak_source)
+            else:
+                artifacts = support["exact_artifacts"](build, spec, body, tools, arm64_calls, imported_source)
             checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim),
                             "artifacts": artifacts})
             continue
@@ -770,8 +787,9 @@ if __name__ == "__main__":
         parser.add_argument(field, type=Path)
     parser.add_argument("--modeled-data", type=Path)
     parser.add_argument("--imported-source", type=Path)
+    parser.add_argument("--keccak-source", type=Path)
     args = parser.parse_args()
     claims = json.loads(args.registry.read_text())["claims"]
     with redirect_stdout(sys.stderr):
-        records = verify(args.build, claims, args.modeled, args.modeled_data, args.imported_source)
+        records = verify(args.build, claims, args.modeled, args.modeled_data, args.imported_source, args.keccak_source)
     print(json.dumps(records))
