@@ -597,7 +597,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         if spec := registry["imported_call"](claim):
             if imported_source is None:
                 raise ValueError("missing exact imported source for linked image verification")
-            native_calls = build / "linux-arm64" / "calls.txt"
+            native_calls = build / f"linux-{isa}" / "calls.txt"
             actual = {callee for caller, callee in (row.split() for row in native_calls.read_text().splitlines())
                       if caller == fn}
             support = registry["IMPORTED"]
@@ -611,6 +611,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 artifacts = support["HASH"]["exact_artifacts"](
                     build, leaves, body, expected[isa, "discv5_copy"], tools, arm64_calls,
                     imported_source, keccak_source)
+            elif spec == support["SHA256_X86"]:
+                artifacts = support["RESEED_X86"]["exact_artifacts"](build, body, tools, imported_source)
             else:
                 artifacts = support["exact_artifacts"](build, spec, body, tools, arm64_calls, imported_source)
             checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim),

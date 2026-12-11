@@ -2503,6 +2503,31 @@
     },
     {
       "function": "discv5_reseed",
+      "isa": "x86_64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 1,
+      "executableExtent": 147,
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+        "module": "Proofs.X86_64.NativeEqual",
+        "theorem": "Crypto.X86_64.sha256.equal",
+        "requirements": "Crypto.X86_64.NativeRequirements.requirements",
+        "symbol": "crypto_sha256",
+        "abi": "sysv-amd64",
+        "offset": 127,
+        "textSHA256": "b022387787ecadcf7a4b1bdd10decabaa2cabff7ccfa158e2b24d5f1775a3a31"
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ReseedX86_64",
+      "requirements": "Discv5.Reseed.X86_64.requirements",
+      "proofModule": "Equal.Discv5ReseedX86_64",
+      "supportModules": [
+        "ImportedProofs.Discv5ReseedX86_64.Evaluate"
+      ]
+    },
+    {
+      "function": "discv5_reseed",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",
       "entryAlignment": 4,

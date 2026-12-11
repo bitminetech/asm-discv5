@@ -316,6 +316,10 @@ discv5_reseed(state, entropy) -> nothing
   of ordinary stack RAM below the entering SP for the wrapper and SHA-256.
   Keep the state and reserved stack disjoint from each other and both linked
   executable images. Keep the entropy outside the reserved stack.
+- On x86-64, enter with the SysV AMD64 stack alignment and a readable return
+  address. Reserve 664 bytes of ordinary stack RAM below the entering RSP.
+  Keep the state, entropy and stack outside the two executable images and
+  keep the stack separate from the state and entropy.
 
 ### Function does
 
@@ -342,9 +346,15 @@ discv5_reseed(state, entropy) -> nothing
 - ARM64 Linux, Windows, and macOS requirements bind the 136-byte caller and
   exact `crypto_sha256` target, including its constant pools.
   [ARM64 requirements](../../lean/Requirements/Discv5ReseedARM64.lean)
-- The 192-byte wrapper stages the SSZ ByteList header and the exact 64
-  input bytes. The SHA-256 callee uses 416 more bytes and runs under the
-  original pinned proof.
+- x86-64 Linux, Windows, and macOS requirements bind the 147-byte caller
+  and exact scalar SHA-256 image, including its constants. The proof covers
+  the internal SysV call convention on all three targets. The 664 bytes
+  below RSP include the wrapper's 152 bytes, the nested call's 8-byte
+  return slot, and the SHA-256 callee's 504 bytes.
+  [x86-64 requirements](../../lean/Requirements/Discv5ReseedX86_64.lean)
+- Both wrappers stage the SSZ ByteList header and the exact 64 input bytes.
+  On ARM64 the 192-byte wrapper uses 416 further bytes for SHA-256.
+  Each callee is covered by its original pinned proof.
 - Every fetched instruction and data access is checked against the active
   permissions and the call's borrow. Under permitted peer interference,
   the complete call preserves the serial ABI, digest, and trace. Each call

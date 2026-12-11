@@ -360,7 +360,8 @@ def check_context(args, claims):
     fixed = [WORKFLOW, REGISTRY, ".gitmodules", "lean/Imports", "lean/Models/SailPlatform", "lakefile.toml",
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
              "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
-             "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py", "tests/runner/lean/CheckImportedOverlay.lean",
+             "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
+             "tests/runner/check_reseed_x86_equal.py", "tests/runner/lean/CheckImportedOverlay.lean",
              "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
              "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",

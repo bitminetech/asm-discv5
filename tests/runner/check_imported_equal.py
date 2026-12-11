@@ -1,6 +1,7 @@
 """Prepare and audit the exact external assembly proof used by a local claim."""
 
 import hashlib
+import json
 from pathlib import Path
 import re
 import runpy
@@ -20,6 +21,8 @@ SHA256_ARM64 = {
     "offset": 100,
     "textSHA256": "8c341cfdb8ad9f28a3c84008c8993ba79f1059ac316539aee04885fcbb174744",
 }
+RESEED_X86 = runpy.run_path(str(Path(__file__).with_name("check_reseed_x86_equal.py")))
+SHA256_X86 = RESEED_X86["SHA256_X86"]
 HASH = runpy.run_path(str(Path(__file__).with_name("check_hash_import.py")))
 HASH_ARM64 = {"sha256": {**SHA256_ARM64, "offset": 88}, "keccak256": HASH["KECCAK_ARM64"]}
 
@@ -45,6 +48,11 @@ def imported_call(claim):
         if specification is not None:
             raise ValueError("an imported call requires its registered native profile")
         return None
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_reseed", "x86_64", None):
+        if (claim.get("localCalls") or claim.get("localData") or specification != SHA256_X86
+            or claim.get("executableExtent") != 147):
+            raise ValueError("the x86-64 Reseed import must match the exact reviewed SHA-256 binding")
+        return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_hash", "arm64", None):
         if (claim.get("localCalls") != [HASH["COPY_CALL"]] or claim.get("localData")
             or specification != HASH_ARM64):
@@ -206,6 +214,9 @@ def check_receipt(target, record, spec):
 
 
 def check_one_receipt(target, record, spec, evidence):
+    if spec == SHA256_X86:
+        RESEED_X86["check_receipt"](target, record, evidence)
+        return
     os_name = target.removesuffix("-arm64")
     callee = "_" + spec["symbol"] if os_name == "macos" else spec["symbol"]
     if (not isinstance(evidence, dict)
@@ -240,10 +251,14 @@ def check_linked_receipt(target, record, kind, linked, offset):
 def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims):
     """Check actual linked encodings with the ISA decoder used in Lean."""
     examples = []
+    if any(imported_call(claim) == SHA256_X86 for claim in claims):
+        examples.append("import ImportedProofs.Discv5ReseedX86_64.Image")
     if any(imported_call(claim) == SHA256_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5ReseedARM64.Image")
     if any(imported_call(claim) == HASH_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
+    if any(imported_call(claim) == SHA256_X86 for claim in claims):
+        examples.append("set_option cbv.warning false")
     for claim in claims:
         spec = imported_call(claim)
         if spec is None:
@@ -267,6 +282,12 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                     ]
                     continue
                 linked = record["importedCall"][kind]
+                if spec == SHA256_X86:
+                    branch = int.from_bytes(bytes.fromhex(linked["callEncoding"])[1:], "little")
+                    arguments = f'{record[kind]["address"]}#64 {linked["destination"]}#64 {branch:#x}'
+                    examples.append(
+                        f"example : Discv5.Reseed.X86_64.CallRelocation {arguments} := ⟨by cbv⟩")
+                    continue
                 branch = int.from_bytes(bytes.fromhex(linked["callEncoding"]), "little")
                 arguments = f'{record[kind]["address"]}#64 {linked["destination"]}#64 {branch:#x}#32'
                 examples.append(f"example : Discv5.Reseed.ARM64.CallRelocation {arguments} := ⟨by decide⟩")
@@ -285,7 +306,9 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                   selected_source=None, selected_keccak=None):
     """Join exact checked declaration providers and compile only pinned local sources."""
     has_hash = any(imported_call(claim) == HASH_ARM64 for claim in claims)
-    spec = SHA256_ARM64
+    has_x86 = any(imported_call(claim) == SHA256_X86 for claim in claims)
+    has_arm = any(imported_call(claim) in (SHA256_ARM64, HASH_ARM64) for claim in claims)
+    spec = SHA256_ARM64 if has_arm else SHA256_X86
     root = Path(tempfile.mkdtemp(prefix="imported-equal-", dir=trusted / ".lake"))
 
     def prepare(path, specification, local_source, *, native_pin=None):
@@ -297,6 +320,15 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
         pinned_source(path, trusted, specification, native_pin)
         modules = [specification["module"]]
+        if native_pin is None and has_x86:
+            for repo in (trusted, path):
+                packages = json.loads((repo / "lake-manifest.json").read_text())["packages"]
+                pinned = [item for item in packages if item["name"] == "x86lean"]
+                if (len(pinned) != 1 or pinned[0]["url"] != "https://github.com/jyh/x86lean"
+                    or pinned[0]["rev"] != "2a32a6ec0b5ddfe625f3720ac647082830390917"):
+                    raise ValueError("native proofs do not use the same pinned x86 semantics")
+            if specification != SHA256_X86:
+                modules.append(SHA256_X86["module"])
         if native_pin is not None:
             modules.extend(("Proofs.HMACSHA256.ARM64Frame", "Proofs.ARM64.ImportedLinearFetch"))
         subprocess.run(["lake", "build", *(f"+{module}:olean" for module in modules)], cwd=path, check=True)
@@ -380,10 +412,12 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                 build_local(support)
 
     check = trusted / "tests/runner/lean/CheckImportedOverlay.lean"
-    expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim))
-    subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
-                                      spec["module"], spec["theorem"], spec["requirements"],
-                                      *expected_modules], check=True)
+    for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64)), (SHA256_X86, (SHA256_X86,))):
+        expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) in consumers)
+        if expected_modules:
+            subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
+                                              leaf["module"], leaf["theorem"], leaf["requirements"],
+                                              *expected_modules], check=True)
     if keccak is not None:
         leaf = HASH["KECCAK_ARM64"]
         subprocess.run(command + flags + ["--run", str(check), lean_path, keccak_path, combined_path,
