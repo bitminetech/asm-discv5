@@ -56,7 +56,7 @@ theorem native_fetch {base : Word} {s : State} {off : Nat} {op : Instr}
   rw [relative]
   exact decoded
 
-private theorem native_live (code : List Instr) (s : State)
+theorem native_live (code : List Instr) (s : State)
     (allowed : code.all Crypto.Poly1305.ARM64.localInstruction = true)
     (live : (runDecoded code s).status = .Running) : s.status = .Running := by
   induction code generalizing s with
