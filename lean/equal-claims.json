@@ -2710,6 +2710,36 @@
       ]
     },
     {
+      "function": "discv5_random",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 156,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 116
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "Proofs.RISCV64.ModeledBaseline",
+        "theorem": "Crypto.RISCV64.SailPort.sha_call_path",
+        "requirements": "Crypto.RISCV64.modeledRequirements",
+        "checkedRoot": "Crypto.RISCV64.modeled_baseline",
+        "referenceTheorem": "Crypto.Reference.sha256_matches_fips",
+        "symbol": "crypto_sha256",
+        "abi": "lp64d-linux-user",
+        "offset": 94,
+        "textSHA256": "fedb577802d60a6a606fff69f6c51e418af8dcd7b35f114f3712f3601bde19d8"
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RandomRISCV64",
+      "requirements": "Discv5.Random.RISCV64.requirements",
+      "proofModule": "Equal.Discv5RandomRISCV64"
+    },
+    {
       "function": "discv5_reseed",
       "isa": "riscv64",
       "profile": "position-independent-core-imported-call",

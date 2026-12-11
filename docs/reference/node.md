@@ -279,6 +279,15 @@ discv5_random(state, out, n) -> nothing
 - On x86-64, enter with SysV AMD64 stack alignment and a canonical readable
   return address. Reserve 664 writable and readable stack bytes below RSP,
   disjoint from the state, output, and loaded code.
+- On RISC-V Linux, enter in User mode with the LP64D ABI, a 16-byte-aligned
+  stack pointer and a halfword-aligned return address. Align the state to
+  8 bytes. Reserve 688 readable and writable bytes of ordinary stack RAM
+  below SP for the 208-byte wrapper and 480-byte SHA-256 frame.
+- On RISC-V Linux, keep the reserved stack, key and counter, output, and
+  executable ranges disjoint. Keep their virtual-to-physical mappings
+  stable throughout the call. Writable bytes must have exclusive physical
+  backing within the locations observed by the call. Peer writes may
+  target ordinary RAM outside those locations and the caller's write loan.
 
 ### Function does
 
@@ -318,6 +327,12 @@ discv5_random(state, out, n) -> nothing
   address trace through arbitrary compatible peer prefixes. The public
   trace is independent of the DRBG key and counter.
   [ARM64 requirements](../../lean/Requirements/Discv5RandomARM64.lean)
+- The RISC-V Linux requirements bind the 162-byte archive caller and
+  the 154-byte linked caller plus its final fetch halfword. They check
+  the exact relaxed calls to SHA-256 and Copy in both runner and node,
+  and verify output bytes, the wrapping counter, ABI restoration, and
+  the public trace through arbitrary compatible peer prefixes.
+  [RISC-V requirements](../../lean/Requirements/Discv5RandomRISCV64.lean)
 
 ## Function `discv5_reseed`
 

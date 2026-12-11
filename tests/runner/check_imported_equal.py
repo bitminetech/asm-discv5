@@ -26,6 +26,8 @@ SHA256_X86 = RESEED_X86["SHA256_X86"]
 RANDOM_X86 = {**SHA256_X86, "offset": 130}
 RESEED_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_reseed_riscv64_equal.py")))
 SHA256_RISCV64 = RESEED_RISCV64["SHA256_RISCV64"]
+RANDOM_RV_HELPERS = runpy.run_path(str(Path(__file__).with_name("check_random_riscv64_equal.py")))
+RANDOM_RISCV64 = RANDOM_RV_HELPERS["SHA256"]
 HASH = runpy.run_path(str(Path(__file__).with_name("check_hash_import.py")))
 HASH_X86_HELPERS = runpy.run_path(str(Path(__file__).with_name("check_hash_x86_equal.py")))
 HASH_X86 = HASH_X86_HELPERS["HASH_X86"]
@@ -38,7 +40,7 @@ RANDOM_ARM64_EXTENT = 184
 
 
 def riscv_import(spec):
-    return spec in (SHA256_RISCV64, HASH_RISCV64)
+    return spec in (SHA256_RISCV64, HASH_RISCV64, RANDOM_RISCV64)
 
 
 def import_leaves(spec):
@@ -82,6 +84,12 @@ def imported_call(claim):
             or specification != HASH_RISCV64 or claim.get("entryAlignment") != 4
             or claim.get("executableExtent") != HASH_RV_HELPERS["FETCH_BOUND"]):
             raise ValueError("RISC-V Hash requires its exact reviewed Copy, SHA-256, and Keccak bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_random", "riscv64", None):
+        if (claim.get("localCalls") != [RANDOM_RV_HELPERS["COPY_CALL"]] or claim.get("localData")
+            or specification != RANDOM_RISCV64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != RANDOM_RV_HELPERS["FETCH_EXTENT"]):
+            raise ValueError("RISC-V Random requires its exact reviewed Copy and SHA-256 bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_reseed", "riscv64", None):
         if (claim.get("localCalls") != [RESEED_RISCV64["COPY_CALL"]] or claim.get("localData")
@@ -240,6 +248,11 @@ def check_receipt(target, record, spec):
             raise ValueError(f"{target}: incomplete RISC-V Hash evidence")
         HASH_RV_HELPERS["check_receipt"](target, record)
         return
+    if spec == RANDOM_RISCV64:
+        if keys != {"importedCall", "copyCall"}:
+            raise ValueError(f"{target}: incomplete RISC-V Random evidence")
+        RANDOM_RV_HELPERS["check_receipt"](target, record)
+        return
     if spec == SHA256_RISCV64:
         if keys != {"importedCall", "copyCall"}:
             raise ValueError(f"{target}: incomplete RISC-V Reseed evidence")
@@ -326,6 +339,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("set_option cbv.warning false")
     if any(imported_call(claim) == HASH_RISCV64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashRISCV64.Calls")
+    if any(imported_call(claim) == RANDOM_RISCV64 for claim in claims):
+        examples.insert(0, "import ImportedProofs.Discv5RandomRISCV64.VirtualCall")
     if any(imported_call(claim) == SHA256_RISCV64 for claim in claims):
         examples = ["import ImportedProofs.Discv5ReseedRISCV64.CallSites", *examples,
                     "open LeanRV64D Discv5.Reseed.RISCV64"]
@@ -337,6 +352,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             check_receipt(target, record, spec)
             if spec == HASH_RISCV64:
                 examples.extend(HASH_RV_HELPERS["lean_bindings"](record))
+                continue
+            if spec == RANDOM_RISCV64:
+                examples.extend(RANDOM_RV_HELPERS["lean_bindings"](record))
                 continue
             if spec == SHA256_RISCV64:
                 examples.extend(RESEED_RISCV64["lean_bindings"](record))

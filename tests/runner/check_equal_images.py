@@ -194,7 +194,8 @@ def bind_local_calls(checked, expected, registry):
         send_imports = registry["system_windows_send_imports"](claim) or registry["system_macos_send_imports"](claim)
         imports = registry["IMPORTED"]
         imported_copy = registry["imported_call"](claim) in (imports["HASH_ARM64"], imports["RANDOM_ARM64"],
-                                                              imports["SHA256_RISCV64"], imports["HASH_RISCV64"])
+                                                              imports["SHA256_RISCV64"], imports["HASH_RISCV64"],
+                                                              imports["RANDOM_RISCV64"])
         if imported_copy:
             branches = None
         elif send_imports:
@@ -230,7 +231,10 @@ def bind_local_calls(checked, expected, registry):
                         raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
                     if imported_copy:
                         linked = records["copyCall"][kind]
-                        instruction_pc = caller_pc + offset
+                        call_offset = offset
+                        if kind == "archive" and registry["imported_call"](claim) == imports["RANDOM_RISCV64"]:
+                            call_offset = imports["RANDOM_RV_HELPERS"]["ARCHIVE_COPY_OFFSET"]
+                        instruction_pc = caller_pc + call_offset
                         if (linked["instruction"], linked["destination"]) != (hex(instruction_pc), hex(callee_pc)):
                             raise ValueError(f"{target}/{kind}: imported caller's Copy edge differs")
                     elif isa == "riscv64" and kind == "archive":
@@ -678,6 +682,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     build, body, tools, imported_source, keccak_source)
             elif spec == support["HASH_RISCV64"]:
                 artifacts = support["HASH_RV_HELPERS"]["exact_artifacts"](
+                    build, here.resolve().parents[1], body, tools, riscv_source, riscv_calls)
+            elif spec == support["RANDOM_RISCV64"]:
+                artifacts = support["RANDOM_RV_HELPERS"]["exact_artifacts"](
                     build, here.resolve().parents[1], body, tools, riscv_source, riscv_calls)
             elif spec == support["SHA256_RISCV64"]:
                 artifacts = support["RESEED_RISCV64"]["exact_artifacts"](
