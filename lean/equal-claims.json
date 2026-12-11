@@ -397,12 +397,12 @@
         "apiAbi": "aapcs64",
         "offset": 36,
         "stubDelta": 17424,
-        "helperDelta": 336,
+        "helperDelta": 432,
         "commonDelta": -96,
         "lazyBindIndex": 98,
-        "slotDelta": 54576,
-        "cookieDelta": 54736,
-        "binderSlotDelta": 38184
+        "slotDelta": 53920,
+        "cookieDelta": 54144,
+        "binderSlotDelta": 37528
       },
       "entryAlignment": 4,
       "executableExtent": 72,
@@ -423,12 +423,12 @@
         "apiAbi": "sysv",
         "offset": 35,
         "stubDelta": 22038,
-        "helperDelta": 196,
+        "helperDelta": 232,
         "commonDelta": -76,
         "lazyBindIndex": 98,
-        "slotDelta": 39104,
-        "cookieDelta": 39264,
-        "binderSlotDelta": 35000
+        "slotDelta": 38448,
+        "cookieDelta": 38656,
+        "binderSlotDelta": 34344
       },
       "entryAlignment": 1,
       "executableExtent": 57,

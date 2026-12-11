@@ -43,7 +43,7 @@ def RandomCompletion.finish (c : RandomCompletion) (s : Cpu) : Cpu :=
 def text (base : Val) : Region := ⟨base, image.length⟩
 def childBase (base : Val) : Val := base - 32#64
 def childText (base : Val) : Region := ⟨childBase base, Discv5.ShellNow.X86_64.MacOS.image.length⟩
-def rngThunk (base : Val) : Region := ⟨base + 0x3a9#64, importImage.length⟩
+def rngThunk (base : Val) : Region := ⟨base + 0x639#64, importImage.length⟩
 def rngSlot (base : Val) : Region := ⟨base + 0x8c20#64, 8⟩
 def clockSlot (base : Val) : Region := Discv5.ShellNow.X86_64.MacOS.importSlot (childBase base)
 def frame (sp : Val) : Region := ⟨sp - 64#64, 64⟩
@@ -123,7 +123,7 @@ def observe (s : Cpu) (i : Instr) : Observation :=
   match i.op with
   | .push _ _ | .call _ => ⟨s.rip, i.len, none, some (s.regs.rsp - 8, 8), none⟩
   | .pop _ _ | .ret => ⟨s.rip, i.len, some (s.regs.rsp, 8), none, none⟩
-  | .jmp (.indirect _) => ⟨s.rip, i.len, some (s.rip + 6 + 34929, 8), none, none⟩
+  | .jmp (.indirect _) => ⟨s.rip, i.len, some (s.rip + 6 + 34273, 8), none, none⟩
   | .mov .q (.mem _) _ => ⟨s.rip, i.len, none, some (s.regs.rbx, 8), none⟩
   | _ => ⟨s.rip, i.len, none, none, none⟩
 

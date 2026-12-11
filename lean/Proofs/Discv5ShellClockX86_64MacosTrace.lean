@@ -149,7 +149,7 @@ theorem after_trace {g : Discv5.ShellNow.X86_64.MacOS.Grants} {clockAPI rngAPI :
   have o16 (z : Cpu) : observe z (instruction 16) = ⟨z.rip,2,none,none,none⟩ := rfl
   have o17 (z : Cpu) : observe z (instruction 17) = ⟨z.rip,2,none,none,none⟩ := rfl
   have o18 (z : Cpu) : observe z (instruction 18) = ⟨z.rip,2,none,none,none⟩ := rfl
-  have oi (z : Cpu) : observe z importInstruction = ⟨z.rip,6,some (z.rip+6+34929,8),none,none⟩ := rfl
+  have oi (z : Cpu) : observe z importInstruction = ⟨z.rip,6,some (z.rip+6+34273,8),none,none⟩ := rfl
   have randEvent : randomEvent random (ready rngAPI s child) = ⟨rngAPI,0,none,none,some (expectedRandom s random)⟩ := by
     simp [randomEvent, expectedRandom, ready, called, argLength, argPointer, stored, branched,
       Cpu.setRip, Cpu.setReg, Cpu.push, Cpu.writeMem, Regs.get, Regs.set, Value.writeView, Value.trunc, Size.mask,

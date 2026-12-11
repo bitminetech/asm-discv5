@@ -124,7 +124,7 @@ def data_offset(isa, body, site):
 def relocation_width(kind, target):
     if kind == "R_RISCV_ALIGN":
         return int(target.removeprefix("*ABS*+"), 16)
-    if kind == "IMAGE_REL_ARM64_BRANCH26" or kind in X86_REL32:
+    if kind in {"ARM64_RELOC_BRANCH26", "IMAGE_REL_ARM64_BRANCH26"} or kind in X86_REL32:
         return 4
     return RISCV_BRANCHES.get(kind, (16,))[0]
 

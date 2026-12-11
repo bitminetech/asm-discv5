@@ -43,7 +43,7 @@ private theorem helperEnd {g : Grants} {loader : Loader} {owned : Option Socket}
     (pointer : v.mem.readSize .q (binderSlot s.rip) = loader.binderAPI) :
     Prefix s.rip (continuation s) loader regs c v [observe v (Site.common 2).opcode]
       (v.setRip loader.binderAPI) := by
-  have contents : v.mem.readSize .q (v.rip + 6 + 0x321b) = loader.binderAPI := by
+  have contents : v.mem.readSize .q (v.rip + 6 + 0x2f67) = loader.binderAPI := by
     rw [pc, BitVec.add_assoc (commonPC s.rip) 9 6]
     exact pointer
   have target := (entry.executableReturns loader.binderAPI (by simp)).1
@@ -66,7 +66,7 @@ theorem enterCommon_effect (base : Val) (u : Cpu) (live : u.ms = none)
 
 theorem setCookie_effect (base : Val) (u : Cpu) (live : u.ms = none) (pc : u.rip = commonPC base) :
     step (Site.common 0).opcode u = setCookie base u := by
-  change step ⟨.lea .q .r11 {ripRel := true, disp := 0x42cb},7⟩ u = _
+  change step ⟨.lea .q .r11 {ripRel := true, disp := 0x4047},7⟩ u = _
   rw [step_lea (s := u) (len := 7) .q .r11 _ live rfl]
   simp [setCookie, loaderCookie, Cpu.setReg, Cpu.setRip, Value.writeView, Value.trunc, Size.mask,
     Regs.set, Ea.addr, Ea.offset, pc, BitVec.and_allOnes]

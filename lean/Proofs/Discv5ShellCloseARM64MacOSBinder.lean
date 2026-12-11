@@ -196,9 +196,9 @@ theorem executeCommon {loader : Loader} {owned : Option Socket} {table : Descrip
       cookieReady loader s := by
     let u := cookiePage loader s
     have adds : (program s.pc).evalInst commonInstructions[1]! u = _ :=
-      add_imm s.pc u (.gpr 17) (.gpr 17) 0xd0
+      add_imm s.pc u (.gpr 17) (.gpr 17) 0x110
     rw [adds]
-    change (u.writeReg64 (.gpr 17) (imagePage (commonPC s.pc) + 0x9000 + 0xd0)).setPC
+    change (u.writeReg64 (.gpr 17) (imagePage (commonPC s.pc) + 0x9000 + 0x110)).setPC
       (sitePC (commonPC s.pc) 1 + 4#64) = _
     rw [BitVec.add_assoc, site_succ]
     rfl

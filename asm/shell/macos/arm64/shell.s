@@ -312,43 +312,225 @@ END_FUNCTION discv5_shell_send
  * datagram arrives or the time until (milliseconds, the clock of
  * discv5_shell_clock) passes. The event is a DATAGRAM, or IDLE holding 0
  * when the time passed, else the OS error. Bytes past 1280 are cut off.
- * x19 context, x20 until, x21 event, x22 count.
- * Locals: sp + 64 the sockaddr, sp + 192 its length, sp + 200 the pollfd.
+ * x19 context, x20 until, x21 event, x22 sample/readiness/count, x23 error, x24 absolute timer tick.
+ * Private locals hold the sockaddr or kevent records, pollfds, timebase and pthread cleanup.
  */
+.set RECV_ADDR, 64
+.set RECV_LEN, 192
+.set RECV_POLLS, 200
+.set RECV_QUEUE, 208
+.set RECV_TIMEBASE, 216
+.set RECV_CANCEL, 224
+.set RECV_HANDLER, 232
+.set RECV_THREAD, 256
+.set RECV_FDSET, 264
+.set RECV_LOCALS, 208
+.set RECV_KQCHANGE, RECV_ADDR
+.set RECV_KQRECEIPT, RECV_ADDR + 48
+
 FUNCTION discv5_shell_receive
-    SENTER  144
+    SENTER  RECV_LOCALS
     mov     x19, x0
     mov     x20, x1
     mov     x21, x2
     bl      discv5_shell_now
-    ldr     x9, [x20]
-    subs    x2, x9, x0
-    csel    x2, x2, xzr, hi
-    mov     x9, #0x7FFFFFFF
-    cmp     x2, x9
-    csel    x2, x2, x9, lo
+    mov     x22, x0
+    ldr     x23, [x20]
+    add     x0, sp, #RECV_TIMEBASE
+    CALL_GLOBAL mach_timebase_info
+    ldr     w9, [sp, #(RECV_TIMEBASE + 4)]
+    movz    x10, #0x4240
+    movk    x10, #0xf, lsl #16
+    mul     x10, x9, x10                 /* raw product units per millisecond */
+    mov     x9, #-1
+    udiv    x9, x9, x10
+    cmp     x23, x9
+    b.hi    Lrecv_unarmed
+    cmp     x23, x22
+    b.ls    Lrecv_immediate
+
+    CALL_GLOBAL mach_continuous_time
+    ldp     w9, w10, [sp, #RECV_TIMEBASE]
+    movz    x11, #0x4240
+    movk    x11, #0xf, lsl #16
+    mul     x10, x10, x11
+    mul     x11, x0, x9                  /* low product, exactly as CLOCK_MONOTONIC_RAW */
+    udiv    x12, x11, x10
+    cmp     x12, x22
+    b.lo    Lrecv_immediate              /* another raw product epoch */
+    mul     x23, x23, x10                 /* checked against the representable horizon */
+    subs    x11, x23, x11
+    b.ls    Lrecv_immediate
+    udiv    x12, x11, x9
+    msub    x11, x12, x9, x11
+    cmp     x11, #0
+    cinc    x12, x12, ne                  /* ceiling without overflow in the numerator */
+    adds    x24, x0, x12                  /* absolute Mach continuous tick */
+    b.cs    Lrecv_unarmed                /* no remaining Mach tick can reach until */
+
+    mov     w0, #0                       /* PTHREAD_CANCEL_DISABLE */
+    add     x1, sp, #RECV_CANCEL
+    CALL_GLOBAL pthread_setcancelstate
+    CALL_GLOBAL kqueue
+    tbnz    w0, #31, Lrecv_no_queue
+    str     w0, [sp, #RECV_QUEUE]
+    CALL_GLOBAL pthread_self
+    str     x0, [sp, #RECV_THREAD]
+    adr     x9, Lrecv_cancel_close
+    str     xzr, [sp, #RECV_FDSET]
+    add     x10, sp, #RECV_QUEUE
+    stp     x9, x10, [sp, #RECV_HANDLER]
+    ldr     x9, [x0, #8]                 /* pthread_cleanup_push SDK layout */
+    str     x9, [sp, #(RECV_HANDLER + 16)]
+    add     x9, sp, #RECV_HANDLER
+    str     x9, [x0, #8]
+    ldr     w0, [sp, #RECV_CANCEL]
+    mov     x1, #0
+    CALL_GLOBAL pthread_setcancelstate
+
+    mov     x9, #1
+    str     x9, [sp, #RECV_KQCHANGE]
+    mov     w9, #-7                     /* EVFILT_TIMER */
+    strh    w9, [sp, #(RECV_KQCHANGE + 8)]
+    mov     w9, #0x51                   /* EV_ADD | EV_ONESHOT | EV_RECEIPT */
+    strh    w9, [sp, #(RECV_KQCHANGE + 10)]
+    mov     w9, #0x188                  /* NOTE_ABSOLUTE | NOTE_MACHTIME | NOTE_MACH_CONTINUOUS_TIME */
+    str     w9, [sp, #(RECV_KQCHANGE + 12)]
+    stp     x24, xzr, [sp, #(RECV_KQCHANGE + 16)]
+    stp     xzr, xzr, [sp, #(RECV_KQCHANGE + 32)]
+    ldr     w0, [sp, #RECV_QUEUE]
+    add     x1, sp, #RECV_KQCHANGE
+    mov     w2, #1
+    add     x3, sp, #RECV_KQRECEIPT
+    mov     w4, #1
+    mov     w5, #1                      /* KEVENT_FLAG_IMMEDIATE */
+    mov     x6, #0
+    CALL_GLOBAL kevent64
+    mov     w22, #0
+    tbnz    w0, #31, Lrecv_timed_error
+    ldr     x23, [sp, #(RECV_KQRECEIPT + 16)]
+    cbnz    x23, Lrecv_release
     ldr     x9, [x19, #DISCV5_SHELL_SOCKET]
-    str     w9, [sp, #200]
+    str     w9, [sp, #RECV_POLLS]
     mov     w9, #OS_POLLIN
-    str     w9, [sp, #204]                  /* events, then revents 0 */
-    add     x0, sp, #200
+    str     w9, [sp, #(RECV_POLLS + 4)]
+    str     w9, [sp, #(RECV_QUEUE + 4)]
+    add     x0, sp, #RECV_POLLS
+    mov     w1, #2
+    mov     w2, #-1
+    CALL_GLOBAL poll
+    tbnz    w0, #31, Lrecv_timed_error
+    ldrh    w22, [sp, #(RECV_POLLS + 6)]
+    cbnz    w22, Lrecv_release
+    ldrh    w9, [sp, #(RECV_QUEUE + 6)]
+    cmp     w9, #OS_POLLIN
+    b.eq    Lrecv_release
+
+    /* A failed poll association can report POLLNVAL. Fall back to a
+       cancellable select that inspects the live descriptors directly. */
+    mov     w0, #0
+    mov     x1, #0
+    CALL_GLOBAL pthread_setcancelstate
+    ldr     w9, [sp, #RECV_POLLS]
+    ldr     w10, [sp, #RECV_QUEUE]
+    cmp     w9, w10
+    csel    w24, w9, w10, hi
+    lsr     w0, w24, #5
+    add     w0, w0, #1
+    mov     w1, #4
+    CALL_GLOBAL calloc
+    cbz     x0, Lrecv_select_alloc_error
+    str     x0, [sp, #RECV_FDSET]
+    mov     x11, x0
+    ldr     w9, [sp, #RECV_POLLS]
+    lsr     w10, w9, #5
+    mov     w12, #1
+    lsl     w12, w12, w9
+    str     w12, [x11, w10, uxtw #2]
+    ldr     w9, [sp, #RECV_QUEUE]
+    lsr     w10, w9, #5
+    mov     w12, #1
+    lsl     w12, w12, w9
+    ldr     w13, [x11, w10, uxtw #2]
+    orr     w13, w13, w12
+    str     w13, [x11, w10, uxtw #2]
+    ldr     w0, [sp, #RECV_CANCEL]
+    mov     x1, #0
+    CALL_GLOBAL pthread_setcancelstate
+    add     w0, w24, #1
+    ldr     x1, [sp, #RECV_FDSET]
+    mov     x2, #0
+    mov     x3, #0
+    mov     x4, #0
+    CALL_GLOBAL select$DARWIN_EXTSN
+    tbnz    w0, #31, Lrecv_timed_error
+    ldr     x11, [sp, #RECV_FDSET]
+    ldr     w9, [sp, #RECV_POLLS]
+    lsr     w10, w9, #5
+    ldr     w12, [x11, w10, uxtw #2]
+    lsr     w12, w12, w9
+    and     w22, w12, #1
+    b       Lrecv_release
+Lrecv_select_alloc_error:
+    ERRNO
+    mov     w23, w0
+    b       Lrecv_release_disabled
+Lrecv_timed_error:
+    ERRNO
+    mov     w23, w0
+Lrecv_release:
+    mov     w0, #0
+    mov     x1, #0
+    CALL_GLOBAL pthread_setcancelstate
+Lrecv_release_disabled:
+    ldr     x10, [sp, #RECV_THREAD]
+    ldr     x9, [sp, #(RECV_HANDLER + 16)]
+    str     x9, [x10, #8]                /* pthread_cleanup_pop */
+    add     x0, sp, #RECV_QUEUE
+    bl      Lrecv_cancel_close
+Lrecv_restore_cancel:
+    ldr     w0, [sp, #RECV_CANCEL]
+    mov     x1, #0
+    CALL_GLOBAL pthread_setcancelstate
+    cbnz    w22, Lrecv_datagram
+    mov     x9, x23
+    b       8f
+Lrecv_no_queue:
+    mov     w22, #0
+    ERRNO
+    mov     w23, w0
+    b       Lrecv_restore_cancel
+
+Lrecv_unarmed:
+    mov     w2, #-1
+    b       Lrecv_poll_socket
+Lrecv_immediate:
+    mov     w2, #0
+Lrecv_poll_socket:
+    ldr     x9, [x19, #DISCV5_SHELL_SOCKET]
+    str     w9, [sp, #RECV_POLLS]
+    mov     w9, #OS_POLLIN
+    str     w9, [sp, #(RECV_POLLS + 4)]
+    add     x0, sp, #RECV_POLLS
     mov     w1, #1
     CALL_GLOBAL poll
     tbnz    w0, #31, 7f
+    cbnz    w0, Lrecv_datagram
     mov     x9, #0
-    cbz     w0, 8f
+    b       8f
+Lrecv_datagram:
     mov     w9, #OS_SOCKADDR_SIZE
-    str     w9, [sp, #192]
+    str     w9, [sp, #RECV_LEN]
     ldr     x0, [x19, #DISCV5_SHELL_SOCKET]
     add     x1, x21, #DISCV5_EV_DG_DATA
     mov     x2, #DISCV5_MAX_PACKET
     mov     w3, #OS_MSG_DONTWAIT
-    add     x4, sp, #64
-    add     x5, sp, #192
+    add     x4, sp, #RECV_ADDR
+    add     x5, sp, #RECV_LEN
     CALL_GLOBAL recvfrom
     tbnz    x0, #63, 7f
     mov     x22, x0
-    add     x0, sp, #64
+    add     x0, sp, #RECV_ADDR
     add     x1, x21, #DISCV5_EV_DG_FROM
     bl      discv5_shell_endpoint
     mov     x9, #OS_EAFNOSUPPORT
@@ -374,7 +556,18 @@ FUNCTION discv5_shell_receive
     str     x10, [x21, #DISCV5_EV_KIND]
     str     x9, [x21, #DISCV5_EV_ERROR]
 9:  mov     x0, #DISCV5_OK
-    SLEAVE  144
+    SLEAVE  RECV_LOCALS
+Lrecv_cancel_close:
+    ldr     x9, [x0, #(RECV_FDSET - RECV_QUEUE)]
+    ldr     w10, [x0]
+    cbz     x9, Lrecv_cancel_close_fd
+    stp     x10, x30, [sp, #-16]!
+    mov     x0, x9
+    CALL_GLOBAL free
+    ldp     x10, x30, [sp], #16
+Lrecv_cancel_close_fd:
+    mov     w0, w10
+    b       _close$NOCANCEL
 END_FUNCTION discv5_shell_receive
 
 /* discv5_shell_close(context) -> status 0: closes the socket. */

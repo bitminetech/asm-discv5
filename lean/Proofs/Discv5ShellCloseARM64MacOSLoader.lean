@@ -91,7 +91,7 @@ private theorem sampleFrom (base api : Address) (u : State)
 
 private theorem stubAddrFrom (s u : State) :
     (stubPageFrom s u).readReg64 (.gpr 16) + 0x30 = lazySlot s.pc := by
-  change imagePage (stubPC s.pc) + 0xa000 + 0x30 = _
+  change imagePage (stubPC s.pc) + 0x9000 + 0x30 = _
   rw [BitVec.add_assoc]
   rfl
 

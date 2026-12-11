@@ -84,7 +84,7 @@ theorem stub_public (loader : Loader) (s : State) : stubTrace loader s = publicS
   unfold stubTrace stubTraceFrom publicStub eventAt
   change ([⟨stubPC s.pc, some stubInstructions[0]!, [], [], none⟩,
     ⟨sitePC (stubPC s.pc) 1, some stubInstructions[1]!,
-      [(imagePage (stubPC s.pc) + 0xa000 + 0x30,8)], [], none⟩,_] : List Observation) = _
+      [(imagePage (stubPC s.pc) + 0x9000 + 0x30,8)], [], none⟩,_] : List Observation) = _
   rw [entryPC, BitVec.add_assoc]
   rfl
 

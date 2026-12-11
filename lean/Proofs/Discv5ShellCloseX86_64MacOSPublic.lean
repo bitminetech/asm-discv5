@@ -88,7 +88,7 @@ private theorem call_public (base sp ctx : Val) (u : Cpu)
 
 private theorem stub_public (base : Val) (u : Cpu) (pc : u.rip = stubPC base) :
     observe u Site.stub.opcode = eventAt base .stub [(lazySlot base,8)] := by
-  change (⟨u.rip,6,[(u.rip + 6 + 0x42a4,8)],[],none⟩ : Observation) =
+  change (⟨u.rip,6,[(u.rip + 6 + 0x4014,8)],[],none⟩ : Observation) =
     (⟨stubPC base + 0#64,6,[(lazySlot base,8)],[],none⟩ : Observation)
   rw [pc, BitVec.add_zero]
   rfl
@@ -104,14 +104,14 @@ private theorem lazy_public (base sp : Val) (loader : Loader) (u : Cpu)
   change
     [(⟨u.rip,5,[],[(u.regs.rsp - 8#64,8)],none⟩ : Observation), (⟨u.rip + 5,5,[],[],none⟩ : Observation),
      (⟨commonPC base,7,[],[],none⟩ : Observation), (⟨commonPC base + 7,2,[],[(u.regs.rsp - 8#64 - 8#64,8)],none⟩ : Observation),
-     (⟨commonPC base + 7 + 2,6,[(commonPC base + 7 + 2 + 6 + 0x321b,8)],[],none⟩ : Observation),
+     (⟨commonPC base + 7 + 2,6,[(commonPC base + 7 + 2 + 6 + 0x2f67,8)],[],none⟩ : Observation),
      ⟨loader.binderAPI,0,[(u.regs.rsp - 8#64 - 8#64,16)],[(lazySlot base,8)],
        some (.resolve bindIndex (loaderCookie base) (lazySlot base))⟩] = _
   change _ = [Observation.mk (helperPC base + 0#64) 5 [] [(stackAt sp 9,8)] none,
     Observation.mk (helperPC base + 5) 5 [] [] none,
     Observation.mk (commonPC base + 0#64) 7 [] [] none,
     Observation.mk (commonPC base + 7) 2 [] [(stackAt sp 10,8)] none,
-    Observation.mk (commonPC base + 9) 6 [(commonPC base + 15 + 0x321b,8)] [] none,
+    Observation.mk (commonPC base + 9) 6 [(commonPC base + 15 + 0x2f67,8)] [] none,
     Observation.mk loader.binderAPI 0 [(stackAt sp 10,16)] [(lazySlot base,8)]
       (some (.resolve bindIndex (loaderCookie base) (lazySlot base)))]
   rw [pc, stk]

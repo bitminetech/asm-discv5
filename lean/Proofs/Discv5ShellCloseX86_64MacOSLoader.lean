@@ -20,11 +20,11 @@ theorem sample_resolved {g : Grants} {loader : Loader} {owned : Option Socket} {
   let u := resolvedState s.rip loader.closeAPI (ownedCall s)
   have facts := ownedCallFacts entry
   have target := (entry.executableReturns loader.closeAPI (by simp)).1
-  have effect : u.mem.readSize .q (u.rip + 6 + 0x42a4) = loader.closeAPI := by
+  have effect : u.mem.readSize .q (u.rip + 6 + 0x4014) = loader.closeAPI := by
     have pc : u.rip = stubPC s.rip := facts.2.2.2.2
     rw [pc]
     exact read_write_word ..
-  exact ripJump_effect u 0x42a4 loader.closeAPI facts.1 effect target
+  exact ripJump_effect u 0x4014 loader.closeAPI facts.1 effect target
 
 private theorem writeWordVisibleIdempotent (m : Mem) (base v a : Val) :
     ((m.writeSize .q base v).writeSize .q base v).read a = (m.writeSize .q base v).read a := by

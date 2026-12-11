@@ -73,7 +73,7 @@ def lazyTarget (loader : Loader) (s : State) : Address :=
   loader.binding.address (helperPC s.pc) loader.closeAPI
 
 def stubPageFrom (s u : State) : State :=
-  (u.writeReg64 (.gpr 16) (imagePage (stubPC s.pc) + 0xa000)).setPC (sitePC (stubPC s.pc) 1)
+  (u.writeReg64 (.gpr 16) (imagePage (stubPC s.pc) + 0x9000)).setPC (sitePC (stubPC s.pc) 1)
 
 def stubPointerFrom (loader : Loader) (s u : State) : State :=
   ((stubPageFrom s u).writeReg64 (.gpr 16) (lazyTarget loader s)).setPC (sitePC (stubPC s.pc) 2)
@@ -93,12 +93,12 @@ private theorem executeStubFrom {loader : Loader} {owned : Option Socket} {table
     Prefix s.pc (continuation s) loader regs c u (stubTraceFrom loader s u) (afterStubFrom loader s u) := by
   have member : Region.mk (stubPC s.pc) (4 * stubWords.length) ∈ codeRegions s.pc := by simp [codeRegions, stubWords]
   have readPermission : (stubPageFrom s u).mem.canRead ((stubPageFrom s u).readReg64 (.gpr 16) + 0x30) 8 = true := by
-    change u.mem.canRead (imagePage (stubPC s.pc) + 0xa000 + 0x30) 8 = true
+    change u.mem.canRead (imagePage (stubPC s.pc) + 0x9000 + 0x30) 8 = true
     rw [BitVec.add_assoc]
     exact writes.2.2 _ _ entry.slotRead
   have pointer : (program s.pc).evalInst stubInstructions[1]! (stubPageFrom s u) = stubPointerFrom loader s u := by
     have address : (stubPageFrom s u).readReg64 (.gpr 16) + 0x30 = lazySlot s.pc := by
-      change imagePage (stubPC s.pc) + 0xa000 + 0x30 = _
+      change imagePage (stubPC s.pc) + 0x9000 + 0x30 = _
       rw [BitVec.add_assoc]
       rfl
     have native := Discv5.IPLAN.ARM64.ldr64_effect s.pc (stubPageFrom s u) 16 16 0x30 readPermission
@@ -110,7 +110,7 @@ private theorem executeStubFrom {loader : Loader} {owned : Option Socket} {table
     rfl
   have page : (program s.pc).evalInst stubInstructions[0]! u = stubPageFrom s u := by
     have base : u.pc = stubPC s.pc := by simpa [sitePC] using pc
-    change ((u.writeReg64 (.gpr 16) (imagePage u.pc + 0xa000)).setPC (u.pc + 4)) = _
+    change ((u.writeReg64 (.gpr 16) (imagePage u.pc + 0x9000)).setPC (u.pc + 4)) = _
     rw [base]
     rfl
   have transfer : (program s.pc).evalInst stubInstructions[2]! (stubPointerFrom loader s u) = afterStubFrom loader s u := rfl

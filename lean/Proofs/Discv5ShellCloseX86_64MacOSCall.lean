@@ -89,7 +89,7 @@ theorem executeStub {g : Grants} {loader : Loader} {owned : Option Socket} {tabl
       simp only [importTarget, mode, Binding.address]
       exact (entry.executableReturns _ (by simp)).1
   have effect : step Site.stub.opcode u = u.setRip (importTarget loader s.rip) := by
-    change step (ripJump 0x42a4) u = _
+    change step (ripJump 0x4014) u = _
     apply ripJump_effect u _ _ live _ target
     rw [pc]
     exact pointer
