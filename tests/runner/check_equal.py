@@ -44,6 +44,7 @@ SHELL_X86_CLOCK_ENTROPY = "position-independent-shell-linux-x86-64-clock-entropy
 SHELL_LINUX_RV64_SEND = "position-independent-shell-linux-rv64-send"
 SHELL_LINUX_ARM64_SEND = "position-independent-shell-linux-arm64-send"
 SHELL_LINUX_X86_SEND = "position-independent-shell-linux-x86-64-send"
+SHELL_LINUX_RV64_RECEIVE = "position-independent-shell-linux-rv64-receive"
 SHELL_LINUX_ARM64_RECEIVE = "position-independent-shell-linux-arm64-receive"
 SHELL_LINUX_X86_RECEIVE = "position-independent-shell-linux-x86-64-receive"
 SHELL_MACOS_X86_RNG = "linked-shell-macos-x86_64-rng"
@@ -89,6 +90,12 @@ SHELL_ENVIRONMENT_TARGETS = {
         {"operation": "sendto", "number": 206, "flags": 0, "offset": 120}),
     SHELL_LINUX_X86_SEND: (("discv5_shell_send", "x86_64", "linux"),
         {"operation": "sendto", "number": 44, "flags": 0, "offset": 117}),
+    SHELL_LINUX_RV64_RECEIVE: (("discv5_shell_receive", "riscv64", "linux"), {
+        "operations": [
+            {"operation": "ppoll", "number": 73, "offset": 94, "archiveOffset": 98},
+            {"operation": "recvfrom", "number": 207, "flags": 64, "offset": 160, "archiveOffset": 168},
+        ],
+    }),
     SHELL_LINUX_ARM64_RECEIVE: (("discv5_shell_receive", "arm64", "linux"), {
         "operations": [
             {"operation": "ppoll", "number": 73, "offset": 120},
@@ -209,6 +216,12 @@ def shell_calls(claim):
                    SHELL_LINUX_RV64_SEND: 58, SHELL_WINDOWS_ARM64_SEND: 84}.get(claim["profile"])
     if send_offset is not None:
         expected = [{"offset": send_offset, "function": "discv5_shell_sockaddr"}]
+    if claim["profile"] == SHELL_LINUX_RV64_RECEIVE:
+        expected = [
+            {"offset": 22, "function": "discv5_shell_now"},
+            {"offset": 114, "function": "discv5_shell_now"},
+            {"offset": 180, "function": "discv5_shell_endpoint"},
+        ]
     if claim["profile"] == SHELL_LINUX_ARM64_RECEIVE:
         expected = [
             {"offset": 32, "function": "discv5_shell_now"},

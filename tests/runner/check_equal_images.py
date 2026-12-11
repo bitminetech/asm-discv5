@@ -107,7 +107,7 @@ def linux_x86_receive_boundary(body, bindings, environment):
     return x86_calls(body, bindings)
 
 
-def riscv_calls(body, bindings, syscall=None):
+def riscv_calls(body, bindings, syscall=None, additional_syscalls=()):
     """Decode instruction boundaries, direct JAL destinations, and a registered ECALL."""
     branches = {}
     ecalls = set()
@@ -137,7 +137,10 @@ def riscv_calls(body, bindings, syscall=None):
         offset += 4
     if offset != len(body) or set(branches) != {call["offset"] for call in bindings}:
         raise ValueError("reviewed call sites do not match the RISC-V JAL instructions")
-    if ecalls != (set() if syscall is None else {syscall}):
+    expected_ecalls = set(additional_syscalls)
+    if syscall is not None:
+        expected_ecalls.add(syscall)
+    if ecalls != expected_ecalls:
         raise ValueError("reviewed environment sites do not match the RISC-V ECALL instructions")
     return branches
 
@@ -155,6 +158,24 @@ def linux_riscv64_send_boundary(body, bindings, environment, executable_extent):
     if body[site - 4:site] != number:
         raise ValueError("RISC-V sendto syscall number does not match the a7 load")
     return riscv_calls(body, bindings, site)
+
+
+def linux_riscv64_receive_boundary(body, bindings, environment, executable_extent):
+    """Bind the receive syscalls, nonblocking flag, and final four-byte Sail fetch."""
+    if len(body) != 274 or executable_extent != 276:
+        raise ValueError("RISC-V receive requires the exact 274-byte symbol and 276-byte fetch extent")
+    sites = []
+    for operation in environment["operations"]:
+        site = operation["offset"]
+        sites.append(site)
+        number = (0x893 | (operation["number"] << 20)).to_bytes(4, "little")
+        if body[site - 4:site] != number:
+            raise ValueError(f"RISC-V {operation['operation']} has a different syscall number load")
+        if operation["operation"] == "recvfrom":
+            flags = (0x693 | (operation["flags"] << 20)).to_bytes(4, "little")
+            if body[site - 12:site - 8] != flags:
+                raise ValueError("RISC-V recvfrom must load MSG_DONTWAIT in a3")
+    return riscv_calls(body, bindings, additional_syscalls=sites)
 
 
 def bind_local_calls(checked, expected, registry):
@@ -180,7 +201,9 @@ def bind_local_calls(checked, expected, registry):
             body = body[:claim["executableExtent"]]
             branches = decode(body, [*bindings, rng_import])
         else:
-            if claim["profile"] == registry["SHELL_LINUX_ARM64_RECEIVE"]:
+            if claim["profile"] == registry["SHELL_LINUX_RV64_RECEIVE"]:
+                branches = linux_riscv64_receive_boundary(body, bindings, environment, claim.get("executableExtent"))
+            elif claim["profile"] == registry["SHELL_LINUX_ARM64_RECEIVE"]:
                 branches = linux_arm64_receive_boundary(body, bindings, environment)
             elif claim["profile"] == registry["SHELL_LINUX_X86_RECEIVE"]:
                 branches = linux_x86_receive_boundary(body, bindings, environment)
@@ -667,6 +690,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 arm64_calls(body, shell_calls, syscall)
             elif claim["profile"] == registry["SHELL_LINUX_RV64_SEND"]:
                 linux_riscv64_send_boundary(body, shell_calls, environment, claim.get("executableExtent"))
+            elif claim["profile"] == registry["SHELL_LINUX_RV64_RECEIVE"]:
+                linux_riscv64_receive_boundary(body, shell_calls, environment, claim.get("executableExtent"))
             elif isa == "riscv64":
                 riscv_calls(body, shell_calls, syscall)
             elif claim["profile"] == registry["SHELL_X86_CLOCK_ENTROPY"]:
