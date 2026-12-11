@@ -549,6 +549,47 @@
       "proofModule": "Equal.Discv5ShellReceiveX86_64Linux"
     },
     {
+      "function": "discv5_shell_receive",
+      "isa": "arm64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-arm64-receive",
+      "environment": {
+        "operations": [
+          {
+            "operation": "ppoll",
+            "number": 73,
+            "offset": 120
+          },
+          {
+            "operation": "recvfrom",
+            "number": 207,
+            "flags": 64,
+            "offset": 212
+          }
+        ]
+      },
+      "localCalls": [
+        {
+          "offset": 32,
+          "function": "discv5_shell_now"
+        },
+        {
+          "offset": 144,
+          "function": "discv5_shell_now"
+        },
+        {
+          "offset": 236,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 352,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellReceiveARM64Linux",
+      "requirements": "Discv5.ShellReceive.ARM64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellReceiveARM64Linux"
+    },
+    {
       "function": "discv5_shell_send",
       "isa": "x86_64",
       "os": "linux",

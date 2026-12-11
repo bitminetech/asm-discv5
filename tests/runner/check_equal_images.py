@@ -13,8 +13,8 @@ import sys
 import tempfile
 
 
-def arm64_calls(body, bindings, syscall=None):
-    """Recover direct BL targets and a registered SVC from the exact image."""
+def arm64_calls(body, bindings, syscall=None, *, additional_syscalls=()):
+    """Recover direct BL targets and registered SVC sites from the exact image."""
     if len(body) % 4:
         raise ValueError("an ARM64 call image must contain complete instruction words")
     branches = {}
@@ -31,7 +31,8 @@ def arm64_calls(body, bindings, syscall=None):
             branches[offset] = offset + 4 * displacement
     if set(branches) != {call["offset"] for call in bindings}:
         raise ValueError("reviewed call sites do not match the BL instructions in the image")
-    if supervisor_calls != ({} if syscall is None else {syscall: 0}):
+    sites = additional_syscalls if syscall is None else (syscall, *additional_syscalls)
+    if supervisor_calls != dict.fromkeys(sites, 0):
         raise ValueError("reviewed environment sites do not match ARM64 SVC #0 instructions")
     return branches
 
@@ -61,6 +62,22 @@ def linux_arm64_send_boundary(body, bindings, environment):
     if number != (0xD2800008 | (environment["number"] << 5)):
         raise ValueError("ARM64 sendto syscall number does not match the x8 load")
     return arm64_calls(body, bindings, site)
+
+
+def linux_arm64_receive_boundary(body, bindings, environment):
+    """Bind the two raw kernel calls and the nonblocking receive flag."""
+    sites = []
+    for operation in environment["operations"]:
+        site = operation["offset"]
+        sites.append(site)
+        number = (0xD2800008 | (operation["number"] << 5)).to_bytes(4, "little")
+        if body[site - 4:site] != number:
+            raise ValueError(f"ARM64 {operation['operation']} has a different syscall number load")
+        if operation["operation"] == "recvfrom":
+            flags = (0xD2800003 | (operation["flags"] << 5)).to_bytes(4, "little")
+            if body[site - 16:site - 12] != flags:
+                raise ValueError("ARM64 recvfrom must load MSG_DONTWAIT in x3")
+    return arm64_calls(body, bindings, additional_syscalls=sites)
 
 
 def linux_x86_send_boundary(body, bindings, environment):
@@ -160,7 +177,9 @@ def bind_local_calls(checked, expected, registry):
             body = body[:claim["executableExtent"]]
             branches = decode(body, [*bindings, rng_import])
         else:
-            if claim["profile"] == registry["SHELL_LINUX_X86_RECEIVE"]:
+            if claim["profile"] == registry["SHELL_LINUX_ARM64_RECEIVE"]:
+                branches = linux_arm64_receive_boundary(body, bindings, environment)
+            elif claim["profile"] == registry["SHELL_LINUX_X86_RECEIVE"]:
                 branches = linux_x86_receive_boundary(body, bindings, environment)
             else:
                 branches = decode(body, bindings, environment["offset"] if environment is not None else None)
@@ -623,6 +642,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None):
                     body, [*shell_calls, clock_import] if rng_import is not None else [clock_import])
             elif claim["profile"] == registry["SHELL_LINUX_ARM64_SEND"]:
                 linux_arm64_send_boundary(body, shell_calls, environment)
+            elif claim["profile"] == registry["SHELL_LINUX_ARM64_RECEIVE"]:
+                linux_arm64_receive_boundary(body, shell_calls, environment)
             elif isa == "arm64":
                 arm64_calls(body, shell_calls, syscall)
             elif claim["profile"] == registry["SHELL_LINUX_RV64_SEND"]:
@@ -729,7 +750,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None):
                                          "callEncoding": body[site:site + (5 if isa == "x86_64" else 4)].hex()})
                         record[name]["rngImport"] = imported
             if environment is not None:
-                if claim["profile"] == registry["SHELL_LINUX_X86_RECEIVE"]:
+                if "operations" in environment:
                     record["environment"] = {"operations": [
                         {**operation, "locations": registry["environment_locations"](record, operation)}
                         for operation in environment["operations"]

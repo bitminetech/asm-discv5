@@ -345,6 +345,7 @@ FUNCTION discv5_shell_receive
     ldr     x9, [x20]
     subs    x9, x9, x0
     csel    x9, x9, xzr, hi
+    mov     x22, x9
     mov     x10, #1000
     udiv    x11, x9, x10
     msub    x12, x11, x10, x9
@@ -352,19 +353,30 @@ FUNCTION discv5_shell_receive
     movk    x10, #15, lsl #16               /* 1000000 */
     mul     x12, x12, x10
     stp     x11, x12, [sp, #208]
-    ldr     x9, [x19, #DISCV5_SHELL_SOCKET]
+    add     x2, sp, #208
+4:  ldr     x9, [x19, #DISCV5_SHELL_SOCKET]
     str     w9, [sp, #200]
     mov     w9, #OS_POLLIN
     str     w9, [sp, #204]                  /* events, then revents 0 */
     add     x0, sp, #200
     mov     x1, #1
-    add     x2, sp, #208
     mov     x3, #0
     mov     x4, #8
     SYSCALL SYS_PPOLL
     IF_ERROR 7f
     mov     x9, #0
-    cbz     x0, 8f
+    cbnz    x0, 6f
+    cbz     x22, 8f
+    bl      discv5_shell_now
+    ldr     x10, [x20]
+    cmp     x0, x10
+    mov     x9, #0
+    b.hs    8f
+    /* The kernel timer reached its horizon before the caller's deadline. */
+    mov     x22, #0
+    mov     x2, #0
+    b       4b
+6:
     mov     w9, #OS_SOCKADDR_SIZE
     str     w9, [sp, #192]
     ldr     x0, [x19, #DISCV5_SHELL_SOCKET]

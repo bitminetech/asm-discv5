@@ -236,14 +236,15 @@ discv5_shell_receive(context, until, event) -> status
 
 - Pass the context of an open socket. Keep the eight bytes at `until` readable and stable through return.
 - On Linux x86-64, keep the UDP descriptor live and exclusively owned, and provide a stable readable 64-byte context and an 8-byte-aligned, writable 1336-byte event. Provide 248 readable and writable bytes below the System V entry stack pointer and a readable eight-byte return word. Keep the event and private stack separate from one another and from input and code regions.
-- For the checked Linux x86-64 environment, keep the wrapper and both linked helpers stable, with an executable return address outside their code. Use the native Linux x86-64 syscalls with a working `CLOCK_MONOTONIC`, a stable time namespace, and synchronous Linux `ppoll` and nonblocking `recvfrom` ownership and memory behavior.
+- On Linux ARM64, keep the UDP descriptor live and exclusively owned, and provide a stable readable 64-byte context and an 8-byte-aligned, writable 1336-byte event. Provide 240 readable and writable bytes below the 16-byte-aligned entry stack pointer, including the clock helper's 16-byte frame. Keep the event and private stack separate from one another and from input and code regions.
+- For the checked Linux x86-64 and ARM64 environments, keep the wrapper and both linked helpers stable, with an executable return address outside their code. Use native Linux syscalls with a working `CLOCK_MONOTONIC`, a stable time namespace, and synchronous Linux `ppoll` and nonblocking `recvfrom` ownership and memory behavior.
 - Pass an `event` of `DISCV5_EVENT_MAX` bytes.
 
 ### Function does
 
 - Waits with `ppoll`, `poll` or `WSAPoll`, then reads one datagram without blocking.
 - Gives an IPv4-mapped sender as IPv4.
-- On Linux x86-64, if a positive finite `ppoll` expires, samples the same clock again. If the original deadline is still ahead after native timer saturation, waits for readiness or a native error without arming a second timer.
+- On Linux x86-64 and ARM64, if a positive finite `ppoll` expires, samples the same clock again. If the original deadline is still ahead after native timer saturation, waits for readiness or a native error without arming a second timer.
 - Reads at most 1280 bytes: Linux and macOS cut a longer datagram off; Windows gives IDLE with the error.
 
 ### Function never
@@ -265,6 +266,8 @@ discv5_shell_receive(context, until, event) -> status
 ### Proofs
 
 - Linux x86-64 `equal` checks the emitted instructions, the registered `discv5_shell_now` and `discv5_shell_endpoint` calls, and the native `ppoll` and `recvfrom(MSG_DONTWAIT)` boundaries. It checks the exact event and padding, stack and output permissions, and compatible peer writes at caller and callee prefixes. It bounds a completing call by 171 modeled observations and five native receipts, with pending native wait boundaries reached within 49 or 88 observations. A zero-error IDLE requires a genuine clock sample at or beyond the original deadline. The public trace uses native status and sender metadata, lengths, addresses and clock inputs. Datagram bytes are confined to the event loan. Bounds exclude time inside the kernel. [Linux x86-64 requirements](../../lean/Requirements/Discv5ShellReceiveX86_64Linux.lean) [Receive reference](../../lean/Reference/Discv5ShellReceive.lean)
+
+- Linux ARM64 `equal` checks the 352 emitted instruction bytes, the registered clock and endpoint calls, and the native `ppoll` and `recvfrom(MSG_DONTWAIT)` boundaries. It checks the event and padding, the ABI and private stack, and compatible peer writes at caller and callee prefixes. A completing call takes at most 183 modeled observations and five native receipts. It reaches the first and fallback native wait boundaries within 47 and 87 observations, respectively. A zero-error IDLE requires a genuine clock sample at or beyond the original deadline. The public trace and timing are independent of private datagram payload bytes. Bounds exclude time inside the kernel. [Linux ARM64 requirements](../../lean/Requirements/Discv5ShellReceiveARM64Linux.lean)
 
 ## Function `discv5_shell_close`
 
