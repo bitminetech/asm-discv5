@@ -169,19 +169,59 @@ private theorem find_operation {op : Instr}
     | exact .testBit _ _ _ _ _
     | exact .binary _ _ _ _ _
 
+def findAccess (event : NodeFind.ARM64.Access) : AccessEvent where
+  reads p := (∃ i, i < 4 ∧ p = event.pc + BitVec.ofNat 64 i) ∨
+    ∃ a width, event.read = some (a, width) ∧ ∃ i < width, p = a + BitVec.ofNat 64 i
+  writes p := ∃ a width, event.write = some (a, width) ∧ ∃ i < width, p = a + BitVec.ofNat 64 i
+  releases _ := False
+  changesProtection _ := False
+
+private theorem paired_bytes (a p : Word) :
+    ((∃ i, i < 8 ∧ p = a + BitVec.ofNat 64 i) ∨
+      ∃ i, i < 8 ∧ p = a + 8#64 + BitVec.ofNat 64 i) ↔
+      ∃ i, i < 16 ∧ p = a + BitVec.ofNat 64 i := by
+  constructor
+  · rintro (⟨i, lo, rfl⟩ | ⟨i, hi, rfl⟩)
+    · exact ⟨i, by omega, rfl⟩
+    · exact ⟨8+i, by omega, by rw [BitVec.ofNat_add, ← BitVec.add_assoc]⟩
+  · rintro ⟨i, fit, rfl⟩
+    by_cases lo : i < 8
+    · exact .inl ⟨i, lo, rfl⟩
+    · exact .inr ⟨i-8, by omega, by
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i-8) = i by omega]⟩
+
+theorem find_observed_access (s : State) (op : Instr)
+    (valid : NodeAdd.ARM64.byteWordTraceInstruction op = true) :
+    observedAccessEvent (instructionObservation op s) = findAccess (NodeFind.ARM64.observe s op) := by
+  have supported := (Bool.and_eq_true_iff.mp valid).2
+  have kind := (Bool.and_eq_true_iff.mp supported).1
+  cases op <;> simp only [NodeAdd.ARM64.supportedKind, Bool.false_eq_true] at kind
+  case' ldr w sz signed reg mode => cases w <;> cases sz <;> cases signed
+  case' ldp w signed first second mode => cases w <;> cases signed
+  case' stp w first second mode => cases w
+  all_goals try { simp [NodeAdd.ARM64.byteWordTraceInstruction, NodeAdd.ARM64.supportedInstruction, NodeAdd.ARM64.supportedKind] at valid; done }
+  all_goals unfold observedAccessEvent findAccess
+  all_goals congr 1
+  all_goals funext p
+  all_goals
+    simp [instructionObservation, NodeFind.ARM64.observe, Bucket.ARM64.observe,
+      dataAccesses, MemWidth.bytes, paired_bytes]
+
 theorem find_replay {base child ret : Word} {s t : State} {trace : List NodeFind.ARM64.Access}
     (actual : NodeAdd.ARM64.NodeFindClassified child ret s trace t) :
-    ∃ events, Replay base s events t ∧ events.length = trace.length := by
+    ∃ events, Replay base s events t ∧ events.length = trace.length ∧
+      events.map observedAccessEvent = trace.map findAccess := by
   induction actual with
-  | done _ => exact ⟨[], .nil _, rfl⟩
+  | done _ => exact ⟨[], .nil _, rfl, rfl⟩
   | @next before finish op trail live inside fetched valid tail ih =>
-    obtain ⟨events, replay, count⟩ := ih
+    obtain ⟨events, replay, count, observed⟩ := ih
     have source : (NodeFind.ARM64.program child).externAt? before.pc = none := by
       simp [NodeFind.ARM64.program, Program.ofWords, Program.externAt?, Program.hookAtOff?]
     have allowed : NodeFind.ARM64.hasLocalEffectsOnly op = true :=
       (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp valid).1).2
     have moved := find_eval (base := base) (child := child) (s := before) allowed
     exact ⟨instructionObservation op before :: events,
-      .retire (find_operation valid) live (fetch_from_unhooked source fetched) (moved.symm ▸ replay), by simp [count]⟩
+      .retire (find_operation valid) live (fetch_from_unhooked source fetched) (moved.symm ▸ replay), by simp [count],
+      by simp only [List.map_cons, find_observed_access _ _ valid, observed]⟩
 
 end Discv5.ChallengeNew.ARM64
