@@ -414,7 +414,8 @@ def docker(image, directory, mounts):
 def build_expected(trusted, claims):
     has_imported_calls = any(imported_call(claim) for claim in claims)
     has_hash = any(imported_call(claim) == IMPORTED["HASH_ARM64"] for claim in claims)
-    has_x86_hash = any(imported_call(claim) == IMPORTED["HASH_X86"] for claim in claims)
+    has_x86_hash = any(imported_call(claim) in (IMPORTED["HASH_X86"], IMPORTED["RANDOM_X86"])
+                       for claim in claims)
     has_riscv = any(IMPORTED["riscv_import"](imported_call(claim)) for claim in claims)
     imported_claims = [claim for claim in claims if imported_call(claim)]
     claims = [claim for claim in claims if imported_call(claim) is None]

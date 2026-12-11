@@ -271,9 +271,21 @@ discv5_random(state, out, n) -> nothing
 | `out` | output | n bytes |
 | `n` | input | u64 in a register |
 
+### Caller must
+
+- Keep the 32-byte key readable and stable. Grant read and write access to
+  the adjacent 8-byte counter. Grant write access to the entire output,
+  with the key, counter and output in separate ranges.
+- On x86-64, enter with SysV AMD64 stack alignment and a canonical readable
+  return address. Reserve 664 writable and readable stack bytes below RSP,
+  disjoint from the state, output, and loaded code.
+
 ### Function does
 
 - Writes SHA-256(key || counter) blocks, the counter 8 bytes little endian, and adds 1 to the counter for each block.
+
+- Writes exactly n bytes, including a partial final block. The counter
+  wraps modulo 2^64. An empty request leaves the counter unchanged.
 
 ### Function never
 
@@ -290,6 +302,15 @@ discv5_random(state, out, n) -> nothing
 - Symbol: `discv5_random`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `state`, `out`, `n`.
+
+### Proofs
+
+- The x86-64 requirements bind the 183-byte Random entry and its direct
+  scalar SHA-256 call in Linux, Windows, and macOS. The private stack
+  comprises the 152-byte wrapper, the nested return slot, and the
+  504-byte SHA-256 frame. The proof checks the exact operand trace, output,
+  and counter through arbitrary compatible peer prefixes.
+  [x86-64 requirements](../../lean/Requirements/Discv5RandomX86_64.lean)
 
 ## Function `discv5_reseed`
 

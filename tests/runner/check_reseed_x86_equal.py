@@ -45,8 +45,8 @@ def native_range(path, section, symbol, size, tools):
     return address, bytes(data[offset:offset + size])
 
 
-def exact_artifacts(build, wrapper, tools, source):
-    spec = SHA256_X86
+def exact_artifacts(build, wrapper, tools, source, *, spec=SHA256_X86,
+                    function=FUNCTION, extent=147):
     site = spec["offset"]
     continuation = site + len(PLACEHOLDER)
     sha_tools = runpy.run_path(str(source / "tests/runner/check_x86_sha256_artifacts.py"))
@@ -55,8 +55,8 @@ def exact_artifacts(build, wrapper, tools, source):
     if (len(expected) != 1200 or sha256(expected) != spec["textSHA256"]
         or sha_tools["image_source"](expected) != model):
         raise ValueError("the exact upstream x86 SHA-256 image differs")
-    if len(wrapper) != 147 or wrapper[site:continuation] != PLACEHOLDER:
-        raise ValueError("the modeled x86 Reseed archive extent or CALL placeholder differs")
+    if len(wrapper) != extent or wrapper[site:continuation] != PLACEHOLDER:
+        raise ValueError("the modeled x86 caller archive extent or CALL placeholder differs")
 
     results = {}
     for os_name, (relocation, relocation_symbol) in RELOCATIONS.items():
@@ -77,7 +77,7 @@ def exact_artifacts(build, wrapper, tools, source):
         if (members.count("discv5.o") != 1
             or subprocess.check_output(["llvm-ar", "p", archive, "discv5.o"]) != obj.read_bytes()):
             raise ValueError(f"{archive}: expected exactly one matching discv5.o")
-        caller, body = native_range(obj, section, FUNCTION, len(wrapper), tools)
+        caller, body = native_range(obj, section, function, len(wrapper), tools)
         actual = [(at - caller, kind, symbol)
                   for at, kind, symbol in tools["text_relocations"](obj, section)
                   if caller <= at < caller + len(wrapper)]
@@ -89,8 +89,8 @@ def exact_artifacts(build, wrapper, tools, source):
         record = {
             "profile": f"{os_name}-{spec['abi']}-{PROFILE}",
             "loadMapping": "pc = linked symbol address + executable loader slide + byte offset",
-            "symbol": FUNCTION,
-            "nativeSymbol": FUNCTION,
+            "symbol": function,
+            "nativeSymbol": function,
             "archive": {"sha256": file_hash(archive), "address": hex(caller), "length": len(wrapper)},
             "importedCall": {
                 "dependencyObjectSHA256": identity,
@@ -100,7 +100,7 @@ def exact_artifacts(build, wrapper, tools, source):
         }
         for kind in ("runner", "node"):
             path = folder / (kind + (".exe" if os_name == "windows" else ""))
-            caller, body = native_range(path, section, FUNCTION, len(wrapper), tools)
+            caller, body = native_range(path, section, function, len(wrapper), tools)
             destination, linked = native_range(path, section, callee, len(expected), tools)
             if (linked != expected or destination % 16
                 or max(caller, destination) < min(caller + len(wrapper), destination + len(expected))):
@@ -108,7 +108,7 @@ def exact_artifacts(build, wrapper, tools, source):
             if (body[:site + 1] + bytes(4) + body[continuation:] != wrapper
                 or caller + continuation + int.from_bytes(body[site + 1:continuation], "little", signed=True)
                     != destination):
-                raise ValueError(f"{path}: linked Reseed text or direct SHA-256 call differs")
+                raise ValueError(f"{path}: linked caller text or direct SHA-256 call differs")
             tools["check_linked_mapping"](path, os_name, caller, len(wrapper))
             tools["check_linked_mapping"](path, os_name, destination, len(expected))
             record[kind] = {"sha256": file_hash(path), "address": hex(caller), "length": len(wrapper)}
@@ -120,13 +120,13 @@ def exact_artifacts(build, wrapper, tools, source):
         results[target] = record
     return results
 
-def check_receipt(target, record, evidence):
+def check_receipt(target, record, evidence, *, spec=SHA256_X86):
     os_name = target.removesuffix("-x86_64")
     relocation, symbol = RELOCATIONS[os_name]
-    site = SHA256_X86["offset"]
+    site = spec["offset"]
     if (not isinstance(evidence, dict)
         or set(evidence) != {"archive", "runner", "node", "dependencyObjectSHA256", "textSHA256"}
-        or evidence["textSHA256"] != SHA256_X86["textSHA256"]
+        or evidence["textSHA256"] != spec["textSHA256"]
         or not re.fullmatch(r"[0-9a-f]{64}", evidence["dependencyObjectSHA256"])
         or evidence["archive"] != {
             "instruction": hex(int(record["archive"]["address"], 16) + site),

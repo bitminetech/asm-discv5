@@ -663,8 +663,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             elif spec == support["SHA256_RISCV64"]:
                 artifacts = support["RESEED_RISCV64"]["exact_artifacts"](
                     build, here.resolve().parents[1], body, tools, riscv_source, riscv_calls)
-            elif spec == support["SHA256_X86"]:
-                artifacts = support["RESEED_X86"]["exact_artifacts"](build, body, tools, imported_source)
+            elif spec in (support["SHA256_X86"], support["RANDOM_X86"]):
+                artifacts = support["RESEED_X86"]["exact_artifacts"](
+                    build, body, tools, imported_source, spec=spec, function=fn, extent=claim["executableExtent"])
             else:
                 artifacts = support["exact_artifacts"](build, spec, body, tools, arm64_calls, imported_source)
             checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim),

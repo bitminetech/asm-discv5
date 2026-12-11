@@ -23,6 +23,7 @@ SHA256_ARM64 = {
 }
 RESEED_X86 = runpy.run_path(str(Path(__file__).with_name("check_reseed_x86_equal.py")))
 SHA256_X86 = RESEED_X86["SHA256_X86"]
+RANDOM_X86 = {**SHA256_X86, "offset": 130}
 RESEED_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_reseed_riscv64_equal.py")))
 SHA256_RISCV64 = RESEED_RISCV64["SHA256_RISCV64"]
 HASH = runpy.run_path(str(Path(__file__).with_name("check_hash_import.py")))
@@ -62,6 +63,11 @@ def imported_call(claim):
         if (claim.get("localCalls") or claim.get("localData") or specification != HASH_X86
             or claim.get("executableExtent") != 99):
             raise ValueError("the x86-64 Hash claim must match the exact two digest bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_random", "x86_64", None):
+        if (claim.get("localCalls") or claim.get("localData") or specification != RANDOM_X86
+            or claim.get("entryAlignment") != 1 or claim.get("executableExtent") != 183):
+            raise ValueError("x86-64 Random requires its exact SHA-256 call and image extent")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_reseed", "x86_64", None):
         if (claim.get("localCalls") or claim.get("localData") or specification != SHA256_X86
@@ -257,8 +263,8 @@ def check_receipt(target, record, spec):
 
 
 def check_one_receipt(target, record, spec, evidence):
-    if spec == SHA256_X86:
-        RESEED_X86["check_receipt"](target, record, evidence)
+    if spec in (SHA256_X86, RANDOM_X86):
+        RESEED_X86["check_receipt"](target, record, evidence, spec=spec)
         return
     os_name = target.removesuffix("-arm64")
     callee = "_" + spec["symbol"] if os_name == "macos" else spec["symbol"]
@@ -296,13 +302,15 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     examples = []
     if any(imported_call(claim) == SHA256_X86 for claim in claims):
         examples.append("import ImportedProofs.Discv5ReseedX86_64.Image")
+    if any(imported_call(claim) == RANDOM_X86 for claim in claims):
+        examples.append("import ImportedProofs.Discv5RandomX86_64.Image")
     if any(imported_call(claim) == SHA256_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5ReseedARM64.Image")
     if any(imported_call(claim) == HASH_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
     if any(imported_call(claim) == HASH_X86 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashX86_64.Call")
-    if any(imported_call(claim) == SHA256_X86 for claim in claims):
+    if any(imported_call(claim) in (SHA256_X86, RANDOM_X86) for claim in claims):
         examples.append("set_option cbv.warning false")
     if any(imported_call(claim) == HASH_RISCV64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashRISCV64.Calls")
@@ -348,11 +356,14 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                         f"{words[0]} {words[1]} := ⟨by decide +kernel, by decide +kernel⟩")
                     continue
                 linked = record["importedCall"][kind]
-                if spec == SHA256_X86:
+                if spec in (SHA256_X86, RANDOM_X86):
                     branch = int.from_bytes(bytes.fromhex(linked["callEncoding"])[1:], "little")
                     arguments = f'{record[kind]["address"]}#64 {linked["destination"]}#64 {branch:#x}'
-                    examples.append(
-                        f"example : Discv5.Reseed.X86_64.CallRelocation {arguments} := ⟨by cbv⟩")
+                    if spec == RANDOM_X86:
+                        examples += [f"example : Discv5.Random.X86_64.DirectCall {arguments} := by",
+                                     "  unfold Discv5.Random.X86_64.DirectCall", "  cbv"]
+                    else:
+                        examples.append(f"example : Discv5.Reseed.X86_64.CallRelocation {arguments} := ⟨by cbv⟩")
                     continue
                 branch = int.from_bytes(bytes.fromhex(linked["callEncoding"]), "little")
                 arguments = f'{record[kind]["address"]}#64 {linked["destination"]}#64 {branch:#x}#32'
@@ -372,8 +383,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                   selected_source=None, selected_keccak=None):
     """Join exact checked declaration providers and compile only pinned local sources."""
     has_arm_hash = any(imported_call(claim) == HASH_ARM64 for claim in claims)
-    has_x86_hash = any(imported_call(claim) == HASH_X86 for claim in claims)
-    has_x86 = any(imported_call(claim) in (SHA256_X86, HASH_X86) for claim in claims)
+    has_x86_hash = any(imported_call(claim) in (HASH_X86, RANDOM_X86) for claim in claims)
+    has_x86 = any(imported_call(claim) in (SHA256_X86, HASH_X86, RANDOM_X86) for claim in claims)
     keccak_isas = tuple(isa for isa, present in (("arm64", has_arm_hash), ("x86_64", has_x86_hash)) if present)
     has_arm = any(imported_call(claim) in (SHA256_ARM64, HASH_ARM64) for claim in claims)
     has_riscv = any(riscv_import(imported_call(claim)) for claim in claims)
@@ -544,7 +555,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                           leaf["module"], leaf["checkedRoot"], leaf["requirements"],
                                           "Requirements.Discv5HashRISCV64"], check=True)
-    for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64)), (SHA256_X86, (SHA256_X86, HASH_X86))):
+    for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64)), (SHA256_X86, (SHA256_X86, HASH_X86, RANDOM_X86))):
         expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) in consumers)
         if expected_modules:
             subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
