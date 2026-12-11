@@ -94,7 +94,8 @@ theorem leave_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     (returnWord : v.mem.read64 (v.sp + 8#64) = s.readReg64 .lr) :
     let t := runDecoded leaveCode v
     Replay s.pc v (decodedEvents leaveCode v) t ∧ t.pc = s.readReg64 .lr ∧
-      t.status = .Running ∧ t.sp = s.sp ∧ t.mem = v.mem := by
+      t.status = .Running ∧ t.sp = s.sp ∧ t.mem = v.mem ∧
+      t = (restoreState v 96#64).setPC (s.readReg64 .lr) := by
   have alignment : v.spAligned = true := by
     apply beq_iff_eq.mpr
     apply sp_mask_of_mod
@@ -109,7 +110,7 @@ theorem leave_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     rw [link, returnWord]
   have endLive : (runDecoded leaveCode v).status = .Running := by rw [same]; exact live
   refine ⟨native_fragment (by decide +kernel) start (frame_keeps_wrapper entry frame) endLive,
-    ?_, endLive, ?_, ?_⟩
+    ?_, endLive, ?_, ?_, same⟩
   · rw [same]; rfl
   · rw [same]
     change v.sp + 96#64 = s.sp

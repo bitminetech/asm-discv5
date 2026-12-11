@@ -97,6 +97,19 @@ theorem SaveIntact.word {s : State} {m : Memory} {sha calls}
     have := j.isLt
     omega))
 
+theorem restore_saved_registers {s v : State} {sha calls} (entry : Entry s sha calls)
+    (saved : SaveIntact s v.mem) (stack : v.sp = s.sp - 96#64) (pc : Word) (i : Fin 12) :
+    ((Discv5.Reseed.ARM64.restoreState v 96#64).setPC pc).readReg64
+        (Discv5.Reseed.ARM64.savedRegister i.val) =
+      s.readReg64 (Discv5.Reseed.ARM64.savedRegister i.val) := by
+  have word := saved.word entry i
+  rcases i with ⟨i, bound⟩
+  interval_cases i
+  all_goals
+    change v.mem.read64 (v.sp + _) = _
+    rw [stack]
+    exact word
+
 /-- The two random calls use separate native entry states. The intermediate
 memory equations retain the exact order of the local stores and child calls. -/
 structure CallStages (s t : State) (events : List InstructionObservation) : Prop where
@@ -105,6 +118,8 @@ structure CallStages (s t : State) (events : List InstructionObservation) : Prop
   running : t.status = .Running
   stack : t.sp = s.sp
   frame : Frame s t.mem
+  restored : ∀ i : Fin 12, t.readReg64 (Discv5.Reseed.ARM64.savedRegister i.val) =
+    s.readReg64 (Discv5.Reseed.ARM64.savedRegister i.val)
   transfers : ∃ a b c d e f g h : State,
     a.mem = (frameMem s 96#64).writeBytes (challenge s)
       (Copy.ARM64.readBytes (frameMem s 96#64) (senderAddress s) 32) ∧
@@ -176,10 +191,11 @@ theorem serial_stages {s : State} {sha calls} (entry : Entry s sha calls) :
   have linkSaved : h.mem.read64 (h.sp + 8#64) = s.readReg64 .lr := by
     rw [stack]
     exact hSaved.word entry 1
-  obtain ⟨r8, ret, done, sp, memory⟩ := leave_advance entry hframe hip hlive stack readSaved linkSaved
+  obtain ⟨r8, ret, done, sp, memory, state⟩ := leave_advance entry hframe hip hlive stack readSaved linkSaved
   exact ⟨runDecoded leaveCode h, _, ⟨
     r0.append (r1.append (r2.append (r3.append (r4.append (r5.append (r6.append (r7.append r8))))))),
     ret, done, sp, memory ▸ hframe,
+    fun i => state.symm ▸ restore_saved_registers entry hSaved stack _ i,
     ⟨a, b, c, d, e, f, g, h, am, bm, cm, iv, keepC, dm, em, fm, nonce, keepF, keepG, keepH, seq, memory, aReady.mem, cReady.mem, dReady.mem⟩⟩⟩
 
 end Discv5.ChallengeNew.ARM64
