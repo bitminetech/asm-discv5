@@ -179,9 +179,10 @@ discv5_shell_send(context, action, event) -> status
 ### Caller must
 
 - Pass the context of an open socket and keep its descriptor live throughout the call.
-- On checked Linux ARM64, x86-64 and RISC-V, supply 8-byte-aligned context, action and event addresses. For a SEND action, provide the complete action, a well-formed endpoint, and a readable payload of at most 1280 bytes. For another kind, provide the readable action header. Provide a writable 24-byte event, 192 readable and writable bytes below the ABI-aligned stack pointer. On x86-64, also provide a readable 8-byte return slot. Keep the event and private stack separate from the input regions and checked code.
+- For the checked Linux builds and Windows ARM64 build, supply 8-byte-aligned context, action and event addresses. For a SEND action, provide the complete action, a well-formed endpoint, and a readable payload of at most 1280 bytes. For another kind, provide the readable action header. Provide a writable 24-byte event, 192 readable and writable bytes below the ABI-aligned stack pointer. On x86-64, also provide a readable 8-byte return slot. Keep the event and private stack separate from the input regions and checked code.
 - Keep the Linux wrapper and its linked `discv5_shell_sockaddr` code stable, with an executable return address outside both. Allow the synchronous Linux `sendto` to read the declared payload and destination while the call is outstanding.
 - On Linux RISC-V, keep ordinary RAM backing and address translations stable. Separate the physical backing of the private stack and event from other inputs and code, and provide contiguous backing for the checked fetch and aligned data access granules.
+- On Windows ARM64, provide a 16-byte-aligned stack pointer. Keep the checked wrapper, linked `discv5_shell_sockaddr`, import thunks, and read-only IAT slots stable. Bind `sendto` and `WSAGetLastError` to their linked Winsock entries, complete them synchronously, and preserve the invoking thread’s Winsock error until it is queried.
 
 ### Function does
 
@@ -207,6 +208,7 @@ discv5_shell_send(context, action, event) -> status
 ### Proofs
 
 - On Linux ARM64, x86-64 and RISC-V, `equal` covers the actual `discv5_shell_sockaddr` call and the `sendto` syscall with flags zero. It checks the sent request, exact event, ABI, memory grants, and peer activity at instruction prefixes, including inside the child. It accounts for Linux acceptance, including short acceptance, and errors in at most 65 modeled observations on ARM64, 72 on x86-64 and 82 on RISC-V. The timing model uses public addresses, action and socket families, payload length, and the error outcome. Syscall latency and datagram delivery are outside the model. [ARM64 requirements](../../lean/Requirements/Discv5ShellSendARM64Linux.lean) [x86-64 requirements](../../lean/Requirements/Discv5ShellSendX86_64Linux.lean) [RISC-V requirements](../../lean/Requirements/Discv5ShellSendRISCV64Linux.lean) [Send reference](../../lean/Reference/Discv5ShellSend.lean)
+- On Windows ARM64, `equal` checks the linked child and both Winsock imports. `WSAGetLastError` is called only after `SOCKET_ERROR` and reads the invoking thread’s error for that send. Winsock releases its payload and destination loans on completion. The proof bounds native observations by 75, including the checked import thunks. It excludes time inside Winsock. [Expected Lean statement](../../lean/Requirements/Discv5ShellSendARM64Windows.lean)
 
 ## Function `discv5_shell_receive`
 

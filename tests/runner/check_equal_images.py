@@ -139,7 +139,10 @@ def bind_local_calls(checked, expected, registry):
         body = expected[registry["image_isa"](claim), fn]
         environment = registry["environment_boundary"](claim)
         rng_import = registry["system_rng_import"](claim)
-        if rng_import is not None:
+        send_imports = registry["system_windows_send_imports"](claim)
+        if send_imports:
+            branches = arm64_calls(body[:claim["executableExtent"]], [*bindings, *send_imports])
+        elif rng_import is not None:
             body = body[:claim["executableExtent"]]
             branches = decode(body, [*bindings, rng_import])
         else:
@@ -337,6 +340,63 @@ def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expe
     return record
 
 
+def windows_arm64_send_boundary(body, bindings, imports, environment):
+    """Check the native Winsock argument and immediate failure-query instructions."""
+    site = environment["offset"]
+    setup = struct.unpack("<6I", body[site - 24:site])
+    if setup != (0x2A0003E5, 0xF9400260, 0x9100E281, 0xF9401A82, 0x52800003, 0x910003E4):
+        raise ValueError("Windows ARM64 sendto has incorrect descriptor, payload, flags or sockaddr arguments")
+    error = environment["error"]["offset"]
+    if error != site + 12 or struct.unpack("<2I", body[site + 4:error]) != (0x3100041F, 0x54000081):
+        raise ValueError("Windows ARM64 WSAGetLastError must immediately follow only SOCKET_ERROR")
+    if struct.unpack("<2I", body[error + 4:error + 12]) != (0x2A0003F7, 0xF9000AB7):
+        raise ValueError("Windows ARM64 WSAGetLastError must zero-extend the thread error into the event")
+    branches = arm64_calls(body, [*bindings, *imports])
+    for call in (environment, environment["error"]):
+        if branches[call["offset"]] != call["stubDelta"]:
+            raise ValueError(f"Windows ARM64 {call['operation']} BL does not target the reviewed thunk")
+
+
+def windows_send_slot_permissions(binary, addresses):
+    headers = subprocess.check_output(["llvm-objdump", "-p", binary], text=True)
+    preferred, = re.findall(r"^ImageBase\s+([0-9a-f]+)$", headers, re.M)
+    sections = subprocess.check_output(["llvm-readobj", "--sections", binary], text=True)
+    ranges = []
+    for section in re.findall(r"  Section \{(.*?)\n  \}", sections, re.S):
+        if ("IMAGE_SCN_MEM_READ" not in section or "IMAGE_SCN_MEM_EXECUTE" in section
+            or "IMAGE_SCN_MEM_WRITE" in section):
+            continue
+        start, = re.findall(r"^    VirtualAddress: (0x[0-9a-fA-F]+)$", section, re.M)
+        size, = re.findall(r"^    VirtualSize: (0x[0-9a-fA-F]+)$", section, re.M)
+        base = int(preferred, 16) + int(start, 16)
+        ranges.append((base, base + int(size, 16)))
+    for slot in addresses:
+        if slot % 8 or sum(first <= slot and slot + 8 <= end for first, end in ranges) != 1:
+            raise ValueError(f"{binary}: Winsock IAT entry is outside a read-only nonexecutable mapping")
+
+
+def linked_windows_arm64_send(binary, tools, evidence, body, stubs, environment, local_calls, imports):
+    """Check both exact thunk images, their PE IAT bindings, and their decoded addresses."""
+    imports_by_site = {call["offset"]: call for call in imports}
+    records = []
+    for stub_image, call in zip(stubs, (environment, environment["error"]), strict=True):
+        expected = imports_by_site[call["offset"]]
+        other = [site for site in imports if site != expected]
+        checked = linked_clock_import(binary, "windows", tools, evidence, body, stub_image, expected,
+                                      environment, [*local_calls, *other])
+        base = int(evidence["address"], 16)
+        stub = base + call["stubDelta"]
+        slot = (stub & ~0xFFF) + call["iatPageDelta"] + call["iatOffset"]
+        if checked["stub"] != hex(stub) or checked["slot"] != hex(slot):
+            raise ValueError(f"{binary}: {call['operation']} uses a different reviewed thunk or slot")
+        offset = expected["offset"]
+        checked.update({"apiAbi": environment["apiAbi"], "stubEncoding": stub_image.hex(),
+                        "callEncoding": body[offset:offset + 4].hex(), "artifactSha256": evidence["sha256"]})
+        records.append(checked)
+    windows_send_slot_permissions(binary, (int(record["slot"], 16) for record in records))
+    return records
+
+
 def _slice(path, tools, section, address, length):
     base, data = tools["text_bytes"](path, section)
     start = address - base
@@ -495,13 +555,22 @@ def verify(build, claims, modeled, modeled_data=None):
         clock_import = registry["system_clock_import"](claim) or rng_import
         direct_got = claim["profile"] == registry["SHELL_MACOS_X86_CLOCK"]
         close_import = registry["system_macos_close_import"](claim)
+        send_imports = registry["system_windows_send_imports"](claim)
+        send_stubs = ()
         close_linked = None
         stub_image = None
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
         if shell:
             shell_calls = registry["shell_calls"](claim)
-            syscall = None if environment is None or clock_import is not None or close_import is not None else environment["offset"]
-            if close_import is not None:
+            syscall = None if environment is None or clock_import is not None or close_import is not None or send_imports else environment["offset"]
+            if send_imports:
+                extent = claim["executableExtent"]
+                if len(body) != extent + 24:
+                    raise ValueError(f"{fn}: expected the exact caller and two PE import thunk images")
+                send_stubs = (body[extent:extent + 12], body[extent + 12:])
+                body = body[:extent]
+                windows_arm64_send_boundary(body, shell_calls, send_imports, environment)
+            elif close_import is not None:
                 extent = claim["executableExtent"]
                 stub_len, helper_len, common_len = (6, 10, 15) if isa == "x86_64" else (12, 12, 24)
                 stub_end = extent + stub_len
@@ -554,7 +623,8 @@ def verify(build, claims, modeled, modeled_data=None):
                                              verify_loader=True, call_bindings={symbol: native_calls},
                                              data_bindings={symbol: local_data},
                                              member="shell.o" if shell else "discv5.o",
-                                             system_clock_import=close_import or (clock_import if os_name == "windows" or direct_got else None))
+                                             system_clock_import=close_import or (clock_import if os_name == "windows" or direct_got else None),
+                                             arm64_pe_imports=send_imports)
             if close_import is not None:
                 archive[symbol]["closeImportRelocation"] = archive[symbol].pop("clockImportRelocation")
             if rng_import is not None and os_name == "windows":
@@ -598,6 +668,9 @@ def verify(build, claims, modeled, modeled_data=None):
                     x86_import_call=(clock_import or close_import)["offset"]
                     if isa == "x86_64" and (clock_import or close_import) is not None else None,
                     x86_import_got=direct_got)[symbol]
+                if send_imports:
+                    record[name]["winsockImports"] = linked_windows_arm64_send(
+                        binary, tools, record[name], body, send_stubs, environment, shell_calls, send_imports)
                 if close_import is not None:
                     record[name]["closeImport"] = bind_macos_lazy_close(
                         binary, tools, environment, int(record[name]["address"], 16), body, *close_linked)

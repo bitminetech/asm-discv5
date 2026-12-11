@@ -44,6 +44,7 @@ SHELL_MACOS_ARM64_RNG = "linked-shell-macos-arm64-rng"
 SHELL_WINDOWS_ARM64_RNG = "linked-shell-windows-arm64-rng"
 SHELL_WINDOWS_X86_RNG = "linked-shell-windows-x86-64-rng"
 SHELL_WINDOWS_X86_CLOCK = "linked-shell-windows-x86-64-clock"
+SHELL_WINDOWS_ARM64_SEND = "linked-shell-windows-arm64-send"
 SHELL_WINDOWS_ARM64_CLOCK = "linked-shell-windows-arm64-clock"
 MACOS_X86_RNG = {"operation": "getentropy", "library": "libSystem", "apiAbi": "sysv", "length": 32, "offset": 44}
 MACOS_ARM64_RNG = {"operation": "getentropy", "library": "libSystem", "apiAbi": "aapcs64", "length": 32, "offset": 48}
@@ -67,7 +68,14 @@ SYSTEM_MACOS_CLOSE_IMPORTS = {
     SHELL_MACOS_ARM64_CLOSE: {"symbol": "_close$NOCANCEL", "type": "ARM64_RELOC_BRANCH26"},
     SHELL_MACOS_X86_CLOSE: {"symbol": "_close$NOCANCEL", "type": "X86_64_RELOC_BRANCH"},
 }
+WINDOWS_ARM64_SEND = {
+    "operation": "sendto", "library": "WS2_32.dll", "apiAbi": "windows-arm64", "flags": 0,
+    "offset": 120, "stubDelta": 3136, "iatPageDelta": 4096, "iatOffset": 2904,
+    "error": {"operation": "WSAGetLastError", "offset": 132, "stubDelta": 3112,
+              "iatPageDelta": 4096, "iatOffset": 2848},
+}
 SHELL_ENVIRONMENT_TARGETS = {
+    SHELL_WINDOWS_ARM64_SEND: (("discv5_shell_send", "arm64", "windows"), WINDOWS_ARM64_SEND),
     SHELL_LINUX_RV64_SEND: (("discv5_shell_send", "riscv64", "linux"),
         {"operation": "sendto", "number": 206, "flags": 0, "offset": 88, "archiveOffset": 92}),
     SHELL_LINUX_ARM64_SEND: (("discv5_shell_send", "arm64", "linux"),
@@ -164,6 +172,14 @@ def system_rng_import(claim):
     return None if binding is None else {**binding, "offset": environment_boundary(claim)["offset"]}
 
 
+def system_windows_send_imports(claim):
+    if claim["profile"] != SHELL_WINDOWS_ARM64_SEND:
+        return []
+    boundary = environment_boundary(claim)
+    return [{"symbol": call["operation"], "type": "IMAGE_REL_ARM64_BRANCH26", "offset": call["offset"]}
+            for call in (boundary, boundary["error"])]
+
+
 def shell_calls(claim):
     """Return the checked local calls for the selected shell profile."""
     offsets = {SHELL_RV64_CLOCK_ENTROPY: 20, SHELL_ARM64_CLOCK_ENTROPY: 28, SHELL_X86_CLOCK_ENTROPY: 22,
@@ -171,7 +187,7 @@ def shell_calls(claim):
     offset = offsets.get(claim["profile"])
     expected = [] if offset is None else [{"offset": offset, "function": "discv5_shell_now"}]
     send_offset = {SHELL_LINUX_X86_SEND: 76, SHELL_LINUX_ARM64_SEND: 80,
-                   SHELL_LINUX_RV64_SEND: 58}.get(claim["profile"])
+                   SHELL_LINUX_RV64_SEND: 58, SHELL_WINDOWS_ARM64_SEND: 84}.get(claim["profile"])
     if send_offset is not None:
         expected = [{"offset": send_offset, "function": "discv5_shell_sockaddr"}]
     if claim.get("localCalls", []) != expected:

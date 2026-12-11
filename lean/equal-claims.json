@@ -581,6 +581,41 @@
       "proofModule": "Equal.Discv5ShellSendRISCV64Linux"
     },
     {
+      "function": "discv5_shell_send",
+      "isa": "arm64",
+      "os": "windows",
+      "profile": "linked-shell-windows-arm64-send",
+      "environment": {
+        "operation": "sendto",
+        "library": "WS2_32.dll",
+        "apiAbi": "windows-arm64",
+        "flags": 0,
+        "offset": 120,
+        "stubDelta": 3136,
+        "iatPageDelta": 4096,
+        "iatOffset": 2904,
+        "error": {
+          "operation": "WSAGetLastError",
+          "offset": 132,
+          "stubDelta": 3112,
+          "iatPageDelta": 4096,
+          "iatOffset": 2848
+        }
+      },
+      "localCalls": [
+        {
+          "offset": 84,
+          "function": "discv5_shell_sockaddr"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 172,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSendARM64Windows",
+      "requirements": "Discv5.ShellSend.ARM64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellSendARM64Windows"
+    },
+    {
       "function": "discv5_shell_sockaddr",
       "isa": "riscv64",
       "os": "linux",

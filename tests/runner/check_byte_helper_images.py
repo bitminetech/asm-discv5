@@ -404,7 +404,8 @@ def check_linked_mapping(binary, os_name, address, size):
 
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False,
-                system_clock_import=None, x86_syscall=None, x86_import_call=None, x86_import_got=False):
+                system_clock_import=None, x86_syscall=None, x86_import_call=None, x86_import_got=False,
+                arm64_pe_imports=()):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -427,6 +428,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         calls = (call_bindings or {}).get(symbol, {})
         bindings = (data_bindings or {}).get(symbol, [])
         clock_relocation = None
+        pe_relocations = []
         archive_targets = {}
         if archive and isa == "riscv64" and (calls or bindings):
             actual, applied, archive_targets = normalize_riscv_calls(
@@ -451,6 +453,20 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 actual[relocation_site:relocation_site + 4] = expected[relocation_site:relocation_site + 4]
                 clock_relocation = {"instruction": hex(address + site), "relocation": hex(binding[0]),
                                     "type": binding[1], "symbol": binding[2]}
+            if arm64_pe_imports:
+                if not archive or os_name != "windows" or isa != "arm64":
+                    raise ValueError(f"{artifact}: PE import relocations require a Windows ARM64 archive")
+                undefined = subprocess.check_output(
+                    ["llvm-nm", "--undefined-only", "--format=just-symbols", binary], text=True).splitlines()
+                for spec in arm64_pe_imports:
+                    site = spec["offset"]
+                    binding = (address + site, spec["type"], spec["symbol"])
+                    if (remaining.count(binding) != 1 or actual[site:site + 4] != b"\x00\x00\x00\x94"
+                        or undefined.count(spec["symbol"]) != 1):
+                        raise ValueError(f"{artifact}: missing the reviewed PE import relocation at {site:#x} to {spec['symbol']}")
+                    remaining = [reloc for reloc in remaining if reloc != binding]
+                    actual[site:site + 4] = expected[site:site + 4]
+                    pe_relocations.append({"instruction": hex(binding[0]), "type": binding[1], "symbol": binding[2]})
             if archive and isa == "x86_64" and bindings:
                 applied, remaining = relocate_x86_data(actual, address, symbols, relocations, bindings, os_name)
             applied.extend(relocate_text(actual, address, isa, symbols, remaining, calls))
@@ -462,6 +478,8 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                   "length": len(expected), "localRelocations": applied}
         if clock_relocation is not None:
             record["clockImportRelocation"] = clock_relocation
+        if pe_relocations:
+            record["peImportRelocations"] = pe_relocations
         if bindings:
             record["localData"] = bind_data_bytes(binary, os_name, base, data, address, actual, isa, bindings,
                                                   archive_targets, relocations, archive)
@@ -482,7 +500,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
 
 
 def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None, data_bindings=None,
-                  member="discv5.o", system_clock_import=None):
+                  member="discv5.o", system_clock_import=None, arm64_pe_imports=()):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     if members.count(member) != 1:
         raise ValueError(f"{archive}: expected one {member} member")
@@ -491,7 +509,7 @@ def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindi
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, member]))
         return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader,
                            call_bindings=call_bindings, data_bindings=data_bindings,
-                           system_clock_import=system_clock_import)
+                           system_clock_import=system_clock_import, arm64_pe_imports=arm64_pe_imports)
 
 
 def main():
