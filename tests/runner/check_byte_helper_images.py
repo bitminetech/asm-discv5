@@ -322,7 +322,8 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
     return normalized, retained, data_targets
 
 
-def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=None, import_got=False):
+def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=None, import_got=False,
+                    additional_syscalls=()):
     """Confirm instruction boundaries, direct calls and the approved Linux syscall."""
     end = start + len(body)
     disassembly = subprocess.check_output(
@@ -354,7 +355,10 @@ def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=Non
             syscalls.add(offset)
     if next_ip != end or calls != set(bindings) | (set() if import_call is None else {import_call}):
         raise ValueError(f"{binary}: x86-64 decode or call offsets differ from the reviewed range")
-    if syscalls != (set() if syscall is None else {syscall}):
+    expected_syscalls = set(additional_syscalls)
+    if syscall is not None:
+        expected_syscalls.add(syscall)
+    if syscalls != expected_syscalls:
         raise ValueError(f"{binary}: x86-64 syscall sites differ from the reviewed range")
 
 
@@ -405,7 +409,7 @@ def check_linked_mapping(binary, os_name, address, size):
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False,
                 system_clock_import=None, x86_syscall=None, x86_import_call=None, x86_import_got=False,
-                arm64_pe_imports=()):
+                arm64_pe_imports=(), x86_additional_syscalls=()):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -473,7 +477,8 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         if isa == "x86_64" and (calls or verify_leaf) and not archive:
-            check_x86_calls(binary, address, actual, calls, x86_syscall, x86_import_call, x86_import_got)
+            check_x86_calls(binary, address, actual, calls, x86_syscall, x86_import_call, x86_import_got,
+                            x86_additional_syscalls)
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
         if clock_relocation is not None:

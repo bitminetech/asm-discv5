@@ -225,7 +225,7 @@ discv5_shell_receive(context, until, event) -> status
 | Name | Role | Type |
 |---|---|---|
 | `context` | resource context | `ShellContext` |
-| `until` | input | u64: milliseconds, the clock of `discv5_shell_clock` |
+| `until` | input address | Readable `u64` containing an absolute deadline in milliseconds on the `discv5_shell_now` clock |
 | `event` | output | `DISCV5_EVENT_MAX` bytes: a [`DatagramEvent`](node.md#type-datagramevent) or an [`IdleEvent`](node.md#type-idleevent) |
 
 ### Returns
@@ -234,13 +234,16 @@ discv5_shell_receive(context, until, event) -> status
 
 ### Caller must
 
-- Pass the context of an open socket.
+- Pass the context of an open socket. Keep the eight bytes at `until` readable and stable through return.
+- On Linux x86-64, keep the UDP descriptor live and exclusively owned, and provide a stable readable 64-byte context and an 8-byte-aligned, writable 1336-byte event. Provide 248 readable and writable bytes below the System V entry stack pointer and a readable eight-byte return word. Keep the event and private stack separate from one another and from input and code regions.
+- For the checked Linux x86-64 environment, keep the wrapper and both linked helpers stable, with an executable return address outside their code. Use the native Linux x86-64 syscalls with a working `CLOCK_MONOTONIC`, a stable time namespace, and synchronous Linux `ppoll` and nonblocking `recvfrom` ownership and memory behavior.
 - Pass an `event` of `DISCV5_EVENT_MAX` bytes.
 
 ### Function does
 
 - Waits with `ppoll`, `poll` or `WSAPoll`, then reads one datagram without blocking.
 - Gives an IPv4-mapped sender as IPv4.
+- On Linux x86-64, if a positive finite `ppoll` expires, samples the same clock again. If the original deadline is still ahead after native timer saturation, waits for readiness or a native error without arming a second timer.
 - Reads at most 1280 bytes: Linux and macOS cut a longer datagram off; Windows gives IDLE with the error.
 
 ### Function never
@@ -258,6 +261,10 @@ discv5_shell_receive(context, until, event) -> status
 - Symbol: `discv5_shell_receive` (`_discv5_shell_receive` on macOS).
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6); OS calls use the native convention.
 - Argument order: `context`, `until`, `event`.
+
+### Proofs
+
+- Linux x86-64 `equal` checks the emitted instructions, the registered `discv5_shell_now` and `discv5_shell_endpoint` calls, and the native `ppoll` and `recvfrom(MSG_DONTWAIT)` boundaries. It checks the exact event and padding, stack and output permissions, and compatible peer writes at caller and callee prefixes. It bounds a completing call by 171 modeled observations and five native receipts, with pending native wait boundaries reached within 49 or 88 observations. A zero-error IDLE requires a genuine clock sample at or beyond the original deadline. The public trace uses native status and sender metadata, lengths, addresses and clock inputs. Datagram bytes are confined to the event loan. Bounds exclude time inside the kernel. [Linux x86-64 requirements](../../lean/Requirements/Discv5ShellReceiveX86_64Linux.lean) [Receive reference](../../lean/Reference/Discv5ShellReceive.lean)
 
 ## Function `discv5_shell_close`
 

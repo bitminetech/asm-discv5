@@ -39,6 +39,7 @@ SHELL_X86_CLOCK_ENTROPY = "position-independent-shell-linux-x86-64-clock-entropy
 SHELL_LINUX_RV64_SEND = "position-independent-shell-linux-rv64-send"
 SHELL_LINUX_ARM64_SEND = "position-independent-shell-linux-arm64-send"
 SHELL_LINUX_X86_SEND = "position-independent-shell-linux-x86-64-send"
+SHELL_LINUX_X86_RECEIVE = "position-independent-shell-linux-x86-64-receive"
 SHELL_MACOS_X86_RNG = "linked-shell-macos-x86_64-rng"
 SHELL_MACOS_ARM64_RNG = "linked-shell-macos-arm64-rng"
 SHELL_WINDOWS_ARM64_RNG = "linked-shell-windows-arm64-rng"
@@ -82,6 +83,12 @@ SHELL_ENVIRONMENT_TARGETS = {
         {"operation": "sendto", "number": 206, "flags": 0, "offset": 120}),
     SHELL_LINUX_X86_SEND: (("discv5_shell_send", "x86_64", "linux"),
         {"operation": "sendto", "number": 44, "flags": 0, "offset": 117}),
+    SHELL_LINUX_X86_RECEIVE: (("discv5_shell_receive", "x86_64", "linux"), {
+        "operations": [
+            {"operation": "ppoll", "number": 271, "offset": 137},
+            {"operation": "recvfrom", "number": 45, "flags": 64, "offset": 236},
+        ],
+    }),
     SHELL_MACOS_ARM64_CLOSE: (("discv5_shell_close", "arm64", "macos"),
         {"operation": "close$NOCANCEL", "library": "libSystem", "apiAbi": "aapcs64", "offset": 36,
          "stubDelta": 17424, "helperDelta": 336, "commonDelta": -96, "lazyBindIndex": 98,
@@ -190,6 +197,12 @@ def shell_calls(claim):
                    SHELL_LINUX_RV64_SEND: 58, SHELL_WINDOWS_ARM64_SEND: 84}.get(claim["profile"])
     if send_offset is not None:
         expected = [{"offset": send_offset, "function": "discv5_shell_sockaddr"}]
+    if claim["profile"] == SHELL_LINUX_X86_RECEIVE:
+        expected = [
+            {"offset": 26, "function": "discv5_shell_now"},
+            {"offset": 168, "function": "discv5_shell_now"},
+            {"offset": 257, "function": "discv5_shell_endpoint"},
+        ]
     if claim.get("localCalls", []) != expected:
         raise ValueError("invalid local calls for the shell boundary profile")
     return expected

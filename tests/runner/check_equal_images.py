@@ -76,6 +76,20 @@ def linux_x86_send_boundary(body, bindings, environment):
     return x86_calls(body, bindings, site)
 
 
+def linux_x86_receive_boundary(body, bindings, environment):
+    """Bind the two raw kernel calls and the nonblocking receive flag."""
+    for operation in environment["operations"]:
+        site = operation["offset"]
+        number = b"\xb8" + operation["number"].to_bytes(4, "little")
+        if body[site - 5:site] != number or body[site:site + 2] != b"\x0f\x05":
+            raise ValueError(f"x86-64 {operation['operation']} has a different syscall encoding")
+        if operation["operation"] == "recvfrom":
+            flags = b"\x41\xba" + operation["flags"].to_bytes(4, "little")
+            if body[site - 22:site - 16] != flags:
+                raise ValueError("x86-64 recvfrom must load MSG_DONTWAIT in r10d")
+    return x86_calls(body, bindings)
+
+
 def riscv_calls(body, bindings, syscall=None):
     """Decode instruction boundaries, direct JAL destinations, and a registered ECALL."""
     branches = {}
@@ -146,7 +160,10 @@ def bind_local_calls(checked, expected, registry):
             body = body[:claim["executableExtent"]]
             branches = decode(body, [*bindings, rng_import])
         else:
-            branches = decode(body, bindings) if environment is None else decode(body, bindings, environment["offset"])
+            if claim["profile"] == registry["SHELL_LINUX_X86_RECEIVE"]:
+                branches = linux_x86_receive_boundary(body, bindings, environment)
+            else:
+                branches = decode(body, bindings, environment["offset"] if environment is not None else None)
         for target, records in claim["artifacts"].items():
             bound = []
             for binding in bindings:
@@ -560,9 +577,12 @@ def verify(build, claims, modeled, modeled_data=None):
         close_linked = None
         stub_image = None
         calls_at = {site["offset"]: site["function"] for site in claim.get("localCalls", [])}
+        syscall = None
+        additional_syscalls = ()
         if shell:
             shell_calls = registry["shell_calls"](claim)
-            syscall = None if environment is None or clock_import is not None or close_import is not None or send_imports else environment["offset"]
+            if environment is not None and clock_import is None and close_import is None and not send_imports:
+                syscall = environment.get("offset")
             if send_imports:
                 extent = claim["executableExtent"]
                 if len(body) != extent + 24:
@@ -600,6 +620,9 @@ def verify(build, claims, modeled, modeled_data=None):
                 x86_calls(body, shell_calls, syscall)
             elif claim["profile"] == registry["SHELL_LINUX_X86_SEND"]:
                 linux_x86_send_boundary(body, shell_calls, environment)
+            elif claim["profile"] == registry["SHELL_LINUX_X86_RECEIVE"]:
+                linux_x86_receive_boundary(body, shell_calls, environment)
+                additional_syscalls = tuple(call["offset"] for call in environment["operations"])
         else:
             calls = build / f"linux-{isa}" / "calls.txt"
             actual_calls = {callee for caller, callee in (row.split() for row in calls.read_text().splitlines())
@@ -667,7 +690,7 @@ def verify(build, claims, modeled, modeled_data=None):
                     x86_syscall=syscall if shell and isa == "x86_64" else None,
                     x86_import_call=(clock_import or close_import)["offset"]
                     if isa == "x86_64" and (clock_import or close_import) is not None else None,
-                    x86_import_got=direct_got)[symbol]
+                    x86_import_got=direct_got, x86_additional_syscalls=additional_syscalls)[symbol]
                 if send_imports:
                     record[name]["winsockImports"] = linked_windows_arm64_send(
                         binary, tools, record[name], body, send_stubs, environment, shell_calls, send_imports)
@@ -693,8 +716,14 @@ def verify(build, claims, modeled, modeled_data=None):
                                          "callEncoding": body[site:site + (5 if isa == "x86_64" else 4)].hex()})
                         record[name]["rngImport"] = imported
             if environment is not None:
-                locations = registry["environment_locations"](record, environment)
-                record["environment"] = {**environment, "locations": locations}
+                if claim["profile"] == registry["SHELL_LINUX_X86_RECEIVE"]:
+                    record["environment"] = {"operations": [
+                        {**operation, "locations": registry["environment_locations"](record, operation)}
+                        for operation in environment["operations"]
+                    ]}
+                else:
+                    locations = registry["environment_locations"](record, environment)
+                    record["environment"] = {**environment, "locations": locations}
             artifacts[target] = record
         checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim), "artifacts": artifacts})
     bind_local_calls(checked, expected, registry)
