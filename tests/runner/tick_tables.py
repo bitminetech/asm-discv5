@@ -114,12 +114,14 @@ def checked_proofs(receipt_path, roles):
     checked = {}
     call_targets = set()
     registry = runpy.run_path(str(Path(__file__).with_name("check_equal.py")))
+    imports = runpy.run_path(str(Path(__file__).with_name("check_imported_equal.py")))
     for claim in receipt["checked"]:
         function, isa = claim["function"], claim["isa"]
         key = (function, isa)
         supported = {f"{os_name}-{isa}" for os_name, machine in SUPPORTED if machine == isa}
         shell = "os" in claim
         environment = registry["environment_boundary"](claim)
+        imported_call = imports["imported_call"](claim)
         if shell:
             registry["shell_calls"](claim)
         targets = {f"{claim['os']}-{isa}"} if shell else supported
@@ -151,6 +153,7 @@ def checked_proofs(receipt_path, roles):
                     raise ValueError(f"incorrect environment binding for {target}.{function}")
             elif "environment" in record:
                 raise ValueError(f"unregistered environment binding for {target}.{function}")
+            imports["check_receipt"](target, record, imported_call)
             rng_import = registry["system_rng_import"](claim)
             if rng_import is not None:
                 validate_rng_evidence(claim, record, kinds, rng_import)

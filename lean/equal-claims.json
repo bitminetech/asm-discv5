@@ -2459,6 +2459,32 @@
       "expectedModule": "Requirements.Discv5OwnedKeyRISCV64",
       "requirements": "Discv5.OwnedKey.RISCV64.requirements",
       "proofModule": "Equal.Discv5OwnedKeyRISCV64"
+    },
+    {
+      "function": "discv5_reseed",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 136,
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+        "module": "Proofs.ARM64.NativeEqual",
+        "theorem": "Crypto.ARM64.sha256.equal",
+        "requirements": "Crypto.ARM64.NativeRequirements.requirements",
+        "symbol": "crypto_sha256",
+        "abi": "aapcs64",
+        "offset": 100,
+        "textSHA256": "8c341cfdb8ad9f28a3c84008c8993ba79f1059ac316539aee04885fcbb174744"
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ReseedARM64",
+      "requirements": "Discv5.Reseed.ARM64.requirements",
+      "proofModule": "Equal.Discv5ReseedARM64",
+      "supportModules": [
+        "ImportedProofs.Discv5ReseedARM64.FullSchedule",
+        "ImportedProofs.Discv5ReseedARM64.WrapperBounds"
+      ]
     }
   ]
 }

@@ -308,13 +308,22 @@ discv5_reseed(state, entropy) -> nothing
 | `state` | state | `State` |
 | `entropy` | input | 32 bytes |
 
+### Caller must
+
+- Provide a live state and 32 stable readable entropy bytes disjoint from that
+  state. The key at state offset 112 must be readable and writable.
+- On ARM64, align the state to 8 bytes and SP to 16 bytes. Reserve 608 bytes
+  of ordinary stack RAM below the entering SP for the wrapper and SHA-256.
+  Keep the state and reserved stack disjoint from each other and both linked
+  executable images. Keep the entropy outside the reserved stack.
+
 ### Function does
 
 - Sets the key to SHA-256(key || entropy).
 
 ### Function never
 
-- Writes more than the DRBG key and its own stack.
+- Writes outside the DRBG key and the stack reserved for this call.
 - Makes an OS call.
 
 ### Limits
@@ -327,6 +336,23 @@ discv5_reseed(state, entropy) -> nothing
 - Symbol: `discv5_reseed`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `state`, `entropy`.
+
+### Proofs
+
+- ARM64 Linux, Windows, and macOS requirements bind the 136-byte caller and
+  exact `crypto_sha256` target, including its constant pools.
+  [ARM64 requirements](../../lean/Requirements/Discv5ReseedARM64.lean)
+- The 192-byte wrapper stages the SSZ ByteList header and the exact 64
+  input bytes. The SHA-256 callee uses 416 more bytes and runs under the
+  original pinned proof.
+- Every fetched instruction and data access is checked against the active
+  permissions and the call's borrow. Under permitted peer interference,
+  the complete call preserves the serial ABI, digest, and trace. Each call
+  instruction preserves unrelated peer memory and platform state.
+- Public trace inputs are the state and entropy addresses, entering SP,
+  return PC, and linked placement. The input bytes are secret. The modeled
+  timing result charges any fixed cost per PC and address observation.
+
 
 ## Function `discv5_log_distance`
 

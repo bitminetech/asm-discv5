@@ -6,11 +6,16 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 
+
+IMPORTED = runpy.run_path(str(Path(__file__).with_name("check_imported_equal.py")))
+IMPORTED_PROFILE = IMPORTED["PROFILE"]
+imported_call = IMPORTED["imported_call"]
 
 REGISTRY = "lean/equal-claims.json"
 WORKFLOW = ".github/workflows/ci.yml"
@@ -23,7 +28,7 @@ TARGETS = {
 }
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 HASH = re.compile(r"[0-9a-f]{40}")
-LOCAL_ROOTS = {"Reference", "Models", "Proofs", "Requirements"}
+LOCAL_ROOTS = {"Reference", "Models", "Proofs", "Requirements", "ImportedProofs"}
 PINNED_SOURCE_ROOTS = {root: Path("lean") for root in LOCAL_ROOTS}
 PINNED_SOURCE_ROOTS["EthLib"] = Path("lean/Imports/ethlib")
 STACK = "--tstack=400000"
@@ -241,13 +246,14 @@ def read_claims(trusted):
         if not re.fullmatch(r"discv5_[a-z0-9_]+", fn) or isa not in TARGETS or key in keys:
             raise ValueError(f"invalid or duplicate equal claim for {isa}.{fn}")
         environment_boundary(claim)
+        imported_call(claim)
         shell = "os" in claim
         if shell:
             if (claim["os"] not in TARGETS[isa][2] or profile not in SHELL_PROFILES or
                 not fn.startswith("discv5_shell_") or claim.get("localData")):
                 raise ValueError(f"{fn}: invalid shell target or boundary profile")
             shell_calls(claim)
-        elif profile not in {LEAF, DIRECT_CALL} or fn.startswith("discv5_shell_"):
+        elif profile not in {LEAF, DIRECT_CALL, IMPORTED_PROFILE} or fn.startswith("discv5_shell_"):
             raise ValueError(f"{fn}: invalid core profile for {isa}")
         keys.add(key)
         calls = claim.get("localCalls", [])
@@ -341,6 +347,7 @@ def check_context(args, claims):
     fixed = [WORKFLOW, REGISTRY, ".gitmodules", "lean/Imports", "lean/Models/SailPlatform", "lakefile.toml",
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
              "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
+             "tests/runner/check_imported_equal.py", "tests/runner/lean/CheckImportedOverlay.lean",
              "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
              "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
@@ -371,6 +378,8 @@ def docker(image, directory, mounts):
 
 
 def build_expected(trusted, claims):
+    has_imported_calls = any(imported_call(claim) for claim in claims)
+    claims = [claim for claim in claims if imported_call(claim) is None]
     targets = {claim["expectedModule"] for claim in claims}
     targets.update(name for claim in claims for name in claim.get("supportModules", []))
     parser = trusted / "tests/runner/lean/EqualImports.lean"
@@ -382,26 +391,31 @@ def build_expected(trusted, claims):
             raise ValueError(f"invalid pinned import {name!r}")
         if name.split(".")[0] in PINNED_SOURCE_ROOTS:
             targets.add(name)
+    if has_imported_calls:
+        targets.update(("Proofs.Baseline", "EthLib.Base.Bytes"))
     subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],
                    cwd=trusted, check=True)
     return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=trusted, text=True).strip()
 
 
-def check_pinned_dependencies(args, output, imported_proofs):
+def check_pinned_dependencies(args, output, allowed_proofs, imported_source=None):
     paths = []
     for line in output.splitlines():
         if line.startswith("DEPENDENCY "):
             name = line.removeprefix("DEPENDENCY ")
             root = name.split(".")[0]
-            if root == "Equal" and name not in imported_proofs:
+            if root == "Equal" and name not in allowed_proofs:
                 raise ValueError(f"proof imported an unregistered equal module: {name}")
             if root in PINNED_SOURCE_ROOTS:
                 if not IDENTIFIER.fullmatch(name):
                     raise ValueError(f"invalid Lean dependency {name!r}")
                 path = PINNED_SOURCE_ROOTS[root] / module_path(name)
-                if not (args.trusted / path).is_file():
+                if (args.trusted / path).is_file():
+                    paths.append(str(path))
+                elif imported_source is None or not (imported_source / path).is_file():
                     raise ValueError(f"missing reviewed source for {name}")
-                paths.append(str(path))
+                elif not git(imported_source, "ls-tree", "HEAD", "--", str(path)):
+                    raise ValueError(f"imported source module {name} is not part of the exact pin")
     if not paths:
         raise ValueError("expected a Lean source dependency closure")
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
@@ -415,7 +429,7 @@ def theorem_name(claim):
     return f"{namespace}.{claim['function']}.equal"
 
 
-def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependencies):
+def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependencies, imported_source=None):
     proof_module, expected_module = claim["proofModule"], claim["expectedModule"]
     theorem = theorem_name(claim)
     dependency_paths = sorted({audits[item["proofModule"]] for item in dependencies})
@@ -461,10 +475,12 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
     direct = {callee_key(claim, call["function"]) for call in claim.get("localCalls", [])}
     callee_theorems = sorted(theorem_name(child) for child in dependencies if claim_key(child) in direct)
+    if spec := imported_call(claim):
+        callee_theorems.append(spec["theorem"])
     output = subprocess.check_output(command + [str(lean), STACK, "--run", str(checker), proof_module,
                                                expected_module, theorem, claim["requirements"],
                                                *callee_theorems], text=True)
-    check_pinned_dependencies(args, output, {proof_module, *(item["proofModule"] for item in dependencies)})
+    check_pinned_dependencies(args, output, {proof_module, *(item["proofModule"] for item in dependencies)}, imported_source)
     print(next(line for line in output.splitlines() if line.startswith("AXIOMS PASS ")), flush=True)
     return audit_dir
 
@@ -544,18 +560,26 @@ def issue(args):
         raise ValueError(f"unexpected verifier container identity {image!r}")
     with tempfile.TemporaryDirectory(prefix="discv5-equal-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         work = Path(directory).resolve()
+        imported_source = None
+        if any(imported_call(claim) for claim in claims):
+            imported_source, lean_path = IMPORTED["build_overlay"](
+                args.trusted, claims, lean, lean_path, image, docker, args.imported_source)
         audits = {}
         for index, (claim, dependencies) in enumerate(proof_order(claims)):
             module = claim["proofModule"]
             audits[module] = check_theorem(args, claim, image, lean, lean_path, work / str(index),
-                                          audits, dependencies)
+                                          audits, dependencies, imported_source)
         replay_target(args, claims, image, lean, lean_path, audits, work)
         modeled_images, modeled_data = export_images(args, claims, image, lean, lean_path, work)
         command = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
-        output = subprocess.check_output(command + ["python3", "-I", "tests/runner/check_equal_images.py",
-                                                   REGISTRY, str(modeled_images), str(args.build),
-                                                   "--modeled-data", str(modeled_data)], text=True)
+        image_arguments = ["python3", "-I", "tests/runner/check_equal_images.py",
+                           REGISTRY, str(modeled_images), str(args.build), "--modeled-data", str(modeled_data)]
+        if imported_source is not None:
+            image_arguments += ["--imported-source", str(imported_source)]
+        output = subprocess.check_output(command + image_arguments, text=True)
         checked = json.loads(output)
+        if imported_source is not None:
+            IMPORTED["check_linked_branches"](args.trusted, work, image, lean, lean_path, docker, checked)
     receipt = {"candidate": args.commit, "expectedCommit": args.revision, "toolchain": TOOLCHAIN,
                "ciRun": os.environ["GITHUB_RUN_ID"], "ciAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
                "permittedAxioms": AXIOMS, "verifierImage": image,
@@ -569,6 +593,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("candidate", "trusted", "build", "output"):
         parser.add_argument("--" + key, type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument("--imported-source", type=lambda value: Path(value).resolve())
     for key in ("revision", "commit"):
         parser.add_argument("--" + key, required=True)
     issue(parser.parse_args())

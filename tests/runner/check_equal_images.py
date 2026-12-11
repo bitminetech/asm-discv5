@@ -549,7 +549,7 @@ def bind_macos_lazy_close(path, tools, environment, address, body, stub_image, h
             "commonEncoding": common_image.hex(), "artifactSha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def verify(build, claims, modeled, modeled_data=None):
+def verify(build, claims, modeled, modeled_data=None, imported_source=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
     registry = runpy.run_path(str(here / "check_equal.py"))
@@ -567,6 +567,19 @@ def verify(build, claims, modeled, modeled_data=None):
         shell = "os" in claim
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
+        if spec := registry["imported_call"](claim):
+            if imported_source is None:
+                raise ValueError("missing exact imported source for linked image verification")
+            native_calls = build / "linux-arm64" / "calls.txt"
+            actual = {callee for caller, callee in (row.split() for row in native_calls.read_text().splitlines())
+                      if caller == fn}
+            if actual != {spec["symbol"]}:
+                raise ValueError("built Reseed calls differ from the registered import")
+            artifacts = registry["IMPORTED"]["exact_artifacts"](
+                build, spec, body, tools, arm64_calls, imported_source)
+            checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim),
+                            "artifacts": artifacts})
+            continue
         environment = registry["environment_boundary"](claim)
         rng_import = registry["system_rng_import"](claim)
         clock_import = registry["system_clock_import"](claim) or rng_import
@@ -735,8 +748,9 @@ if __name__ == "__main__":
     for field in ("registry", "modeled", "build"):
         parser.add_argument(field, type=Path)
     parser.add_argument("--modeled-data", type=Path)
+    parser.add_argument("--imported-source", type=Path)
     args = parser.parse_args()
     claims = json.loads(args.registry.read_text())["claims"]
     with redirect_stdout(sys.stderr):
-        records = verify(args.build, claims, args.modeled, args.modeled_data)
+        records = verify(args.build, claims, args.modeled, args.modeled_data, args.imported_source)
     print(json.dumps(records))
