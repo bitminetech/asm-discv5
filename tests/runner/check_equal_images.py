@@ -111,6 +111,21 @@ def riscv_calls(body, bindings, syscall=None):
     return branches
 
 
+def linux_riscv64_send_boundary(body, bindings, environment, executable_extent):
+    """Bind the relaxed sendto wrapper and its final four-byte Sail fetch."""
+    if len(body) != 130 or executable_extent != 132:
+        raise ValueError("RISC-V sendto requires the exact 130-byte symbol and 132-byte fetch extent")
+    site = environment["offset"]
+    if body[site - 8:site - 6] != b"\x81\x46" or environment["flags"] != 0:
+        raise ValueError("RISC-V sendto must clear the flags argument in a3")
+    if body[site - 6:site - 4] != b"\x98\x00":
+        raise ValueError("RISC-V sendto must place sp + 64 in a4")
+    number = (0x893 | (environment["number"] << 20)).to_bytes(4, "little")
+    if body[site - 4:site] != number:
+        raise ValueError("RISC-V sendto syscall number does not match the a7 load")
+    return riscv_calls(body, bindings, site)
+
+
 def bind_local_calls(checked, expected, registry):
     by_key = {registry["claim_key"](claim): claim for claim in checked}
     for claim in checked:
@@ -508,6 +523,8 @@ def verify(build, claims, modeled, modeled_data=None):
                 linux_arm64_send_boundary(body, shell_calls, environment)
             elif isa == "arm64":
                 arm64_calls(body, shell_calls, syscall)
+            elif claim["profile"] == registry["SHELL_LINUX_RV64_SEND"]:
+                linux_riscv64_send_boundary(body, shell_calls, environment, claim.get("executableExtent"))
             elif isa == "riscv64":
                 riscv_calls(body, shell_calls, syscall)
             elif claim["profile"] == registry["SHELL_X86_CLOCK_ENTROPY"]:

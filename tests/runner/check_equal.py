@@ -36,6 +36,7 @@ SHELL_RV64_CLOCK_ENTROPY = "position-independent-shell-linux-rv64-clock-entropy"
 SHELL_ARM64_CLOCK_ENTROPY = "position-independent-shell-linux-arm64-clock-entropy"
 SHELL_X86_CLOCK = "position-independent-shell-linux-x86-64-clock"
 SHELL_X86_CLOCK_ENTROPY = "position-independent-shell-linux-x86-64-clock-entropy"
+SHELL_LINUX_RV64_SEND = "position-independent-shell-linux-rv64-send"
 SHELL_LINUX_ARM64_SEND = "position-independent-shell-linux-arm64-send"
 SHELL_LINUX_X86_SEND = "position-independent-shell-linux-x86-64-send"
 SHELL_MACOS_X86_RNG = "linked-shell-macos-x86_64-rng"
@@ -67,6 +68,8 @@ SYSTEM_MACOS_CLOSE_IMPORTS = {
     SHELL_MACOS_X86_CLOSE: {"symbol": "_close$NOCANCEL", "type": "X86_64_RELOC_BRANCH"},
 }
 SHELL_ENVIRONMENT_TARGETS = {
+    SHELL_LINUX_RV64_SEND: (("discv5_shell_send", "riscv64", "linux"),
+        {"operation": "sendto", "number": 206, "flags": 0, "offset": 88, "archiveOffset": 92}),
     SHELL_LINUX_ARM64_SEND: (("discv5_shell_send", "arm64", "linux"),
         {"operation": "sendto", "number": 206, "flags": 0, "offset": 120}),
     SHELL_LINUX_X86_SEND: (("discv5_shell_send", "x86_64", "linux"),
@@ -167,7 +170,8 @@ def shell_calls(claim):
                SHELL_WINDOWS_ARM64_RNG: 28, SHELL_WINDOWS_X86_RNG: 22, SHELL_MACOS_ARM64_RNG: 28, SHELL_MACOS_X86_RNG: 22}
     offset = offsets.get(claim["profile"])
     expected = [] if offset is None else [{"offset": offset, "function": "discv5_shell_now"}]
-    send_offset = {SHELL_LINUX_X86_SEND: 76, SHELL_LINUX_ARM64_SEND: 80}.get(claim["profile"])
+    send_offset = {SHELL_LINUX_X86_SEND: 76, SHELL_LINUX_ARM64_SEND: 80,
+                   SHELL_LINUX_RV64_SEND: 58}.get(claim["profile"])
     if send_offset is not None:
         expected = [{"offset": send_offset, "function": "discv5_shell_sockaddr"}]
     if claim.get("localCalls", []) != expected:
@@ -182,6 +186,8 @@ def environment_locations(record, environment):
         relocation["offset"] < offset and relocation["type"] == "R_RISCV_CALL_PLT+R_RISCV_RELAX"
         for relocation in record["archive"]["localRelocations"]
     )
+    if archive_offset != environment.get("archiveOffset", archive_offset):
+        raise ValueError("archive operation offset does not match the checked relaxation")
     return {
         kind: hex(int(record[kind]["address"], 16) + (archive_offset if kind == "archive" else offset))
         for kind in ("archive", "node", "runner") if kind in record
