@@ -377,26 +377,36 @@ FUNCTION discv5_shell_receive
     sub     t1, t0, a0
     bltu    a0, t0, 1f
     li      t1, 0
-1:  li      t2, 1000
+1:  mv      s5, t1
+    li      t2, 1000
     divu    t3, t1, t2
     remu    t4, t1, t2
     li      t2, 1000000
     mul     t4, t4, t2
     sd      t3, SL+144(sp)
     sd      t4, SL+152(sp)
-    ld      t0, DISCV5_SHELL_SOCKET(s1)
+    addi    a2, sp, SL+144
+4:  ld      t0, DISCV5_SHELL_SOCKET(s1)
     sw      t0, SL+136(sp)
     li      t0, OS_POLLIN
     sw      t0, SL+140(sp)                  # events, then revents 0
     addi    a0, sp, SL+136
     li      a1, 1
-    addi    a2, sp, SL+144
     li      a3, 0
     li      a4, 8
     SYSCALL SYS_PPOLL
     IF_ERROR 7f
     li      s4, 0
-    beqz    a0, 8f
+    bnez    a0, 6f
+    beqz    s5, 8f
+    call    discv5_shell_now
+    ld      t0, 0(s2)
+    bgeu    a0, t0, 8f
+    # The kernel timer reached its horizon before the caller's deadline.
+    li      s5, 0
+    li      a2, 0
+    j       4b
+6:
     li      t0, OS_SOCKADDR_SIZE
     sw      t0, SL+128(sp)
     ld      a0, DISCV5_SHELL_SOCKET(s1)
