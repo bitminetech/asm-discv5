@@ -1,0 +1,120 @@
+import ImportedProofs.Discv5ChallengeNew.ARM64.Authdata
+
+namespace Discv5.ChallengeNew.ARM64
+open Arm64 Crypto.ARM64.Imported
+open Crypto.Poly1305.ARM64 (checkStraightLine decodeAt)
+open Discv5.Reseed.ARM64 (restoreCode restoreState return_code sp_mask_of_mod)
+set_option maxRecDepth 14000
+set_option maxHeartbeats 4400000
+
+theorem lookup_native {s v : State} {sha calls} (entry : Entry s sha calls)
+    (frame : Frame s v.mem) (start : v.pc = site s.pc 200) (live : v.status = .Running)
+    (found : v.readReg64 .x0 = ((matchedSlot s).map (nodeAddress s)).getD 0#64) :
+    Replay s.pc v (decodedEvents (lookupChoice s) v) (runDecoded (lookupChoice s) v) := by
+  have loaded := frame_keeps_wrapper entry frame
+  have fetched := native_fetch loaded start (by decide)
+    (show decodeAt program 200 = some lookupChoiceCode from by decide +kernel)
+  have first := wrapper_eval s.pc lookupChoiceCode v
+  let mid := Crypto.ChaCha20.ARM64.execute lookupChoiceCode v
+  cases selected : matchedSlot s with
+  | none =>
+    rw [show lookupChoice s = [lookupChoiceCode] by simp [lookupChoice, selected]]
+    exact .retire live fetched (first.symm ▸ .nil mid)
+  | some i =>
+    have midPC : mid.pc = site s.pc 204 := by
+      have addr : v.readReg64 .x0 = nodeAddress s i := by simpa [selected] using found
+      have inRange := ((NodeFind.reference_is_first _ _ i).mp selected).1
+      have nz : v.readReg64 .x0 ≠ 0#64 := addr ▸ node_nonzero entry inRange
+      have h : runDecoded [lookupChoiceCode] v = mid := rfl
+      rw [← h, lookup_choice, if_neg nz]
+      simp [State.setPC, start, site, BitVec.add_assoc]
+    have finished := lookup_join entry frame start found
+    rw [show lookupChoice s = [lookupChoiceCode, lookupLoadCode] by simp [lookupChoice, selected]] at finished ⊢
+    have decoded : checkStraightLine program 204 [lookupLoadCode] = true := by decide +kernel
+    have tail := native_fragment decoded midPC
+      (show (program s.pc).CodeLoaded mid.mem from by
+        have h : runDecoded [lookupChoiceCode] v = mid := rfl
+        rw [← h, lookup_choice]; exact loaded)
+      (finished.2.2.2.1.trans live)
+    exact .retire live fetched (first.symm ▸ tail)
+
+theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
+    (frame : Frame s v.mem) (start : v.pc = site s.pc 200) (live : v.status = .Running)
+    (sp : v.sp = s.sp - 96#64)
+    (found : v.readReg64 .x0 = ((matchedSlot s).map (nodeAddress s)).getD 0#64)
+    (pointer : v.readReg64 .x20 = challenge s + 111#64) :
+    ∃ t events, Replay s.pc v events t ∧ t.pc = site s.pc 224 ∧
+      t.status = .Running ∧ t.sp = v.sp ∧ Frame s t.mem ∧
+      t.mem.readBytes (sequenceLoan s).base 8 = StoreBE.encode (knownSequence (input s)) 8 ∧
+      (∀ p, ¬(sequenceLoan s).Contains p → t.mem.cells p = v.mem.cells p) := by
+  let mid := runDecoded (lookupChoice s) v
+  obtain ⟨ip, memory, stack, running, sequence, x20⟩ := lookup_join entry frame start found
+  have choice := lookup_native entry frame start live found
+  let post := runDecoded sequenceCode mid
+  have args := sequence_arguments mid
+  have postIP : post.pc = site s.pc 220 := by
+    rw [args.pc, ip]
+    simp [site, BitVec.add_assoc]
+  have unchanged : post.mem = v.mem := args.mem.trans memory
+  have postFrame : Frame s post.mem := unchanged ▸ frame
+  have postLive : post.status = .Running := args.live.trans (running.trans live)
+  have postStack : post.sp = v.sp := args.sp.trans stack
+  have fragment := native_fragment (by decide +kernel : checkStraightLine program 208 sequenceCode = true)
+    ip (memory ▸ frame_keeps_wrapper entry frame : (program s.pc).CodeLoaded mid.mem) postLive
+  let entered := linked post (storeBase s.pc)
+  have before : StoreCall s entered (knownSequence (input s)) := {
+    pc := rfl, link := linked_resume postIP, live := postLive, sp := postStack.trans sp,
+    mem := postFrame
+    pointerArg := (linked_regs _ _ 0 (by decide)).trans
+      (by change post.readReg64 .x0 = _; rw [args.x0]; change (runDecoded (lookupChoice s) v).readReg64 .x20 + 16#64 = _; rw [x20, pointer, BitVec.add_assoc]; rfl)
+    sequenceArg := (linked_regs _ _ 1 (by decide)).trans (args.x1.trans sequence)
+    sizeArg := (linked_regs _ _ 2 (by decide)).trans args.x2
+  }
+  have displacement : storeBase s.pc - post.pc = -0x268c#64 := by
+    rw [postIP, ← (relative_call_adds s.pc).2.2.2.2.2.2.2.1]
+    bv_omega
+  have branch := native_branch (target := storeBase s.pc) (frame_keeps_wrapper entry postFrame)
+    postIP (by decide) (by rw [displacement]; decide +kernel) postLive
+  obtain ⟨t, trace, actual, ret, returnedSp, kept, endFrame, result, footprint⟩ :=
+    store_advance entry before
+  have allowed := (_root_.ARM64.discv5_store_be.equal.effects _ _ _ _ _ (store_entry entry before) actual).1
+  obtain ⟨events, replay, _⟩ := store_replay (base := s.pc) actual.retires allowed
+  have endLive : t.status = .Running := (congrArg State.status kept).trans postLive
+  refine ⟨t, _, choice.append (fragment.append (branch.append replay)), ret, endLive,
+    returnedSp.trans postStack, endFrame, result, ?_⟩
+  intro p away
+  exact (footprint p away).trans (congrArg (fun m : Memory => m.cells p) unchanged)
+
+theorem leave_matches : leaveCode = restoreCode 96#64 ++ [.ret .lr] := by decide +kernel
+
+theorem leave_advance {s v : State} {sha calls} (entry : Entry s sha calls)
+    (frame : Frame s v.mem) (start : v.pc = site s.pc 224) (live : v.status = .Running)
+    (stack : v.sp = s.sp - 96#64)
+    (readable : ∀ i : Fin 12, v.mem.canRead (v.sp + BitVec.ofNat 64 (8*i.val)) 8 = true)
+    (returnWord : v.mem.read64 (v.sp + 8#64) = s.readReg64 .lr) :
+    let t := runDecoded leaveCode v
+    Replay s.pc v (decodedEvents leaveCode v) t ∧ t.pc = s.readReg64 .lr ∧
+      t.status = .Running ∧ t.sp = s.sp ∧ t.mem = v.mem := by
+  have alignment : v.spAligned = true := by
+    apply beq_iff_eq.mpr
+    apply sp_mask_of_mod
+    rw [stack, Discv5.Reseed.ARM64.stack_address s 96 (by have := entry.frameAvailable; omega)]
+    have := entry.stackAligned
+    omega
+  have eval := return_code v 96#64 alignment readable
+  have same : runDecoded leaveCode v = (restoreState v 96#64).setPC (s.readReg64 .lr) := by
+    rw [leave_matches, Crypto.Poly1305.ARM64.run_append, eval]
+    change (restoreState v 96#64).setPC ((restoreState v 96#64).readReg64 .lr) = _
+    have link : (restoreState v 96#64).readReg64 .lr = v.mem.read64 (v.sp + 8#64) := rfl
+    rw [link, returnWord]
+  have endLive : (runDecoded leaveCode v).status = .Running := by rw [same]; exact live
+  refine ⟨native_fragment (by decide +kernel) start (frame_keeps_wrapper entry frame) endLive,
+    ?_, endLive, ?_, ?_⟩
+  · rw [same]; rfl
+  · rw [same]
+    change v.sp + 96#64 = s.sp
+    rw [stack]
+    bv_omega
+  · rw [same]; rfl
+
+end Discv5.ChallengeNew.ARM64
