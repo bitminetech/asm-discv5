@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/ethereum/EthLib",
+  "commit": "c8ebfeda63e6603abb6e4db4531f2888bc6b49ec",
+  "sha256": {
+    "EthLib/Base/ByteOrder.lean": "79237e22bd0686015131334e403955e5b2e178dd89d391cb20aeede85fd92cfd",
+    "EthLib/Base/Bytes.lean": "56f4cb6b2cd7f5901af393bc15ea7ac13bb59a668ca7802beb9307522174a5ef",
+    "EthLib/Cryptography/Aes/Block.lean": "f38580fe8fd9a29b671b3c8357babf40ee00043c4c56f61adb198d6f9fbe0926",
+    "EthLib/Cryptography/Aes/Ctr.lean": "16d9054a21b0fce072b6f53d9ec9fdd378dd6757cc98748160b1c31c1aafe762",
+    "EthLib/Cryptography/Aes/Gcm.lean": "8eef1994ac9e5d18087631e538298efffda57447f43df14a19fa7eaef259567a",
+    "EthLib/Networking/Discv5/Distance.lean": "3c3ff3ac7ab79c7539be41e1be68a01f2b0df0d927abdf7f58c9d939483d31b4",
+    "EthLib/Networking/Discv5/Packet.lean": "e0b44d052ba7efac20a3f00a567ef6092f3bb377d2683afc55ccd722c09e70c4",
+    "LICENSE": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673"
+  },
+  "sourceOverrides": {
+    "EthLib/Base/Bytes.lean": {
+      "repository": "https://github.com/bitminetech/asm-crypto",
+      "commit": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+      "path": "lean/Imports/ethlib/EthLib/Base/Bytes.lean"
+    }
+  }
+}
