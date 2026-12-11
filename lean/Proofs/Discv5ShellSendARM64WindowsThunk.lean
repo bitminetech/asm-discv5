@@ -10,8 +10,8 @@ open Discv5.Bucket.ARM64 (offset_in)
 open Discv5.ENREndpoint.ARM64 (allPerm_same read32_same read64_same)
 
 def iatOffset : Import → Address
-  | .sendto => 0xb58
-  | .getError => 0xb20
+  | .sendto => 0xba8
+  | .getError => 0xb70
 
 private def page (base : Address) (name : Import) : Address :=
   (thunkPC base name &&& 0xfffffffffffff000#64) + 0x1000#64
@@ -83,10 +83,10 @@ theorem import_stable {sendAPI errorAPI table socket act s u} (entry : Entry sen
 theorem thunk_decode (name : Import) (i : Fin 3) :
     decode (thunkWords name)[i.val]! = some (importInstructions (iatOffset name))[i.val]! := by
   cases name
-  · have h : ∀ j : Fin 3, decode sendWords[j.val]! = some (importInstructions 0xb58)[j.val]! :=
+  · have h : ∀ j : Fin 3, decode sendWords[j.val]! = some (importInstructions 0xba8)[j.val]! :=
       by decide +kernel
     exact h i
-  · have h : ∀ j : Fin 3, decode errorWords[j.val]! = some (importInstructions 0xb20)[j.val]! :=
+  · have h : ∀ j : Fin 3, decode errorWords[j.val]! = some (importInstructions 0xb70)[j.val]! :=
       by decide +kernel
     exact h i
 

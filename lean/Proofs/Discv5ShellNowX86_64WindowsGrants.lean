@@ -47,10 +47,10 @@ theorem quiet_main {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s)
   exact ⟨Or.inl byte, e.codeGrant _ (Or.inl byte)⟩
 
 theorem call_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
-    Granted g api s ⟨s.rip + 4, 5, none, some (s.regs.rsp - 48, 8), false, []⟩ := by
+    Granted g api s ⟨s.rip + 9, 5, none, some (s.regs.rsp - 48, 8), false, []⟩ := by
   refine ⟨by simp, ?_, by simp, ?_, by simp⟩
   · intro _ j within
-    have byte := main_bytes e 4 5 j (by decide) within
+    have byte := main_bytes e 9 5 j (by decide) within
     exact ⟨Or.inl byte, e.codeGrant _ (Or.inl byte)⟩
   · intro a n access j within
     simp only [Option.some.injEq, Prod.mk.injEq] at access
@@ -60,35 +60,40 @@ theorem call_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
     exact ⟨byte, e.writeGrant _ byte⟩
 
 theorem import_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
-    Granted g api s ⟨s.rip + 0xf00, 6, some (s.rip + 0x23b8, 8), none, false, []⟩ := by
+    Granted g api s ⟨s.rip + 0xf20, 6, some (s.rip + 0x2428, 8), none, false, []⟩ := by
   refine ⟨by simp, ?_, ?_, by simp, by simp⟩
   · intro _ j within
-    have byte : (importCode s.rip).Contains (s.rip + 0xf00 + BitVec.ofNat 64 j) :=
+    have byte : (importCode s.rip).Contains (s.rip + 0xf20 + BitVec.ofNat 64 j) :=
       region_offset _ e.importValid j (by change j < 6; exact within)
     exact ⟨Or.inr byte, e.codeGrant _ (Or.inr byte)⟩
   · intro a n access j within
     simp only [Option.some.injEq, Prod.mk.injEq] at access
     obtain ⟨rfl, rfl⟩ := access
-    have byte : (importSlot s.rip).Contains (s.rip + 0x23b8 + BitVec.ofNat 64 j) :=
+    have byte : (importSlot s.rip).Contains (s.rip + 0x2428 + BitVec.ofNat 64 j) :=
       region_offset _ e.slotValid j within
     have read : readableRegion s.rip s.regs.rsp _ := Or.inr (Or.inr byte)
     exact ⟨read, e.readGrant _ read⟩
 
 theorem api_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion) :
-    Granted g api s ⟨api, 0, none, none, true,
+    Granted g api s ⟨api, 0, none, some (s.regs.rsp - 8, 8), true,
       c.homeWrites.map (fun (i, _) => s.regs.rsp - 40 + BitVec.ofNat 64 i.val)⟩ := by
-  refine ⟨by simp, by simp, by simp, by simp, ?_⟩
-  intro a member
-  simp only [List.mem_map] at member
-  obtain ⟨⟨i,b⟩, _, rfl⟩ := member
-  have byte := home_bytes e i
-  exact ⟨byte, e.writeGrant _ (home_in_frame e byte)⟩
+  refine ⟨by simp, by simp, by simp, ?_, ?_⟩
+  · intro a n access j within
+    simp only [Option.some.injEq, Prod.mk.injEq] at access
+    obtain ⟨rfl, rfl⟩ := access
+    have byte := outputByte e j within
+    exact ⟨byte, e.writeGrant _ byte⟩
+  · intro a member
+    simp only [List.mem_map] at member
+    obtain ⟨⟨i,b⟩, _, rfl⟩ := member
+    have byte := home_bytes e i
+    exact ⟨byte, e.writeGrant _ (home_in_frame e byte)⟩
 
 theorem return_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
-    Granted g api s ⟨s.rip + 13, 1, some (s.regs.rsp, 8), none, false, []⟩ := by
+    Granted g api s ⟨s.rip + 33, 1, some (s.regs.rsp, 8), none, false, []⟩ := by
   refine ⟨by simp, ?_, ?_, by simp, by simp⟩
   · intro _ j within
-    have byte := main_bytes e 13 1 j (by decide) within
+    have byte := main_bytes e 33 1 j (by decide) within
     exact ⟨Or.inl byte, e.codeGrant _ (Or.inl byte)⟩
   · intro a n access j within
     simp only [Option.some.injEq, Prod.mk.injEq] at access
@@ -99,16 +104,33 @@ theorem return_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
     exact ⟨read, e.readGrant _ read⟩
 
 
+theorem read_output_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
+    Granted g api s ⟨s.rip + 14, 5, some (s.regs.rsp - 8, 8), none, false, []⟩ := by
+  refine ⟨by simp, ?_, ?_, by simp, by simp⟩
+  · intro _ j within
+    have byte := main_bytes e 14 5 j (by decide) within
+    exact ⟨Or.inl byte, e.codeGrant _ (Or.inl byte)⟩
+  · intro a n access j within
+    simp only [Option.some.injEq, Prod.mk.injEq] at access
+    obtain ⟨rfl, rfl⟩ := access
+    have read : readableRegion s.rip s.regs.rsp _ := Or.inl (outputByte e j within)
+    exact ⟨read, e.readGrant _ read⟩
+
 theorem trace_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion)
     (event : Observation) (member : event ∈ runTrace api c s) : Granted g api s event := by
-  rw [trace_shape] at member
+  rw [trace_shape e c] at member
   simp only [publicTrace, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with h | h | h | h | h | h <;> subst event
+  rcases member with h | h | h | h | h | h | h | h | h | h | h <;> subst event
   · simpa using quiet_main e 0 4 (by decide)
+  · exact quiet_main e 4 5 (by decide)
   · exact call_granted e
   · exact import_granted e
   · exact api_granted e c
-  · exact quiet_main e 9 4 (by decide)
+  · exact read_output_granted e
+  · exact quiet_main e 19 2 (by decide)
+  · exact quiet_main e 21 5 (by decide)
+  · exact quiet_main e 26 3 (by decide)
+  · exact quiet_main e 29 4 (by decide)
   · exact return_granted e
 
 end Discv5.ShellNow.X86_64.Windows

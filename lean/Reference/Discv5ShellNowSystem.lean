@@ -2,12 +2,12 @@ namespace Discv5.ShellNow.System
 
 /-- The immediate result of the named, synchronous system clock API. -/
 inductive Reply where
-  | windowsMilliseconds (value : BitVec 64)
+  | windowsInterruptTime (value : BitVec 64)
   | macosNanoseconds (value : BitVec 64)
 
-/-- Windows returns milliseconds directly; macOS returns nanoseconds. -/
+/-- Convert a finite-width system sample to milliseconds. -/
 def reference : Reply → BitVec 64
-  | .windowsMilliseconds value => value
+  | .windowsInterruptTime value => value / 10000
   | .macosNanoseconds value => value / 1000000
 
 end Discv5.ShellNow.System

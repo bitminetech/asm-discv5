@@ -52,17 +52,18 @@ theorem peer_public {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : 
     (a : Val) (b : BitVec 8) (outside : Peer s a) : PublicEq api api s (patch s a b) c c :=
   ⟨rfl, rfl, (peer_return e a b outside).symm, rfl, rfl, rfl⟩
 
-theorem called_mem (s : Cpu) : (called s).mem = s.mem.writeSize .q (s.regs.rsp - 48) (s.rip + 9) := by
-  change (reserved s).mem.writeSize .q ((reserved s).regs.rsp - 8) (s.rip + 9) = _
-  rw [reserved_mem, reserved_sp]
+theorem called_mem (s : Cpu) : (called s).mem = s.mem.writeSize .q (s.regs.rsp - 48) (s.rip + 14) := by
+  change (arguments s).mem.writeSize .q ((arguments s).regs.rsp - 8) (s.rip + 14) = _
+  rw [arguments_mem, arguments_sp]
   congr 1
   bv_decide
 
-theorem result_memory (api : Val) (c : Completion) (s : Cpu) :
-    (finished api c s).mem = c.writeHome (s.regs.rsp - 48)
-      (s.mem.writeSize .q (s.regs.rsp - 48) (s.rip + 9)) := by
-  change c.writeHome (called s).regs.rsp (called s).mem = _
-  rw [called_sp, called_mem]
+theorem result_memory {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion) :
+    (finished api c s).mem =
+      (c.writeHome (s.regs.rsp - 48)
+        (s.mem.writeSize .q (s.regs.rsp - 48) (s.rip + 14))).writeSize .q (s.regs.rsp - 8) c.value := by
+  change (divided api c s).mem = _
+  rw [(divided_info e c).2.1, returned_memory, called_mem]
 
 theorem commute_home {m n : Mem} {a p : Val} {b : BitVec 8}
     (writes : List (Fin 32 × BitVec 8)) (same : ReadEq n (m.write a b))
@@ -81,16 +82,18 @@ theorem commute_home {m n : Mem} {a p : Val} {b : BitVec 8}
 theorem result_commutes {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion)
     (a : Val) (b : BitVec 8) (outside : Peer s a) :
     ReadEq (finished api c (patch s a b)).mem ((finished api c s).mem.write a b) := by
-  rw [result_memory, result_memory]
-  change ReadEq (c.writeHome (s.regs.rsp - 48) ((s.mem.write a b).writeSize .q (s.regs.rsp - 48) (s.rip + 9)))
-    ((c.writeHome (s.regs.rsp - 48) (s.mem.writeSize .q (s.regs.rsp - 48) (s.rip + 9))).write a b)
-  unfold Completion.writeHome Mem.writeSize
-  apply commute_home
-  · apply commute_many (fun _ => rfl)
-    intro i fit equal
-    change i < 8 at fit
-    exact outside.2.2.2.1 (equal ▸ region_offset _ e.frameValid i (by change i < 48; omega))
-  · intro i equal
-    exact outside.2.2.2.1 (equal ▸ homeByte e i)
+  rw [result_memory (peer_entry e a b outside) c, result_memory e c]
+  unfold Mem.writeSize
+  apply commute_many
+  · unfold Completion.writeHome
+    apply commute_home
+    · apply commute_many (fun _ => rfl)
+      intro i fit equal
+      change i < 8 at fit
+      exact outside.2.2.2.1 (equal ▸ region_offset _ e.frameValid i (by change i < 48; omega))
+    · intro i equal
+      exact outside.2.2.2.1 (equal ▸ homeByte e i)
+  · intro i fit equal
+    exact outside.2.2.2.1 (equal ▸ outputByte e i fit)
 
 end Discv5.ShellNow.X86_64.Windows

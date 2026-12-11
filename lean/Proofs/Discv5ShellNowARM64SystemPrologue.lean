@@ -100,7 +100,7 @@ private theorem save_next {target : Target} {api : Address} {c : Completion} {s 
   have values : (saved s n).readReg64 (saveOrder n).1 = s.readReg64 (saveOrder n).1 ∧
       (saved s n).readReg64 (saveOrder n).2 = s.readReg64 (saveOrder n).2 := by
     rcases which with rfl | rfl | rfl <;> exact ⟨rfl,rfl⟩
-  have frame : Frame s (saved s n).mem := frame_saved s n (by omega)
+  have frame : Frame s (saved s n).mem target := frame_saved s n (by omega)
   have left : (saved s n).mem.canWrite (stack s + BitVec.ofNat 64 (16*n)) 8 = true :=
     stack_writable entry frame (16*n) 8 (by omega)
   have right : (saved s n).mem.canWrite (stack s + BitVec.ofNat 64 (16*n) + 8#64) 8 = true := by

@@ -71,8 +71,8 @@ inductive ClockPrefix (base api stop : Address) (c : Discv5.ShellNow.ARM64.Syste
       (running : s.status = .Running) (inside : s.pc ≠ stop) (atAPI : s.pc = api)
       (args : Discv5.ShellNow.ARM64.System.CallPermitted .windows s)
       (link : s.readReg64 .lr = Discv5.ShellNow.ARM64.System.resume .windows base)
-      (next : ClockPrefix base api stop c (c.state s) events t) :
-      ClockPrefix base api stop c s (⟨s.pc, none, none, some (Discv5.ShellNow.ARM64.System.clockCall .windows)⟩ :: events) t
+      (next : ClockPrefix base api stop c (c.stateFor .windows s) events t) :
+      ClockPrefix base api stop c s (Discv5.ShellNow.ARM64.System.boundaryObservation .windows s :: events) t
 
 def entropy (s : State) : Region := ⟨destination s + 8#64, 32⟩
 

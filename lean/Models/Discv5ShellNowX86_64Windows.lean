@@ -6,10 +6,11 @@ namespace Discv5.ShellNow.X86_64.Windows
 open X86 Discv5.Baseline
 
 def text (base : Val) : Region := ⟨base, image.length⟩
-def importCode (base : Val) : Region := ⟨base + 0xf00, importImage.length⟩
-def importSlot (base : Val) : Region := ⟨base + 0x23b8, 8⟩
+def importCode (base : Val) : Region := ⟨base + 0xf20, importImage.length⟩
+def importSlot (base : Val) : Region := ⟨base + 0x2428, 8⟩
 def frame (sp : Val) : Region := ⟨sp - 48, 48⟩
 def home (sp : Val) : Region := ⟨sp - 40, 32⟩
+def output (sp : Val) : Region := ⟨sp - 8, 8⟩
 def returnSlot (sp : Val) : Region := ⟨sp, 8⟩
 def continuation (s : Cpu) : Val := s.mem.readSize .q s.regs.rsp
 
@@ -17,9 +18,10 @@ def fetch (s : Cpu) (n : Nat) : List UInt8 :=
   (List.range n).map (fun j => UInt8.ofNat (s.mem.read (s.rip + BitVec.ofNat 64 j)).toNat)
 
 /-- The named system API may change the native volatile state and the 32-byte
-home area; the return-address word and caller-owned memory stay stable. -/
+home area. The synchronous API writes the unsigned sample through its output pointer. -/
 structure Completion where
   value : Val
+  rax : Val
   rcx : Val
   rdx : Val
   r8 : Val
@@ -35,11 +37,14 @@ structure Completion where
 def Completion.writeHome (c : Completion) (rsp : Val) (m : Mem) : Mem :=
   c.homeWrites.foldl (fun data (i, byte) => data.write (rsp + 8 + BitVec.ofNat 64 i.val) byte) m
 
+def Completion.finishMemory (c : Completion) (s : Cpu) : Mem :=
+  (c.writeHome s.regs.rsp s.mem).writeSize .q s.regs.rcx c.value
+
 def Completion.finish (c : Completion) (s : Cpu) : Cpu :=
   {s with
     rip := s.mem.readSize .q s.regs.rsp
     regs := {s.regs with
-      rax := c.value
+      rax := c.rax
       rcx := c.rcx
       rdx := c.rdx
       r8 := c.r8
@@ -61,7 +66,7 @@ def Completion.finish (c : Completion) (s : Cpu) : Cpu :=
       xmm15 := s.xmm.xmm15}
     mxcsr := (s.mxcsr &&& 0xffffffc0#32) ||| (c.mxcsr &&& 0x3f#32)
     mmx := c.mmx
-    mem := c.writeHome s.regs.rsp s.mem}
+    mem := c.finishMemory s}
 
 structure Observation where
   pc : Val
@@ -75,9 +80,14 @@ structure Observation where
 def observe (s : Cpu) (i : Instr) : Observation :=
   match i.op with
   | .call _ => ⟨s.rip, i.len, none, some (s.regs.rsp - 8, 8), false, []⟩
-  | .jmp (.indirect _) => ⟨s.rip, i.len, some (s.rip + 6 + 5298, 8), none, false, []⟩
+  | .jmp (.indirect _) => ⟨s.rip, i.len, some (s.rip + 6 + 5378, 8), none, false, []⟩
+  | .mov .q (.reg .rax) (.mem _) => ⟨s.rip, i.len, some (s.regs.rsp + 32, 8), none, false, []⟩
   | .ret => ⟨s.rip, i.len, some (s.regs.rsp, 8), none, false, []⟩
   | _ => ⟨s.rip, i.len, none, none, false, []⟩
+
+def observeAPI (c : Completion) (s : Cpu) : Observation :=
+  ⟨s.rip, 0, none, some (s.regs.rcx, 8), true,
+    c.homeWrites.map (fun (i, _) => s.regs.rsp + 8 + BitVec.ofNat 64 i.val)⟩
 
 inductive Replay (api stop : Val) (c : Completion) : Cpu → List Observation → Cpu → Prop where
   | done (s : Cpu) : Replay api stop c s [] s
@@ -87,8 +97,9 @@ inductive Replay (api stop : Val) (c : Completion) : Cpu → List Observation �
       (tail : Replay api stop c t trace u) : Replay api stop c s (observe s i :: trace) u
   | clock {s u : Cpu} {trace : List Observation}
       (live : s.ms = none) (atAPI : s.rip = api) (running : s.rip ≠ stop)
+      (outputPtr : s.regs.rcx = s.regs.rsp + 40)
       (tail : Replay api stop c (c.finish s) trace u) :
-      Replay api stop c s (⟨api, 0, none, none, true, c.homeWrites.map (fun (i, _) => s.regs.rsp + 8 + BitVec.ofNat 64 i.val)⟩ :: trace) u
+      Replay api stop c s (observeAPI c s :: trace) u
 
 def Finished (api : Val) (c : Completion) (s t : Cpu) (trace : List Observation) : Prop :=
   Replay api (continuation s) c s trace t ∧ t.rip = continuation s

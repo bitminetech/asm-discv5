@@ -272,8 +272,9 @@ def windows_clock_slot(binary, library, symbol, slot):
     headers = subprocess.check_output(["llvm-objdump", "-p", binary], text=True)
     preferred, = re.findall(r"^ImageBase\s+([0-9a-f]+)$", headers, re.M)
     imports = subprocess.check_output(["llvm-readobj", "--coff-imports", binary], text=True)
+    library_line = f"  name: {library.casefold()}"
     block, = (section for section in re.findall(r"^Import \{\n(.*?)^\}", imports, re.M | re.S)
-              if f"  Name: {library}" in section.splitlines())
+              if library_line in (line.casefold() for line in section.splitlines()))
     rva, = re.findall(r"^  ImportAddressTableRVA: (0x[0-9a-fA-F]+)$", block, re.M)
     symbols = re.findall(r"^  Symbol: (\S+) \(\d+\)$", block, re.M)
     if symbols.count(symbol) != 1 or int(preferred, 16) + int(rva, 16) + 8 * symbols.index(symbol) != slot:
@@ -407,6 +408,21 @@ def linked_clock_import(binary, os_name, tools, evidence, body, stub_image, expe
     else:
         raise ValueError(f"{binary}: unsupported clock import platform")
     return record
+
+
+def clock_arguments(body, isa, os_name, environment):
+    """Check the platform clock identifier or synchronous output pointer."""
+    site = environment["offset"]
+    if os_name == "macos":
+        clock_id = environment["clock"]
+        setup = (b"\xbf" + clock_id.to_bytes(4, "little") if isa == "x86_64"
+                 else (0xD2800000 | (clock_id << 5)).to_bytes(4, "little"))
+    else:
+        # Win64's output is above its home area. ARM64 places it at SP.
+        setup = (bytes.fromhex("48 83 ec 28 48 8d 4c 24 20") if isa == "x86_64"
+                 else bytes.fromhex("ff 43 00 d1 e0 03 00 91"))
+    if body[site - len(setup):site] != setup:
+        raise ValueError("clock call does not set up its registered native arguments")
 
 
 def windows_arm64_send_boundary(body, bindings, imports, environment):
@@ -667,6 +683,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         syscall = None
         additional_syscalls = ()
         if shell:
+            if clock_import is not None and rng_import is None:
+                clock_arguments(body, isa, claim["os"], environment)
             shell_calls = registry["shell_calls"](claim)
             if environment is not None and clock_import is None and close_import is None and not send_imports:
                 syscall = environment.get("offset")

@@ -8,17 +8,17 @@ def words : List (BitVec 32) :=
   [0xa9bc7bfd, 0x910003fd, 0xa90153f3, 0xa9025bf5, 0xa90363f7, 0xd10203ff,
    0xaa0003f3, 0xaa0103f4, 0xaa0203f5, 0xd2800309, 0xf90002a9, 0xd28000e9,
    0xf90006a9, 0xf9000abf, 0xd284e4d7, 0xf940068a, 0xf100055f, 0x54000241,
-   0x91004280, 0xf9400661, 0x910003e2, 0x97ffff1b, 0xd284e7f7, 0xb4000180,
+   0x91004280, 0xf9400661, 0x910003e2, 0x97ffff13, 0xd284e7f7, 0xb4000180,
    0x2a0003e5, 0xf9400260, 0x9100e281, 0xf9401a82, 0x52800003, 0x910003e4,
    0x940002f2, 0x3100041f, 0x54000081, 0x940002e9, 0x2a0003f7, 0xf9000ab7,
    0xd2800000, 0x910203ff, 0xa94363f7, 0xa9425bf5, 0xa94153f3, 0xa8c47bfd,
    0xd65f03c0]
 
 def sendWords : List (BitVec 32) :=
-  [0xb0000010, 0xf945ae10, 0xd61f0200]
+  [0xb0000010, 0xf945d610, 0xd61f0200]
 
 def errorWords : List (BitVec 32) :=
-  [0xb0000010, 0xf9459210, 0xd61f0200]
+  [0xb0000010, 0xf945ba10, 0xd61f0200]
 
 def image : List UInt8 :=
   (words ++ sendWords ++ errorWords).flatMap fun w =>
@@ -48,7 +48,7 @@ def instructions : List Instr :=
    .addSubImm .W64 .ADD .x0 (g 20) 16 false,
    .ldr .W64 .X64 false .x1 (.Offset (g 19) 8),
    .addSubImm .W64 .ADD .x2 .sp 0 false,
-   .bl (-916),
+   .bl (-948),
    .moveWide .W64 .MOVZ (g 23) 10047 0,
    .cbz .W64 false .x0 48,
    .logicalShift .W32 .ORR (g 5) .xzr .x0 .LSL 0,
@@ -75,7 +75,7 @@ def importInstructions (offset : BitVec 64) : List Instr :=
   [.adr true (g 16) 0x1000, .ldr .W64 .X64 false (g 16) (.Offset (g 16) offset), .br (g 16)]
 
 theorem image_decode : words.map decode = instructions.map some := by decide +kernel
-theorem send_decode : sendWords.map decode = (importInstructions 0xb58).map some := by decide +kernel
-theorem error_decode : errorWords.map decode = (importInstructions 0xb20).map some := by decide +kernel
+theorem send_decode : sendWords.map decode = (importInstructions 0xba8).map some := by decide +kernel
+theorem error_decode : errorWords.map decode = (importInstructions 0xb70).map some := by decide +kernel
 
 end Discv5.ShellSend.ARM64.Windows

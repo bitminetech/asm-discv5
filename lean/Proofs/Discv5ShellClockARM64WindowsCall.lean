@@ -20,7 +20,7 @@ theorem site_advance (base : Address) (site : Nat) : sitePC base site + 4#64 = s
   unfold sitePC
   rw [BitVec.add_assoc, show 4#64 = BitVec.ofNat 64 4 from rfl, ← BitVec.ofNat_add, Nat.mul_succ]
 
-theorem call_target (base : Address) : sitePC base 7 + (-76#64) = childBase base := by
+theorem call_target (base : Address) : sitePC base 7 + (-108#64) = childBase base := by
   unfold sitePC childBase
   rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
   rfl
@@ -48,7 +48,7 @@ theorem prepare {clockAPI rngAPI : Address} {s : State} (entry : Entry clockAPI 
   have image6 : Loaded words s.pc (savedOutput s).mem := image
   have h6 := retire reply entry ⟨6, by decide⟩ image6 entry.running rfl constant
   have branch : (program s.pc).evalInst instructions[7]! (defaultError s) = childEntry s := by
-    change writeAt (defaultError s) 30 (sitePC s.pc 7 + 4#64) (sitePC s.pc 7 + (-76#64)) = _
+    change writeAt (defaultError s) 30 (sitePC s.pc 7 + 4#64) (sitePC s.pc 7 + (-108#64)) = _
     rw [site_advance, call_target]
     rfl
   have image7 : Loaded words s.pc (defaultError s).mem := image
@@ -76,10 +76,10 @@ theorem child_image_after_pushes {clockAPI rngAPI : Address} {s : State} (entry 
     intro stackHit
     refine (entry.stable (frame s) (by simp)).2.1 _ ?_ stackHit
     have fit : 4 * i.val + j < (childCode s).size := by
-      change 4 * i.val + j < 44
+      change 4 * i.val + j < 68
       have := i.isLt
-      have length : (Discv5.ShellNow.ARM64.System.words .windows).length = 11 := by decide +kernel
-      have bounded : i.val < 11 := by simpa only [length] using this
+      have length : (Discv5.ShellNow.ARM64.System.words .windows).length = 17 := by decide +kernel
+      have bounded : i.val < 17 := by simpa only [length] using this
       omega
     have within := Discv5.Bucket.ARM64.offset_in entry.childValid fit
     change (childCode s).Contains (childBase s.pc + BitVec.ofNat 64 (4 * i.val + j)) at within
@@ -123,9 +123,9 @@ theorem clock_slot_after_pushes {clockAPI rngAPI : Address} {s : State} (entry :
 theorem child_return_outside {clockAPI rngAPI : Address} {s : State} (entry : Entry clockAPI rngAPI s) :
     ¬ (childCode s).Contains (sitePC s.pc 8) := by
   intro hit
-  have childNat : (childBase s.pc).toNat = s.pc.toNat - 48 := by
+  have childNat : (childBase s.pc).toNat = s.pc.toNat - 80 := by
     unfold childBase
-    rw [BitVec.toNat_sub_of_le (by change 48 ≤ s.pc.toNat; exact entry.codeRoom)]
+    rw [BitVec.toNat_sub_of_le (by change 80 ≤ s.pc.toNat; exact entry.codeRoom)]
     rfl
   have resumeNat : (sitePC s.pc 8).toNat = s.pc.toNat + 32 := by
     unfold sitePC
@@ -136,15 +136,30 @@ theorem child_return_outside {clockAPI rngAPI : Address} {s : State} (entry : En
     change s.pc.toNat + 32 < 2^64
     omega
   change (childBase s.pc).toNat ≤ (sitePC s.pc 8).toNat ∧
-    (sitePC s.pc 8).toNat < (childBase s.pc).toNat + 44 at hit
+    (sitePC s.pc 8).toNat < (childBase s.pc).toNat + 68 at hit
   rw [resumeNat, childNat] at hit
   have room := entry.codeRoom
   omega
 
 theorem child_stack_base (s : State) :
-    Discv5.ShellNow.ARM64.System.stack (childEntry s) = (childFrame s).base := by
-  change s.sp - 64#64 - 64#64 = s.sp - 128#64
+    Discv5.ShellNow.ARM64.System.output (childEntry s) = (childFrame s).base := by
+  change s.sp - 64#64 - 64#64 - 16#64 = s.sp - 144#64
   bv_decide
+
+theorem outside_child_frame (s : State) (a : Address)
+    (away : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 80 a) :
+    ¬ Discv5.ShellNow.ARM64.System.FrameByte .windows (childEntry s) a := by
+  intro hit
+  apply away
+  have output := child_stack_base s
+  rcases hit with ⟨i, hi, eq⟩ | ⟨i, hi, eq⟩
+  · refine ⟨16 + i, by omega, ?_⟩
+    rw [eq, BitVec.ofNat_add, ← BitVec.add_assoc, ← output]
+    change Discv5.ShellNow.ARM64.System.stack (childEntry s) + BitVec.ofNat 64 i =
+      (Discv5.ShellNow.ARM64.System.stack (childEntry s) - 16#64) + 16#64 + BitVec.ofNat 64 i
+    exact congrArg (fun base : Address => base + BitVec.ofNat 64 i)
+      (BitVec.sub_add_cancel (Discv5.ShellNow.ARM64.System.stack (childEntry s)) 16#64).symm
+  · exact ⟨i, by omega, eq.trans (by rw [output])⟩
 
 theorem checked_child_entry {clockAPI rngAPI : Address} {s : State} (entry : Entry clockAPI rngAPI s) :
     Discv5.ShellNow.ARM64.System.Entry .windows clockAPI (childEntry s) := by
@@ -165,19 +180,22 @@ theorem checked_child_entry {clockAPI rngAPI : Address} {s : State} (entry : Ent
   · change ¬ (childCode s).Contains clockAPI ∧ ¬ (clockImportCode s).Contains clockAPI
     exact entry.clockOutside
   · rw [child_stack]
-    change 64 ≤ (s.sp - 64#64).toNat
+    change 80 ≤ (s.sp - 64#64).toNat
     rw [BitVec.toNat_sub_of_le (by change 64 ≤ s.sp.toNat; have := entry.stackRoom; omega)]
-    change 64 ≤ s.sp.toNat - 64
+    change 80 ≤ s.sp.toNat - 64
     have := entry.stackRoom
     omega
   · rw [child_stack]; exact frame_aligned entry
-  · rw [child_stack_base, child_memory]
+  · simp only [Discv5.ShellNow.ARM64.System.frameStart, Discv5.ShellNow.ARM64.System.frameExtent]
+    rw [child_stack_base, child_memory]
     exact Discv5.Bucket.ARM64.write_bytes_preserves_read _ _ _ _ _ entry.childRead
-  · rw [child_stack_base, child_memory]
+  · simp only [Discv5.ShellNow.ARM64.System.frameStart, Discv5.ShellNow.ARM64.System.frameExtent]
+    rw [child_stack_base, child_memory]
     unfold Memory.canWrite at *
     rw [Discv5.Copy.ARM64.writeBytes_allPerm]
     exact entry.childWrite
   · intro a inside
+    simp only [Discv5.ShellNow.ARM64.System.frameStart, Discv5.ShellNow.ARM64.System.frameExtent] at inside
     obtain ⟨i, hi, eq⟩ := inside
     have stackHit : (childFrame s).Contains a := by
       rw [eq, child_stack_base]
@@ -204,10 +222,10 @@ theorem checked_child_run (callee : Equal Discv5.ShellNow.ARM64.Windows.requirem
     {clockAPI rngAPI : Address} {s : State} (entry : Entry clockAPI rngAPI s)
     (clock : Discv5.ShellNow.ARM64.System.Completion) :
     ∃ t events, Discv5.ShellNow.ARM64.System.Returned .windows (childBase s.pc) clockAPI (sitePC s.pc 8) clock
-        (childEntry s) events t ∧ events.length ≤ 19 ∧
+        (childEntry s) events t ∧ events.length ≤ 21 ∧
       t.readReg64 .x0 = Discv5.ShellNow.ARM64.System.result .windows clock.value ∧
       Discv5.ShellNow.ARM64.System.ABI (childEntry s) t ∧
-      (∀ a, ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 64 a →
+      (∀ a, ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 80 a →
         t.mem.cells a = (childEntry s).mem.cells a) ∧
       (∀ v trace, Discv5.ShellNow.ARM64.System.Returned .windows (childBase s.pc) clockAPI (sitePC s.pc 8) clock
         (childEntry s) trace v → v = t ∧ trace = events) := by
@@ -218,7 +236,7 @@ theorem checked_child_run (callee : Equal Discv5.ShellNow.ARM64.Windows.requirem
   have safety := callee.memorySafety clockAPI clock (childEntry s) t events valid done
   refine ⟨t, events, ?_, bounded, result, abi, ?_, ?_⟩
   · simpa only [child_pc, Discv5.ShellNow.ARM64.System.continuation, child_link] using done
-  · simpa only [Discv5.ShellNow.ARM64.System.OutsideFrame, child_stack_base] using safety.2
+  · exact fun a away => safety.2 a (outside_child_frame s a away)
   · intro v trace other
     apply unique v trace
     simpa only [child_pc, Discv5.ShellNow.ARM64.System.continuation, child_link] using other

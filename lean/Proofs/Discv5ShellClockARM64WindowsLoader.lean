@@ -14,7 +14,7 @@ theorem region_cells_after_child {clockAPI rngAPI : Address} {s t : State} (entr
     (frameApart : region.Disjoint (frame s)) (childApart : region.Disjoint (childFrame s)) :
     ∀ a, region.Contains a → t.mem.cells a = s.mem.cells a := by
   intro a inRegion
-  have away : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 64 a := by
+  have away : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 80 a := by
     rintro ⟨i, hi, eq⟩
     have inside : (childFrame s).Contains a := by
       rw [eq]

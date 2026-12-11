@@ -72,7 +72,7 @@ theorem child_progress (callee : Equal Discv5.ShellNow.ARM64.Windows.requirement
     {clockAPI rngAPI : Address} {s reached : State} (entry : Entry clockAPI rngAPI s)
     (clock : Discv5.ShellNow.ARM64.System.Completion) {events : List Discv5.ShellNow.ARM64.System.Observation}
     (segment : ClockPrefix (childBase s.pc) clockAPI (sitePC s.pc 8) clock (childEntry s) events reached) :
-    events.length ≤ 19 ∧ ∃ terminal rest,
+    events.length ≤ 21 ∧ ∃ terminal rest,
       Discv5.ShellNow.ARM64.System.Returned .windows (childBase s.pc) clockAPI (sitePC s.pc 8) clock reached rest terminal := by
   obtain ⟨terminal, full, done, bound, _, _, _, _⟩ := checked_child_run callee entry clock
   obtain ⟨rest, equal, tail⟩ := child_extend segment done

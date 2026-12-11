@@ -17,7 +17,7 @@ theorem completed_exists {g : Grants} {clockAPI rngAPI : Val} {s : Cpu}
       t.rip = continuation s ∧ t.regs.rsp = s.regs.rsp + 8#64 ∧
       (∀ k < 6, t.regs.get (spillRegister k) = s.regs.get (spillRegister k)) ∧
       (∀ a, ¬(frame s.regs.rsp).Contains a → ¬(childFrame s.regs.rsp).Contains a →
-        ¬(tick s).Contains a → t.mem.read a = s.mem.read a) ∧ trace.length ≤ 41 ∧ trace.after.length ≤ 25 ∧
+        ¬(tick s).Contains a → t.mem.read a = s.mem.read a) ∧ trace.length ≤ 46 ∧ trace.after.length ≤ 25 ∧
       (trace.before ++ trace.after).filterMap Observation.random = [expectedRandom s random] := by
   obtain ⟨child, events, finished, childBound, _, _⟩ := child_checked entry clock checked
   have facts := child_preserved entry clock checked finished

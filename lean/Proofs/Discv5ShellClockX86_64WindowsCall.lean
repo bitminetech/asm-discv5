@@ -37,7 +37,7 @@ theorem prepared_facts {g : Grants} {clockAPI rngAPI : Val} {s : Cpu} (entry : E
     pcAt, offset, offsets, spillAddress, BitVec.sub_sub, BitVec.add_assoc]
   exact ⟨rfl, rfl, rfl, BitVec.and_allOnes⟩
 
-theorem call_target (base : Val) : base + 22#64 + 5#64 + (-43) = childBase base := by
+theorem call_target (base : Val) : base + 22#64 + 5#64 + (-75) = childBase base := by
   unfold childBase
   rw [BitVec.sub_eq_add_neg]
   bv_decide
@@ -52,7 +52,7 @@ theorem child_stack {g : Grants} {clockAPI rngAPI : Val} {s : Cpu} (entry : Entr
 theorem targetCanonical {g : Grants} {clockAPI rngAPI : Val} {s : Cpu} (entry : Entry g clockAPI rngAPI s) : canonical (childBase s.rip) = true := by
   have inside : (childText s.rip).Contains (childBase s.rip) := by
     have valid : (childText s.rip).Valid := entry.valid _ (by simp)
-    have h := region_offset _ valid 0 (by change 0 < 14; decide)
+    have h := region_offset _ valid 0 (by change 0 < 34; decide)
     simpa [childText] using h
   exact (entry.codeGrant _ (Or.inr (Or.inl inside))).2
 
@@ -64,19 +64,19 @@ theorem call_step {g : Grants} {clockAPI rngAPI : Val} {s : Cpu} (entry : Entry 
     intro a code
     rw [facts.2.2.2.2.2.2.2.2.1]
     exact spills_outside entry 6 (by decide) (fun stack => (entry.stable _ (by simp) _ (by simp)) a code stack)
-  have canon : canonical ((initialized s).rip + 5#64 + (-43)) = true := by
+  have canon : canonical ((initialized s).rip + 5#64 + (-75)) = true := by
     rw [facts.2.2.2.2.2.1]
-    change canonical (s.rip + 22#64 + 5#64 + (-43)) = true
+    change canonical (s.rip + 22#64 + 5#64 + (-75)) = true
     rw [call_target]
     exact targetCanonical entry
-  have stepEq : step ⟨.call (.rel (-43)), 5⟩ (initialized s) = childEntry s := by
+  have stepEq : step ⟨.call (.rel (-75)), 5⟩ (initialized s) = childEntry s := by
     rw [call_effect _ _ facts.2.2.1 canon, facts.2.2.2.2.2.1]
-    change ((initialized s).push .q (s.rip + 22#64 + 5#64)).setRip (s.rip + 22#64 + 5#64 + (-43)) = _
+    change ((initialized s).push .q (s.rip + 22#64 + 5#64)).setRip (s.rip + 22#64 + 5#64 + (-75)) = _
     rw [call_target]
     simp [childEntry, BitVec.add_assoc]
   have guards := slot_guards entry 9 facts.2.2.2.2.2.1 (child_outside_text entry)
   have run := userStep (t := childEntry s) entry r 9 facts.2.2.1 guards.1 guards.2 mem facts.2.2.2.2.2.1 (by exact stepEq)
-  change Replay r rngAPI s.rip (childBase s.rip) (output s) (initialized s) [observe (initialized s) ⟨.call (.rel (-43)), 5⟩] (childEntry s) at run
+  change Replay r rngAPI s.rip (childBase s.rip) (output s) (initialized s) [observe (initialized s) ⟨.call (.rel (-75)), 5⟩] (childEntry s) at run
   simp only [observe] at run
   change Replay r rngAPI s.rip (childBase s.rip) (output s) (initialized s)
     [⟨(initialized s).rip, 5, none, some ((initialized s).regs.rsp - 8#64, 8), none⟩] (childEntry s) at run

@@ -35,10 +35,12 @@ def requirements : Requirements where
   disclosure := ∀ clockAPI otherClock rngAPI otherRng c d r q s u t v trace other,
     Entry clockAPI rngAPI s → Entry otherClock otherRng u → PublicEq s u clockAPI otherClock rngAPI otherRng c d r q →
     Completed s clockAPI rngAPI c r t trace → Completed u otherClock otherRng d q v other → t.readReg64 .x0 = v.readReg64 .x0
-  timing := ∀ cost childCost clockAPI otherClock rngAPI otherRng c d r q s u t v trace other,
+  timing := ∀ cost childCost (divide : Address → Address → Nat) clockAPI otherClock rngAPI otherRng c d r q s u t v trace other,
     Entry clockAPI rngAPI s → Entry otherClock otherRng u → PublicEq s u clockAPI otherClock rngAPI otherRng c d r q →
     Completed s clockAPI rngAPI c r t trace → Completed u otherClock otherRng d q v other →
-      modeledCost cost childCost trace = modeledCost cost childCost other
+      modeledCost cost childCost trace = modeledCost cost childCost other ∧
+      (c.value = d.value → modeledCost cost childCost trace + divide c.value 1000000 =
+        modeledCost cost childCost other + divide d.value 1000000)
   effects := ∀ clockAPI rngAPI c r s t trace, Entry clockAPI rngAPI s → Completed s clockAPI rngAPI c r t trace →
     ambient t = ambient s ∧ (trace.before ++ trace.after).filterMap Observation.random =
       (if Discv5.ShellNow.ARM64.System.result .macos c.value = 0 then [] else [expectedRandom s r])

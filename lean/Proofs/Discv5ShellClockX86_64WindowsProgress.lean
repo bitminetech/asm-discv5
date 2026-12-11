@@ -25,12 +25,12 @@ theorem child_extend {api stop : Val} {clock : Completion} {s reached terminal :
       cases eq
       obtain ⟨rest, eq, result⟩ := ih tail' atStop
       exact ⟨rest, by simp only [List.cons_append]; rw [eq], result⟩
-    | clock _ atAPI _ _ => exact False.elim (outside atAPI)
-  | clock live atAPI running tail ih =>
+    | clock _ atAPI _ _ _ => exact False.elim (outside atAPI)
+  | clock live atAPI running outputPtr tail ih =>
     cases complete with
     | done => exact False.elim (running atStop)
     | instruction _ _ _ outside _ _ _ => exact False.elim (outside atAPI)
-    | clock _ _ _ tail' =>
+    | clock _ _ _ _ tail' =>
       obtain ⟨rest, eq, result⟩ := ih tail' atStop
       exact ⟨rest, by simp only [List.cons_append]; rw [eq], result⟩
 
@@ -78,7 +78,7 @@ theorem child_progress {g : Grants} {clockAPI rngAPI : Val} {s reached : Cpu} (e
     {events : List Discv5.ShellNow.X86_64.Windows.Observation}
     (segment : Discv5.ShellNow.X86_64.Windows.Replay clockAPI
       (Discv5.ShellNow.X86_64.Windows.continuation (childEntry s)) clock (childEntry s) events reached) :
-    events.length ≤ 6 ∧ ∃ terminal rest, Discv5.ShellNow.X86_64.Windows.Replay clockAPI
+    events.length ≤ 11 ∧ ∃ terminal rest, Discv5.ShellNow.X86_64.Windows.Replay clockAPI
       (Discv5.ShellNow.X86_64.Windows.continuation (childEntry s)) clock reached rest terminal ∧
       terminal.rip = Discv5.ShellNow.X86_64.Windows.continuation (childEntry s) := by
   obtain ⟨terminal, full, done, bound, _, _⟩ := child_checked entry clock checked
@@ -93,7 +93,7 @@ theorem completed_properties {g : Grants} {clockAPI rngAPI : Val} {s t : Cpu} (e
     Result s t clock r ∧ t.rip = continuation s ∧ t.regs.rsp = s.regs.rsp + 8#64 ∧
       (∀ k < 6, t.regs.get (Discv5.Bucket.X86_64.spillRegister k) = s.regs.get (Discv5.Bucket.X86_64.spillRegister k)) ∧
       (∀ a, ¬(frame s.regs.rsp).Contains a → ¬(childFrame s.regs.rsp).Contains a →
-        ¬(tick s).Contains a → t.mem.read a = s.mem.read a) ∧ trace.length ≤ 41 ∧ trace.after.length ≤ 25 := by
+        ¬(tick s).Contains a → t.mem.read a = s.mem.read a) ∧ trace.length ≤ 46 ∧ trace.after.length ≤ 25 := by
   obtain ⟨terminal, actual, done, result, pc, sp, saved, memory, bound, afterBound, _⟩ := completed_exists entry clock r checked
   obtain ⟨rfl, rfl⟩ := run.unique entry checked done
   exact ⟨result, pc, sp, saved, memory, bound, afterBound⟩
@@ -108,13 +108,13 @@ theorem random_events {g : Grants} {clockAPI rngAPI : Val} {s t : Cpu} (entry : 
 
 theorem termination {g : Grants} {clockAPI rngAPI : Val} {s : Cpu} (entry : Entry g clockAPI rngAPI s)
     (clock : Completion) (r : RandomCompletion) (checked : Equal Discv5.ShellNow.X86_64.Windows.requirements) :
-    ∃ t trace, Completed s clockAPI rngAPI clock r t trace ∧ trace.length ≤ 41 ∧
+    ∃ t trace, Completed s clockAPI rngAPI clock r t trace ∧ trace.length ≤ 46 ∧
     (∀ u other, Completed s clockAPI rngAPI clock r u other → t = u ∧ trace = other) ∧
     (∀ mid front, Replay r rngAPI s.rip (childBase s.rip) (output s) s front mid → front.length ≤ 10 ∧
       ∃ a rest, Replay r rngAPI s.rip (childBase s.rip) (output s) mid rest a ∧ a.rip = childBase s.rip) ∧
     (∀ a pre, Replay r rngAPI s.rip (childBase s.rip) (output s) s pre a → a.rip = childBase s.rip →
       (∀ mid front, Discv5.ShellNow.X86_64.Windows.Replay clockAPI
-        (Discv5.ShellNow.X86_64.Windows.continuation a) clock a front mid → front.length ≤ 6 ∧
+        (Discv5.ShellNow.X86_64.Windows.continuation a) clock a front mid → front.length ≤ 11 ∧
         ∃ last rest, Discv5.ShellNow.X86_64.Windows.Replay clockAPI
           (Discv5.ShellNow.X86_64.Windows.continuation a) clock mid rest last ∧
           last.rip = Discv5.ShellNow.X86_64.Windows.continuation a) ∧

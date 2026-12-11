@@ -25,15 +25,16 @@ theorem child_frame {clockAPI rngAPI : Address} {s t : State} (entry : Entry clo
     (clock : Discv5.ShellNow.ARM64.System.Completion) {events : List Discv5.ShellNow.ARM64.System.Observation}
     (done : Discv5.ShellNow.ARM64.System.Returned .windows (childBase s.pc) clockAPI (sitePC s.pc 8) clock
       (childEntry s) events t) :
-    (∀ a, ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 64 a →
+    (∀ a, ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 80 a →
       t.mem.cells a = (childEntry s).mem.cells a) ∧ True := by
   have real : Discv5.ShellNow.ARM64.System.Returned .windows (childEntry s).pc clockAPI
       (Discv5.ShellNow.ARM64.System.continuation (childEntry s)) clock (childEntry s) events t := by
     simpa only [child_pc, Discv5.ShellNow.ARM64.System.continuation, child_link] using done
   have canonical := Discv5.ShellNow.ARM64.System.execute clock (checked_child_entry entry)
   have same := (real.unique canonical).1
-  rw [same, ← child_stack_base]
-  exact ⟨Discv5.ShellNow.ARM64.System.terminal_frame .windows clockAPI clock (childEntry s), trivial⟩
+  rw [same]
+  exact ⟨fun a away => Discv5.ShellNow.ARM64.System.terminal_frame .windows clockAPI clock (childEntry s) a
+    (outside_child_frame s a away), trivial⟩
 
 theorem caller_image_after_child {clockAPI rngAPI : Address} {s t : State} (entry : Entry clockAPI rngAPI s)
     (clock : Discv5.ShellNow.ARM64.System.Completion) {events : List Discv5.ShellNow.ARM64.System.Observation}
@@ -90,7 +91,7 @@ theorem code_cells_after_child {clockAPI rngAPI : Address} {s t : State} (entry 
       (childEntry s) events t) :
     ∀ a, (code s).Contains a → t.mem.cells a = s.mem.cells a := by
   intro a inCode
-  have childAway : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 64 a := by
+  have childAway : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 80 a := by
     rintro ⟨i, hi, eq⟩
     have inside : (childFrame s).Contains a := by
       rw [eq]
@@ -127,7 +128,7 @@ theorem tick_cells_after_child {clockAPI rngAPI : Address} {s t : State} (entry 
       (childEntry s) events t) :
     ∀ a, (tick s).Contains a → t.mem.cells a = s.mem.cells a := by
   intro a inTick
-  have childAway : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 64 a := by
+  have childAway : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 80 a := by
     rintro ⟨i, hi, eq⟩
     have inside : (childFrame s).Contains a := by
       rw [eq]

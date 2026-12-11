@@ -14,14 +14,14 @@ def requirements : Requirements where
       a.readReg64 .lr = sitePC s.pc 8 ∧ ∀ e ∈ trace.clock, Discv5.ShellNow.ARM64.System.Granted .windows clockAPI a e) ∧
     FramePreserved s t ∧ s.mem.canWrite (destination s + 8#64) 32 = true ∧
     (∀ a ∈ (expectedRandom s r).touched, (entropy s).Contains a)
-  termination := ∀ clockAPI rngAPI c r s, Entry clockAPI rngAPI s → ∃ t trace, Completed s clockAPI rngAPI c r t trace ∧ trace.length ≤ 46 ∧
+  termination := ∀ clockAPI rngAPI c r s, Entry clockAPI rngAPI s → ∃ t trace, Completed s clockAPI rngAPI c r t trace ∧ trace.length ≤ 48 ∧
     (∀ u other, Completed s clockAPI rngAPI c r u other → t = u ∧ trace = other) ∧
     (∀ mid front, Replay s.pc (continuation s) rngAPI (destination s) r s front mid → front.length ≤ 8 ∧
       ∃ target rest, Replay s.pc (continuation s) rngAPI (destination s) r mid rest target ∧ target.pc = childBase s.pc ∧
         target.readReg64 .lr = sitePC s.pc 8) ∧
     (∀ a pre, Replay s.pc (continuation s) rngAPI (destination s) r s pre a → a.pc = childBase s.pc →
       (∀ mid events, ClockPrefix a.pc clockAPI (sitePC s.pc 8) c a events mid →
-        events.length ≤ 19 ∧ ∃ final tail, Discv5.ShellNow.ARM64.System.Returned .windows a.pc clockAPI (sitePC s.pc 8) c mid tail final) ∧
+        events.length ≤ 21 ∧ ∃ final tail, Discv5.ShellNow.ARM64.System.Returned .windows a.pc clockAPI (sitePC s.pc 8) c mid tail final) ∧
       (∀ returned events, Discv5.ShellNow.ARM64.System.Returned .windows a.pc clockAPI (sitePC s.pc 8) c a events returned →
         ∀ mid front, Replay s.pc (continuation s) rngAPI (destination s) r returned front mid → front.length ≤ 19 ∧
           ∃ final tail, Replay s.pc (continuation s) rngAPI (destination s) r mid tail final ∧ final.pc = continuation s))
@@ -35,10 +35,12 @@ def requirements : Requirements where
   disclosure := ∀ clockAPI otherClock rngAPI otherRng c d r q s u t v trace other,
     Entry clockAPI rngAPI s → Entry otherClock otherRng u → PublicEq s u clockAPI otherClock rngAPI otherRng r q →
     Completed s clockAPI rngAPI c r t trace → Completed u otherClock otherRng d q v other → t.readReg64 .x0 = v.readReg64 .x0
-  timing := ∀ cost childCost clockAPI otherClock rngAPI otherRng c d r q s u t v trace other,
+  timing := ∀ cost childCost (divide : Address → Address → Nat) clockAPI otherClock rngAPI otherRng c d r q s u t v trace other,
     Entry clockAPI rngAPI s → Entry otherClock otherRng u → PublicEq s u clockAPI otherClock rngAPI otherRng r q →
     Completed s clockAPI rngAPI c r t trace → Completed u otherClock otherRng d q v other →
-      modeledCost cost childCost trace = modeledCost cost childCost other
+      modeledCost cost childCost trace = modeledCost cost childCost other ∧
+      (c.value = d.value → modeledCost cost childCost trace + divide c.value 10000 =
+        modeledCost cost childCost other + divide d.value 10000)
   effects := ∀ clockAPI rngAPI c r s t trace, Entry clockAPI rngAPI s → Completed s clockAPI rngAPI c r t trace →
     ambient t = ambient s ∧ (trace.before ++ trace.after).filterMap Observation.random = [expectedRandom s r]
 end Discv5.ShellClock.ARM64.Windows

@@ -18,7 +18,7 @@
 .set OS_IPPROTO_IPV6, 41            /* netinet/in.h */
 .set OS_IPV6_V6ONLY, 27             /* netinet6/in6.h */
 .set OS_POLLIN, 1                   /* sys/poll.h */
-.set OS_CLOCK_MONOTONIC, 6          /* time.h */
+.set OS_CLOCK_MONOTONIC_RAW, 4          /* time.h */
 .set OS_EINVAL, 22                  /* sys/errno.h */
 .set OS_EAFNOSUPPORT, 47            /* sys/errno.h */
 .set OS_SOCKADDR_SIZE, 128          /* sizeof(struct sockaddr_storage) */
@@ -150,10 +150,10 @@ LOCAL_FUNCTION discv5_shell_endpoint
     ret
 END_FUNCTION discv5_shell_endpoint
 
-/* discv5_shell_now() -> milliseconds of CLOCK_MONOTONIC, or 0 when the clock fails. */
+/* discv5_shell_now() -> milliseconds of CLOCK_MONOTONIC_RAW, or 0 when the clock fails. */
 LOCAL_FUNCTION discv5_shell_now
     SENTER  0
-    mov     x0, #OS_CLOCK_MONOTONIC
+    mov     x0, #OS_CLOCK_MONOTONIC_RAW
     bl      .Lshell_now_clock
     mov     x9, #16960
     movk    x9, #15, lsl #16                /* 1000000 */

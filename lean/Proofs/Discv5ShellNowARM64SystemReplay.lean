@@ -39,8 +39,8 @@ inductive Segment (target : Target) (base api stop : Address) (c : Completion) :
       (running : s.status = .Running) (inside : s.pc ≠ stop)
       (atAPI : s.pc = api) (args : CallPermitted target s)
       (link : s.readReg64 .lr = resume target base)
-      (next : Segment target base api stop c (c.state s) events t) :
-      Segment target base api stop c s (⟨s.pc, none, none, some (clockCall target)⟩ :: events) t
+      (next : Segment target base api stop c (c.stateFor target s) events t) :
+      Segment target base api stop c s (boundaryObservation target s :: events) t
 
 theorem Segment.append {target : Target} {base api stop : Address} {c : Completion} {s t u : State}
     {first last : List Observation} (head : Segment target base api stop c s first t)
@@ -91,7 +91,7 @@ theorem Returned.unique {target : Target} {base api stop : Address} {c : Complet
 
 theorem main_step {target : Target} {api : Address} {s u v : State} {c : Completion}
     (entry : Entry target api s) (site : Fin (words target).length)
-    (atSite : u.pc = sitePC s.pc site.val) (live : u.status = .Running) (frame : Frame s u.mem)
+    (atSite : u.pc = sitePC s.pc site.val) (live : u.status = .Running) (frame : Frame s u.mem target)
     (effect : (program target s.pc).evalInst (instructions target)[site.val]! u = v) :
     Segment target s.pc api (continuation s) c u [observe (instructions target)[site.val]! u] v := by
   have address : (mainRegion target s).Contains u.pc := by
@@ -110,7 +110,7 @@ theorem main_step {target : Target} {api : Address} {s u v : State} {c : Complet
 theorem thunk_step {target : Target} {api : Address} {s u v : State} {c : Completion}
     (entry : Entry target api s) (site : Fin (importWords target).length)
     (atSite : u.pc = sitePC (importPC target s.pc) site.val) (live : u.status = .Running)
-    (frame : Frame s u.mem)
+    (frame : Frame s u.mem target)
     (effect : (program target s.pc).evalInst (importInstructions target)[site.val]! u = v) :
     Segment target s.pc api (continuation s) c u [observe (importInstructions target)[site.val]! u] v := by
   have address : (importRegion target s).Contains u.pc := by

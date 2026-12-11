@@ -51,14 +51,14 @@ theorem walkToChild {sendAPI errorAPI table socket dest payload s} (entry : Entr
     rw [BitVec.add_zero]
     exact reg_next s (a19 s) 20 2 _ rfl
   have eval20 : (program s.pc).evalInst instructions[21]! (a20 s) = atChild s := by
-    change ((a20 s).writeReg64 .lr ((a20 s).pc + 4#64)).setPC ((a20 s).pc + (-916#64)) = _
-    have target : sitePC s.pc 21 + (-916#64) = childBase s.pc := by
+    change ((a20 s).writeReg64 .lr ((a20 s).pc + 4#64)).setPC ((a20 s).pc + (-948#64)) = _
+    have target : sitePC s.pc 21 + (-948#64) = childBase s.pc := by
       unfold childBase sitePC
       rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
       rfl
     have next : sitePC s.pc 21 + 4#64 = childReturn s.pc :=
       Discv5.ShellSockaddr.ARM64.site_advance _ _
-    change ((a20 s).writeReg64 .lr (sitePC s.pc 21 + 4#64)).setPC (sitePC s.pc 21 + (-916#64)) = _
+    change ((a20 s).writeReg64 .lr (sitePC s.pc 21 + 4#64)).setPC (sitePC s.pc 21 + (-948#64)) = _
     rw [target, next]
     rfl
   have go17 := retire entry env .idle (u := toChild s) ⟨18, by decide⟩ stable entry.running rfl eval17
@@ -152,14 +152,14 @@ private theorem childReturnOutside {sendAPI errorAPI table socket dest payload s
   have lower := entry.codeRoom
   have upper := entry.codeValid
   change s.pc.toNat + 172 ≤ 2 ^ 64 at upper
-  change s.pc + BitVec.ofNat 64 88 = s.pc - 832#64 + BitVec.ofNat 64 i at h
+  change s.pc + BitVec.ofNat 64 88 = s.pc - 864#64 + BitVec.ofNat 64 i at h
   have equal := congrArg BitVec.toNat h
   rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_sub_of_le (by exact lower)] at equal
-  rw [show (88#64).toNat = 88 from rfl, show (832#64).toNat = 832 from rfl,
+  rw [show (88#64).toNat = 88 from rfl, show (864#64).toNat = 864 from rfl,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : i < 2 ^ 64)] at equal
-  change (s.pc.toNat + 88) % 2 ^ 64 = (s.pc.toNat - 832 + i) % 2 ^ 64 at equal
+  change (s.pc.toNat + 88) % 2 ^ 64 = (s.pc.toNat - 864 + i) % 2 ^ 64 at equal
   rw [Nat.mod_eq_of_lt (by omega : s.pc.toNat + 88 < 2 ^ 64),
-    Nat.mod_eq_of_lt (by omega : s.pc.toNat - 832 + i < 2 ^ 64)] at equal
+    Nat.mod_eq_of_lt (by omega : s.pc.toNat - 864 + i < 2 ^ 64)] at equal
   omega
 
 theorem childEntry {sendAPI errorAPI table socket dest payload s}

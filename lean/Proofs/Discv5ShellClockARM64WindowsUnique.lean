@@ -80,9 +80,9 @@ theorem Replay.compare {clockAPI rngAPI : Address} {initial s t u : State} (entr
 theorem child_away {clockAPI rngAPI : Address} {s : State} (entry : Entry clockAPI rngAPI s) (site : Fin 23) :
     childBase s.pc ≠ sitePC s.pc site.val := by
   intro eq
-  have low : (childBase s.pc).toNat = s.pc.toNat - 48 := by
+  have low : (childBase s.pc).toNat = s.pc.toNat - 80 := by
     unfold childBase
-    rw [BitVec.toNat_sub_of_le (by change 48 ≤ s.pc.toNat; exact entry.codeRoom)]
+    rw [BitVec.toNat_sub_of_le (by change 80 ≤ s.pc.toNat; exact entry.codeRoom)]
     rfl
   have high : (sitePC s.pc site.val).toNat = s.pc.toNat + 4 * site.val := by
     unfold sitePC
@@ -98,7 +98,7 @@ theorem child_away {clockAPI rngAPI : Address} {s : State} (entry : Entry clockA
 
 theorem child_member {clockAPI rngAPI : Address} {s : State} (entry : Entry clockAPI rngAPI s) :
     (childCode s).Contains (childBase s.pc) := by
-  have inside := Discv5.Bucket.ARM64.offset_in entry.childValid (show 0 < (childCode s).size by change 0 < 44; decide)
+  have inside := Discv5.Bucket.ARM64.offset_in entry.childValid (show 0 < (childCode s).size by change 0 < 68; decide)
   simpa using inside
 
 theorem Replay.at_child {clockAPI rngAPI : Address} {s t u : State} (entry : Entry clockAPI rngAPI s)

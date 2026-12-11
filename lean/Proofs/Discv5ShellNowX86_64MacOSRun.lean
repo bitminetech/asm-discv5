@@ -7,7 +7,7 @@ set_option maxHeartbeats 3000000
 
 def runTrace (api : Val) (c : Completion) (s : Cpu) : List Observation :=
   [observe s ⟨.bin .sub .q (.reg .rsp) (.imm 8),4⟩,
-   observe (reserved s) ⟨.mov .d (.reg .rdi) (.imm 6),5⟩,
+   observe (reserved s) ⟨.mov .d (.reg .rdi) (.imm 4),5⟩,
    observe (arguments s) callInstruction,
    ⟨api,0,none,none,true⟩,
    observe (returned api c s) ⟨.bin .xor .d (.reg .rdx) (.reg .rdx),2⟩,
@@ -77,7 +77,7 @@ theorem replay {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Compl
   apply Replay.instruction ⟨.bin .sub .q (.reg .rsp) (.imm 8),4⟩ e.live r0 a0
   · rw [f0]; rfl
   · exact reserve_effect s e.live
-  apply Replay.instruction ⟨.mov .d (.reg .rdi) (.imm 6),5⟩ (by simpa [reserved_live] using e.live) r1 a1
+  apply Replay.instruction ⟨.mov .d (.reg .rdi) (.imm 4),5⟩ (by simpa [reserved_live] using e.live) r1 a1
   · rw [f1]; rfl
   · exact arguments_effect s e.live
   apply Replay.instruction callInstruction (by simpa [arguments_live] using e.live) r2 a2

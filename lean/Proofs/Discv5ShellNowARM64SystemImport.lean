@@ -14,17 +14,17 @@ def addressLoaded (target : Target) (api : Address) (s u : State) : State :=
 def importedCall (target : Target) (api : Address) (s u : State) : State :=
   (addressLoaded target api s u).setPC api
 
-def importTrace (target : Target) (api : Address) (base : Address) : List Observation :=
+def importTrace (target : Target) (api : Address) (base : Address) (outputPtr : Address := 0) : List Observation :=
   let stub := importPC target base
   [⟨sitePC stub 0, none, none, none⟩, ⟨sitePC stub 1, some (slot target base,8), none, none⟩,
-    ⟨sitePC stub 2, none, none, none⟩, ⟨api, none, none, some (clockCall target)⟩]
+    ⟨sitePC stub 2, none, none, none⟩, ⟨api, none, boundaryWrite target outputPtr, some (clockCall target)⟩]
 
 theorem execute_import {target : Target} {api : Address} {s u : State} (c : Completion)
-    (entry : Entry target api s) (frame : Frame s u.mem) (live : u.status = .Running)
+    (entry : Entry target api s) (frame : Frame s u.mem target) (live : u.status = .Running)
     (start : u.pc = importPC target s.pc) (ret : u.readReg64 .lr = resume target s.pc)
     (args : CallPermitted target u) :
-    Segment target s.pc api (continuation s) c u (importTrace target api s.pc)
-      (c.state (importedCall target api s u)) := by
+    Segment target s.pc api (continuation s) c u (importTrace target api s.pc (u.readReg64 .x0))
+      (c.stateFor target (importedCall target api s u)) := by
   have i0 : 0 < (importWords target).length := by cases target <;> decide +kernel
   have i1 : 1 < (importWords target).length := by cases target <;> decide +kernel
   have i2 : 2 < (importWords target).length := by cases target <;> decide +kernel
@@ -70,7 +70,7 @@ theorem execute_import {target : Target} {api : Address} {s u : State} (c : Comp
   rw [p2] at step2
   have allowed : CallPermitted target (importedCall target api s u) := by cases target <;> exact args
   have call : Segment target s.pc api (continuation s) c (importedCall target api s u)
-      [⟨api, none, none, some (clockCall target)⟩] (c.state (importedCall target api s u)) :=
+      [⟨api, none, boundaryWrite target (u.readReg64 .x0), some (clockCall target)⟩] (c.stateFor target (importedCall target api s u)) :=
     .boundary live (Ne.symm entry.continuationOutside.2.2) rfl allowed ret (.empty _)
   exact step0.append (step1.append (step2.append call))
 

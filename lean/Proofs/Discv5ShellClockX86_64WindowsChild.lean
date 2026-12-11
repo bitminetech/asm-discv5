@@ -198,11 +198,11 @@ theorem child_checked {g : Grants} {clockAPI rngAPI : Val} {s : Cpu}
     (entry : Entry g clockAPI rngAPI s) (clock : Discv5.ShellNow.X86_64.Windows.Completion)
     (checked : Equal Discv5.ShellNow.X86_64.Windows.requirements) :
     ∃ t events, Discv5.ShellNow.X86_64.Windows.Finished clockAPI clock (childEntry s) t events ∧
-      events.length ≤ 6 ∧
+      events.length ≤ 11 ∧
       (∀ other trace, Discv5.ShellNow.X86_64.Windows.Finished clockAPI clock (childEntry s) other trace →
         other = t ∧ trace = events) ∧
       ∀ mid steps, Discv5.ShellNow.X86_64.Windows.Replay clockAPI
-        (Discv5.ShellNow.X86_64.Windows.continuation (childEntry s)) clock (childEntry s) steps mid → steps.length ≤ 6 := by
+        (Discv5.ShellNow.X86_64.Windows.continuation (childEntry s)) clock (childEntry s) steps mid → steps.length ≤ 11 := by
   exact checked.termination g clockAPI clock (childEntry s) (child_entry entry)
 
 theorem child_reference {g : Grants} {clockAPI rngAPI : Val} {s t : Cpu}
@@ -210,7 +210,7 @@ theorem child_reference {g : Grants} {clockAPI rngAPI : Val} {s t : Cpu}
     (entry : Entry g clockAPI rngAPI s) (clock : Discv5.ShellNow.X86_64.Windows.Completion)
     (checked : Equal Discv5.ShellNow.X86_64.Windows.requirements)
     (finished : Discv5.ShellNow.X86_64.Windows.Finished clockAPI clock (childEntry s) t events) :
-    t.regs.rax = clock.value := by
+    t.regs.rax = clock.value / 10000 := by
   simpa [Discv5.ShellNow.System.reference] using
     checked.reference g clockAPI clock (childEntry s) t events (child_entry entry) finished
 
@@ -222,7 +222,7 @@ theorem child_preserved {g : Grants} {clockAPI rngAPI : Val} {s t : Cpu}
     (checked : Equal Discv5.ShellNow.X86_64.Windows.requirements)
     (finished : Discv5.ShellNow.X86_64.Windows.Finished clockAPI clock (childEntry s) t events) :
     t.ms = none ∧ t.rip = s.rip + 27#64 ∧ t.regs.rsp = s.regs.rsp - 88#64 ∧
-    t.regs.rbx = output s ∧ t.regs.rbp = 8#64 ∧ t.regs.rax = clock.value ∧
+    t.regs.rbx = output s ∧ t.regs.rbp = 8#64 ∧ t.regs.rax = clock.value / 10000 ∧
     ∀ a, ¬(childFrame s.regs.rsp).Contains a → ¬(frame s.regs.rsp).Contains a →
       t.mem.read a = s.mem.read a := by
   have preserved := checked.abi g clockAPI clock (childEntry s) t events (child_entry entry) finished

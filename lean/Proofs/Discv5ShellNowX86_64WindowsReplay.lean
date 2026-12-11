@@ -10,10 +10,10 @@ theorem Replay.append {api stop : Val} {c : Completion} {s t u : Cpu}
   | done => exact b
   | instruction i live running outside fetched retired tail ih =>
     exact .instruction i live running outside fetched retired (ih b)
-  | clock live atAPI running tail ih =>
-    exact .clock live atAPI running (ih b)
+  | clock live atAPI running outputPtr tail ih =>
+    exact .clock live atAPI running outputPtr (ih b)
 
-theorem Completion.finish_rax (c : Completion) (s : Cpu) : (c.finish s).regs.rax = c.value := by rfl
+theorem Completion.finish_rax (c : Completion) (s : Cpu) : (c.finish s).regs.rax = c.rax := by rfl
 
 theorem Completion.finish_rsp (c : Completion) (s : Cpu) : (c.finish s).regs.rsp = s.regs.rsp + 8 := by rfl
 

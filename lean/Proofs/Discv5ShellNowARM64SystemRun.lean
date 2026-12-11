@@ -18,9 +18,9 @@ theorem execute {target : Target} {api : Address} {s : State} (c : Completion)
   exact run.finish rfl
 
 theorem trace_length (target : Target) (api : Address) (s : State) :
-    (trace target api s).length ≤ 19 := by
+    (trace target api s).length ≤ observationBound target := by
   cases target
-  · change 15 ≤ 19; decide +kernel
+  · change 21 ≤ 21; decide +kernel
   · change 19 ≤ 19; decide +kernel
 
 theorem trace_calls (target : Target) (api : Address) (s : State) :
@@ -29,7 +29,7 @@ theorem trace_calls (target : Target) (api : Address) (s : State) :
 theorem trace_public {target : Target} {api other : Address} {s u : State}
     (same : SamePublic api other s u) : trace target api s = trace target other u := by
   obtain ⟨pc, sp, _, whereAt⟩ := same
-  simp only [trace, prologueTrace, callTrace, adjustTrace, epilogueTrace, importTrace, stack, pc, sp, whereAt]
+  simp only [trace, prologueTrace, callTrace, prepareTrace, adjustTrace, epilogueTrace, importTrace, output, stack, pc, sp, whereAt]
 
 theorem terminal_result (target : Target) (api : Address) (c : Completion) (s : State) :
     (epilogueState target api c s).readReg64 .x0 = result target c.value := by
@@ -37,8 +37,10 @@ theorem terminal_result (target : Target) (api : Address) (c : Completion) (s : 
   exact narrowed target api c s
 
 theorem terminal_frame (target : Target) (api : Address) (c : Completion) (s : State) :
-    OutsideFrame s (epilogueState target api c s) := by
-  cases target <;> exact (frame_saved s 4 (by decide)).1
+    OutsideFrame s (epilogueState target api c s) target := by
+  cases target
+  · exact (output_frame s c.value).1
+  · exact (frame_saved s 4 (by decide)).1
 
 theorem terminal_effects (target : Target) (api : Address) (c : Completion) (s : State) :
     Effects s (epilogueState target api c s) := by cases target <;> rfl
@@ -65,12 +67,21 @@ private theorem read_saved_sp (s : State) (r : BitVec 5) (h29 : r ≠ 29#5) :
   rw [read_setPC, read_other _ 29 r _ h29]
   rfl
 
+private theorem read_stateFor (target : Target) (c : Completion) (u : State)
+    (r : BitVec 5) (h0 : r ≠ 0#5) :
+    (c.stateFor target u).regs.read r = (c.state u).regs.read r := by
+  cases target
+  · change ((c.state u).writeReg64 (.gpr (0#5)) (c.scratch 0)).regs.read r = _
+    exact read_other _ 0 r _ h0
+  · rfl
+
 private theorem read_resumed (target : Target) (api : Address) (c : Completion) (s : State)
     (r : BitVec 5) (kept : 18 ≤ r.toNat) (h29 : r ≠ 29#5) (h30 : r ≠ 30#5) :
     (resumed target api c s).regs.read r = s.regs.read r := by
   have h0 : r ≠ 0#5 := by intro h; subst r; contradiction
   have h16 : r ≠ 16#5 := by intro h; subst r; contradiction
   have hsmall : ¬ r.toNat < 18 := by omega
+  rw [resumed, read_stateFor _ _ _ _ h0]
   change (if r = 0#5 then c.value else if r.toNat < 18 ∨ r = 30#5 then c.scratch r
     else (importedCall target api s (atThunk target s)).regs.read r) = _
   rw [if_neg h0, if_neg (not_or.mpr ⟨hsmall, h30⟩)]
@@ -81,8 +92,10 @@ private theorem read_resumed (target : Target) (api : Address) (c : Completion) 
     | rw [read_other _ 16 r _ h16]
     | rw [read_other _ (30#5) r _ h30]
   cases target
-  · exact read_saved_sp s r h29
-  · change ((saved s 4).writeReg64 (.gpr (0#5)) 6).advancePC.regs.read r = _
+  · change (((winAllocated s).writeReg64 (.gpr (0#5)) (output s)).setPC _).regs.read r = _
+    rw [read_setPC, read_other _ (0#5) r _ h0]
+    exact read_saved_sp s r h29
+  · change ((saved s 4).writeReg64 (.gpr (0#5)) 4).advancePC.regs.read r = _
     rw [read_advance, read_other _ (0#5) r _ h0]
     exact read_saved_sp s r h29
 
@@ -90,7 +103,16 @@ private theorem read_summary (target : Target) (api : Address) (c : Completion) 
     (r : BitVec 5) (kept : 18 ≤ r.toNat) (h29 : r ≠ 29#5) (h30 : r ≠ 30#5) :
     (summary target api c s).regs.read r = s.regs.read r := by
   cases target
-  · exact read_resumed .windows api c s r kept h29 h30
+  · have h0 : r ≠ 0#5 := by intro h; subst r; contradiction
+    have h9 : r ≠ 9#5 := by intro h; subst r; contradiction
+    simp only [summary, winSummary, winQuotient, winDenominator, winLoad, Reg.x0]
+    repeat' first
+      | rw [read_setPC]
+      | rw [read_advance]
+      | rw [read_stack_write]
+      | rw [read_other _ (0#5) r _ h0]
+      | rw [read_other _ 9 r _ h9]
+    exact read_resumed .windows api c s r kept h29 h30
   · have h0 : r ≠ 0#5 := by intro h; subst r; contradiction
     have h9 : r ≠ 9#5 := by intro h; subst r; contradiction
     simp only [summary, macSummary, macHigh, macLow, Reg.x0]

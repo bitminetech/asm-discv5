@@ -171,13 +171,16 @@ theorem checked_child_entry {clockAPI rngAPI : Address} {s : State} (entry : Ent
     have := entry.stackRoom
     omega
   · rw [child_stack]; exact frame_aligned entry
-  · rw [child_stack_base, child_memory]
+  · simp only [Discv5.ShellNow.ARM64.System.frameStart, Discv5.ShellNow.ARM64.System.frameExtent]
+    rw [child_stack_base, child_memory]
     exact Discv5.Bucket.ARM64.write_bytes_preserves_read _ _ _ _ _ entry.childRead
-  · rw [child_stack_base, child_memory]
+  · simp only [Discv5.ShellNow.ARM64.System.frameStart, Discv5.ShellNow.ARM64.System.frameExtent]
+    rw [child_stack_base, child_memory]
     unfold Memory.canWrite at *
     rw [Discv5.Copy.ARM64.writeBytes_allPerm]
     exact entry.childWrite
   · intro a inside
+    simp only [Discv5.ShellNow.ARM64.System.frameStart, Discv5.ShellNow.ARM64.System.frameExtent] at inside
     obtain ⟨i, hi, eq⟩ := inside
     have stackHit : (childFrame s).Contains a := by
       rw [eq, child_stack_base]
@@ -218,7 +221,7 @@ theorem checked_child_run (callee : Equal Discv5.ShellNow.ARM64.MacOS.requiremen
   have safety := callee.memorySafety clockAPI clock (childEntry s) t events valid done
   refine ⟨t, events, ?_, bounded, result, abi, ?_, ?_⟩
   · simpa only [child_pc, Discv5.ShellNow.ARM64.System.continuation, child_link] using done
-  · simpa only [Discv5.ShellNow.ARM64.System.OutsideFrame, child_stack_base] using safety.2
+  · simpa only [Discv5.ShellNow.ARM64.System.OutsideFrame, Discv5.ShellNow.ARM64.System.FrameByte, child_stack_base] using safety.2
   · intro v trace other
     apply unique v trace
     simpa only [child_pc, Discv5.ShellNow.ARM64.System.continuation, child_link] using other

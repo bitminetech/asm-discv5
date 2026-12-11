@@ -51,10 +51,10 @@ theorem prove (checked : Equal Discv5.ShellNow.X86_64.MacOS.requirements) : Equa
       · have other : q.status ≠ 0#32 := fun h => success (same.success.mpr h)
         simp [success, other]
   timing := by
-    intro cost childCost g h ca ra cb rb c d r q s u t v trace other leftEntry rightEntry same left right
+    intro cost childCost divide g h ca ra cb rb c d r q s u t v trace other leftEntry rightEntry same left right
     have traces := public_trace leftEntry rightEntry same checked left right
     subst other
-    rfl
+    exact ⟨rfl, fun samples => by rw [samples]⟩
   effects := by
     intro g ca ra c r s t trace entry run
     exact ⟨completed_ambient entry c r checked run, random_events entry c r checked run⟩

@@ -51,13 +51,29 @@ private theorem load_slot {target : Target} {api : Address} {s : State} (entry :
     fun _ h => by contradiction⟩
   intro a width eq
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj eq)
-  exact ⟨Or.inr (fun i hi => ⟨i,hi,rfl⟩), entry.readSlot⟩
+  refine ⟨?_, entry.readSlot⟩
+  cases target
+  · exact Or.inr (Or.inl (fun i hi => ⟨i,hi,rfl⟩))
+  · exact Or.inr (fun i hi => ⟨i,hi,rfl⟩)
 
-private theorem boundary_grant (target : Target) (api : Address) (s : State) :
-    Granted target api s ⟨api, none, none, some (clockCall target)⟩ := by
-  refine ⟨fun h => by contradiction, fun _ _ h => by contradiction, fun _ _ h => by contradiction, ?_⟩
-  intro call eq
-  exact ⟨(Option.some.inj eq).symm,rfl⟩
+private theorem boundary_grant {target : Target} {api : Address} {s : State} (entry : Entry target api s) :
+    Granted target api s ⟨api, none, boundaryWrite target (output s), some (clockCall target)⟩ := by
+  refine ⟨fun h => by contradiction, fun _ _ h => by contradiction, ?_, ?_⟩
+  · intro a width h
+    cases target
+    · obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj h)
+      exact ⟨Or.inr (fun i hi => ⟨i,hi,rfl⟩), (output_permissions entry).2⟩
+    · contradiction
+  · intro call eq
+    exact ⟨(Option.some.inj eq).symm,rfl⟩
+
+private theorem output_grant {api : Address} {s : State} (entry : Entry .windows api s) :
+    Granted .windows api s ⟨sitePC s.pc 8, some (output s,8), none, none⟩ := by
+  refine ⟨fun _ => main_exec entry 8 (by decide +kernel), ?_, fun _ _ h => by contradiction,
+    fun _ h => by contradiction⟩
+  intro a width h
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj h)
+  exact ⟨Or.inr (Or.inr (fun i hi => ⟨i,hi,rfl⟩)), (output_permissions entry).1⟩
 
 private theorem stack_store {target : Target} {api : Address} {s : State} (entry : Entry target api s)
     (site off : Nat) (inside : site < (words target).length) (fit : off + 16 ≤ 64) :
@@ -66,7 +82,10 @@ private theorem stack_store {target : Target} {api : Address} {s : State} (entry
     fun _ h => by contradiction⟩
   intro a width eq
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj eq)
-  exact ⟨slice fit, stack_writable entry (frame_refl s) off 16 fit⟩
+  refine ⟨?_, stack_writable entry (frame_refl s) off 16 fit⟩
+  cases target
+  · exact Or.inl (slice fit)
+  · exact slice fit
 
 private theorem stack_load {target : Target} {api : Address} {s : State} (entry : Entry target api s)
     (site off : Nat) (inside : site < (words target).length) (fit : off + 16 ≤ 64) :
@@ -74,7 +93,8 @@ private theorem stack_load {target : Target} {api : Address} {s : State} (entry 
   refine ⟨fun _ => main_exec entry site inside, ?_, fun _ _ h => by contradiction, fun _ h => by contradiction⟩
   intro a width eq
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj eq)
-  exact ⟨Or.inl (slice fit), canRead_slice _ _ _ _ _ fit entry.stackRead⟩
+  refine ⟨?_, canRead_slice _ _ _ _ _ fit (saved_stack_read entry)⟩
+  cases target <;> exact Or.inl (slice fit)
 
 private theorem stack_initial {target : Target} {api : Address} {s : State}
     (entry : Entry target api s) :
@@ -94,9 +114,10 @@ private theorem stack_final {target : Target} {api : Address} {s : State}
 theorem trace_granted {target : Target} {api : Address} {s : State} (entry : Entry target api s)
     (event : Observation) (member : event ∈ trace target api s) : Granted target api s event := by
   cases target
-  · simp only [trace, prologueTrace, callTrace, importTrace, adjustTrace, epilogueTrace, List.cons_append,
-      List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at member
-    rcases member with h0 | h1 | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9 | h10 | h11 | h12 | h13 | h14
+  · simp only [trace, prologueTrace, callTrace, prepareTrace, importTrace, adjustTrace, epilogueTrace,
+      List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with h0 | h1 | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9 | h10 | h11 | h12 | h13 | h14 |
+      h15 | h16 | h17 | h18 | h19 | h20
     all_goals subst event
     · exact stack_initial entry
     · exact main_quiet entry 1 (by decide +kernel)
@@ -104,16 +125,22 @@ theorem trace_granted {target : Target} {api : Address} {s : State} (entry : Ent
     · exact stack_store entry 3 32 (by decide +kernel) (by decide)
     · exact stack_store entry 4 48 (by decide +kernel) (by decide)
     · exact main_quiet entry 5 (by decide +kernel)
+    · exact main_quiet entry 6 (by decide +kernel)
+    · exact main_quiet entry 7 (by decide +kernel)
     · exact stub_quiet entry 0 (by decide +kernel)
     · exact load_slot entry
     · exact stub_quiet entry 2 (by decide +kernel)
-    · exact boundary_grant _ _ _
-    · exact stack_load entry 6 48 (by decide +kernel) (by decide)
-    · exact stack_load entry 7 32 (by decide +kernel) (by decide)
-    · exact stack_load entry 8 16 (by decide +kernel) (by decide)
-    · exact stack_final entry
+    · exact boundary_grant entry
+    · exact output_grant entry
+    · exact main_quiet entry 9 (by decide +kernel)
     · exact main_quiet entry 10 (by decide +kernel)
-  · simp only [trace, prologueTrace, callTrace, importTrace, adjustTrace, epilogueTrace, List.cons_append,
+    · exact main_quiet entry 11 (by decide +kernel)
+    · exact stack_load entry 12 48 (by decide +kernel) (by decide)
+    · exact stack_load entry 13 32 (by decide +kernel) (by decide)
+    · exact stack_load entry 14 16 (by decide +kernel) (by decide)
+    · exact stack_final entry
+    · exact main_quiet entry 16 (by decide +kernel)
+  · simp only [trace, prologueTrace, callTrace, prepareTrace, importTrace, adjustTrace, epilogueTrace, List.cons_append,
       List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at member
     rcases member with h0 | h1 | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9 | h10 | h11 | h12 | h13 | h14 | h15 | h16 | h17 | h18
     all_goals subst event
@@ -127,7 +154,7 @@ theorem trace_granted {target : Target} {api : Address} {s : State} (entry : Ent
     · exact stub_quiet entry 0 (by decide +kernel)
     · exact load_slot entry
     · exact stub_quiet entry 2 (by decide +kernel)
-    · exact boundary_grant _ _ _
+    · exact boundary_grant entry
     · exact main_quiet entry 7 (by decide +kernel)
     · exact main_quiet entry 8 (by decide +kernel)
     · exact main_quiet entry 9 (by decide +kernel)

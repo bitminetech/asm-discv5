@@ -72,7 +72,7 @@ inductive Replay (api stop : Val) (c : Completion) : Cpu → List Observation �
       (fetched : decode (fetch s i.len) = some i) (retired : step i s = t)
       (tail : Replay api stop c t trace u) : Replay api stop c s (observe s i :: trace) u
   | clock {s u : Cpu} {trace : List Observation}
-      (live : s.ms = none) (atAPI : s.rip = api) (running : s.rip ≠ stop) (clock : s.regs.rdi = 6)
+      (live : s.ms = none) (atAPI : s.rip = api) (running : s.rip ≠ stop) (clock : s.regs.rdi = 4)
       (tail : Replay api stop c (c.finish s) trace u) :
       Replay api stop c s (⟨api, 0, none, none, true⟩ :: trace) u
 

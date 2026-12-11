@@ -8,7 +8,8 @@
 # uses asm-crypto: crypto_sha256 crypto_keccak256 crypto_hkdf_extract crypto_hkdf_expand crypto_aes128_ctr crypto_aes128_gcm_ae crypto_aes128_gcm_ad crypto_secp256k1_public_key crypto_secp256k1_decompress crypto_secp256k1_ecdh crypto_secp256k1_sign crypto_secp256k1_verify
 # uses asm-rlp: rlp_decode
 # uses libSystem (macOS shell, macOS 11.0 SDK): socket setsockopt bind getsockname sendto recvfrom poll close close$NOCANCEL __error clock_gettime_nsec_np getentropy
-# uses ws2_32, kernel32 and bcrypt (Windows shell, Windows 10): WSAStartup WSACleanup WSAGetLastError WSAPoll socket setsockopt bind getsockname sendto recvfrom closesocket GetTickCount64 BCryptGenRandom
+# uses ws2_32 and bcrypt (Windows shell, Windows 10): WSAStartup WSACleanup WSAGetLastError WSAPoll socket setsockopt bind getsockname sendto recvfrom closesocket BCryptGenRandom
+# uses api-ms-win-core-realtime-l1-1-1.dll via mincore (Windows shell, Windows 10): QueryInterruptTimePrecise
 
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)

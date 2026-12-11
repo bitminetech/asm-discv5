@@ -71,8 +71,9 @@ theorem prove (callee : Equal Discv5.ShellNow.ARM64.MacOS.requirements) : Equal 
     exact public_trace callee leftEntry rightEntry same left right
   · intro clockAPI otherClock rngAPI otherRng c d r q s u t v trace other leftEntry rightEntry same left right
     exact public_status callee leftEntry rightEntry same left right
-  · intro cost childCost clockAPI otherClock rngAPI otherRng c d r q s u t v trace other leftEntry rightEntry same left right
+  · intro cost childCost divide clockAPI otherClock rngAPI otherRng c d r q s u t v trace other leftEntry rightEntry same left right
     rw [public_trace callee leftEntry rightEntry same left right]
+    exact ⟨rfl, fun samples => by rw [samples]⟩
   · intro clockAPI rngAPI c r s t trace entry run
     exact ⟨universal_ambient callee entry c r run, exact_random_events callee entry c r run⟩
 end Discv5.ShellClock.ARM64.Macos

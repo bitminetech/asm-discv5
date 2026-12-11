@@ -15,7 +15,7 @@ theorem Replay.unique {api stop : Val} {c : Completion} {s a b : Cpu}
     cases second with
     | done => exact ⟨rfl, rfl⟩
     | instruction i live running outside fetched retired tail => exact False.elim (running endA)
-    | clock live atAPI running tail => exact False.elim (running endA)
+    | clock live atAPI running outputPtr tail => exact False.elim (running endA)
   | instruction i live running outside fetched retired tail ih =>
     cases second with
     | done => exact False.elim (running endB)
@@ -26,12 +26,12 @@ theorem Replay.unique {api stop : Val} {c : Completion} {s a b : Cpu}
       cases eq
       obtain ⟨state, trace⟩ := ih tail' endA endB
       exact ⟨state, congrArg _ trace⟩
-    | clock live' atAPI running' tail' => exact False.elim (outside atAPI)
-  | clock live atAPI running tail ih =>
+    | clock live' atAPI running' outputPtr' tail' => exact False.elim (outside atAPI)
+  | clock live atAPI running outputPtr tail ih =>
     cases second with
     | done => exact False.elim (running endB)
     | instruction j live' running' outside' fetched' retired' tail' => exact False.elim (outside' atAPI)
-    | clock live' atAPI' running' tail' =>
+    | clock live' atAPI' running' outputPtr' tail' =>
       obtain ⟨state, trace⟩ := ih tail' endA endB
       exact ⟨state, congrArg _ trace⟩
 
@@ -44,7 +44,7 @@ theorem Replay.prefix_length {api stop : Val} {c : Completion} {s a b : Cpu}
     cases second with
     | done => simp
     | instruction i live running outside fetched retired tail => exact False.elim (running endA)
-    | clock live atAPI running tail => exact False.elim (running endA)
+    | clock live atAPI running outputPtr tail => exact False.elim (running endA)
   | instruction i live running outside fetched retired tail ih =>
     cases second with
     | done => simp
@@ -54,12 +54,12 @@ theorem Replay.prefix_length {api stop : Val} {c : Completion} {s a b : Cpu}
       have eq := retired.symm.trans retired'
       cases eq
       simpa using ih tail' endA
-    | clock live' atAPI running' tail' => exact False.elim (outside atAPI)
-  | clock live atAPI running tail ih =>
+    | clock live' atAPI running' outputPtr' tail' => exact False.elim (outside atAPI)
+  | clock live atAPI running outputPtr tail ih =>
     cases second with
     | done => simp
     | instruction j live' running' outside' fetched' retired' tail' => exact False.elim (outside' atAPI)
-    | clock live' atAPI' running' tail' => simpa using ih tail' endA
+    | clock live' atAPI' running' outputPtr' tail' => simpa using ih tail' endA
 
 theorem finished_unique {g : Grants} {api : Val} {s t : Cpu} {trace : List Observation}
     (e : Entry g api s) (c : Completion) (done : Finished api c s t trace) :
@@ -68,7 +68,7 @@ theorem finished_unique {g : Grants} {api : Val} {s t : Cpu} {trace : List Obser
 
 theorem run_bound {g : Grants} {api : Val} {s mid : Cpu} {trace : List Observation}
     (e : Entry g api s) (c : Completion) (run : Replay api (continuation s) c s trace mid) :
-    trace.length ≤ 6 := by
+    trace.length ≤ 11 := by
   have bound := Replay.prefix_length (replay e c) run (run_finished e c).1.2
   simpa [runTrace] using bound
 

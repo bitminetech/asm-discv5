@@ -27,7 +27,7 @@ theorem complete_run (callee : Equal Discv5.ShellNow.ARM64.Windows.requirements)
       Completed s clockAPI rngAPI clock random (returnState (exitStart s child rngAPI random)) trace ∧
       (returnState (exitStart s child rngAPI random)).readReg64 .x0 = (if random.status = 0#32 then 0#64 else 8#64) ∧
       (returnState (exitStart s child rngAPI random)).pc = continuation s ∧
-      (returnState (exitStart s child rngAPI random)).sp = s.sp ∧ Restored s (returnState (exitStart s child rngAPI random)) ∧ trace.length ≤ 46 ∧ trace.after.length ≤ 19 ∧
+      (returnState (exitStart s child rngAPI random)).sp = s.sp ∧ Restored s (returnState (exitStart s child rngAPI random)) ∧ trace.length ≤ 48 ∧ trace.after.length ≤ 19 ∧
       trace.before = prefixTrace s ∧ trace.clock = events ∧
       trace.after = ([⟨sitePC s.pc 8, none, none, none⟩, ⟨sitePC s.pc 9, none, some (destination s, 8), none⟩,
         ⟨sitePC s.pc 10, none, none, none⟩, ⟨sitePC s.pc 11, none, none, none⟩,
@@ -100,7 +100,7 @@ theorem complete_run (callee : Equal Discv5.ShellNow.ARM64.Windows.requirements)
     exact exit_status abi rngAPI random
   · change (prefixTrace s).length + events.length +
       (([_, _, _, _, _, _, _] ++ importTrace s.pc rngAPI random (callRandom s child)) ++
-       statusTrace s random ++ [_, _, _, _, _, _] : List Observation).length ≤ 46
+       statusTrace s random ++ [_, _, _, _, _, _] : List Observation).length ≤ 48
     by_cases zero : random.status = 0#32 <;> simp [prefixTrace, setupTrace, saveTrace, importTrace, statusTrace, zero] <;> omega
   · change (([_, _, _, _, _, _, _] ++ importTrace s.pc rngAPI random (callRandom s child)) ++
        statusTrace s random ++ [_, _, _, _, _, _] : List Observation).length ≤ 19

@@ -29,16 +29,16 @@ def RandomCompletion.state (c : RandomCompletion) (s : State) : State :=
     pstate := c.flags, fpsr := c.fpsr}
 
 def sitePC (base : Address) (site : Nat) : Address := base + BitVec.ofNat 64 (4 * site)
-def childBase (base : Address) : Address := base - 48#64
+def childBase (base : Address) : Address := base - 80#64
 def importPC (base : Address) : Address := sitePC base 14 + 0xd88#64
-def slot (base : Address) : Address := (importPC base &&& 0xfffffffffffff000#64) + 0x1000#64 + 0xb08#64
+def slot (base : Address) : Address := (importPC base &&& 0xfffffffffffff000#64) + 0x1000#64 + 0xb58#64
 def continuation (s : State) : Address := s.readReg64 .lr
 def destination (s : State) : Address := s.readReg64 .x0
 def frame (s : State) : Region := ⟨s.sp - 64#64, 64⟩
-def childFrame (s : State) : Region := ⟨s.sp - 128#64, 64⟩
+def childFrame (s : State) : Region := ⟨s.sp - 144#64, 80⟩
 def tick (s : State) : Region := ⟨destination s, 40⟩
 def code (s : State) : Region := ⟨s.pc, 92⟩
-def childCode (s : State) : Region := ⟨childBase s.pc, 44⟩
+def childCode (s : State) : Region := ⟨childBase s.pc, 68⟩
 def importCode (s : State) : Region := ⟨importPC s.pc, 12⟩
 def importSlot (s : State) : Region := ⟨slot s.pc, 8⟩
 def clockImportCode (s : State) : Region := ⟨Discv5.ShellNow.ARM64.System.importPC .windows (childBase s.pc), 12⟩
@@ -59,8 +59,8 @@ structure Entry (clockAPI rngAPI : Address) (s : State) : Prop where
     (Discv5.ShellNow.ARM64.System.importPC .windows (childBase s.pc)) s.mem
   rngThunk : Loaded importWords (importPC s.pc) s.mem
   running : s.status = .Running
-  codeRoom : 48 ≤ s.pc.toNat
-  stackRoom : 128 ≤ s.sp.toNat
+  codeRoom : 80 ≤ s.pc.toNat
+  stackRoom : 144 ≤ s.sp.toNat
   stackAligned : s.sp.toNat % 16 = 0
   tickAligned : (destination s).toNat % 8 = 0
   codeValid : (code s).Valid
@@ -74,8 +74,8 @@ structure Entry (clockAPI rngAPI : Address) (s : State) : Prop where
   clockSlotValid : (clockImportSlot s).Valid
   frameRead : s.mem.canRead (frame s).base 64 = true
   frameWrite : s.mem.canWrite (frame s).base 64 = true
-  childRead : s.mem.canRead (childFrame s).base 64 = true
-  childWrite : s.mem.canWrite (childFrame s).base 64 = true
+  childRead : s.mem.canRead (childFrame s).base 80 = true
+  childWrite : s.mem.canWrite (childFrame s).base 80 = true
   tickWrite : s.mem.canWrite (tick s).base 40 = true
   rngSlotRead : s.mem.canRead (slot s.pc) 8 = true
   rngAddress : s.mem.read64 (slot s.pc) = rngAPI

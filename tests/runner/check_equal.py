@@ -64,12 +64,17 @@ LINUX_RV64_ENTROPY = {"operation": "getrandom", "number": 278, "length": 32, "fl
 LINUX_ARM64_ENTROPY = {"operation": "getrandom", "number": 278, "length": 32, "flags": 0, "offset": 56}
 LINUX_X86_CLOCK = {"operation": "clock_gettime", "number": 228, "clock": "CLOCK_MONOTONIC", "offset": 17}
 LINUX_X86_ENTROPY = {"operation": "getrandom", "number": 318, "length": 32, "flags": 0, "offset": 51}
-WINDOWS_X86_CLOCK = {"operation": "GetTickCount64", "library": "KERNEL32.dll", "apiAbi": "win64", "offset": 4}
-WINDOWS_ARM64_CLOCK = {"operation": "GetTickCount64", "library": "KERNEL32.dll", "offset": 20}
+WINDOWS_INTERRUPT_TIME = {
+    "operation": "QueryInterruptTimePrecise",
+    "library": "api-ms-win-core-realtime-l1-1-1.dll",
+    "outputBytes": 8,
+}
+WINDOWS_X86_CLOCK = {**WINDOWS_INTERRUPT_TIME, "apiAbi": "win64", "offset": 9}
+WINDOWS_ARM64_CLOCK = {**WINDOWS_INTERRUPT_TIME, "apiAbi": "windows-arm64", "offset": 28}
 WINDOWS_ARM64_RNG = {"operation": "BCryptGenRandom", "library": "bcrypt.dll", "apiAbi": "windows-arm64", "handle": 0, "length": 32, "flags": 2, "offset": 56}
 WINDOWS_X86_RNG = {"operation": "BCryptGenRandom", "library": "bcrypt.dll", "apiAbi": "win64", "handle": 0, "length": 32, "flags": 2, "offset": 53}
-MACOS_X86_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 6, "offset": 9}
-MACOS_ARM64_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 6, "offset": 24}
+MACOS_X86_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 4, "offset": 9}
+MACOS_ARM64_CLOCK = {"operation": "clock_gettime_nsec_np", "library": "libSystem", "clock": 4, "offset": 24}
 SHELL_MACOS_ARM64_CLOSE = "linked-shell-macos-arm64-lazy-close"
 SHELL_MACOS_X86_CLOSE = "linked-shell-macos-x86-64-lazy-close"
 SYSTEM_MACOS_CLOSE_IMPORTS = {
@@ -78,9 +83,9 @@ SYSTEM_MACOS_CLOSE_IMPORTS = {
 }
 WINDOWS_ARM64_SEND = {
     "operation": "sendto", "library": "WS2_32.dll", "apiAbi": "windows-arm64", "flags": 0,
-    "offset": 120, "stubDelta": 3136, "iatPageDelta": 4096, "iatOffset": 2904,
+    "offset": 120, "stubDelta": 3136, "iatPageDelta": 4096, "iatOffset": 2984,
     "error": {"operation": "WSAGetLastError", "offset": 132, "stubDelta": 3112,
-              "iatPageDelta": 4096, "iatOffset": 2848},
+              "iatPageDelta": 4096, "iatOffset": 2928},
 }
 SHELL_ENVIRONMENT_TARGETS = {
     SHELL_WINDOWS_ARM64_SEND: (("discv5_shell_send", "arm64", "windows"), WINDOWS_ARM64_SEND),
@@ -138,8 +143,8 @@ SHELL_ENVIRONMENT_TARGETS = {
     SHELL_MACOS_ARM64_CLOCK: (("discv5_shell_now", "arm64", "macos"), MACOS_ARM64_CLOCK),
 }
 SYSTEM_CLOCK_IMPORTS = {
-    SHELL_WINDOWS_X86_CLOCK: {"symbol": "GetTickCount64", "type": "IMAGE_REL_AMD64_REL32"},
-    SHELL_WINDOWS_ARM64_CLOCK: {"symbol": "GetTickCount64", "type": "IMAGE_REL_ARM64_BRANCH26"},
+    SHELL_WINDOWS_X86_CLOCK: {"symbol": "QueryInterruptTimePrecise", "type": "IMAGE_REL_AMD64_REL32"},
+    SHELL_WINDOWS_ARM64_CLOCK: {"symbol": "QueryInterruptTimePrecise", "type": "IMAGE_REL_ARM64_BRANCH26"},
     SHELL_MACOS_X86_CLOCK: {"symbol": "_clock_gettime_nsec_np", "type": "X86_64_RELOC_GOT"},
     SHELL_MACOS_ARM64_CLOCK: {"symbol": "_clock_gettime_nsec_np", "type": "ARM64_GOT_PAIR"},
 }

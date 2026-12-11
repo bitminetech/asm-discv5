@@ -113,7 +113,7 @@ theorem after_trace {g : Discv5.ShellNow.X86_64.Windows.Grants} {clockAPI rngAPI
   have o21 (z : Cpu) : observe z (instruction 21) = ⟨z.rip,2,none,none,none⟩ := rfl
   have o22 (z : Cpu) : observe z (instruction 22) = ⟨z.rip,2,none,none,none⟩ := rfl
   have o23 (z : Cpu) : observe z (instruction 23) = ⟨z.rip,2,none,none,none⟩ := rfl
-  have oi (z : Cpu) : observe z importInstruction = ⟨z.rip,6,some (z.rip+6+5330,8),none,none⟩ := rfl
+  have oi (z : Cpu) : observe z importInstruction = ⟨z.rip,6,some (z.rip+6+5378,8),none,none⟩ := rfl
   have randEvent : randomEvent random (ready rngAPI s child) = ⟨rngAPI,0,none,none,some (expectedRandom s random)⟩ := by
     simp [randomEvent, expectedRandom, ready, called, argFlags, argLength, argPointer, zeroHandle, stored, afterNops,
       Cpu.setRip, Cpu.setReg, Cpu.push, Cpu.writeMem, Regs.get, Regs.set, Value.writeView, Value.trunc, Size.mask,

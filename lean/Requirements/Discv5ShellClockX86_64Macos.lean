@@ -52,10 +52,12 @@ def requirements : Requirements where
   disclosure := ∀ g h ca ra cb rb c d r q s u t v trace other,
     Entry g ca ra s → Entry h cb rb u → PublicEq ca ra cb rb s u c d r q →
     Completed s ca ra c r t trace → Completed u cb rb d q v other → t.regs.rax = v.regs.rax
-  timing := ∀ cost childCost g h ca ra cb rb c d r q s u t v trace other,
+  timing := ∀ cost childCost (divide : Val → Val → Nat) g h ca ra cb rb c d r q s u t v trace other,
     Entry g ca ra s → Entry h cb rb u → PublicEq ca ra cb rb s u c d r q →
     Completed s ca ra c r t trace → Completed u cb rb d q v other →
-      modeledCost cost childCost trace = modeledCost cost childCost other
+      modeledCost cost childCost trace = modeledCost cost childCost other ∧
+      (c.value = d.value → modeledCost cost childCost trace + divide c.value 1000000 =
+        modeledCost cost childCost other + divide d.value 1000000)
   effects := ∀ g ca ra c r s t trace, Entry g ca ra s → Completed s ca ra c r t trace →
     Ambient s t ∧ (trace.before ++ trace.after).filterMap Observation.random =
       if clockResult c = 0 then [] else [expectedRandom s r]

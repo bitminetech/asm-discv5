@@ -24,13 +24,14 @@
       "os": "windows",
       "profile": "linked-shell-windows-x86-64-clock",
       "environment": {
-        "operation": "GetTickCount64",
-        "library": "KERNEL32.dll",
+        "operation": "QueryInterruptTimePrecise",
+        "library": "api-ms-win-core-realtime-l1-1-1.dll",
+        "outputBytes": 8,
         "apiAbi": "win64",
-        "offset": 4
+        "offset": 9
       },
       "entryAlignment": 1,
-      "executableExtent": 14,
+      "executableExtent": 34,
       "document": "shell.md",
       "expectedModule": "Requirements.Discv5ShellNowX86_64Windows",
       "requirements": "Discv5.ShellNow.X86_64.Windows.requirements",
@@ -44,7 +45,7 @@
       "environment": {
         "operation": "clock_gettime_nsec_np",
         "library": "libSystem",
-        "clock": 6,
+        "clock": 4,
         "offset": 9
       },
       "entryAlignment": 1,
@@ -60,12 +61,14 @@
       "os": "windows",
       "profile": "linked-shell-windows-arm64-clock",
       "environment": {
-        "operation": "GetTickCount64",
-        "library": "KERNEL32.dll",
-        "offset": 20
+        "operation": "QueryInterruptTimePrecise",
+        "library": "api-ms-win-core-realtime-l1-1-1.dll",
+        "outputBytes": 8,
+        "apiAbi": "windows-arm64",
+        "offset": 28
       },
       "entryAlignment": 4,
-      "executableExtent": 44,
+      "executableExtent": 68,
       "document": "shell.md",
       "expectedModule": "Requirements.Discv5ShellNowARM64Windows",
       "requirements": "Discv5.ShellNow.ARM64.Windows.requirements",
@@ -79,7 +82,7 @@
       "environment": {
         "operation": "clock_gettime_nsec_np",
         "library": "libSystem",
-        "clock": 6,
+        "clock": 4,
         "offset": 24
       },
       "entryAlignment": 4,
@@ -718,13 +721,13 @@
         "offset": 120,
         "stubDelta": 3136,
         "iatPageDelta": 4096,
-        "iatOffset": 2904,
+        "iatOffset": 2984,
         "error": {
           "operation": "WSAGetLastError",
           "offset": 132,
           "stubDelta": 3112,
           "iatPageDelta": 4096,
-          "iatOffset": 2848
+          "iatOffset": 2928
         }
       },
       "localCalls": [

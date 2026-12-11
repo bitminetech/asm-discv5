@@ -4,7 +4,7 @@ namespace Discv5.ShellNow.X86_64.MacOS
 open X86
 
 def image : List UInt8 :=
-  [0x48,0x83,0xec,0x08,0xbf,0x06,0,0,0,0xff,0x15,0x29,0x8c,0,0,
+  [0x48,0x83,0xec,0x08,0xbf,0x04,0,0,0,0xff,0x15,0x29,0x8c,0,0,
    0x31,0xd2,0xb9,0x40,0x42,0x0f,0,0x48,0xf7,0xf1,0x48,0x83,0xc4,0x08,0xc3]
 
 def imm32 (a b c d : UInt8) : Val :=
@@ -37,7 +37,7 @@ def decode : List UInt8 → Option Instr
 def offsets : List Nat := [0,4,9,15,17,22,25,29]
 def lengths : List Nat := [4,5,6,2,5,3,4,1]
 def instructions : List Instr :=
-  [⟨.bin .sub .q (.reg .rsp) (.imm 8),4⟩, ⟨.mov .d (.reg .rdi) (.imm 6),5⟩,
+  [⟨.bin .sub .q (.reg .rsp) (.imm 8),4⟩, ⟨.mov .d (.reg .rdi) (.imm 4),5⟩,
    ⟨.call (.indirect (.mem {ripRel := true, disp := 35881})),6⟩,
    ⟨.bin .xor .d (.reg .rdx) (.reg .rdx),2⟩, ⟨.mov .d (.reg .rcx) (.imm 1000000),5⟩,
    ⟨.muldiv .div .q (.reg .rcx),3⟩, ⟨.bin .add .q (.reg .rsp) (.imm 8),4⟩, ⟨.ret,1⟩]

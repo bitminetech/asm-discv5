@@ -57,7 +57,7 @@ def Granted (g : Grants) (api : Val) (s : Cpu) (e : Observation) : Prop :=
     (∀ a ∈ call.homeWrites, (home s).Contains a ∧ g.writable a ∧ canonical a = true))
 
 def Result (s t : Cpu) (clock : Completion) (r : RandomCompletion) : Prop :=
-  t.regs.rax = (if r.status = 0 then 0 else 8) ∧ t.mem.readSize .q (output s) = clock.value ∧
+  t.regs.rax = (if r.status = 0 then 0 else 8) ∧ t.mem.readSize .q (output s) = clock.value / 10000 ∧
   (∀ i < r.bytes.length, t.mem.read (output s + 8 + BitVec.ofNat 64 i) = r.bytes[i]!.toBitVec) ∧
   (∀ i, r.bytes.length ≤ i → i < 32 → t.mem.read (output s + 8 + BitVec.ofNat 64 i) =
     s.mem.read (output s + 8 + BitVec.ofNat 64 i))

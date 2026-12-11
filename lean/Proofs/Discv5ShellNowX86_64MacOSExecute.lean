@@ -23,19 +23,19 @@ theorem reserved_live (s : Cpu) : (reserved s).ms = s.ms := by rfl
 theorem reserved_mem (s : Cpu) : (reserved s).mem = s.mem := by rfl
 
 def arguments (s : Cpu) : Cpu :=
-  ((reserved s).setReg .d .rdi 6).setRip (s.rip + 9)
+  ((reserved s).setReg .d .rdi 4).setRip (s.rip + 9)
 
 theorem arguments_effect (s : Cpu) (live : s.ms = none) :
-    step ⟨.mov .d (.reg .rdi) (.imm 6),5⟩ (reserved s) = arguments s := by
+    step ⟨.mov .d (.reg .rdi) (.imm 4),5⟩ (reserved s) = arguments s := by
   have active : (reserved s).ms = none := by simpa [reserved_live] using live
-  rw [step_mov_reg_imm .d .rdi 6 active]
+  rw [step_mov_reg_imm .d .rdi 4 active]
   simp [arguments, reserved_pc, BitVec.add_assoc, Cpu.setReg, Cpu.setRip, Value.trunc, Size.mask]
 
 theorem arguments_pc (s : Cpu) : (arguments s).rip = s.rip + 9 := by rfl
 theorem arguments_sp (s : Cpu) : (arguments s).regs.rsp = s.regs.rsp - 8 := by exact reserved_sp s
 theorem arguments_live (s : Cpu) : (arguments s).ms = s.ms := by exact reserved_live s
 theorem arguments_mem (s : Cpu) : (arguments s).mem = s.mem := by exact reserved_mem s
-theorem arguments_clock (s : Cpu) : (arguments s).regs.rdi = 6 := by
+theorem arguments_clock (s : Cpu) : (arguments s).regs.rdi = 4 := by
   simp [arguments, Cpu.setRip, Cpu.setReg, Regs.set, Value.writeView, Value.trunc, Size.mask]
 
 def callInstruction : Instr := ⟨.call (.indirect (.mem {ripRel := true, disp := 35881})),6⟩
@@ -66,7 +66,7 @@ theorem called_sp (api : Val) (s : Cpu) : (called api s).regs.rsp = s.regs.rsp -
   simp [called, Cpu.setRip, Cpu.push, Cpu.writeMem, Cpu.setReg, Regs.get, Regs.set,
     Value.writeView, arguments, reserved, Cpu.setFlags, Size.bytes, BitVec.sub_eq_add_neg, BitVec.add_assoc]
 theorem called_live (api : Val) (s : Cpu) : (called api s).ms = s.ms := by rfl
-theorem called_clock (api : Val) (s : Cpu) : (called api s).regs.rdi = 6 := by exact arguments_clock s
+theorem called_clock (api : Val) (s : Cpu) : (called api s).regs.rdi = 4 := by exact arguments_clock s
 
 theorem called_mem (api : Val) (s : Cpu) :
     (called api s).mem = s.mem.writeSize .q (s.regs.rsp - 16) (s.rip + 15) := by

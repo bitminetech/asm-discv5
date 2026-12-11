@@ -10,7 +10,7 @@ theorem child_frame_outside {clockAPI rngAPI : Address} {s child : State} (entry
     (done : Discv5.ShellNow.ARM64.System.Returned .windows (childBase s.pc) clockAPI (sitePC s.pc 8) clock
       (childEntry s) events child) : FramePreserved s child := by
   intro a outside
-  have childOutside : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 64 a := by
+  have childOutside : ¬ Discv5.ShellSockaddr.ARM64.Within (childFrame s).base 80 a := by
     rintro ⟨i, hi, eq⟩
     apply outside
     right; left

@@ -8,7 +8,7 @@ set_option maxHeartbeats 3000000
 theorem reference_proof : requirements.reference := by
   intro g api c s t events entry complete
   obtain ⟨state, _⟩ := finished_unique entry c complete
-  rw [state, finished_value]
+  rw [state, finished_value entry c]
   rfl
 
 theorem abi_proof : requirements.abi := by
@@ -36,22 +36,22 @@ theorem publicTrace_proof : requirements.publicTrace := by
   obtain ⟨_, atrace⟩ := finished_unique ea c fa
   obtain ⟨_, bt⟩ := finished_unique eb d fb
   rw [atrace, bt]
-  exact trace_public same
+  exact trace_public ea eb same
 
 theorem disclosure_proof : requirements.disclosure := by
   intro left right api otherAPI c d a b af bf ta tb ea eb same fa fb
   obtain ⟨as_, _⟩ := finished_unique ea c fa
   obtain ⟨bs_, _⟩ := finished_unique eb d fb
-  rw [as_, bs_, finished_value, finished_value, same.value]
+  rw [as_, bs_, finished_value ea c, finished_value eb d, same.value]
 
 theorem timing_proof : requirements.timing := by
-  intro cost left right api otherAPI c d a b af bf ta tb ea eb same fa fb
-  rw [publicTrace_proof left right api otherAPI c d a b af bf ta tb ea eb same fa fb]
+  intro cost divide left right api otherAPI c d a b af bf ta tb ea eb same fa fb
+  rw [publicTrace_proof left right api otherAPI c d a b af bf ta tb ea eb same fa fb, same.value]
 
 theorem effects_proof : requirements.effects := by
   intro g api c s t events entry complete
   obtain ⟨state, trace⟩ := finished_unique entry c complete
-  rw [state, trace, finished_value, trace_shape]
+  rw [state, trace, finished_value entry c, trace_shape entry c]
   simp [publicTrace]
 
 theorem concurrency_proof : requirements.concurrency := by

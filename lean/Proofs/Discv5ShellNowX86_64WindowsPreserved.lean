@@ -4,6 +4,9 @@ import Proofs.Discv5ShellNowX86_64WindowsRun
 
 namespace Discv5.ShellNow.X86_64.Windows
 open X86 Discv5.Baseline
+set_option maxRecDepth 4000
+set_option maxHeartbeats 3000000
+set_option linter.unusedSimpArgs false
 
 def Untouched (s t : Cpu) : Prop :=
   (∀ r : GPR, r ∉ [.rax, .rcx, .rdx, .r8, .r9, .r10, .r11, .rsp] → t.regs.get r = s.regs.get r) ∧
@@ -34,6 +37,16 @@ theorem untouched_rsp (s : Cpu) (v : Val) : Untouched s (s.setReg .q .rsp v) := 
   · intro r allowed
     rfl
 
+theorem untouched_rcx (s : Cpu) (v : Val) : Untouched s (s.setReg .q .rcx v) := by
+  refine ⟨?_, fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
+  intro r allowed
+  cases r <;> simp_all [Cpu.setReg, Regs.set, Regs.get, Value.writeView]
+
+theorem untouched_rax (s : Cpu) (v : Val) : Untouched s (s.setReg .q .rax v) := by
+  refine ⟨?_, fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
+  intro r allowed
+  cases r <;> simp_all [Cpu.setReg, Regs.set, Regs.get, Value.writeView]
+
 theorem untouched_rip (s : Cpu) (v : Val) : Untouched s (s.setRip v) := by
   refine ⟨?_, ?_, rfl, rfl, rfl, rfl⟩ <;> intros <;> rfl
 
@@ -61,33 +74,77 @@ theorem reserved_untouched (s : Cpu) : Untouched s (reserved s) := by
   exact ((untouched_subflags s _ _).trans (untouched_rsp _ _)).trans (untouched_rip _ _)
 
 theorem called_untouched (s : Cpu) : Untouched s (called s) := by
+  have args : Untouched s (arguments s) := by
+    unfold arguments
+    exact ((reserved_untouched s).trans (untouched_rcx _ _)).trans (untouched_rip _ _)
   unfold called
-  exact ((reserved_untouched s).trans (untouched_push _ _)).trans (untouched_rip _ _)
+  exact (args.trans (untouched_push _ _)).trans (untouched_rip _ _)
 
 theorem returned_untouched (api : Val) (c : Completion) (s : Cpu) : Untouched s (returned api c s) := by
   unfold returned
   exact ((called_untouched s).trans (untouched_rip _ _)).trans (completion_untouched _ _)
 
-theorem released_untouched (api : Val) (c : Completion) (s : Cpu) : Untouched s (released api c s) := by
+private theorem clear_untouched (u : Cpu) (live : u.ms = none) :
+    Untouched u (step ⟨.bin .xor .d (.reg .rdx) (.reg .rdx),2⟩ u) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals try intro r allowed; try cases r
+  all_goals simp_all [step, Cpu.stopped, wellFormed2, Operand.isMem, Cpu.setRip, Cpu.setReg,
+    Cpu.setFlags, Cpu.getReg, Cpu.readOperand, Cpu.writeOperand, Regs.set, Regs.get, Value.writeView, Value.trunc,
+    Flags.logic, Flags.fromResult]
+
+private theorem divisor_untouched (u : Cpu) (live : u.ms = none) :
+    Untouched u (step ⟨.mov .d (.reg .rcx) (.imm 10000),5⟩ u) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals try intro r allowed; try cases r
+  all_goals simp_all [step, Cpu.stopped, wellFormed2, Operand.isMem, Cpu.setRip, Cpu.setReg,
+    Cpu.getReg, Cpu.readOperand, Cpu.writeOperand, Regs.set, Regs.get, Value.writeView, Value.trunc]
+
+private theorem divide_untouched (u : Cpu) (live : u.ms = none) (high : u.regs.rdx = 0)
+    (divisor : u.regs.rcx = 10000) :
+    Untouched u (step ⟨.muldiv .div .q (.reg .rcx),3⟩ u) := by
+  have full (x : Val) : x &&& 18446744073709551615#64 = x := BitVec.and_allOnes
+  have q := quotient u.regs.rax
+  change Value.divPairU .q 0#64 u.regs.rax 10000#64 = _ at q
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals try intro r allowed; try cases r
+  all_goals simp_all [step, Cpu.stopped, Cpu.readOperand, Cpu.getReg, Cpu.mdHi,
+    Cpu.undefBit, Oracle.draw, Cpu.setFlags, Cpu.setMdPair, Cpu.setReg, Cpu.setRip, Regs.set, Regs.get,
+    Value.trunc, Size.mask, full, Flags.divFlags, Flags.allSixUndef]
+
+theorem divided_untouched {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion) :
+    Untouched s (divided api c s) := by
+  have loadedStable : Untouched s (loaded api c s) := by
+    unfold loaded
+    exact ((returned_untouched api c s).trans (untouched_rax _ _)).trans (untouched_rip _ _)
+  have values := before_divide e c
+  have clearStable := clear_untouched (loaded api c s) (by simpa [loaded_live] using e.live)
+  have divisorStable := divisor_untouched (cleared api c s) values.1
+  have divideStable := divide_untouched (divisor api c s) values.2.2.2.2.1
+    values.2.2.2.2.2.2.2.2.2.1 values.2.2.2.2.2.2.2.2.2.2
+  exact ((loadedStable.trans clearStable).trans divisorStable).trans divideStable
+
+theorem released_untouched {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion) :
+    Untouched s (released api c s) := by
   unfold released
-  exact (((returned_untouched api c s).trans (untouched_addflags _ _ _)).trans (untouched_rsp _ _)).trans (untouched_rip _ _)
+  exact (((divided_untouched e c).trans (untouched_addflags _ _ _)).trans (untouched_rsp _ _)).trans (untouched_rip _ _)
 
-theorem finished_untouched (api : Val) (c : Completion) (s : Cpu) : Untouched s (finished api c s) := by
+theorem finished_untouched {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion) :
+    Untouched s (finished api c s) := by
   unfold finished
-  exact ((released_untouched api c s).trans (untouched_rsp _ _)).trans (untouched_rip _ _)
-
+  exact ((released_untouched e c).trans (untouched_rsp _ _)).trans (untouched_rip _ _)
 
 theorem canonical_preserved {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion) :
     Preserved s (finished api c s) := by
-  obtain ⟨regs, vectors, df, fs, gs, mxcsr⟩ := finished_untouched api c s
+  obtain ⟨regs, vectors, df, fs, gs, mxcsr⟩ := finished_untouched e c
   refine ⟨?_, rfl, finished_stack api c s, regs, vectors, df, fs, gs, mxcsr⟩
   change (released api c s).ms = none
-  simpa [released_live] using e.live
+  exact released_live e c
 
 theorem canonical_frame {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) (c : Completion) :
     Frame s (finished api c s) := by
   intro a outside
-  change (returned api c s).mem.read a = s.mem.read a
+  change (divided api c s).mem.read a = s.mem.read a
+  rw [(divided_info e c).2.1]
   exact returned_frame e c a outside
 
 end Discv5.ShellNow.X86_64.Windows

@@ -12,7 +12,7 @@ def readableRegion (base sp a : Val) : Prop :=
   (frame sp).Contains a ∨ (returnSlot sp).Contains a ∨ (importSlot base).Contains a
 
 /-- Native Win64 entry, including the private 40-byte call frame, the
-CALL return word below it and the load-time bound named import. API stack,
+CALL return word below it, an eight-byte output loan above the home area, and the load-time bound named import. API stack,
 TLS and elapsed time are outside the modeled synchronous boundary. -/
 structure Entry (g : Grants) (api : Val) (s : Cpu) : Prop where
   main : ∀ i < image.length, s.mem.read (s.rip + BitVec.ofNat 64 i) = image[i]!.toBitVec
@@ -78,13 +78,13 @@ structure PublicEq (api otherAPI : Val) (s t : Cpu) (a b : Completion) : Prop wh
 def requirements : Requirements where
   image := image ++ importImage
   reference := ∀ g api c s t events, Entry g api s → Finished api c s t events →
-    t.regs.rax = Discv5.ShellNow.System.reference (.windowsMilliseconds c.value)
+    t.regs.rax = Discv5.ShellNow.System.reference (.windowsInterruptTime c.value)
   abi := ∀ g api c s t events, Entry g api s → Finished api c s t events → Preserved s t
   memorySafety := ∀ g api c s t events, Entry g api s → Finished api c s t events →
     (∀ e ∈ events, Granted g api s e) ∧ Frame s t
-  termination := ∀ g api c s, Entry g api s → ∃ t events, Finished api c s t events ∧ events.length ≤ 6 ∧
+  termination := ∀ g api c s, Entry g api s → ∃ t events, Finished api c s t events ∧ events.length ≤ 11 ∧
     (∀ other trace, Finished api c s other trace → other = t ∧ trace = events) ∧
-    ∀ mid steps, Replay api (continuation s) c s steps mid → steps.length ≤ 6
+    ∀ mid steps, Replay api (continuation s) c s steps mid → steps.length ≤ 11
   concurrency := ∀ g api c s t events, Entry g api s → Finished api c s t events →
     ∀ a b, Peer s a → ∃ after, Finished api c (patch s a b) after events ∧
       after.regs.rax = t.regs.rax ∧ after.regs.rsp = t.regs.rsp ∧
@@ -95,11 +95,12 @@ def requirements : Requirements where
   disclosure := ∀ left right api otherAPI c d a b af bf ta tb,
     Entry left api a → Entry right otherAPI b → PublicEq api otherAPI a b c d →
     Finished api c a af ta → Finished otherAPI d b bf tb → af.regs.rax = bf.regs.rax
-  timing := ∀ (cost : Observation → Nat) left right api otherAPI c d a b af bf ta tb,
+  timing := ∀ (cost : Observation → Nat) (divide : Val → Val → Nat) left right api otherAPI c d a b af bf ta tb,
     Entry left api a → Entry right otherAPI b → PublicEq api otherAPI a b c d →
     Finished api c a af ta → Finished otherAPI d b bf tb →
-    ((ta.filter (fun e => !e.call)).map cost).sum = ((tb.filter (fun e => !e.call)).map cost).sum
+    ((ta.filter (fun e => !e.call)).map cost).sum + divide c.value 10000 =
+      ((tb.filter (fun e => !e.call)).map cost).sum + divide d.value 10000
   effects := ∀ g api c s t events, Entry g api s → Finished api c s t events →
-    (events.filter (fun e => e.call)).length = 1 ∧ t.regs.rax = c.value
+    (events.filter (fun e => e.call)).length = 1 ∧ t.regs.rax = c.value / 10000
 
 end Discv5.ShellNow.X86_64.Windows
