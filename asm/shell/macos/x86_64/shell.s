@@ -326,45 +326,141 @@ END_FUNCTION discv5_shell_send
  * datagram arrives or the time until (milliseconds, the clock of
  * discv5_shell_clock) passes. The event is a DATAGRAM, or IDLE holding 0
  * when the time passed, else the OS error. Bytes past 1280 are cut off.
- * rbx context, rbp until, r12 event, r13 error, r14 count.
- * Locals: rsp the sockaddr, rsp + 128 its length, rsp + 136 the pollfd.
+ * rbx context, rbp until, r12 event, r13 error, r14 readiness or byte count, r15 absolute timer tick.
+ * Private locals hold the sockaddr or kevent records, pollfds and a pthread cleanup record.
  */
+.set RECV_ADDR, 16
+.set RECV_LEN, 144
+.set RECV_POLLS, 152
+.set RECV_QUEUE, 160
+.set RECV_CANCEL, 168
+.set RECV_HANDLER, 176
+.set RECV_THREAD, 200
+.set RECV_FRAME, 216
+.set RECV_KQCHANGE, RECV_ADDR
+.set RECV_KQRECEIPT, RECV_ADDR + 48
+
 FUNCTION discv5_shell_receive
-    SENTER  152
+    SENTER  RECV_FRAME
     mov     %rdi, %rbx
     mov     %rsi, %rbp
     mov     %rdx, %r12
     call    discv5_shell_now
-    mov     %rax, %rcx
     mov     (%rbp), %rdx
-    sub     %rcx, %rdx
-    jae     1f
-    xor     %edx, %edx
-1:  mov     $0x7FFFFFFF, %eax
+    movabs  $18446744073709, %rcx          /* UINT64_MAX nanoseconds in milliseconds */
+    cmp     %rcx, %rdx
+    ja      Lrecv_unarmed
     cmp     %rax, %rdx
-    cmova   %rax, %rdx
-    mov     DISCV5_SHELL_SOCKET(%rbx), %rax
-    mov     %eax, 136(%rsp)
-    movl    $OS_POLLIN, 140(%rsp)           /* events, then revents 0 */
-    lea     136(%rsp), %rdi
+    jbe     Lrecv_immediate
+    imul    $1000000, %rdx, %r15           /* absolute Mach continuous ticks on x86-64 */
+
+    xor     %edi, %edi                    /* PTHREAD_CANCEL_DISABLE */
+    lea     RECV_CANCEL(%rsp), %rsi
+    CALL_GLOBAL pthread_setcancelstate
+    CALL_GLOBAL kqueue
+    test    %eax, %eax
+    js      Lrecv_no_queue
+    mov     %eax, RECV_QUEUE(%rsp)
+    CALL_GLOBAL pthread_self
+    mov     %rax, RECV_THREAD(%rsp)
+    lea     Lrecv_cancel_close(%rip), %rcx
+    mov     %rcx, RECV_HANDLER(%rsp)
+    mov     RECV_QUEUE(%rsp), %ecx
+    mov     %rcx, RECV_HANDLER+8(%rsp)
+    mov     8(%rax), %rcx                 /* pthread_cleanup_push SDK layout */
+    mov     %rcx, RECV_HANDLER+16(%rsp)
+    lea     RECV_HANDLER(%rsp), %rcx
+    mov     %rcx, 8(%rax)
+    mov     RECV_CANCEL(%rsp), %edi
+    xor     %esi, %esi
+    CALL_GLOBAL pthread_setcancelstate
+
+    movq    $1, RECV_KQCHANGE(%rsp)
+    movw    $-7, RECV_KQCHANGE+8(%rsp)     /* EVFILT_TIMER */
+    movw    $0x51, RECV_KQCHANGE+10(%rsp)  /* EV_ADD | EV_ONESHOT | EV_RECEIPT */
+    movl    $0x188, RECV_KQCHANGE+12(%rsp) /* NOTE_ABSOLUTE | NOTE_MACHTIME | NOTE_MACH_CONTINUOUS_TIME */
+    mov     %r15, RECV_KQCHANGE+16(%rsp)
+    movq    $0, RECV_KQCHANGE+24(%rsp)
+    movq    $0, RECV_KQCHANGE+32(%rsp)
+    movq    $0, RECV_KQCHANGE+40(%rsp)
+    mov     RECV_QUEUE(%rsp), %edi
+    lea     RECV_KQCHANGE(%rsp), %rsi
+    mov     $1, %edx
+    lea     RECV_KQRECEIPT(%rsp), %rcx
+    mov     $1, %r8d
+    mov     $1, %r9d                     /* KEVENT_FLAG_IMMEDIATE */
+    movq    $0, (%rsp)
+    CALL_GLOBAL kevent64
+    xor     %r14d, %r14d
+    test    %eax, %eax
+    js      Lrecv_timed_error
+    mov     RECV_KQRECEIPT+16(%rsp), %r13
+    test    %r13, %r13
+    jnz     Lrecv_release
+    mov     DISCV5_SHELL_SOCKET(%rbx), %eax
+    mov     %eax, RECV_POLLS(%rsp)
+    movl    $OS_POLLIN, RECV_POLLS+4(%rsp)
+    movl    $OS_POLLIN, RECV_QUEUE+4(%rsp)
+    lea     RECV_POLLS(%rsp), %rdi
+    mov     $2, %esi
+    mov     $-1, %edx
+    CALL_GLOBAL poll
+    test    %eax, %eax
+    js      Lrecv_timed_error
+    movzwl  RECV_POLLS+6(%rsp), %r14d
+    jmp     Lrecv_release
+Lrecv_timed_error:
+    ERRNO   %r13d
+Lrecv_release:
+    xor     %edi, %edi
+    xor     %esi, %esi
+    CALL_GLOBAL pthread_setcancelstate
+    mov     RECV_THREAD(%rsp), %rax
+    mov     RECV_HANDLER+16(%rsp), %rcx
+    mov     %rcx, 8(%rax)                 /* pthread_cleanup_pop */
+    mov     RECV_QUEUE(%rsp), %edi
+    CALL_GLOBAL close$NOCANCEL
+Lrecv_restore_cancel:
+    mov     RECV_CANCEL(%rsp), %edi
+    xor     %esi, %esi
+    CALL_GLOBAL pthread_setcancelstate
+    test    %r14d, %r14d
+    jnz     Lrecv_datagram
+    jmp     8f
+Lrecv_no_queue:
+    xor     %r14d, %r14d
+    ERRNO   %r13d
+    jmp     Lrecv_restore_cancel
+
+Lrecv_unarmed:
+    mov     $-1, %edx
+    jmp     Lrecv_poll_socket
+Lrecv_immediate:
+    xor     %edx, %edx
+Lrecv_poll_socket:
+    mov     DISCV5_SHELL_SOCKET(%rbx), %eax
+    mov     %eax, RECV_POLLS(%rsp)
+    movl    $OS_POLLIN, RECV_POLLS+4(%rsp)
+    lea     RECV_POLLS(%rsp), %rdi
     mov     $1, %esi
     CALL_GLOBAL poll
     xor     %r13d, %r13d
     test    %eax, %eax
     js      7f
     jz      8f
-    movl    $OS_SOCKADDR_SIZE, 128(%rsp)
+Lrecv_datagram:
+    movl    $OS_SOCKADDR_SIZE, RECV_LEN(%rsp)
     mov     DISCV5_SHELL_SOCKET(%rbx), %rdi
     lea     DISCV5_EV_DG_DATA(%r12), %rsi
     mov     $DISCV5_MAX_PACKET, %edx
     mov     $OS_MSG_DONTWAIT, %ecx
-    mov     %rsp, %r8
-    lea     128(%rsp), %r9
+    lea     RECV_ADDR(%rsp), %r8
+    lea     RECV_LEN(%rsp), %r9
     CALL_GLOBAL recvfrom
     test    %rax, %rax
     js      7f
     mov     %rax, %r14
-    mov     %rsp, %rdi
+    lea     RECV_ADDR(%rsp), %rdi
     lea     DISCV5_EV_DG_FROM(%r12), %rsi
     call    discv5_shell_endpoint
     mov     $OS_EAFNOSUPPORT, %r13d
@@ -386,7 +482,9 @@ FUNCTION discv5_shell_receive
     movq    $DISCV5_EVENT_IDLE, DISCV5_EV_KIND(%r12)
     mov     %r13, DISCV5_EV_ERROR(%r12)
 9:  xor     %eax, %eax
-    SLEAVE  152
+    SLEAVE  RECV_FRAME
+Lrecv_cancel_close:
+    jmp     _close$NOCANCEL
 END_FUNCTION discv5_shell_receive
 
 /* discv5_shell_close(context) -> status 0: closes the socket. rbx context. */
