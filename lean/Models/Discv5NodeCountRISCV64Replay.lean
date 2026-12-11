@@ -121,10 +121,11 @@ structure LinuxBoundary (mapping : LinuxMapping) (initial : Machine)
     (currentlyEnabled .Ext_Zicfilp).run s = .ok false s
   fetchRAM : ∀ s, Preserves initial s → FetchLease mapping s base
   dataRAM : ∀ s, Preserves initial s → ∀ address width,
-    (width = 1 ∨ width = 8) → authorizes context table address width →
+    (width = 1 ∨ width = 8) → address.toNat % width = 0 →
+    authorizes context table address width →
     OrdinaryRead mapping s address width (.Load .Data)
   addressUnmasked : ∀ s, Preserves initial s → ∀ address width,
-    authorizes context table address width →
+    (width = 1 ∨ width = 8) → authorizes context table address width →
     (transform_effective_address (.Virtaddr address) (.Load .Data)).run s = .ok (.Virtaddr address) s
   status : ∃ status, initial.regs.get? .mstatus = some status ∧ _get_Mstatus_MPRV status = 0#1
   translation : ∀ s, Preserves initial s → ∃ mode,

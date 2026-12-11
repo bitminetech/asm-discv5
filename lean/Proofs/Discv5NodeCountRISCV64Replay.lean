@@ -240,7 +240,11 @@ theorem read_vmem {mapping : LinuxMapping} {initial s : Machine} {base : Address
   obtain ⟨mode, translated⟩ := env.platform.translation s same
   have atStatus := (same.registers .mstatus rfl).trans initialStatus
   have user := (same.registers .cur_privilege rfl).trans env.platform.user
-  have read := env.platform.dataRAM s same address width accepted allowed
+  have naturalAlignment : address.toNat % width = 0 := by
+    rcases accepted with rfl | rfl
+    · exact Nat.mod_one _
+    · exact aligned rfl
+  have read := env.platform.dataRAM s same address width accepted naturalAlignment allowed
   rcases accepted with rfl | rfl
   · exact byte_vmem_from_RAM status mode atStatus mprv user translated read
   · exact double_vmem_from_RAM status mode atStatus mprv user translated (aligned rfl) read
@@ -257,7 +261,7 @@ theorem read_from_register {mapping : LinuxMapping} {initial s : Machine} {base 
   have source : (get_transformed_data_addr register offset (.Load .Data) width).run s =
       .ok (.Ext_DataAddr_OK (.Virtaddr (address + offset))) s := by
     simp only [get_transformed_data_addr, ext_data_get_addr, run_bind, run_pure, reads,
-      env.platform.addressUnmasked s same _ width allowed]
+      env.platform.addressUnmasked s same _ width accepted allowed]
   have mappedRead := read_vmem env same (address + offset) width accepted allowed aligned
   simp only [EStateM.run] at source mappedRead
   simp [vmem_read, SailME.run, PreSail.PreSailME.run, ExceptT.run, ExceptT.mk,
