@@ -2,6 +2,8 @@ import ImportedProofs.Discv5ChallengeNew.ARM64.Authdata
 
 namespace Discv5.ChallengeNew.ARM64
 open Arm64 Crypto.ARM64.Imported
+open Crypto.Baseline (CallAccess)
+open Crypto.HMACSHA256 (regionSlice_inside)
 open Crypto.Poly1305.ARM64 (checkStraightLine decodeAt)
 open Discv5.Reseed.ARM64 (restoreCode restoreState return_code sp_mask_of_mod)
 set_option maxRecDepth 14000
@@ -37,6 +39,41 @@ theorem lookup_native {s v : State} {sha calls} (entry : Entry s sha calls)
         rw [← h, lookup_choice]; exact loaded)
       (finished.2.2.2.1.trans live)
     exact .retire (.localStep (by decide)) live fetched (first.symm ▸ tail)
+
+theorem store_granted {s v t : State} {sha calls seq} {steps : Nat}
+    {trace : List StoreBE.ARM64.Observation} {events : List InstructionObservation}
+    (entry : Entry s sha calls) (entered : StoreCall s v seq)
+    (actual : StoreBE.ARM64.Call (storeBase s.pc) v t steps trace)
+    (observed : events.map observedAccessEvent = trace.map storeAccess) :
+    ∀ e ∈ events, CallAccess (scope s sha) (observedAccessEvent e) := by
+  have facts := (_root_.ARM64.discv5_store_be.equal.memorySafety _ _ _ _ _
+    (store_entry entry entered) actual)
+  have member : storeCode s ∈ codeRegions s sha := by simp [storeCode, codeRegions]
+  intro e hit
+  have seen := List.mem_map_of_mem (f := observedAccessEvent) hit
+  rw [observed] at seen
+  obtain ⟨event, present, same⟩ := List.mem_map.mp seen
+  rw [← same]
+  refine ⟨?_, ?_, fun _ h => h, fun _ h => h⟩
+  · rintro p ⟨j, bound, rfl⟩
+    exact .inl (shared_code member ((facts.1 event present).2.2 j bound))
+  · intro p wrote
+    have written : p ∈ trace.filterMap StoreBE.ARM64.Observation.write :=
+      List.mem_filterMap.mpr ⟨event, present, wrote⟩
+    have within := facts.2.1 p written
+    rw [entered.output] at within
+    exact ⟨slotLoan s, by simp, regionSlice_inside _ 127 8 entry.slotValid (by change 127 + 8 ≤ 136; decide) _ within⟩
+
+theorem store_native {s v t : State} {sha calls seq steps}
+    {trace : List StoreBE.ARM64.Observation} (entry : Entry s sha calls)
+    (entered : StoreCall s v seq)
+    (actual : StoreBE.ARM64.Call (storeBase s.pc) v t steps trace) :
+    ∃ events, Replay s.pc v events t ∧ events.length = steps ∧
+      (∀ e ∈ events, CallAccess (scope s sha) (observedAccessEvent e)) := by
+  have allowed := (_root_.ARM64.discv5_store_be.equal.effects _ _ _ _ _ (store_entry entry entered) actual).1
+  obtain ⟨events, replay, count, observed⟩ :=
+    store_replay (base := s.pc) actual.retires allowed
+  exact ⟨events, replay, count, store_granted entry entered actual observed⟩
 
 theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     (frame : Frame s v.mem) (start : v.pc = site s.pc 200) (live : v.status = .Running)
@@ -77,8 +114,7 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     postIP (by decide) (by rw [displacement]; decide +kernel) postLive
   obtain ⟨t, trace, actual, ret, returnedSp, kept, endFrame, result, footprint⟩ :=
     store_advance entry before
-  have allowed := (_root_.ARM64.discv5_store_be.equal.effects _ _ _ _ _ (store_entry entry before) actual).1
-  obtain ⟨events, replay, _⟩ := store_replay (base := s.pc) actual.retires allowed
+  obtain ⟨events, replay, _, _⟩ := store_native entry before actual
   have endLive : t.status = .Running := (congrArg State.status kept).trans postLive
   refine ⟨t, _, choice.append (fragment.append (branch.append replay)), ret, endLive,
     returnedSp.trans postStack, endFrame, result, ?_⟩

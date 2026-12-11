@@ -106,23 +106,47 @@ private theorem store_operation {op : Instr} (member : op ∈ StoreBE.ARM64.inst
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact .localStep (by decide) | exact .binary _ _ _ _ _
 
+def storeAccess (event : StoreBE.ARM64.Observation) : AccessEvent where
+  reads p := ∃ j, j < 4 ∧ p = event.fetch + BitVec.ofNat 64 j
+  writes p := event.write = some p
+  releases _ := False
+  changesProtection _ := False
+
+private theorem store_observed_access (child : Word) (s : State) (op : Instr)
+    (fetched : (StoreBE.ARM64.program child).fetchMem s.mem s.pc = some op)
+    (member : op ∈ StoreBE.ARM64.instructions) :
+    observedAccessEvent (instructionObservation op s) =
+      storeAccess (StoreBE.ARM64.observation (StoreBE.ARM64.program child) s) := by
+  simp only [StoreBE.ARM64.instructions, List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals unfold observedAccessEvent storeAccess
+  all_goals congr 1
+  all_goals funext p
+  all_goals
+    simp [instructionObservation, dataAccesses, StoreBE.ARM64.observation, fetched,
+      StoreBE.ARM64.observedWrite, evalAddrMode, MemWidth.bytes, Nat.lt_one_iff]
+  exact eq_comm
+
+
 theorem store_replay {base child : Word} {s t : State} {count : Nat}
     {trace : List StoreBE.ARM64.Observation}
     (actual : StoreBE.ARM64.Retires (StoreBE.ARM64.program child) count trace s t)
     (allowed : ∀ e ∈ trace, e.leaf = true) :
-    ∃ events, Replay base s events t ∧ events.length = count := by
+    ∃ events, Replay base s events t ∧ events.length = count ∧
+      events.map observedAccessEvent = trace.map storeAccess := by
   induction actual with
-  | refl _ => exact ⟨[], .nil _, rfl⟩
+  | refl _ => exact ⟨[], .nil _, rfl, rfl⟩
   | @step before after finish n trail current next ih =>
     have source (p : Word) : (StoreBE.ARM64.program child).externAt? p = none := by
       simp [StoreBE.ARM64.program, Program.ofWords, Program.externAt?, Program.hookAtOff?]
-    obtain ⟨events, replay, count⟩ := ih fun e seen => allowed e (List.mem_cons_of_mem _ seen)
+    obtain ⟨events, replay, count, accesses⟩ := ih fun e seen => allowed e (List.mem_cons_of_mem _ seen)
     cases current with
     | exec live fetch =>
       have adm := fetch_from_unhooked (base := base) (source before.pc) fetch
       have head := allowed _ List.mem_cons_self
       simp [StoreBE.ARM64.observation, fetch] at head
-      exact ⟨_, .retire (store_operation head) live adm replay, by simp [count]⟩
+      exact ⟨_, .retire (store_operation head) live adm replay, by simp [count],
+        by simp only [List.map_cons, store_observed_access _ _ _ fetch head, accesses]⟩
     | halt_unmapped live missing _ =>
       have head := allowed _ List.mem_cons_self
       simp [StoreBE.ARM64.observation, missing] at head
