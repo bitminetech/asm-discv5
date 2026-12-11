@@ -744,6 +744,67 @@
       "proofModule": "Equal.Discv5ShellSendARM64Windows"
     },
     {
+      "function": "discv5_shell_send",
+      "isa": "arm64",
+      "os": "macos",
+      "profile": "linked-shell-macos-arm64-prebound-send",
+      "environment": {
+        "operations": [
+          {
+            "operation": "sendto",
+            "symbol": "_sendto",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 116,
+            "stubDelta": 18768,
+            "helperDelta": 432,
+            "commonDelta": -336,
+            "lazyBindIndex": 460,
+            "slotDelta": 55184,
+            "cookieDelta": 55248,
+            "binderSlotDelta": 38632
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 124,
+            "stubDelta": 18456,
+            "helperDelta": 432,
+            "commonDelta": -24,
+            "lazyBindIndex": 0,
+            "slotDelta": 54976,
+            "cookieDelta": 55248,
+            "binderSlotDelta": 38632
+          }
+        ],
+        "flags": 0,
+        "runtime": {
+          "macOS": "15.6",
+          "darwin": "24.6.0",
+          "dyld": "1286.10",
+          "libpthread": "536",
+          "xnu": "11417.140.69"
+        },
+        "fixups": "prebound-at-launch",
+        "cancellation": "enabled-pthread-at-sendto"
+      },
+      "localCalls": [
+        {
+          "offset": 80,
+          "function": "discv5_shell_sockaddr"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 164,
+      "macosSymbol": "_discv5_shell_send",
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSendARM64MacOS",
+      "requirements": "Discv5.ShellSend.ARM64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellSendARM64MacOS"
+    },
+    {
       "function": "discv5_shell_sockaddr",
       "isa": "riscv64",
       "os": "linux",
