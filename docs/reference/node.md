@@ -1178,6 +1178,7 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 - Supply valid scratch, ENR, record and state regions. The record payload occupies 1 to 300 bytes inside its `ByteList`. Serialize access to the routing state and keep the writable table and timer separate from the inputs, private stack and code.
 - On ARM64, align the argument and state buffers to 8 bytes and provide a 16-byte-aligned stack pointer with 224 private bytes for this function and its callees. The loader establishes the linked code images and executable continuation.
 - On x86-64, align the argument and state buffers to 8 bytes. Provide a readable return slot and 192 private bytes below the ABI-aligned entry stack pointer. Keep the caller-owned record payload outside that private stack. Read-only input ranges may overlap one another.
+- On Linux RISC-V, use the linked RV64GC/LP64D profile with stable ordinary RAM mappings. Align argument and state buffers to 8 bytes and provide a 16-byte-aligned stack pointer with 256 private bytes, including nested calls. Keep that stack separate from the caller-owned ENR and record, table, and timer. Keep executable code and the halfword-aligned continuation stable. Read-only input ranges may overlap.
 
 ### Function does
 
@@ -1207,6 +1208,7 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 
 - ARM64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot, record bytes, routing policy, refresh timer, all 13 linked call sites, permitted concurrent accesses, and the public address trace. Every execution stays within 215,171 retired instructions and 224 private stack bytes and preserves the required integer, SIMD, floating-point and platform state, including `x18`. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddARM64.lean)
 - x86-64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot and record bytes, the routing decision, refresh timer, all 13 linked call sites, memory grants, permitted concurrent accesses, and the public address trace. It preserves the required machine state and checks the modular stack pointer update on return. Every execution stays within 256,970 modeled instructions and 192 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddX86_64.lean)
+- Linux RISC-V. The `equal` proof checks the returned slot, exact installed or refreshed record, rollback, refresh timer, and all 13 linked call sites. It proves memory grants and peer-write commutation at instruction prefixes, including inside callees. Branches and addresses depend on the declared public routing policy and slot metadata. Compressed keys and record bytes can vary. The proof preserves required integer, floating-point, vector, and platform state and bounds execution by 250,000 retired instructions and 256 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddRISCV64.lean)
 
 ## Function `discv5_node_remove`
 

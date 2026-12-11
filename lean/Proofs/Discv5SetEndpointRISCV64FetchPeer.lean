@@ -1,4 +1,5 @@
 import Proofs.Discv5SetEndpointRISCV64DataPeer
+import Proofs.Discv5SetEndpointRISCV64ChildBoundary
 
 namespace Discv5.SetEndpoint.RISCV64
 open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1

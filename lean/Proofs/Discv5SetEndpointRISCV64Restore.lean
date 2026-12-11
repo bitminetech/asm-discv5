@@ -1,3 +1,4 @@
+import Proofs.Discv5SetEndpointRISCV64RestoreRegister
 import Proofs.Discv5SetEndpointRISCV64IPv6Second
 
 namespace Discv5.SetEndpoint.RISCV64
@@ -9,16 +10,6 @@ open Discv5.Bucket.RISCV64 (Placement view savedGpr saved_put)
 set_option linter.unusedSimpArgs false
 set_option maxRecDepth 4096
 set_option maxHeartbeats 2500000
-
-def destination (i : Nat) : Register :=
-  ([.x1, .x8, .x9, .x18, .x19, .x20, .x21, .x22, .x23, .x24, .x25, .x26, .x27] : List Register)[i]?.getD .x1
-
-theorem destination_type (i : Nat) : RegisterType (destination i) = Address := by
-  match i with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | _ + 13 => rfl
-
-def restoreValue (s : Machine) (i : Nat) (v : Address) : Machine :=
-  put s (destination i) (cast (destination_type i).symm v)
 
 private theorem destination_allowed (i : Nat) : volatile (destination i) = true := by
   match i with

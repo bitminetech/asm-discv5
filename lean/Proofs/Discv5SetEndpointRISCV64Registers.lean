@@ -1,4 +1,4 @@
-import Proofs.Discv5SetEndpointRISCV64NoRace
+import Proofs.Discv5SetEndpointRISCV64Endpoint
 
 namespace Discv5.SetEndpoint.RISCV64
 open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1

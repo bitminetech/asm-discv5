@@ -1,5 +1,6 @@
 import Proofs.Discv5SetEndpointRISCV64EntryWords
 import Proofs.Discv5SetEndpointRISCV64ReplayPeer
+import Proofs.Discv5SetEndpointRISCV64PublicCompleted
 
 namespace Discv5.SetEndpoint.RISCV64
 open LeanRV64D LeanRV64D.Functions Discv5.Baseline Discv5.RISCV64.LinuxRAM

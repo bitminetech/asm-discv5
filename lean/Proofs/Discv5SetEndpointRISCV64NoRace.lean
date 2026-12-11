@@ -1,3 +1,4 @@
+import Proofs.Discv5SetEndpointRISCV64Patch
 import Proofs.Discv5SetEndpointRISCV64NativeObserved
 import Proofs.Discv5SetEndpointRISCV64PublicCompleted
 
@@ -42,31 +43,5 @@ theorem completed_contexts_disjoint {p q : Placement} {s t x y : Machine} {base 
   · rintro ⟨written,addrA,touched,physA⟩
     obtain ⟨addrB,loanB,physB⟩ := physical_write_granted (grantsB f memberF) written
     exact separate.2 _ _ loanB (granted_footprint_protected (grantsA e memberE) touched) (physB.trans physA.symm)
-
-theorem patch_protected_byte {p : Placement} {initial current : Machine} {base peer address : Address}
-    {byte : BitVec 8} (outside : PeerOutside p initial base peer)
-    (within : Protected initial base address) :
-    (view p (patchRAM current peer byte)).byteAt address = (view p current).byteAt address :=
-  congrArg (fun value : Option (BitVec 8) => value.getD 0) (patchRAM_outside _ _ _ _
-    (fun eq => outside.2 address within (BitVec.eq_of_toNat_eq eq)))
-
-theorem patch_stable {p : Placement} {initial current : Machine} {peer : Address} {byte : BitVec 8}
-    (stable : Stable p initial current) (ordinary : p.ordinary peer) :
-    Stable p initial (patchRAM current peer byte) :=
-  ⟨stable.1.trans ⟨fun _ _ => rfl,rfl,rfl,rfl,rfl⟩,stable.2.trans (RAMFrame.insert ordinary byte)⟩
-
-theorem patch_frame {p : Placement} {initial current : Machine} {base peer : Address} {byte : BitVec 8}
-    (frame : Frame p initial current) (outside : PeerOutside p initial base peer) :
-    Frame p (patchRAM initial peer byte) (patchRAM current peer byte) := by
-  refine ⟨⟨?_,?_⟩,?_⟩
-  · exact ⟨frame.stable.1.registers,frame.stable.1.tags,frame.stable.1.effects,frame.stable.1.cycles,frame.stable.1.choices⟩
-  · exact fun a metadata => (patch_stable frame.stable outside.1).2 a metadata |>.trans ((RAMFrame.insert (s := initial) outside.1 byte a metadata).symm)
-  · intro a notOwned
-    by_cases eq : a = peer
-    · subst a
-      simp [patchRAM]
-    · have natEq : a.toNat ≠ peer.toNat := fun h => eq (BitVec.eq_of_toNat_eq h)
-      rw [patchRAM_outside _ _ _ _ natEq,patchRAM_outside _ _ _ _ natEq]
-      exact frame.outside a notOwned
 
 end Discv5.SetEndpoint.RISCV64

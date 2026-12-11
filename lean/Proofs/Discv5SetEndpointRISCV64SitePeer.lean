@@ -1,5 +1,7 @@
 import Proofs.Discv5SetEndpointRISCV64ScalarPeer
 import Proofs.Discv5SetEndpointRISCV64FetchPeer
+import Proofs.Discv5SetEndpointRISCV64Children
+import Proofs.Discv5EntrySetRISCV64Execute
 
 namespace Discv5.SetEndpoint.RISCV64
 open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1

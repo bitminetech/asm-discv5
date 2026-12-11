@@ -1,4 +1,6 @@
 import Proofs.Discv5SetEndpointRISCV64RegisterStep
+import Proofs.Discv5SetEndpointRISCV64Patch
+import Proofs.Discv5NodeRemoveRISCV64Store
 
 namespace Discv5.SetEndpoint.RISCV64
 open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1 PreSail
