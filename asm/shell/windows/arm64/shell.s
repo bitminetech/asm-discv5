@@ -1,6 +1,6 @@
 /*
  * asm-discv5 shell for Windows on ARM64: one UDP socket, the clock and random
- * bytes, through Winsock 2, kernel32 and bcrypt.
+ * bytes, through Winsock 2, the realtime API and bcrypt.
  * Requirements: docs/reference/shell.md. Layouts: include/discv5.inc.
  *
  * The functions use AAPCS64 and call the Windows APIs with the same
@@ -149,11 +149,15 @@ LOCAL_FUNCTION discv5_shell_endpoint
     ret
 END_FUNCTION discv5_shell_endpoint
 
-/* discv5_shell_now() -> milliseconds since boot, from GetTickCount64. */
+/* discv5_shell_now() -> interrupt time in milliseconds, including sleep. */
 LOCAL_FUNCTION discv5_shell_now
-    SENTER  0
-    CALL_GLOBAL GetTickCount64
-    SLEAVE  0
+    SENTER  16
+    mov     x0, sp                   /* Eight-byte output in the local area. */
+    CALL_GLOBAL QueryInterruptTimePrecise
+    ldr     x0, [sp]
+    mov     x9, #10000
+    udiv    x0, x0, x9
+    SLEAVE  16
 END_FUNCTION discv5_shell_now
 
 /*

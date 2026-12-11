@@ -38,4 +38,4 @@ deps="$deps $out/rlp.o"
     "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/windows" "$root/tests/runner/abi_$isa.s" \
     "$out/libasm-discv5.a" $deps -o "$out/runner.exe"
 /opt/llvm-mingw/bin/$mingw-clang $march -std=c11 -O2 -Wall -Wextra -Werror -static \
-    "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -lws2_32 -lbcrypt -o "$out/node.exe"
+    "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -lws2_32 -lbcrypt -lmincore -o "$out/node.exe"

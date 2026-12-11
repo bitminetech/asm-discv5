@@ -35,7 +35,7 @@ UDP socket, clock and random bytes.
 |---|---|---|
 | Linux | System calls `socket`, `setsockopt`, `bind`, `getsockname`, `sendto`, `recvfrom`, `ppoll`, `clock_gettime`, `getrandom`, `close` | Linux 3.17 or later, for `getrandom`. Numbers and layouts from the kernel uapi headers of each ISA, as in Debian trixie |
 | macOS | libSystem functions of the `# uses` lines in [platform/deps.sh](../../platform/deps.sh) | macOS 11.0 or later |
-| Windows | Winsock 2.2, `GetTickCount64`, `BCryptGenRandom` | Windows 10 or later |
+| Windows | Winsock 2.2, `QueryInterruptTimePrecise`, `BCryptGenRandom` | Windows 10 or later |
 
 - The OS calls use their own native stack, beyond the stack limit of the library's functions.
 
@@ -125,8 +125,8 @@ discv5_shell_clock(tick) -> status
 
 - Linux: `clock_gettime(CLOCK_MONOTONIC)` and `getrandom`.
 - On Linux RISC-V, a zero millisecond result skips `getrandom`, even when the clock read succeeded. For a nonzero result it requests 32 bytes with flags zero and requires a return count of exactly 32.
-- macOS: `clock_gettime_nsec_np(CLOCK_MONOTONIC)` and `getentropy`.
-- Windows: `GetTickCount64` and `BCryptGenRandom` with the system RNG.
+- macOS: `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)` and `getentropy`.
+- Windows: `QueryInterruptTimePrecise` and `BCryptGenRandom` with the system RNG.
 
 ### Function never
 
@@ -445,19 +445,20 @@ discv5_shell_now() -> milliseconds
 
 ### Caller must
 
+- Compute absolute deadlines using samples from this provider.
 - On Linux ARM64 and RISC-V, provide an aligned stack and a private, writable and readable 16-byte `timespec` slot below it for the duration of the call.
 - On Linux x86-64, provide a SysV-aligned stack with a readable return slot and a separate private 24-byte frame below it. The first 16 bytes of that frame form the readable and writable `timespec` slot. Treat the clock outcome, successful sample and offsets written by Linux as public for the trace model.
 - On Linux, provide the synchronous `clock_gettime` boundary for the native Linux ABI. Linux may copy part of the slot before reporting an error. The call leaves no pending access to the slot.
 - On macOS x86-64, provide a System V aligned stack with a readable return slot and a separate private 16-byte writable frame below it. The loader binds the named `libSystem!clock_gettime_nsec_np` non-lazy GOT entry to the genuine executable API before the first call, keeps the code and slot stable, and excludes API interposition and replacement. The synchronous API preserves the System V callee-saved state and caller-owned memory. Its own stack and TLS are outside the modeled frame.
 - On macOS ARM64, the loader resolves the named `libSystem!clock_gettime_nsec_np` non-lazy GOT entry to the genuine executable API before the first call, keeps the entry and checked code stable, and loads code and GOT with a common page-compatible slide. The API returns synchronously and preserves the native callee-saved state. The loader configuration excludes interposition and replacement of that API.
-- On Windows x86-64, the System V shell entry calls the named `KERNEL32.dll!GetTickCount64` import using the Windows x64 API convention and 32-byte home area. The loader resolves the named IAT entry to the genuine executable API, keeps the import slot and checked caller and thunk stable, and applies a common executable slide. The API returns synchronously, preserves Windows x64 nonvolatile state, and writes only its home area among the modeled caller-owned bytes.
-- On Windows ARM64, the loader resolves the named `KERNEL32.dll!GetTickCount64` import to the genuine executable API entry, keeps its import slot and checked code stable through the call, and loads the main code and thunk with a common page-compatible slide. The API returns synchronously and preserves the native callee-saved state.
+- On Windows x86-64, the System V shell entry calls the named `api-ms-win-core-realtime-l1-1-1.dll!QueryInterruptTimePrecise` import using the Windows x64 API convention. Provide a private 40-byte frame for the 32-byte home area and aligned 8-byte output. The loader resolves the named IAT entry to the genuine executable API, keeps the import slot and checked caller and thunk stable, and applies a common executable slide. The API returns synchronously, preserves Windows x64 nonvolatile state, and writes the unsigned 64-bit sample to the output loan and may write its home area. It retains no access to either after return.
+- On Windows ARM64, the loader resolves the named `api-ms-win-core-realtime-l1-1-1.dll!QueryInterruptTimePrecise` import to the genuine executable API entry, keeps its import slot and checked code stable through the call, and loads the main code and thunk with a common page-compatible slide. Provide a private 80-byte stack frame with an aligned 8-byte output loan. The synchronous API writes the unsigned 64-bit sample to that loan, preserves the native callee-saved state, and retains no access to the loan after return.
 
 ### Function does
 
-- Returns 0 when the clock fails (Linux and macOS).
-- On macOS, invokes `clock_gettime_nsec_np(CLOCK_MONOTONIC)` once and returns its nanosecond result divided by 1000000.
-- On Windows ARM64, invokes `GetTickCount64` once and returns its millisecond result.
+- Returns 0 when the clock fails on Linux or macOS. Zero can also be a valid millisecond sample.
+- On macOS, invokes `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)` once and returns its unsigned 64-bit nanosecond result divided by 1000000. The clock includes time spent asleep. The adapter converts the returned finite-width sample.
+- On Windows, invokes `QueryInterruptTimePrecise` once and divides the unsigned 64-bit result in 100-nanosecond units by 10000, truncating submilliseconds. Interrupt time includes time spent asleep.
 - On Linux, invokes `clock_gettime(CLOCK_MONOTONIC)` once. A successful result supplies nonnegative seconds and normalized nanoseconds. The adapter returns `seconds * 1000 + nanoseconds / 1000000` in the unsigned 64-bit return register, truncating submilliseconds and wrapping modulo 2⁶⁴.
 
 ### Function never
@@ -466,7 +467,7 @@ discv5_shell_now() -> milliseconds
 
 ### Limits
 
-- Stack of its own: 32 bytes on Linux x86-64, 16 bytes on Linux ARM64, 16 bytes on Linux RISC-V, 16 bytes on macOS x86-64, 64 bytes on macOS ARM64, 48 bytes on Windows x86-64, 64 bytes on Windows ARM64 (x86-64 return address included). OS calls add their own.
+- Stack of its own: 32 bytes on Linux x86-64, 16 bytes on Linux ARM64, 16 bytes on Linux RISC-V, 16 bytes on macOS x86-64, 64 bytes on macOS ARM64, 48 bytes on Windows x86-64, 80 bytes on Windows ARM64 (x86-64 return address included). OS calls add their own.
 
 ### ABI
 
@@ -479,11 +480,7 @@ discv5_shell_now() -> milliseconds
 - `equal` covers Linux RISC-V under the declared clock boundary, including error returns and partial writes. It bounds user instructions and the single environment step. The timing model accounts for multiplication and division costs using their public operands. Linux supplies the elapsed time spent inside the syscall. [Expected Lean statement](../../lean/Requirements/Discv5ShellNowLinuxRISCV64.lean) · [Linux v6.12 syscall assignment](https://github.com/torvalds/linux/blob/v6.12/include/uapi/asm-generic/unistd.h) · [Linux v6.12 clock implementation](https://github.com/torvalds/linux/blob/v6.12/kernel/time/time.c)
 - `equal` covers Linux ARM64 under the same clock contract. The proof checks the fetched `SVC #0`, the native arguments and stack lease, the error path, and the conversion of a successful sample to milliseconds. [Expected Lean statement](../../lean/Requirements/Discv5ShellNowARM64Linux.lean)
 - `equal` covers Linux x86-64 under the declared clock boundary. It checks syscall 228, completion within 17 modeled steps, the stack lease, and the return value after success or a partial-write failure. The timing model uses public multiplication and division operands. [Expected Lean statement](../../lean/Requirements/Discv5ShellNowX86_64Linux.lean)
-- `equal` covers Windows x86-64 under the stated named-loader and synchronous API boundary. It checks the linked call, import thunk and named IAT slot, preserves the System V caller state, and returns the API result. The model allows the API's volatile state and home-area writes; system-library instructions and elapsed time are outside the six-event bound. [Expected Lean statement](../../lean/Requirements/Discv5ShellNowX86_64Windows.lean) · [Local Lean reference](../../lean/Reference/Discv5ShellNowSystem.lean)
-- `equal` covers Windows ARM64 under the stated loader and `GetTickCount64` boundary assumptions. It checks the linked call, import thunk and named IAT slot, preserves the caller ABI and stack frame, and returns the API result. The boundary is assumed to complete; system-library instructions and elapsed time are outside the modeled instruction bound. [Expected Lean statement](../../lean/Requirements/Discv5ShellNowARM64Windows.lean) · [Local Lean reference](../../lean/Reference/Discv5ShellNowSystem.lean)
 
-- `equal` covers macOS x86-64 under the stated loader and synchronous API boundary. It checks the direct GOT call and non-lazy named binding, preserves the caller ABI and private stack, and converts returned nanoseconds to milliseconds. The model bounds execution by nine events; library instructions and elapsed time are outside that bound. [Expected Lean statement](../../lean/Requirements/Discv5ShellNowX86_64MacOS.lean) · [Local Lean reference](../../lean/Reference/Discv5ShellNowSystem.lean)
-- `equal` covers macOS ARM64 under the stated loader and `clock_gettime_nsec_np` boundary assumptions. It checks the linked call, local GOT thunk and the non-lazy named binding, preserves the caller ABI and stack frame, and converts the returned nanoseconds to milliseconds. The API must complete; library instructions and elapsed time are outside the modeled bound. [Expected Lean statement](../../lean/Requirements/Discv5ShellNowARM64MacOS.lean) · [Local Lean reference](../../lean/Reference/Discv5ShellNowSystem.lean)
 
 ## Type `ShellContext`
 
