@@ -1,0 +1,56 @@
+name: Windows UDP readiness probe
+
+on:
+  push:
+    branches: [verify/discv5-shell-receive-windows-readiness-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build both native probes with the repository toolchain
+        shell: bash
+        run: |
+          mkdir probe
+          docker build -t discv5-windows-probe -f platform/linux/Dockerfile platform/linux
+          docker run --rm --network=none --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src discv5-windows-probe sh -eu -c '
+            for isa in x86_64 aarch64; do
+              /opt/llvm-mingw/bin/$isa-w64-mingw32-clang -std=c11 -O2 -Wall -Wextra -Werror -static \
+                tests/runner/windows_udp_readiness_probe.c -lws2_32 -o "probe/$isa.exe"
+            done
+            sha256sum tests/runner/windows_udp_readiness_probe.c probe/*.exe
+          ' | tee probe/sha256.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-udp-readiness-probes
+          path: probe/
+  probe:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { isa: x86_64, runs-on: windows-2025, architecture: X64 }
+          - { isa: aarch64, runs-on: windows-11-arm, architecture: Arm64 }
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: { name: windows-udp-readiness-probes, path: probe }
+      - name: Record native Winsock loopback outcomes
+        shell: pwsh
+        run: |
+          $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+          if ($architecture -ne '${{ matrix.architecture }}') { throw "Unexpected architecture $architecture" }
+          "Commit $env:GITHUB_SHA, architecture $architecture, OS $([Environment]::OSVersion.VersionString)" | Tee-Object result.txt
+          Get-FileHash -Algorithm SHA256 "probe/${{ matrix.isa }}.exe" | Format-List | Out-String | Tee-Object result.txt -Append
+          & "probe/${{ matrix.isa }}.exe" 2>&1 | Tee-Object result.txt -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-udp-readiness-${{ matrix.isa }}
+          path: result.txt
