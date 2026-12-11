@@ -23,6 +23,8 @@ SHA256_ARM64 = {
 }
 RESEED_X86 = runpy.run_path(str(Path(__file__).with_name("check_reseed_x86_equal.py")))
 SHA256_X86 = RESEED_X86["SHA256_X86"]
+RESEED_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_reseed_riscv64_equal.py")))
+SHA256_RISCV64 = RESEED_RISCV64["SHA256_RISCV64"]
 HASH = runpy.run_path(str(Path(__file__).with_name("check_hash_import.py")))
 HASH_X86_HELPERS = runpy.run_path(str(Path(__file__).with_name("check_hash_x86_equal.py")))
 HASH_X86 = HASH_X86_HELPERS["HASH_X86"]
@@ -59,6 +61,12 @@ def imported_call(claim):
         if (claim.get("localCalls") or claim.get("localData") or specification != SHA256_X86
             or claim.get("executableExtent") != 147):
             raise ValueError("the x86-64 Reseed import must match the exact reviewed SHA-256 binding")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_reseed", "riscv64", None):
+        if (claim.get("localCalls") != [RESEED_RISCV64["COPY_CALL"]] or claim.get("localData")
+            or specification != SHA256_RISCV64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != 120):
+            raise ValueError("RISC-V Reseed requires its exact reviewed Copy and SHA-256 bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_hash", "arm64", None):
         if (claim.get("localCalls") != [HASH["COPY_CALL"]] or claim.get("localData")
@@ -200,6 +208,11 @@ def check_receipt(target, record, spec):
             raise ValueError(f"{target}: incomplete x86 Hash imported-call evidence")
         HASH_X86_HELPERS["check_receipt"](target, record, record["importedCalls"])
         return
+    if spec == SHA256_RISCV64:
+        if keys != {"importedCall", "copyCall"}:
+            raise ValueError(f"{target}: incomplete RISC-V Reseed evidence")
+        RESEED_RISCV64["check_receipt"](target, record)
+        return
     if spec != HASH_ARM64:
         if keys != {"importedCall"}:
             raise ValueError(f"{target}: expected the registered single imported call")
@@ -274,12 +287,18 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5HashX86_64.Call")
     if any(imported_call(claim) == SHA256_X86 for claim in claims):
         examples.append("set_option cbv.warning false")
+    if any(imported_call(claim) == SHA256_RISCV64 for claim in claims):
+        examples = ["import ImportedProofs.Discv5ReseedRISCV64.CallSites", *examples,
+                    "open LeanRV64D Discv5.Reseed.RISCV64"]
     for claim in claims:
         spec = imported_call(claim)
         if spec is None:
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
+            if spec == SHA256_RISCV64:
+                examples.extend(RESEED_RISCV64["lean_bindings"](record))
+                continue
             for kind in ("runner", "node"):
                 if spec == HASH_ARM64:
                     entries = [record["copyCall"][kind], *(record["importedCalls"][leaf["symbol"]][kind]
@@ -335,7 +354,12 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     has_x86 = any(imported_call(claim) in (SHA256_X86, HASH_X86) for claim in claims)
     keccak_isas = tuple(isa for isa, present in (("arm64", has_arm_hash), ("x86_64", has_x86_hash)) if present)
     has_arm = any(imported_call(claim) in (SHA256_ARM64, HASH_ARM64) for claim in claims)
+    has_riscv = any(imported_call(claim) == SHA256_RISCV64 for claim in claims)
+    if has_riscv and (has_x86 or has_arm):
+        raise ValueError("RISC-V imported proofs require their separate audited environment")
     spec = SHA256_ARM64 if has_arm else SHA256_X86
+    if has_riscv:
+        spec = SHA256_RISCV64
     root = Path(tempfile.mkdtemp(prefix="imported-equal-", dir=trusted / ".lake"))
 
     def prepare(path, specification, local_source, *, native_pin=None):
@@ -345,8 +369,15 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         git(path, "fetch", "--quiet", "--depth", "1", str(location), specification["revision"])
         git(path, "checkout", "--quiet", "--detach", "FETCH_HEAD")
         git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
-        pinned_source(path, trusted, specification, native_pin, keccak_isas)
+        if has_riscv:
+            git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
+            git(path, "fetch", "--quiet", "--depth", "1", str(location), RESEED_RISCV64["NATIVE_REVISION"])
+            RESEED_RISCV64["pinned_source"](path, trusted, git)
+        else:
+            pinned_source(path, trusted, specification, native_pin, keccak_isas)
         modules = [specification["module"]]
+        if has_riscv:
+            modules.append("Proofs.Reference")
         if has_x86 and (native_pin is None or has_x86_hash):
             for repo in (trusted, path):
                 packages = json.loads((repo / "lake-manifest.json").read_text())["packages"]
@@ -363,6 +394,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             if has_x86_hash:
                 modules.append(HASH_X86_HELPERS["KECCAK_X86"]["module"])
         subprocess.run(["lake", "build", *(f"+{module}:olean" for module in dict.fromkeys(modules))], cwd=path, check=True)
+        if has_riscv:
+            RESEED_RISCV64["pinned_sail"](path, trusted, git)
         return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
                                        cwd=path, text=True).strip()
 
@@ -380,7 +413,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         relative = artifact.relative_to(imported_objects)
         if (local_objects / relative).is_file():
             module = ".".join(relative.with_suffix("").parts)
-            if module not in allowed_overlap and not module.startswith("Arm64."):
+            same_model = module.startswith("Arm64.") or (has_riscv and module.startswith("LeanRV64D."))
+            if module not in allowed_overlap and not same_model:
                 raise ValueError(f"overlapping module providers for {module}")
     shutil.copytree(local_objects, mixed)
     if keccak is not None:
@@ -464,6 +498,10 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                 build_local(support)
 
     check = trusted / "tests/runner/lean/CheckImportedOverlay.lean"
+    if has_riscv:
+        subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
+                                          spec["module"], spec["checkedRoot"], spec["requirements"],
+                                          "Requirements.Discv5ReseedRISCV64"], check=True)
     for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64)), (SHA256_X86, (SHA256_X86, HASH_X86))):
         expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) in consumers)
         if expected_modules:

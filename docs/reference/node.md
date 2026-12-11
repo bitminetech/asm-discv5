@@ -352,9 +352,14 @@ discv5_reseed(state, entropy) -> nothing
   below RSP include the wrapper's 152 bytes, the nested call's 8-byte
   return slot, and the SHA-256 callee's 504 bytes.
   [x86-64 requirements](../../lean/Requirements/Discv5ReseedX86_64.lean)
-- Both wrappers stage the SSZ ByteList header and the exact 64 input bytes.
+- RISC-V Linux requirements bind the 128-byte relocatable caller, both relaxed
+  calls in the 120-byte runner and node callers, and the exact Copy and
+  SHA-256 images. The proof checks Linux User-mode translation and execution
+  with a 208-byte wrapper and a further 480 bytes for SHA-256. It uses the
+  independently pinned SHA-256 call path and the registered Copy theorem.
+  [RISC-V requirements](../../lean/Requirements/Discv5ReseedRISCV64.lean)
+- Each wrapper stages the SSZ ByteList header and the exact 64 input bytes.
   On ARM64 the 192-byte wrapper uses 416 further bytes for SHA-256.
-  Each callee is covered by its original pinned proof.
 - Every fetched instruction and data access is checked against the active
   permissions and the call's borrow. Under permitted peer interference,
   the complete call preserves the serial ABI, digest, and trace. Each call

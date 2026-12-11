@@ -192,8 +192,9 @@ def bind_local_calls(checked, expected, registry):
         environment = registry["environment_boundary"](claim)
         rng_import = registry["system_rng_import"](claim)
         send_imports = registry["system_windows_send_imports"](claim)
-        imported_hash = registry["imported_call"](claim) == registry["IMPORTED"]["HASH_ARM64"]
-        if imported_hash:
+        imports = registry["IMPORTED"]
+        imported_copy = registry["imported_call"](claim) in (imports["HASH_ARM64"], imports["SHA256_RISCV64"])
+        if imported_copy:
             branches = None
         elif send_imports:
             branches = arm64_calls(body[:claim["executableExtent"]], [*bindings, *send_imports])
@@ -226,11 +227,11 @@ def bind_local_calls(checked, expected, registry):
                     caller_pc, callee_pc = int(source["address"], 16), int(destination["address"], 16)
                     if source["sha256"] != destination["sha256"]:
                         raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
-                    if imported_hash:
+                    if imported_copy:
                         linked = records["copyCall"][kind]
                         instruction_pc = caller_pc + offset
                         if (linked["instruction"], linked["destination"]) != (hex(instruction_pc), hex(callee_pc)):
-                            raise ValueError(f"{target}/{kind}: imported Hash's Copy edge differs")
+                            raise ValueError(f"{target}/{kind}: imported caller's Copy edge differs")
                     elif isa == "riscv64" and kind == "archive":
                         matching = [reloc for reloc in source["localRelocations"]
                                     if reloc["offset"] == offset and reloc.get("targetSymbol") == name
@@ -599,7 +600,7 @@ def bind_macos_lazy_close(path, tools, environment, address, body, stub_image, h
             "commonEncoding": common_image.hex(), "artifactSha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None):
+def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None, riscv_source=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
     registry = runpy.run_path(str(here / "check_equal.py"))
@@ -618,7 +619,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
         if spec := registry["imported_call"](claim):
-            if imported_source is None:
+            if (riscv_source if spec == registry["IMPORTED"]["SHA256_RISCV64"] else imported_source) is None:
                 raise ValueError("missing exact imported source for linked image verification")
             native_calls = build / f"linux-{isa}" / "calls.txt"
             actual = {callee for caller, callee in (row.split() for row in native_calls.read_text().splitlines())
@@ -639,6 +640,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     raise ValueError("missing exact Keccak-256 proof source")
                 artifacts = support["HASH_X86_HELPERS"]["exact_artifacts"](
                     build, body, tools, imported_source, keccak_source)
+            elif spec == support["SHA256_RISCV64"]:
+                artifacts = support["RESEED_RISCV64"]["exact_artifacts"](
+                    build, here.resolve().parents[1], body, tools, riscv_source, riscv_calls)
             elif spec == support["SHA256_X86"]:
                 artifacts = support["RESEED_X86"]["exact_artifacts"](build, body, tools, imported_source)
             else:
@@ -820,8 +824,9 @@ if __name__ == "__main__":
     parser.add_argument("--modeled-data", type=Path)
     parser.add_argument("--imported-source", type=Path)
     parser.add_argument("--keccak-source", type=Path)
+    parser.add_argument("--riscv-source", type=Path)
     args = parser.parse_args()
     claims = json.loads(args.registry.read_text())["claims"]
     with redirect_stdout(sys.stderr):
-        records = verify(args.build, claims, args.modeled, args.modeled_data, args.imported_source, args.keccak_source)
+        records = verify(args.build, claims, args.modeled, args.modeled_data, args.imported_source, args.keccak_source, args.riscv_source)
     print(json.dumps(records))

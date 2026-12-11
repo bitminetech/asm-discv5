@@ -101,18 +101,35 @@ private def checkImportedTheorem (source : Environment) (module theoremName requ
       IO.println s!"EXACT ADAPTER DEPENDENCY {lower} {n}"
   return count
 
+private def checkLinkedTheorem (source : Environment) (module theoremName : Name) :
+    MetaM Nat := do
+  let actual ← getEnv
+  let some provider := source.getModuleIdx? module
+    | throwError "missing upstream module {module}"
+  let some (.thmInfo _) := source.find? theoremName
+    | throwError "missing upstream theorem {theoremName}"
+  unless source.getModuleIdxFor? theoremName == some provider &&
+      actual.getModuleIdx? module == actual.getModuleIdxFor? theoremName do
+    throwError "wrong declaration provider for {theoremName}"
+  checkClosure source theoremName
+
 def main (args : List String) : IO Unit := do
   let discv :: crypto :: mixed :: module :: theoremName :: requirements :: expectedModules := args
     | throw (IO.userError "usage: CheckImportedOverlay LOCAL_PATH UPSTREAM_PATH MIXED_PATH MODULE THEOREM REQUIREMENTS EXPECTED...")
   unless !expectedModules.isEmpty do throw (IO.userError "missing imported-proof consumers")
   let localEnv ← atPath discv [`Proofs.Baseline]
   let localBytes ← atPath discv [`EthLib.Base.Bytes]
-  let upstream ← atPath crypto [module.toName]
+  let riscv := module.toName == `Proofs.RISCV64.ModeledBaseline
+  let imported := if riscv then [module.toName, `Proofs.Reference] else [module.toName]
+  let upstream ← atPath crypto imported
   let copy ← if module.toName == `Proofs.Keccak256.ARM64Equal then
     some <$> atPath discv [`Equal.Discv5CopyARM64]
+  else if riscv then
+    some <$> atPath discv [`Equal.Discv5CopyRISCV64]
   else
     pure none
-  let combined ← atPath mixed (expectedModules.map String.toName)
+  let modules := if riscv then imported ++ expectedModules.map String.toName else expectedModules.map String.toName
+  let combined ← atPath mixed modules
   let counts ← (do
     let a ← checkModule localEnv `Proofs.Baseline
     let b ← checkModule localBytes `EthLib.Base.Bytes
@@ -121,6 +138,16 @@ def main (args : List String) : IO Unit := do
     let declarations ← checkImportedTheorem upstream module.toName theoremName.toName requirements.toName
     let copyDeclarations ← match copy with
       | none => pure 0
-      | some original => checkClosure original `ARM64.discv5_copy.equal
-    return [a, b, c, d, declarations, copyDeclarations] : MetaM (List Nat)).toIO {fileName := "CheckImportedOverlay", fileMap := default} {env := combined}
+      | some original =>
+        checkClosure original (if riscv then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
+    let riscvDeclarations ← if riscv then do
+      let leaf := `Crypto.RISCV64.SailPort.sha_call_path
+      let (_, closure) := ((CollectAxioms.collect theoremName.toName).run upstream).run {}
+      unless closure.visited.contains leaf do
+        throwError "the independently checked SHA-256 root does not depend on its call theorem"
+      let call ← checkLinkedTheorem upstream `Proofs.RISCV64.SailCall leaf
+      let digest ← checkLinkedTheorem upstream `Proofs.Reference `Crypto.Reference.sha256_matches_fips
+      pure [call, digest]
+    else pure []
+    return [a, b, c, d, declarations, copyDeclarations] ++ riscvDeclarations : MetaM (List Nat)).toIO {fileName := "CheckImportedOverlay", fileMap := default} {env := combined}
   IO.println s!"IMPORTED DECLARATIONS PASS {theoremName} {counts.1}"
