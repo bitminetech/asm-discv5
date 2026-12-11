@@ -140,9 +140,10 @@ discv5_message_decrypt(header, key, packet, message) -> status
 
 ### Proofs
 
-- ARM64 [requirements](../../lean/Requirements/Discv5MessageDecryptARM64.lean) cover
-  the Linux, Windows, and macOS wrapper and bind the exact Copy and AES-128-GCM
-  OPEN proofs. The reference uses the pinned EthLib message codec.
+- The [x86-64 requirements](../../lean/Requirements/Discv5MessageDecryptX86_64.lean) and
+  [ARM64 requirements](../../lean/Requirements/Discv5MessageDecryptARM64.lean) cover
+  Linux, Windows, and macOS. They bind the exact Copy and AES-128-GCM OPEN proofs
+  and use the pinned EthLib message codec.
 - `discv5_on_datagram` establishes the matching header and packet by successful
   packet decode before dispatch to `discv5_on_message_packet` or
   `discv5_on_handshake`. The [decoded call adapter](../../lean/ImportedProofs/Discv5MessageDecrypt/DecodedCall.lean)
@@ -268,7 +269,7 @@ A node ID: 32 bytes, Keccak-256 of the public key.
 
 | ISA | Linux | Windows | macOS | `equal` |
 |---|---|---|---|---|
-| x86-64 | ✅ | ✅ | ✅ |  |
+| x86-64 | ✅ | ✅ | ✅ | [Requirements](../../lean/Requirements/Discv5MessageDecryptX86_64.lean) |
 | ARM64 | ✅ | ✅ | ✅ |  |
 | RISC-V | ✅ |  |  |  |
 

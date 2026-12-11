@@ -194,7 +194,7 @@ def bind_local_calls(checked, expected, registry):
         send_imports = registry["system_windows_send_imports"](claim) or registry["system_macos_send_imports"](claim)
         imports = registry["IMPORTED"]
         imported_copy = registry["imported_call"](claim) in (
-            imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["CTR_ARM64"],
+            imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"], imports["CTR_ARM64"],
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"])
         if imported_copy:
             branches = None
@@ -660,7 +660,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         if spec := registry["imported_call"](claim):
             support = registry["IMPORTED"]
             provider = (ctr_source if spec == support["CTR_ARM64"] else
-                        gcm_source if spec == support["GCM_ARM64"] else
+                        gcm_source if support["gcm_import"](spec) else
                         riscv_source if support["riscv_import"](spec) else imported_source)
             if provider is None:
                 raise ValueError("missing exact imported source for linked image verification")
@@ -676,6 +676,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     build, ctr_source, expected_body=body, expected_copy=expected[isa, "discv5_copy"])
             elif spec == support["GCM_ARM64"]:
                 artifacts = support["MESSAGE_DECRYPT"]["verify"](
+                    build, body, expected[isa, "discv5_copy"], tools, gcm_source)
+            elif spec == support["GCM_X86"]:
+                artifacts = support["MESSAGE_DECRYPT_X86"]["verify"](
                     build, body, expected[isa, "discv5_copy"], tools, gcm_source)
             elif spec == support["HASH_ARM64"]:
                 if keccak_source is None:

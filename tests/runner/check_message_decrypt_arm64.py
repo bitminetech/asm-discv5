@@ -1,10 +1,12 @@
 """Bind the ARM64 message opener, Copy and transitive AES-GCM OPEN images."""
 
+from contextlib import contextmanager
 import hashlib
 from pathlib import Path
 import re
 import runpy
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 
@@ -119,8 +121,30 @@ def extract_member(archive, member, directory, scratch):
     return path
 
 
+@contextmanager
+def crypto_checkers(source):
+    """Resolve sibling checker imports only from the exact crypto checkout."""
+    directory = source / "tests/runner"
+    names = {path.stem for path in directory.glob("*.py")}
+    previous = {name: sys.modules.pop(name) for name in names if name in sys.modules}
+    original_path = sys.path[:]
+    sys.path.insert(0, str(directory))
+    try:
+        yield
+    finally:
+        sys.path[:] = original_path
+        for name in names:
+            sys.modules.pop(name, None)
+        sys.modules.update(previous)
+
+
 def verify(build, wrapper, copy_image, tools, crypto_source):
     check_crypto_source(crypto_source)
+    with crypto_checkers(crypto_source):
+        return _verify(build, wrapper, copy_image, tools, crypto_source)
+
+
+def _verify(build, wrapper, copy_image, tools, crypto_source):
     demand(len(wrapper) == 200 and len(copy_image) == 48, "unexpected wrapper or Copy extent")
     demand(all(wrapper[site:site + 4] == BRANCH for site, _ in SITES), "missing canonical call holes")
     upstream = crypto_source / "tests/runner"

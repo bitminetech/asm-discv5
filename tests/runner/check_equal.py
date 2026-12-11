@@ -404,7 +404,7 @@ def check_context(args, claims):
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
              "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
-             "tests/runner/check_message_decrypt_arm64.py",
+             "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
              "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
              "tests/runner/lean/CheckImportedOverlay.lean",
@@ -474,9 +474,12 @@ def build_expected(trusted, claims):
             "Proofs.Discv5BucketRISCV64Spills", "Proofs.Discv5CopyRISCV64RAM",
         ))
     has_arm_gcm = any(imported_call(claim) == IMPORTED["GCM_ARM64"] for claim in imported_claims)
+    has_x86_gcm = any(imported_call(claim) == IMPORTED["GCM_X86"] for claim in imported_claims)
+    if has_x86_gcm:
+        targets.add("Equal.Discv5CopyX86_64")
     if has_hash or has_arm_gcm:
         targets.add("Equal.Discv5CopyARM64")
-    if has_arm_gcm:
+    if has_arm_gcm or has_x86_gcm:
         targets.update(("Models.Discv5MessageDecryptImage", "Reference.Discv5MessageDecrypt"))
     if any(imported_call(claim) == IMPORTED["CTR_ARM64"] for claim in imported_claims):
         targets.update(("Equal.Discv5CopyARM64", "Equal.Discv5SendPacketARM64",
@@ -666,7 +669,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         specification = imported_call(claim)
         if IMPORTED["riscv_import"](specification):
             path, providers = riscv_path, (riscv_source,)
-        elif specification == IMPORTED["GCM_ARM64"]:
+        elif IMPORTED["gcm_import"](specification):
             path, providers = gcm_path, (gcm_source,)
         elif specification == IMPORTED["CTR_ARM64"]:
             path, providers = ctr_path, (ctr_source,)
@@ -687,9 +690,10 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     # Replay and export each named closure with its exact provider.
     ordinary = [claim for claim in claims if not imported_call(claim)]
     imported = [claim for claim in claims
-                if imported_call(claim) and imported_call(claim) not in (IMPORTED["GCM_ARM64"], IMPORTED["CTR_ARM64"])
+                if imported_call(claim) and not IMPORTED["gcm_import"](imported_call(claim))
+                and imported_call(claim) != IMPORTED["CTR_ARM64"]
                 and not IMPORTED["riscv_import"](imported_call(claim))]
-    gcm = [claim for claim in claims if imported_call(claim) == IMPORTED["GCM_ARM64"]]
+    gcm = [claim for claim in claims if IMPORTED["gcm_import"](imported_call(claim))]
     ctr = [claim for claim in claims if imported_call(claim) == IMPORTED["CTR_ARM64"]]
     riscv = [claim for claim in claims if IMPORTED["riscv_import"](imported_call(claim))]
     if not split and sources:
@@ -729,7 +733,7 @@ def issue(args):
         overlay_path = lean_path
         imports = [claim for claim in claims if imported_call(claim)]
         riscv = [claim for claim in imports if IMPORTED["riscv_import"](imported_call(claim))]
-        gcm = [claim for claim in imports if imported_call(claim) == IMPORTED["GCM_ARM64"]]
+        gcm = [claim for claim in imports if IMPORTED["gcm_import"](imported_call(claim))]
         ctr = [claim for claim in imports if imported_call(claim) == IMPORTED["CTR_ARM64"]]
         other_imports = [claim for claim in imports if claim not in riscv and claim not in gcm and claim not in ctr]
         gcm_source = gcm_path = ctr_source = ctr_path = None
@@ -767,14 +771,15 @@ def issue(args):
         if imported_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, overlay_path, docker,
                                                [claim for claim in checked
-                                                if imported_call(claim) not in (IMPORTED["GCM_ARM64"], IMPORTED["CTR_ARM64"])
+                                                if not IMPORTED["gcm_import"](imported_call(claim))
+                                                and imported_call(claim) != IMPORTED["CTR_ARM64"]
                                                 and not IMPORTED["riscv_import"](imported_call(claim))])
         if riscv_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, riscv_path, docker,
                                                [claim for claim in checked if IMPORTED["riscv_import"](imported_call(claim))])
         if gcm_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, gcm_path, docker,
-                                               [claim for claim in checked if imported_call(claim) == IMPORTED["GCM_ARM64"]])
+                                               [claim for claim in checked if IMPORTED["gcm_import"](imported_call(claim))])
         if ctr_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, ctr_path, docker,
                                                [claim for claim in checked if imported_call(claim) == IMPORTED["CTR_ARM64"]])
