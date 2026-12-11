@@ -193,7 +193,8 @@ def bind_local_calls(checked, expected, registry):
         rng_import = registry["system_rng_import"](claim)
         send_imports = registry["system_windows_send_imports"](claim)
         imports = registry["IMPORTED"]
-        imported_copy = registry["imported_call"](claim) in (imports["HASH_ARM64"], imports["SHA256_RISCV64"])
+        imported_copy = registry["imported_call"](claim) in (imports["HASH_ARM64"], imports["SHA256_RISCV64"],
+                                                              imports["HASH_RISCV64"])
         if imported_copy:
             branches = None
         elif send_imports:
@@ -619,7 +620,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
         if spec := registry["imported_call"](claim):
-            if (riscv_source if spec == registry["IMPORTED"]["SHA256_RISCV64"] else imported_source) is None:
+            if (riscv_source if registry["IMPORTED"]["riscv_import"](spec) else imported_source) is None:
                 raise ValueError("missing exact imported source for linked image verification")
             native_calls = build / f"linux-{isa}" / "calls.txt"
             actual = {callee for caller, callee in (row.split() for row in native_calls.read_text().splitlines())
@@ -640,6 +641,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     raise ValueError("missing exact Keccak-256 proof source")
                 artifacts = support["HASH_X86_HELPERS"]["exact_artifacts"](
                     build, body, tools, imported_source, keccak_source)
+            elif spec == support["HASH_RISCV64"]:
+                artifacts = support["HASH_RV_HELPERS"]["exact_artifacts"](
+                    build, here.resolve().parents[1], body, tools, riscv_source, riscv_calls)
             elif spec == support["SHA256_RISCV64"]:
                 artifacts = support["RESEED_RISCV64"]["exact_artifacts"](
                     build, here.resolve().parents[1], body, tools, riscv_source, riscv_calls)

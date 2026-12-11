@@ -702,6 +702,9 @@ discv5_hash(data, len, digest, keccak) -> nothing
 - [x86-64 requirements](../../lean/Requirements/Discv5HashX86_64.lean) and [x86-64 equality](../../lean/Equal/Discv5HashX86_64.lean) cover the 99-byte wrapper on Linux, Windows, and macOS. The proof checks both fetched digest calls and binds their exact native code and constants.
 - The x86-64 proof covers lengths 0–304 and every selector value. It allows permitted peer activity before every fetched instruction and checks the digest, ABI, memory frame, and independence of the public control, address, and modeled cost observations from the input bytes.
 
+- [RISC-V requirements](../../lean/Requirements/Discv5HashRISCV64.lean) and [RISC-V equality](../../lean/Equal/Discv5HashRISCV64.lean) cover the Linux LP64D wrapper in Sail User mode, including lengths 0–304, unaligned input, and every selector value. The proof checks all three linked calls and both digest images, including the Keccak-256 round constants. The linked wrapper owns 102 bytes and requires a 104-byte executable extent for its final compressed return fetch.
+- The RISC-V contract requires a 16-byte-aligned stack and an 8-byte-aligned digest. It accounts for the 448-byte wrapper frame and up to 928 total private stack bytes for SHA-256 or 880 for Keccak-256. It checks ABI restoration, the memory frame, the returned digest, and public control, address, and modeled cost observations under permitted peer activity before each fetched instruction.
+
 ## Function `discv5_entry_set`
 
 Sets one key/value entry of the local record, keeping the keys sorted.

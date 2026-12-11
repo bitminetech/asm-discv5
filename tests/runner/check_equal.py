@@ -375,7 +375,7 @@ def check_context(args, claims):
              "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
-             "tests/runner/check_reseed_riscv64_equal.py",
+             "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
              "tests/runner/lean/CheckImportedOverlay.lean",
              "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
              "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
@@ -410,7 +410,8 @@ def build_expected(trusted, claims):
     has_imported_calls = any(imported_call(claim) for claim in claims)
     has_hash = any(imported_call(claim) == IMPORTED["HASH_ARM64"] for claim in claims)
     has_x86_hash = any(imported_call(claim) == IMPORTED["HASH_X86"] for claim in claims)
-    has_riscv = any(imported_call(claim) == IMPORTED["SHA256_RISCV64"] for claim in claims)
+    has_riscv = any(IMPORTED["riscv_import"](imported_call(claim)) for claim in claims)
+    imported_claims = [claim for claim in claims if imported_call(claim)]
     claims = [claim for claim in claims if imported_call(claim) is None]
     targets = {claim["expectedModule"] for claim in claims}
     targets.update(name for claim in claims for name in claim.get("supportModules", []))
@@ -432,6 +433,13 @@ def build_expected(trusted, claims):
             "Models.RISCV64RAMFrame",
             "Proofs.Discv5ENREndpointRISCV64Memory", "Proofs.Discv5ENREndpointRISCV64RAM",
             "Proofs.Discv5StoreBERISCV64RAM", "Proofs.RISCV64LinuxRAM",
+        ))
+    if any(claim["expectedModule"] == "Requirements.Discv5HashRISCV64" for claim in imported_claims):
+        targets.update((
+            "Models.Discv5MsgFinishRISCV64", "Proofs.Discv5MsgFinishRISCV64Scalar",
+            "Proofs.Discv5BucketRISCV64Adjust", "Proofs.Discv5BucketRISCV64Execute",
+            "Proofs.Discv5BucketRISCV64RAM", "Proofs.Discv5BucketRISCV64Restore",
+            "Proofs.Discv5BucketRISCV64Spills", "Proofs.Discv5CopyRISCV64RAM",
         ))
     if has_hash:
         # Hash's pinned supporting definitions use the registered Copy proof.
@@ -455,8 +463,9 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
                 if not IDENTIFIER.fullmatch(name):
                     raise ValueError(f"invalid Lean dependency {name!r}")
                 path = PINNED_SOURCE_ROOTS[root] / module_path(name)
-                if len(imported_sources) == 2 and name == IMPORTED["KECCAK_REFERENCE_MODULE"]:
-                    provider = imported_sources[1]
+                new_keccak = len(imported_sources) == 2 or "Equal.Discv5HashRISCV64" in allowed_proofs
+                if new_keccak and name == IMPORTED["KECCAK_REFERENCE_MODULE"]:
+                    provider = imported_sources[-1]
                     if not (provider / path).is_file() or not git(provider, "ls-tree", "HEAD", "--", str(path)):
                         raise ValueError(f"missing pinned Keccak declaration provider for {name}")
                 elif (args.trusted / path).is_file():
@@ -525,8 +534,8 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     callee_theorems = sorted(theorem_name(child) for child in dependencies if claim_key(child) in direct)
     if spec := imported_call(claim):
         callee_theorems.extend(leaf["theorem"] for leaf in IMPORTED["import_leaves"](spec))
-        if spec == IMPORTED["SHA256_RISCV64"]:
-            callee_theorems.append(spec["referenceTheorem"])
+        for leaf in IMPORTED["import_leaves"](spec):
+            callee_theorems.extend(leaf[key] for key in ("referenceTheorem", "publicTheorem") if key in leaf)
     output = subprocess.check_output(command + [str(lean), STACK, "--run", str(checker), proof_module,
                                                expected_module, theorem, claim["requirements"],
                                                *callee_theorems], text=True)
@@ -605,7 +614,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     for index, (claim, dependencies) in enumerate(ordered):
         module = claim["proofModule"]
         specification = imported_call(claim)
-        if specification == IMPORTED["SHA256_RISCV64"]:
+        if IMPORTED["riscv_import"](specification):
             path, providers = riscv_path, (riscv_source,)
         elif (split or (riscv_path is not None and not sources)) and not specification:
             if any(imported_call(callee) for callee in dependencies):
@@ -624,8 +633,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     # Replay and export each named closure with its exact provider.
     ordinary = [claim for claim in claims if not imported_call(claim)]
     imported = [claim for claim in claims
-                if imported_call(claim) and imported_call(claim) != IMPORTED["SHA256_RISCV64"]]
-    riscv = [claim for claim in claims if imported_call(claim) == IMPORTED["SHA256_RISCV64"]]
+                if imported_call(claim) and not IMPORTED["riscv_import"](imported_call(claim))]
+    riscv = [claim for claim in claims if IMPORTED["riscv_import"](imported_call(claim))]
     if not split and sources:
         imported = ordinary + imported
         ordinary = []
@@ -662,7 +671,7 @@ def issue(args):
         imported_source = keccak_source = riscv_source = riscv_path = None
         overlay_path = lean_path
         imports = [claim for claim in claims if imported_call(claim)]
-        riscv = [claim for claim in imports if imported_call(claim) == IMPORTED["SHA256_RISCV64"]]
+        riscv = [claim for claim in imports if IMPORTED["riscv_import"](imported_call(claim))]
         other_imports = [claim for claim in imports if claim not in riscv]
         if other_imports:
             imported_source, keccak_source, overlay_path = IMPORTED["build_overlay"](
@@ -686,10 +695,10 @@ def issue(args):
         checked = json.loads(output)
         if imported_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, overlay_path, docker,
-                                               [claim for claim in checked if imported_call(claim) != IMPORTED["SHA256_RISCV64"]])
+                                               [claim for claim in checked if not IMPORTED["riscv_import"](imported_call(claim))])
         if riscv_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, riscv_path, docker,
-                                               [claim for claim in checked if imported_call(claim) == IMPORTED["SHA256_RISCV64"]])
+                                               [claim for claim in checked if IMPORTED["riscv_import"](imported_call(claim))])
     receipt = {"candidate": args.commit, "expectedCommit": args.revision, "toolchain": TOOLCHAIN,
                "ciRun": os.environ["GITHUB_RUN_ID"], "ciAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
                "permittedAxioms": AXIOMS, "verifierImage": image,

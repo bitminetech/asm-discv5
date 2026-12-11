@@ -120,11 +120,13 @@ def main (args : List String) : IO Unit := do
   let localEnv ← atPath discv [`Proofs.Baseline]
   let localBytes ← atPath discv [`EthLib.Base.Bytes]
   let riscv := module.toName == `Proofs.RISCV64.ModeledBaseline
+  let riscvKeccak := module.toName == `Proofs.Keccak256.RISCV64Equal
+  let localByteOrder ← if riscvKeccak then some <$> atPath discv [`EthLib.Base.ByteOrder] else pure none
   let imported := if riscv then [module.toName, `Proofs.Reference] else [module.toName]
   let upstream ← atPath crypto imported
   let copy ← if module.toName == `Proofs.Keccak256.ARM64Equal then
     some <$> atPath discv [`Equal.Discv5CopyARM64]
-  else if riscv then
+  else if riscv || riscvKeccak then
     some <$> atPath discv [`Equal.Discv5CopyRISCV64]
   else
     pure none
@@ -135,11 +137,14 @@ def main (args : List String) : IO Unit := do
     let b ← checkModule localBytes `EthLib.Base.Bytes
     let c ← checkModule upstream `Proofs.Baseline
     let d ← checkModule upstream `EthLib.Base.Bytes
+    let byteOrder ← match localByteOrder with
+      | some original => pure [← checkModule original `EthLib.Base.ByteOrder]
+      | none => pure []
     let declarations ← checkImportedTheorem upstream module.toName theoremName.toName requirements.toName
     let copyDeclarations ← match copy with
       | none => pure 0
       | some original =>
-        checkClosure original (if riscv then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
+        checkClosure original (if riscv || riscvKeccak then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
     let riscvDeclarations ← if riscv then do
       let leaf := `Crypto.RISCV64.SailPort.sha_call_path
       let (_, closure) := ((CollectAxioms.collect theoremName.toName).run upstream).run {}
@@ -149,5 +154,17 @@ def main (args : List String) : IO Unit := do
       let digest ← checkLinkedTheorem upstream `Proofs.Reference `Crypto.Reference.sha256_matches_fips
       pure [call, digest]
     else pure []
-    return [a, b, c, d, declarations, copyDeclarations] ++ riscvDeclarations : MetaM (List Nat)).toIO {fileName := "CheckImportedOverlay", fileMap := default} {env := combined}
+    let keccakDeclarations ← if riscvKeccak then do
+      let lower := `Crypto.Keccak256.RISCV64.native_call_from_permissions
+      let publicTrace := `Crypto.Keccak256.RISCV64.call_public
+      let (_, closure) := ((CollectAxioms.collect theoremName.toName).run upstream).run {}
+      unless closure.visited.contains lower && closure.visited.contains publicTrace do
+        throwError "the independently checked Keccak root does not depend on its caller and public trace theorems"
+      let call ← checkLinkedTheorem upstream `Proofs.Keccak256.RISCV64Native lower
+      let trace ← checkLinkedTheorem upstream `Proofs.Keccak256.RISCV64Public publicTrace
+      IO.println s!"EXACT ADAPTER DEPENDENCY {lower} {call}"
+      IO.println s!"EXACT ADAPTER DEPENDENCY {publicTrace} {trace}"
+      pure [call, trace]
+    else pure []
+    return [a, b, c, d, declarations, copyDeclarations] ++ riscvDeclarations ++ keccakDeclarations ++ byteOrder : MetaM (List Nat)).toIO {fileName := "CheckImportedOverlay", fileMap := default} {env := combined}
   IO.println s!"IMPORTED DECLARATIONS PASS {theoremName} {counts.1}"
