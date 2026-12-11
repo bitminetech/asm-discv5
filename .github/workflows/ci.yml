@@ -154,6 +154,15 @@ jobs:
         run: |
           set -o pipefail
           tests/runner/macos.sh vectors | tee results-macos-${{ matrix.isa }}.txt
+      - name: Run macOS Receive absolute deadline and cancellation regression
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          directory=build/macos-${{ matrix.isa }}
+          cc -std=c11 -O2 -Wall -Wextra -Werror -D_DARWIN_C_SOURCE \
+            tests/runner/macos_receive_absolute.c "$directory/libasm-discv5.a" -o "$directory/receive-absolute-regression"
+          uname -mrs | tee -a results-macos-${{ matrix.isa }}.txt
+          "$directory/receive-absolute-regression" | tee -a results-macos-${{ matrix.isa }}.txt
       - name: Run the conformance suite
         run: |
           set -o pipefail
