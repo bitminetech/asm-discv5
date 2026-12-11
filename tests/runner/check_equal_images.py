@@ -193,8 +193,8 @@ def bind_local_calls(checked, expected, registry):
         rng_import = registry["system_rng_import"](claim)
         send_imports = registry["system_windows_send_imports"](claim) or registry["system_macos_send_imports"](claim)
         imports = registry["IMPORTED"]
-        imported_copy = registry["imported_call"](claim) in (imports["HASH_ARM64"], imports["SHA256_RISCV64"],
-                                                              imports["HASH_RISCV64"])
+        imported_copy = registry["imported_call"](claim) in (imports["HASH_ARM64"], imports["RANDOM_ARM64"],
+                                                              imports["SHA256_RISCV64"], imports["HASH_RISCV64"])
         if imported_copy:
             branches = None
         elif send_imports:
@@ -666,6 +666,11 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 artifacts = support["HASH"]["exact_artifacts"](
                     build, leaves, body, expected[isa, "discv5_copy"], tools, arm64_calls,
                     imported_source, keccak_source)
+            elif spec == support["RANDOM_ARM64"]:
+                artifacts = support["HASH"]["exact_artifacts"](
+                    build, leaves, body, expected[isa, "discv5_copy"], tools, arm64_calls,
+                    imported_source, None, function=fn, copy_call=support["RANDOM_ARM64_COPY"],
+                    extent=support["RANDOM_ARM64_EXTENT"])
             elif spec == support["HASH_X86"]:
                 if keccak_source is None:
                     raise ValueError("missing exact Keccak-256 proof source")

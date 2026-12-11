@@ -311,6 +311,13 @@ discv5_random(state, out, n) -> nothing
   504-byte SHA-256 frame. The proof checks the exact operand trace, output,
   and counter through arbitrary compatible peer prefixes.
   [x86-64 requirements](../../lean/Requirements/Discv5RandomX86_64.lean)
+- The ARM64 requirements bind the 184-byte AAPCS64 entry and its direct
+  SHA-256 and Copy calls in Linux, Windows, and macOS. The 608-byte stack
+  allocation includes the wrapper's saved registers and scratch space and
+  the nested SHA-256 frame. The proof covers the exact instruction and
+  address trace through arbitrary compatible peer prefixes. The public
+  trace is independent of the DRBG key and counter.
+  [ARM64 requirements](../../lean/Requirements/Discv5RandomARM64.lean)
 
 ## Function `discv5_reseed`
 

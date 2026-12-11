@@ -32,6 +32,9 @@ HASH_X86 = HASH_X86_HELPERS["HASH_X86"]
 HASH_RV_HELPERS = runpy.run_path(str(Path(__file__).with_name("check_hash_riscv64_equal.py")))
 HASH_RISCV64 = HASH_RV_HELPERS["HASH_RISCV64"]
 HASH_ARM64 = {"sha256": {**SHA256_ARM64, "offset": 88}, "keccak256": HASH["KECCAK_ARM64"]}
+RANDOM_ARM64 = {**SHA256_ARM64, "offset": 112}
+RANDOM_ARM64_COPY = {"function": "discv5_copy", "offset": 140}
+RANDOM_ARM64_EXTENT = 184
 
 
 def riscv_import(spec):
@@ -90,6 +93,12 @@ def imported_call(claim):
         if (claim.get("localCalls") != [HASH["COPY_CALL"]] or claim.get("localData")
             or specification != HASH_ARM64):
             raise ValueError("the ARM64 Hash claim must match the exact two digest bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_random", "arm64", None):
+        if (claim.get("localCalls") != [RANDOM_ARM64_COPY] or claim.get("localData")
+            or specification != RANDOM_ARM64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != RANDOM_ARM64_EXTENT):
+            raise ValueError("ARM64 Random requires its exact Copy and SHA-256 bindings")
         return specification
     if ((claim["function"], claim["isa"], claim.get("os")) != ("discv5_reseed", "arm64", None)
         or claim.get("localCalls") or claim.get("localData")
@@ -236,28 +245,29 @@ def check_receipt(target, record, spec):
             raise ValueError(f"{target}: incomplete RISC-V Reseed evidence")
         RESEED_RISCV64["check_receipt"](target, record)
         return
-    if spec != HASH_ARM64:
+    if spec not in (HASH_ARM64, RANDOM_ARM64):
         if keys != {"importedCall"}:
             raise ValueError(f"{target}: expected the registered single imported call")
         check_one_receipt(target, record, spec, record["importedCall"])
         return
     if keys != {"importedCalls", "copyCall"}:
-        raise ValueError(f"{target}: incomplete Hash imported-call evidence")
+        raise ValueError(f"{target}: incomplete ARM64 imported-call and Copy evidence")
     evidence = record["importedCalls"]
     leaves = import_leaves(spec)
     if set(evidence) != {leaf["symbol"] for leaf in leaves}:
-        raise ValueError(f"{target}: unexpected Hash import set")
+        raise ValueError(f"{target}: unexpected ARM64 import set")
     for leaf in leaves:
         check_one_receipt(target, record, leaf, evidence[leaf["symbol"]])
     copy = record["copyCall"]
     if set(copy) != {"archive", "runner", "node"}:
         raise ValueError(f"{target}: incomplete Copy edge evidence")
+    site = (RANDOM_ARM64_COPY if spec == RANDOM_ARM64 else HASH["COPY_CALL"])["offset"]
     for kind in copy:
         linked = copy[kind]
         if kind != "archive":
-            check_linked_receipt(target, record, kind, linked, HASH["COPY_CALL"]["offset"])
+            check_linked_receipt(target, record, kind, linked, site)
         elif (set(linked) != {"instruction", "destination"} or
-              linked["instruction"] != hex(int(record[kind]["address"], 16) + HASH["COPY_CALL"]["offset"]) or
+              linked["instruction"] != hex(int(record[kind]["address"], 16) + site) or
               not re.fullmatch(r"0x[0-9a-f]+", linked["destination"])):
             raise ValueError(f"{target}: incomplete archived Copy edge")
 
@@ -306,6 +316,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5RandomX86_64.Image")
     if any(imported_call(claim) == SHA256_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5ReseedARM64.Image")
+    if any(imported_call(claim) == RANDOM_ARM64 for claim in claims):
+        examples.append("import ImportedProofs.Discv5RandomARM64.Image")
     if any(imported_call(claim) == HASH_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
     if any(imported_call(claim) == HASH_X86 for claim in claims):
@@ -330,6 +342,16 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                 examples.extend(RESEED_RISCV64["lean_bindings"](record))
                 continue
             for kind in ("runner", "node"):
+                if spec == RANDOM_ARM64:
+                    entries = [record["importedCalls"][spec["symbol"]][kind], record["copyCall"][kind]]
+                    caller = record[kind]["address"]
+                    words = [f'{int.from_bytes(bytes.fromhex(row["callEncoding"]), "little"):#x}#32'
+                             for row in entries]
+                    sha, copy = [row["destination"] for row in entries]
+                    examples.append(
+                        f"example : Discv5.Random.ARM64.Relocations {caller}#64 {sha}#64 {copy}#64 "
+                        f"⟨{', '.join(words)}⟩ := ⟨by decide +kernel, by decide +kernel⟩")
+                    continue
                 if spec == HASH_ARM64:
                     entries = [record["copyCall"][kind], *(record["importedCalls"][leaf["symbol"]][kind]
                                for leaf in import_leaves(spec))]
@@ -386,7 +408,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     has_x86_hash = any(imported_call(claim) in (HASH_X86, RANDOM_X86) for claim in claims)
     has_x86 = any(imported_call(claim) in (SHA256_X86, HASH_X86, RANDOM_X86) for claim in claims)
     keccak_isas = tuple(isa for isa, present in (("arm64", has_arm_hash), ("x86_64", has_x86_hash)) if present)
-    has_arm = any(imported_call(claim) in (SHA256_ARM64, HASH_ARM64) for claim in claims)
+    has_arm = any(imported_call(claim) in (SHA256_ARM64, HASH_ARM64, RANDOM_ARM64) for claim in claims)
     has_riscv = any(riscv_import(imported_call(claim)) for claim in claims)
     has_rv_hash = any(imported_call(claim) == HASH_RISCV64 for claim in claims)
     if has_riscv and (has_x86 or has_arm):
@@ -555,7 +577,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                           leaf["module"], leaf["checkedRoot"], leaf["requirements"],
                                           "Requirements.Discv5HashRISCV64"], check=True)
-    for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64)), (SHA256_X86, (SHA256_X86, HASH_X86, RANDOM_X86))):
+    for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64, RANDOM_ARM64)),
+                            (SHA256_X86, (SHA256_X86, HASH_X86, RANDOM_X86))):
         expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) in consumers)
         if expected_modules:
             subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,

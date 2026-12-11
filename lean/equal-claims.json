@@ -2631,6 +2631,34 @@
       "proofModule": "Equal.Discv5RandomX86_64"
     },
     {
+      "function": "discv5_random",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 184,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 140
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+        "module": "Proofs.ARM64.NativeEqual",
+        "theorem": "Crypto.ARM64.sha256.equal",
+        "requirements": "Crypto.ARM64.NativeRequirements.requirements",
+        "symbol": "crypto_sha256",
+        "abi": "aapcs64",
+        "offset": 112,
+        "textSHA256": "8c341cfdb8ad9f28a3c84008c8993ba79f1059ac316539aee04885fcbb174744"
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RandomARM64",
+      "requirements": "Discv5.Random.ARM64.requirements",
+      "proofModule": "Equal.Discv5RandomARM64"
+    },
+    {
       "function": "discv5_reseed",
       "isa": "x86_64",
       "profile": "position-independent-core-imported-call",
