@@ -127,7 +127,7 @@ theorem load_input_word {p : Placement} {initial s : Machine} {base : Address} (
       entry.platform.readAddress s frame.stable _ (.inl first)]
   obtain ⟨status, mode, atStatus, mprv, translation⟩ := entry.platform.dataProfile s frame.stable
   have user := (frame.stable.1.registers .cur_privilege rfl).trans entry.platform.user
-  have ram := (entry.platform.inputRam s frame.stable _ 8 (.inr rfl) span).ordinary
+  have ram := (entry.platform.inputRam s frame.stable _ 8 (.inr rfl) aligned span).ordinary
   have value := word_vmem_from_RAM status mode atStatus mprv user translation ram aligned
   simp only [EStateM.run] at addr value
   simp [vmem_read, SailME.run, PreSailME.run, ExceptT.run, ExceptT.mk,

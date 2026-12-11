@@ -32,7 +32,7 @@ theorem prefix_boundary {p : Placement} {initial u : Machine} {base : Address}
       have : i = 0 := by omega
       subst i
       simpa using data
-    have grant := (entry.platform.inputRam t (inherited t kept).stable addr 1 (.inl rfl) span).ordinary
+    have grant := (entry.platform.inputRam t (inherited t kept).stable addr 1 (.inl rfl) (Nat.mod_one _) span).ordinary
     have same : view p t = view p u := by simp only [view, kept.memory]
     simpa only [same] using grant
   · intro t kept addr h

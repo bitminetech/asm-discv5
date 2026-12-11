@@ -49,7 +49,7 @@ theorem load_input_byte {p : Placement} {initial s : Machine} {base : Address}
     have : i = 0 := by omega
     subst i
     simpa using loan
-  have ram := (entry.platform.inputRam s frame.stable _ 1 (.inl rfl) span).ordinary
+  have ram := (entry.platform.inputRam s frame.stable _ 1 (.inl rfl) (Nat.mod_one _) span).ordinary
   have value := byte_vmem_from_RAM status mode atStatus mprv user translation ram
   simp only [EStateM.run] at addr value
   simp [vmem_read, SailME.run, PreSailME.run, ExceptT.run, ExceptT.mk,

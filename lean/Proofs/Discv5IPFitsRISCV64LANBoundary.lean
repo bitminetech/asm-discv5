@@ -53,7 +53,12 @@ theorem lan_boundary {p : Placement} {initial u : Machine} {base endpoint : Addr
     rw [← same]
     exact grant
   · intro t kept addr width hw aligned span
-    have grant := entry.platform.inputRam t (lan_stable frame kept) addr width hw (fun i hi => loan _ (span i hi))
+    have naturallyAligned : addr.toNat % width = 0 := by
+      rcases hw with h | h
+      · simpa only [h] using Nat.mod_one addr.toNat
+      · simpa only [h] using aligned h
+    have grant := entry.platform.inputRam t (lan_stable frame kept) addr width hw naturallyAligned
+      (fun i hi => loan _ (span i hi))
     have same : mappedBytes (view p t) addr width = mappedBytes (view p u) addr width := by
       apply mapped_congr
       intro i hi

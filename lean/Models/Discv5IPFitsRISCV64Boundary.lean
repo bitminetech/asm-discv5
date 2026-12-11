@@ -97,7 +97,7 @@ structure Boundary (p : Placement) (initial : Machine) (base : Address) : Prop w
     (Span (callerCode base) addr width ∨ Span (lanCode base) addr width ∨ Span (prefixCode base) addr width) →
     ReadAt (view p s) s addr (p.physical addr) width (.InstructionFetch ())
   inputRam : ∀ s, Stable p initial s → ∀ addr width, (width = 1 ∨ width = 8) →
-    (∀ i < width, InputData p initial (addr + BitVec.ofNat 64 i)) →
+    addr.toNat % width = 0 → (∀ i < width, InputData p initial (addr + BitVec.ofNat 64 i)) →
     ReadAt (view p s) s addr (p.physical addr) width (.Load .Data)
   stackReadRam : ∀ s, Stable p initial s → ∀ addr, Span (stack initial) addr 8 →
     addr.toNat % 8 = 0 → ReadAt (view p s) s addr (p.physical addr) 8 (.Load .Data)
