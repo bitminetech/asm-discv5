@@ -403,6 +403,7 @@ def check_context(args, claims):
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
              "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
+             "tests/runner/check_message_decrypt_arm64.py",
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
              "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
              "tests/runner/lean/CheckImportedOverlay.lean",
@@ -471,9 +472,11 @@ def build_expected(trusted, claims):
             "Proofs.Discv5BucketRISCV64RAM", "Proofs.Discv5BucketRISCV64Restore",
             "Proofs.Discv5BucketRISCV64Spills", "Proofs.Discv5CopyRISCV64RAM",
         ))
-    if has_hash:
-        # Hash's pinned supporting definitions use the registered Copy proof.
+    has_arm_gcm = any(imported_call(claim) == IMPORTED["GCM_ARM64"] for claim in imported_claims)
+    if has_hash or has_arm_gcm:
         targets.add("Equal.Discv5CopyARM64")
+    if has_arm_gcm:
+        targets.update(("Models.Discv5MessageDecryptImage", "Reference.Discv5MessageDecrypt"))
     if has_x86_hash:
         targets.add("Proofs.Discv5CopyX86_64")
     subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],
@@ -637,7 +640,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sources, work,
-                       riscv_path=None, riscv_source=None):
+                       riscv_path=None, riscv_source=None, gcm_path=None, gcm_source=None):
     ordered = proof_order(claims)
     split = len(sources) == 2
     audits = {}
@@ -646,6 +649,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         specification = imported_call(claim)
         if IMPORTED["riscv_import"](specification):
             path, providers = riscv_path, (riscv_source,)
+        elif specification == IMPORTED["GCM_ARM64"]:
+            path, providers = gcm_path, (gcm_source,)
         elif (split or (riscv_path is not None and not sources)) and not specification:
             if any(imported_call(callee) for callee in dependencies):
                 raise ValueError(f"ordinary proof {module} requires an imported proof environment")
@@ -655,7 +660,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         audits[module] = check_theorem(args, claim, image, lean, path, work / str(index),
                                       audits, dependencies, providers)
 
-    if not split and riscv_path is None:
+    if not split and riscv_path is None and gcm_path is None:
         replay_target(args, claims, image, lean, overlay_path, audits, work, ordered)
         return export_images(args, claims, image, lean, overlay_path, work)
 
@@ -663,14 +668,16 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     # Replay and export each named closure with its exact provider.
     ordinary = [claim for claim in claims if not imported_call(claim)]
     imported = [claim for claim in claims
-                if imported_call(claim) and not IMPORTED["riscv_import"](imported_call(claim))]
+                if imported_call(claim) and imported_call(claim) != IMPORTED["GCM_ARM64"]
+                and not IMPORTED["riscv_import"](imported_call(claim))]
+    gcm = [claim for claim in claims if imported_call(claim) == IMPORTED["GCM_ARM64"]]
     riscv = [claim for claim in claims if IMPORTED["riscv_import"](imported_call(claim))]
     if not split and sources:
         imported = ordinary + imported
         ordinary = []
     exports = []
     for group, path, label in ((ordinary, lean_path, "ordinary"), (imported, overlay_path, "imported"),
-                               (riscv, riscv_path, "riscv")):
+                               (riscv, riscv_path, "riscv"), (gcm, gcm_path, "gcm")):
         if group:
             scope = work / label
             scope.mkdir()
@@ -702,16 +709,22 @@ def issue(args):
         overlay_path = lean_path
         imports = [claim for claim in claims if imported_call(claim)]
         riscv = [claim for claim in imports if IMPORTED["riscv_import"](imported_call(claim))]
-        other_imports = [claim for claim in imports if claim not in riscv]
+        gcm = [claim for claim in imports if imported_call(claim) == IMPORTED["GCM_ARM64"]]
+        other_imports = [claim for claim in imports if claim not in riscv and claim not in gcm]
+        gcm_source = gcm_path = None
         if other_imports:
             imported_source, keccak_source, overlay_path = IMPORTED["build_overlay"](
                 args.trusted, other_imports, lean, lean_path, image, docker, args.imported_source, args.keccak_source)
         if riscv:
             riscv_source, _, riscv_path = IMPORTED["build_overlay"](
                 args.trusted, riscv, lean, lean_path, image, docker, args.riscv_source)
+        if gcm:
+            _, gcm_source, gcm_path = IMPORTED["build_overlay"](
+                args.trusted, gcm, lean, lean_path, image, docker, args.imported_source, args.keccak_source)
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)
         modeled_images, modeled_data = check_proof_groups(
-            args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source)
+            args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source,
+            gcm_path, gcm_source)
         command = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
         image_arguments = ["python3", "-I", "tests/runner/check_equal_images.py",
                            REGISTRY, str(modeled_images), str(args.build), "--modeled-data", str(modeled_data)]
@@ -721,14 +734,21 @@ def issue(args):
             image_arguments += ["--keccak-source", str(keccak_source)]
         if riscv_source is not None:
             image_arguments += ["--riscv-source", str(riscv_source)]
+        if gcm_source is not None:
+            image_arguments += ["--gcm-source", str(gcm_source)]
         output = subprocess.check_output(command + image_arguments, text=True)
         checked = json.loads(output)
         if imported_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, overlay_path, docker,
-                                               [claim for claim in checked if not IMPORTED["riscv_import"](imported_call(claim))])
+                                               [claim for claim in checked
+                                                if imported_call(claim) != IMPORTED["GCM_ARM64"]
+                                                and not IMPORTED["riscv_import"](imported_call(claim))])
         if riscv_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, riscv_path, docker,
                                                [claim for claim in checked if IMPORTED["riscv_import"](imported_call(claim))])
+        if gcm_source is not None:
+            IMPORTED["check_linked_branches"](args.trusted, work, image, lean, gcm_path, docker,
+                                               [claim for claim in checked if imported_call(claim) == IMPORTED["GCM_ARM64"]])
     receipt = {"candidate": args.commit, "expectedCommit": args.revision, "toolchain": TOOLCHAIN,
                "ciRun": os.environ["GITHUB_RUN_ID"], "ciAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
                "permittedAxioms": AXIOMS, "verifierImage": image,

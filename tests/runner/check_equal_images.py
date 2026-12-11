@@ -193,9 +193,9 @@ def bind_local_calls(checked, expected, registry):
         rng_import = registry["system_rng_import"](claim)
         send_imports = registry["system_windows_send_imports"](claim) or registry["system_macos_send_imports"](claim)
         imports = registry["IMPORTED"]
-        imported_copy = registry["imported_call"](claim) in (imports["HASH_ARM64"], imports["RANDOM_ARM64"],
-                                                              imports["SHA256_RISCV64"], imports["HASH_RISCV64"],
-                                                              imports["RANDOM_RISCV64"])
+        imported_copy = registry["imported_call"](claim) in (
+            imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"],
+            imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"])
         if imported_copy:
             branches = None
         elif send_imports:
@@ -635,7 +635,7 @@ def macos_arm64_send_unwind(binary, address):
     return {"functionOffset": hex(offset), "encoding": encoding[0], "fdeOffset": "0x14f8"}
 
 
-def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None, riscv_source=None):
+def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None, riscv_source=None, gcm_source=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
     registry = runpy.run_path(str(here / "check_equal.py"))
@@ -654,17 +654,22 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
         if spec := registry["imported_call"](claim):
-            if (riscv_source if registry["IMPORTED"]["riscv_import"](spec) else imported_source) is None:
+            support = registry["IMPORTED"]
+            provider = (gcm_source if spec == support["GCM_ARM64"] else
+                        riscv_source if support["riscv_import"](spec) else imported_source)
+            if provider is None:
                 raise ValueError("missing exact imported source for linked image verification")
             native_calls = build / f"linux-{isa}" / "calls.txt"
             actual = {callee for caller, callee in (row.split() for row in native_calls.read_text().splitlines())
                       if caller == fn}
-            support = registry["IMPORTED"]
             leaves = support["import_leaves"](spec)
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec == support["HASH_ARM64"]:
+            if spec == support["GCM_ARM64"]:
+                artifacts = support["MESSAGE_DECRYPT"]["verify"](
+                    build, body, expected[isa, "discv5_copy"], tools, gcm_source)
+            elif spec == support["HASH_ARM64"]:
                 if keccak_source is None:
                     raise ValueError("missing exact Keccak-256 proof source")
                 artifacts = support["HASH"]["exact_artifacts"](
@@ -898,8 +903,10 @@ if __name__ == "__main__":
     parser.add_argument("--imported-source", type=Path)
     parser.add_argument("--keccak-source", type=Path)
     parser.add_argument("--riscv-source", type=Path)
+    parser.add_argument("--gcm-source", type=Path)
     args = parser.parse_args()
     claims = json.loads(args.registry.read_text())["claims"]
     with redirect_stdout(sys.stderr):
-        records = verify(args.build, claims, args.modeled, args.modeled_data, args.imported_source, args.keccak_source, args.riscv_source)
+        records = verify(args.build, claims, args.modeled, args.modeled_data,
+                         args.imported_source, args.keccak_source, args.riscv_source, args.gcm_source)
     print(json.dumps(records))

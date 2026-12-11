@@ -39,6 +39,10 @@ RANDOM_ARM64_COPY = {"function": "discv5_copy", "offset": 140}
 RANDOM_ARM64_EXTENT = 184
 
 
+MESSAGE_DECRYPT = runpy.run_path(str(Path(__file__).with_name("check_message_decrypt_arm64.py")))
+GCM_ARM64 = MESSAGE_DECRYPT["GCM_ARM64"]
+
+
 def riscv_import(spec):
     return spec in (SHA256_RISCV64, HASH_RISCV64, RANDOM_RISCV64)
 
@@ -96,6 +100,12 @@ def imported_call(claim):
             or specification != SHA256_RISCV64 or claim.get("entryAlignment") != 4
             or claim.get("executableExtent") != 120):
             raise ValueError("RISC-V Reseed requires its exact reviewed Copy and SHA-256 bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_message_decrypt", "arm64", None):
+        if (claim.get("localCalls") != [MESSAGE_DECRYPT["COPY_CALL"]] or claim.get("localData")
+            or specification != GCM_ARM64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != 200):
+            raise ValueError("ARM64 message decryption requires the exact Copy and AES-GCM OPEN bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_hash", "arm64", None):
         if (claim.get("localCalls") != [HASH["COPY_CALL"]] or claim.get("localData")
@@ -238,6 +248,11 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec == GCM_ARM64:
+        if keys != {"copyCall"}:
+            raise ValueError(f"{target}: incomplete ARM64 message decryption evidence")
+        MESSAGE_DECRYPT["check_receipt"](target, record)
+        return
     if spec == HASH_X86:
         if keys != {"importedCalls"}:
             raise ValueError(f"{target}: incomplete x86 Hash imported-call evidence")
@@ -333,6 +348,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5RandomARM64.Image")
     if any(imported_call(claim) == HASH_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
+    if any(imported_call(claim) == GCM_ARM64 for claim in claims):
+        examples.append("import ImportedProofs.Discv5MessageDecrypt.ARM64.Code")
     if any(imported_call(claim) == HASH_X86 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashX86_64.Call")
     if any(imported_call(claim) in (SHA256_X86, RANDOM_X86) for claim in claims):
@@ -350,6 +367,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
+            if spec == GCM_ARM64:
+                examples.extend(MESSAGE_DECRYPT["lean_bindings"](record))
+                continue
             if spec == HASH_RISCV64:
                 examples.extend(HASH_RV_HELPERS["lean_bindings"](record))
                 continue
@@ -422,11 +442,13 @@ KECCAK_REFERENCE_MODULE = "EthLib.Cryptography.Hash.Keccak"
 def build_overlay(trusted, claims, lean, lean_path, image, docker,
                   selected_source=None, selected_keccak=None):
     """Join exact checked declaration providers and compile only pinned local sources."""
+    has_arm_gcm = any(imported_call(claim) == GCM_ARM64 for claim in claims)
     has_arm_hash = any(imported_call(claim) == HASH_ARM64 for claim in claims)
     has_x86_hash = any(imported_call(claim) in (HASH_X86, RANDOM_X86) for claim in claims)
     has_x86 = any(imported_call(claim) in (SHA256_X86, HASH_X86, RANDOM_X86) for claim in claims)
     keccak_isas = tuple(isa for isa, present in (("arm64", has_arm_hash), ("x86_64", has_x86_hash)) if present)
-    has_arm = any(imported_call(claim) in (SHA256_ARM64, HASH_ARM64, RANDOM_ARM64) for claim in claims)
+    has_arm = any(imported_call(claim) in (SHA256_ARM64, HASH_ARM64, RANDOM_ARM64, GCM_ARM64)
+                  for claim in claims)
     has_riscv = any(riscv_import(imported_call(claim)) for claim in claims)
     has_rv_hash = any(imported_call(claim) == HASH_RISCV64 for claim in claims)
     if has_riscv and (has_x86 or has_arm):
@@ -442,6 +464,9 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         location = local_source or f"https://github.com/bitminetech/{specification['repository']}.git"
         git(path, "fetch", "--quiet", "--depth", "1", str(location), specification["revision"])
         git(path, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+        if has_arm_gcm and native_pin is None:
+            pinned_source(path, trusted, specification)
+            return None
         git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
         if has_riscv:
             git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
@@ -466,6 +491,12 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             if native_pin is None and specification != SHA256_X86:
                 modules.append(SHA256_X86["module"])
         if native_pin is not None:
+            if has_arm_gcm:
+                git(path, "fetch", "--quiet", "--depth", "1", str(native_pin), MESSAGE_DECRYPT["CRYPTO_NATIVE"])
+                MESSAGE_DECRYPT["check_crypto_source"](path)
+                modules.extend((GCM_ARM64["module"], "Proofs.AES128CTR.ARM64TraceFrames",
+                                "Proofs.ARM64.ImportedLinearFetch", "Proofs.ARM64.ImportedTraceRelation",
+                                "Proofs.HMACSHA256.ARM64Return", "Proofs.SHA512Blocks.ARM64PermissionReplay"))
             if has_arm_hash:
                 modules.extend((HASH["KECCAK_ARM64"]["module"], "Proofs.HMACSHA256.ARM64Frame",
                                 "Proofs.ARM64.ImportedLinearFetch"))
@@ -479,8 +510,9 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
 
     source = root / "source"
     upstream_path = prepare(source, spec, selected_source)
-    keccak = root / "keccak" if keccak_isas else None
-    keccak_leaf = HASH["KECCAK_ARM64"] if has_arm_hash else HASH_X86_HELPERS["KECCAK_X86"]
+    keccak = root / "keccak" if keccak_isas or has_arm_gcm else None
+    keccak_leaf = (HASH["KECCAK_ARM64"] if has_arm_hash else
+                   HASH_X86_HELPERS["KECCAK_X86"] if has_x86_hash else GCM_ARM64)
     keccak_path = (prepare(keccak, keccak_leaf, selected_keccak, native_pin=source)
                    if keccak is not None else None)
     mixed = root / "mixed"
@@ -489,6 +521,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     allowed_overlap = {"Proofs.Baseline", "EthLib.Base.Bytes"}
     if has_rv_hash:
         allowed_overlap.update((KECCAK_REFERENCE_MODULE, "EthLib.Base.ByteOrder"))
+    if has_arm_gcm:
+        allowed_overlap.add("EthLib.Base.ByteOrder")
     for artifact in sorted(imported_objects.rglob("*.olean")):
         relative = artifact.relative_to(imported_objects)
         if (local_objects / relative).is_file():
@@ -510,7 +544,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         shutil.copytree(keccak_objects, mixed, dirs_exist_ok=True)
     # Preserve the SHA provider at its native pin. Keccak's theorem closure is
     # separately compared against its original declaration providers below.
-    shutil.copytree(imported_objects, mixed, dirs_exist_ok=True)
+    if not has_arm_gcm:
+        shutil.copytree(imported_objects, mixed, dirs_exist_ok=True)
 
     if has_rv_hash:
         # Keep the local ENR byte-order provider. The original upstream Keccak
@@ -544,7 +579,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     local = (trusted / "lean/Proofs/Baseline.lean").read_text()
     if not local.startswith("import Init\n"):
         raise ValueError("unexpected local baseline import header")
-    baseline = (source / "lean/Proofs/Baseline.lean").read_text()
+    baseline_source = keccak if has_arm_gcm else source
+    baseline = (baseline_source / "lean/Proofs/Baseline.lean").read_text()
     generated = mixed / "Proofs/Baseline.lean"
     generated.write_text(baseline + "\n" + local.removeprefix("import Init\n"))
     for companion in generated.parent.glob("Baseline.olean.*"):
@@ -602,7 +638,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                               leaf["module"], leaf["theorem"], leaf["requirements"],
                                               *expected_modules], check=True)
-    for spec, leaf in ((HASH_ARM64, HASH["KECCAK_ARM64"]), (HASH_X86, HASH_X86_HELPERS["KECCAK_X86"])):
+    for spec, leaf in ((HASH_ARM64, HASH["KECCAK_ARM64"]), (HASH_X86, HASH_X86_HELPERS["KECCAK_X86"]),
+                       (GCM_ARM64, GCM_ARM64)):
         consumers = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) == spec)
         if consumers:
             subprocess.run(command + flags + ["--run", str(check), lean_path, keccak_path, combined_path,

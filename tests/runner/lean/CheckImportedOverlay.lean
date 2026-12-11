@@ -124,7 +124,8 @@ def main (args : List String) : IO Unit := do
   let localByteOrder ← if riscvKeccak then some <$> atPath discv [`EthLib.Base.ByteOrder] else pure none
   let imported := if riscv then [module.toName, `Proofs.Reference] else [module.toName]
   let upstream ← atPath crypto imported
-  let copy ← if module.toName == `Proofs.Keccak256.ARM64Equal then
+  let copy ← if module.toName == `Proofs.Keccak256.ARM64Equal ||
+      module.toName == `Proofs.AES128GCMAD.ARMEqual then
     some <$> atPath discv [`Equal.Discv5CopyARM64]
   else if riscv || riscvKeccak then
     some <$> atPath discv [`Equal.Discv5CopyRISCV64]

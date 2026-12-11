@@ -138,6 +138,23 @@ discv5_message_decrypt(header, key, packet, message) -> status
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `header`, `key`, `packet`, `message`.
 
+### Proofs
+
+- ARM64 [requirements](../../lean/Requirements/Discv5MessageDecryptARM64.lean) cover
+  the Linux, Windows, and macOS wrapper and bind the exact Copy and AES-128-GCM
+  OPEN proofs. The reference uses the pinned EthLib message codec.
+- `discv5_on_datagram` establishes the matching header and packet by successful
+  packet decode before dispatch to `discv5_on_message_packet` or
+  `discv5_on_handshake`. The [decoded call adapter](../../lean/ImportedProofs/Discv5MessageDecrypt/DecodedCall.lean)
+  derives the framing bounds from successful matching decode. Within those
+  bounds, the wrapper can reject a short sealed message, reject authentication,
+  report insufficient output space, or publish authenticated plaintext. The
+  overlong guard is unreachable for this caller contract. Output bytes remain
+  unchanged on failure.
+- The timing statement permits the caller's addresses and lengths and the
+  public success decision. It checks identical instruction and access traces
+  when those public values agree, with independently compatible peer schedules.
+
 ## Function `discv5_packet_encode`
 
 Builds a packet from a header, seals its message, and masks the header.
