@@ -27,7 +27,7 @@ theorem nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls) (pha
     exact phase.mem.writeBytes_slot (off := 94) entry [0, 1, 1] (by decide)
   obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel)
     args (nonce_registers v w0 w1 w2) frame (.writeBytes _ _ _)
-  obtain ⟨t, trace, native, next, memory, advanced, _, _⟩ :=
+  obtain ⟨t, trace, native, next, memory, advanced, _, _, _⟩ :=
     copy_stage (off := 148) (offset := 97) (src := nonceBytes s) (delta := -0x2734#64)
       entry ready (by simp [dataRegions]) (by change 97 + 12 ≤ 135; decide)
       (by decide) (by decide) (by decide +kernel)

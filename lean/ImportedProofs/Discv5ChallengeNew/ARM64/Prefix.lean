@@ -32,7 +32,7 @@ theorem initial_sender {s : State} {sha calls} (entry : Entry s sha calls) :
   let v := runDecoded setupCode s
   have init := setup_effect entry
   have ready := phase_setup entry
-  obtain ⟨t, trace, run, next, memory, _, _, _⟩ :=
+  obtain ⟨t, trace, run, next, memory, _, _, _, _⟩ :=
     copy_stage (off := 56) (offset := 0) (src := senderBytes s) (delta := -0x26d8#64)
       entry ready (by simp [dataRegions]) (by change 0 + 32 ≤ 135; decide)
       (by decide) (by decide) (by decide +kernel)
@@ -49,7 +49,7 @@ theorem endpoint_advance {s v : State} {sha calls} (entry : Entry s sha calls) (
   have args := endpoint_arguments v
   obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel)
     args (endpoint_registers v) phase.mem (.refl _)
-  obtain ⟨t, events, native, next, memory, _, _, _⟩ :=
+  obtain ⟨t, events, native, next, memory, _, _, _, _⟩ :=
     copy_stage (off := 72) (offset := 32) (src := endpointBytes s) (delta := -0x26e8#64)
       entry ready (by simp [dataRegions]) (by change 32 + 32 ≤ 135; decide)
       (by decide) (by decide) (by decide +kernel)
@@ -111,7 +111,7 @@ theorem protocol_advance {s v : State} {sha calls} (entry : Entry s sha calls) (
     change site s.pc 104 + 4#64 + (-0x165c#64) = protocolAddress s.pc
     rw [show site s.pc 104 + 4#64 = site s.pc 108 by unfold site; bv_omega]
     exact (relative_call_adds s.pc).2.2.2.2.2.2.2.2
-  obtain ⟨t, trace, native, next, memory, advanced, _, _⟩ :=
+  obtain ⟨t, trace, native, next, memory, advanced, _, _, _⟩ :=
     copy_stage (off := 116) (offset := 88) (src := protocolBytes s.pc) (delta := -0x2714#64)
       entry ready (by simp [dataRegions]) (by change 88 + 6 ≤ 135; decide)
       (by decide) (by decide) (by decide +kernel)

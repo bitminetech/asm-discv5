@@ -5,6 +5,8 @@ namespace Discv5.ChallengeNew.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.ChaCha20.ARM64 (execute)
+open Crypto.Baseline (AccessEvent CallAccess BorrowScope)
+open Copy.ARM64 (Observation)
 
 set_option maxRecDepth 12000
 
@@ -26,21 +28,61 @@ private theorem copy_observed_opcode (u : State) (op : Instr) :
   unfold Copy.ARM64.observe
   split <;> rfl
 
+private def copyAccess (event : Observation) : AccessEvent where
+  reads p := (∃ i, i < 4 ∧ p = event.pc + BitVec.ofNat 64 i) ∨
+    ∃ a width, event.read = some (a, width) ∧ ∃ i < width, p = a + BitVec.ofNat 64 i
+  writes p := ∃ a width, event.write = some (a, width) ∧ ∃ i < width, p = a + BitVec.ofNat 64 i
+  releases _ := False
+  changesProtection _ := False
+
+private theorem observed_access (s : State) (op : Instr) (allowed : op ∈ Discv5.Copy.ARM64.instructions) :
+    observedAccessEvent (instructionObservation op s) = copyAccess (Discv5.Copy.ARM64.observe s op) := by
+  open Discv5.Copy.ARM64 in
+  simp only [instructions, List.mem_cons, List.not_mem_nil, or_false] at allowed
+  rcases allowed with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals
+    unfold observedAccessEvent copyAccess
+    congr 1
+  all_goals funext p
+  all_goals
+    simp [instructionObservation, Discv5.Copy.ARM64.observe, dataAccesses, evalAddrMode,
+      Discv5.Copy.ARM64.compare, Discv5.Copy.ARM64.branchToBytes, Discv5.Copy.ARM64.loadWord,
+      Discv5.Copy.ARM64.storeWord, Discv5.Copy.ARM64.subEight, Discv5.Copy.ARM64.wordBack,
+      Discv5.Copy.ARM64.branchToRet, Discv5.Copy.ARM64.loadByte, Discv5.Copy.ARM64.storeByte,
+      Discv5.Copy.ARM64.subOne, Discv5.Copy.ARM64.byteBack, Discv5.Copy.ARM64.ret, MemWidth.bytes]
+
 theorem copy_replay {base child ret : Word} {s t : State} {trace : List Copy.ARM64.Observation}
     (actual : Copy.ARM64.Replay child ret s trace t)
     (ops : ∀ e ∈ trace, e.instruction ∈ Copy.ARM64.instructions) :
-    ∃ events, Replay base s events t ∧ events.length = trace.length := by
+    ∃ events, Replay base s events t ∧ events.length = trace.length ∧
+      events.map observedAccessEvent = trace.map copyAccess := by
   induction actual with
-  | done _ => exact ⟨[], .nil _, rfl⟩
+  | done _ => exact ⟨[], .nil _, rfl, rfl⟩
   | @next u finish op trail live away fetched tail ih =>
-    obtain ⟨events, replay, count⟩ := ih (fun e seen => ops e (List.mem_cons_of_mem _ seen))
+    obtain ⟨events, replay, count, accesses⟩ := ih (fun e seen => ops e (List.mem_cons_of_mem _ seen))
     have source : (Copy.ARM64.program child).externAt? u.pc = none := by
       simp [Copy.ARM64.program, Program.ofWords, Program.externAt?, Program.hookAtOff?]
     have moved : (program base).evalInst op u = (Copy.ARM64.program child).evalInst op u := rfl
     have member := ops _ List.mem_cons_self
     rw [copy_observed_opcode] at member
     exact ⟨instructionObservation op u :: events,
-      .retire (copy_operation member) live (fetch_from_unhooked source fetched) (moved.symm ▸ replay), by simp [count]⟩
+      .retire (copy_operation member) live (fetch_from_unhooked source fetched) (moved.symm ▸ replay), by simp [count],
+      by simp only [List.map_cons, observed_access _ _ member, accesses]⟩
+
+theorem copy_access_granted {u : State} {event : Observation} {grant : BorrowScope}
+    (facts : Copy.ARM64.Granted u event)
+    (fetchGrant : ∀ p, Copy.ARM64.Within u.pc 48 p → grant.protected p)
+    (readGrant : ∀ p, Copy.ARM64.Within (Copy.ARM64.source u) (Copy.ARM64.size u) p → grant.protected p)
+    (writeGrant : ∀ p, Copy.ARM64.Within (Copy.ARM64.destination u) (Copy.ARM64.size u) p → grant.exclusive p) :
+    CallAccess grant (copyAccess event) := by
+  refine ⟨?_, ?_, fun _ h => h, fun _ h => h⟩
+  · intro p touched
+    rcases touched with ⟨i, fit, rfl⟩ | ⟨a, width, access, i, fit, rfl⟩
+    · exact fetchGrant _ (facts.2.1 i fit).1
+    · exact readGrant _ (facts.2.2.1 a width access i fit).1
+  · intro p touched
+    obtain ⟨a, width, access, i, fit, rfl⟩ := touched
+    exact writeGrant _ (facts.2.2.2 a width access i fit).1
 
 theorem random_replay {base child : Word} {calls : Random.ARM64.BranchWords}
     {s t : State} {events : List InstructionObservation}
