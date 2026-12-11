@@ -246,23 +246,33 @@ discv5_shell_receive(context, until, event) -> status
 - On Linux ARM64, keep the UDP descriptor live and exclusively owned, and provide a stable readable 64-byte context and an 8-byte-aligned, writable 1336-byte event. Provide 240 readable and writable bytes below the 16-byte-aligned entry stack pointer, including the clock helper's 16-byte frame. Keep the event and private stack separate from one another and from input and code regions.
 - On Linux RISC-V, keep the UDP descriptor live and exclusively owned. Provide 8-byte-aligned context, deadline and event addresses, a readable 64-byte context, a writable 1336-byte event, and 240 readable and writable bytes below the 16-byte-aligned entry stack pointer. The stack allowance includes the clock helper’s 16-byte frame. Keep stack and event storage separate in both virtual addresses and backing RAM, with code and stable inputs outside their writable backing.
 - For the checked Linux x86-64, ARM64 and RISC-V environments, keep the wrapper and both linked helpers stable, with an executable return address outside their code. Use native Linux syscalls with a working `CLOCK_MONOTONIC`, a stable time namespace, and synchronous Linux `ppoll` and nonblocking `recvfrom` ownership and memory behavior.
+- On macOS, keep the socket descriptor live and exclusively owned through return or cancellation. Supply a readable, stable context and an exclusive writable 1336-byte event. On ARM64, align the context, deadline, and event to 8 bytes and the entry stack to 16 bytes. On x86-64, supply a readable return word at the ABI-aligned entry stack pointer. Keep the event and private stack disjoint from each other, the inputs, and code. Reserve native stack headroom for libSystem and pthread cleanup.
 - Pass an `event` of `DISCV5_EVENT_MAX` bytes.
 
 ### Function does
 
-- Waits with `ppoll`, `poll` or `WSAPoll`, then reads one datagram without blocking.
+- Linux waits with `ppoll`. Windows waits with `WSAPoll`. macOS waits with `poll` and may use `select` in the case described below. Each target reads at most one datagram without blocking.
 - Gives an IPv4-mapped sender as IPv4.
 - On Linux x86-64, ARM64 and RISC-V, if a positive finite `ppoll` expires, samples the same clock again. If the original deadline is still ahead after native timer saturation, waits for readiness or a native error without arming a second timer.
-- Reads at most 1280 bytes: Linux and macOS cut a longer datagram off; Windows gives IDLE with the error.
+- On macOS, compares the deadline with sleep-inclusive `CLOCK_MONOTONIC_RAW` milliseconds. An already elapsed deadline performs a zero-timeout socket poll. A future deadline that can be represented in the originating clock epoch uses a one-shot absolute Mach continuous timer on a private kqueue. ARM64 converts the deadline with the Mach timebase and rounds up to a tick. An unrepresentable deadline waits for socket readiness or a native error with no timer armed.
+- The macOS timed path polls the socket and private queue together and gives the socket priority when both signal. If the socket reports no event and the queue reports a result other than timer readiness, one cancellable `select` waits on the same two descriptors using a temporary zero-initialized read bitmap. Native allocation, timer-registration and wait errors produce an IDLE event carrying the OS error.
+- Linux and macOS keep the first 1280 bytes of a longer datagram. Windows returns IDLE with the OS error.
 
 ### Function never
 
-- Writes more than `event` and its own stack.
-- Keeps a pointer after it returns.
+- On Linux and Windows, writes outside the event and its own stack.
+- Retains caller pointers after return or cancellation handoff.
+
+### Effects
+
+- The macOS wrapper writes the event, its private stack, the invoking thread’s cleanup chain, and the temporary read bitmap when allocated. Native calls also use runtime-owned state, including the invoking thread’s errno.
+- The macOS timed path installs a pthread cleanup record while cancellation is disabled. With the caller’s cancellation state restored, a wait can hand off cancellation without publishing an event. The cleanup callback frees any allocated bitmap and invokes noncancellable close on the private queue. Normal completion unlinks the record, runs the same resource cleanup, and restores the caller’s cancellation state.
 
 ### Limits
 
-- Stack of its own: 224 bytes on Linux x86-64, 224 bytes on Linux ARM64, 224 bytes on Linux RISC-V, 208 bytes on macOS x86-64, 208 bytes on macOS ARM64, 256 bytes on Windows x86-64, 224 bytes on Windows ARM64 (x86-64 return address included). OS calls add their own.
+- Own stack on Linux: 224 bytes on x86-64, ARM64 and RISC-V. Own stack on Windows: 256 bytes on x86-64 and 224 bytes on ARM64 (x86-64 return address included). OS calls require separate headroom.
+- On macOS, the wrapper frame uses 272 bytes below entry SP on ARM64 and 264 bytes on x86-64. With resolved imports the nested library code and a normal cleanup call use up to 336 bytes below entry SP on ARM64 and 288 bytes on x86-64. The x86-64 caller return word, libSystem, dyld and pthread cancellation stack requirements are separate.
+- The macOS timed path owns at most one private timer queue. The fallback allocates one read bitmap with four bytes per group of 32 descriptor numbers through the larger of the two descriptors.
 
 ### ABI
 
@@ -278,6 +288,8 @@ discv5_shell_receive(context, until, event) -> status
 - Linux ARM64 `equal` checks the 352 emitted instruction bytes, the registered clock and endpoint calls, and the native `ppoll` and `recvfrom(MSG_DONTWAIT)` boundaries. It checks the event and padding, the ABI and private stack, and compatible peer writes at caller and callee prefixes. A completing call takes at most 183 modeled observations and five native receipts. It reaches the first and fallback native wait boundaries within 47 and 87 observations, respectively. A zero-error IDLE requires a genuine clock sample at or beyond the original deadline. The public trace and timing are independent of private datagram payload bytes. Bounds exclude time inside the kernel. [Linux ARM64 requirements](../../lean/Requirements/Discv5ShellReceiveARM64Linux.lean)
 
 - Linux RISC-V `equal` checks the 274-byte receive symbol and the final instruction fetch within its 276-byte executable extent. It checks both registered clock calls, the registered endpoint call, and the Linux `ppoll` and `recvfrom(MSG_DONTWAIT)` boundaries. The proof covers the event and padding, ABI restoration, physical memory grants, and peer writes at caller and callee instruction boundaries. It bounds a completing call by 206 modeled observations and five native receipts. The first and unarmed wait boundaries are reached within 53 and 93 observations, respectively. A zero-error IDLE requires a genuine clock sample at or beyond the original deadline. Private datagram payload bytes are confined to the event loan and do not affect the public trace or modeled timing. Bounds apply to modeled execution outside the kernel. [Linux RISC-V requirements](../../lean/Requirements/Discv5ShellReceiveRISCV64Linux.lean)
+
+- macOS Receive does not yet have an `equal` proof. Native regression tests on macOS 15.6 ARM64 and x86-64 covered the high-descriptor poll fallback, deadline expiry, and cleanup with both pthread cancellation type settings. These tests cover the hosted runtime and leave macOS 11 legacy binding and cancellation behavior unverified.
 
 ## Function `discv5_shell_close`
 
