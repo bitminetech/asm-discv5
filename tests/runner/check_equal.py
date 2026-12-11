@@ -374,7 +374,8 @@ def check_context(args, claims):
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
              "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
-             "tests/runner/check_reseed_x86_equal.py", "tests/runner/lean/CheckImportedOverlay.lean",
+             "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
+             "tests/runner/lean/CheckImportedOverlay.lean",
              "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
              "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
@@ -407,6 +408,7 @@ def docker(image, directory, mounts):
 def build_expected(trusted, claims):
     has_imported_calls = any(imported_call(claim) for claim in claims)
     has_hash = any(imported_call(claim) == IMPORTED["HASH_ARM64"] for claim in claims)
+    has_x86_hash = any(imported_call(claim) == IMPORTED["HASH_X86"] for claim in claims)
     claims = [claim for claim in claims if imported_call(claim) is None]
     targets = {claim["expectedModule"] for claim in claims}
     targets.update(name for claim in claims for name in claim.get("supportModules", []))
@@ -424,6 +426,8 @@ def build_expected(trusted, claims):
     if has_hash:
         # Hash's pinned supporting definitions use the registered Copy proof.
         targets.add("Equal.Discv5CopyARM64")
+    if has_x86_hash:
+        targets.add("Proofs.Discv5CopyX86_64")
     subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],
                    cwd=trusted, check=True)
     return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=trusted, text=True).strip()

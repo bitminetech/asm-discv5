@@ -634,6 +634,11 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 artifacts = support["HASH"]["exact_artifacts"](
                     build, leaves, body, expected[isa, "discv5_copy"], tools, arm64_calls,
                     imported_source, keccak_source)
+            elif spec == support["HASH_X86"]:
+                if keccak_source is None:
+                    raise ValueError("missing exact Keccak-256 proof source")
+                artifacts = support["HASH_X86_HELPERS"]["exact_artifacts"](
+                    build, body, tools, imported_source, keccak_source)
             elif spec == support["SHA256_X86"]:
                 artifacts = support["RESEED_X86"]["exact_artifacts"](build, body, tools, imported_source)
             else:

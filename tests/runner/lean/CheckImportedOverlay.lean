@@ -13,19 +13,51 @@ private def expressionAgrees (expected actual : Expr) : MetaM Bool := do
   if expected.eqv actual then return true
   withTransparency .all <| isDefEq expected actual
 
-private def compareDeclaration (source : Environment) (name : Name) : MetaM Unit := do
+private def decoderName (name : Name) : Name :=
+  let roots := [`Crypto.X86_64.byte, `Crypto.X86_64.immediate,
+    `Crypto.X86_64.Fields, `Crypto.X86_64.fields]
+  if roots.any (·.isPrefixOf name) then
+    Name.append (Name.num `_private.Models.X86SHA256Decode 0) name
+  else name
+
+private partial def decoderExpr (e : Expr) : Expr :=
+  e.replace fun part =>
+    match part with
+    | .const name lvls =>
+      let renamed := decoderName name
+      if renamed == name then none else some (.const renamed lvls)
+    | .proj name index arg =>
+      let renamed := decoderName name
+      if renamed == name then none else some (.proj renamed index (decoderExpr arg))
+    | _ => none
+
+private partial def compareDeclaration (source : Environment) (name : Name) (rename : Bool := false) : MetaM Unit := do
   let actual ← getEnv
   let some before := source.find? name
     | throwError "missing source declaration {name}"
-  let some after := actual.find? name
+  let translated := if rename then decoderName name else name
+  let mapExpr := if rename then decoderExpr else id
+  let some after := actual.find? translated
     | throwError "missing mixed declaration {name}"
+  if rename && name == `Crypto.X86_64.form then
+    unless source.getModuleIdxFor? name == source.getModuleIdx? `Proofs.X86_64.Observations &&
+        actual.getModuleIdxFor? name ==
+          actual.getModuleIdx? `ImportedProofs.Discv5HashX86_64.ObservationCompatibility do
+      throwError "unexpected observation provider {name}"
+  if translated != name then
+    unless source.getModuleIdxFor? name == source.getModuleIdx? `Models.X86SHA256Decode &&
+        actual.getModuleIdxFor? translated == actual.getModuleIdx? `Models.X86SHA256Decode do
+      throwError "unexpected decoder provider {name}"
+    unless actual.getModuleIdxFor? name == actual.getModuleIdx? `ImportedProofs.Discv5HashX86_64.ObservationCompatibility do
+      throwError "unexpected public compatibility provider {name}"
+    compareDeclaration source name false
   unless before.levelParams == after.levelParams do
     throwError "universe parameters differ for {name}"
-  unless ← expressionAgrees before.type after.type do
+  unless ← expressionAgrees (mapExpr before.type) (mapExpr after.type) do
     throwError "type differs for {name}"
   match before.value? true, after.value? true with
   | some b, some a =>
-    unless ← expressionAgrees b a do throwError "value differs for {name}"
+    unless ← expressionAgrees (mapExpr b) (mapExpr a) do throwError "value differs for {name}"
   | none, none => pure ()
   | _, _ => throwError "declaration kind differs for {name}"
 
@@ -37,14 +69,14 @@ private def checkModule (source : Environment) (module : Name) : MetaM Nat := do
   for name in names do compareDeclaration source name
   pure names.length
 
-private def checkClosure (source : Environment) (theoremName : Name) : MetaM Nat := do
+private def checkClosure (source : Environment) (theoremName : Name) (rename : Bool := false) : MetaM Nat := do
   let (_, closure) := ((CollectAxioms.collect theoremName).run source).run {}
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
   let forbidden := closure.axioms.filter fun name => !allowed.contains name
   unless forbidden.isEmpty do
     throwError "imported theorem uses forbidden axioms {forbidden}"
   let names := closure.visited.toList
-  for name in names do compareDeclaration source name
+  for name in names do compareDeclaration source name rename
   return names.length
 
 private def checkImportedTheorem (source : Environment) (module theoremName requirements : Name) : MetaM Nat := do
@@ -59,7 +91,15 @@ private def checkImportedTheorem (source : Environment) (module theoremName requ
   let expected ← mkAppM `Crypto.Baseline.Stateless.Equal #[mkConst requirements]
   unless ← expressionAgrees theoremDecl.type expected do
     throwError "imported theorem type differs from the pinned requirements"
-  checkClosure source theoremName
+  let renamed := module == `Proofs.Keccak256.X86Equal
+  let count ← checkClosure source theoremName renamed
+  if renamed then
+    for lower in [`Crypto.Keccak256.X86_64.native_call_from_grants,
+      `Crypto.Keccak256.X86_64.decoded_call_matches, `Crypto.Keccak256.X86_64.call_granted,
+      `Crypto.Keccak256.X86_64.AddressPath.schedule] do
+      let n ← checkClosure source lower true
+      IO.println s!"EXACT ADAPTER DEPENDENCY {lower} {n}"
+  return count
 
 def main (args : List String) : IO Unit := do
   let discv :: crypto :: mixed :: module :: theoremName :: requirements :: expectedModules := args

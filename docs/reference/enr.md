@@ -672,6 +672,8 @@ discv5_hash(data, len, digest, keccak) -> nothing
 - On ARM64, supply an 8-byte-aligned digest buffer and a 16-byte-aligned stack with 848 accessible bytes below the entry stack pointer. Keep the input and native images stable during the call, and lend the digest and stack exclusively.
 - Keep the ARM64 SHA-256 and Keccak-256 images mapped as prescribed by their checked native entry contracts.
 
+- On x86-64, use the internal SysV AMD64 stack alignment and provide a readable return address. Reserve 904 bytes below the entering stack pointer for the wrapper, nested return slot, and SHA-256 frame. Keep the input and linked images stable and lend the digest and stack exclusively. The digest buffer may be unaligned.
+
 ### Function does
 
 - Copies the bytes into a `ByteList` on its stack, then calls `crypto_sha256` or `crypto_keccak256`.
@@ -697,6 +699,8 @@ discv5_hash(data, len, digest, keccak) -> nothing
 - [ARM64 requirements](../../lean/Requirements/Discv5HashARM64.lean) and [ARM64 equality](../../lean/Equal/Discv5HashARM64.lean) cover the whole wrapper on Linux, Windows, and macOS.
 - The ARM64 proof uses the registered `discv5_copy` proof and the independently checked SHA-256 and Keccak-256 proofs. The artifact check binds each call to its native image, including Keccak-256 round constants.
 - The ARM64 contract covers lengths 0–304 and every selector value. The proof covers a permitted peer schedule before each fetched instruction. It preserves the public control and address trace, the returned CPU state, and the digest.
+- [x86-64 requirements](../../lean/Requirements/Discv5HashX86_64.lean) and [x86-64 equality](../../lean/Equal/Discv5HashX86_64.lean) cover the 99-byte wrapper on Linux, Windows, and macOS. The proof checks both fetched digest calls and binds their exact native code and constants.
+- The x86-64 proof covers lengths 0–304 and every selector value. It allows permitted peer activity before every fetched instruction and checks the digest, ABI, memory frame, and independence of the public control, address, and modeled cost observations from the input bytes.
 
 ## Function `discv5_entry_set`
 

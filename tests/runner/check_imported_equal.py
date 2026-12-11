@@ -24,11 +24,13 @@ SHA256_ARM64 = {
 RESEED_X86 = runpy.run_path(str(Path(__file__).with_name("check_reseed_x86_equal.py")))
 SHA256_X86 = RESEED_X86["SHA256_X86"]
 HASH = runpy.run_path(str(Path(__file__).with_name("check_hash_import.py")))
+HASH_X86_HELPERS = runpy.run_path(str(Path(__file__).with_name("check_hash_x86_equal.py")))
+HASH_X86 = HASH_X86_HELPERS["HASH_X86"]
 HASH_ARM64 = {"sha256": {**SHA256_ARM64, "offset": 88}, "keccak256": HASH["KECCAK_ARM64"]}
 
 
 def import_leaves(spec):
-    if spec == HASH_ARM64:
+    if spec in (HASH_ARM64, HASH_X86):
         return [spec["sha256"], spec["keccak256"]]
     return [spec]
 
@@ -48,6 +50,11 @@ def imported_call(claim):
         if specification is not None:
             raise ValueError("an imported call requires its registered native profile")
         return None
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_hash", "x86_64", None):
+        if (claim.get("localCalls") or claim.get("localData") or specification != HASH_X86
+            or claim.get("executableExtent") != 99):
+            raise ValueError("the x86-64 Hash claim must match the exact two digest bindings")
+        return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_reseed", "x86_64", None):
         if (claim.get("localCalls") or claim.get("localData") or specification != SHA256_X86
             or claim.get("executableExtent") != 147):
@@ -69,7 +76,7 @@ def git(path, *args):
     return subprocess.check_output(["git", "-C", path, *args], text=True).strip()
 
 
-def pinned_source(path, trusted, spec, native_pin=None):
+def pinned_source(path, trusted, spec, native_pin=None, keccak_isas=()):
     if git(path, "rev-parse", "HEAD") != spec["revision"]:
         raise ValueError("imported proof source revision differs from the registered revision")
     if git(path, "status", "--porcelain", "--untracked-files=all"):
@@ -82,9 +89,10 @@ def pinned_source(path, trusted, spec, native_pin=None):
     if recipe.count(wanted) != 1:
         raise ValueError("native dependency source and imported proof revisions differ")
     if native_pin is not None:
-        native = "asm/core/arm64/keccak.s"
-        if git(path, "rev-parse", f"HEAD:{native}") != git(native_pin, "rev-parse", f"HEAD:{native}"):
-            raise ValueError("Keccak-256 proof and native pins do not have identical assembly")
+        for isa in keccak_isas:
+            native = f"asm/core/{isa}/keccak.s"
+            if git(path, "rev-parse", f"HEAD:{native}") != git(native_pin, "rev-parse", f"HEAD:{native}"):
+                raise ValueError(f"{isa}: Keccak-256 proof and native pins do not have identical assembly")
     submodule = "lean/Imports/arm64"
     expected = git(trusted, "ls-tree", "HEAD", submodule)
     actual = git(path, "ls-tree", "HEAD", submodule)
@@ -187,6 +195,11 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec == HASH_X86:
+        if keys != {"importedCalls"}:
+            raise ValueError(f"{target}: incomplete x86 Hash imported-call evidence")
+        HASH_X86_HELPERS["check_receipt"](target, record, record["importedCalls"])
+        return
     if spec != HASH_ARM64:
         if keys != {"importedCall"}:
             raise ValueError(f"{target}: expected the registered single imported call")
@@ -257,6 +270,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5ReseedARM64.Image")
     if any(imported_call(claim) == HASH_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
+    if any(imported_call(claim) == HASH_X86 for claim in claims):
+        examples.append("import ImportedProofs.Discv5HashX86_64.Call")
     if any(imported_call(claim) == SHA256_X86 for claim in claims):
         examples.append("set_option cbv.warning false")
     for claim in claims:
@@ -280,6 +295,16 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                         f"example : Arm64.decode {words[0]} = some (.bl ({copy}#64 - ({caller}#64 + 72#64))) "
                         ":= by decide +kernel",
                     ]
+                    continue
+                if spec == HASH_X86:
+                    entries = [record["importedCalls"][leaf["symbol"]][kind] for leaf in import_leaves(spec)]
+                    caller = record[kind]["address"]
+                    words = [f'{int.from_bytes(bytes.fromhex(row["callEncoding"])[1:], "little"):#x}'
+                             for row in entries]
+                    sha, keccak = [row["destination"] for row in entries]
+                    examples.append(
+                        f"example : Discv5.Hash.X86_64.CallRelocation {caller}#64 {sha}#64 {keccak}#64 "
+                        f"{words[0]} {words[1]} := ⟨by decide +kernel, by decide +kernel⟩")
                     continue
                 linked = record["importedCall"][kind]
                 if spec == SHA256_X86:
@@ -305,8 +330,10 @@ KECCAK_REFERENCE_MODULE = "EthLib.Cryptography.Hash.Keccak"
 def build_overlay(trusted, claims, lean, lean_path, image, docker,
                   selected_source=None, selected_keccak=None):
     """Join exact checked declaration providers and compile only pinned local sources."""
-    has_hash = any(imported_call(claim) == HASH_ARM64 for claim in claims)
-    has_x86 = any(imported_call(claim) == SHA256_X86 for claim in claims)
+    has_arm_hash = any(imported_call(claim) == HASH_ARM64 for claim in claims)
+    has_x86_hash = any(imported_call(claim) == HASH_X86 for claim in claims)
+    has_x86 = any(imported_call(claim) in (SHA256_X86, HASH_X86) for claim in claims)
+    keccak_isas = tuple(isa for isa, present in (("arm64", has_arm_hash), ("x86_64", has_x86_hash)) if present)
     has_arm = any(imported_call(claim) in (SHA256_ARM64, HASH_ARM64) for claim in claims)
     spec = SHA256_ARM64 if has_arm else SHA256_X86
     root = Path(tempfile.mkdtemp(prefix="imported-equal-", dir=trusted / ".lake"))
@@ -318,28 +345,33 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         git(path, "fetch", "--quiet", "--depth", "1", str(location), specification["revision"])
         git(path, "checkout", "--quiet", "--detach", "FETCH_HEAD")
         git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
-        pinned_source(path, trusted, specification, native_pin)
+        pinned_source(path, trusted, specification, native_pin, keccak_isas)
         modules = [specification["module"]]
-        if native_pin is None and has_x86:
+        if has_x86 and (native_pin is None or has_x86_hash):
             for repo in (trusted, path):
                 packages = json.loads((repo / "lake-manifest.json").read_text())["packages"]
                 pinned = [item for item in packages if item["name"] == "x86lean"]
                 if (len(pinned) != 1 or pinned[0]["url"] != "https://github.com/jyh/x86lean"
                     or pinned[0]["rev"] != "2a32a6ec0b5ddfe625f3720ac647082830390917"):
                     raise ValueError("native proofs do not use the same pinned x86 semantics")
-            if specification != SHA256_X86:
+            if native_pin is None and specification != SHA256_X86:
                 modules.append(SHA256_X86["module"])
         if native_pin is not None:
-            modules.extend(("Proofs.HMACSHA256.ARM64Frame", "Proofs.ARM64.ImportedLinearFetch"))
-        subprocess.run(["lake", "build", *(f"+{module}:olean" for module in modules)], cwd=path, check=True)
+            if has_arm_hash:
+                modules.extend((HASH["KECCAK_ARM64"]["module"], "Proofs.HMACSHA256.ARM64Frame",
+                                "Proofs.ARM64.ImportedLinearFetch"))
+            if has_x86_hash:
+                modules.append(HASH_X86_HELPERS["KECCAK_X86"]["module"])
+        subprocess.run(["lake", "build", *(f"+{module}:olean" for module in dict.fromkeys(modules))], cwd=path, check=True)
         return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
                                        cwd=path, text=True).strip()
 
     source = root / "source"
     upstream_path = prepare(source, spec, selected_source)
-    keccak = root / "keccak" if has_hash else None
-    keccak_path = (prepare(keccak, HASH["KECCAK_ARM64"], selected_keccak, native_pin=source)
-                   if has_hash else None)
+    keccak = root / "keccak" if keccak_isas else None
+    keccak_leaf = HASH["KECCAK_ARM64"] if has_arm_hash else HASH_X86_HELPERS["KECCAK_X86"]
+    keccak_path = (prepare(keccak, keccak_leaf, selected_keccak, native_pin=source)
+                   if keccak is not None else None)
     mixed = root / "mixed"
     local_objects = trusted / ".lake/build/lib/lean"
     imported_objects = source / ".lake/build/lib/lean"
@@ -365,6 +397,26 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     # Preserve the SHA provider at its native pin. Keccak's theorem closure is
     # separately compared against its original declaration providers below.
     shutil.copytree(imported_objects, mixed, dirs_exist_ok=True)
+
+    if has_x86_hash:
+        # Lean resolves a library prefix before its files. The different proof
+        # builds can populate different modules from the same pinned package.
+        for name, library, url, revision, providers in (
+            ("x86lean", "X86", "https://github.com/jyh/x86lean",
+             "2a32a6ec0b5ddfe625f3720ac647082830390917", (trusted, source, keccak)),
+            ("mathlib", "Mathlib", "https://github.com/leanprover-community/mathlib4",
+             "5e932f97dd25535344f80f9dd8da3aab83df0fe6", (source, keccak)),
+        ):
+            for repo in providers:
+                manifest = json.loads((repo / "lake-manifest.json").read_text())["packages"]
+                rows = [row for row in manifest if row["name"] == name]
+                package = repo / ".lake/packages" / name
+                if (len(rows) != 1 or rows[0]["url"] != url or rows[0]["rev"] != revision
+                    or git(package, "rev-parse", "HEAD") != revision
+                    or git(package, "status", "--porcelain", "--untracked-files=all")):
+                    raise ValueError(f"{name}: incompatible mixed proof package")
+                artifacts = package / ".lake/build/lib/lean" / library
+                shutil.copytree(artifacts, mixed / library, dirs_exist_ok=True)
 
     # Crypto uses a compatible superset of the Bytes declarations. Both original
     # source providers are checked against the resulting environment below.
@@ -412,15 +464,16 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                 build_local(support)
 
     check = trusted / "tests/runner/lean/CheckImportedOverlay.lean"
-    for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64)), (SHA256_X86, (SHA256_X86,))):
+    for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64)), (SHA256_X86, (SHA256_X86, HASH_X86))):
         expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) in consumers)
         if expected_modules:
             subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                               leaf["module"], leaf["theorem"], leaf["requirements"],
                                               *expected_modules], check=True)
-    if keccak is not None:
-        leaf = HASH["KECCAK_ARM64"]
-        subprocess.run(command + flags + ["--run", str(check), lean_path, keccak_path, combined_path,
-                                          leaf["module"], leaf["theorem"], leaf["requirements"],
-                                          "Requirements.Discv5HashARM64"], check=True)
+    for spec, leaf in ((HASH_ARM64, HASH["KECCAK_ARM64"]), (HASH_X86, HASH_X86_HELPERS["KECCAK_X86"])):
+        consumers = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) == spec)
+        if consumers:
+            subprocess.run(command + flags + ["--run", str(check), lean_path, keccak_path, combined_path,
+                                              leaf["module"], leaf["theorem"], leaf["requirements"],
+                                              *consumers], check=True)
     return source, keccak, combined_path
