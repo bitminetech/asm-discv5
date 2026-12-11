@@ -715,13 +715,27 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     local = trusted / ".lake/build/lib/lean"
     imported = crypto / ".lake/build/lib/lean"
     overlaps = {"Proofs.Baseline", "EthLib.Base.Bytes", "EthLib.Base.ByteOrder"}
+    ordinary_keccak = Path("EthLib/Cryptography/Hash/Keccak.olean")
     for artifact in imported.rglob("*.olean"):
         relative = artifact.relative_to(imported)
         module = ".".join(relative.with_suffix("").parts)
-        if ((local / relative).is_file() and module not in overlaps and not module.startswith("Arm64.")):
+        if ((local / relative).is_file() and relative != ordinary_keccak
+            and module not in overlaps and not module.startswith("Arm64.")):
             raise ValueError(f"overlapping module providers for {module}")
+
+    # The ordinary Keccak declarations are from a different pinned source.
+    # Keep those objects in the mixed library. The native theorem and ordinary
+    # callee closure checks below reject any changed declaration they use.
+    if not (local / ordinary_keccak).is_file():
+        raise ValueError("missing pinned ordinary Keccak provider")
+
+    def exclude_keccak(directory, names):
+        if Path(directory) == imported / ordinary_keccak.parent:
+            return [name for name in names if name == ordinary_keccak.name or name.startswith("Keccak.olean.")]
+        return []
+
     shutil.copytree(local, mixed)
-    shutil.copytree(imported, mixed, dirs_exist_ok=True)
+    shutil.copytree(imported, mixed, dirs_exist_ok=True, ignore=exclude_keccak)
 
     packet = root / "packet"
     namespaced_packet = root / "packet-namespaced"
@@ -777,4 +791,6 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
                                    lean_path, upstream, path, CTR_ARM64["module"], CTR_ARM64["theorem"],
                                    CTR_ARM64["requirements"], *consumers], check=True)
+    subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
+                                   lean_path, path], check=True)
     return crypto, path
