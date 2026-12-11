@@ -19,10 +19,12 @@ jobs:
           docker build -t discv5-windows-probe -f platform/linux/Dockerfile platform/linux
           docker run --rm --network=none --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src discv5-windows-probe sh -eu -c '
             for isa in x86_64 aarch64; do
-              /opt/llvm-mingw/bin/$isa-w64-mingw32-clang -std=c11 -O2 -Wall -Wextra -Werror -static \
-                tests/runner/windows_udp_readiness_probe.c -lws2_32 -o "probe/$isa.exe"
+              for probe in udp_readiness select_timing; do
+                /opt/llvm-mingw/bin/$isa-w64-mingw32-clang -std=c11 -O2 -Wall -Wextra -Werror -static \
+                  "tests/runner/windows_${probe}_probe.c" -lws2_32 -o "probe/$isa-$probe.exe"
+              done
             done
-            sha256sum tests/runner/windows_udp_readiness_probe.c probe/*.exe
+            sha256sum tests/runner/windows_*_probe.c probe/*.exe
           ' | tee probe/sha256.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -30,6 +32,7 @@ jobs:
           path: probe/
   probe:
     needs: build
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
@@ -41,14 +44,19 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with: { name: windows-udp-readiness-probes, path: probe }
       - name: Record native Winsock loopback outcomes
+        timeout-minutes: 5
         shell: pwsh
         run: |
           $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
           if ($architecture -ne '${{ matrix.architecture }}') { throw "Unexpected architecture $architecture" }
           "Commit $env:GITHUB_SHA, architecture $architecture, OS $([Environment]::OSVersion.VersionString)" | Tee-Object result.txt
-          Get-FileHash -Algorithm SHA256 "probe/${{ matrix.isa }}.exe" | Format-List | Out-String | Tee-Object result.txt -Append
-          & "probe/${{ matrix.isa }}.exe" 2>&1 | Tee-Object result.txt -Append
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($probe in @('udp_readiness', 'select_timing')) {
+            $binary = "probe/${{ matrix.isa }}-$probe.exe"
+            Get-FileHash -Algorithm SHA256 $binary | Format-List | Out-String | Tee-Object result.txt -Append
+            "Running $probe" | Tee-Object result.txt -Append
+            & $binary 2>&1 | Tee-Object result.txt -Append
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
