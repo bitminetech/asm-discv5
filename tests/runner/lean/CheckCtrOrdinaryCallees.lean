@@ -1,3 +1,4 @@
+import Lean.Meta.ExprDefEq
 import Lean.Util.CollectAxioms
 
 open Lean Meta
