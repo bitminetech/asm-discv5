@@ -4,12 +4,6 @@ namespace Discv5.ChallengeNew.X86_64
 
 open X86 Crypto.Baseline Crypto.X86_64
 
-private theorem ordinary_platform (v : Cpu) (i : Instr)
-    (allowed : NodeAdd.X86_64.platformOrdinary i.op = true) :
-    platformState (step i v) = platformState v := by
-  obtain ⟨fs, gs, df, _, xmm, mmx, mxcsr⟩ := NodeAdd.X86_64.step_platform v i allowed
-  simp [platformState, fs, gs, df, xmm, mmx, mxcsr]
-
 private theorem wrapper_platform {base stop : Val} {u t : Cpu} {events}
     (path : WrapperReplay base stop u events t) : platformState t = platformState u := by
   have words : ∀ off ∈ offsets, ((fetchAt off).map
