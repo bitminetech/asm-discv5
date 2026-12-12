@@ -37,7 +37,7 @@ structure Entry (g : Grants) (api : APIs) (table : DescriptorTable) (socket : So
   receiveIAT : s.mem.readSize .q (receivePC s.rip + 6 + 0x13da) = api.receive
   errorIAT : s.mem.readSize .q (errorPC s.rip + 6 + 0x13f2) = api.error
   codeRoom : 0x3c0 ≤ s.rip.toNat
-  stackRoom : 296 ≤ s.regs.rsp.toNat
+  stackRoom : 304 ≤ s.regs.rsp.toNat
   stackAlignment : s.regs.rsp.toNat % 16 = 8
   eventAlignment : s.regs.rdx.toNat % 8 = 0
   eventEnd : s.regs.rdx.toNat + eventCapacity < 2^64

@@ -57,22 +57,22 @@ private theorem stack_spill {g api table socket deadline owner}
     Reads g owner (spillAddress owner n) 8 := by
   have stackRead : stack owner ∈ ownerReads owner := by simp [ownerReads]
   have stackValid := entry.regionsValid (stack owner) (by simp [ownerWrites])
-  have sum : BitVec.ofNat 64 (8 * n) + BitVec.ofNat 64 (296 - 8 * n) = 296#64 := by
-    rw [← BitVec.ofNat_add, show 8 * n + (296 - 8 * n) = 296 by omega]
-  have same : spillAddress owner n = (stack owner).base + BitVec.ofNat 64 (296 - 8 * n) := by
-    change owner.regs.rsp - BitVec.ofNat 64 (8 * n) = owner.regs.rsp - 296#64 + _
+  have sum : BitVec.ofNat 64 (8 * n) + BitVec.ofNat 64 (304 - 8 * n) = 304#64 := by
+    rw [← BitVec.ofNat_add, show 8 * n + (304 - 8 * n) = 304 by omega]
+  have same : spillAddress owner n = (stack owner).base + BitVec.ofNat 64 (304 - 8 * n) := by
+    change owner.regs.rsp - BitVec.ofNat 64 (8 * n) = owner.regs.rsp - 304#64 + _
     rw [← sum]
     simp only [BitVec.sub_eq_add_neg, BitVec.neg_add]
     generalize owner.regs.rsp = a
     generalize BitVec.ofNat 64 (8 * n) = b
-    generalize BitVec.ofNat 64 (296 - 8 * n) = c
+    generalize BitVec.ofNat 64 (304 - 8 * n) = c
     calc
       a + -b = a + -b + (-c + c) := by rw [BitVec.add_left_neg, BitVec.add_zero]
       _ = a + (-b + -c) + c := by ac_rfl
   have span (j : Nat) (inside : j < 8) : (stack owner).Contains (spillAddress owner n + BitVec.ofNat 64 j) := by
     rw [same, BitVec.add_assoc, ← BitVec.ofNat_add]
     apply Discv5.Bucket.X86_64.offset_in stackValid
-    change 296 - 8 * n + j < 296
+    change 304 - 8 * n + j < 304
     omega
   exact ⟨fun j inside => ⟨stack owner, stackRead, span j inside⟩,
     fun j inside => entry.reads _ (by simp) _ (span j inside)⟩

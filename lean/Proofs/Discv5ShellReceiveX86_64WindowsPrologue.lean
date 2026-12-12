@@ -19,20 +19,20 @@ private theorem spill_span {g api table socket deadline owner}
     (positive : 0 < n) (fit : n ≤ 6) (byte : j < 8) :
     (stack owner).Contains (spillAddress owner n + BitVec.ofNat 64 j) := by
   have valid := entry.regionsValid (stack owner) (by simp [ownerWrites])
-  have sum : BitVec.ofNat 64 (8 * n) + BitVec.ofNat 64 (296 - 8 * n) = 296#64 := by
-    rw [← BitVec.ofNat_add, show 8 * n + (296 - 8 * n) = 296 by omega]
-  have base : spillAddress owner n = (stack owner).base + BitVec.ofNat 64 (296 - 8 * n) := by
-    change owner.regs.rsp - BitVec.ofNat 64 (8 * n) = owner.regs.rsp - 296#64 + _
+  have sum : BitVec.ofNat 64 (8 * n) + BitVec.ofNat 64 (304 - 8 * n) = 304#64 := by
+    rw [← BitVec.ofNat_add, show 8 * n + (304 - 8 * n) = 304 by omega]
+  have base : spillAddress owner n = (stack owner).base + BitVec.ofNat 64 (304 - 8 * n) := by
+    change owner.regs.rsp - BitVec.ofNat 64 (8 * n) = owner.regs.rsp - 304#64 + _
     rw [← sum]
     simp only [BitVec.sub_eq_add_neg, BitVec.neg_add]
     generalize owner.regs.rsp = a
     generalize BitVec.ofNat 64 (8 * n) = b
-    generalize BitVec.ofNat 64 (296 - 8 * n) = c
+    generalize BitVec.ofNat 64 (304 - 8 * n) = c
     calc
       a + -b = a + -b + (-c + c) := by rw [BitVec.add_left_neg, BitVec.add_zero]
       _ = a + (-b + -c) + c := by ac_rfl
   rw [base, BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact offset_in valid (by change 296 - 8 * n + j < 296; omega)
+  exact offset_in valid (by change 304 - 8 * n + j < 304; omega)
 
 theorem push_frame {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (n : Nat) (fit : n ≤ 6) :
@@ -261,19 +261,19 @@ def firstClockState (owner s : Cpu) : Cpu :=
   (s.push .q (owner.rip + 0x1f)).setRip (clockPC owner.rip)
 
 theorem stack_offset {g api table socket deadline owner}
-    (entry : Entry g api table socket deadline owner) {off : Nat} (fits : off < 296) :
+    (entry : Entry g api table socket deadline owner) {off : Nat} (fits : off < 304) :
     (stack owner).Contains ((stack owner).base + BitVec.ofNat 64 off) :=
   offset_in (entry.regionsValid _ (by simp [ownerWrites])) fits
 
 theorem clock_return_word_in_stack {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) {j : Nat} (fits : j < 8) :
     (stack owner).Contains (localBase owner - 8#64 + BitVec.ofNat 64 j) := by
-  have base : localBase owner - 8#64 = (stack owner).base + 40#64 := by
-    change owner.regs.rsp - 248#64 - 8#64 = owner.regs.rsp - 296#64 + 40#64
+  have base : localBase owner - 8#64 = (stack owner).base + 48#64 := by
+    change owner.regs.rsp - 248#64 - 8#64 = owner.regs.rsp - 304#64 + 48#64
     rw [BitVec.sub_sub]
     simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
     rfl
-  rw [base, BitVec.add_assoc, show 40#64 = BitVec.ofNat 64 40 from rfl, ← BitVec.ofNat_add]
+  rw [base, BitVec.add_assoc, show 48#64 = BitVec.ofNat 64 48 from rfl, ← BitVec.ofNat_add]
   exact stack_offset entry (by omega)
 
 theorem first_clock_call_replay {g api table socket deadline owner s}

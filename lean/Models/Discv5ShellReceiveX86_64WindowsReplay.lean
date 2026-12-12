@@ -14,7 +14,7 @@ open Discv5.ShellEndpoint.X86_64 (Completed)
 
 def resume (s : Cpu) : Val := s.mem.readSize .q s.regs.rsp
 def localBase (s : Cpu) : Val := s.regs.rsp - 248
-def stack (s : Cpu) : Region := ⟨s.regs.rsp - 296, 296⟩
+def stack (s : Cpu) : Region := ⟨s.regs.rsp - 304, 304⟩
 def returnWord (s : Cpu) : Region := ⟨s.regs.rsp, 8⟩
 def context (s : Cpu) : Region := ⟨s.regs.rdi, 64⟩
 def deadlineWord (s : Cpu) : Region := ⟨s.regs.rsi, 8⟩
