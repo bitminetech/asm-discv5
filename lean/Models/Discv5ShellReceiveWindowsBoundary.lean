@@ -89,6 +89,18 @@ def ReceiveCompletion.payloadPatches {socket : Socket}
       ((datagram.bytes.take packetCapacity).zipIdx).map fun (byte, index) => (index, byte)
   | .failed _ patches => patches.map fun (index, byte) => (index.val, byte)
 
+theorem ReceiveCompletion.payload_offsets {socket : Socket} (c : ReceiveCompletion socket) (pair : Nat × UInt8)
+    (listed : pair ∈ c.payloadPatches) : pair.1 < packetCapacity := by
+  cases reply : c.reply with
+  | transferred data | oversized data =>
+    simp only [ReceiveCompletion.payloadPatches, reply, List.mem_map] at listed
+    obtain ⟨item, member, rfl⟩ := listed
+    exact Nat.lt_of_lt_of_le (by simpa only [Nat.add_zero] using List.snd_lt_of_mem_zipIdx member) (List.length_take_le _ _)
+  | failed error patches =>
+    simp only [ReceiveCompletion.payloadPatches, reply, List.mem_map] at listed
+    obtain ⟨item, _, rfl⟩ := listed
+    exact item.1.isLt
+
 theorem ReceiveCompletion.lastError_valid {socket : Socket} (c : ReceiveCompletion socket)
     {e : UInt32} (error : c.lastError = some e) : validError .windows e := by
   obtain ⟨reply, valid, _, _⟩ := c

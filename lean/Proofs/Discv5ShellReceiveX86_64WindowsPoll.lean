@@ -190,7 +190,7 @@ theorem local_above_link {g api table socket deadline owner}
     Nat.mod_eq_of_lt (by omega : owner.regs.rsp.toNat - 248 + off + j < 2^64)] at top
   omega
 
-private theorem saved_byte_above_local (owner : Cpu) {k j offset i : Nat}
+theorem saved_byte_above_local (owner : Cpu) {k j offset i : Nat}
     (kf : k < 6) (jf : j < 8) (fit : offset+i < 200) :
     spillAddress owner (k+1) + BitVec.ofNat 64 j ≠
       localBase owner + BitVec.ofNat 64 offset + BitVec.ofNat 64 i := by
@@ -212,7 +212,7 @@ private theorem saved_byte_above_local (owner : Cpu) {k j offset i : Nat}
     Nat.mod_eq_of_lt (by omega : offset+i < 2^64)] at natural
   omega
 
-private theorem saved_byte_outside_call {g api table socket deadline owner} {child : Cpu}
+theorem saved_byte_outside_call {g api table socket deadline owner} {child : Cpu}
     (entry : Entry g api table socket deadline owner)
     (sp : child.regs.rsp = localBase owner - 8#64) {k j : Nat} (kf : k < 6) (jf : j < 8) :
     ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains (spillAddress owner (k+1) + BitVec.ofNat 64 j) := by

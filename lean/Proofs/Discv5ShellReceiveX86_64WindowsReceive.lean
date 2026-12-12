@@ -321,4 +321,134 @@ theorem receive_arguments {g api table socket deadline owner s}
   · rw [lengthRead]
     exact local_write entry 176 4 (by decide)
 
+private theorem patch_keeps (m : Mem) (addr a : Val) (patches : List (Nat × UInt8))
+    (apart : ∀ pair ∈ patches, a ≠ addr + BitVec.ofNat 64 pair.1) :
+    (writeBytes m addr patches).read a = m.read a := by
+  induction patches generalizing m with
+  | nil => rfl
+  | cons p rest ih =>
+    change (writeBytes (m.write (addr + BitVec.ofNat 64 p.1) p.2.toBitVec) addr rest).read a = _
+    rw [ih _ (fun pair listed => apart pair (by simp [listed]))]
+    exact Mem.read_write_ne _ _ _ _ (apart p (by simp))
+
+theorem receive_memory_keeps {socket : Socket} (c : ReceiveCompletion socket) (s : Cpu) (a : Val)
+    (payload : ∀ i < packetCapacity, a ≠ (receiveCall s).payload + BitVec.ofNat 64 i)
+    (sender : ∀ i < senderCapacity, a ≠ (receiveCall s).sender + BitVec.ofNat 64 i)
+    (length : ∀ i < 4, a ≠ (receiveCall s).senderLength + BitVec.ofNat 64 i) :
+    (receiveMemory c s).read a = s.mem.read a := by
+  let args := receiveCall s
+  let data := writeBytes s.mem args.payload c.payloadPatches
+  let address := writeBytes data args.sender (c.senderPatches.map fun (i,b) => (i.val, b))
+  have dataKept : data.read a = s.mem.read a :=
+    patch_keeps s.mem args.payload a c.payloadPatches (fun p member => payload p.1 (c.payload_offsets p member))
+  have addressKept : address.read a = data.read a := by
+    apply patch_keeps
+    intro p member
+    obtain ⟨pair, _, rfl⟩ := List.mem_map.mp member
+    exact sender pair.1.val pair.1.isLt
+  have lengthKept :
+      (c.senderLength.elim address (fun len => address.writeSize .d args.senderLength (len.zeroExtend 64))).read a =
+         address.read a := by
+    cases c.senderLength with
+    | none => rfl
+    | some len =>
+      change (address.writeN args.senderLength (len.zeroExtend 64) 4).read a = _
+      exact writeN_outside address _ a _ 4 length
+  exact lengthKept.trans (addressKept.trans dataKept)
+
+theorem receive_native_return {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (sp : s.regs.rsp = localBase owner)
+    (contextPtr : s.regs.rbx = (context owner).base) (pc : s.rip = owner.rip + 121#64)
+    (eventPtr : s.regs.r12 = (event owner).base) (saved : SavedRegisters owner s)
+    (registers : Completion) (c : ReceiveCompletion socket)
+    (senderValid : receiveSenderValid (receiveAPIState api owner s) c) :
+    let call := receiveAPIState api owner s
+    let out := nativeReturn registers c.status (receiveMemory c call) call
+    ∃ trace,
+      Replay g api owner socket s none trace [.receive (receiveCall call) c registers] out c.lastError ∧
+      (receiveCall call).arguments socket ∧ trace.length = 12 ∧
+      out.ms = none ∧ out.rip = owner.rip + 0xb1 ∧ out.regs.rsp = localBase owner ∧
+      out.regs.rax.truncate 32 = c.status ∧ Frame owner out ∧ SavedRegisters owner out ∧
+      out.regs.r12 = (event owner).base := by
+  let call := receiveAPIState api owner s
+  let out := nativeReturn registers c.status (receiveMemory c call) call
+  obtain ⟨_, setup, steps, running, here, callSP, link, frame, _, keep, beforeMem, _, _, _, _, r12, _, _⟩ :=
+    receive_enter entry stable live sp contextPtr pc
+  obtain ⟨args, loan, payload, sender, length⟩ := receive_arguments entry stable live sp contextPtr pc eventPtr
+  have apiStep : Replay g api owner socket call none
+      [.receive call.rip (receiveCall call) c.publicPayloadOffsets
+        (c.senderPatches.map fun (i, _) => i.val) (homeOffsets registers)]
+      [.receive (receiveCall call) c registers] out c.lastError :=
+    .receive registers c running here link callSP args loan senderValid (.done _ _)
+  have retSP : out.regs.rsp = localBase owner := by
+    change call.regs.rsp + 8#64 = _
+    rw [callSP]
+    exact BitVec.sub_add_cancel _ _
+  have result : out.regs.rax.truncate 32 = c.status := by
+    change (registers.rax.extractLsb' 32 32 ++ c.status).truncate 32 = _
+    generalize registers.rax.extractLsb' 32 32 = hi
+    generalize c.status = lo
+    bv_decide
+  have retFrame : Frame owner out := by
+    intro a outside
+    have apart (ptr : Val) (width : Nat) (owns : Writes g owner ptr width) :
+        ∀ i < width, a ≠ ptr + BitVec.ofNat 64 i := by
+      intro i hi eq
+      obtain ⟨reg, member, covers⟩ := owns.1 i hi
+      exact outside _ member (eq ▸ covers)
+    change (registers.writeHome call.regs.rsp (receiveMemory c call)).read a = _
+    rw [homeWrites_frame]
+    · exact (receive_memory_keeps c call a (apart _ _ loan.2.2.1)
+        (apart _ _ loan.2.2.2.1) (apart _ _ loan.2.2.2.2.2)).trans (frame a outside)
+    · intro j
+      exact apart _ _ loan.1.2 j.val j.isLt
+  have retSaved : SavedRegisters owner out := by
+    intro k kf
+    apply Eq.trans _ (saved k kf)
+    apply read_word_unchanged
+    intro j jf
+    let a := spillAddress owner (k+1) + BitVec.ofNat 64 j
+    change (registers.writeHome call.regs.rsp (receiveMemory c call)).read a = s.mem.read a
+    have away (off i : Nat) (fit : off + i < 200) :
+        a ≠ localBase owner + BitVec.ofNat 64 off + BitVec.ofNat 64 i :=
+      saved_byte_above_local owner kf jf fit
+    rw [homeWrites_frame]
+    · have received := receive_memory_keeps c call a
+        (by
+          rw [payload]
+          intro i hi eq
+          have inside := event_contains entry 56 packetCapacity (by decide) hi
+          exact entry.separate _ (spill_in_stack entry (by omega) (by omega) jf) (eq ▸ inside))
+        (by
+          rw [sender]
+          intro i hi
+          change i < 128 at hi
+          exact away 48 i (by omega))
+        (by
+          rw [length]
+          intro i hi
+          exact away 176 i (by omega))
+      have undoCall := keep a (saved_byte_outside_call entry callSP kf jf)
+      rw [beforeMem] at undoCall
+      have undoCapacity : (capacityMemory s).read a = s.mem.read a := by
+        change (s.mem.writeN (s.regs.rsp + 176) 128 4).read a = _
+        rw [sp]
+        exact writeN_outside s.mem _ a 128 4 (fun i hi => away 176 i (by omega))
+      have undoSender : (senderMemory s).read a = (capacityMemory s).read a := by
+        change ((capacityMemory s).writeN (s.regs.rsp + 32) (s.regs.rsp + 48) 8).read a = _
+        rw [sp]
+        exact writeN_outside (capacityMemory s) _ a _ 8 (fun i hi => away 32 i (by omega))
+      have undoLength : (lengthMemory s).read a = (senderMemory s).read a := by
+        change ((senderMemory s).writeN (s.regs.rsp + 40) (s.regs.rsp + 176) 8).read a = _
+        rw [sp]
+        exact writeN_outside (senderMemory s) _ a _ 8 (fun i hi => away 40 i (by omega))
+      exact received.trans (undoCall.trans (undoLength.trans (undoSender.trans undoCapacity)))
+    · intro i same
+      change a = call.regs.rsp + 8#64 + BitVec.ofNat 64 i.val at same
+      rw [callSP, BitVec.sub_add_cancel] at same
+      exact away 0 i.val (by have := i.isLt; omega) (by simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using same)
+  exact ⟨_, setup.append apiStep, args, by simp [steps], running, link, retSP, result, retFrame, retSaved,
+    r12.trans eventPtr⟩
+
 end Discv5.ShellReceive.X86_64.Windows

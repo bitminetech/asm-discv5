@@ -196,18 +196,6 @@ theorem receive_enter {api table socket deadline owner s}
   exact ⟨a ++ b, ra.append rb, by simp [la, lb], frameB, liveB, spB.trans spA, pcB, lrB,
     ⟨descriptorArg, capArg, flagsArg, senderCapacityArg⟩, loan, payloadArg, senderArg, addrArg, memArg⟩
 
-private theorem payload_offsets {socket : Socket} (c : ReceiveCompletion socket) (pair : Nat × UInt8)
-    (listed : pair ∈ c.payloadPatches) : pair.1 < packetCapacity := by
-  cases reply : c.reply with
-  | transferred data | oversized data =>
-    simp only [ReceiveCompletion.payloadPatches, reply, List.mem_map] at listed
-    obtain ⟨item, member, rfl⟩ := listed
-    exact Nat.lt_of_lt_of_le (by simpa only [Nat.add_zero] using List.snd_lt_of_mem_zipIdx member) (List.length_take_le _ _)
-  | failed error patches =>
-    simp only [ReceiveCompletion.payloadPatches, reply, List.mem_map] at listed
-    obtain ⟨item, _, rfl⟩ := listed
-    exact item.1.isLt
-
 private theorem patch_frame {owner s : State} (stable : Frame owner s) (addr : Address)
     (patches : List (Nat × UInt8))
     (owned : ∀ pair ∈ patches, ∃ region ∈ ownerWrites owner, region.Contains (addr + BitVec.ofNat 64 pair.1)) :
@@ -240,7 +228,7 @@ private theorem receive_frame {owner call : State} {socket : Socket}
   let data := writeBytes call.mem arg.payload completion.payloadPatches
   let m := writeBytes data arg.sender (completion.senderPatches.map fun (i,b) => (i.val,b))
   have dataFrame : Frame owner (call.setMem data) := patch_frame frame _ _ (fun pair listed =>
-    grants.1.1 pair.1 (payload_offsets completion pair listed))
+    grants.1.1 pair.1 (completion.payload_offsets pair listed))
   have senderFrame : Frame owner (call.setMem m) := by
     apply frame_same_memory (s := (call.setMem data).setMem m) rfl
     apply patch_frame dataFrame
@@ -283,7 +271,7 @@ private theorem receive_preserves_saved {api table socket deadline owner s call}
       rw [payload]
       intro same
       exact entry.separate _ frameRegion
-        (same ▸ event_contains entry 56 packetCapacity (by decide) (payload_offsets completion pair listed))
+        (same ▸ event_contains entry 56 packetCapacity (by decide) (completion.payload_offsets pair listed))
     have senderApart (pair : Nat × UInt8)
         (listed : pair ∈ completion.senderPatches.map (fun (i,b) => (i.val,b))) :
         a ≠ (receiveCall call).sender + BitVec.ofNat 64 pair.1 := by
