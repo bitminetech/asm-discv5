@@ -65,4 +65,25 @@ theorem headerWordsApart (pointer : BitVec 64) (reader writer i j : Nat)
     Nat.mod_eq_of_lt (by omega : writer + j < 2^64)] at equal
   omega
 
+def roundedPacket (length : BitVec 64) : BitVec 64 :=
+  (length + 63#64) &&& 0xfffffffffffffff8#64
+
+theorem roundedPacket_toNat (length : BitVec 64) (fits : length.toNat ≤ packetCapacity) :
+    (roundedPacket length).toNat = 56 + length.toNat + tailPadding length.toNat := by
+  have exact : ∀ n : Fin 1281, (roundedPacket (BitVec.ofNat 64 n.val)).toNat =
+      56 + n.val + tailPadding n.val := by decide +kernel
+  simpa only [BitVec.ofNat_toNat] using exact ⟨length.toNat, Nat.lt_succ_of_le fits⟩
+
+theorem roundedPacket_fits (length : BitVec 64) (fits : length.toNat ≤ packetCapacity) :
+    (roundedPacket length).toNat ≤ eventCapacity := by
+  rw [roundedPacket_toNat length fits]
+  have exact : ∀ n : Fin 1281, 56 + n.val + tailPadding n.val ≤ eventCapacity := by decide +kernel
+  exact exact ⟨length.toNat, Nat.lt_succ_of_le fits⟩
+
+theorem paddingWord (length : BitVec 64) (fits : length.toNat ≤ packetCapacity) :
+    roundedPacket length - (length + 56#64) = BitVec.ofNat 64 (tailPadding length.toNat) := by
+  have exact : ∀ n : Fin 1281, roundedPacket (BitVec.ofNat 64 n.val) -
+      (BitVec.ofNat 64 n.val + 56#64) = BitVec.ofNat 64 (tailPadding n.val) := by decide +kernel
+  simpa only [BitVec.ofNat_toNat] using exact ⟨length.toNat, Nat.lt_succ_of_le fits⟩
+
 end Discv5.ShellReceive.WindowsWait
