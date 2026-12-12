@@ -423,4 +423,66 @@ theorem dispatch_receive {api table socket deadline owner s}
       by rw [show t.readReg64 (r 21) = b.readReg64 (r 21) from rfl, same] <;> rfl,
       by rw [show t.mem = b.mem from rfl, same] <;> rfl, fun _ => rfl⟩
 
+theorem reaches_receive {api table socket deadline owner}
+    (entry : Entry api table socket deadline owner) (first pollRegisters : Completion)
+    (flags : BitVec 16) (nonzero : flags ≠ 0) :
+    ∃ (s : State) (trace : List Trace) (arg : PollCall),
+      Replay api owner socket owner none trace
+        [.clock first, .poll arg (.signaled flags nonzero) pollRegisters] s none ∧
+      arg.arguments socket (firstInterval deadline first) ∧ trace.length ≤ 53 ∧
+      Frame owner s ∧ SavedRegisters owner s ∧ s.status = .Running ∧ s.sp = localBase owner ∧
+      s.pc = pcAt owner.pc ⟨28, by decide⟩ ∧ s.readReg64 (r 19) = (context owner).base ∧
+      s.readReg64 (r 21) = (event owner).base := by
+  let c : PollCompletion := .signaled flags nonzero
+  obtain ⟨t, _, initial, initLen, stable, saved, live, sp, pc, src, _, output, timeout, _⟩ :=
+    reaches_poll_setup entry first
+  obtain ⟨a, _, arg, poll, reads, len, aLive, aPC, aSP, aStatus, aFrame, aSaved, aContext, _, aOutput, _⟩ :=
+    poll_native_return entry stable live sp src pc (firstInterval deadline first) timeout
+      (WindowsWait.interval_fits _ _) pollRegisters c saved
+  obtain ⟨s, ts, choose, sPC, chooseLen, sLive, regs, sSP, memory⟩ :=
+    poll_dispatch entry aFrame aLive aPC c aStatus
+  change ts.length = 4 at chooseLen
+  have saved : SavedRegisters owner s := by simpa only [SavedRegisters, memory] using aSaved
+  exact ⟨s, _, arg, (initial.append poll).append choose, reads,
+    by simp only [List.length_append, len, chooseLen]; omega, frame_same_memory memory.symm aFrame, saved,
+    sLive, sSP.trans aSP, sPC, (after_diagnostic 19 (by decide) regs).trans (aContext.trans src),
+    (after_diagnostic 21 (by decide) regs).trans (aOutput.trans output)⟩
+
+theorem execute_receive_failure {api table socket deadline owner}
+    (entry : Entry api table socket deadline owner) (first pollRegisters receiveRegisters errorRegisters : Completion)
+    (flags : BitVec 16) (nonzero : flags ≠ 0) (c : ReceiveCompletion socket) {e : UInt32}
+    (failure : c.lastError = some e) :
+    ∃ out trace pollArgs recvArgs,
+      Replay api owner socket owner none trace
+        [.clock first, .poll pollArgs (.signaled flags nonzero) pollRegisters, .receive recvArgs c receiveRegisters,
+          .lastError e errorRegisters] out none ∧
+      pollArgs.arguments socket (firstInterval deadline first) ∧ recvArgs.arguments socket ∧
+      trace.length ≤ 86 ∧ Returned owner out ∧ out.mem.read64 (event owner).base = 24 ∧
+      out.mem.read64 ((event owner).base + 8) = 8 ∧
+      out.mem.read64 ((event owner).base + 16) = e.toBitVec.zeroExtend 64 := by
+  have failStatus : c.status = -1 := by
+    cases caseC : c.reply <;> simp_all [ReceiveCompletion.lastError, ReceiveCompletion.status]
+  have senderValid (t : State) : receiveSenderValid t c := by
+    unfold receiveSenderValid
+    cases mode : c.reply <;> simp_all [ReceiveCompletion.lastError]
+  obtain ⟨s, _, pollArgs, initial, reads, initLen, frame, saved, live, sp, pc, src, output⟩ :=
+    reaches_receive entry first pollRegisters flags nonzero
+  let call := receiveAPIState api socket owner s
+  let next := nativeReturn receiveRegisters c.status (receiveMemory c call) call
+  obtain ⟨_, recv, len, nextLive, nextPC, nextSP, status, nextFrame, nextSaved, nextOutput⟩ :=
+    receive_native_return entry frame live sp saved src pc output receiveRegisters c (senderValid call)
+  obtain ⟨t, _, choose, tPC, chooseLen, tLive, tSP, tOutput, tMem, _⟩ :=
+    dispatch_receive (s := next) entry nextFrame nextLive nextPC c status
+  have tFrame := frame_same_memory tMem.symm nextFrame
+  have tSaved : SavedRegisters owner t := by simpa only [SavedRegisters, tMem] using nextSaved
+  rw [if_pos failStatus] at tPC chooseLen
+  obtain ⟨out, _, close, closeLen, returned, size, tag, diagnostic⟩ :=
+    publish_native_error entry tFrame tLive (tSP.trans nextSP) tPC (tOutput.trans nextOutput)
+      tSaved e (c.lastError_valid failure) errorRegisters
+  have chosen := (recv.append choose)
+  rw [failure] at chosen
+  obtain ⟨_, _, _, _, _, _, _, _, args, _⟩ := receive_enter entry frame live sp src pc output
+  exact ⟨out, _, pollArgs, receiveCall call, (initial.append chosen).append close, reads,
+    args, by simp only [List.length_append, len, chooseLen, closeLen]; omega, returned, size, tag, diagnostic⟩
+
 end Discv5.ShellReceive.ARM64.Windows
