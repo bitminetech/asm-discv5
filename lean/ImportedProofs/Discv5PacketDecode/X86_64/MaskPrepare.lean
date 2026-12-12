@@ -109,7 +109,9 @@ theorem ctr_args_state (s : Cpu) (live : s.ms = none) :
     out.regs.get .rsi = s.regs.get .r12 ∧
     out.regs.get .rdx = s.regs.get .rsp ∧
     out.regs.get .rcx = s.regs.get .rsp + 520#64 ∧
-    out.regs.get .rsp = s.regs.get .rsp := by
+    out.regs.get .rsp = s.regs.get .rsp ∧
+    out.regs.get .r12 = s.regs.get .r12 ∧ out.regs.r14 = s.regs.r14 := by
   simp [runLinear, setCtrArguments, step_move, step_pointer, live, BitVec.add_assoc, Regs.get_set_ne]
+  rfl
 
 end Discv5.PacketDecode.X86_64

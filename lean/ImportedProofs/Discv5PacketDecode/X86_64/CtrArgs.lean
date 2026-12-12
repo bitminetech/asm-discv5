@@ -72,13 +72,16 @@ theorem Entry.ctr_args {p : Program} {a : Authority} {initial current : Cpu} {pa
       (maskingKey node)[i].toBitVec)
     (counter : ∀ i : Fin 16, current.mem.read (initial.regs.rdx + BitVec.ofNat 64 i.val) = iv[i].toBitVec)
     (input : EncodedByteList (byteView current.mem) (privateStack initial) (maskInput packet.bytes))
-    (capacity : wordAt current.mem (privateStack initial) 520 = 520#64) :
+    (capacity : wordAt current.mem (privateStack initial) 520 = 520#64)
+    (length : current.regs.r14 = BitVec.ofNat 64 packet.bytes.size) :
     ∃ trace child, Replay p.wrapper p.calls a current trace child ∧
-      CtrReady p initial child packet.bytes node iv := by
+      CtrReady p initial child packet.bytes node iv ∧
+      Discv5.Copy.X86_64.continuation child = p.wrapper + 192#64 ∧
+      child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size := by
   obtain ⟨setupEvents, ran⟩ := entry.ctr_args_path images pc live
   let before := runLinear setCtrArguments current
   let child := CallState before p.ctr
-  obtain ⟨callIP, callLive, _, callMem, keyAt, ivAt, inAt, outAt, spAt⟩ := ctr_args_state current live
+  obtain ⟨callIP, callLive, _, callMem, keyAt, ivAt, inAt, outAt, spAt, keptHeader, keptLength⟩ := ctr_args_state current live
   have atCall : before.rip = Callee.ctr.pc p := by rw [callIP, pc, BitVec.add_assoc]; rfl
   have beforeSP : before.regs.get .rsp = privateStack initial := spAt.trans sp
   have loaded := entry.replay_images images ran.replay
@@ -122,7 +125,7 @@ theorem Entry.ctr_args {p : Program} {a : Authority} {initial current : Cpu} {pa
     exact fun h => regionSlices_disjoint _ 1424 8 1952 8 entry.stack_valid (by decide)
       (by change 1960 ≤ 2544; decide) _ ⟨h, held⟩
   refine ⟨_, child, all, ⟨ptr, callLive, rfl, entry.called_images loaded beforeSP _, ?_, ?_, childInput,
-    childCap, ?_⟩⟩
+    childCap, ?_⟩, ?_, keptHeader.trans ivPtr, keptLength.trans length⟩
   · intro i
     rw [ptr.key]
     change child.mem.read (Crypto.ChaCha20.atByte initial.regs.rsi i.val) = _
@@ -142,5 +145,7 @@ theorem Entry.ctr_args {p : Program} {a : Authority} {initial current : Cpu} {pa
   · change canonical (Discv5.Copy.X86_64.continuation child) = true
     rw [call_return_slot]
     exact (entry.continuation_site .ctr atCall).2
+  · rw [call_return_slot, atCall, Callee.pc, BitVec.add_assoc]
+    rfl
 
 end Discv5.PacketDecode.X86_64
