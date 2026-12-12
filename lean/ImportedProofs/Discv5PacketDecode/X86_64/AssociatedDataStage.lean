@@ -32,7 +32,7 @@ theorem Entry.associated_data_copy {p : Program} {a : Authority} {initial s : Cp
       Replay p.wrapper p.calls a s trace (CallState before p.copy) ∧
       CopyLoan p initial (CallState before p.copy) packet.size ∧
       Discv5.Copy.X86_64.Completed (CallState before p.copy) out events ∧ events.length = bytes.length + 4 ∧
-      HeaderCopyResult p initial before out .copyAssociated 568 bytes ∧ before.mem = s.mem := by
+      HeaderCopyResult p initial before out .copyAssociated 568 bytes ∧ before = runLinear associatedDataArguments s := by
   let before := runLinear associatedDataArguments s
   let n := 23 + authSize (clearBytes packet node iv)
   let bytes := (clearBytes packet node iv).take n
@@ -66,6 +66,6 @@ theorem Entry.associated_data_copy {p : Program} {a : Authority} {initial s : Cp
       sourceFits destinationFits source destination count slice
   have entered := Callee.retired .copyAssociated before live atCall images.wrapper entry.relocations
     (entry.call_target .copyAssociated) (entry.call_grants .copyAssociated atCall callerSP)
-  exact ⟨before, out, trace ++ _, events, setup.append entered, loan, copied, tick, result, mem⟩
+  exact ⟨before, out, trace ++ _, events, setup.append entered, loan, copied, tick, result, rfl⟩
 
 end Discv5.PacketDecode.X86_64
