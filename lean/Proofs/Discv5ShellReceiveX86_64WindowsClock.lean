@@ -233,7 +233,7 @@ theorem first_clock {g api table socket deadline owner}
   let s := preparedState owner 4
   let child := firstClockState owner s
   obtain ⟨prologue, live, pc, rsp, _, _, _, stable, _⟩ := reaches_first_clock_call entry
-  obtain ⟨call, childLive, childPC, childSP, link, childFrame⟩ := first_clock_call_replay entry stable live pc rsp
+  obtain ⟨call, childLive, childPC, childSP, link, childFrame, _⟩ := first_clock_call_replay entry stable live pc rsp
   obtain ⟨clock, preserved, _, value⟩ := clock_child entry childFrame childLive childPC childSP (.inl link) completion
   refine ⟨_, _, (prologue.append call).append clock, preserved.2.1.trans link, ?_, value⟩
   rw [preserved.2.2.1, childSP]
@@ -255,6 +255,65 @@ theorem saved_above_call {g api table socket deadline owner} {child : Cpu}
     exact BitVec.toNat_sub_of_le (by change 256 ≤ owner.regs.rsp.toNat; omega)
   rw [spNat, spillAddress, BitVec.toNat_add, BitVec.toNat_sub_of_le bounded, addr, jNat, Nat.mod_eq_of_lt (by omega)]
   omega
+
+private theorem clock_saved {g api table socket deadline owner s child}
+    (entry : Entry g api table socket deadline owner)
+    (checked : Discv5.ShellNow.X86_64.Windows.Entry g api.clock child)
+    (childSP : child.regs.rsp = localBase owner - 8#64)
+    (callMemory : ∀ a, ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains a → child.mem.read a = s.mem.read a)
+    (saved : SavedRegisters owner s) (completion : Discv5.ShellNow.X86_64.Windows.Completion) :
+    SavedRegisters owner (Discv5.ShellNow.X86_64.Windows.finished api.clock completion child) := by
+  intro k kf
+  apply Eq.trans _ (saved k kf)
+  apply read_word_unchanged
+  intro j jf
+  let a := spillAddress owner (k + 1) + BitVec.ofNat 64 j
+  have higher := saved_above_call entry childSP kf jf
+  rw [Discv5.ShellNow.X86_64.Windows.canonical_frame checked completion a (by
+    intro inFrame
+    have lt := inFrame.2
+    change a.toNat < (child.regs.rsp - 48#64).toNat + 48 at lt
+    rw [BitVec.toNat_sub_of_le (by change 48 ≤ child.regs.rsp.toNat; exact checked.stackLower)] at lt
+    change a.toNat < child.regs.rsp.toNat - 48 + 48 at lt
+    have enough := checked.stackLower
+    change 48 ≤ child.regs.rsp.toNat at enough
+    change child.regs.rsp.toNat + 40 ≤ a.toNat at higher
+    omega)]
+  exact callMemory a (by
+    intro picked
+    have lt := picked.2
+    change a.toNat < (localBase owner - 8#64).toNat + 8 at lt
+    rw [← childSP] at lt
+    change a.toNat < child.regs.rsp.toNat + 8 at lt
+    change child.regs.rsp.toNat + 40 ≤ a.toNat at higher
+    omega)
+
+theorem first_clock_ready {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner)
+    (completion : Discv5.ShellNow.X86_64.Windows.Completion) :
+    ∃ (next : Cpu) (trace : List Trace), Replay g api owner socket owner none trace [.clock completion] next none ∧
+      trace.length = 22 ∧ next.ms = none ∧ next.rip = owner.rip + 0x1f ∧ next.regs.rsp = localBase owner ∧
+      next.regs.rax = completion.value / 10000 ∧ next.regs.rbx = (context owner).base ∧
+      next.regs.rbp = (deadlineWord owner).base ∧ next.regs.r12 = (event owner).base ∧
+      Frame owner next ∧ SavedRegisters owner next := by
+  let s := preparedState owner 4
+  let child := firstClockState owner s
+  obtain ⟨prologue, live, pc, rsp, src, dPtr, outPtr, stable, saved⟩ := reaches_first_clock_call entry
+  obtain ⟨call, childLive, childPC, childSP, link, childFrame, callMem⟩ :=
+    first_clock_call_replay entry stable live pc rsp
+  obtain ⟨clock, abi, frame, value⟩ :=
+    clock_child entry childFrame childLive childPC childSP (.inl link) completion
+  have checked := clock_entry entry childFrame childLive childPC childSP (.inl link)
+  let next := Discv5.ShellNow.X86_64.Windows.finished api.clock completion child
+  have stack : next.regs.rsp = localBase owner := by
+    rw [abi.2.2.1, childSP]
+    exact BitVec.sub_add_cancel _ _
+  have contextPtr : next.regs.rbx = (context owner).base := (abi.2.2.2.1 .rbx (by simp)).trans src
+  have deadlinePtr : next.regs.rbp = (deadlineWord owner).base := (abi.2.2.2.1 .rbp (by simp)).trans dPtr
+  have eventPtr : next.regs.r12 = (event owner).base := (abi.2.2.2.1 .r12 (by simp)).trans outPtr
+  have kept := clock_saved entry checked childSP callMem saved completion
+  exact ⟨next, _, (prologue.append call).append clock, rfl, abi.1, abi.2.1.trans link, stack,
+    value, contextPtr, deadlinePtr, eventPtr, frame, kept⟩
 
 theorem confirm_clock_and_return {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner)
@@ -297,31 +356,7 @@ theorem confirm_clock_and_return {g api table socket deadline owner s}
   have sampleDeadline : sample.regs.rbp = owner.regs.rsi :=
     (abi.2.2.2.1 .rbp (by simp)).trans deadlinePtr
   have sampleError : sample.regs.r13 = 0 := (abi.2.2.2.1 .r13 (by simp)).trans initial
-  have sampleSaved : SavedRegisters owner sample := by
-    intro k kf
-    apply Eq.trans _ (saved k kf)
-    apply read_word_unchanged
-    intro j jf
-    let a := spillAddress owner (k + 1) + BitVec.ofNat 64 j
-    have higher := saved_above_call entry childSP kf jf
-    rw [Discv5.ShellNow.X86_64.Windows.canonical_frame checked completion a (by
-      intro inFrame
-      have lt := inFrame.2
-      change a.toNat < (child.regs.rsp - 48#64).toNat + 48 at lt
-      rw [BitVec.toNat_sub_of_le (by change 48 ≤ child.regs.rsp.toNat; exact checked.stackLower)] at lt
-      change a.toNat < child.regs.rsp.toNat - 48 + 48 at lt
-      have enough := checked.stackLower
-      change 48 ≤ child.regs.rsp.toNat at enough
-      change child.regs.rsp.toNat + 40 ≤ a.toNat at higher
-      omega)]
-    exact callMemory a (by
-      intro picked
-      have lt := picked.2
-      change a.toNat < (localBase owner - 8#64).toNat + 8 at lt
-      rw [← childSP] at lt
-      change a.toNat < child.regs.rsp.toNat + 8 at lt
-      change child.regs.rsp.toNat + 40 ≤ a.toNat at higher
-      omega)
+  have sampleSaved := clock_saved entry checked childSP callMemory saved completion
   have deadlineSample : sample.mem.readSize .q sample.regs.rbp = deadline.toBitVec := by
     rw [sampleDeadline, ← entry.deadline]
     apply read_word_unchanged

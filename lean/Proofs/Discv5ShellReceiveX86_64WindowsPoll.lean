@@ -596,4 +596,126 @@ theorem poll_timeout_dispatch {g api table socket deadline owner s}
   · rw [branchEffect, effect]
   · rw [branchEffect, effect]
 
+private def moveSample : Instr := ⟨.mov .q (.reg .rcx) (.reg .rax), 3⟩
+private def readDeadline : Instr := ⟨.mov .q (.reg .r8) (.mem {base := some .rbp}), 4⟩
+
+private theorem read_deadline_effect (s : Cpu) (live : s.ms = none) :
+    step readDeadline s = {s with
+      regs := {s.regs with r8 := s.mem.readSize .q s.regs.rbp}
+      rip := s.rip + 4} := by
+  have full (x : Val) : x &&& 0xffffffffffffffff#64 = x := BitVec.and_allOnes
+  simp [readDeadline, step, Cpu.stopped, live, wellFormed2, Operand.isMem, Cpu.getReg,
+    Cpu.setRip, Cpu.setReg, Cpu.readOperand, Cpu.writeOperand, Cpu.readMem, Regs.get, Regs.set,
+    Value.writeView, Value.trunc, Size.mask, full, Ea.addr, Ea.offset]
+
+set_option maxHeartbeats 200000 in
+private theorem initial_inputs {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (pc : s.rip = owner.rip + 0x1f) (src : s.regs.rbp = (deadlineWord owner).base) :
+    ∃ (t : Cpu) (trace : List Trace), Replay g api owner socket s none trace [] t none ∧
+      trace.length = 2 ∧ t.ms = none ∧ t.rip = (Site.wrapper ⟨13, by decide⟩).pc owner.rip ∧
+      t.mem = s.mem ∧ intervalProtected t = intervalProtected s ∧
+      t.regs.r8 = deadline.toBitVec ∧ t.regs.rcx = s.regs.rax := by
+  have full (x : Val) : x &&& 0xffffffffffffffff#64 = x := BitVec.and_allOnes
+  let a := step moveSample s
+  let t := step readDeadline a
+  have aState : a = {s with regs := {s.regs with rcx := s.regs.rax}, rip := s.rip + 3} := by
+    simp [a, moveSample, step, Cpu.stopped, live, wellFormed2, Operand.isMem, Cpu.getReg,
+      Cpu.setRip, Cpu.setReg, Cpu.readOperand, Cpu.writeOperand, Regs.get, Regs.set,
+      Value.writeView, Value.trunc, Size.mask, full]
+  have aPC : a.rip = (Site.wrapper ⟨12, by decide⟩).pc owner.rip := by
+    rw [aState, pc]
+    simp only [Site.pc, BitVec.add_assoc]
+    rfl
+  have aLive : a.ms = none := by rw [aState]; exact live
+  have aFrame : Frame owner a := by rw [aState]; exact stable
+  let target := deadlineWord owner
+  have aPtr : a.regs.rbp = target.base := by rw [aState]; exact src
+  have valid := entry.regionsValid target (by simp [target, stableData])
+  have grant : Reads g owner target.base 8 := by
+    refine ⟨fun j jf => ⟨target, by simp [target, ownerReads], offset_in valid jf⟩, ?_⟩
+    exact fun j jf => entry.reads target (by simp [target, stableData]) _ (offset_in valid jf)
+  have memory : a.mem.readSize .q target.base = deadline.toBitVec := by
+    rw [← entry.deadline]
+    apply read_word_unchanged
+    intro j jf
+    exact aFrame _ (fun out allowed =>
+      entry.immutable target (by simp [target, stableData]) out allowed _ (offset_in valid jf))
+  have tState : t = {a with regs := {a.regs with r8 := deadline.toBitVec}, rip := a.rip + 4} := by
+    change step readDeadline a = _
+    rw [read_deadline_effect a aLive, aPtr, memory]
+  have load : AccessLoan g owner a readDeadline := by
+    constructor
+    · intro p n seen
+      have address : (observe a readDeadline).read = some (target.base, 8) := by
+        simp [readDeadline, observe, Discv5.ShellReceive.X86_64.Linux.observe, Ea.addr, Ea.offset,
+          Regs.get, Size.bytes, aPtr]
+      rw [address, Option.some.injEq, Prod.mk.injEq] at seen
+      obtain ⟨rfl, rfl⟩ := seen
+      exact grant
+    · intro p n seen
+      change none = some (p, n) at seen
+      cases seen
+  have aStep := poll_branch_step entry stable ⟨11, by decide⟩ live pc moveSample
+    (by decide +kernel) rfl rfl none
+  have body : (⟨owner.rip, Windows.body.length⟩ : Region) ∈ linkedCode owner := by simp [linkedCode, codeRegions]
+  have second := retire_wrapper (error := none) entry (stable_loaded entry aFrame body entry.wrapper)
+    ⟨12, by decide⟩ aLive aPC (by decide +kernel) load
+  have tPC : t.rip = (Site.wrapper ⟨13, by decide⟩).pc owner.rip := by
+    rw [tState, aPC]
+    simp only [Site.pc, BitVec.add_assoc]
+    rfl
+  exact ⟨t, _, aStep.append second, rfl, by rw [tState]; exact aLive, tPC,
+    by rw [tState, aState], by rw [tState, aState]; rfl, by rw [tState],
+    by rw [tState, aState]⟩
+
+def firstInterval (deadline : UInt64) (first : Completion) : Nat :=
+  WindowsWait.interval deadline (UInt64.ofBitVec (first.value / 10000))
+
+set_option maxHeartbeats 200000 in
+theorem reaches_poll_setup {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) (first : Completion) :
+    ∃ (s : Cpu) (trace : List Trace),
+      Replay g api owner socket owner none trace [.clock first] s none ∧ trace.length ≤ 31 ∧
+      Frame owner s ∧ SavedRegisters owner s ∧ s.ms = none ∧ s.regs.rsp = localBase owner ∧
+      s.rip = owner.rip + 61 ∧ s.regs.rbx = (context owner).base ∧ s.regs.rbp = (deadlineWord owner).base ∧
+      s.regs.r12 = (event owner).base ∧
+      (s.regs.r8.truncate 32).toNat = firstInterval deadline first ∧
+      (s.regs.r14.truncate 32).toNat = firstInterval deadline first := by
+  obtain ⟨a, _, clock, clockLen, ready, pc, stk, value, src, input, output, frame, saved⟩ :=
+    first_clock_ready entry first
+  obtain ⟨b, _, load, loadLen, live, atInterval, memory, kept, deadlineWord, now⟩ :=
+    initial_inputs entry frame ready pc input
+  have bFrame : Frame owner b := by
+    intro p outside
+    rw [memory]
+    exact frame p outside
+  obtain ⟨_, interval, len, running, nextPC, tMem, v, savedV, stable⟩ :=
+    calculate_interval_replay entry bFrame live atInterval
+  let t := calculateInterval b
+  have tFrame : Frame owner t := by
+    intro p outside
+    change ((calculateInterval b).mem).read p = _
+    rw [tMem]
+    exact bFrame p outside
+  have tSaved : SavedRegisters owner t := by simpa only [SavedRegisters, tMem, memory, t] using saved
+  have preserved := stable.trans kept
+  have stackPtr := (congrArg Prod.fst preserved).trans stk
+  have contextPtr := (congrArg (fun x => x.2.1) preserved).trans src
+  have deadlinePtr := (congrArg (fun x => x.2.2.1) preserved).trans input
+  have eventPtr := (congrArg (fun x => x.2.2.2) preserved).trans output
+  have nowSample := now.trans value
+  have count : (t.regs.r8.truncate 32).toNat = firstInterval deadline first := by
+    change ((calculateInterval b).regs.r8.truncate 32).toNat = _
+    rw [v, deadlineWord, nowSample]
+    exact WindowsWait.pollArgument deadline _
+  have savedCount : (t.regs.r14.truncate 32).toNat = firstInterval deadline first := by
+    change ((calculateInterval b).regs.r14.truncate 32).toNat = _
+    rw [savedV, deadlineWord, nowSample]
+    have low (x : BitVec 32) : (x.zeroExtend 64).truncate 32 = x := by bv_decide
+    rw [low]
+    exact WindowsWait.pollArgument deadline _
+  exact ⟨t, _, (clock.append load).append interval, by simp only [List.length_append, clockLen, loadLen]; omega,
+    tFrame, tSaved, running, stackPtr, nextPC, contextPtr, deadlinePtr, eventPtr, count, savedCount⟩
+
 end Discv5.ShellReceive.X86_64.Windows

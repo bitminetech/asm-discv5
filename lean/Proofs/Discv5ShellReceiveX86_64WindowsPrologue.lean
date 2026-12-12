@@ -351,14 +351,15 @@ theorem first_clock_call_replay {g api table socket deadline owner s}
     (firstClockState owner s).ms = none ∧
     (firstClockState owner s).rip = clockPC owner.rip ∧
     (firstClockState owner s).regs.rsp = localBase owner - 8#64 ∧
-    resume (firstClockState owner s) = owner.rip + 0x1f ∧ Frame owner (firstClockState owner s) := by
+    resume (firstClockState owner s) = owner.rip + 0x1f ∧ Frame owner (firstClockState owner s) ∧
+    ∀ a, ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains a →
+      (firstClockState owner s).mem.read a = s.mem.read a := by
   have target : s.rip + 5#64 + (-863#64) = clockPC owner.rip := by
     rw [pc]
     simp only [BitVec.add_assoc, clockPC, BitVec.sub_eq_add_neg]
     rfl
   have link : s.rip + 5#64 = owner.rip + 0x1f := by rw [pc, BitVec.add_assoc]; rfl
-  obtain ⟨run, l, p, sp, ret, fr, _⟩ := clock_call_replay entry frame live rsp
+  exact clock_call_replay entry frame live rsp
     ⟨10, by decide⟩ pc (-863#64) (owner.rip + 0x1f) (by decide +kernel) target link
-  exact ⟨run, l, p, sp, ret, fr⟩
 
 end Discv5.ShellReceive.X86_64.Windows

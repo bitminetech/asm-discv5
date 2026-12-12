@@ -180,6 +180,9 @@ private theorem clear_state (s : Cpu) (live : s.ms = none) :
     Regs.get, Regs.set, Value.writeView, Value.trunc, Size.mask, Flags.logic, Flags.fromResult,
     Cpu.undefBit]
 
+def intervalProtected (s : Cpu) : Val × Val × Val × Val :=
+  (s.regs.rsp, s.regs.rbx, s.regs.rbp, s.regs.r12)
+
 theorem calculate_interval_replay {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
     (live : s.ms = none) (pc : s.rip = (Site.wrapper ⟨13, by decide⟩).pc owner.rip) :
@@ -188,7 +191,8 @@ theorem calculate_interval_replay {g api table socket deadline owner s}
       (calculateInterval s).rip = (Site.wrapper ⟨20, by decide⟩).pc owner.rip ∧
       (calculateInterval s).mem = s.mem ∧
       (calculateInterval s).regs.r8 = pollIntervalWord s.regs.r8 s.regs.rcx ∧
-      (calculateInterval s).regs.r14 = ((pollIntervalWord s.regs.r8 s.regs.rcx).truncate 32).zeroExtend 64 := by
+      (calculateInterval s).regs.r14 = ((pollIntervalWord s.regs.r8 s.regs.rcx).truncate 32).zeroExtend 64 ∧
+      intervalProtected (calculateInterval s) = intervalProtected s := by
   let a := step subtract s
   let b := step skipClear a
   let c := if a.flags.cf then step clear b else b
@@ -301,7 +305,7 @@ theorem calculate_interval_replay {g api table socket deadline owner s}
     saveCap (by decide +kernel) rfl rfl
   have state := cap_save f fLive
   refine ⟨_, (((cStep.append dStep).append eStep).append fStep).append last, ?_, ?_, ?_, ?_,
-    interval_registers s live canon⟩
+    (interval_registers s live canon).1, (interval_registers s live canon).2, ?_⟩
   · simp only [List.length_append, List.length_cons, List.length_nil]
     omega
   · change result.ms = none
@@ -320,6 +324,25 @@ theorem calculate_interval_replay {g api table socket deadline owner s}
     dsimp only [result]
     rw [state]
     exact fMem
+
+  · have ac : intervalProtected a = intervalProtected s := by
+      dsimp only [a]
+      rw [aState]
+      rfl
+    have bc : intervalProtected b = intervalProtected s := by rw [bState]; exact ac
+    have cc : intervalProtected c = intervalProtected s := by
+      by_cases skip : a.flags.cf <;> simp only [c, skip, if_true, if_false]
+      · have kept : intervalProtected (step clear b) = intervalProtected b := by
+          simp [intervalProtected, clear, step, wellFormed2, Operand.isMem, Cpu.stopped, bLive,
+            Cpu.getReg, Cpu.setReg, Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand,
+            Regs.get, Regs.set, Value.writeView, Value.trunc, Size.mask, Cpu.undefBit, Oracle.draw]
+        exact kept.trans bc
+      · exact bc
+    have dc : intervalProtected d = intervalProtected c := by dsimp only [d]; rw [dState]; rfl
+    have ec : intervalProtected e = intervalProtected d := by dsimp only [e]; rw [eState]; rfl
+    have fc : intervalProtected f = intervalProtected e := by dsimp only [f]; rw [fState]; rfl
+    have lastKeeps : intervalProtected result = intervalProtected f := by dsimp only [result]; rw [state]; rfl
+    exact lastKeeps.trans (fc.trans (ec.trans (dc.trans cc)))
 
 private def compareSample : Instr :=
   ⟨.bin .cmp .q (.reg .rax) (.mem {base := some .rbp}), 4⟩
