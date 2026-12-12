@@ -48,4 +48,21 @@ theorem pollArgument_zero {deadline now : UInt64} :
   change _ = 0#32 ↔ _ = (0#32).toNat
   exact ⟨congrArg BitVec.toNat, BitVec.eq_of_toNat_eq⟩
 
+/-- Different words in the public event header have no aliased bytes,
+including under machine-address addition. -/
+theorem headerWordsApart (pointer : BitVec 64) (reader writer i j : Nat)
+    (readFits : reader + 8 ≤ 24) (writeFits : writer + 8 ≤ 24)
+    (apart : reader + 8 ≤ writer ∨ writer + 8 ≤ reader)
+    (readByte : i < 8) (writeByte : j < 8) :
+    pointer + BitVec.ofNat 64 reader + BitVec.ofNat 64 i ≠
+      pointer + BitVec.ofNat 64 writer + BitVec.ofNat 64 j := by
+  intro same
+  rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add,
+    BitVec.add_right_inj] at same
+  have equal := congrArg BitVec.toNat same
+  simp only [BitVec.toNat_ofNat] at equal
+  rw [Nat.mod_eq_of_lt (by omega : reader + i < 2^64),
+    Nat.mod_eq_of_lt (by omega : writer + j < 2^64)] at equal
+  omega
+
 end Discv5.ShellReceive.WindowsWait
