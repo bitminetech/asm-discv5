@@ -93,17 +93,17 @@ SHELL_WINDOWS_ARM64_CLOSE = "linked-shell-windows-arm64-close"
 SHELL_WINDOWS_X86_CLOSE = "linked-shell-windows-x86-64-close"
 WINDOWS_ARM64_CLOSE = {
     "operations": [
-        {"operation": "closesocket", "offset": 48, "stubDelta": 2656,
-         "iatPageDelta": 4096, "iatOffset": 2960},
-        {"operation": "WSACleanup", "offset": 72, "stubDelta": 2680,
-         "iatPageDelta": 4096, "iatOffset": 2920},
+        {"operation": "closesocket", "offset": 48, "stubDelta": 2668,
+         "iatPageDelta": 4096, "iatOffset": 2968},
+        {"operation": "WSACleanup", "offset": 72, "stubDelta": 2656,
+         "iatPageDelta": 4096, "iatOffset": 2928},
     ],
     "library": "WS2_32.dll", "apiAbi": "windows-arm64",
 }
 WINDOWS_X86_CLOSE = {
     "operations": [
-        {"operation": "closesocket", "offset": 33, "stubDelta": 2959, "iatDelta": 5264},
-        {"operation": "WSACleanup", "offset": 56, "stubDelta": 3000, "iatDelta": 5160},
+        {"operation": "closesocket", "offset": 33, "stubDelta": 2975, "iatDelta": 5128},
+        {"operation": "WSACleanup", "offset": 56, "stubDelta": 2968, "iatDelta": 5072},
     ],
     "library": "WS2_32.dll", "apiAbi": "win64",
 }

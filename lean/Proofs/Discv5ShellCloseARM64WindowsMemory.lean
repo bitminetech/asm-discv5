@@ -44,7 +44,7 @@ theorem keepLoaded {targets : ImportTargets} {c : Context} {s : State} {m : Memo
   · exact apart.2 a inCode (writableContextContains entry field written)
 
 def nativeInstructions : List Instr :=
-  instructions ++ thunkInstructions 0xb90 ++ thunkInstructions 0xb68
+  instructions ++ thunkInstructions 0xb98 ++ thunkInstructions 0xb70
 
 inductive CertifiedReplay (entry : State) (imports : ImportTargets) (replies : Replies) :
     State → List Observation → List (Request × Completion) → State → Prop

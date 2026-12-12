@@ -19,8 +19,8 @@ inductive Site where
 
 def Site.offset : Site → Val
   | .wrapper i => BitVec.ofNat 64 offsets[i.val]!
-  | .thunkClose => 0xbb0
-  | .thunkCleanup => 0xbf0
+  | .thunkClose => 0xbc0
+  | .thunkCleanup => 0xbd0
 
 def Site.localOffset : Site → Nat
   | .wrapper i => offsets[i.val]!

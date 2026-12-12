@@ -22,8 +22,8 @@ def NativeImport.base (name : NativeImport) (base : Address) : Address :=
 
 def NativeImport.offset (name : NativeImport) : Address :=
   match name with
-  | .socket => 0xb90
-  | .startup => 0xb68
+  | .socket => 0xb98
+  | .startup => 0xb70
 
 def NativeImport.code (name : NativeImport) : List (BitVec 32) :=
   match name with
@@ -83,10 +83,10 @@ private theorem decodeThunk (name : NativeImport) (i : Fin name.code.length) :
     decode name.code[i.val] = some (thunkInstructions name.offset)[i.val]! := by
   cases name
   · have all : ∀ j : Fin closeThunk.length,
-        decode closeThunk[j.val] = some (thunkInstructions 0xb90)[j.val]! := by decide +kernel
+        decode closeThunk[j.val] = some (thunkInstructions 0xb98)[j.val]! := by decide +kernel
     exact all i
   · have all : ∀ j : Fin cleanupThunk.length,
-        decode cleanupThunk[j.val] = some (thunkInstructions 0xb68)[j.val]! := by decide +kernel
+        decode cleanupThunk[j.val] = some (thunkInstructions 0xb70)[j.val]! := by decide +kernel
     exact all i
 
 private theorem retireThunk {targets : ImportTargets} {c : CloseContext} {replies : Replies}
@@ -108,8 +108,8 @@ private theorem retireThunk {targets : ImportTargets} {c : CloseContext} {replie
   have loaded := keepLoaded entry writes member (entryThunk entry name) i
   have known : (thunkInstructions name.offset)[i.val]! ∈ nativeInstructions := by
     cases name <;> simp only [nativeInstructions, NativeImport.offset, List.mem_append]
-    · exact Or.inl (Or.inr (by rw [getElem!_pos (thunkInstructions 0xb90) i.val i.isLt]; exact List.getElem_mem _))
-    · exact Or.inr (by rw [getElem!_pos (thunkInstructions 0xb68) i.val i.isLt]; exact List.getElem_mem _)
+    · exact Or.inl (Or.inr (by rw [getElem!_pos (thunkInstructions 0xb98) i.val i.isLt]; exact List.getElem_mem _))
+    · exact Or.inr (by rw [getElem!_pos (thunkInstructions 0xb70) i.val i.isLt]; exact List.getElem_mem _)
   refine .native _ known live (fun eq => outside.2.2 (eq ▸ inside))
     ⟨fun eq => outside.1 (eq ▸ inside), fun eq => outside.2.1 (eq ▸ inside)⟩
     ⟨region, member, inside⟩ ?_ ?_ step (.nil _)

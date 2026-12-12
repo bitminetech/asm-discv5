@@ -29,8 +29,8 @@ def NativeImport.thunk : NativeImport → Site
   | .startup => .thunkCleanup
 
 def NativeImport.displacement : NativeImport → Val
-  | .socket => 0x148a
-  | .startup => 0x1422
+  | .socket => 0x1402
+  | .startup => 0x13ca
 
 def NativeImport.target (targets : ImportTargets) : NativeImport → Val
   | .socket => targets.close
@@ -257,18 +257,18 @@ theorem executeCall {g : Grants} {targets : ImportTargets} {c : Context} {replie
     exact advanceSite s.rip name.site name.resume 5 (by cases name <;> rfl)
   have call : step name.site.instruction u = atThunk name s.rip u := by
     cases name
-    · have dest : u.rip + 5#64 + 0xb8a = Site.thunkClose.pc s.rip := by
+    · have dest : u.rip + 5#64 + 0xb9a = Site.thunkClose.pc s.rip := by
         rw [next]
-        exact advanceSite s.rip (wrap 14) .thunkClose 0xb8a rfl
-      have exec : canonical (u.rip + 5#64 + 0xb8a) = true := dest ▸ siteCanonical entry .thunkClose
-      change step ⟨.call (.rel 0xb8a), 5⟩ u = _
+        exact advanceSite s.rip (wrap 14) .thunkClose 0xb9a rfl
+      have exec : canonical (u.rip + 5#64 + 0xb9a) = true := dest ▸ siteCanonical entry .thunkClose
+      change step ⟨.call (.rel 0xb9a), 5⟩ u = _
       rw [call_effect _ _ live exec, dest, next]
       rfl
-    · have dest : u.rip + 5#64 + 0xbb3 = Site.thunkCleanup.pc s.rip := by
+    · have dest : u.rip + 5#64 + 0xb93 = Site.thunkCleanup.pc s.rip := by
         rw [next]
-        exact advanceSite s.rip (wrap 20) .thunkCleanup 0xbb3 rfl
-      have exec : canonical (u.rip + 5#64 + 0xbb3) = true := dest ▸ siteCanonical entry .thunkCleanup
-      change step ⟨.call (.rel 0xbb3), 5⟩ u = _
+        exact advanceSite s.rip (wrap 20) .thunkCleanup 0xb93 rfl
+      have exec : canonical (u.rip + 5#64 + 0xb93) = true := dest ▸ siteCanonical entry .thunkCleanup
+      change step ⟨.call (.rel 0xb93), 5⟩ u = _
       rw [call_effect _ _ live exec, dest, next]
       rfl
   let v := atThunk name s.rip u

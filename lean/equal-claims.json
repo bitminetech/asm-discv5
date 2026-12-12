@@ -448,16 +448,16 @@
           {
             "operation": "closesocket",
             "offset": 48,
-            "stubDelta": 2656,
+            "stubDelta": 2668,
             "iatPageDelta": 4096,
-            "iatOffset": 2960
+            "iatOffset": 2968
           },
           {
             "operation": "WSACleanup",
             "offset": 72,
-            "stubDelta": 2680,
+            "stubDelta": 2656,
             "iatPageDelta": 4096,
-            "iatOffset": 2920
+            "iatOffset": 2928
           }
         ],
         "library": "WS2_32.dll",
@@ -480,14 +480,14 @@
           {
             "operation": "closesocket",
             "offset": 33,
-            "stubDelta": 2959,
-            "iatDelta": 5264
+            "stubDelta": 2975,
+            "iatDelta": 5128
           },
           {
             "operation": "WSACleanup",
             "offset": 56,
-            "stubDelta": 3000,
-            "iatDelta": 5160
+            "stubDelta": 2968,
+            "iatDelta": 5072
           }
         ],
         "library": "WS2_32.dll",
