@@ -654,17 +654,21 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     built = set()
     parser = trusted / "tests/runner/lean/EqualImports.lean"
 
+    challenge_models = {"Models.Discv5ChallengeNewARM64", "Models.Discv5ChallengeNewImage",
+                        "Reference.Discv5ChallengeNew"}
+
     def build_local(module):
         if module in built:
             return
-        if not re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module):
+        if (module not in challenge_models
+            and not re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module)):
             raise ValueError(f"unsupported local imported-proof module {module}")
         relative = Path(*module.split(".")).with_suffix(".lean")
         module_source = trusted / "lean" / relative
         dependencies = subprocess.check_output([str(lean), "--run", str(parser), str(module_source)],
                                                cwd=trusted, text=True).splitlines()
         for imported in dependencies:
-            if imported.startswith(("ImportedProofs.", "Requirements.")):
+            if imported in challenge_models or imported.startswith(("ImportedProofs.", "Requirements.")):
                 build_local(imported)
         output = (mixed / relative).with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
