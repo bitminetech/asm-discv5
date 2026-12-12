@@ -6,7 +6,7 @@ open Arm64 Discv5.Baseline
 def words : List (BitVec 32) :=
   [0xa9bc7bfd, 0x910003fd, 0xa90153f3, 0xa9025bf5, 0xa90363f7,
    0xaa0003f3, 0xd2800114, 0x97ffffe5, 0xaa0003e0, 0xf9000260,
-   0xd2800000, 0x91002261, 0x52800402, 0x52800043, 0x94000362,
+   0xd2800000, 0x91002261, 0x52800402, 0x52800043, 0x9400036d,
    0x35000040, 0xd2800014, 0xaa1403e0, 0xa94363f7, 0xa9425bf5,
    0xa94153f3, 0xa8c47bfd, 0xd65f03c0]
 
@@ -29,7 +29,7 @@ def instructions : List Instr :=
    .addSubImm .W64 .ADD .x1 (g 19) 8 false,
    .moveWide .W32 .MOVZ .x2 32 0,
    .moveWide .W32 .MOVZ .x3 2 0,
-   .bl 0xd88,
+   .bl 0xdb4,
    .cbz .W32 true .x0 8,
    .moveWide .W64 .MOVZ (g 20) 0 0,
    .logicalShift .W64 .ORR .x0 .xzr (g 20) .LSL 0,

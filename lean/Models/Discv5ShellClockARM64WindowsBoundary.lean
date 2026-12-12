@@ -30,7 +30,7 @@ def RandomCompletion.state (c : RandomCompletion) (s : State) : State :=
 
 def sitePC (base : Address) (site : Nat) : Address := base + BitVec.ofNat 64 (4 * site)
 def childBase (base : Address) : Address := base - 80#64
-def importPC (base : Address) : Address := sitePC base 14 + 0xd88#64
+def importPC (base : Address) : Address := sitePC base 14 + 0xdb4#64
 def slot (base : Address) : Address := (importPC base &&& 0xfffffffffffff000#64) + 0x1000#64 + 0xb58#64
 def continuation (s : State) : Address := s.readReg64 .lr
 def destination (s : State) : Address := s.readReg64 .x0

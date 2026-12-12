@@ -12,7 +12,7 @@ set_option linter.unusedSimpArgs false
 def called (s t : Cpu) : Cpu :=
   ((argFlags s t).push .q (s.rip + 58#64)).setRip (rngThunk s.rip).base
 
-theorem rng_call_target (base : Val) : base + 53#64 + 5#64 + 3782#64 = (rngThunk base).base := by
+theorem rng_call_target (base : Val) : base + 53#64 + 5#64 + 3814#64 = (rngThunk base).base := by
   simp [rngThunk, BitVec.add_assoc]
 
 theorem thunk_canonical {g : Grants} {clockAPI rngAPI : Val} {s : Cpu}
@@ -34,16 +34,16 @@ theorem rng_call_step {g : Grants} {clockAPI rngAPI : Val} {s t : Cpu}
     exact stored_stable entry stable a inside
   have pc : (argFlags s t).rip = pcAt s.rip 20 := rfl
   have guards := slot_guards entry 20 pc (entry.returnOutside _ (by simp))
-  have canon : canonical ((argFlags s t).rip + 5#64 + 3782#64) = true := by
+  have canon : canonical ((argFlags s t).rip + 5#64 + 3814#64) = true := by
     rw [pc]
-    change canonical (s.rip + 53#64 + 5#64 + 3782#64) = true
+    change canonical (s.rip + 53#64 + 5#64 + 3814#64) = true
     rw [rng_call_target]
     exact thunk_canonical entry
-  have effect : step ⟨.call (.rel 3782), 5⟩ (argFlags s t) = called s t := by
-    change step ⟨.call (.rel (3782#64)), 5⟩ (argFlags s t) = called s t
+  have effect : step ⟨.call (.rel 3814), 5⟩ (argFlags s t) = called s t := by
+    change step ⟨.call (.rel (3814#64)), 5⟩ (argFlags s t) = called s t
     rw [call_effect _ _ facts.2.2.2.1 canon, pc]
     change ((argFlags s t).push .q (s.rip + 53#64 + 5#64)).setRip
-      (s.rip + 53#64 + 5#64 + 3782#64) = _
+      (s.rip + 53#64 + 5#64 + 3814#64) = _
     rw [rng_call_target]
     simp [called, BitVec.add_assoc]
   exact userStep (t := called s t) entry random 20 facts.2.2.2.1 guards.1 guards.2 code pc effect

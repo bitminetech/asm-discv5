@@ -15,7 +15,7 @@ theorem call_import {clockAPI rngAPI : Address} {s u : State} (c : RandomComplet
     (live : u.status = .Running) (atCall : u.pc = sitePC s.pc 14) :
     Replay s.pc (continuation s) rngAPI (destination s) c u [⟨sitePC s.pc 14, none, none, none⟩] (rngCall s.pc u) := by
   have step : (program s.pc).evalInst instructions[14]! u = rngCall s.pc u := by
-    change Discv5.Model.NodeCount.ARM64.writeAt u 30 (u.pc + 4#64) (u.pc + 0xd88#64) = _
+    change Discv5.Model.NodeCount.ARM64.writeAt u 30 (u.pc + 4#64) (u.pc + 0xdb4#64) = _
     rw [atCall, site_advance]
     rfl
   have result := retire c entry ⟨14, by decide⟩ loaded live atCall step

@@ -53,8 +53,8 @@ theorem called_slot {g : Grants} {clockAPI rngAPI : Val} {s t : Cpu}
   exact called_protected entry live stack hprot (apart _ (by simp)) (apart _ (by simp)) (apart _ (by simp))
 
 theorem import_effect (s : Cpu) (live : s.ms = none)
-    (canonicalTarget : canonical (s.mem.readSize .q (s.rip + 6 + 5378)) = true) :
-    step importInstruction s = s.setRip (s.mem.readSize .q (s.rip + 6 + 5378)) := by
+    (canonicalTarget : canonical (s.mem.readSize .q (s.rip + 6 + 5314)) = true) :
+    step importInstruction s = s.setRip (s.mem.readSize .q (s.rip + 6 + 5314)) := by
   simp [importInstruction, step, Cpu.stopped, live, Cpu.readOperand, Cpu.readMem,
     Ea.addr, Ea.offset, Cpu.setRipChecked]
   split <;> simp_all [Cpu.setRip]
@@ -83,8 +83,8 @@ theorem import_step {g : Grants} {clockAPI rngAPI : Val} {s t : Cpu}
       have h := region_offset _ (entry.valid (rngThunk s.rip) (by simp)) 0 (by change 0 < 6; decide)
       simpa using h
     exact (entry.apiOutside rngAPI (by simp) (rngThunk s.rip) (by simp)) (eq ▸ inside)
-  have target : (called s t).mem.readSize .q ((called s t).rip + 6 + 5378) = rngAPI := by
-    have addr : (rngThunk s.rip).base + 6 + 5378 = (rngSlot s.rip).base := by
+  have target : (called s t).mem.readSize .q ((called s t).rip + 6 + 5314) = rngAPI := by
+    have addr : (rngThunk s.rip).base + 6 + 5314 = (rngSlot s.rip).base := by
       simp [rngThunk, rngSlot, BitVec.add_assoc]
     rw [pc, addr]
     exact called_slot entry live stack hprot
