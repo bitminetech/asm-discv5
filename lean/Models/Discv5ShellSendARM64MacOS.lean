@@ -55,8 +55,11 @@ def writable (s : State) (a : Address) : Prop :=
 structure Loader where
   api : Import → Address
   threadErrno : Address
+  legacyErrno : Address
 
 def errnoStorage (loader : Loader) : Region := ⟨loader.threadErrno, 4⟩
+
+def legacyErrnoStorage (loader : Loader) : Region := ⟨loader.legacyErrno, 4⟩
 
 def loaderCode (base : Address) : List Region :=
   [⟨stubPC base .sendto, 12⟩, ⟨stubPC base .errno, 12⟩]
@@ -85,6 +88,10 @@ structure Entry (loader : Loader) (table : DescriptorTable) (socket : Socket) (a
   disjointWrites : ∀ w ∈ [frame s, eventStorage s, errnoStorage loader],
     ∀ r ∈ executableRegions s ++ loaderData s.pc ++ [context s, actionStorage s action], r.Disjoint w
   separateWritable : [frame s, eventStorage s, errnoStorage loader].Pairwise Region.Disjoint
+  legacyErrnoValid : (legacyErrnoStorage loader).Valid
+  legacyErrnoApart : ∀ r ∈ executableRegions s ++ loaderData s.pc ++
+    [frame s, context s, actionStorage s action, eventStorage s], r.Disjoint (legacyErrnoStorage loader)
+  legacyErrnoWritable : s.mem.canWrite loader.legacyErrno 4 = true
   disjointLoader : (executableRegions s ++ loaderData s.pc).Pairwise Region.Disjoint
   read : ∀ r ∈ [frame s, context s, actionStorage s action, errnoStorage loader],
     s.mem.canRead r.base r.size = true
@@ -101,7 +108,7 @@ structure Entry (loader : Loader) (table : DescriptorTable) (socket : Socket) (a
   actionEncoding : encodeAction s action
 
 def mutable (loader : Loader) (s : State) (p : Address) : Prop :=
-  writable s p ∨ (errnoStorage loader).Contains p
+  writable s p ∨ ((errnoStorage loader).Contains p ∨ (legacyErrnoStorage loader).Contains p)
 
 theorem Entry.validData {loader table socket act s} (e : Entry loader table socket act s)
     (r : Region) (mem : r ∈ [frame s, context s, actionStorage s act, eventStorage s]) : r.Valid := by
@@ -129,10 +136,16 @@ theorem Entry.liveOutside {loader table socket act s} (e : Entry loader table so
       rcases region with h | h
       · exact .inl (.inl h)
       · exact .inr h) p inside
-  rintro ((stack | event) | thread)
+  rintro ((stack | event) | thread | legacy)
   · exact disjoint _ (by simp) stack
   · exact disjoint _ (by simp) event
   · exact disjoint _ (by simp) thread
+  · apply e.legacyErrnoApart r _ p inside legacy
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at region ⊢
+    rcases region with code | rfl | rfl
+    · exact .inl (.inl code)
+    · simp
+    · simp
 
 structure SendCall where
   descriptor : BitVec 32
@@ -193,11 +206,14 @@ def Environment.Ready (env : Environment) (socket : Socket) (action : Action) : 
 
 def program (base : Address) : Program := Program.ofWords base words [] noSyscalls
 
+def failedErrno (loader : Loader) (m : Memory) (value : BitVec 32) : Memory :=
+  (m.write32 loader.legacyErrno value).write32 loader.threadErrno value
+
 def sendReturn (loader : Loader) (env : Environment) (s : State) : State :=
   let result := env.sendClobber.return (reply env.completion) s
   match env.completion with
   | .accepted _ => result
-  | .rejected error => result.setMem (result.mem.write32 loader.threadErrno error.toBitVec)
+  | .rejected error => result.setMem (failedErrno loader result.mem error.toBitVec)
 
 def importResume (base : Address) : Import → Address
   | .sendto => sitePC base 30
@@ -245,7 +261,7 @@ inductive Replay (env : Environment) (loader : Loader) (base stop : Address) :
   | send {s t trace sent final} :
       s.status = .Running → s.pc ≠ stop → s.pc = loader.api .sendto → s.readReg64 .lr = importResume base .sendto →
       (arguments s).Permitted s.mem →
-      (errorAfter env.completion = .pending → s.mem.canWrite loader.threadErrno 4 = true) →
+      (errorAfter env.completion = .pending → s.mem.canWrite loader.threadErrno 4 = true ∧ s.mem.canWrite loader.legacyErrno 4 = true) →
       Replay env loader base stop (errorAfter env.completion) (sendReturn loader env s) trace sent final t →
       Replay env loader base stop .idle s
         (.send s.pc (arguments s) :: trace) (transferred env.completion s :: sent) final t

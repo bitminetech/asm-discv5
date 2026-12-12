@@ -47,19 +47,21 @@ theorem transferredPatch (c : Completion) (s : State) (a : Address) (b : BitVec 
   rfl
 
 theorem sendReturnPatch (loader : Loader) (env : Environment) (s : State) (a : Address) (b : BitVec 8)
-    (tls : ∀ i < 4, loader.threadErrno + BitVec.ofNat 64 i ≠ a) :
+    (tls : ∀ i < 4, loader.threadErrno + BitVec.ofNat 64 i ≠ a)
+    (legacy : ∀ i < 4, loader.legacyErrno + BitVec.ofNat 64 i ≠ a) :
     sendReturn loader env (patch s a b) = patch (sendReturn loader env s) a b := by
   unfold sendReturn
   split
   · rfl
   · rename_i e _
-    have same : (s.mem.write8 a b).write32 loader.threadErrno e.toBitVec =
-        (s.mem.write32 loader.threadErrno e.toBitVec).write8 a b := by
+    have movePatch (m : Memory) (p : Address) (outside : ∀ i < 4, p + BitVec.ofNat 64 i ≠ a) :
+        (m.write8 a b).write32 p e.toBitVec = (m.write32 p e.toBitVec).write8 a b := by
       rw [write32_bytes, write32_bytes]
-      exact writeBytes_commute_patch _ _ _ _ _ (fun i fit => (tls i fit).symm)
+      exact writeBytes_commute_patch _ _ _ _ _ (fun i fit => (outside i fit).symm)
     change (env.sendClobber.return (reply env.completion) s).setMem
-      ((s.mem.write8 a b).write32 loader.threadErrno e.toBitVec) = _
-    rw [same]
+      (failedErrno loader (s.mem.write8 a b) e.toBitVec) = _
+    unfold failedErrno
+    rw [movePatch _ _ legacy, movePatch _ _ tls]
     rfl
 
 end Discv5.ShellSend.ARM64.MacOS

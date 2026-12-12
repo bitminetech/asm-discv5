@@ -11,15 +11,21 @@ open Discv5.Copy.ARM64 (writeBytes_outside writeBytes_perm)
 set_option maxRecDepth 6500
 set_option maxHeartbeats 5500000
 
-theorem errnoWritten {loader table socket act s} {t : State}
-    (entry : Entry loader table socket act s) (value : BitVec 32)
-    {p : Address} (outside : ¬(errnoStorage loader).Contains p) :
-    (t.mem.write32 loader.threadErrno value).cells p = t.mem.cells p := by
+theorem errnoWriteOutside (r : Region) (valid : r.Valid) (size : r.size = 4)
+    (m : Memory) (value : BitVec 32) {p : Address} (outside : ¬r.Contains p) :
+    (m.write32 r.base value).cells p = m.cells p := by
   rw [write32_bytes]
   apply writeBytes_outside
   rintro ⟨i, bound, rfl⟩
-  exact outside (Discv5.Bucket.ARM64.offset_in (entry.valid (errnoStorage loader) (by simp))
-    (show i < 4 from bound))
+  exact outside (Discv5.Bucket.ARM64.offset_in valid (size.symm ▸ (show i < 4 from bound)))
+
+theorem errnoWritten {loader table socket act s} {t : State}
+    (entry : Entry loader table socket act s) (value : BitVec 32)
+    {p : Address} (thread : ¬(errnoStorage loader).Contains p)
+    (legacy : ¬(legacyErrnoStorage loader).Contains p) :
+    (failedErrno loader t.mem value).cells p = t.mem.cells p :=
+  (errnoWriteOutside _ (entry.valid (errnoStorage loader) (by simp)) rfl _ _ thread).trans
+    (errnoWriteOutside _ entry.legacyErrnoValid rfl _ _ legacy)
 
 theorem tlsSeparate {loader table socket act s} (entry : Entry loader table socket act s)
     {p : Address} (writable : writable s p) : ¬(errnoStorage loader).Contains p := by
@@ -30,11 +36,17 @@ theorem tlsSeparate {loader table socket act s} (entry : Entry loader table sock
   · exact (sep.1 _ (.inr rfl)) _ frameHit hit
   · exact (sep.2.1 _ (by simp)) _ eventHit hit
 
+private theorem legacySeparate {loader table socket act s} (entry : Entry loader table socket act s)
+    {p : Address} (owned : writable s p) : ¬(legacyErrnoStorage loader).Contains p := by
+  rcases owned with frameHit | eventHit
+  · exact entry.legacyErrnoApart (frame s) (by simp) p frameHit
+  · exact entry.legacyErrnoApart (eventStorage s) (by simp) p eventHit
+
 def errnoBranch (s t : State) : State := t.setPC (sitePC s.pc 31)
 
 theorem failureMemory (loader : Loader) (env : Environment) (t : State) (code : UInt32)
     (failed : env.completion = .rejected code) :
-    (sendReturn loader env t).mem = t.mem.write32 loader.threadErrno code.toBitVec := by
+    (sendReturn loader env t).mem = failedErrno loader t.mem code.toBitVec := by
   simp [sendReturn, failed, Volatile.return, State.setMem]
 
 theorem failureFrame {loader table socket dest payload s t trace}
@@ -45,14 +57,15 @@ theorem failureFrame {loader table socket dest payload s t trace}
   have cells := failureMemory loader env t code failed
   refine ⟨?_, ?_, ?_⟩
   · intro p away
-    rw [cells, errnoWritten entry code.toBitVec (fun h => away (.inr h))]
+    rw [cells, errnoWritten entry code.toBitVec (fun h => away (.inr (.inl h))) (fun h => away (.inr (.inr h)))]
     exact atSend.frame.1 p away
   · intro p
-    rw [cells, write32_bytes, writeBytes_perm]
+    rw [cells]
+    simp only [failedErrno, write32_bytes, writeBytes_perm]
     exact atSend.frame.2.1 p
   · intro p n h
     rw [cells]
-    unfold Memory.write32
+    unfold failedErrno Memory.write32
     repeat apply Discv5.Model.NodeRemove.ARM64.write8_canRead
     exact atSend.frame.2.2 p n h
 
@@ -152,12 +165,14 @@ theorem failure {loader table socket dest payload s t trace}
     have allowed := write_permission atSend.frame (entry.write (errnoStorage loader) (by simp))
       (off := 0) (width := 4) (by change 4 ≤ 4; decide)
     simpa only [BitVec.add_zero] using allowed
-  have native := sendReturns entry atSend (fun _ => writeTLS)
+  have writeLegacy := write_permission atSend.frame (r := legacyErrnoStorage loader) entry.legacyErrnoWritable
+    (off := 0) (width := 4) (by change 4 ≤ 4; decide)
+  have native := sendReturns entry atSend (fun _ => ⟨writeTLS, by simpa using writeLegacy⟩)
   have phase : errorAfter env.completion = .pending := by simp [failed, errorAfter]
   rw [phase] at native
   let branch := errnoBranch s (sendReturn loader env t)
   have stable : MemoryFrame loader s branch := failureFrame entry atSend failed
-  have tlsMem : branch.mem = t.mem.write32 loader.threadErrno code.toBitVec :=
+  have tlsMem : branch.mem = failedErrno loader t.mem code.toBitVec :=
     failureMemory loader env t code failed
   have live : branch.status = .Running := by
     simpa [branch, errnoBranch, sendReturn, failed, Volatile.return, State.setMem, State.setPC] using atSend.live
@@ -166,7 +181,8 @@ theorem failure {loader table socket dest payload s t trace}
   have saved : Saved s branch := by
     intro p inside
     rw [show branch.mem.cells p = _ from congrArg (fun m : Memory => m.cells p) tlsMem]
-    exact (errnoWritten entry code.toBitVec (tlsSeparate entry (.inl (savedInside s p inside)))).trans
+    exact (errnoWritten entry code.toBitVec (tlsSeparate entry (.inl (savedInside s p inside)))
+      (legacySeparate entry (.inl (savedInside s p inside)))).trans
       (atSend.saved p inside)
   have event : encodeEvent s branch {} := by
     have unchanged (off : Nat) (fit : off + 8 ≤ 24) :
@@ -175,8 +191,9 @@ theorem failure {loader table socket dest payload s t trace}
       apply read64_same
       intro i hi
       rw [tlsMem]
-      exact errnoWritten entry code.toBitVec (tlsSeparate entry
-        (.inr (offset_span (entry.validData (eventStorage s) (by simp)) fit i hi)))
+      have own : writable s ((eventStorage s).base + BitVec.ofNat 64 off + BitVec.ofNat 64 i) :=
+        .inr (offset_span (entry.validData (eventStorage s) (by simp)) fit i hi)
+      exact errnoWritten entry code.toBitVec (tlsSeparate entry own) (legacySeparate entry own)
     have size := unchanged 0 (by decide)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at size
     exact ⟨size.trans atSend.initializedEvent.1, (unchanged 8 (by decide)).trans atSend.initializedEvent.2.1,
@@ -189,7 +206,12 @@ theorem failure {loader table socket dest payload s t trace}
     apply read64_same
     intro i hi
     rw [tlsMem]
+    have member := slotMember s .errno
+    have inData := List.mem_append_right (executableRegions s) member
+    have valid := entry.valid _ (List.mem_append_left _ inData)
     exact errnoWritten entry code.toBitVec (absentAtErrnoSlot entry hi)
+      (entry.legacyErrnoApart _ (List.mem_append_left _ inData) _
+        (Discv5.Bucket.ARM64.offset_in valid hi))
   let stub := atImport s .errno branch
   let api := importState loader env s .errno stub
   have bl := callerBL entry env .pending .errno stable rfl live

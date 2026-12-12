@@ -186,18 +186,18 @@ discv5_shell_send(context, action, event) -> status
 - On Linux RISC-V, keep ordinary RAM backing and address translations stable. Separate the physical backing of the private stack and event from other inputs and code, and provide contiguous backing for the checked fetch and aligned data access granules.
 - On Windows ARM64, provide a 16-byte-aligned stack pointer. Keep the checked wrapper, linked `discv5_shell_sockaddr`, import thunks, and read-only IAT slots stable. Bind `sendto` and `WSAGetLastError` to their linked Winsock entries, complete them synchronously, and preserve the invoking thread’s Winsock error until it is queried.
 
-- The checked macOS ARM64 runtime starts with both libSystem slots resolved by dyld. Keep the wrapper, linked `discv5_shell_sockaddr`, and stubs stable. A synchronous `sendto` borrows the declared payload and destination. Preserve the invoking thread’s errno until it is queried.
+- On macOS, keep the wrapper, linked `discv5_shell_sockaddr`, and the read-only import slots stable. A synchronous `sendto` borrows the declared payload and destination. Reserve native stack headroom for libSystem and pthread cleanup. Dyld resolves both imports at launch.
 
 ### Function does
 
 - Sends with `sendto`; an IPv4 endpoint on an IPv6 socket goes as an IPv4-mapped address.
 - Gives EINVAL for another action kind and EAFNOSUPPORT for an endpoint the socket cannot reach.
 
-- On the checked macOS ARM64 runtime with pthread cancellation enabled, the native call may terminate the invoking thread before entering the socket operation or after that operation is interrupted. At cancellation handoff the socket and input loans are released, no native send remains pending, the event has no published result, and the shell does not resume. The thread runtime may execute caller cleanup after handoff.
+- On macOS with pthread cancellation enabled, the native call may terminate the invoking thread before entering the socket operation or after that operation is interrupted. At cancellation handoff the socket and input loans are released, no native send remains pending, the event has no published result, and the shell does not resume. The thread runtime may execute caller cleanup after handoff.
 
 ### Function never
 
-- Writes outside `event` and its own stack in wrapper code. The checked macOS imports may update errno and runtime-owned storage.
+- Writes outside `event` and its own stack in wrapper code. The macOS imports may update the invoking thread’s errno and libSystem’s legacy global errno on a returning failure. Libpthread owns its cancellation state.
 - Keeps an input pointer after it returns or hands off cancellation.
 
 ### Limits
@@ -215,7 +215,7 @@ discv5_shell_send(context, action, event) -> status
 
 - On Linux ARM64, x86-64 and RISC-V, `equal` covers the actual `discv5_shell_sockaddr` call and the `sendto` syscall with flags zero. It checks the sent request, exact event, ABI, memory grants, and peer activity at instruction prefixes, including inside the child. It accounts for Linux acceptance, including short acceptance, and errors in at most 65 modeled observations on ARM64, 72 on x86-64 and 82 on RISC-V. The timing model uses public addresses, action and socket families, payload length, and the error outcome. Syscall latency and datagram delivery are outside the model. [ARM64 requirements](../../lean/Requirements/Discv5ShellSendARM64Linux.lean) [x86-64 requirements](../../lean/Requirements/Discv5ShellSendX86_64Linux.lean) [RISC-V requirements](../../lean/Requirements/Discv5ShellSendRISCV64Linux.lean) [Send reference](../../lean/Reference/Discv5ShellSend.lean)
 - On Windows ARM64, `equal` checks the linked child and both Winsock imports. `WSAGetLastError` is called only after `SOCKET_ERROR` and reads the invoking thread’s error for that send. Winsock releases its payload and destination loans on completion. The proof bounds native observations by 75, including the checked import thunks. It excludes time inside Winsock. [Expected Lean statement](../../lean/Requirements/Discv5ShellSendARM64Windows.lean)
-- On macOS 15.6 ARM64 (Darwin 24.6, dyld 1286.10), `equal` binds `discv5_shell_sockaddr`, `_sendto`, and `___error` in the shipped image with both dyld slots initialized at launch. It checks synchronous results, terminal cancellation, stack and memory grants, ABI on return, and corresponding peer prefixes. Both pthread cancellation type settings use the same delivery path in the audited libpthread and XNU. Cancellation requested outside a cancellation point remains pending. The bounds are 91 observations for returns and 67 to cancellation handoff. OS internals and cleanup after thread handoff are outside these bounds. The project’s macOS 11 deployment floor includes legacy dyld behavior outside this proof’s runtime scope. [Expected Lean statement](../../lean/Requirements/Discv5ShellSendARM64MacOS.lean)
+- On macOS ARM64, `equal` checks the shipped image’s `discv5_shell_sockaddr` call and two exact tail-call thunks to the non-lazy libSystem slots for `_sendto` and `___error`. The deployment target is macOS 11.0. The proof covers synchronous results, terminal cancellation, stack and memory grants, ABI on first return, and corresponding peer prefixes. Both pthread cancellation type settings deliver cancellation at the native send boundary. Cancellation requested outside a cancellation point remains pending. The bounds are 91 observations for returns and 67 to cancellation handoff. OS internals and cleanup after handoff are outside these bounds. [Expected Lean statement](../../lean/Requirements/Discv5ShellSendARM64MacOS.lean)
 
 ## Function `discv5_shell_receive`
 

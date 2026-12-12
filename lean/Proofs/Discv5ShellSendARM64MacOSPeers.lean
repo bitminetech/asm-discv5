@@ -13,7 +13,7 @@ def inputRegions (loader : Loader) (s : State) (act : Action) : List Region :=
   executableRegions s ++ readRegions loader s act
 
 def outputRegions (loader : Loader) (s : State) : List Region :=
-  writeRegions s ++ [errnoStorage loader]
+  writeRegions s ++ [errnoStorage loader, legacyErrnoStorage loader]
 
 def Accesses (first : Address) (width : Nat) (a : Address) : Prop :=
   ∃ i < width, a = first + BitVec.ofNat 64 i
@@ -30,7 +30,7 @@ def readsByte : Observation → Address → Prop
 
 def writesByte (loader : Loader) : Observation → Address → Prop
   | .ordinary o | .child o => optionalAccess o.write
-  | .send _ _ => Accesses loader.threadErrno 4
+  | .send _ _ => fun a => Accesses loader.threadErrno 4 a ∨ Accesses loader.legacyErrno 4 a
   | .errno _ _ => fun _ => False
 
 private theorem containsAccess {r : Region} {first : Address} {width : Nat} {a : Address}
@@ -94,9 +94,11 @@ theorem grantedWrite {loader table socket act s obs a}
     subst r
     exact cover_append_left _ ⟨frame s, by simp [writeRegions], inside⟩
   | send target call =>
-    obtain ⟨i, fit, rfl⟩ := writing
-    exact cover_append_right _ ⟨errnoStorage loader, by simp,
-      Discv5.Bucket.ARM64.offset_in (entry.valid _ (by simp)) fit⟩
+    rcases writing with ⟨i, fit, rfl⟩ | ⟨i, fit, rfl⟩
+    · exact cover_append_right _ ⟨errnoStorage loader, by simp,
+        Discv5.Bucket.ARM64.offset_in (entry.valid _ (by simp)) fit⟩
+    · exact cover_append_right _ ⟨legacyErrnoStorage loader, by simp,
+        Discv5.Bucket.ARM64.offset_in entry.legacyErrnoValid fit⟩
   | errno => exact False.elim writing
 
 def Compatible (loader peer : Loader) (s u : State) (act next : Action) : Prop :=

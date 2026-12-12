@@ -10,7 +10,7 @@ set_option maxRecDepth 6500
 theorem sendReturns {loader table socket dest payload s t trace}
     (entry : Entry loader table socket (.send dest payload) s)
     (atSend : SendBoundary loader env socket dest payload s t trace)
-    (tls : errorAfter env.completion = .pending → t.mem.canWrite loader.threadErrno 4 = true) :
+    (tls : errorAfter env.completion = .pending → t.mem.canWrite loader.threadErrno 4 = true ∧ t.mem.canWrite loader.legacyErrno 4 = true) :
     Replay env loader s.pc (continuation s) .idle t [.send t.pc (arguments t)]
       [transferred env.completion t] (errorAfter env.completion) (sendReturn loader env t) := by
   have apart : t.pc ≠ continuation s := by

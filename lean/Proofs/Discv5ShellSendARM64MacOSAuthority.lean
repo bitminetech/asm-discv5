@@ -33,7 +33,7 @@ def Grant (loader : Loader) (s : State) (act : Action) : Observation → Prop
     target = loader.api .sendto ∧ s.mem.canExec target 4 = true ∧
       Span (actionStorage s act).Contains call.payloadAddress call.payloadLength.toNat ∧
       Span (frame s).Contains call.destinationAddress call.destinationLength.toNat ∧ call.Permitted s.mem ∧
-      s.mem.canWrite loader.threadErrno 4 = true
+      s.mem.canWrite loader.threadErrno 4 = true ∧ s.mem.canWrite loader.legacyErrno 4 = true
   | .errno target slot =>
     target = loader.api .errno ∧ slot = loader.threadErrno ∧ s.mem.canExec target 4 = true ∧
       s.mem.canRead slot 4 = true
@@ -326,7 +326,7 @@ private theorem nativeCallGrant {loader table socket dest payload s}
     Nat.mod_eq_of_lt payloadBound, Nat.mod_eq_of_lt nFits]
   exact ⟨trivial, reads.2.1, offset_span actionValid (off := 56) (by simp [actionStorage]),
     offset_span frameValid (off := 64) (by change 64 + n ≤ 192; omega), ⟨trivial, actionRead, frameRead⟩,
-    entry.write (errnoStorage loader) (by simp)⟩
+    entry.write (errnoStorage loader) (by simp), entry.legacyErrnoWritable⟩
 
 private theorem errnoReadGrant {loader table socket act s} (entry : Entry loader table socket act s) :
     Grant loader s act (.ordinary ⟨sitePC s.pc 32, some (loader.threadErrno, 4), none⟩) := by

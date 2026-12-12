@@ -629,18 +629,34 @@ def bind_macos_lazy_import(path, tools, environment, address, body, stub_image, 
             "commonEncoding": common_image.hex(), "artifactSha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def macos_send_unwind(binary, address, isa):
+def macos_send_unwind(binary, address, extent, isa):
     headers = subprocess.check_output(["llvm-objdump", "--macho", "--private-headers", binary], text=True)
     text = re.findall(r"^ *segname __TEXT\s*\n +vmaddr (0x[0-9a-f]+)$", headers, re.M | re.I)
     if len(text) != 1:
         raise ValueError(f"{binary}: expected a unique Mach-O __TEXT base")
+    if re.findall(r"^ +minos ([0-9.]+)$", headers, re.M) != ["11.0"]:
+        raise ValueError(f"{binary}: expected the validated macOS 11.0 deployment target")
+    mach_header = subprocess.check_output(["llvm-objdump", "--macho", "--private-header", binary], text=True)
+    if " TWOLEVEL " not in mach_header or "name /usr/lib/libSystem.B.dylib " not in headers:
+        raise ValueError(f"{binary}: expected two-level binding to the system libSystem dylib")
     offset = address - int(text[0], 16)
     unwind = subprocess.check_output(["llvm-objdump", "--macho", "--unwind-info", binary], text=True)
     encoding = re.findall(rf"function offset={offset:#010x}, encoding\[\d+\]=(0x[0-9a-f]+)", unwind, re.I)
     reviewed = 0x030014F8 if isa == "arm64" else 0x04001980
     if [int(value, 16) for value in encoding] != [reviewed]:
         raise ValueError(f"{binary}: expected the reviewed Send DWARF unwind entry")
-    return {"functionOffset": hex(offset), "encoding": encoding[0], "fdeOffset": hex(reviewed & 0xFFFFFF)}
+    fde_offset = reviewed & 0xFFFFFF
+    frames = subprocess.check_output(["llvm-objdump", "--macho", "--dwarf=frames", binary], text=True)
+    records = re.findall(rf"^{fde_offset:08x} [^\n]+ FDE [^\n]+ pc=0*{address:x}\.\.\.0*{address + extent:x}\n"
+                         r"((?: +[^\n]*\n)+)", frames, re.M | re.I)
+    spills = ([(29, 192), (30, 184), (19, 176), (20, 168), (21, 160), (22, 152), (23, 144), (24, 136)]
+              if isa == "arm64" else [(3, 16), (6, 24), (12, 32), (13, 40), (14, 48), (15, 56)])
+    if len(records) != 1 or "DW_CFA_def_cfa_offset: +192" not in records[0] or any(
+        not re.search(rf"DW_CFA_offset: reg{reg} -{off}$", records[0], re.M) for reg, off in spills
+    ):
+        raise ValueError(f"{binary}: Send call frame does not match the reviewed CFA and spill slots")
+    return {"functionOffset": hex(offset), "encoding": encoding[0], "fdeOffset": hex(fde_offset),
+            "frameCFA": 192, "minimumMacOS": "11.0"}
 
 
 def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None, riscv_source=None, gcm_source=None, ctr_sources=None):
@@ -884,7 +900,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                         binary, tools, environment, int(record[name]["address"], 16), body, *close_linked,
                         symbol=close_import["symbol"], segment_offset=0x30)
                 if macos_send_imports:
-                    record[name]["sendUnwind"] = macos_send_unwind(binary, int(record[name]["address"], 16), isa)
+                    record[name]["sendUnwind"] = macos_send_unwind(binary, int(record[name]["address"], 16), len(body), isa)
                     if isa == "arm64":
                         record[name]["macosSendImports"] = [
                             linked_clock_import(binary, "macos", tools, record[name], body, image, op, op,

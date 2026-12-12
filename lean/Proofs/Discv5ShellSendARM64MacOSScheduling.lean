@@ -185,17 +185,13 @@ theorem sendText {loader table socket act s u}
   · exact stable
   · rename_i error _
     intro a ⟨r, member, inside⟩
-    have noOverlap (i : Nat) (fit : i < 4) : loader.threadErrno + BitVec.ofNat 64 i ≠ a := by
-      intro eq
-      have region := Discv5.Bucket.ARM64.offset_in (entry.valid (errnoStorage loader) (by simp))
-        (show i < (errnoStorage loader).size from fit)
-      exact entry.disjointWrites (errnoStorage loader) (by simp) r
-        (List.mem_append_left _ (List.mem_append_left _ member)) a inside (eq ▸ region)
-    change (u.mem.write32 loader.threadErrno error.toBitVec).cells a = s.mem.cells a
-    rw [Discv5.ENREndpoint.ARM64.write32_bytes]
-    exact (Discv5.Copy.ARM64.writeBytes_outside _ _ _ _ (by
-      rintro ⟨i, fit, eq⟩
-      exact noOverlap i fit eq.symm)).trans (stable a ⟨r, member, inside⟩)
+    have inText := List.mem_append_left [context s, actionStorage s act]
+      (List.mem_append_left (loaderData s.pc) member)
+    change (failedErrno loader u.mem error.toBitVec).cells a = s.mem.cells a
+    exact (errnoWritten entry error.toBitVec
+      (entry.disjointWrites _ (by simp) r inText _ inside)
+      (entry.legacyErrnoApart r (List.mem_append_left _ (List.mem_append_left _ member)) _ inside)).trans
+        (stable a ⟨r, member, inside⟩)
 
 
 private theorem patchPermissions (s : State) (a : Address) (b : BitVec 8) (call : SendCall)
@@ -252,18 +248,23 @@ theorem replayPeer {loader table socket act s u t events effects phase final a}
         (arguments current).destinationAddress + BitVec.ofNat 64 i ≠ a :=
       fun eq => peer.1 (grantedRead entry grant (.inr ⟨i, fit, eq.symm⟩))
     have err (i : Nat) (fit : i < 4) : loader.threadErrno + BitVec.ofNat 64 i ≠ a :=
-      fun eq => peer.2 (grantedWrite entry grant ⟨i, fit, eq.symm⟩)
+      fun eq => peer.2 (grantedWrite entry grant (.inl ⟨i, fit, eq.symm⟩))
+    have legacy (i : Nat) (fit : i < 4) : loader.legacyErrno + BitVec.ofNat 64 i ≠ a :=
+      fun eq => peer.2 (grantedWrite entry grant (.inr ⟨i, fit, eq.symm⟩))
     obtain ⟨finishStable, suffix⟩ := ih (sendText entry stable env) (fun e seen => authority e (List.mem_cons_of_mem _ seen))
     have effect := transferredPatch env.completion current a byte payload destination
     refine ⟨finishStable, ?_⟩
     rw [← effect]
-    have writable : errorAfter env.completion = .pending → (patch current a byte).mem.canWrite loader.threadErrno 4 = true := by
+    have writable : errorAfter env.completion = .pending →
+        (patch current a byte).mem.canWrite loader.threadErrno 4 = true ∧
+        (patch current a byte).mem.canWrite loader.legacyErrno 4 = true := by
       intro pending
-      change (current.mem.write8 a byte).allPerm (fun p => p.w && !p.x) loader.threadErrno 4 = true
-      rw [permPatch]
-      exact tls pending
+      unfold Memory.canWrite patch
+      change (current.mem.write8 a byte).allPerm _ _ _ = true ∧
+        (current.mem.write8 a byte).allPerm _ _ _ = true
+      simpa only [permPatch] using tls pending
     exact .send live away target link (patchPermissions current a byte _ allowed payload destination) writable
-      (sendReturnPatch loader env current a byte err ▸ suffix)
+      (sendReturnPatch loader env current a byte err legacy ▸ suffix)
   | @errno current _ _ _ _ live away target link rest ih =>
     obtain ⟨finishStable, suffix⟩ := ih stable (fun e seen => authority e (List.mem_cons_of_mem _ seen))
     exact ⟨finishStable, .errno live away target link suffix⟩
