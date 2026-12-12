@@ -18,7 +18,7 @@ theorem epilogue_decodes :
 
 attribute [local irreducible] Mem.readSize Mem.writeSize
 
-private theorem step_release (s : Cpu) (live : s.ms = none) :
+theorem step_release (s : Cpu) (live : s.ms = none) :
     step release s = {s with
       regs := s.regs.set .rsp (s.regs.get .rsp + 1064#64)
       rip := s.rip + 7#64
@@ -26,7 +26,7 @@ private theorem step_release (s : Cpu) (live : s.ms = none) :
   simp [release, step, Cpu.stopped, live, wellFormed2, Operand.isMem, Cpu.readOperand,
     Cpu.getReg, Cpu.writeOperand, Cpu.setReg, Cpu.setRip, Cpu.setFlags, Value.writeView, Flags.addResult]
 
-private theorem step_restore (s : Cpu) (live : s.ms = none) (r : GPR) (len : Nat) (notSp : GPR.rsp ≠ r) :
+theorem step_restore (s : Cpu) (live : s.ms = none) (r : GPR) (len : Nat) (notSp : GPR.rsp ≠ r) :
     step (restoreReg r len) s = {s with
       regs := (s.regs.set .rsp (s.regs.get .rsp + 8#64)).set r (s.mem.readSize .q (s.regs.get .rsp))
       rip := s.rip + BitVec.ofNat 64 len} := by
