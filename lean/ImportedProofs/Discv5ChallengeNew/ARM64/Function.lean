@@ -67,4 +67,31 @@ theorem serial_packet {s t : State} {trace : List InstructionObservation} {sha c
   rw [clearLen] at data
   rw [packet_agrees, reads_equal, clearAddress, data]
 
+theorem serial_disclosure {s u t v : State} {left right : List InstructionObservation}
+    {sha calls} (a : Entry s sha calls) (b : Entry u sha calls)
+    (l : CallStages s t left) (r : CallStages u v right)
+    (same : SameDisclosedFields (input s) (input u)) :
+    (∀ i : Fin 32, t.mem.read8 (challenge s + BitVec.ofNat 64 i.val) =
+      v.mem.read8 (challenge u + BitVec.ofNat 64 i.val)) ∧
+    (∀ i : Fin 32, t.mem.read8 (challenge s + 32#64 + BitVec.ofNat 64 i.val) =
+      v.mem.read8 (challenge u + 32#64 + BitVec.ofNat 64 i.val)) ∧
+    t.mem.read64 (sentAddress s) = v.mem.read64 (sentAddress u) ∧
+    (∀ i < 63, t.mem.read8 (clearAddress s + BitVec.ofNat 64 i) =
+      v.mem.read8 (clearAddress u + BitVec.ofNat 64 i)) ∧
+    t.mem.read64 (counterAddress s) = v.mem.read64 (counterAddress u) := by
+  obtain ⟨senderL, endpointL, timeL, clearL, counterL⟩ := serial_functional a l
+  obtain ⟨senderR, endpointR, timeR, clearR, counterR⟩ := serial_functional b r
+  have result := reference_disclosure same
+  have clear := congrArg Output.clear result
+  have length : ∀ i : Input, (reference i).clear.length = 63 := fun i => clearBytes_length _ _ _ _
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro i
+    exact (senderL i).trans ((congrFun same.sender i).trans (senderR i).symm)
+  · intro i
+    exact (endpointL i).trans ((congrFun same.endpoint i).trans (endpointR i).symm)
+  · exact timeL.trans ((congrArg Output.sent result).trans timeR.symm)
+  · intro i bound
+    rw [clearL i (length _ ▸ bound), clearR i (length _ ▸ bound), clear]
+  · exact counterL.trans ((congrArg Output.randomCounter result).trans counterR.symm)
+
 end Discv5.ChallengeNew.ARM64

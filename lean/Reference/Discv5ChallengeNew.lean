@@ -47,6 +47,24 @@ def reference (i : Input) : Output :=
       (draw16 i.randomKey (i.randomCounter + 1#64)) (knownSequence i),
     i.randomCounter + 2#64⟩
 
+/-- The returned record depends on the selected sequence, as well as the packet inputs. The random key enters through the two draws. -/
+structure SameDisclosedFields (a b : Input) : Prop where
+  sender : a.sender = b.sender
+  endpoint : a.endpoint = b.endpoint
+  clock : a.clock = b.clock
+  nonce : a.nonce = b.nonce
+  sequence : knownSequence a = knownSequence b
+  iv : draw16 a.randomKey a.randomCounter = draw16 b.randomKey b.randomCounter
+  idNonce : draw16 a.randomKey (a.randomCounter + 1#64) =
+    draw16 b.randomKey (b.randomCounter + 1#64)
+  randomCounter : a.randomCounter = b.randomCounter
+
+theorem reference_disclosure {a b : Input} (same : SameDisclosedFields a b) :
+    reference a = reference b := by
+  unfold reference
+  rw [same.iv, same.idNonce, same.sender, same.endpoint, same.clock, same.nonce,
+    same.sequence, same.randomCounter]
+
 theorem clearBytes_length (iv : Vector UInt8 16) (nonce : Vector UInt8 12)
     (idNonce : Vector UInt8 16) (sequence : Word) :
     (clearBytes iv nonce idNonce sequence).length = 63 := by
