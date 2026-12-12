@@ -781,8 +781,8 @@ discv5_challenge_new(scratch, challenge) -> nothing
 
 ### Caller must
 
-- Provide the 136-byte slot, the random counter, and a 704-byte stack borrow on ARM64, including the deepest child frame.
-- Keep the code and shared read regions stable through first return. Treat node-table occupancy and the first matching index as public and keep volatile registers and private stack contents private. The ARM64 target timing model holds the public context fixed. [Entry and borrow conditions](../../lean/ImportedProofs/Discv5ChallengeNew/ARM64/Entry.lean)
+- Provide the 136-byte slot, the random counter, and a 704-byte stack borrow on ARM64 or a 728-byte stack borrow on x86-64, including the deepest child frame.
+- Keep the code and shared read regions stable through first return. Treat node-table occupancy and the first matching index as public and keep volatile registers and private stack contents private. Each target timing model holds the public context fixed. [ARM64 entry and borrow conditions](../../lean/ImportedProofs/Discv5ChallengeNew/ARM64/Entry.lean) [x86-64 entry and borrow conditions](../../lean/ImportedProofs/Discv5ChallengeNew/X86_64/Entry.lean)
 
 ### Function does
 
@@ -805,7 +805,7 @@ discv5_challenge_new(scratch, challenge) -> nothing
 
 ### Proofs
 
-- The ARM64 `equal` covers the local entry on Linux, Windows, and macOS. It checks the exact eight linked calls and the six protocol bytes in the linked image. The two 16-byte draws each advance the random counter once. The final slot byte is preserved. [Expected Lean statement](../../lean/Requirements/Discv5ChallengeNewARM64.lean)
+- The ARM64 and x86-64 `equal` proofs cover the local entry on Linux, Windows, and macOS. Each checks the exact eight linked calls and the six protocol bytes in the linked image. The two 16-byte draws each advance the random counter once. The final slot byte is preserved. [ARM64 statement](../../lean/Requirements/Discv5ChallengeNewARM64.lean) [x86-64 statement](../../lean/Requirements/Discv5ChallengeNewX86_64.lean)
 
 ## Function `discv5_send_whoareyou`
 

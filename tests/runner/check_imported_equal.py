@@ -506,8 +506,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
 KECCAK_REFERENCE_MODULE = "EthLib.Cryptography.Hash.Keccak"
 
 
-def challenge_new_arm64(claim):
-    return (claim["function"], claim["isa"]) == ("discv5_challenge_new", "arm64")
+def challenge_new(claim):
+    return claim["function"] == "discv5_challenge_new" and claim["isa"] in {"arm64", "x86_64"}
 
 
 def build_overlay(trusted, claims, lean, lean_path, image, docker,
@@ -516,7 +516,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     has_arm_gcm = any(imported_call(claim) == GCM_ARM64 for claim in claims)
     has_x86_gcm = any(imported_call(claim) == GCM_X86 for claim in claims)
     has_gcm = has_arm_gcm or has_x86_gcm
-    challenge_claims = [claim for claim in claims if challenge_new_arm64(claim)]
+    challenge_claims = [claim for claim in claims if challenge_new(claim)]
     has_arm_hash = any(imported_call(claim) == HASH_ARM64 for claim in claims)
     has_x86_hash = any(imported_call(claim) in (HASH_X86, RANDOM_X86) for claim in claims)
     has_x86 = any(imported_call(claim) in (SHA256_X86, HASH_X86, RANDOM_X86, GCM_X86) for claim in claims)
@@ -583,7 +583,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             if has_arm_hash:
                 modules.extend((HASH["KECCAK_ARM64"]["module"], "Proofs.HMACSHA256.ARM64Frame",
                                 "Proofs.ARM64.ImportedLinearFetch"))
-            if challenge_claims:
+            if any(claim["isa"] == "arm64" for claim in challenge_claims):
                 modules.extend(("Proofs.HMACSHA256.RegionSlice", "Proofs.Poly1305.ARM64Replay"))
             if has_x86_hash:
                 modules.append(HASH_X86_HELPERS["KECCAK_X86"]["module"])
@@ -683,8 +683,10 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     subprocess.run(command + flags + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                       str(generated)], check=True)
     if challenge_claims:
-        if has_gcm or not has_arm_hash:
-            raise ValueError("ARM64 ChallengeNew requires the inherited Random SHA environment")
+        for claim in challenge_claims:
+            present = has_arm_hash if claim["isa"] == "arm64" else has_x86_hash
+            if has_gcm or not present:
+                raise ValueError(f"{claim['isa']} ChallengeNew requires the inherited Random SHA environment")
         packet = root / "packet"
         relocated = root / "packet-namespaced"
         builder = trusted / "tests/runner/build_ethlib_packet_provider.py"
@@ -726,12 +728,13 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     if challenge_claims:
         # The trusted support closure needs the pinned Random proof while building.
         # The candidate audit uses independently checked callee objects.
-        module = Path("Equal/Discv5RandomARM64.lean")
-        out = (mixed / module).with_suffix(".olean")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(command + flags + ["-R", str(trusted / "lean"), "-o", str(out),
-                                          str(trusted / "lean" / module)], check=True)
+        random_modules = {"arm64": "Equal/Discv5RandomARM64.lean", "x86_64": "Equal/Discv5RandomX86_64.lean"}
         for claim in challenge_claims:
+            module = Path(random_modules[claim["isa"]])
+            out = (mixed / module).with_suffix(".olean")
+            out.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(command + flags + ["-R", str(trusted / "lean"), "-o", str(out),
+                                              str(trusted / "lean" / module)], check=True)
             build_local(claim["expectedModule"])
             for support in claim.get("supportModules", []):
                 build_local(support)
@@ -767,8 +770,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64, RANDOM_ARM64)),
                             (SHA256_X86, (SHA256_X86, HASH_X86, RANDOM_X86))):
         expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) in consumers)
-        if leaf == SHA256_ARM64:
-            expected_modules.extend(claim["expectedModule"] for claim in challenge_claims)
+        isa = "arm64" if leaf == SHA256_ARM64 else "x86_64"
+        expected_modules.extend(claim["expectedModule"] for claim in challenge_claims if claim["isa"] == isa)
         if expected_modules:
             subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                               leaf["module"], leaf["theorem"], leaf["requirements"],

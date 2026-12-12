@@ -16,7 +16,7 @@ import tempfile
 IMPORTED = runpy.run_path(str(Path(__file__).with_name("check_imported_equal.py")))
 IMPORTED_PROFILE = IMPORTED["PROFILE"]
 imported_call = IMPORTED["imported_call"]
-challenge_new_arm64 = IMPORTED["challenge_new_arm64"]
+challenge_new = IMPORTED["challenge_new"]
 
 REGISTRY = "lean/equal-claims.json"
 WORKFLOW = ".github/workflows/ci.yml"
@@ -463,8 +463,8 @@ def build_expected(trusted, claims):
                        for claim in claims)
     has_riscv = any(IMPORTED["riscv_import"](imported_call(claim)) for claim in claims)
     imported_claims = [claim for claim in claims if imported_call(claim)]
-    challenge = any(challenge_new_arm64(claim) for claim in claims)
-    claims = [claim for claim in claims if imported_call(claim) is None and not challenge_new_arm64(claim)]
+    challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
+    claims = [claim for claim in claims if imported_call(claim) is None and not challenge_new(claim)]
     targets = {claim["expectedModule"] for claim in claims}
     targets.update(name for claim in claims for name in claim.get("supportModules", []))
     parser = trusted / "tests/runner/lean/EqualImports.lean"
@@ -476,10 +476,14 @@ def build_expected(trusted, claims):
             raise ValueError(f"invalid pinned import {name!r}")
         if name.split(".")[0] in PINNED_SOURCE_ROOTS:
             targets.add(name)
-    if challenge:
+    if "arm64" in challenge_isas:
         targets.update(("Equal.Discv5CopyARM64", "Equal.Discv5NodeFindARM64", "Equal.Discv5StoreBEARM64",
                         "Proofs.Discv5CloserARM64", "Proofs.Discv5NodeAddARM64LoanRetire",
                         "Proofs.Discv5NodeAddARM64Ambient", "Proofs.Discv5NodeFindReference"))
+    if "x86_64" in challenge_isas:
+        targets.update(("Equal.Discv5CopyX86_64", "Equal.Discv5NodeFindX86_64", "Equal.Discv5StoreBEX86_64",
+                        "Proofs.Discv5NodeAddX86_64Platform", "Proofs.Discv5NodeFindReference",
+                        "Proofs.Discv5StoreBEEthLib"))
     if has_imported_calls:
         targets.update(("Proofs.Baseline", "EthLib.Base.Bytes"))
     if has_riscv:
@@ -713,7 +717,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         elif IMPORTED["ctr_import"](specification):
             source, path = ctr_providers[claim["isa"]]
             providers = (source,)
-        elif challenge_new_arm64(claim):
+        elif challenge_new(claim):
             path, providers = overlay_path, sources
         elif (split or (riscv_path is not None and not sources)) and not specification:
             if any(imported_call(callee) for callee in dependencies):
@@ -730,9 +734,9 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
 
     # The local and imported Keccak modules have different declarations.
     # Replay and export each named closure with its exact provider.
-    ordinary = [claim for claim in claims if not imported_call(claim) and not challenge_new_arm64(claim)]
+    ordinary = [claim for claim in claims if not imported_call(claim) and not challenge_new(claim)]
     imported = [claim for claim in claims
-                if challenge_new_arm64(claim) or
+                if challenge_new(claim) or
                 (imported_call(claim) and not IMPORTED["gcm_import"](imported_call(claim))
                  and not IMPORTED["ctr_import"](imported_call(claim))
                  and not IMPORTED["riscv_import"](imported_call(claim)))]
@@ -785,7 +789,7 @@ def issue(args):
         gcm_source = gcm_path = None
         ctr_providers = {}
         if other_imports:
-            inherited = [claim for claim in claims if challenge_new_arm64(claim)]
+            inherited = [claim for claim in claims if challenge_new(claim)]
             imported_source, keccak_source, overlay_path = IMPORTED["build_overlay"](
                 args.trusted, other_imports + inherited, lean, lean_path, image, docker,
                 args.imported_source, args.keccak_source)

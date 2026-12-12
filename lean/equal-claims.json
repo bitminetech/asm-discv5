@@ -2806,6 +2806,31 @@
     },
     {
       "function": "discv5_challenge_new",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 1,
+      "executableExtent": 224,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 43},
+        {"function": "discv5_copy", "offset": 61},
+        {"function": "discv5_random", "offset": 89},
+        {"function": "discv5_copy", "offset": 110},
+        {"function": "discv5_copy", "offset": 139},
+        {"function": "discv5_random", "offset": 166},
+        {"function": "discv5_node_find", "offset": 178},
+        {"function": "discv5_store_be", "offset": 204}
+      ],
+      "localData": [
+        {"name": "protocol", "site": 98, "view": "Discv5.ChallengeNew.X86_64.expectedProtocol"}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ChallengeNewX86_64",
+      "requirements": "Discv5.ChallengeNew.X86_64.requirements",
+      "proofModule": "Equal.Discv5ChallengeNewX86_64",
+      "supportModules": ["ImportedProofs.Discv5ChallengeNew.X86_64.Results"]
+    },
+    {
+      "function": "discv5_challenge_new",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
       "entryAlignment": 4,
