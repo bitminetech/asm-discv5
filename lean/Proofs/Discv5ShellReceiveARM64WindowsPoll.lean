@@ -271,17 +271,79 @@ private theorem descriptor_before_events (m : Memory) (p : Address) (fd : Addres
       omega
     _ = fd := read64_write64 m p fd
 
+private theorem saved_after_local (owner : State) {localOff i savedOff j : Nat}
+    (lower : localOff + i < 160) (upper : savedOff + j < 64) :
+    savedBase owner + BitVec.ofNat 64 savedOff + BitVec.ofNat 64 j ≠
+      localBase owner + BitVec.ofNat 64 localOff + BitVec.ofNat 64 i := by
+  have base : savedBase owner = localBase owner + BitVec.ofNat 64 160 := by
+    simp only [savedBase, localBase, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    rfl
+  rw [base]
+  intro eq
+  simp only [BitVec.add_assoc, ← BitVec.ofNat_add] at eq
+  have n := congrArg BitVec.toNat ((BitVec.add_right_inj (localBase owner)).mp eq)
+  simp only [BitVec.toNat_ofNat] at n
+  rw [Nat.mod_eq_of_lt (by omega : 160 + savedOff + j < 2^64),
+    Nat.mod_eq_of_lt (by omega : localOff + i < 2^64)] at n
+  omega
+
+private theorem poll_preserves_saved {owner s call out : State}
+    (before : SavedRegisters owner s)
+    (ready : call.mem =
+      (s.mem.write64 (localBase owner + 136) (pollCall call).descriptor).write32 (localBase owner + 144) 256)
+    (ptr : (pollCall call).record = localBase owner + 136)
+    (completion : PollCompletion) (ret : out.mem = pollMemory completion call) :
+    SavedRegisters owner out := by
+  have retained (off : Nat) (fit : off + 8 ≤ 64) :
+      out.mem.read64 (savedBase owner + BitVec.ofNat 64 off) =
+        s.mem.read64 (savedBase owner + BitVec.ofNat 64 off) := by
+    apply read64_same
+    intro j jf
+    let a := savedBase owner + BitVec.ofNat 64 off + BitVec.ofNat 64 j
+    have old : call.mem.cells a = s.mem.cells a := by
+      rw [ready, write32_bytes, Discv5.Copy.ARM64.writeBytes_outside,
+        Discv5.Bucket.ARM64.write64_outside]
+      · rintro ⟨i, bound, hit⟩
+        exact saved_after_local owner (localOff := 136) (by omega) (by omega) hit
+      · rintro ⟨i, bound, hit⟩
+        have := (show (word32Bytes 256).length = 4 from rfl) ▸ bound
+        exact saved_after_local owner (localOff := 144) (by omega) (by omega) hit
+    change out.mem.cells a = s.mem.cells a
+    rw [ret]
+    cases flags : completion.revents with
+    | none => simpa [pollMemory, flags] using old
+    | some bits =>
+      simp only [pollMemory, flags, Option.elim_some, ptr, BitVec.add_assoc]
+      have asBytes : call.mem.write16 (localBase owner + 146) bits =
+          call.mem.writeBytes (localBase owner + 146) [bits.extractLsb' 0 8, bits.extractLsb' 8 8] := by
+        simp [Memory.write16, Memory.writeBytes, BitVec.add_zero]
+      change (call.mem.write16 (localBase owner + 146) bits).cells a = _
+      rw [asBytes, Discv5.Copy.ARM64.writeBytes_outside]
+      · exact old
+      · rintro ⟨i, bound, hit⟩
+        have := (show ([bits.extractLsb' 0 8, bits.extractLsb' 8 8]).length = 2 from rfl) ▸ bound
+        exact saved_after_local owner (localOff := 146) (by omega) (by omega) hit
+  obtain ⟨h0, h8, h16, h24, h32, h40, h48, h56⟩ := before
+  have first : out.mem.read64 (savedBase owner) = s.mem.read64 (savedBase owner) := by
+    simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using retained 0 (by decide)
+  exact ⟨first.trans h0, (retained 8 (by decide)).trans h8, (retained 16 (by decide)).trans h16,
+    (retained 24 (by decide)).trans h24, (retained 32 (by decide)).trans h32, (retained 40 (by decide)).trans h40,
+    (retained 48 (by decide)).trans h48, (retained 56 (by decide)).trans h56⟩
+
 theorem poll_native_return {api table socket deadline owner s}
     (entry : Entry api table socket deadline owner) (stable : Frame owner s)
     (live : s.status = .Running) (sp : s.sp = localBase owner)
     (src : s.readReg64 (r 19) = (context owner).base) (pc : s.pc = pcAt owner.pc ⟨17, by decide⟩)
     (ms : Nat) (timeout : ((s.readReg64 .x2).truncate 32).toNat = ms) (bounded : ms ≤ maxPollInterval)
-    (registers : Completion) (completion : PollCompletion) :
+    (registers : Completion) (completion : PollCompletion) (saved : SavedRegisters owner s) :
     ∃ (out : State) (trace : List Trace) (args : PollCall),
       Replay api owner socket s none trace [.poll args completion registers] out completion.lastError ∧
       args.arguments socket ms ∧ trace.length = 11 ∧ out.status = .Running ∧
       out.pc = pcAt owner.pc ⟨24, by decide⟩ ∧ out.sp = localBase owner ∧
-      (out.readReg64 .x0).truncate 32 = completion.status ∧ Frame owner out := by
+      (out.readReg64 .x0).truncate 32 = completion.status ∧ Frame owner out ∧
+      SavedRegisters owner out ∧ out.readReg64 (r 19) = s.readReg64 (r 19) ∧
+      out.readReg64 (r 20) = s.readReg64 (r 20) ∧ out.readReg64 (r 21) = s.readReg64 (r 21) ∧
+      out.readReg64 (r 22) = s.readReg64 (r 22) := by
   let setup := pollSetup socket s
   let child := Winsock.poll.enterThunk owner setup
   let call := Winsock.poll.apiState owner child api
@@ -345,8 +407,10 @@ theorem poll_native_return {api table socket deadline owner s}
         apply frame_same_memory (s := low.setMem (low.mem.write8 (p+1) (bits.extractLsb' 8 8)))
           _ (frame_write8 (frame_write8 frame2 _ _ lo) _ _ hi)
         simp [out, nativeReturn, pollMemory, revents, Memory.write16, State.setMem, low, p]
+  have retSaved : SavedRegisters owner out := poll_preserves_saved saved (desc.symm ▸ memCall)
+    ptrCall completion rfl
   exact ⟨out, _, pollCall call, (run1.append run2).append step, args, by simp [len1, len2],
-    live2, link, callSP, status, retFrame⟩
+    live2, link, callSP, status, retFrame, retSaved, rfl, rfl, rfl, rfl⟩
 
 private def clearDiagnostic : Instr := .moveWide .W64 .MOVZ (r 23) 0 0
 private def compareFailure : Instr := .addSubImm .W32 .ADDS .xzr .x0 1 false
