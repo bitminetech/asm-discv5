@@ -17,11 +17,12 @@ theorem Entry.mask_stage {p : Program} {a : Authority} {initial : Cpu} {packet :
       copied.length = (masked packet.bytes).length + 4 ∧
       Replay p.wrapper p.calls a out last child ∧ CtrReady p initial child packet.bytes node iv ∧
       Discv5.Copy.X86_64.continuation child = p.wrapper + 192#64 ∧
-      child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size ∧ child.flags.df = false := by
-  obtain ⟨sizeTrace, current, sizeRun, sizeImages, sizePC, start, _, direction⟩ := entry.size_prefix
+      child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size ∧ child.flags.df = false ∧
+      ∀ x, (spillRegion initial).Contains x → child.mem.read x = (savedMemory initial).read x := by
+  obtain ⟨sizeTrace, current, sizeRun, sizeImages, sizePC, start, saved, direction⟩ := entry.size_prefix
   have atIv : current.rip = p.wrapper + 53#64 := by
     simpa [Nat.not_lt.mpr size.1, Nat.not_lt.mpr size.2] using sizePC
-  obtain ⟨maskTrace, before, maskRun, images, pc, prepared, memory⟩ :=
+  obtain ⟨maskTrace, before, maskRun, images, pc, prepared, memory, holdsSpills⟩ :=
     entry.mask_prefix start atIv sizeImages size direction
   have setup := sizeRun.append maskRun
   have shared (x : Val) (held : (p.scope initial packet.size).shared x) :
@@ -48,12 +49,23 @@ theorem Entry.mask_stage {p : Program} {a : Authority} {initial : Cpu} {packet :
     exact (frame x noTarget).trans
       ((call_write_frame prepared.sp entry.child_slot_valid noSlot).trans
       ((shared x held).trans (entry.node_key i)))
-  obtain ⟨last, child, lastRun, ready, returnPC, header, childLength⟩ :=
+  obtain ⟨last, child, lastRun, ready, returnPC, header, childLength, frameCtr⟩ :=
     entry.ctr_args outImages resumePC live sp keyPtr ivPtr ctrKey ctrIV
       (mask_input_encoding words mask) words.destination length
   have entered := entry.mask_copy_retires prepared pc images
   refine ⟨iv, decodeIV, _, before, copied, out, last, child, setup.append entered,
-    entry.mask_copy_loan size prepared pc images, run, count, lastRun, ready, returnPC, header, childLength, ?_⟩
-  exact (congrArg (·.2.2.2.2.2) lastRun.platform).trans directionAfterCopy
+    entry.mask_copy_loan size prepared pc images, run, count, lastRun, ready, returnPC, header, childLength, ?_, ?_⟩
+  · exact (congrArg (·.2.2.2.2.2) lastRun.platform).trans directionAfterCopy
+  · intro x held
+    have noSlot := entry.spill_disjoint_slot held
+    have noMask : ¬(maskTarget initial packet).Contains x := by
+      apply entry.spill_disjoint_prefix _ held
+      have fit : (maskInput packet.bytes).bytes.size ≤ 496 := by
+        rw [mask_input_count]
+        exact Nat.min_le_left _ _
+      omega
+    exact (frameCtr x noSlot).trans ((frame x noMask).trans
+      ((call_write_frame prepared.sp entry.child_slot_valid noSlot).trans
+        ((holdsSpills x held).trans (congrArg (fun m : Mem => m.read x) saved))))
 
 end Discv5.PacketDecode.X86_64

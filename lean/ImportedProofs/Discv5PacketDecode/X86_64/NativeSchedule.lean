@@ -3,7 +3,8 @@ import ImportedProofs.Discv5PacketDecode.X86_64.HandshakeRecordCopy
 namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline
-open Crypto.X86_64 (Environment Event)
+open Crypto.X86_64 (Environment Event ReportedAccess)
+open Crypto.AES128CTR.X86_64 (CtrScheduledRun WrapperInvocation)
 
 inductive NativeEvent where
   | scalar (event : Event)
@@ -26,6 +27,15 @@ inductive NativeSchedule (p : Program) (a : Authority) {scope : BorrowScope} (pe
       (run : LoadBESchedule.Scheduled p.loadBE peer tick s events u)
       (later : NativeSchedule p a peer (tick + events.length) u rest out) :
     NativeSchedule p a peer tick s (events.map .loadBE ++ rest) out
+  | ctr {tick : Nat} {s u out : Cpu} {events : List Event} {rest : List NativeEvent}
+      (call : WrapperInvocation p.ctr) (inner : call.Environment)
+      (cpu : call.cpu = s) (authority : call.authority = ctrAuthority p.ctr s a)
+      (memory : ∀ i state, inner.memory i state = peer.memory (tick + i) state)
+      (interference : ∀ i state, inner.event i state = peer.event (tick + i) state)
+      (run : CtrScheduledRun p.ctr call.authority inner 0 call.cpu events u)
+      (authorized : ∀ e ∈ events, CallAccess scope (ReportedAccess e.1 e.2.1 e.2.2))
+      (later : NativeSchedule p a peer (tick + events.length) u rest out) :
+    NativeSchedule p a peer tick s (events.map .ctr ++ rest) out
 
 theorem NativeSchedule.append {p : Program} {a : Authority} {scope : BorrowScope} {peer : Environment scope}
     {tick : Nat} {s u out : Cpu} {first last : List NativeEvent}
@@ -43,5 +53,10 @@ theorem NativeSchedule.append {p : Program} {a : Authority} {scope : BorrowScope
   | loadBE run _ ih =>
     simp only [List.append_assoc]
     exact .loadBE run (ih (by simpa only [List.length_append, List.length_map, Nat.add_assoc] using tail))
+
+  | ctr call inner cpu authority memory interference run authorized _ ih =>
+    simp only [List.append_assoc]
+    exact .ctr call inner cpu authority memory interference run authorized
+      (ih (by simpa only [List.length_append, List.length_map, Nat.add_assoc] using tail))
 
 end Discv5.PacketDecode.X86_64

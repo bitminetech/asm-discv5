@@ -21,6 +21,7 @@ structure ClearPrefix (p : Program) (initial out : Cpu) (packet : ByteList)
   shared : ∀ x, (p.scope initial packet.size).shared x → out.mem.read x = initial.mem.read x
   ivBytes : Bytes out.mem initial.regs.rdx iv.toList
   plaintext : Bytes out.mem (plaintextBase initial) (clearBytes packet node iv)
+  spills : ∀ x, (spillRegion initial).Contains x → out.mem.read x = (savedMemory initial).read x
 
 
 structure ProtocolChecked (p : Program) (initial out : Cpu) (packet : ByteList)
@@ -67,6 +68,7 @@ theorem Entry.header_iv_borrowed {p : Program} {a : Authority} {initial : Cpu}
 theorem Entry.protocol_stage {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node) (size : WellSized packet)
     (ready : Unmasked p initial s packet node iv)
+    (saved : ∀ x, (spillRegion initial).Contains x → s.mem.read x = (savedMemory initial).read x)
     (peer : Environment (p.scope initial packet.size)) (tick : Nat) :
     ∃ (events : List Event) (out : Cpu), Schedule p.wrapper p.calls a peer tick s events out ∧
       ProtocolChecked p initial out packet node iv := by
@@ -106,6 +108,7 @@ theorem Entry.protocol_stage {p : Program} {a : Authority} {initial s : Cpu} {pa
   exact ⟨first ++ last, {result with mem := scheduledMem}, scheduledRun,
     ⟨⟨resultLive, (congrArg (·.2.2.2.2.2) all.platform).trans ready.direction, resultStack.trans stack, resultHeader.trans header,
       resultLength.trans length, resultSource.trans source, stillImages,
-      fun x h => (shared x h).trans (ready.shared x h), ivCopy, bytes⟩, target⟩⟩
+      fun x h => (shared x h).trans (ready.shared x h), ivCopy, bytes,
+      fun x h => (protectedMem x (entry.spill_protected h)).trans (by rw [resultMem, memory]; exact saved x h)⟩, target⟩⟩
 
 end Discv5.PacketDecode.X86_64

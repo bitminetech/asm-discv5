@@ -34,8 +34,9 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
       (∀ i s, inner.event i s = peer.event (tick + i) s) ∧
       CtrScheduledRun p.ctr call.authority inner 0 call.cpu events out ∧ events.length ≤ call.bound ∧
       (∀ e ∈ events, CallAccess (p.scope initial packet.size) (ReportedAccess e.1 e.2.1 e.2.2)) ∧
-      platformState out = platformState child ∧ Unmasked p initial out packet node iv := by
-  obtain ⟨iv, child, tick, decoded, setup, ready, nextPC, header, length, direction⟩ := entry.mask_scheduled size peer
+      platformState out = platformState child ∧ Unmasked p initial out packet node iv ∧
+      ∀ x, (spillRegion initial).Contains x → out.mem.read x = (savedMemory initial).read x := by
+  obtain ⟨iv, child, tick, decoded, setup, ready, nextPC, header, length, direction, savedSpill⟩ := entry.mask_scheduled size peer
   obtain ⟨out, events, call, inner, cpu, authority, memory, event, ran, ticks, returned, scope, platform, bytes, grants, frame⟩ :=
     entry.unmask_call ready peer tick
   have pc : out.rip = p.wrapper + 192#64 := returned.returns.trans (by rw [cpu]; exact nextPC)
@@ -71,7 +72,13 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
     exact (frame x (.inr (.inl headerAt)) noWrite).trans (by simpa only [Vector.getElem_toList] using got)
   rw [ready.ptr.output] at bytes
   have df := (congrArg (·.2.2.2.2.2) platform).trans direction
-  exact ⟨iv, child, out, tick, call, inner, events, decoded, setup, cpu, authority, memory, event, ran, ticks,
-    grants, platform, ⟨pc, returned.live, df, stack, keepHeader.trans header, keepLength.trans length, images, initialShared, ivBytes, bytes⟩⟩
+  refine ⟨iv, child, out, tick, call, inner, events, decoded, setup, cpu, authority, memory, event, ran, ticks,
+    grants, platform, ⟨pc, returned.live, df, stack, keepHeader.trans header, keepLength.trans length, images, initialShared, ivBytes, bytes⟩, ?_⟩
+  intro x held
+  refine (frame x (entry.spill_protected held) ?_).trans (savedSpill x held)
+  rw [scope]
+  rintro (allocated | output)
+  · exact entry.spill_disjoint_prefix (off := 0) (width := 1432) (by decide) held (ready.ptr.allocation ▸ allocated)
+  · exact entry.spill_disjoint_prefix (off := 1952) (width := 520) (by decide) held (ready.ptr.outputRegion ▸ output)
 
 end Discv5.PacketDecode.X86_64

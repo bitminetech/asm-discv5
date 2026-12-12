@@ -110,9 +110,19 @@ theorem Entry.nonce_stage {p : Program} {a : Authority} {initial s : Cpu} {packe
       (fun hit => regionSlices_disjoint _ 0 16 32 8 entry.headerPlaced (by decide)
         (by change 40 ≤ 1064; decide) x ⟨inIV, hit⟩)
     exact (result.frame x noDst noSlot).trans ((congrArg (fun m : Mem => m.read x) memory).trans saved)
+  have spillOut (x : Val) (held : (spillRegion initial).Contains x) :
+      out.mem.read x = (savedMemory initial).read x := by
+    have noHeader := entry.spill_disjoint_header held
+    have saved := entry.saved_flag_frame ready.stack ready.header x
+      (entry.spill_disjoint_prefix (off := 2472) (width := 8) (by decide) held)
+      (fun hit => noHeader (regionSlice_inside _ _ _ entry.headerPlaced (by change 40 ≤ 1064; decide) x hit))
+    have noDst : ¬(headerSlice initial 16 bytes.length).Contains x := fun h =>
+      noHeader (regionSlice_inside _ _ _ entry.headerPlaced fitsTarget x h)
+    exact (result.frame x noDst (entry.spill_disjoint_slot held)).trans
+      ((congrArg (fun m : Mem => m.read x) memory).trans (saved.trans (ready.spills x held)))
   exact ⟨nonce, _, before, out, copy, selected, ran.append entered, loan, copied,
     ticks.trans (congrArg (· + 4) bytesCount), result.pc,
-    ⟨result.live, dirOut, result.stack, headerOut, lengthOut, plainOut, result.images, sharedOut, ivOut, plainData⟩,
+    ⟨result.live, dirOut, result.stack, headerOut, lengthOut, plainOut, result.images, sharedOut, ivOut, plainData, spillOut⟩,
     value.symm ▸ result.data, entry.flag_words_copy_frame result bytesCount
       (memory.symm ▸ entry.saved_flag_words ready.toClearPrefix size)⟩
 
@@ -151,6 +161,7 @@ theorem Entry.nonce_scheduled {p : Program} {a : Authority} {initial s : Cpu} {p
   exact ⟨nonce, setup, _, {out with mem := outMem}, copied, decoded, duringSetup, loan.pc ▸ link ▸ duringCopy,
     ticks, pc, ⟨clear.live, clear.direction, clear.stack, clear.header, clear.length, clear.source,
       images, fun x h => (outHeld x (.inl h)).trans (clear.shared x h),
-      entry.header_iv_borrowed clear.ivBytes outHeld, bytes⟩, nonceOut, entry.flag_words_borrowed flag outHeld⟩
+      entry.header_iv_borrowed clear.ivBytes outHeld, bytes,
+      fun x h => (outHeld x (entry.spill_protected h)).trans (clear.spills x h)⟩, nonceOut, entry.flag_words_borrowed flag outHeld⟩
 
 end Discv5.PacketDecode.X86_64

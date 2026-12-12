@@ -127,11 +127,14 @@ theorem Entry.envelope_stage {p : Program} {a : Authority} {initial s : Cpu} {pa
     (regionSlice_inside _ _ _ entry.headerPlaced (by change 16 ≤ 1064; decide) x h))
   have finalPrefix : ClearPrefix p initial {result with mem := outMem} packet node iv := by
     refine ⟨guardLive, (congrArg (·.2.2.2.2.2) all.platform).trans ready.direction, ?_, ?_, ?_, ?_, images,
-      fun x h => (unchanged x h).trans (ready.shared x h), ivHeld, bytes⟩
+      fun x h => (unchanged x h).trans (ready.shared x h), ivHeld, bytes, ?_⟩
     · change result.regs.get .rsp = _; rw [regs, preparedSP]
     · change result.regs.get .r12 = _; rw [regs, header, ready.header]
     · change result.regs.get .r14 = _; rw [regs, r14, ready.length]
     · change result.regs.get .r15 = _; rw [regs, source, ready.source]
+    · intro x h
+      exact (memoryHeld x (entry.spill_protected h)).trans
+        ((preparedFrame x (entry.spill_disjoint_prefix (off := 2480) (width := 8) (by decide) h)).trans (ready.spills x h))
   have outCount : (result.regs.get .rax).toNat = authSize (clearBytes packet node iv) := by
     rw [regs, countValue]
   exact ⟨lengthTrace ++ guardTrace, {result with mem := outMem}, scheduled,

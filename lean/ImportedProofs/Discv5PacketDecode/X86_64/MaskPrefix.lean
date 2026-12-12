@@ -1,5 +1,6 @@
 import ImportedProofs.Discv5PacketDecode.X86_64.IV
 import ImportedProofs.Discv5PacketDecode.X86_64.CtrCall
+import ImportedProofs.Discv5PacketDecode.X86_64.SpillMemory
 
 namespace Discv5.PacketDecode.X86_64
 
@@ -96,10 +97,11 @@ theorem Entry.mask_prefix {p : Program} {a : Authority} {initial current : Cpu} 
     (images : Images p current) (sized : WellSized packet) (direction : current.flags.df = false) :
     ∃ trace before, Replay p.wrapper p.calls a current trace before ∧
       Images p before ∧ before.rip = Callee.copyMasked.pc p ∧ MaskPrepared initial before packet ∧
-      before.mem = maskDescriptors (runLinear maskCount (runLinear setIV current)) := by
+      before.mem = maskDescriptors (runLinear maskCount (runLinear setIV current)) ∧
+      ∀ x, (spillRegion initial).Contains x → before.mem.read x = current.mem.read x := by
   obtain ⟨ivTrace, ivRun⟩ := entry.iv_runs start atIv images sized
   let ivDone := runLinear setIV current
-  obtain ⟨ivPC, ivLive, _, ivPtr, _, ivKey, ivHdr, ivLen, ivSp⟩ := iv_state current start.live
+  obtain ⟨ivPC, ivLive, _, ivPtr, ivMem, ivKey, ivHdr, ivLen, ivSp⟩ := iv_state current start.live
   have ivAt : ivDone.rip = p.wrapper + 77#64 := by rw [ivPC, atIv, BitVec.add_assoc]; rfl
   obtain ⟨countTrace, countRun⟩ := entry.count_path ivAt ivLive (entry.replay_images images ivRun.replay)
   let counted := runLinear maskCount ivDone
@@ -109,7 +111,7 @@ theorem Entry.mask_prefix {p : Program} {a : Authority} {initial current : Cpu} 
     rw [start.length]
     have := sized.1
     omega
-  obtain ⟨cp, cl, _, cr⟩ := mask_count_state ivDone ivLive enough
+  obtain ⟨cp, cl, countMem, cr⟩ := mask_count_state ivDone ivLive enough
   have countAt : counted.rip = p.wrapper + 93#64 := by rw [cp, ivAt, BitVec.add_assoc]; rfl
   have csp : counted.regs.get .rsp = privateStack initial := by
     rw [cr]; exact ivSp.trans start.sp
@@ -121,7 +123,7 @@ theorem Entry.mask_prefix {p : Program} {a : Authority} {initial current : Cpu} 
     rw [cr, Regs.get_set_same, ivLen, mask_input_count]
     change BitVec.ofNat 64 (min (current.regs.r14.toNat - 16) 496) = _
     rw [start.length, Nat.min_comm]
-  refine ⟨_, _, whole, entry.replay_images images whole, ?_, ⟨rl, rs.trans csp, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rm⟩
+  refine ⟨_, _, whole, entry.replay_images images whole, ?_, ⟨rl, rs.trans csp, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rm, ?_⟩
   · rw [rp, countAt, BitVec.add_assoc]; rfl
   · rw [rk, cr]; exact ivKey.trans start.key
   · rw [rh, cr]; exact ivHdr.trans start.header
@@ -137,5 +139,30 @@ theorem Entry.mask_prefix {p : Program} {a : Authority} {initial current : Cpu} 
     rw [ivLen, ← start.length]
     change current.regs.r14 = _
     simp
+
+  · intro x held
+    have writes (m : Mem) (off : Nat) (fit : 1432 + off + 8 ≤ 2496) (v : Val) :
+        (m.writeSize .q (privateStack initial + BitVec.ofNat 64 off) v).read x = m.read x := by
+      let r := Crypto.HMACSHA256.regionSlice (stackRegion initial) (1432 + off) 8
+      have valid : r.Valid := Crypto.HMACSHA256.regionSlice_valid _ _ _ entry.stack_valid (by change 1432 + off + 8 ≤ 2544; omega)
+      have base : r.base = privateStack initial + BitVec.ofNat 64 off := (privateStack_base initial off).symm
+      have out := write_word_outside (m := m) (r := r) valid 0 (by change 8 ≤ 8; decide)
+        v x (entry.spill_disjoint_prefix fit held)
+      simpa only [BitVec.ofNat_eq_ofNat, BitVec.add_zero, base] using out
+    have noHeader : ¬(headerRegion initial).Contains x := entry.spill_disjoint_header held
+    have writesHeader (m : Mem) (off : Nat) (fit : off + 8 ≤ 1064) (v : Val) :
+        (m.writeSize .q (initial.regs.rdx + BitVec.ofNat 64 off) v).read x = m.read x :=
+      write_word_outside (r := headerRegion initial) entry.headerPlaced off fit v x noHeader
+    rw [rm, maskDescriptors, csp]
+    have zero (m : Mem) (v : Val) : (m.writeSize .q (privateStack initial) v).read x = m.read x :=
+      by simpa only [BitVec.ofNat_eq_ofNat, BitVec.add_zero] using writes m 0 (by decide) v
+    rw [writes _ 528 (by decide), writes _ 520 (by decide), writes _ 536 (by decide),
+      writes _ 8 (by decide), zero, writes _ 16 (by decide), countMem, ivMem, writtenIV, start.header]
+    have first :=
+      writesHeader (current.mem.writeSize .q initial.regs.rdx (current.mem.readSize .q (packetAddress current)))
+        8 (by decide) ((current.mem.writeSize .q initial.regs.rdx
+          (current.mem.readSize .q (packetAddress current))).readSize .q (packetAddress current + 8#64))
+    have second := writesHeader current.mem 0 (by decide) (current.mem.readSize .q (packetAddress current))
+    exact first.trans (by simpa only [BitVec.ofNat_eq_ofNat, BitVec.add_zero] using second)
 
 end Discv5.PacketDecode.X86_64

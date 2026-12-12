@@ -175,6 +175,11 @@ theorem Entry.associated_scheduled {p : Program} {a : Authority} {initial s : Cp
   exact ⟨ivTrace, _, _, dataTrace, _, _, ivEvents, dataEvents, runIvSetup, runIv, runDataSetup, runData,
     ⟨⟨result.live, dirOut, result.stack, headOut, lengthOut, sourceOut, imagesOut, sharedOut,
       entry.header_iv_frame ready.ivBytes (headerFrame 0 16 (by decide)),
-      entry.clear_bytes_frame plainOut outHeld⟩, pc, countOut, flagOut, encodedOut⟩, frameOut⟩
+      entry.clear_bytes_frame plainOut outHeld, fun x h =>
+        ((frameOut x (entry.spill_protected h)
+          (fun off => entry.spill_disjoint_header h
+            (regionSlice_inside _ _ _ entry.headerPlaced (by change 568 ≤ 1064; decide) x off))
+          (fun off => entry.spill_disjoint_header h (regionSlice_inside _ _ _ entry.headerPlaced bodyFits x off))
+          (entry.spill_disjoint_slot h)).trans (ready.spills x h))⟩, pc, countOut, flagOut, encodedOut⟩, frameOut⟩
 
 end Discv5.PacketDecode.X86_64
