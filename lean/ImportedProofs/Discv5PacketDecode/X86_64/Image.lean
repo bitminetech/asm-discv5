@@ -110,7 +110,7 @@ private def operands (edge : CallWords) : List (Nat × UInt32) :=
    (677, edge.copySignature), (699, edge.copyKey), (727, edge.copyRecord)]
 
 private def setCall (bytes : Array UInt8) (site : Nat) (word : UInt32) : Array UInt8 :=
-  (List.range 4).foldl (fun data i => data.set! (site + 1 + i) (UInt8.ofNat (word.toNat / 256 ^ i))) bytes
+  (List.range 4).foldl (fun data i => data.setIfInBounds (site + 1 + i) (UInt8.ofNat (word.toNat / 256 ^ i))) bytes
 
 def image (edges : CallWords) : Array UInt8 :=
   (operands edges).foldl (fun bytes (site, word) => setCall bytes site word) archiveTemplate
@@ -181,6 +181,62 @@ structure Relocations (base copy ctr loadBE : Val) (edges : CallWords) : Prop wh
   copyRecord : decode (image edges) 727 = some ⟨.call (.rel (copy - (base + 732))), 5⟩
 
 theorem exact_extent : archiveTemplate.size = extent := rfl
+
+private theorem setCall_size (bytes : Array UInt8) (site : Nat) (word : UInt32) :
+    (setCall bytes site word).size = bytes.size := by
+  unfold setCall
+  generalize List.range 4 = offsets
+  induction offsets generalizing bytes with
+  | nil => rfl
+  | cons off rest ih => simp [ih]
+
+private theorem setCall_other (bytes : Array UInt8) (site offset : Nat) (word : UInt32)
+    (inBounds : offset < bytes.size) (separate : ¬(site < offset ∧ offset ≤ site + 4)) :
+    (setCall bytes site word)[offset]! = bytes[offset]! := by
+  have preserve (positions : List Nat) (small : ∀ j ∈ positions, j < 4) (initial : Array UInt8)
+      (bound : offset < initial.size) :
+      (positions.foldl (fun data j => data.setIfInBounds (site + 1 + j)
+        (UInt8.ofNat (word.toNat / 256 ^ j))) initial)[offset]! = initial[offset]! := by
+    induction positions generalizing initial with
+    | nil => rfl
+    | cons j rest ih =>
+      have size : j < 4 := small j (List.mem_cons_self)
+      have distinct : site + 1 + j ≠ offset := by omega
+      simp only [List.foldl_cons]
+      rw [ih (fun k hk => small k (List.mem_cons_of_mem _ hk)) _ (by simpa using bound)]
+      let update := initial.setIfInBounds (site + 1 + j) (UInt8.ofNat (word.toNat / 256 ^ j))
+      have inside : offset < update.size := by simpa [update] using bound
+      change update[offset]! = initial[offset]!
+      rw [getElem!_pos update offset inside, getElem!_pos initial offset bound]
+      exact Array.getElem_setIfInBounds_ne bound distinct
+  exact preserve _ (fun _ h => List.mem_range.mp h) bytes inBounds
+
+theorem image_size (edges : CallWords) : (image edges).size = extent := by
+  have unchanged (patches : List (Nat × UInt32)) (bytes : Array UInt8) :
+      (patches.foldl (fun acc (site, delta) => setCall acc site delta) bytes).size = bytes.size := by
+    induction patches generalizing bytes with
+    | nil => rfl
+    | cons pair rest ih => simp [ih, setCall_size]
+  exact (unchanged (operands edges) archiveTemplate).trans exact_extent
+
+private theorem operand_sites (edges : CallWords) : (operands edges).map Prod.fst = calls := rfl
+
+theorem image_unchanged (edges : CallWords) (offset : Nat) (bound : offset < extent)
+    (separate : ∀ site ∈ calls, ¬(site < offset ∧ offset ≤ site + 4)) :
+    (image edges)[offset]! = archiveTemplate[offset]! := by
+  have unchanged (patches : List (Nat × UInt32)) (bytes : Array UInt8)
+      (inside : offset < bytes.size)
+      (apart : ∀ site ∈ patches.map Prod.fst, ¬(site < offset ∧ offset ≤ site + 4)) :
+      (patches.foldl (fun acc (site, delta) => setCall acc site delta) bytes)[offset]! = bytes[offset]! := by
+    induction patches generalizing bytes with
+    | nil => rfl
+    | cons pair rest ih =>
+      simp only [List.foldl_cons]
+      exact (ih _ (by simpa only [setCall_size] using inside)
+        (fun site h => apart site (List.mem_cons_of_mem _ h))).trans
+        (setCall_other bytes pair.1 offset pair.2 inside (apart pair.1 (List.mem_cons_self)))
+  exact unchanged (operands edges) archiveTemplate (exact_extent ▸ bound)
+    (by simpa only [operand_sites] using separate)
 
 theorem image_decodes : offsets.map (fun off => ((decode archiveTemplate off).map Instr.len).getD 0) = lengths := by
   decide +kernel
