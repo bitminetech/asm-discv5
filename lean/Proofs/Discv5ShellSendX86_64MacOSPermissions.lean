@@ -18,8 +18,8 @@ def ReadableAt (api : APIs) (s : Cpu) (act : Action) (a : Val) : Prop :=
 def BytesGranted (owned permitted : Val → Prop) (p : Val) (width : Nat) : Prop :=
   ∀ i < width, let a := p + BitVec.ofNat 64 i; owned a ∧ permitted a ∧ canonical a = true
 
-def ReturnStack (g : Grants) (s : Cpu) : Prop :=
-  BytesGranted (frame s.regs.rsp).Contains g.readable (s.regs.rsp - 192) 8
+def ReturnStack (g : Grants) (s : Cpu) (stack : Val) : Prop :=
+  BytesGranted (frame s.regs.rsp).Contains g.readable stack 8
 
 def Granted (api : APIs) (g : Grants) (table : DescriptorTable) (socket : Socket)
     (s : Cpu) (act : Action) : Observation → Prop
@@ -31,16 +31,16 @@ def Granted (api : APIs) (g : Grants) (table : DescriptorTable) (socket : Socket
     BytesGranted (childCode s.rip).Contains g.executable o.pc o.width ∧
       (∀ p n, o.read = some (p, n) → BytesGranted (ReadableAt api s act) g.readable p n) ∧
       (∀ p n, o.write = some (p, n) → BytesGranted (mayWrite api s) g.writable p n)
-  | .send pc args =>
+  | .send pc args stack =>
     pc = api.sendto ∧ g.executable pc ∧ canonical pc = true ∧ Owns table socket ∧
       args.descriptor = socket.descriptor.toBitVec.truncate 32 ∧ args.flags = 0 ∧
       BytesGranted (actionRegion s act).Contains g.readable args.payload args.size.toNat ∧
       BytesGranted (frame s.regs.rsp).Contains g.readable args.destination args.destinationSize.toNat ∧
-      ReturnStack g s ∧
+      ReturnStack g s stack ∧
       (∀ p ∈ [api.threadErrno, api.legacyErrno], BytesGranted (mayWrite api s) g.writable p 4)
-  | .errno pc address =>
+  | .errno pc address stack =>
     pc = api.errno ∧ g.executable pc ∧ canonical pc = true ∧ address = api.threadErrno ∧
-      BytesGranted (errnoStorage api).Contains g.readable address 4 ∧ ReturnStack g s
+      BytesGranted (errnoStorage api).Contains g.readable address 4 ∧ ReturnStack g s stack
 
 private theorem owned_read {api g table socket s act} (e : ScopedEntry api g table socket act s)
     (a : Val) (owns : ReadableAt api s act a) : g.readable a ∧ canonical a = true := by
@@ -230,7 +230,7 @@ private theorem grant_destination {api g table socket s endpoint payload}
     · exact grant_plain e 90 2 (by decide)
 
 private theorem stack_bytes {api g table socket s act} (e : ScopedEntry api g table socket act s) :
-    ReturnStack g s := by
+    ReturnStack g s (s.regs.rsp - 192) := by
   intro i hi
   have inside := spill_span e (n := 24) (by decide) (by decide) hi
   exact ⟨inside, e.readGrant (frame s.regs.rsp) (by simp) _ inside⟩
@@ -271,7 +271,7 @@ private theorem grant_setup_args {api g table socket s endpoint payload}
 private theorem granted_send {api g table socket s endpoint payload}
     (e : ScopedEntry api g table socket (.send endpoint payload) s) :
     Granted api g table socket s (.send endpoint payload)
-      (.send api.sendto (issuedArguments s socket endpoint payload.length)) := by
+      (.send api.sendto (issuedArguments s socket endpoint payload.length) (s.regs.rsp - 192)) := by
   have outside := e.outsideReturns api.sendto (by simp)
   refine ⟨rfl, outside.2.1, outside.1, e.owns, rfl, rfl, ?_, ?_, stack_bytes e, ?_⟩
   · intro i within

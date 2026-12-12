@@ -90,7 +90,7 @@ theorem call_errno {api g table socket act s v} (entry : ScopedEntry api g table
       t.regs.rax = api.threadErrno ∧ t.regs.rsp = s.regs.rsp - 184 ∧ t.regs.r12 = s.regs.rdx ∧
       t.mem.readSize .d api.threadErrno = code.toBitVec.zeroExtend 64 ∧
       Linux.Saved s t ∧ Linux.encodeEvent s t {} ∧
-      trace = [importObservation s .errno, .errno api.errno api.threadErrno] := by
+      trace = [importObservation s .errno, .errno api.errno api.threadErrno (s.regs.rsp - 192)] := by
   have slotWithin (i : Nat) (hi : i < 8) :
       (Linux.frame s.regs.rsp).Contains (v.regs.rsp - 8 + BitVec.ofNat 64 i) := by
     rw [sp, BitVec.sub_sub]
@@ -120,7 +120,7 @@ theorem call_errno {api g table socket act s v} (entry : ScopedEntry api g table
   have external : ErrnoTransition api g code u (api.errnoReturn u) :=
     .returns atErrno uLive nativeSlot errnoOK
   have edge : Edge api g table socket s.rip (continuation s) (.errorPending code) u
-      [.errno u.rip api.threadErrno] [] .errorRead (api.errnoReturn u) := .errno away external
+      [.errno u.rip api.threadErrno u.regs.rsp] [] .errorRead (api.errnoReturn u) := .errno away external
   have fits : (api.errnoReturn u).regs.rsp = s.regs.rsp - 184 := by
     change u.regs.rsp + 8 = _
     rw [exactSP, BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.add_assoc]
@@ -152,7 +152,7 @@ theorem call_errno {api g table socket act s v} (entry : ScopedEntry api g table
     have first := equiv 0 (by decide)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at first
     exact ⟨first.trans event.1, (equiv 8 (by decide)).trans event.2.1, (equiv 16 (by decide)).trans event.2.2⟩
-  · rw [importObserved, atErrno]
+  · rw [importObserved, atErrno, exactSP]
     rfl
 
 theorem load_errno_replay {api g table socket act s v}
@@ -186,7 +186,7 @@ theorem load_errno_replay {api g table socket act s v}
   rfl
 
 def errnoTrace (api : APIs) (s : Cpu) : List Observation :=
-  [importObservation s .errno, .errno api.errno api.threadErrno,
+  [importObservation s .errno, .errno api.errno api.threadErrno (s.regs.rsp - 192),
     ordinaryAt s 128 3 (some (api.threadErrno, 4))]
 
 theorem fails_to_return {api g table socket s endpoint payload}
@@ -253,7 +253,7 @@ theorem fails_to_return {api g table socket s endpoint payload}
   refine ⟨_, t, ⟨.errorRead, history, abi.pc⟩, ?_, abi, published, ?_⟩
   · simp only [List.length_append, List.length_cons, List.length_nil]
     omega
-  · simp only [observedSend, callsObserved, argsObserved, atSend, branchObserved, errnoObserved,
+  · simp only [observedSend, callsObserved, argsObserved, atSend, sp, branchObserved, errnoObserved,
       loadObserved, finishObserved, errnoTrace, List.append_assoc, List.cons_append, List.nil_append]
 
 end Discv5.ShellSend.X86_64.MacOS

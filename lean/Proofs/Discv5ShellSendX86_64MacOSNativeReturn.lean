@@ -73,7 +73,7 @@ theorem send_reply_reached {api g table socket act s v}
     (ret : v.mem.readSize .q v.regs.rsp = s.rip + 117)
     (permitted : (arguments v).Permitted g) (descriptor : (asRequest v socket).descriptor = socket.descriptor)
     (valid : c.Valid .macos (asRequest v socket)) :
-    Edge api g table socket s.rip (continuation s) .idle v [.send v.rip (arguments v)]
+    Edge api g table socket s.rip (continuation s) .idle v [.send v.rip (arguments v) v.regs.rsp]
       [(asRequest v socket, c)] (Phase.reply c) (api.sendReturn c v) := by
   have away : v.rip ≠ continuation s := by
     rw [pc]
@@ -255,7 +255,7 @@ theorem native_sp_back {s v : Cpu} (sp : v.regs.rsp = s.regs.rsp - 192) :
 
 def observedSend (api : APIs) (s : Cpu) (socket : Socket) (endpoint : Discv5.ShellSockaddr.UDPEndpoint)
     (payloadLength : Nat) : List Observation :=
-  sendPrefixTrace s ++ [.send api.sendto (issuedArguments s socket endpoint payloadLength)]
+  sendPrefixTrace s ++ [.send api.sendto (issuedArguments s socket endpoint payloadLength) (s.regs.rsp - 192)]
 
 theorem accepts_to_return {api g table socket s endpoint payload}
     (entry : ScopedEntry api g table socket (.send endpoint payload) s)
@@ -289,7 +289,7 @@ theorem accepts_to_return {api g table socket s endpoint payload}
   refine ⟨_, t, ⟨.accepted, full, abi.pc⟩, ?_, abi, Linux.event_copy {} same event, ?_⟩
   · simp only [List.length_append, List.length_cons, List.length_nil]
     omega
-  · simp only [observedSend, callsObserved, argsObserved, atSend, branchObserved, backObserved,
+  · simp only [observedSend, callsObserved, argsObserved, atSend, sp, branchObserved, backObserved,
       List.append_assoc, List.cons_append]
 
 end Discv5.ShellSend.X86_64.MacOS

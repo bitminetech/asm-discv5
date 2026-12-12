@@ -331,8 +331,8 @@ theorem cancellation_reachable {api g table socket endpoint payload initial}
     (nonempty : (datagramLayout socket endpoint).length ≠ 0)
     (enabled : api.cancellationEnabled = true) (reason : Cancellation) :
     ∃ trace, Handoff api g table socket initial trace reason ∧ trace.length ≤ 58 ∧
-      trace = sendPrefixTrace initial ++ [.send api.sendto (issuedArguments initial socket endpoint payload.length)] := by
-  obtain ⟨trace, current, run, length, native, live, _, _, permitted, _, request, _, _, _, observedPrefix, args⟩ :=
+      trace = sendPrefixTrace initial ++ [.send api.sendto (issuedArguments initial socket endpoint payload.length) (initial.regs.rsp - 192)] := by
+  obtain ⟨trace, current, run, length, native, live, sp, _, permitted, _, request, _, _, _, observedPrefix, args⟩ :=
     native_reachable entry nonempty
   have away : current.rip ≠ continuation initial := by
     rw [native]
@@ -341,10 +341,10 @@ theorem cancellation_reachable {api g table socket endpoint payload initial}
     simp [same] at distinct
   have descriptor : (asRequest current socket).descriptor = socket.descriptor :=
     congrArg Request.descriptor request
-  refine ⟨trace ++ [.send current.rip (arguments current)],
+  refine ⟨trace ++ [.send current.rip (arguments current) current.regs.rsp],
     .atSend run away (.cancelled reason enabled native live permitted entry.owns descriptor), ?_, ?_⟩
   · simp only [List.length_append, List.length_singleton]
     omega
-  · rw [observedPrefix, native, args]
+  · rw [observedPrefix, native, args, sp]
 
 end Discv5.ShellSend.X86_64.MacOS

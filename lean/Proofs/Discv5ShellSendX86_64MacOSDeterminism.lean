@@ -143,7 +143,7 @@ theorem Replay.unique {api g table socket base stop p s a b x y q r t u}
     a = b ∧ x = y ∧ q = r ∧ t = u :=
   first.unique_at separate reply second aReply bReply ends alsoEnds fun atStop edge _ => edge.away atStop
 
-private theorem invalid_reply_cut {api g table socket base stop p s trace effects q t}
+theorem invalid_reply_cut {api g table socket base stop p s trace effects q t}
     (separate : DisjointPC base api) (native : s.rip = api.sendto)
     (edge : Edge api g table socket base stop p s trace effects q t)
     (compatible : Compatible (.rejected 0) effects) : False := by
@@ -169,14 +169,14 @@ theorem Handoff.canonical {api g table socket s endpoint payload trace reason}
   | atSend run away transfer =>
     cases transfer with
     | cancelled reason enabled pc =>
-      obtain ⟨_, t, expected, length, atSend, _, _, _, _, _, _, _, _, _, observed, args⟩ :=
+      obtain ⟨_, t, expected, length, atSend, _, sp, _, _, _, _, _, _, _, observed, args⟩ :=
         native_reachable entry nonempty
       have separate := disjointPC entry
       obtain ⟨sameTrace, _, _, sameState⟩ := run.unique_at separate (.rejected 0) expected
         (by simp [Compatible]) (by simp [Compatible]) pc atSend
         (fun atSend edge allowed => invalid_reply_cut separate atSend edge allowed)
       refine ⟨?_, ?_⟩
-      · rw [sameTrace, observed, sameState, atSend, args]
+      · rw [sameTrace, observed, sameState, atSend, args, sp]
         rfl
       · simp only [sameTrace, List.length_append, List.length_singleton]
         omega

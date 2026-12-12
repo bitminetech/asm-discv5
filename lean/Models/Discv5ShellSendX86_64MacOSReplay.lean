@@ -44,8 +44,8 @@ def observe (s : Cpu) (instr : Instr) : Access :=
 inductive Observation where
   | ordinary (access : Access)
   | child (access : Access)
-  | send (pc : Val) (call : SendArguments)
-  | errno (pc threadErrno : Val)
+  | send (pc : Val) (call : SendArguments) (stack : Val)
+  | errno (pc threadErrno stack : Val)
 
 inductive Phase where
   | idle
@@ -71,11 +71,11 @@ inductive Edge (api : APIs) (g : Grants) (table : DescriptorTable) (socket : Soc
       Edge api g table socket base stop phase s (trace.map Observation.child) [] phase t
   | send {s t c} :
       s.rip ≠ stop → SendTransition api g table socket s (.returns c) (some t) →
-      Edge api g table socket base stop .idle s [.send s.rip (arguments s)]
+      Edge api g table socket base stop .idle s [.send s.rip (arguments s) s.regs.rsp]
         [(asRequest s socket, c)] (Phase.reply c) t
   | errno {s t value} :
       s.rip ≠ stop → ErrnoTransition api g value s t →
-      Edge api g table socket base stop (.errorPending value) s [.errno s.rip api.threadErrno] []
+      Edge api g table socket base stop (.errorPending value) s [.errno s.rip api.threadErrno s.regs.rsp] []
         .errorRead t
 
 inductive Replay (api : APIs) (g : Grants) (table : DescriptorTable) (socket : Socket)
@@ -100,6 +100,6 @@ inductive Handoff (api : APIs) (g : Grants) (table : DescriptorTable) (socket : 
       Replay api g table socket s.rip (continuation s) .idle s trace [] .idle before →
       before.rip ≠ continuation s →
       SendTransition api g table socket before (.handsOff reason) none →
-      Handoff api g table socket s (trace ++ [.send before.rip (arguments before)]) reason
+      Handoff api g table socket s (trace ++ [.send before.rip (arguments before) before.regs.rsp]) reason
 
 end Discv5.ShellSend.X86_64.MacOS
