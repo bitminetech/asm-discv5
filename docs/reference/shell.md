@@ -64,7 +64,7 @@ discv5_shell_open(endpoint, context, event) -> status
 ### Caller must
 
 - Pass family 4 or 6; port 0 binds any free port.
-- Call `discv5_shell_close` before the context is reused.
+- Call `discv5_shell_close` before the context is reused. On Windows, require the published outcome to confirm both releases before reuse.
 
 ### Function does
 
@@ -316,9 +316,13 @@ discv5_shell_close(context) -> status
 - On macOS, provide a valid, 8-byte-aligned, readable and writable 64-byte context containing a live owned unguarded blocking UDP descriptor or the closed sentinel. Supply an ABI-aligned stack with 80 readable and writable bytes below the entry stack pointer. On x86-64, also provide a readable 8-byte return slot and clear the direction flag.
 - For the checked macOS builds, use the linked dyld stub and `libSystem` binding for `close$NOCANCEL`. Keep the wrapper and loader code, loader data, context, and stack in disjoint regions. Keep the checked instructions, address mappings, return address, and loader data stable except for authorized dyld binding of the import slot. Serialize access to the same context and keep peer operations outside the caller’s context, stack, and live descriptor authority.
 
+- On Windows, use a context initialized by open or previous close. Call outside `DllMain`. Keep independent Winsock users from consuming the context’s startup reference or closing or operating on its socket during teardown.
+- After Windows close, inspect the lifecycle field at offset 16. An unresolved outcome makes the context unavailable for open, send, receive, disposal or reinitialization until external reconciliation establishes both releases. Retain its ownership record while unresolved.
+
 ### Returns
 
-- `DISCV5_OK`: The socket is closed.
+- `DISCV5_OK` on Linux and macOS: The socket is closed.
+- `DISCV5_OK` on Windows: The teardown outcome is available in `ShellContext.started`. Only lifecycle value 0 confirms both releases.
 
 ### Function does
 
@@ -511,13 +515,20 @@ The native resource context of the shell: one UDP socket.
 |---|---|---|---|
 | 0 | `socket` | u64 | The descriptor or SOCKET; all ones when closed |
 | 8 | `family` | u64 | 4 or 6 |
-| 16 | `started` | u64 | Windows: 1 after WSAStartup |
+| 16 | `started` | u64 | Windows Winsock reference state and teardown outcome |
 
 ### Rules
 
 - Size: 64 bytes (`DISCV5_SHELL_SIZE`).
-- Native and opaque: the core never reads it.
 - One thread uses a context at a time.
+- Native and opaque to the core. The Windows caller may read the lifecycle field after close while holding serialized access.
+
+| Windows value | Meaning |
+|---|---|
+| 0 | Released. The socket field is the closed sentinel and there is no context-owned Winsock reference. |
+| 1 | A Winsock reference is owned. Open initializes this state after successful startup. A live socket requires this state. |
+| 2 | Socket release unresolved. The stored handle is an ownership record of uncertain validity. The Winsock reference is still held. |
+| 3 | Winsock release unresolved. The socket is closed and consumption of the Winsock reference is unconfirmed. |
 
 ## Test vectors
 

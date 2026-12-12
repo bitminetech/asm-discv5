@@ -394,20 +394,31 @@ FUNCTION discv5_shell_receive
     SLEAVE  160
 END_FUNCTION discv5_shell_receive
 
-/* discv5_shell_close(context) -> status 0: closes the socket, then stops Winsock when open started it. x19 context. */
+/* discv5_shell_close(context) -> status 0; publishes the native lifecycle in context. */
 FUNCTION discv5_shell_close
     SENTER  0
     mov     x19, x0
+    ldr     x9, [x19, #DISCV5_SHELL_STARTED]
+    cmp     x9, #DISCV5_SHELL_WSA_STARTED
+    b.hi    9f
     ldr     x0, [x19, #DISCV5_SHELL_SOCKET]
     cmn     x0, #1
     b.eq    1f
+    CALL_GLOBAL closesocket
+    cbnz    w0, 2f
     mov     x9, #-1
     str     x9, [x19, #DISCV5_SHELL_SOCKET]
-    CALL_GLOBAL closesocket
 1:  ldr     x9, [x19, #DISCV5_SHELL_STARTED]
     cbz     x9, 9f
-    str     xzr, [x19, #DISCV5_SHELL_STARTED]
     CALL_GLOBAL WSACleanup
+    cbnz    w0, 3f
+    str     xzr, [x19, #DISCV5_SHELL_STARTED]
+    b       9f
+2:  mov     x9, #DISCV5_SHELL_SOCKET_UNKNOWN
+    str     x9, [x19, #DISCV5_SHELL_STARTED]
+    b       9f
+3:  mov     x9, #DISCV5_SHELL_WSA_UNKNOWN
+    str     x9, [x19, #DISCV5_SHELL_STARTED]
 9:  mov     x0, #DISCV5_OK
     SLEAVE  0
 END_FUNCTION discv5_shell_close

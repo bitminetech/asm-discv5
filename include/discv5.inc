@@ -214,7 +214,12 @@
 /* Native and opaque to the core: one UDP socket. */
 .set DISCV5_SHELL_SOCKET, 0         /* u64: the socket descriptor or handle; all ones when closed */
 .set DISCV5_SHELL_FAMILY, 8         /* u64: 4 or 6, the socket's address family */
-.set DISCV5_SHELL_STARTED, 16       /* u64: 1 after WSAStartup (Windows) */
+/* Windows lifecycle field and native close result. */
+.set DISCV5_SHELL_STARTED, 16       /* u64: one of the values below */
+.set DISCV5_SHELL_WSA_RELEASED, 0    /* no Winsock reference */
+.set DISCV5_SHELL_WSA_STARTED, 1     /* context owns one Winsock reference */
+.set DISCV5_SHELL_SOCKET_UNKNOWN, 2 /* closesocket failed; preserve the handle and Winsock reference */
+.set DISCV5_SHELL_WSA_UNKNOWN, 3    /* WSACleanup failed; reference release is unconfirmed */
 .set DISCV5_SHELL_SIZE, 64
 
 /* ---------------------------------------------------------------- Sizes for callers */

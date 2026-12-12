@@ -39,3 +39,6 @@ deps="$deps $out/rlp.o"
     "$out/libasm-discv5.a" $deps -o "$out/runner.exe"
 /opt/llvm-mingw/bin/$mingw-clang $march -std=c11 -O2 -Wall -Wextra -Werror -static \
     "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -lws2_32 -lbcrypt -lmincore -o "$out/node.exe"
+/opt/llvm-mingw/bin/$mingw-clang $march -std=c11 -O2 -Wall -Wextra -Werror -static \
+    "$root/tests/runner/shell_close_windows.c" "$out/libasm-discv5.a" -lws2_32 -lbcrypt -lmincore \
+    -o "$out/shell-close-test.exe"

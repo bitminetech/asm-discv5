@@ -289,7 +289,11 @@ int main(int argc, char **argv) {
             uint64_t st = discv5_shell_close(context);
             uint8_t closed[8];
             memset(closed, 0xFF, 8);
+#ifdef _WIN32
+            if (st || memcmp(context, closed, 8) || rd64(context + 16) != 0) {
+#else
             if (st || memcmp(context, closed, 8)) {
+#endif
                 fprintf(stderr, "node: close failed\n");
                 return 1;
             }
@@ -338,7 +342,15 @@ int main(int argc, char **argv) {
                 if (npeers >= collect) {
                     printf("collected %llu peers in %llu ms\n", (unsigned long long)npeers,
                            (unsigned long long)(rd64(tick) - started));
+#ifdef _WIN32
+                    if (discv5_shell_close(context) || rd64(context) != UINT64_MAX ||
+                        rd64(context + 16) != 0) {
+                        fprintf(stderr, "node: close failed\n");
+                        return 1;
+                    }
+#else
                     discv5_shell_close(context);
+#endif
                     return 0;
                 }
             } else if (verbose && kind == ACT_NODE_FOUND) {

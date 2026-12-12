@@ -422,19 +422,29 @@ FUNCTION discv5_shell_receive
     SLEAVE  RV_FRAME
 END_FUNCTION discv5_shell_receive
 
-/* discv5_shell_close(context) -> status 0: closes the socket, then stops Winsock when open started it. rbx context. */
+/* discv5_shell_close(context) -> status 0; publishes the native lifecycle in context. */
 FUNCTION discv5_shell_close
     SENTER  40
     mov     %rdi, %rbx
+    cmpq    $DISCV5_SHELL_WSA_STARTED, DISCV5_SHELL_STARTED(%rbx)
+    ja      9f
     mov     DISCV5_SHELL_SOCKET(%rbx), %rcx
     cmp     $-1, %rcx
     je      1f
-    movq    $-1, DISCV5_SHELL_SOCKET(%rbx)
     CALL_GLOBAL closesocket
-1:  cmpq    $0, DISCV5_SHELL_STARTED(%rbx)
+    test    %eax, %eax
+    jnz     2f
+    movq    $-1, DISCV5_SHELL_SOCKET(%rbx)
+1:  cmpq    $DISCV5_SHELL_WSA_RELEASED, DISCV5_SHELL_STARTED(%rbx)
     je      9f
-    movq    $0, DISCV5_SHELL_STARTED(%rbx)
     CALL_GLOBAL WSACleanup
+    test    %eax, %eax
+    jnz     3f
+    movq    $DISCV5_SHELL_WSA_RELEASED, DISCV5_SHELL_STARTED(%rbx)
+    jmp     9f
+2:  movq    $DISCV5_SHELL_SOCKET_UNKNOWN, DISCV5_SHELL_STARTED(%rbx)
+    jmp     9f
+3:  movq    $DISCV5_SHELL_WSA_UNKNOWN, DISCV5_SHELL_STARTED(%rbx)
 9:  xor     %eax, %eax
     SLEAVE  40
 END_FUNCTION discv5_shell_close
