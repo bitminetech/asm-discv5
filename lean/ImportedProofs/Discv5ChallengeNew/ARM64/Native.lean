@@ -4,6 +4,7 @@ namespace Discv5.ChallengeNew.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.ChaCha20.ARM64 (execute)
+open Crypto.Baseline (CallAccess)
 open Crypto.Poly1305.ARM64
   (decodeAt checkStraightLine checkStraightLine_permitted local_codeLoaded local_running_before linear_pc)
 
@@ -117,5 +118,108 @@ theorem native_branch {base target : Word} {s : State} {off : Nat}
     rw [show s.pc + (target - s.pc) = target by bv_omega]
     rfl
   exact .retire (.branchLink _) live (native_fetch loaded pc fit decoded) (advance.symm ▸ .nil _)
+
+/-- The last operation of a decoded fragment may return. Its observation
+still records the fetched PC in the straight-line interval. -/
+theorem decodedEvents_sites {off : Nat} {code : List Instr} {s : State} {base : Word}
+    (checked : checkStraightLine program off code = true) (start : s.pc = site base off)
+    (done : (runDecoded code s).status = .Running) :
+    ∀ e ∈ decodedEvents code s, ∃ j < code.length, e.pc = site base (off + 4*j) := by
+  induction code generalizing off s with
+  | nil => simp [decodedEvents]
+  | cons op rest ih =>
+    simp only [checkStraightLine, Bool.and_eq_true, decide_eq_true_eq] at checked
+    obtain ⟨⟨⟨⟨_, _⟩, _⟩, linear⟩, more⟩ := checked
+    intro e seen
+    simp only [decodedEvents, List.mem_cons] at seen
+    rcases seen with atHead | later
+    · subst e
+      exact ⟨0, by simp, by simpa using start⟩
+    cases rest with
+    | nil => simp [decodedEvents] at later
+    | cons next suffix =>
+      have before := native_live (next :: suffix) (execute op s) (checkStraightLine_permitted more) done
+      have move := linear_pc op (by simpa using linear) s before
+      rw [start, site, BitVec.add_assoc, ← BitVec.ofNat_add] at move
+      obtain ⟨j, inRange, pc⟩ := ih more move done e later
+      refine ⟨j+1, by simp only [List.length_cons] at inRange ⊢; omega, ?_⟩
+      rw [pc, show off + 4 + 4*j = off + 4*(j+1) by omega]
+
+theorem wrapper_sites {s a : State} {sha calls off code} (entry : Entry s sha calls)
+    (checked : checkStraightLine program off code = true) (start : a.pc = site s.pc off)
+    (done : (runDecoded code a).status = .Running) (size : off + 4*code.length ≤ 252) :
+    ∀ e ∈ decodedEvents code a, InRegions (codeRegions s sha) e.pc := by
+  intro e seen
+  obtain ⟨j, bound, atSite⟩ := decodedEvents_sites checked start done e seen
+  have member : (ownCode s) ∈ codeRegions s sha := by simp [ownCode, codeRegions]
+  refine ⟨ownCode s, member, ?_⟩
+  rw [atSite]
+  exact caller_region_contains_offset _ (entry.codeValid _ member) _ (by
+    change off + 4*j < 252
+    omega)
+
+theorem wrapper_before_return {s a : State} {sha calls off code} (entry : Entry s sha calls)
+    (checked : checkStraightLine program off code = true) (start : a.pc = site s.pc off)
+    (done : (runDecoded code a).status = .Running) (size : off + 4*code.length ≤ 252) :
+    ∀ e ∈ decodedEvents code a, e.pc ≠ s.readReg64 .lr := by
+  intro e seen eq
+  exact entry.linkOutside (eq ▸ wrapper_sites entry checked start done size e seen)
+
+def TraceGranted (s : State) (sha : Word) (events : List InstructionObservation) : Prop :=
+  ∀ e ∈ events, CallAccess (scope s sha) (observedAccessEvent e)
+
+theorem TraceGranted.append {s : State} {sha : Word} {left right : List InstructionObservation}
+    (first : TraceGranted s sha left) (last : TraceGranted s sha right) :
+    TraceGranted s sha (left ++ right) := by
+  intro e seen
+  rcases List.mem_append.mp seen with pre | post
+  · exact first e pre
+  · exact last e post
+
+def DataGranted (s : State) (sha : Word) (a : DataAccess) : Prop :=
+  ∀ j < a.bytes, let p := a.address + BitVec.ofNat 64 j
+    if a.write then (scope s sha).exclusive p else (scope s sha).protected p
+
+theorem wrapper_fragment_granted {s a : State} {sha calls off code} (entry : Entry s sha calls)
+    (checked : checkStraightLine program off code = true) (start : a.pc = site s.pc off)
+    (done : (runDecoded code a).status = .Running) (size : off + 4*code.length ≤ 252)
+    (data : ∀ e ∈ decodedEvents code a, ∀ x ∈ e.accesses, DataGranted s sha x) :
+    ∀ e ∈ decodedEvents code a, CallAccess (scope s sha) (observedAccessEvent e) := by
+  intro e seen
+  have member : (ownCode s) ∈ codeRegions s sha := by simp [ownCode, codeRegions]
+  refine ⟨?_, ?_, fun _ h => h, fun _ h => h⟩
+  · rintro p (⟨i, fit, rfl⟩ | ⟨x, accessed, isRead, i, fit, rfl⟩)
+    · obtain ⟨j, bound, atSite⟩ := decodedEvents_sites checked start done e seen
+      apply Or.inl
+      apply shared_code member
+      rw [atSite, site, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact caller_region_contains_offset _ (entry.codeValid _ member) _ (by
+        change off + 4*j + i < 252
+        omega)
+    · simpa [isRead] using data e seen x accessed i fit
+  · rintro p ⟨x, accessed, isWrite, i, fit, rfl⟩
+    simpa [isWrite] using data e seen x accessed i fit
+
+theorem decodedEvents_no_data {code : List Instr} {a : State}
+    (pure : ∀ op ∈ code, ∀ q, dataAccesses op q = []) :
+    ∀ e ∈ decodedEvents code a, e.accesses = [] := by
+  induction code generalizing a with
+  | nil => simp [decodedEvents]
+  | cons op tail ih =>
+    intro event seen
+    simp only [decodedEvents, List.mem_cons] at seen
+    rcases seen with rfl | later
+    · exact pure op List.mem_cons_self a
+    · exact ih (fun i inside => pure i (List.mem_cons_of_mem _ inside)) event later
+
+theorem wrapper_pure_granted {s a : State} {sha calls off code} (entry : Entry s sha calls)
+    (checked : checkStraightLine program off code = true) (start : a.pc = site s.pc off)
+    (done : (runDecoded code a).status = .Running) (size : off + 4*code.length ≤ 252)
+    (pure : ∀ op ∈ code, ∀ q, dataAccesses op q = []) :
+    ∀ e ∈ decodedEvents code a, CallAccess (scope s sha) (observedAccessEvent e) := by
+  apply wrapper_fragment_granted entry checked start done size
+  intro e seen x access
+  rw [decodedEvents_no_data pure e seen] at access
+  exact (List.not_mem_nil access).elim
 
 end Discv5.ChallengeNew.ARM64

@@ -177,7 +177,7 @@ structure DrawResult (s : State) (before after : Memory) (off : Nat) : Prop wher
 
 theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
     (entry : Entry s sha calls) (phase : Phase s v off)
-    (fits : offset + 16 ≤ 135) (near : off < 2^64)
+    (fits : offset + 16 ≤ 135) (near : off + 4 ≤ 252)
     (decoded : decodeAt program off = some (.bl delta))
     (edge : site s.pc off + delta = randomBase s.pc)
     (x0 : v.readReg64 .x0 = root s)
@@ -187,7 +187,8 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
       DrawResult s v.mem t.mem offset ∧
       (∀ p, ¬(childStack s).Contains p → ¬(counterBytes s).Contains p →
         ¬(regionSlice (slotLoan s) offset 16).Contains p → t.mem.cells p = v.mem.cells p) ∧
-      t.readReg64 .x20 = v.readReg64 .x20 := by
+      t.readReg64 .x20 = v.readReg64 .x20 ∧
+      (∀ e ∈ events, CallAccess (scope s sha) (observedAccessEvent e)) := by
   let entered := linked v (randomBase s.pc)
   have before : RandomCall s entered offset (off + 4) := {
     pc := rfl, link := linked_resume phase.pc, live := phase.live, sp := phase.sp,
@@ -196,7 +197,7 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
     outputArg := (linked_regs _ _ 1 (by decide)).trans x1
     sizeArg := (linked_regs _ _ 2 (by decide)).trans x2
   }
-  obtain ⟨t, events, _, actual, pc, live, abi, functional, frame, reads, _, _, footprint⟩ :=
+  obtain ⟨t, events, _, actual, pc, live, abi, functional, frame, reads, _, granted, footprint⟩ :=
     random_advance entry before fits
   have nonvol (r : BitVec 5) (lo : 19 ≤ r.toNat) (hi : r.toNat ≤ 29) :
       t.readReg64 (.gpr r) = entered.readReg64 (.gpr r) := by
@@ -205,9 +206,9 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
       have add : 18 + (r.toNat - 18) = r.toNat := by omega
       rw [add]; apply BitVec.eq_of_toNat_eq; simp
     simpa only [nonvolatile, same] using view
-  refine ⟨t, _, (linked_branch_at entry phase near decoded edge).append (random_replay actual),
+  refine ⟨t, _, (linked_branch_at entry phase (by omega) decoded edge).append (random_replay actual),
     ⟨pc, live, abi.stack.trans phase.sp, frame, phase.reads.trans reads, ?_, ?_, ?_, ?_⟩,
-    ?_, footprint, ?_⟩
+    ?_, footprint, ?_, ?_⟩
   · exact ((nonvol 19 (by decide) (by decide)).trans (linked_regs _ _ 19 (by decide))).trans phase.x19
   · exact ((nonvol 21 (by decide) (by decide)).trans (linked_regs _ _ 21 (by decide))).trans phase.x21
   · exact ((nonvol 22 (by decide) (by decide)).trans (linked_regs _ _ 22 (by decide))).trans phase.x22
@@ -236,5 +237,10 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
       change t.mem.read8 (challenge s + BitVec.ofNat 64 offset + BitVec.ofNat 64 i) = _ at value
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at value
   · exact (nonvol 20 (by decide) (by decide)).trans (linked_regs _ _ 20 (by decide))
+  · intro e seen
+    simp only [List.cons_append, List.nil_append, List.mem_cons] at seen
+    rcases seen with rfl | hit
+    · exact bl_granted entry phase.pc near delta
+    · exact granted e hit
 
 end Discv5.ChallengeNew.ARM64

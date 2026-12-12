@@ -138,4 +138,57 @@ theorem Replay.schedule {base : Word} {s t : State} {events}
     rw [observations]
     exact ⟨result, .step (allowed.hardware nextFetch afterLive) globals untouched raceFree later, regs, mem⟩
 
+theorem Functional.transfer {s serial actual : State} {sha calls} (entry : Entry s sha calls)
+    (functional : Functional s serial)
+    (cells : SameCellsOn (scope s sha).protected serial.mem actual.mem) : Functional s actual := by
+  have slot (i : Nat) (bound : i < 136) :
+      actual.mem.cells (challenge s + BitVec.ofNat 64 i) =
+        serial.mem.cells (challenge s + BitVec.ofNat 64 i) :=
+    (cells _ (.inr ⟨slotLoan s, by simp, slot_offset_in entry bound⟩)).symm
+  obtain ⟨sender, endpoint, sent, clear, counter⟩ := functional
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro i
+    exact (byte_same (slot i.val (by have := i.isLt; omega))).trans (sender i)
+  · intro i
+    apply Eq.trans _ (endpoint i)
+    apply byte_same
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact slot (32+i.val) (by have := i.isLt; omega)
+  · apply Eq.trans _ sent
+    apply Discv5.Reseed.ARM64.read64_eq_of_cells
+    intro i
+    rw [sentAddress, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact slot (64+i.val) (by have := i.isLt; omega)
+  · intro i bound
+    apply Eq.trans _ (clear i bound)
+    apply byte_same
+    rw [clearAddress, BitVec.add_assoc, ← BitVec.ofNat_add]
+    have len : (reference (input s)).clear.length = 63 := clearBytes_length _ _ _ _
+    exact slot (72+i) (by change i < (reference (input s)).clear.length at bound; omega)
+  · apply Eq.trans _ counter
+    apply Discv5.Reseed.ARM64.read64_eq_of_cells
+    intro i
+    exact (cells _ (.inr ⟨counterBytes s, by simp,
+      caller_region_contains_offset _ entry.counterValid i.val i.isLt⟩)).symm
+
+/-- Execute the exact linked ChallengeNew under any peer whose accesses agree with
+the caller's shared and exclusive grants. The native trace fixes the number of
+peer advances and preserves the protected memory of the serial result. -/
+theorem challenge_schedule {s actual : State} {sha calls} (entry : Entry s sha calls)
+    (env : BorrowEnvironment (scope s sha) (fun _ => True)) (tick : Nat)
+    (cpu : CPUProjection s = CPUProjection actual)
+    (mem : SameCellsOn (scope s sha).protected s.mem actual.mem) :
+    ∃ serial result events, CallStages s serial events ∧
+      Discv5.Reseed.ARM64.ScheduledTrace (program s.pc) env tick actual events result ∧
+      CPUProjection serial = CPUProjection result ∧
+      SameCellsOn (scope s sha).protected serial.mem result.mem ∧
+      result.pc = s.readReg64 .lr ∧ result.sp = s.sp ∧ Functional s result := by
+  obtain ⟨serial, events, stage, grants⟩ := serial_stages entry
+  obtain ⟨out, scheduled, registers, protectedCells⟩ :=
+    stage.path.schedule stage.running env grants tick actual cpu mem
+  exact ⟨serial, out, events, stage, scheduled, registers, protectedCells,
+    (congrArg State.pc registers).symm.trans stage.ip,
+    (congrArg State.sp registers).symm.trans stage.stack,
+    Functional.transfer entry (serial_functional entry stage) protectedCells⟩
+
 end Discv5.ChallengeNew.ARM64

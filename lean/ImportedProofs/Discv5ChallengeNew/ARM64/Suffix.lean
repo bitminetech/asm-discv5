@@ -40,6 +40,55 @@ theorem lookup_native {s v : State} {sha calls} (entry : Entry s sha calls)
       (finished.2.2.2.1.trans live)
     exact .retire (.localStep (by decide)) live fetched (first.symm ▸ tail)
 
+theorem lookup_granted {s v : State} {sha calls} (entry : Entry s sha calls)
+    (frame : Frame s v.mem) (start : v.pc = site s.pc 200) (live : v.status = .Running)
+    (found : v.readReg64 .x0 = ((matchedSlot s).map (nodeAddress s)).getD 0#64) :
+    TraceGranted s sha (decodedEvents (lookupChoice s) v) := by
+  have branchLive : (runDecoded [lookupChoiceCode] v).status = .Running := by
+    rw [lookup_choice]
+    exact live
+  have branch : TraceGranted s sha (decodedEvents [lookupChoiceCode] v) := by
+    apply wrapper_pure_granted entry (by decide +kernel) start branchLive (by decide)
+    intro op hit q
+    have exactOp : op = lookupChoiceCode := List.mem_singleton.mp hit
+    subst op
+    rfl
+  cases selected : matchedSlot s with
+  | none => simpa [lookupChoice, selected] using branch
+  | some i =>
+    have address : v.readReg64 .x0 = nodeAddress s i := by simpa [selected] using found
+    have hit := ((NodeFind.reference_is_first _ _ i).mp selected).1
+    have nonzero : v.readReg64 .x0 ≠ 0#64 := address ▸ node_nonzero entry hit
+    have step : lookupChoice s = [lookupChoiceCode] ++ [lookupLoadCode] := by simp [lookupChoice, selected]
+    rw [step, decodedEvents_append]
+    apply TraceGranted.append branch
+    have next : (runDecoded [lookupChoiceCode] v).pc = site s.pc 204 := by
+      rw [lookup_choice, if_neg nonzero]
+      simp [State.setPC, start, site, BitVec.add_assoc]
+    have done := (lookup_join entry frame start found).2.2.2.1.trans live
+    rw [step, Crypto.Poly1305.ARM64.run_append] at done
+    apply wrapper_fragment_granted entry (by decide +kernel) next done (by decide)
+    intro e seen a loaded
+    simp only [decodedEvents, List.mem_cons, List.not_mem_nil, or_false] at seen
+    subst e
+    simp only [instructionObservation, lookupLoadCode, dataAccesses, List.mem_cons,
+      List.not_mem_nil, or_false] at loaded
+    subst a
+    rw [lookup_choice]
+    change DataGranted s sha ⟨false, v.readReg64 .x0 + 112#64, 8⟩
+    rw [address]
+    intro j fit
+    change j < 8 at fit
+    have member : tableLoan s ∈ dataRegions s := by simp [dataRegions]
+    apply Or.inl
+    apply shared_data member
+    change (tableLoan s).Contains (nodeAddress s i + 112#64 + BitVec.ofNat 64 j)
+    simp only [nodeAddress, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact caller_region_contains_offset _ (entry.readValid _ member) _ (by
+      change i * 448 + 112 + j < 442 * 448
+      change i < 442 at hit
+      omega)
+
 theorem store_granted {s v t : State} {sha calls seq} {steps : Nat}
     {trace : List StoreBE.ARM64.Observation} {events : List InstructionObservation}
     (entry : Entry s sha calls) (entered : StoreCall s v seq)
@@ -83,7 +132,7 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     ∃ t events, Replay s.pc v events t ∧ t.pc = site s.pc 224 ∧
       t.status = .Running ∧ t.sp = v.sp ∧ Frame s t.mem ∧
       t.mem.readBytes (sequenceLoan s).base 8 = StoreBE.encode (knownSequence (input s)) 8 ∧
-      (∀ p, ¬(sequenceLoan s).Contains p → t.mem.cells p = v.mem.cells p) := by
+      (∀ p, ¬(sequenceLoan s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceGranted s sha events := by
   let mid := runDecoded (lookupChoice s) v
   obtain ⟨ip, memory, stack, running, sequence, x20⟩ := lookup_join entry frame start found
   have choice := lookup_native entry frame start live found
@@ -114,12 +163,23 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     postIP (by decide) (by rw [displacement]; decide +kernel) postLive
   obtain ⟨t, trace, actual, ret, returnedSp, kept, endFrame, result, footprint⟩ :=
     store_advance entry before
-  obtain ⟨events, replay, _, _⟩ := store_native entry before actual
+  obtain ⟨events, replay, _, granted⟩ := store_native entry before actual
   have endLive : t.status = .Running := (congrArg State.status kept).trans postLive
   refine ⟨t, _, choice.append (fragment.append (branch.append replay)), ret, endLive,
-    returnedSp.trans postStack, endFrame, result, ?_⟩
-  intro p away
-  exact (footprint p away).trans (congrArg (fun m : Memory => m.cells p) unchanged)
+    returnedSp.trans postStack, endFrame, result, ?_, ?_⟩
+  · intro p away
+    exact (footprint p away).trans (congrArg (fun m : Memory => m.cells p) unchanged)
+  · apply TraceGranted.append (lookup_granted entry frame start live found)
+    apply TraceGranted.append
+    · apply wrapper_pure_granted entry (by decide +kernel) ip postLive (by decide)
+      intro op hit q
+      simp only [sequenceCode, List.mem_cons, List.not_mem_nil, or_false] at hit
+      rcases hit with rfl | rfl | rfl <;> rfl
+    · intro e seen
+      simp only [List.cons_append, List.nil_append, List.mem_cons] at seen
+      rcases seen with rfl | hit
+      · exact bl_granted entry postIP (by decide) _
+      · exact granted e hit
 
 theorem leave_matches : leaveCode = restoreCode 96#64 ++ [.ret .lr] := by decide +kernel
 
@@ -131,7 +191,8 @@ theorem leave_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     let t := runDecoded leaveCode v
     Replay s.pc v (decodedEvents leaveCode v) t ∧ t.pc = s.readReg64 .lr ∧
       t.status = .Running ∧ t.sp = s.sp ∧ t.mem = v.mem ∧
-      t = (restoreState v 96#64).setPC (s.readReg64 .lr) := by
+      t = (restoreState v 96#64).setPC (s.readReg64 .lr) ∧
+      TraceGranted s sha (decodedEvents leaveCode v) := by
   have alignment : v.spAligned = true := by
     apply beq_iff_eq.mpr
     apply sp_mask_of_mod
@@ -146,12 +207,13 @@ theorem leave_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     rw [link, returnWord]
   have endLive : (runDecoded leaveCode v).status = .Running := by rw [same]; exact live
   refine ⟨native_fragment (by decide +kernel) start (frame_keeps_wrapper entry frame) endLive,
-    ?_, endLive, ?_, ?_, same⟩
+    ?_, endLive, ?_, ?_, same, ?_⟩
   · rw [same]; rfl
   · rw [same]
     change v.sp + 96#64 = s.sp
     rw [stack]
     bv_omega
   · rw [same]; rfl
+  · exact wrapper_fragment_granted entry (by decide +kernel) start endLive (by decide) (leave_data entry stack)
 
 end Discv5.ChallengeNew.ARM64
