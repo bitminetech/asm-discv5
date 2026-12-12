@@ -239,10 +239,10 @@ theorem first_clock {g api table socket deadline owner}
   rw [preserved.2.2.1, childSP]
   exact BitVec.sub_add_cancel _ _
 
-private theorem saved_above_clock {g api table socket deadline owner} {child : Cpu}
+theorem saved_above_call {g api table socket deadline owner} {child : Cpu}
     (entry : Entry g api table socket deadline owner)
     (sp : child.regs.rsp = localBase owner - 8#64) {k j : Nat} (kf : k < 6) (jf : j < 8) :
-    child.regs.rsp.toNat + 8 ≤ (spillAddress owner (k + 1) + BitVec.ofNat 64 j).toNat := by
+    child.regs.rsp.toNat + 40 ≤ (spillAddress owner (k + 1) + BitVec.ofNat 64 j).toNat := by
   have room := entry.stackRoom
   have limit := owner.regs.rsp.isLt
   have addr : (BitVec.ofNat 64 (8 * (k + 1))).toNat = 8 * (k + 1) := by
@@ -303,7 +303,7 @@ theorem confirm_clock_and_return {g api table socket deadline owner s}
     apply read_word_unchanged
     intro j jf
     let a := spillAddress owner (k + 1) + BitVec.ofNat 64 j
-    have higher := saved_above_clock entry childSP kf jf
+    have higher := saved_above_call entry childSP kf jf
     rw [Discv5.ShellNow.X86_64.Windows.canonical_frame checked completion a (by
       intro inFrame
       have lt := inFrame.2
@@ -312,7 +312,7 @@ theorem confirm_clock_and_return {g api table socket deadline owner s}
       change a.toNat < child.regs.rsp.toNat - 48 + 48 at lt
       have enough := checked.stackLower
       change 48 ≤ child.regs.rsp.toNat at enough
-      change child.regs.rsp.toNat + 8 ≤ a.toNat at higher
+      change child.regs.rsp.toNat + 40 ≤ a.toNat at higher
       omega)]
     exact callMemory a (by
       intro picked
@@ -320,7 +320,7 @@ theorem confirm_clock_and_return {g api table socket deadline owner s}
       change a.toNat < (localBase owner - 8#64).toNat + 8 at lt
       rw [← childSP] at lt
       change a.toNat < child.regs.rsp.toNat + 8 at lt
-      change child.regs.rsp.toNat + 8 ≤ a.toNat at higher
+      change child.regs.rsp.toNat + 40 ≤ a.toNat at higher
       omega)
   have deadlineSample : sample.mem.readSize .q sample.regs.rbp = deadline.toBitVec := by
     rw [sampleDeadline, ← entry.deadline]

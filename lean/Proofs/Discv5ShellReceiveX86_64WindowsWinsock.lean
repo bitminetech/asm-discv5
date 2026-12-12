@@ -149,7 +149,8 @@ theorem winsock_call {g api table socket deadline owner s} {pending : Option UIn
       [.nativeInstruction (observe s ⟨.call (.rel call.displacement), 5⟩),
         .nativeInstruction (observe child call.thunk)] [] out pending ∧
       out.ms = none ∧ out.rip = call.address api ∧ out.regs.rsp = localBase owner - 8#64 ∧
-      resume out = link ∧ Frame owner out ∧ homeLoan g owner out := by
+      resume out = link ∧ Frame owner out ∧ homeLoan g owner out ∧
+      ∀ a, ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains a → out.mem.read a = s.mem.read a := by
   let region : Region := ⟨call.site.pc owner.rip, call.site.encoding.length⟩
   have code : region ∈ linkedCode owner := import_region call owner
   have valid := entry.regionsValid region (by simp [code])
@@ -170,11 +171,11 @@ theorem winsock_call {g api table socket deadline owner s} {pending : Option UIn
     cases call <;> simp only [Winsock.returnOffset, Winsock.displacement, Winsock.site, Site.pc,
       pollPC, receivePC, errorPC, BitVec.add_assoc] <;> rfl
   let child := enterCallState s (call.site.pc owner.rip) (owner.rip + call.returnOffset)
-  obtain ⟨branch, childLive, childPC, childSP, childLink, childFrame, _⟩ :=
+  obtain ⟨branch, childLive, childPC, childSP, childLink, childFrame, callMem⟩ :=
     relative_call_replay (pending := pending) entry stable live sp call.callSlot pc
       _ call.displacement _ canon decoded target ret
   have thunk := winsock_thunk (pending := pending) entry childFrame call childLive childPC
-  refine ⟨branch.append thunk, childLive, rfl, childSP, childLink, childFrame, ?_⟩
+  refine ⟨branch.append thunk, childLive, rfl, childSP, childLink, childFrame, ?_, callMem⟩
   change Reads g owner child.regs.rsp 8 ∧ Writes g owner (child.regs.rsp + 8) 32
   rw [childSP]
   have stackRead : stack owner ∈ ownerReads owner := by simp [ownerReads]
