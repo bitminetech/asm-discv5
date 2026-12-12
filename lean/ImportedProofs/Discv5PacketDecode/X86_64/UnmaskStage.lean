@@ -5,7 +5,8 @@ namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline Crypto.AES128CTR.X86_64
 open Crypto.X86_64 (Environment Event ReportedAccess byteView platformState)
-open Crypto.HMACSHA256 (EncodedByteList)
+open Crypto.HMACSHA256 (EncodedByteList regionSlice_inside)
+open Crypto.ARM64.Imported (caller_region_contains_offset)
 open EthLibPacket.Networking.Discv5 (Authdata NodeId)
 open EthLibPacket.Cryptography.Aes (Block)
 
@@ -18,6 +19,7 @@ structure Unmasked (p : Program) (initial out : Cpu) (packet : ByteList) (node :
   length : out.regs.r14 = BitVec.ofNat 64 packet.bytes.size
   images : Images p out
   shared : ∀ x, (p.scope initial packet.size).shared x → out.mem.read x = initial.mem.read x
+  ivBytes : Bytes out.mem initial.regs.rdx iv.toList
   plaintext : EncodedByteList (byteView out.mem) (privateStack initial + 520#64) (maskOutput packet.bytes node iv)
 
 theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packet : ByteList}
@@ -51,9 +53,25 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
   have initialShared (x : Val) (held : (p.scope initial packet.size).shared x) :
       out.mem.read x = initial.mem.read x :=
     (shared x held).trans (entry.mask_shared_frame setup x held)
+  have ivBytes : Bytes out.mem initial.regs.rdx iv.toList := by
+    intro i hi
+    have available : i < 16 := by rwa [Vector.length_toList] at hi
+    let x := initial.regs.rdx + BitVec.ofNat 64 i
+    have headerAt : (headerRegion initial).Contains x :=
+      caller_region_contains_offset _ entry.headerPlaced i (Nat.lt_trans available (by decide : 16 < 1064))
+    have noWrite : ¬call.scope.exclusive x := by
+      rw [scope]
+      rintro (allocated | output)
+      · exact entry.stackHeader x ⟨regionSlice_inside _ _ _ entry.stack_valid
+          (by change 0 + 1432 ≤ 2544; decide) x (ready.ptr.allocation ▸ allocated), headerAt⟩
+      · exact entry.stackHeader x ⟨regionSlice_inside _ _ _ entry.stack_valid
+          (by change 1952 + 520 ≤ 2544; decide) x (ready.ptr.outputRegion ▸ output), headerAt⟩
+    have got := ready.counter ⟨i, available⟩
+    rw [ready.ptr.counter] at got
+    exact (frame x (.inr (.inl headerAt)) noWrite).trans (by simpa only [Vector.getElem_toList] using got)
   rw [ready.ptr.output] at bytes
   have df := (congrArg (·.2.2.2.2.2) platform).trans direction
   exact ⟨iv, child, out, tick, call, inner, events, decoded, setup, cpu, authority, memory, event, ran, ticks,
-    grants, platform, ⟨pc, returned.live, df, stack, keepHeader.trans header, keepLength.trans length, images, initialShared, bytes⟩⟩
+    grants, platform, ⟨pc, returned.live, df, stack, keepHeader.trans header, keepLength.trans length, images, initialShared, ivBytes, bytes⟩⟩
 
 end Discv5.PacketDecode.X86_64

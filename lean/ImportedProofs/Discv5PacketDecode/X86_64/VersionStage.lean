@@ -47,6 +47,6 @@ theorem Entry.version_stage {p : Program} {a : Authority} {initial s : Cpu} {pac
   exact ⟨events, {result with mem := newMem}, newRun,
     ⟨⟨live, (congrArg (·.2.2.2.2.2) ran.platform).trans ready.direction, sp.trans ready.stack, header.trans ready.header, length.trans ready.length,
       source.trans ready.source, images, fun x h => (stable x (.inl h)).trans (ready.shared x h),
-      entry.clear_bytes_frame ready.plaintext stable⟩, target⟩⟩
+      entry.header_iv_borrowed ready.ivBytes stable, entry.clear_bytes_frame ready.plaintext stable⟩, target⟩⟩
 
 end Discv5.PacketDecode.X86_64

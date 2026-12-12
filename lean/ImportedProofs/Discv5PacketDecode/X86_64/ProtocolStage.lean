@@ -4,6 +4,8 @@ namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline
 open Crypto.X86_64 (Environment Event DataByte)
+open Crypto.ARM64.Imported (caller_region_contains_offset)
+open Crypto.HMACSHA256 (regionSlice regionSlice_inside)
 open EthLibPacket.Networking.Discv5 (NodeId PROTOCOL_ID)
 open EthLibPacket.Cryptography.Aes (Block)
 
@@ -17,6 +19,7 @@ structure ClearPrefix (p : Program) (initial out : Cpu) (packet : ByteList)
   source : out.regs.get .r15 = plaintextBase initial
   images : Images p out
   shared : ∀ x, (p.scope initial packet.size).shared x → out.mem.read x = initial.mem.read x
+  ivBytes : Bytes out.mem initial.regs.rdx iv.toList
   plaintext : Bytes out.mem (plaintextBase initial) (clearBytes packet node iv)
 
 
@@ -37,6 +40,29 @@ theorem Entry.clear_bytes_frame {p : Program} {a : Authority} {initial : Cpu}
   have read : DataByte ⟨false, plaintextBase initial + BitVec.ofNat 64 i, 1⟩
       (plaintextBase initial + BitVec.ofNat 64 i) := ⟨0, by change 0 < 1; decide, by simp⟩
   exact (retained _ (entry.plaintext_read bound read)).trans (bytes i fit)
+
+
+theorem Entry.header_iv_frame {p : Program} {a : Authority} {initial : Cpu}
+    {before after : Mem} {packet : ByteList} {node : NodeId} {iv : Block}
+    (entry : Entry p a initial packet node) (bytes : Bytes before initial.regs.rdx iv.toList)
+    (held : ∀ x, (regionSlice (headerRegion initial) 0 16).Contains x → after.read x = before.read x) :
+    Bytes after initial.regs.rdx iv.toList := by
+  intro i hi
+  have fit : i < 16 := by rwa [Vector.length_toList] at hi
+  let r := regionSlice (headerRegion initial) 0 16
+  have valid := Crypto.HMACSHA256.regionSlice_valid _ _ _ entry.headerPlaced (by change 0 + 16 ≤ 1064; decide)
+  have equal : r.base = initial.regs.rdx := BitVec.add_zero _
+  have atHeader := caller_region_contains_offset r valid i fit
+  rw [equal] at atHeader
+  exact (held _ atHeader).trans (bytes i hi)
+
+theorem Entry.header_iv_borrowed {p : Program} {a : Authority} {initial : Cpu}
+    {before after : Mem} {packet : ByteList} {node : NodeId} {iv : Block}
+    (entry : Entry p a initial packet node) (bytes : Bytes before initial.regs.rdx iv.toList)
+    (held : ∀ x, (p.scope initial packet.size).protected x → after.read x = before.read x) :
+    Bytes after initial.regs.rdx iv.toList :=
+  entry.header_iv_frame bytes (fun x h => held x (.inr (.inl (regionSlice_inside _ _ _ entry.headerPlaced
+    (by change 0 + 16 ≤ 1064; decide) x h))))
 
 theorem Entry.protocol_stage {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node) (size : WellSized packet)
@@ -75,9 +101,11 @@ theorem Entry.protocol_stage {p : Program} {a : Authority} {initial s : Cpu} {pa
     entry.images_frame ready.images shared
   have bytes := entry.clear_bytes_frame ready.clear_bytes
     (fun x h => (protectedMem x h).trans (by rw [resultMem, memory]))
+  have ivCopy := entry.header_iv_borrowed ready.ivBytes
+    (fun x h => (protectedMem x h).trans (by rw [resultMem, memory]))
   exact ⟨first ++ last, {result with mem := scheduledMem}, scheduledRun,
     ⟨⟨resultLive, (congrArg (·.2.2.2.2.2) all.platform).trans ready.direction, resultStack.trans stack, resultHeader.trans header,
       resultLength.trans length, resultSource.trans source, stillImages,
-      fun x h => (shared x h).trans (ready.shared x h), bytes⟩, target⟩⟩
+      fun x h => (shared x h).trans (ready.shared x h), ivCopy, bytes⟩, target⟩⟩
 
 end Discv5.PacketDecode.X86_64

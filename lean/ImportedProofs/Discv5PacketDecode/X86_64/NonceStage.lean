@@ -4,7 +4,7 @@ namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline
 open Crypto.X86_64 (Event Environment)
-open Crypto.HMACSHA256 (regionSlice)
+open Crypto.HMACSHA256 (regionSlice regionSlice_inside regionSlices_disjoint)
 open EthLibPacket.Networking.Discv5 (Authdata NodeId)
 open EthLibPacket.Cryptography.Aes (Block)
 
@@ -93,9 +93,26 @@ theorem Entry.nonce_stage {p : Program} {a : Authority} {initial s : Cpu} {packe
     exact (result.frame x noDst noSlot).trans
       (congrArg (fun m : Mem => m.read x) memory |>.trans
         (entry.saved_flag_clear ready.toClearPrefix i fits))
+  have ivOut : Bytes out.mem initial.regs.rdx iv.toList := by
+    apply entry.header_iv_frame ready.ivBytes
+    intro x inIV
+    have ivFits : 0 + 16 ≤ (headerRegion initial).bytes := by change 16 ≤ 1064; decide
+    have inHeader : (headerRegion initial).Contains x :=
+      regionSlice_inside _ _ _ entry.headerPlaced ivFits x inIV
+    have noDst : ¬(headerSlice initial 16 bytes.length).Contains x := fun hit =>
+      regionSlices_disjoint _ 0 16 16 bytes.length entry.headerPlaced (by decide) fitsTarget x ⟨inIV, hit⟩
+    have noSlot : ¬(childSlot initial).Contains x := fun hit =>
+      entry.stackHeader x ⟨regionSlice_inside _ _ _ entry.stack_valid (by change 1432 ≤ 2544; decide) x hit,
+        inHeader⟩
+    have saved := entry.saved_flag_frame ready.stack ready.header x
+      (fun hit => entry.stackHeader x ⟨regionSlice_inside _ _ _ entry.stack_valid
+        (by change 2480 ≤ 2544; decide) x hit, inHeader⟩)
+      (fun hit => regionSlices_disjoint _ 0 16 32 8 entry.headerPlaced (by decide)
+        (by change 40 ≤ 1064; decide) x ⟨inIV, hit⟩)
+    exact (result.frame x noDst noSlot).trans ((congrArg (fun m : Mem => m.read x) memory).trans saved)
   exact ⟨nonce, _, before, out, copy, selected, ran.append entered, loan, copied,
     ticks.trans (congrArg (· + 4) bytesCount), result.pc,
-    ⟨result.live, dirOut, result.stack, headerOut, lengthOut, plainOut, result.images, sharedOut, plainData⟩,
+    ⟨result.live, dirOut, result.stack, headerOut, lengthOut, plainOut, result.images, sharedOut, ivOut, plainData⟩,
     value.symm ▸ result.data, entry.flag_words_copy_frame result bytesCount
       (memory.symm ▸ entry.saved_flag_words ready.toClearPrefix size)⟩
 
@@ -133,6 +150,7 @@ theorem Entry.nonce_scheduled {p : Program} {a : Authority} {initial s : Cpu} {p
     16 (by rw [Vector.length_toList]; change 16 + 12 ≤ 1064; decide) data
   exact ⟨nonce, setup, _, {out with mem := outMem}, copied, decoded, duringSetup, loan.pc ▸ link ▸ duringCopy,
     ticks, pc, ⟨clear.live, clear.direction, clear.stack, clear.header, clear.length, clear.source,
-      images, fun x h => (outHeld x (.inl h)).trans (clear.shared x h), bytes⟩, nonceOut, entry.flag_words_borrowed flag outHeld⟩
+      images, fun x h => (outHeld x (.inl h)).trans (clear.shared x h),
+      entry.header_iv_borrowed clear.ivBytes outHeld, bytes⟩, nonceOut, entry.flag_words_borrowed flag outHeld⟩
 
 end Discv5.PacketDecode.X86_64

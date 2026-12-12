@@ -37,32 +37,32 @@ theorem envelope_rejection_iff (flag remaining count : Val) (size : Nat) (valid 
   rw [rest]
   by_cases one : flag = 1#64 <;> simp [one] <;> omega
 
-private theorem cmp_flag_state (s : Cpu) (live : s.ms = none) :
+theorem cmp_flag_state (s : Cpu) (live : s.ms = none) :
     step compareFlag s = {s with
       flags := Flags.sub .q (s.mem.readSize .q (s.regs.get .rsp + 1040#64)) 1 s.flags
       rip := s.rip + 9#64} := by
   simp [compareFlag, compareWord, step, Cpu.stopped, live, wellFormed2, Operand.isMem, Operand.locked,
     adr, Ea.addr, Ea.offset, Cpu.readOperand, Cpu.readMem, Cpu.setFlags, Cpu.setRip]
 
-private theorem cmp_immediate_state (s : Cpu) (live : s.ms = none) (reg : GPR) (n : Val) (len : Nat) :
+theorem cmp_immediate_state (s : Cpu) (live : s.ms = none) (reg : GPR) (n : Val) (len : Nat) :
     step (compareWord (.reg reg) (.imm n) len) s = {s with
       flags := Flags.sub .q (s.regs.get reg) n s.flags
       rip := s.rip + BitVec.ofNat 64 len} := by
   rw [compareWord, step_cmp_reg_imm _ _ _ live]
   simp [Cpu.getReg, Value.trunc_q]
 
-private theorem cmp_register_state (s : Cpu) (live : s.ms = none) (left right : GPR) (len : Nat) :
+theorem cmp_register_state (s : Cpu) (live : s.ms = none) (left right : GPR) (len : Nat) :
     step (compareWord (.reg left) (.reg right) len) s = {s with
       flags := Flags.sub .q (s.regs.get left) (s.regs.get right) s.flags
       rip := s.rip + BitVec.ofNat 64 len} := by
   rw [compareWord, step_cmp_reg_reg _ _ _ live]
   simp [Cpu.getReg, Value.trunc_q]
 
-private theorem below_decision (left right : Val) (flags : Flags) :
+theorem below_decision (left right : Val) (flags : Flags) :
     Cc.b.eval (Flags.sub .q left right flags) = decide (left.toNat < right.toNat) := by
   simp [Cc.eval, Flags.sub, Flags.subCF, Value.uval, Value.trunc_q]
 
-private theorem equal_decision (left right : Val) (flags : Flags) :
+theorem equal_decision (left right : Val) (flags : Flags) :
     Cc.e.eval (Flags.sub .q left right flags) = (left == right) := by
   simp only [Cc.eval, Flags.sub, Flags.fromResult, Flags.subResult, Value.isZero, Value.trunc_q]
   apply Bool.eq_iff_iff.mpr

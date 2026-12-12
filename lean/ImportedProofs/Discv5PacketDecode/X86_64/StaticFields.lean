@@ -54,7 +54,7 @@ def authLengthValue (s : Cpu) : Val :=
   let low := Value.zext .b (s.mem.readSize .b (s.regs.get .r15 + 22#64))
   Value.trunc .d ((high <<< 8#64) ||| low)
 
-private theorem auth_high_effect (s : Cpu) (live : s.ms = none) :
+theorem auth_high_effect (s : Cpu) (live : s.ms = none) :
     let out := step loadAuthHigh s
     out.regs = s.regs.set .rax
       (Value.trunc .d (Value.trunc .d (s.regs.get .rax) <<< 8#64)) ∧
@@ -63,7 +63,7 @@ private theorem auth_high_effect (s : Cpu) (live : s.ms = none) :
     Cpu.writeOperand, Cpu.undefBit, Oracle.draw, Cpu.stopped, Cpu.setReg, Cpu.getReg,
     Cpu.setFlags, Cpu.setRip, Value.writeView, Value.trunc, BitVec.and_assoc, live]
 
-private theorem auth_or_effect (s : Cpu) (live : s.ms = none) :
+theorem auth_or_effect (s : Cpu) (live : s.ms = none) :
     let out := step combineAuth s
     out.regs = s.regs.set .rax (Value.trunc .d (s.getReg .d .rax ||| s.getReg .d .rcx)) ∧
     out.rip = s.rip + 2#64 ∧ out.mem = s.mem ∧ out.ms = none := by
