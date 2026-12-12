@@ -89,24 +89,28 @@ WINDOWS_ARM64_SEND = {
     "error": {"operation": "WSAGetLastError", "offset": 132, "stubDelta": 3156,
               "iatPageDelta": 4096, "iatOffset": 2928},
 }
-SHELL_MACOS_ARM64_SEND = "linked-shell-macos-arm64-prebound-send"
-MACOS_ARM64_SEND = {
-    "operations": [
-        {"operation": "sendto", "symbol": "_sendto", "library": "libSystem", "apiAbi": "aapcs64",
-         "offset": 116, "stubDelta": 18768, "helperDelta": 432, "commonDelta": -336,
-         "lazyBindIndex": 460, "slotDelta": 55184, "cookieDelta": 55248, "binderSlotDelta": 38632},
-        {"operation": "__error", "symbol": "___error", "library": "libSystem", "apiAbi": "aapcs64",
-         "offset": 124, "stubDelta": 18456, "helperDelta": 432, "commonDelta": -24,
-         "lazyBindIndex": 0, "slotDelta": 54976, "cookieDelta": 55248, "binderSlotDelta": 38632},
-    ],
-    "flags": 0,
-    "runtime": {"macOS": "15.6", "darwin": "24.6.0", "dyld": "1286.10",
-                "libpthread": "536", "xnu": "11417.140.69"},
-    "fixups": "prebound-at-launch",
-    "cancellation": "enabled-pthread-at-sendto",
-}
+SHELL_MACOS_ARM64_SEND = "linked-shell-macos-arm64-eager-send"
+SHELL_MACOS_X86_SEND = "linked-shell-macos-x86-64-eager-send"
+
+
+def macos_send_boundary(abi, send, error):
+    return {
+        "operations": [
+            {"operation": operation, "symbol": symbol, "library": "libSystem", "apiAbi": abi, "offset": offset}
+            for operation, symbol, offset in (("sendto", "_sendto", send), ("__error", "___error", error))
+        ],
+        "flags": 0,
+        "runtime": {"macOSMinimum": "11.0"},
+        "fixups": "non-lazy-libSystem-got",
+        "cancellation": "enabled-pthread-at-sendto",
+    }
+
+
+MACOS_ARM64_SEND = macos_send_boundary("aapcs64", 116, 124)
+MACOS_X86_SEND = macos_send_boundary("sysv-x86-64", 111, 122)
 SHELL_ENVIRONMENT_TARGETS = {
     SHELL_MACOS_ARM64_SEND: (("discv5_shell_send", "arm64", "macos"), MACOS_ARM64_SEND),
+    SHELL_MACOS_X86_SEND: (("discv5_shell_send", "x86_64", "macos"), MACOS_X86_SEND),
     SHELL_WINDOWS_ARM64_SEND: (("discv5_shell_send", "arm64", "windows"), WINDOWS_ARM64_SEND),
     SHELL_LINUX_RV64_SEND: (("discv5_shell_send", "riscv64", "linux"),
         {"operation": "sendto", "number": 206, "flags": 0, "offset": 88, "archiveOffset": 92}),
@@ -240,10 +244,9 @@ def system_windows_send_imports(claim):
 
 
 def system_macos_send_imports(claim):
-    if claim["profile"] != SHELL_MACOS_ARM64_SEND:
+    if claim["profile"] not in (SHELL_MACOS_ARM64_SEND, SHELL_MACOS_X86_SEND):
         return []
-    return [{"symbol": call["symbol"], "type": "ARM64_RELOC_BRANCH26", "offset": call["offset"]}
-            for call in environment_boundary(claim)["operations"]]
+    return environment_boundary(claim)["operations"]
 
 
 def shell_calls(claim):
@@ -253,7 +256,8 @@ def shell_calls(claim):
     offset = offsets.get(claim["profile"])
     expected = [] if offset is None else [{"offset": offset, "function": "discv5_shell_now"}]
     send_offset = {SHELL_LINUX_X86_SEND: 76, SHELL_LINUX_ARM64_SEND: 80,
-                   SHELL_LINUX_RV64_SEND: 58, SHELL_WINDOWS_ARM64_SEND: 84, SHELL_MACOS_ARM64_SEND: 80}.get(claim["profile"])
+                   SHELL_LINUX_RV64_SEND: 58, SHELL_WINDOWS_ARM64_SEND: 84, SHELL_MACOS_ARM64_SEND: 80,
+                   SHELL_MACOS_X86_SEND: 76}.get(claim["profile"])
     if send_offset is not None:
         expected = [{"offset": send_offset, "function": "discv5_shell_sockaddr"}]
     if claim["profile"] == SHELL_LINUX_RV64_RECEIVE:

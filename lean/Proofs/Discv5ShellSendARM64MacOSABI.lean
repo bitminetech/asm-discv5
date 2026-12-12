@@ -48,16 +48,6 @@ theorem sendAmbient (loader : Loader) (env : Environment) (u : State) :
   · have a := env.sendClobber.ambient u (reply env.completion)
     exact ⟨a.system, a.platform, a.x25, a.x26, a.x27, a.x28, a.vector⟩
 
-theorem bindAmbient (loader : Loader) (env : Environment) (base : Address) (name : Import) (u : State) :
-    Ambient u (boundReturn base loader env name u) := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-  intro i low high
-  change (if i.toNat < 8 then u.vregs.read i
-    else if i.toNat < 16 then (env.binderClobber.simd i).extractLsb' 64 64 ++ (u.vregs.read i).truncate 64
-    else env.binderClobber.simd i).truncate 64 = _
-  rw [if_neg (by omega), if_pos high]
-  exact BitVec.setWidth_append_eq_right
-
 def AmbientInstruction (ins : Instr) : Prop :=
   ∀ (p : Program) (u : State), Ambient u (p.evalInst ins u)
 
@@ -132,7 +122,7 @@ private theorem callerAmbient (ins : Instr) (member : ins ∈ instructions) :
 
 private theorem loaderAmbient (ins : Instr) (member : ins ∈ loaderInstructions) :
     AmbientInstruction ins := by
-  simp +ground only [loaderInstructions, stubInstructions, helperInstructions, commonInstructions, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at member
+  simp +ground only [loaderInstructions, stubInstructions, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
     intro p s
@@ -207,10 +197,6 @@ theorem replayAmbient {loader table socket act s u t events effects phase final}
     obtain ⟨nextStable, childPart⟩ := childAmbientReplay entry stable (completedToSegment child) childAuthority
     obtain ⟨finalStable, suffix⟩ := ih nextStable (fun e seen => authority e (List.mem_append_right _ seen))
     exact ⟨finalStable, childPart.trans suffix⟩
-  | @bind _ _ _ _ _ _ name _ _ _ _ _ ih =>
-    obtain ⟨finalStable, suffix⟩ := ih (bindText entry stable env name)
-      (fun e seen => authority e (List.mem_cons_of_mem _ seen))
-    exact ⟨finalStable, (bindAmbient loader env _ name _).trans suffix⟩
   | @send _ _ _ _ _ _ _ _ _ _ _ _ ih =>
     obtain ⟨finalStable, suffix⟩ := ih (sendText entry stable env)
       (fun e seen => authority e (List.mem_cons_of_mem _ seen))

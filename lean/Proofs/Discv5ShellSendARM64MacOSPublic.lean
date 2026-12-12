@@ -67,7 +67,6 @@ theorem expectedPublic {loader peer table peerTable socket other act next s u} {
     expectedTrace loader s socket act env.completion =
       expectedTrace peer u other next otherEnv.completion := by
   have frameEq : frame s = frame u := by simp [frame, equal.stack]
-  have helperEq : helperStack s = helperStack u := by simp [helperStack, equal.stack]
   have setup : setupTrace s = setupTrace u := by
     simp [setupTrace, saveTrace, equal.code, frameEq]
   have pre : preambleTrace s = preambleTrace u := by
@@ -81,7 +80,7 @@ theorem expectedPublic {loader peer table peerTable socket other act next s u} {
   have tail : epilogueTrace s = epilogueTrace u := by simp [epilogueTrace, equal.code, frameEq]
   have nativeImport (name : Import) : importTrace loader s name = importTrace peer u name := by
     rw [equal.loader]
-    simp [importTrace, equal.code, commonTrace, helperEq]
+    simp [importTrace, stubTrace, equal.code]
   cases act with
   | other kind =>
     cases next with

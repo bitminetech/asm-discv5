@@ -21,7 +21,7 @@ theorem sendReturns {loader table socket dest payload s t trace}
   exact .send atSend.live apart atSend.target atSend.link atSend.grants tls (.done _ _)
 
 theorem normalReplyPC (env : Environment) (loader : Loader) (s t : State)
-    (link : t.readReg64 .lr = lazyResume s.pc .sendto) :
+    (link : t.readReg64 .lr = importResume s.pc .sendto) :
     (sendReturn loader env t).pc = sitePC s.pc 30 := by
   cases h : env.completion <;> simpa [sendReturn, h, Volatile.return, State.setMem] using link
 

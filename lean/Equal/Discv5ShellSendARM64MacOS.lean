@@ -26,7 +26,6 @@ private theorem Replay.calls {env base stop loader phase s t trace effects final
   | done => rfl
   | step _ _ _ _ _ _ ih => exact ih
   | loaderStep _ _ _ _ _ _ _ ih => exact ih
-  | bind _ _ _ _ _ _ ih => exact ih
   | send _ _ _ _ _ _ _ ih => exact congrArg (List.cons _) ih
   | errno _ _ _ _ _ ih => exact ih
   | child _ _ _ _ ih =>
@@ -39,7 +38,7 @@ private theorem errnoAppend (a b : List Observation) : errnoCalls (a ++ b) = err
 
 private theorem importNoErrno (loader : Loader) (s : State) (name : Import) :
     errnoCalls (importTrace loader s name) = 0 := by
-  cases name <;> unfold importTrace <;> split <;> rfl
+  rfl
 
 private theorem expectedQueries (loader : Loader) (s : State) (socket : Socket)
     (act : Action) (c : Completion) :
@@ -98,76 +97,66 @@ private theorem delivered {loader entryTable table socket act s t trace effects 
 private theorem runtimeCancelledPublic : CancelledPublic := by
   intro loader peer table peerTable socket other dest target payload bytes s u
     trace alternate timing env otherEnv entry peerEntry same nonempty peerNonempty terminal peerTerminal
-  exact cancelledDisclosure entry.base peerEntry.base same nonempty peerNonempty terminal peerTerminal
+  exact cancelledDisclosure entry peerEntry same nonempty peerNonempty terminal peerTerminal
 
 private theorem returningPublic : ReturningPublic := by
   intro loader peer table peerTable socket other act next s u t v trace alternate effects otherEffects
     env otherEnv entry peerEntry ready peerReady same finish otherFinish
   obtain ⟨_, run, returned⟩ := finish
   obtain ⟨_, peerRun, peerReturned⟩ := otherFinish
-  exact (returningDisclosure entry.base peerEntry.base ready peerReady same run peerRun returned peerReturned).1
+  exact (returningDisclosure entry peerEntry ready peerReady same run peerRun returned peerReturned).1
 
 theorem prove : Equal requirements where
   reference := by
     intro loader table socket act env s t trace effects entry ready finish
     obtain ⟨_, run, returned⟩ := finish
-    obtain ⟨event, facts, result, _, _⟩ := returnedCanonical entry.base ready run returned
+    obtain ⟨event, facts, result, _, _⟩ := returnedCanonical entry ready run returned
     exact ⟨event, facts.output, by rw [facts.status]; exact result⟩
   abi := by
     intro loader table socket act env s t trace effects entry ready finish
     obtain ⟨_, run, returned⟩ := finish
-    obtain ⟨live, stack, registers, ambient⟩ := returningABI entry.base ready run returned
+    obtain ⟨live, stack, registers, ambient⟩ := returningABI entry ready run returned
     exact ⟨live, returned, stack, registers, ambient⟩
   memorySafety := by
     constructor
     · intro loader table socket act env s t trace effects entry ready finish
       obtain ⟨_, run, returned⟩ := finish
-      obtain ⟨_, facts, _, _, canonical⟩ := returnedCanonical entry.base ready run returned
+      obtain ⟨_, facts, _, _, canonical⟩ := returnedCanonical entry ready run returned
       refine ⟨?_, ?_⟩
       · intro e seen
         rw [canonical] at seen
-        exact expectedTraceGrant entry.base env.completion e seen
-      · refine ⟨?_, facts.frame.2.1⟩
-        intro a ordinary errno
-        apply facts.frame.1
-        rintro (writes | ⟨⟨name, unresolved⟩, _⟩ | writesErrno | ⟨send, _⟩ | ⟨error, _⟩)
-        · exact ordinary writes
-        · exact Binding.noConfusion ((entry.initialized name).symm.trans unresolved)
-        · exact errno writesErrno
-        · exact Binding.noConfusion ((entry.initialized .sendto).symm.trans send)
-        · exact Binding.noConfusion ((entry.initialized .errno).symm.trans error)
-    · exact fun _ _ _ _ _ _ _ _ _ entry terminal => cancellationTraceGrant entry.base terminal
+        exact expectedTraceGrant entry env.completion e seen
+      · exact facts.frame
+    · exact fun _ _ _ _ _ _ _ _ _ entry terminal => cancellationTraceGrant entry terminal
   termination := by
     constructor
     · intro loader table socket act env s entry ready
-      obtain ⟨t, trace, sent, event, facts, result, bound, canonical⟩ := returning entry.base env ready
+      obtain ⟨t, trace, sent, event, facts, result, bound, canonical⟩ := returning entry env ready
       obtain ⟨phase, run⟩ := facts.replay
       let finish : Finished env loader s t trace sent := ⟨phase, run, facts.pc⟩
       refine ⟨t, trace, sent, finish, bound, ?_, ?_⟩
       · intro u other effects otherFinish
         obtain ⟨_, otherRun, otherReturned⟩ := otherFinish
-        obtain ⟨sameState, sameTrace, sameEffects, _⟩ := Replay.unique (distinctPC entry.base) otherRun run otherReturned facts.pc
+        obtain ⟨sameState, sameTrace, sameEffects, _⟩ := Replay.unique (distinctPC entry) otherRun run otherReturned facts.pc
         exact ⟨sameState, sameTrace, sameEffects⟩
-      · exact fun before portion => Nat.le_trans (prefixBound entry.base portion finish) bound
+      · exact fun before portion => Nat.le_trans (prefixBound entry portion finish) bound
     · intro loader table socket dest payload env s timing entry nonempty
-      obtain ⟨trace, terminal, _⟩ := cancellation entry.base env nonempty timing
+      obtain ⟨trace, terminal, _⟩ := cancellation entry env nonempty timing
       refine ⟨trace, terminal, ?_⟩
       cases terminal with
       | transfer issued bound => exact bound
   concurrency := by
-    refine ⟨?_, ?_, ?_, resolvedSample, ?_⟩
+    refine ⟨?_, ?_, ?_, gotSample⟩
     · intro loader table socket act s mid t before after first later phase final env
         entry ready prefixRun suffixRun returned a byte peer
-      exact returningPeers entry.base ready prefixRun suffixRun returned a byte peer
+      exact returningPeers entry ready prefixRun suffixRun returned a byte peer
     · intro loader table socket act s start mid finish t phase final callerBefore callerAfter
         childBefore childAfter first later env entry ready prefixRun childPC childAway
         childPrefix childSuffix childReturned suffixRun returned a byte peer
-      exact childPeers entry.base ready prefixRun childPC childAway childPrefix childSuffix
+      exact childPeers entry ready prefixRun childPC childAway childPrefix childSuffix
         childReturned suffixRun returned a byte peer
     · intro loader table socket dest payload s trace timing env entry terminal a byte peer
-      exact cancelledPeer entry.base terminal a byte peer
-    · intro loader table socket action s entry name
-      simp [importTrace, entry.initialized name]
+      exact cancelledPeer entry terminal a byte peer
   publicTrace := ⟨returningPublic, runtimeCancelledPublic⟩
   disclosure := by
     refine ⟨?_, runtimeCancelledPublic⟩
@@ -175,7 +164,7 @@ theorem prove : Equal requirements where
       env otherEnv entry peerEntry ready peerReady same finish peerFinish
     obtain ⟨_, run, returned⟩ := finish
     obtain ⟨_, peerRun, peerReturned⟩ := peerFinish
-    exact returningDisclosure entry.base peerEntry.base ready peerReady same run peerRun returned peerReturned
+    exact returningDisclosure entry peerEntry ready peerReady same run peerRun returned peerReturned
   timing := by
     intro cost loader peer table peerTable socket other act next s u t v trace alternate effects otherEffects
       env otherEnv entry peerEntry ready peerReady same finish peerFinish
@@ -185,10 +174,10 @@ theorem prove : Equal requirements where
     constructor
     · intro loader table socket act env s t trace effects entry ready finish
       obtain ⟨_, run, returned⟩ := finish
-      exact ⟨delivered entry.base ready entry.base.owns run returned,
-        fun _ _ peer => delivered entry.base ready (peer_preserves_ownership entry.base.owns peer) run returned⟩
+      exact ⟨delivered entry ready entry.owns run returned,
+        fun _ _ peer => delivered entry ready (peer_preserves_ownership entry.owns peer) run returned⟩
     · intro loader table socket dest payload env s timing trace entry _
-      exact ⟨entry.base.owns, rfl, rfl, rfl, rfl⟩
+      exact ⟨entry.owns, rfl, rfl, rfl, rfl⟩
 
 end Discv5.ShellSend.ARM64.MacOS
 

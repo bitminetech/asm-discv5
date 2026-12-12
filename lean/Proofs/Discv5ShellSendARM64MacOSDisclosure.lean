@@ -37,7 +37,6 @@ theorem Replay.effectCompletion {loader env base stop phase final s t trace effe
   | step _ _ _ _ _ _ ih => exact ih
   | loaderStep _ _ _ _ _ _ _ ih => exact ih
   | child _ _ _ _ ih => exact ih
-  | bind _ _ _ _ _ _ ih => exact ih
   | send _ _ _ _ _ _ _ ih =>
     intro e seen
     rcases List.mem_cons.mp seen with rfl | tail

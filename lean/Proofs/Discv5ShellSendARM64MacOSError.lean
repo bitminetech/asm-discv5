@@ -27,8 +27,8 @@ theorem tlsSeparate {loader table socket act s} (entry : Entry loader table sock
   have sep := entry.separateWritable
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false] at sep
   rcases writable with frameHit | eventHit
-  · exact (sep.1 _ (.inr (.inr rfl))) _ frameHit hit
-  · exact (sep.2.2.1 _ (by simp)) _ eventHit hit
+  · exact (sep.1 _ (.inr rfl)) _ frameHit hit
+  · exact (sep.2.1 _ (by simp)) _ eventHit hit
 
 def errnoBranch (s t : State) : State := t.setPC (sitePC s.pc 31)
 
@@ -45,7 +45,7 @@ theorem failureFrame {loader table socket dest payload s t trace}
   have cells := failureMemory loader env t code failed
   refine ⟨?_, ?_, ?_⟩
   · intro p away
-    rw [cells, errnoWritten entry code.toBitVec (fun h => away (.inr (.inr (.inl h))))]
+    rw [cells, errnoWritten entry code.toBitVec (fun h => away (.inr h))]
     exact atSend.frame.1 p away
   · intro p
     rw [cells, write32_bytes, writeBytes_perm]
@@ -83,7 +83,7 @@ theorem errnoBranchWalk {loader table socket dest payload s t trace}
 
 theorem absentAtErrnoSlot {loader table socket act s} (entry : Entry loader table socket act s)
     {i : Nat} (fit : i < 8) :
-    ¬(errnoStorage loader).Contains (lazySlot s.pc .errno + BitVec.ofNat 64 i) := by
+    ¬(errnoStorage loader).Contains (gotSlot s.pc .errno + BitVec.ofNat 64 i) := by
   intro hit
   have member := slotMember s .errno
   have valid := entry.valid _ (List.mem_append_left _ (List.mem_append_right _ member))
@@ -91,20 +91,9 @@ theorem absentAtErrnoSlot {loader table socket act s} (entry : Entry loader tabl
   exact entry.disjointWrites (errnoStorage loader) (by simp) _
     (List.mem_append_left _ (List.mem_append_right _ member)) _ there hit
 
-theorem preserveErrno {loader table socket act s u} (entry : Entry loader table socket act s)
+theorem preserveErrno {loader table socket act s u} (_entry : Entry loader table socket act s)
     (env : Environment) :
-    (importState loader env s .errno u).mem.read32 loader.threadErrno = u.mem.read32 loader.threadErrno := by
-  have sep := entry.separateWritable
-  simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false] at sep
-  have member := slotMember s .errno
-  have valid := entry.valid (errnoStorage loader) (by simp)
-  apply read32_same
-  intro i fit
-  have inside := Discv5.Bucket.ARM64.offset_in valid fit
-  exact importDataOutside entry env .errno
-    (fun h => (sep.2.1 _ (.inr rfl)) _ h inside)
-    (fun h => entry.disjointWrites (errnoStorage loader) (by simp) _
-      (List.mem_append_left _ (List.mem_append_right _ member)) _ h inside)
+    (importState loader env s .errno u).mem.read32 loader.threadErrno = u.mem.read32 loader.threadErrno := rfl
 
 theorem errnoWord {loader table socket act s u} (entry : Entry loader table socket act s)
     (env : Environment) (phase : ErrorState)
@@ -149,6 +138,10 @@ def failedTrace (loader : Loader) (s : State) (before : List Observation) (call 
     [.ordinary ⟨sitePC s.pc 32, some (loader.threadErrno, 4), none⟩,
       .ordinary ⟨sitePC s.pc 33, none, none⟩] ++ eventWriteTrace s ++ epilogueTrace s
 
+private theorem errnoReturnPC (env : Environment) (loader : Loader) (api : State)
+    (base : Address) (lr : api.readReg64 .lr = importResume base .errno) :
+    (env.errnoClobber.return loader.threadErrno api).pc = sitePC base 32 := lr
+
 theorem failure {loader table socket dest payload s t trace}
     (entry : Entry loader table socket (.send dest payload) s)
     (atSend : SendBoundary loader env socket dest payload s t trace) {code : UInt32}
@@ -191,7 +184,7 @@ theorem failure {loader table socket dest payload s t trace}
   have errnoSet : branch.mem.read32 loader.threadErrno = code.toBitVec := by
     rw [tlsMem]
     exact Discv5.ShellEndpoint.ARM64.read32_written _ _ _
-  have slot : branch.mem.read64 (lazySlot s.pc .errno) = importTarget loader s.pc .errno := by
+  have slot : branch.mem.read64 (gotSlot s.pc .errno) = importTarget loader s.pc .errno := by
     rw [← atSend.errnoSlot]
     apply read64_same
     intro i hi
@@ -200,11 +193,11 @@ theorem failure {loader table socket dest payload s t trace}
   let stub := atImport s .errno branch
   let api := importState loader env s .errno stub
   have bl := callerBL entry env .pending .errno stable rfl live
-  have lr : stub.readReg64 .lr = lazyResume s.pc .errno := by
+  have lr : stub.readReg64 .lr = importResume s.pc .errno := by
     simp [stub, atImport, State.setPC, State.writeReg64, State.readReg64, RegFile.read, RegFile.write]
   have jump := executeImport entry env .pending .errno (u := stub) stable rfl live sp lr slot
   have apiPC : api.pc = loader.api .errno := importPC _ _ _ _ _
-  have apiLR : api.readReg64 .lr = lazyResume s.pc .errno := (importLink _ _ _ _ _).trans lr
+  have apiLR : api.readReg64 .lr = importResume s.pc .errno := (importLink _ _ _ _ _).trans lr
   have apiLive : api.status = .Running := (importLive _ _ _ _ _).trans live
   have away : api.pc ≠ continuation s := by
     rw [apiPC]
@@ -216,10 +209,14 @@ theorem failure {loader table socket dest payload s t trace}
       [] .reported resume := .errno apiLive away apiPC apiLR (.done _ _)
   have stored : resume.mem.read32 loader.threadErrno = code.toBitVec :=
     (preserveErrno entry env (u := stub)).trans errnoSet
-  have apiFrame : MemoryFrame loader s resume := importFrame entry env .errno stable
+  have apiFrame : MemoryFrame loader s resume := by
+    change MemoryFrame loader s branch
+    exact stable
   have pointer : resume.readReg64 .x0 = loader.threadErrno := by
     simp [resume, Volatile.return, State.readReg64, RegFile.read]
-  have words := errnoWord entry env .reported apiFrame apiLive apiLR pointer stored
+  have readLive : resume.status = .Running := apiLive
+  have readPC := errnoReturnPC env loader api s.pc apiLR
+  have words := errnoWord (u := resume) entry env .reported apiFrame readLive readPC pointer stored
   have run := (((((atSend.walk.append native).append (errnoBranchWalk entry atSend failed)).append bl).append jump).append
     called).append words
   have kept : Saved s (regAt s 34 9 (code.toBitVec.zeroExtend 64) (regAt s 33 0 (code.toBitVec.zeroExtend 64) resume)) :=
@@ -244,8 +241,8 @@ theorem failure {loader table socket dest payload s t trace}
     (UInt64.ofNat code.toNat) word output
   refine ⟨_, _, by simpa only [List.nil_append, List.append_nil] using finished, ?_, ?_⟩
   · have bound := atSend.bound
-    unfold importTrace
-    cases loader.binding .errno <;> simp [stubTrace, helperTrace, commonTrace, epilogueTrace, eventWriteTrace] <;> omega
+    simp [importTrace, stubTrace, epilogueTrace, eventWriteTrace]
+    omega
   · unfold failedTrace
     rw [atSend.target, apiPC]
     rfl

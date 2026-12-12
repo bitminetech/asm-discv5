@@ -13,7 +13,7 @@ theorem eventAwayFromFrame {loader table socket act s} (entry : Entry loader tab
     (frame s).Disjoint (eventStorage s) := by
   have apart := entry.separateWritable
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false] at apart
-  exact apart.1 _ (.inr (.inl rfl))
+  exact apart.1 _ (.inl rfl)
 
 def savedFrame (s : State) : Region := ⟨(frame s).base, 64⟩
 
@@ -188,75 +188,18 @@ theorem writtenEvent {loader table socket act s t} (entry : Entry loader table s
   have kind := writeEventOther entry (t := t) 35 16 8 errno.toBitVec (by decide) (by decide) (.inr (by decide))
   exact ⟨sz.trans prepared.1, kind.trans prepared.2.1, read64_write64 _ _ _⟩
 
-theorem importDataOutside {loader table socket act s u}
-    (entry : Entry loader table socket act s) (env : Environment) (name : Import)
-    {p : Address} (awayHelper : ¬(helperStack s).Contains p)
-    (awaySlot : ¬(Region.mk (lazySlot s.pc name) 8).Contains p) :
-    (importState loader env s name u).mem.cells p = u.mem.cells p := by
-  unfold importState
-  cases loader.binding name
-  · let stub := afterStub s.pc name (importTarget loader s.pc name) u
-    change ((atBinder loader s (sharedHelper s.pc name stub)).mem.write64
-      (lazySlot s.pc name) (loader.api name)).cells p = _
-    rw [binderMemory]
-    have stackValid := entry.valid (helperStack s) (by simp)
-    have slotValid := entry.valid (Region.mk (lazySlot s.pc name) 8)
-      (List.mem_append_left _ (List.mem_append_right _ (slotMember s name)))
-    have low : ¬Discv5.Zero.ARM64.Within (helperStack s).base 8 p := by
-      rintro ⟨i, fit, rfl⟩
-      apply awayHelper
-      simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using
-        offset_span stackValid (off := 0) (width := 8) (by change 8 ≤ 16; decide) i fit
-    have high : ¬Discv5.Zero.ARM64.Within ((helperStack s).base + 8#64) 8 p := by
-      rintro ⟨i, fit, rfl⟩
-      exact awayHelper (offset_span stackValid (off := 8) (width := 8) (by change 16 ≤ 16; decide) i fit)
-    have slot : ¬Discv5.Zero.ARM64.Within (lazySlot s.pc name) 8 p := by
-      rintro ⟨i, fit, rfl⟩
-      exact awaySlot (Discv5.Bucket.ARM64.offset_in slotValid fit)
-    rw [write64_outside _ _ _ _ slot, write64_outside _ _ _ _ high, write64_outside _ _ _ _ low]
-    rfl
-  · rfl
-
 theorem writableDuringImport {loader table socket act s u}
-    (entry : Entry loader table socket act s) (env : Environment) (name : Import)
-    {p : Address} (inside : writable s p) :
-    (importState loader env s name u).mem.cells p = u.mem.cells p := by
-  have sep := entry.separateWritable
-  simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false] at sep
-  have slot := slotMember s name
-  have member : Region.mk (lazySlot s.pc name) 8 ∈
-      executableRegions s ++ loaderData s.pc ++ [context s, actionStorage s act] :=
-    List.mem_append_left _ (List.mem_append_right _ slot)
-  apply importDataOutside entry env name
-  · intro helper
-    rcases inside with frameHit | eventHit
-    · exact (sep.1 _ (.inl rfl)) _ frameHit helper
-    · exact (sep.2.1 _ (.inl rfl)) _ helper eventHit
-  · intro slotHit
-    rcases inside with frameHit | eventHit
-    · exact entry.disjointWrites _ (by simp) _ member _ slotHit frameHit
-    · exact entry.disjointWrites _ (by simp) _ member _ slotHit eventHit
+    (_entry : Entry loader table socket act s) (env : Environment) (name : Import)
+    {p : Address} (_inside : writable s p) :
+    (importState loader env s name u).mem.cells p = u.mem.cells p := rfl
 
 theorem importSaved {loader table socket act s u}
-    (entry : Entry loader table socket act s) (env : Environment) (name : Import) (saved : Saved s u) :
-    Saved s (importState loader env s name u) := by
-  intro p fixed
-  exact (writableDuringImport entry env name (.inl (savedInside s p fixed))).trans (saved p fixed)
+    (_entry : Entry loader table socket act s) (env : Environment) (name : Import) (saved : Saved s u) :
+    Saved s (importState loader env s name u) := saved
 
 theorem importEvent {loader table socket act s u}
-    (entry : Entry loader table socket act s) (env : Environment) (name : Import) {event : SentEvent}
+    (_entry : Entry loader table socket act s) (env : Environment) (name : Import) {event : SentEvent}
     (prepared : encodeEvent s u event) :
-    encodeEvent s (importState loader env s name u) event := by
-  have stable (off : Nat) (fit : off + 8 ≤ 24) :
-      (importState loader env s name u).mem.read64 ((eventStorage s).base + BitVec.ofNat 64 off) =
-        u.mem.read64 ((eventStorage s).base + BitVec.ofNat 64 off) := by
-    apply Discv5.ENREndpoint.ARM64.read64_same
-    intro i hi
-    exact writableDuringImport entry env name
-      (.inr (offset_span (entry.validData (eventStorage s) (by simp)) fit i hi))
-  have size := stable 0 (by decide)
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at size
-  exact ⟨size.trans prepared.1, (stable 8 (by decide)).trans prepared.2.1,
-    (stable 16 (by decide)).trans prepared.2.2⟩
+    encodeEvent s (importState loader env s name u) event := prepared
 
 end Discv5.ShellSend.ARM64.MacOS

@@ -41,14 +41,14 @@ theorem afterChildOutside {loader table socket dest payload s t trace}
       (by change 96 ≤ 192; decide) i hi
   exact (safety.1 _ childAway).trans (preambleOutside entry away)
 
-theorem slotMember (s : State) (name : Import) : Region.mk (lazySlot s.pc name) 8 ∈ loaderData s.pc := by
+theorem slotMember (s : State) (name : Import) : Region.mk (gotSlot s.pc name) 8 ∈ loaderData s.pc := by
   cases name <;> simp [loaderData]
 
 theorem initialSlot {loader table socket dest payload s t trace}
     (entry : Entry loader table socket (.send dest payload) s)
     (done : Discv5.ShellSockaddr.ARM64.Completed .macos (childBase s.pc) (childReturn s.pc) (atChild s) trace t)
-    (name : Import) : t.mem.read64 (lazySlot s.pc name) = importTarget loader s.pc name := by
-  let r : Region := ⟨lazySlot s.pc name, 8⟩
+    (name : Import) : t.mem.read64 (gotSlot s.pc name) = importTarget loader s.pc name := by
+  let r : Region := ⟨gotSlot s.pc name, 8⟩
   have member : r ∈ executableRegions s ++ loaderData s.pc ++ [context s, actionStorage s (.send dest payload)] :=
     List.mem_append_left _ (List.mem_append_right _ (slotMember s name))
   have valid := entry.valid r (List.mem_append_left _ (List.mem_append_right _ (slotMember s name)))

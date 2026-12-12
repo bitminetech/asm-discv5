@@ -10,25 +10,8 @@ open Discv5.ENREndpoint.ARM64 (read64_same)
 set_option maxRecDepth 6500
 set_option maxHeartbeats 5000000
 
-private theorem stubLink (base target : Address) (name : Import) (u : State) :
-    (afterStub base name target u).readReg64 .lr = u.readReg64 .lr := rfl
-
-private theorem boundReturnLink (base : Address) (loader : Loader) (env : Environment)
-    (name : Import) (u : State) :
-    (boundReturn base loader env name u).readReg64 .lr = u.readReg64 .lr := by
-  simp [boundReturn, State.readReg64, RegFile.read]
-
-private theorem boundLink (loader : Loader) (env : Environment) (s u : State) (name : Import) :
-    (boundState loader env s name u).readReg64 .lr = u.readReg64 .lr :=
-  (boundReturnLink s.pc loader env name (atBinder loader s (sharedHelper s.pc name u))).trans
-    (binderLR loader s u name)
-
 theorem importLink (loader : Loader) (env : Environment) (s u : State) (name : Import) :
-    (importState loader env s name u).readReg64 .lr = u.readReg64 .lr := by
-  unfold importState
-  cases loader.binding name
-  · exact (boundLink loader env s _ name).trans (stubLink _ _ name u)
-  · exact stubLink _ _ name u
+    (importState loader env s name u).readReg64 .lr = u.readReg64 .lr := rfl
 
 structure SendBoundary (loader : Loader) (env : Environment) (socket : Socket)
     (dest : Discv5.ShellSockaddr.UDPEndpoint) (payload : List UInt8) (s t : State)
@@ -37,7 +20,7 @@ structure SendBoundary (loader : Loader) (env : Environment) (socket : Socket)
   bound : trace.length ≤ 66
   canonical : trace = boundaryTrace loader s (canonicalChild s)
   target : t.pc = loader.api .sendto
-  link : t.readReg64 .lr = lazyResume s.pc .sendto
+  link : t.readReg64 .lr = importResume s.pc .sendto
   stack : t.sp = (frame s).base
   saved : Saved s t
   eventReg : t.readReg64 (.gpr 21) = (eventStorage s).base
@@ -50,7 +33,7 @@ structure SendBoundary (loader : Loader) (env : Environment) (socket : Socket)
   destinationBytes : readBytes t.mem (arguments t).destinationAddress (arguments t).destinationLength.toNat =
     let layout := sockaddr .macos socket.family dest
     (List.range layout.length).map layout.byte
-  errnoSlot : t.mem.read64 (lazySlot s.pc .errno) = importTarget loader s.pc .errno
+  errnoSlot : t.mem.read64 (gotSlot s.pc .errno) = importTarget loader s.pc .errno
 
 theorem boundary {loader table socket dest payload s}
     (entry : Entry loader table socket (.send dest payload) s) (env : Environment)
@@ -88,10 +71,9 @@ theorem boundary {loader table socket dest payload s}
     sp, importSaved entry env .sendto retained, eventReg,
     (importLive _ _ _ _ _).trans childRegs.live, importEvent entry env .sendto preEvent,
     stable, args, boundaryPermissions entry env stable len childFrame, ?_, ?_, ?_⟩
-  · unfold boundaryTrace importTrace
-    cases loader.binding .sendto <;>
-      simp [setupTrace, preambleTrace, childCallTrace, familyCheckTrace, sendSetupTrace,
-        saveTrace, stubTrace, helperTrace, commonTrace] <;> omega
+  · simp [boundaryTrace, importTrace, setupTrace, preambleTrace, childCallTrace, familyCheckTrace,
+      sendSetupTrace, saveTrace, stubTrace]
+    omega
   · have canonical := (Discv5.ShellSockaddr.ARM64.MacOS.complete (childEntry entry) childDone).traceEq
     rw [canonical]
     rfl
@@ -114,20 +96,6 @@ theorem boundary {loader table socket dest payload s}
     simp only [Memory.read8]
     rw [show t.mem.cells (sockaddrAddress s + BitVec.ofNat 64 i) =
       child.mem.cells (sockaddrAddress s + BitVec.ofNat 64 i) from eq]
-  · rw [← initialSlot entry childDone .errno]
-    apply read64_same
-    intro i hi
-    have slotErr := slotMember s .errno
-    have slotSend := slotMember s .sendto
-    have slotStable := entry.valid _ (List.mem_append_left _ (List.mem_append_right _ slotErr))
-    have inside := offset_in slotStable hi
-    have helperApart := entry.disjointWrites (helperStack s) (by simp) (Region.mk (lazySlot s.pc .errno) 8)
-      (List.mem_append_left _ (List.mem_append_right _ slotErr))
-    have two : (Region.mk (lazySlot s.pc .sendto) 8).Disjoint (Region.mk (lazySlot s.pc .errno) 8) := by
-      have slots := entry.disjointLoader
-      rw [List.pairwise_append, loaderData] at slots
-      exact (List.pairwise_cons.mp slots.2.1).1 _ (by simp)
-    exact importDataOutside entry env .sendto (fun h => helperApart _ inside h)
-      (fun h => two _ h inside)
+  · exact initialSlot entry childDone .errno
 
 end Discv5.ShellSend.ARM64.MacOS

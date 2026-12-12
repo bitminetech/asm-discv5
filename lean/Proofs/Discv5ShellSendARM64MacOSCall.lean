@@ -15,7 +15,7 @@ def callSite : Import → Nat
   | .errno => 31
 
 def atImport (s : State) (name : Import) (u : State) : State :=
-  (u.writeReg64 .lr (lazyResume s.pc name)).setPC (stubPC s.pc name)
+  (u.writeReg64 .lr (importResume s.pc name)).setPC (stubPC s.pc name)
 
 theorem callerBL {loader table socket act s u} (entry : Entry loader table socket act s)
     (env : Environment) (phase : ErrorState) (name : Import)
@@ -24,8 +24,8 @@ theorem callerBL {loader table socket act s u} (entry : Entry loader table socke
       [] phase (atImport s name u) := by
   cases name
   · have step : (program s.pc).evalInst instructions[29]! u = atImport s .sendto u := by
-      change (u.writeReg64 .lr (u.pc + 4#64)).setPC (u.pc + 0x48dc#64) = _
-      rw [pc, show sitePC s.pc (callSite .sendto) + 4#64 = lazyResume s.pc .sendto from site_advance _ _]
+      change (u.writeReg64 .lr (u.pc + 4#64)).setPC (u.pc + 0x430#64) = _
+      rw [pc, show sitePC s.pc (callSite .sendto) + 4#64 = importResume s.pc .sendto from site_advance _ _]
       unfold atImport sitePC callSite stubPC
       rw [BitVec.add_assoc]
       rfl
@@ -34,8 +34,8 @@ theorem callerBL {loader table socket act s u} (entry : Entry loader table socke
     rw [pc] at x
     exact x
   · have step : (program s.pc).evalInst instructions[31]! u = atImport s .errno u := by
-      change (u.writeReg64 .lr (u.pc + 4#64)).setPC (u.pc + 0x479c#64) = _
-      rw [pc, show sitePC s.pc (callSite .errno) + 4#64 = lazyResume s.pc .errno from site_advance _ _]
+      change (u.writeReg64 .lr (u.pc + 4#64)).setPC (u.pc + 0x434#64) = _
+      rw [pc, show sitePC s.pc (callSite .errno) + 4#64 = importResume s.pc .errno from site_advance _ _]
       unfold atImport sitePC callSite stubPC
       rw [BitVec.add_assoc]
       rfl
@@ -44,20 +44,6 @@ theorem callerBL {loader table socket act s u} (entry : Entry loader table socke
     rw [pc] at x
     exact x
 
-theorem binderBlanks (s u : State) (name : Import) (i : BitVec 5) (kept : i.toNat ≤ 8 ∨ 18 ≤ i.toNat) :
-    (atBinder loader s (sharedHelper s.pc name u)).regs.read i = u.regs.read i := by
-  have h16 : i ≠ 16#5 := by
-    intro eq
-    subst i
-    simp at kept
-  have h17 : i ≠ 17#5 := by
-    intro eq
-    subst i
-    simp at kept
-  simp [atBinder, binderPointer, binderPage, helperSaved, cookieReady, cookiePage, sharedHelper, helperIndex,
-    Discv5.Bucket.ARM64.savePair, State.setMem, State.setPC, State.writeReg64, RegFile.read, RegFile.write,
-    h16, h17]
-
 theorem importRegs (s u : State) (env : Environment) (loader : Loader) (name : Import)
     (i : BitVec 5) (kept : i.toNat ≤ 8 ∨ 18 ≤ i.toNat) :
     (importState loader env s name u).regs.read i = u.regs.read i := by
@@ -65,81 +51,21 @@ theorem importRegs (s u : State) (env : Environment) (loader : Loader) (name : I
     intro eq
     subst i
     simp at kept
-  have stubRegs : (afterStub s.pc name (importTarget loader s.pc name) u).regs.read i = u.regs.read i := by
-    simp [afterStub, stubPointer, stubPage, State.setPC, State.writeReg64, RegFile.read, RegFile.write, h16]
-  unfold importState
-  cases h : loader.binding name
-  · simp only [boundState, boundReturn, RegFile.read]
-    have index : ¬(8 < i.toNat ∧ i.toNat < 18) := by omega
-    rw [if_neg index]
-    exact (binderBlanks s _ name i kept).trans stubRegs
-  · exact stubRegs
+  simp [importState, afterStub, stubPointer, stubPage, State.setPC, State.writeReg64,
+    RegFile.read, RegFile.write, h16]
 
 theorem importPC (s u : State) (env : Environment) (loader : Loader) (name : Import) :
-    (importState loader env s name u).pc = loader.api name := by
-  unfold importState
-  cases h : loader.binding name
-  · rfl
-  · change importTarget loader s.pc name = _
-    simp [importTarget, h, Binding.address]
+    (importState loader env s name u).pc = loader.api name := rfl
 
 theorem importSP (s u : State) (env : Environment) (loader : Loader) (name : Import)
     (sp : u.sp = (frame s).base) :
-    (importState loader env s name u).sp = (frame s).base := by
-  unfold importState
-  cases h : loader.binding name
-  · exact boundSP _ _ _ _ _
-  · exact sp
+    (importState loader env s name u).sp = (frame s).base := sp
 
 theorem importLive (s u : State) (env : Environment) (loader : Loader) (name : Import) :
-    (importState loader env s name u).status = u.status := by
-  unfold importState
-  cases loader.binding name <;> rfl
+    (importState loader env s name u).status = u.status := rfl
 
-private theorem frameWithSameMemory {loader s u v} (frame : MemoryFrame loader s u)
-    (memory : v.mem = u.mem) : MemoryFrame loader s v := by
-  unfold MemoryFrame at *
-  rw [memory]
-  exact frame
-
-theorem importMemory (s u : State) (env : Environment) (loader : Loader) (name : Import) :
-    (importState loader env s name u).mem =
-      match loader.binding name with
-      | .resolved => u.mem
-      | .unresolved =>
-        (((u.mem.write64 (helperStack s).base ((bindIndex name).zeroExtend 64)).write64
-          ((helperStack s).base + 8#64) (loaderCookie s.pc)).write64
-          (lazySlot s.pc name) (loader.api name)) := by
-  unfold importState
-  cases loader.binding name
-  · let stub := afterStub s.pc name (importTarget loader s.pc name) u
-    change ((atBinder loader s (sharedHelper s.pc name stub)).mem.write64
-      (lazySlot s.pc name) (loader.api name)) = _
-    rw [binderMemory]
-    rfl
-  · rfl
-
-theorem importFrame {loader table socket act s u} (entry : Entry loader table socket act s)
+theorem importFrame {loader table socket act s u} (_entry : Entry loader table socket act s)
     (env : Environment) (name : Import) (stable : MemoryFrame loader s u) :
-    MemoryFrame loader s (importState loader env s name u) := by
-  have same := importMemory s u env loader name
-  cases h : loader.binding name
-  · have helperValid := entry.valid (helperStack s) (by simp)
-    have first := frame_write stable (helperStack s).base ((bindIndex name).zeroExtend 64)
-      (fun i hi => .inr (.inl ⟨⟨name, h⟩, offset_in helperValid (by change i < 16; omega)⟩))
-    have second := frame_write first ((helperStack s).base + 8#64) (loaderCookie s.pc)
-      (fun i hi => .inr (.inl ⟨⟨name, h⟩, offset_span helperValid (off := 8) (width := 8)
-        (by change 16 ≤ 16; decide) i hi⟩))
-    have member : Region.mk (lazySlot s.pc name) 8 ∈ loaderData s.pc := slotMember s name
-    have valid := entry.valid _ (List.mem_append_left _ (List.mem_append_right _ member))
-    have installed := frame_write second (lazySlot s.pc name) (loader.api name) (fun i hi => by
-      have hit := offset_in valid hi
-      cases name
-      · exact .inr (.inr (.inr (.inl ⟨h, hit⟩)))
-      · exact .inr (.inr (.inr (.inr ⟨h, hit⟩))))
-    simp only [h] at same
-    exact frameWithSameMemory installed same
-  · simp only [h] at same
-    exact frameWithSameMemory stable same
+    MemoryFrame loader s (importState loader env s name u) := stable
 
 end Discv5.ShellSend.ARM64.MacOS

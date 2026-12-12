@@ -136,8 +136,6 @@ theorem Replay.append {env loader base stop first middle final s t u xs ys sent 
   | child pc away completed _ ih =>
     rw [List.append_assoc]
     exact .child pc away completed (ih right)
-  | bind name running away pos args _ ih =>
-    exact .bind name running away pos args (ih right)
   | send running away pos lr allowed tls _ ih => exact .send running away pos lr allowed tls (ih right)
   | errno running away pos lr _ ih => exact .errno running away pos lr (ih right)
 

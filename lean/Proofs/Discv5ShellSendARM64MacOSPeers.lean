@@ -13,9 +13,7 @@ def inputRegions (loader : Loader) (s : State) (act : Action) : List Region :=
   executableRegions s ++ readRegions loader s act
 
 def outputRegions (loader : Loader) (s : State) : List Region :=
-  writeRegions s ++ [errnoStorage loader] ++
-    (([Import.sendto, Import.errno].filter (fun name => loader.binding name == .unresolved)).map
-      (fun name => ⟨lazySlot s.pc name, 8⟩))
+  writeRegions s ++ [errnoStorage loader]
 
 def Accesses (first : Address) (width : Nat) (a : Address) : Prop :=
   ∃ i < width, a = first + BitVec.ofNat 64 i
@@ -28,13 +26,11 @@ def readsByte : Observation → Address → Prop
   | .send _ call => fun a =>
     Accesses call.payloadAddress call.payloadLength.toNat a ∨
     Accesses call.destinationAddress call.destinationLength.toNat a
-  | .bind _ _ _ sp _ => Accesses sp 16
   | .errno _ slot => Accesses slot 4
 
 def writesByte (loader : Loader) : Observation → Address → Prop
   | .ordinary o | .child o => optionalAccess o.write
   | .send _ _ => Accesses loader.threadErrno 4
-  | .bind _ _ _ _ slot => Accesses slot 8
   | .errno _ _ => fun _ => False
 
 private theorem containsAccess {r : Region} {first : Address} {width : Nat} {a : Address}
@@ -79,12 +75,6 @@ theorem grantedRead {loader table socket act s obs a}
     rcases reading with payload | destination
     · exact cover_append_right _ ⟨actionStorage s act, by simp [readRegions], containsAccess grant.2.2.1 payload⟩
     · exact cover_append_right _ ⟨frame s, by simp [readRegions], containsAccess grant.2.2.2.1 destination⟩
-  | bind target name index sp slot =>
-    change Accesses sp 16 a at reading
-    rw [grant.2.2.2.1] at reading
-    obtain ⟨i, fit, rfl⟩ := reading
-    exact cover_append_right _ ⟨helperStack s, by simp [readRegions],
-      Discv5.Bucket.ARM64.offset_in (entry.valid _ (by simp)) fit⟩
   | errno target slot =>
     change Accesses slot 4 a at reading
     rw [grant.2.1] at reading
@@ -97,28 +87,16 @@ theorem grantedWrite {loader table socket act s obs a}
     (writing : writesByte loader obs a) : covers (outputRegions loader s) a := by
   cases obs with
   | ordinary o =>
-    exact cover_append_left _ (cover_append_left _ (coverAccess grant.2.2.2 writing))
+    exact cover_append_left _ (coverAccess grant.2.2.2 writing)
   | child o =>
     obtain ⟨r, member, inside⟩ := coverAccess grant.2.2.2 writing
     simp only [List.mem_singleton] at member
     subst r
-    exact cover_append_left _ (cover_append_left _ ⟨frame s, by simp [writeRegions], inside⟩)
+    exact cover_append_left _ ⟨frame s, by simp [writeRegions], inside⟩
   | send target call =>
     obtain ⟨i, fit, rfl⟩ := writing
-    exact cover_append_left _ (cover_append_right _ ⟨errnoStorage loader, by simp,
-      Discv5.Bucket.ARM64.offset_in (entry.valid _ (by simp)) fit⟩)
-  | bind target name index sp slot =>
-    change Accesses slot 8 a at writing
-    rcases grant with ⟨_, _, _, _, _, rfl, binding, _⟩
-    obtain ⟨i, fit, rfl⟩ := writing
-    let region : Region := ⟨lazySlot s.pc name, 8⟩
-    have valid : region.Valid := by
-      apply entry.valid
-      cases name <;> simp [loaderData, region]
-    apply cover_append_right (writeRegions s ++ [errnoStorage loader])
-    exact ⟨region, List.mem_map.mpr ⟨name, List.mem_filter.mpr
-      ⟨by cases name <;> simp, by simp [binding]⟩, rfl⟩,
-      Discv5.Bucket.ARM64.offset_in valid fit⟩
+    exact cover_append_right _ ⟨errnoStorage loader, by simp,
+      Discv5.Bucket.ARM64.offset_in (entry.valid _ (by simp)) fit⟩
   | errno => exact False.elim writing
 
 def Compatible (loader peer : Loader) (s u : State) (act next : Action) : Prop :=

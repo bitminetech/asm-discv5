@@ -87,18 +87,8 @@ private theorem supportedRawStub (name : Import) :
     ∀ i : Fin (stubWords name).length, ∃ k ∈ stubInstructions name, decode (stubWords name)[i.val] = some k ∧ admits k = true := by
   cases name <;> decide +kernel
 
-private theorem supportedRawHelper (name : Import) :
-    ∀ i : Fin ((helperWords name).take 2).length, ∃ k ∈ helperInstructions name,
-      decode ((helperWords name).take 2)[i.val] = some k ∧ admits k = true := by
-  cases name <;> decide +kernel
-
-private theorem supportedRawCommon :
-    ∀ i : Fin commonWords.length, ∃ k ∈ commonInstructions, decode commonWords[i.val] = some k ∧ admits k = true := by
-  decide +kernel
-
 def loaderInstructions : List Instr :=
-  stubInstructions .sendto ++ stubInstructions .errno ++ helperInstructions .sendto ++
-    helperInstructions .errno ++ commonInstructions
+  stubInstructions .sendto ++ stubInstructions .errno
 
 theorem loaderMember {loader table socket act s u} (entry : Entry loader table socket act s)
     (stable : StableText s u) {r : Region} (member : r ∈ loaderCode s.pc) (inside : r.Contains u.pc) {ins : Instr}
@@ -111,23 +101,10 @@ theorem loaderMember {loader table socket act s u} (entry : Entry loader table s
     intro i
     obtain ⟨k, member, decoded, _⟩ := supportedRawStub name i
     exact ⟨k, decoded, by cases name <;> simp_all only [loaderInstructions, List.mem_append, true_or, or_true]⟩
-  have helper (name : Import) (inside : (⟨helperPC s.pc name, 8⟩ : Region).Contains u.pc) :
-      ins ∈ loaderInstructions := by
-    apply loaderKnownWithin entry stable (by cases name <;> simp [loaderCode, helperWords])
-      (by cases name <;> exact inside) (entry.helper name) _ fetched
-    intro i
-    obtain ⟨k, member, decoded, _⟩ := supportedRawHelper name i
-    exact ⟨k, decoded, by cases name <;> simp_all only [loaderInstructions, List.mem_append, true_or, or_true]⟩
   simp only [loaderCode, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl
+  rcases member with rfl | rfl
   · exact stub .sendto inside
   · exact stub .errno inside
-  · exact helper .sendto inside
-  · exact helper .errno inside
-  · apply loaderKnownWithin entry stable (by simp [loaderCode, commonWords]) inside entry.common _ fetched
-    intro i
-    obtain ⟨k, member, decoded, _⟩ := supportedRawCommon i
-    exact ⟨k, decoded, List.mem_append_right _ member⟩
 
 theorem loaderAdmits (ins : Instr) (member : ins ∈ loaderInstructions) : admits ins = true := by
   have all : loaderInstructions.all admits = true := by decide +kernel
@@ -164,9 +141,9 @@ theorem ordinaryText {loader table socket act s u}
   intro first width eq i fit same
   obtain ⟨⟨r, member, span⟩, _⟩ := grant.2.2.2 first width eq
   obtain ⟨text, inText, there⟩ := inside
-  have owns : r ∈ [frame s, helperStack s, eventStorage s, errnoStorage loader] := by
+  have owns : r ∈ [frame s, eventStorage s, errnoStorage loader] := by
     simp only [writeRegions, List.mem_cons, List.not_mem_nil, or_false] at member ⊢
-    rcases member with rfl | rfl | rfl <;> simp
+    rcases member with rfl | rfl <;> simp
   exact entry.disjointWrites r owns text (List.mem_append_left _ (List.mem_append_left _ inText))
     p there (same ▸ span i fit)
 
@@ -199,21 +176,6 @@ private theorem completedAtReturn {base stop s t events}
   induction run with
   | returned found => exact found
   | next _ _ _ _ ih => exact ih
-
-theorem bindText {loader table socket act s u}
-    (entry : Entry loader table socket act s) (stable : StableText s u) (env : Environment) (name : Import) :
-    StableText s (boundReturn s.pc loader env name u) := by
-  intro a ⟨r, member, inside⟩
-  refine (Discv5.Bucket.ARM64.write64_outside _ _ _ _ ?_).trans (stable a ⟨r, member, inside⟩)
-  rintro ⟨i, fit, eq⟩
-  let slot : Region := ⟨lazySlot s.pc name, 8⟩
-  have valid : slot.Valid := by
-    apply entry.valid
-    cases name <;> simp [loaderData, slot]
-  have within := Discv5.Bucket.ARM64.offset_in valid (show i < slot.size from fit)
-  apply entry.slotsApart r (List.mem_append_left _ member) name a inside
-  rw [eq]
-  exact within
 
 theorem sendText {loader table socket act s u}
     (entry : Entry loader table socket act s) (stable : StableText s u) (env : Environment) :
@@ -280,17 +242,6 @@ theorem replayPeer {loader table socket act s u t events effects phase final a}
     have childRet : mid.pc = childReturn s.pc := completedAtReturn childRun
     change (patch mid a byte).pc = childReturn s.pc at childRet
     exact ⟨finishStable, .child pc away (childReplayed.finish childRet) suffix⟩
-  | @bind _ _ current _ _ _ name live away target args rest ih =>
-    let event := Observation.bind current.pc name (bindIndex name) current.sp (lazySlot s.pc name)
-    have grant : Grant loader s act event := authority _ List.mem_cons_self
-    have stack (i : Nat) (fit : i < 16) : current.sp + BitVec.ofNat 64 i ≠ a :=
-      fun eq => peer.1 (grantedRead entry grant ⟨i, fit, eq.symm⟩)
-    have slot (i : Nat) (fit : i < 8) : lazySlot s.pc name + BitVec.ofNat 64 i ≠ a :=
-      fun eq => peer.2 (grantedWrite entry grant ⟨i, fit, eq.symm⟩)
-    obtain ⟨finishStable, suffix⟩ := ih (bindText entry stable env name)
-      (fun e seen => authority e (List.mem_cons_of_mem _ seen))
-    exact ⟨finishStable, .bind name live away target (bindArgumentsPatch byte args stack)
-      (boundReturnPatch _ loader env name current a byte slot ▸ suffix)⟩
   | @send current _ _ _ _ live away target link allowed tls rest ih =>
     let event := Observation.send current.pc (arguments current)
     have grant : Grant loader s act event := authority _ List.mem_cons_self

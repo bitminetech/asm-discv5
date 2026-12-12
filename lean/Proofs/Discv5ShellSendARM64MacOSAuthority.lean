@@ -11,10 +11,10 @@ def Span (allowed : Address → Prop) (first : Address) (count : Nat) : Prop :=
 set_option maxRecDepth 5000
 
 def readRegions (loader : Loader) (s : State) (act : Action) : List Region :=
-  [frame s, helperStack s, context s, actionStorage s act, errnoStorage loader] ++ loaderData s.pc
+  [frame s, context s, actionStorage s act, errnoStorage loader] ++ loaderData s.pc
 
 def writeRegions (s : State) : List Region :=
-  [frame s, helperStack s, eventStorage s]
+  [frame s, eventStorage s]
 
 def AccessGranted (regions : List Region) (permit : Address → Nat → Bool)
     (access : Option (Address × Nat)) : Prop :=
@@ -37,10 +37,6 @@ def Grant (loader : Loader) (s : State) (act : Action) : Observation → Prop
   | .errno target slot =>
     target = loader.api .errno ∧ slot = loader.threadErrno ∧ s.mem.canExec target 4 = true ∧
       s.mem.canRead slot 4 = true
-  | .bind target name index stack slot =>
-    target = loader.binder ∧ index = bindIndex name ∧ s.mem.canExec target 4 = true ∧
-      stack = (helperStack s).base ∧ s.mem.canRead stack 16 = true ∧
-      slot = lazySlot s.pc name ∧ loader.binding name = .unresolved ∧ s.mem.canWrite slot 8 = true
 
 private theorem noAccess {regions permit} : AccessGranted regions permit none := by
   intro _ _ h
@@ -258,7 +254,7 @@ private theorem stubGrant {loader table socket act s}
     (member : a ∈ stubTrace s.pc name) : Grant loader s act a := by
   have inCode : (⟨stubPC s.pc name, 4 * (stubWords name).length⟩ : Region) ∈ loaderCode s.pc := by
     cases name <;> simp [loaderCode, stubWords]
-  have inData : (⟨lazySlot s.pc name, 8⟩ : Region) ∈ loaderData s.pc := by
+  have inData : (⟨gotSlot s.pc name, 8⟩ : Region) ∈ loaderData s.pc := by
     cases name <;> simp [loaderData]
   have reading := loaderRead entry _ inData (entry.slotRead name)
   simp only [stubTrace, List.mem_cons, List.not_mem_nil, or_false] at member
@@ -267,56 +263,10 @@ private theorem stubGrant {loader table socket act s}
   · exact loaderGrant entry (entry.stub name) inCode 1 (by cases name <;> decide) reading noAccess
   · exact loaderGrant entry (entry.stub name) inCode 2 (by cases name <;> decide) noAccess noAccess
 
-private theorem helperGrant {loader table socket act s}
-    (entry : Entry loader table socket act s) (name : Import) (a : Observation)
-    (member : a ∈ helperTrace s.pc name) : Grant loader s act a := by
-  have inCode : (⟨helperPC s.pc name, 4 * ((helperWords name).take 2).length⟩ : Region) ∈ loaderCode s.pc := by
-    cases name <;> simp [loaderCode, helperWords]
-  have inData : (⟨helperPC s.pc name + 8, 4⟩ : Region) ∈ loaderData s.pc := by
-    cases name <;> simp [loaderData]
-  have reading := loaderRead entry _ inData (entry.indexRead name)
-  simp only [helperTrace, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl
-  · exact loaderGrant entry (entry.helper name) inCode 0 (by cases name <;> decide) reading noAccess
-  · exact loaderGrant entry (entry.helper name) inCode 1 (by cases name <;> decide) noAccess noAccess
-
-private theorem commonGrant {loader table socket act s}
-    (entry : Entry loader table socket act s) (name : Import)
-    (unresolved : loader.binding name = .unresolved) (a : Observation)
-    (member : a ∈ commonTrace s) : Grant loader s act a := by
-  have inCode : (⟨commonPC s.pc, 4 * commonWords.length⟩ : Region) ∈ loaderCode s.pc := by
-    simp [loaderCode, commonWords]
-  have inData : (⟨binderSlot s.pc, 8⟩ : Region) ∈ loaderData s.pc := by simp [loaderData]
-  have reading := loaderRead entry _ inData entry.binderRead
-  have writable : (helperStack s) ∈ writeRegions s := by simp [writeRegions]
-  have writing : AccessGranted (writeRegions s) s.mem.canWrite (some ((helperStack s).base, 16)) := by
-    have valid := entry.valid (helperStack s) (by simp)
-    simpa using grantedAt writable valid 0 16 (by simp [helperStack])
-      (by simpa using entry.helperWrite name unresolved)
-  simp only [commonTrace, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact loaderGrant entry entry.common inCode 0 (by decide) noAccess noAccess
-  · exact loaderGrant entry entry.common inCode 1 (by decide) noAccess noAccess
-  · exact loaderGrant entry entry.common inCode 2 (by decide) noAccess writing
-  · exact loaderGrant entry entry.common inCode 3 (by decide) noAccess noAccess
-  · exact loaderGrant entry entry.common inCode 4 (by decide) reading noAccess
-  · exact loaderGrant entry entry.common inCode 5 (by decide) noAccess noAccess
-
 private theorem importGrant {loader table socket act s}
     (entry : Entry loader table socket act s) (name : Import) (a : Observation)
-    (member : a ∈ importTrace loader s name) : Grant loader s act a := by
-  unfold importTrace at member
-  rcases List.mem_append.mp member with stub | rest
-  · exact stubGrant entry name a stub
-  cases binding : loader.binding name
-  · simp only [binding, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at rest
-    rcases rest with (helper | common) | rfl
-    · exact helperGrant entry name a helper
-    · exact commonGrant entry name binding a common
-    · exact ⟨rfl, rfl, (entry.executableReturns loader.binder (by simp)).2.1,
-        rfl, entry.helperRead name binding, rfl, binding, entry.slotWrite name binding⟩
-  · simp [binding] at rest
-
+    (member : a ∈ importTrace loader s name) : Grant loader s act a :=
+  stubGrant entry name a member
 
 private theorem callerTraceGrant {loader table socket act s}
     (entry : Entry loader table socket act s) (a : Observation)

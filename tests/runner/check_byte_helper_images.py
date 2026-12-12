@@ -323,7 +323,7 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
 
 
 def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=None, import_got=False,
-                    additional_syscalls=()):
+                    additional_syscalls=(), extra_got_calls=()):
     """Confirm instruction boundaries, direct calls and the approved Linux syscall."""
     end = start + len(body)
     disassembly = subprocess.check_output(
@@ -331,6 +331,9 @@ def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=Non
         text=True)
     next_ip = start
     calls = set()
+    got_calls = set(extra_got_calls)
+    if import_got and import_call is not None:
+        got_calls.add(import_call)
     syscalls = set()
     for address, encoding, mnemonic, operands in re.findall(
         r"^\s*([0-9a-f]+):\s*((?:[0-9a-f]{2} )+)[ \t]+(\S+)[ \t]*([^\n]*)$", disassembly, re.M
@@ -342,7 +345,7 @@ def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=Non
             raise ValueError(f"{binary}: incomplete x86-64 instruction coverage at {ip:#x}")
         next_ip += len(encoded)
         if mnemonic.startswith("call"):
-            if not (len(encoded) == 5 and encoded[0] == 0xE8) and not (import_got and offset == import_call and len(encoded) == 6 and encoded[:2] == b"\xff\x15"):
+            if not (len(encoded) == 5 and encoded[0] == 0xE8) and not (offset in got_calls and len(encoded) == 6 and encoded[:2] == b"\xff\x15"):
                 raise ValueError(f"{binary}: indirect or unsupported x86-64 CALL at {ip:#x}")
             calls.add(offset)
         elif mnemonic.startswith("j") or mnemonic.startswith("loop"):
@@ -353,7 +356,7 @@ def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=Non
             if mnemonic != "syscall" or encoded != b"\x0f\x05":
                 raise ValueError(f"{binary}: unsupported x86-64 system transfer at {ip:#x}")
             syscalls.add(offset)
-    if next_ip != end or calls != set(bindings) | (set() if import_call is None else {import_call}):
+    if next_ip != end or calls != set(bindings) | got_calls | (set() if import_call is None else {import_call}):
         raise ValueError(f"{binary}: x86-64 decode or call offsets differ from the reviewed range")
     expected_syscalls = set(additional_syscalls)
     if syscall is not None:
@@ -409,7 +412,7 @@ def check_linked_mapping(binary, os_name, address, size):
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False,
                 system_clock_import=None, x86_syscall=None, x86_import_call=None, x86_import_got=False,
-                arm64_pe_imports=(), x86_additional_syscalls=(), arm64_macho_imports=()):
+                arm64_pe_imports=(), x86_additional_syscalls=(), arm64_macho_imports=(), x86_macho_imports=()):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -457,6 +460,21 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 actual[relocation_site:relocation_site + 4] = expected[relocation_site:relocation_site + 4]
                 clock_relocation = {"instruction": hex(address + site), "relocation": hex(binding[0]),
                                     "type": binding[1], "symbol": binding[2]}
+            if x86_macho_imports and archive:
+                if os_name != "macos" or isa != "x86_64":
+                    raise ValueError(f"{artifact}: unexpected Mach-O GOT call")
+                undefined = subprocess.check_output(
+                    ["llvm-nm", "--undefined-only", "--format=just-symbols", binary], text=True).splitlines()
+                for spec in x86_macho_imports:
+                    site = spec["offset"]
+                    import_symbol = spec["symbol"]
+                    binding = (address + site + 2, "X86_64_RELOC_GOT", import_symbol + "@GOTPCREL")
+                    if (remaining.count(binding) != 1 or actual[site:site + 6] != bytes.fromhex("ff1500000000")
+                            or undefined.count(import_symbol) != 1):
+                        raise ValueError(f"{artifact}: missing the reviewed GOT call at {site:#x} to {import_symbol}")
+                    remaining = [reloc for reloc in remaining if reloc != binding]
+                    actual[site + 2:site + 6] = expected[site + 2:site + 6]
+                    import_relocations.append({"instruction": hex(address + site), "type": binding[1], "symbol": import_symbol})
             if arm64_pe_imports or arm64_macho_imports:
                 import_os = "windows" if arm64_pe_imports else "macos"
                 if not archive or os_name != import_os or isa != "arm64" or (arm64_pe_imports and arm64_macho_imports):
@@ -479,7 +497,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         if isa == "x86_64" and (calls or verify_leaf) and not archive:
             check_x86_calls(binary, address, actual, calls, x86_syscall, x86_import_call, x86_import_got,
-                            x86_additional_syscalls)
+                            x86_additional_syscalls, [spec["offset"] for spec in x86_macho_imports])
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
         if clock_relocation is not None:
@@ -506,7 +524,7 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
 
 
 def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None, data_bindings=None,
-                  member="discv5.o", system_clock_import=None, arm64_pe_imports=(), arm64_macho_imports=()):
+                  member="discv5.o", system_clock_import=None, arm64_pe_imports=(), arm64_macho_imports=(), x86_macho_imports=()):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     if members.count(member) != 1:
         raise ValueError(f"{archive}: expected one {member} member")
@@ -516,7 +534,7 @@ def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindi
         return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader,
                            call_bindings=call_bindings, data_bindings=data_bindings,
                            system_clock_import=system_clock_import, arm64_pe_imports=arm64_pe_imports,
-                           arm64_macho_imports=arm64_macho_imports)
+                           arm64_macho_imports=arm64_macho_imports, x86_macho_imports=x86_macho_imports)
 
 
 def main():

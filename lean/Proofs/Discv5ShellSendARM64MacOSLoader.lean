@@ -10,43 +10,10 @@ open Discv5.ENREndpoint.ARM64 (read32_same read64_same allPerm_same)
 
 set_option maxRecDepth 6000
 
-def fixedLoaderData (base : Address) : List Region :=
-  [⟨helperPC base .sendto + 8, 4⟩, ⟨helperPC base .errno + 8, 4⟩, ⟨binderSlot base, 8⟩]
-
-private theorem earlierDisjoint {r q : Region} {rs : List Region}
-    (ordered : (r :: rs).Pairwise Region.Disjoint) (qIn : q ∈ rs) : r.Disjoint q :=
-  (List.pairwise_cons.mp ordered).1 q qIn
-
-private theorem laterDisjoint {r q : Region} {rs : List Region}
-    (ordered : (r :: rs).Pairwise Region.Disjoint) (qIn : q ∈ rs) : q.Disjoint r := by
-  intro a qIn' rIn
-  exact earlierDisjoint ordered qIn a rIn qIn'
-
-theorem fixedLoaderOutside {loader table socket act s} (e : Entry loader table socket act s)
-    {r : Region} (known : r ∈ loaderCode s.pc ++ fixedLoaderData s.pc)
-    {p : Address} (inside : r.Contains p) : ¬mutable loader s p := by
-  have codeOrData : r ∈ executableRegions s ++ loaderData s.pc := by
-    rcases List.mem_append.mp known with text | data
-    · exact List.mem_append_left _ (by simp [executableRegions, text])
-    · apply List.mem_append_right
-      simp only [fixedLoaderData, List.mem_cons, List.not_mem_nil, or_false] at data
-      rcases data with rfl | rfl | rfl <;> simp [loaderData]
-  have owns (w : Region) (mem : w ∈ [frame s, helperStack s, eventStorage s, errnoStorage loader]) :=
-    e.disjointWrites w mem r (List.mem_append_left _ codeOrData) p inside
-  have disjoint (name : Import) : r.Disjoint ⟨lazySlot s.pc name, 8⟩ := by
-    rcases List.mem_append.mp known with text | data
-    · exact e.slotsApart r (List.mem_append_left _ (by simp [executableRegions, text])) name
-    · have tail : (loaderData s.pc).Pairwise Region.Disjoint := e.disjointLoader.sublist (List.sublist_append_right _ _)
-      cases name
-      · exact laterDisjoint tail (List.mem_cons_of_mem _ data)
-      · exact laterDisjoint (List.pairwise_cons.mp tail).2 data
-  rintro ((caller | event) | ⟨_, helper⟩ | errno | ⟨_, send⟩ | ⟨_, error⟩)
-  · exact owns _ (by simp) caller
-  · exact owns _ (by simp) event
-  · exact owns _ (by simp) helper
-  · exact owns _ (by simp) errno
-  · exact disjoint .sendto p inside send
-  · exact disjoint .errno p inside error
+theorem loaderCodeOutside {loader table socket act s} (entry : Entry loader table socket act s)
+    {r : Region} (known : r ∈ loaderCode s.pc)
+    {p : Address} (inside : r.Contains p) : ¬mutable loader s p :=
+  entry.liveOutside (by simp [executableRegions, known]) inside
 
 private theorem stableLoaderMapping {loader table socket act s u} (entry : Entry loader table socket act s)
     (same : MemoryFrame loader s u) {raw : List (BitVec 32)} {address : Address}
@@ -60,7 +27,7 @@ private theorem stableLoaderMapping {loader table socket act s u} (entry : Entry
   have bytes (j : Nat) (fit : j < 4) :
       u.mem.cells (sitePC address i.val + BitVec.ofNat 64 j) =
         s.mem.cells (sitePC address i.val + BitVec.ofNat 64 j) :=
-    same.1 _ (fixedLoaderOutside entry (List.mem_append_left _ region)
+    same.1 _ (loaderCodeOutside entry region
       (offset_span valid (off := 4 * i.val) (width := 4) (by
         change 4 * i.val + 4 ≤ 4 * raw.length
         have := i.isLt
@@ -107,7 +74,7 @@ theorem retireLoader {loader table socket act s u v} (entry : Entry loader table
   exact .done phase v
 
 def stubPage (base : Address) (name : Import) (u : State) : State :=
-  (u.writeReg64 (.gpr 16) (page (stubPC base name) + 0x9000)).setPC (sitePC (stubPC base name) 1)
+  (u.writeReg64 (.gpr 16) (page (stubPC base name) + 0xa000)).setPC (sitePC (stubPC base name) 1)
 
 def stubPointer (base : Address) (name : Import) (target : Address) (u : State) : State :=
   ((stubPage base name u).writeReg64 (.gpr 16) target).setPC (sitePC (stubPC base name) 2)
@@ -117,13 +84,13 @@ def afterStub (base : Address) (name : Import) (target : Address) (u : State) : 
 
 def stubTrace (base : Address) (name : Import) : List Observation :=
   [.ordinary ⟨sitePC (stubPC base name) 0, none, none⟩,
-   .ordinary ⟨sitePC (stubPC base name) 1, some (lazySlot base name, 8), none⟩,
+   .ordinary ⟨sitePC (stubPC base name) 1, some (gotSlot base name, 8), none⟩,
    .ordinary ⟨sitePC (stubPC base name) 2, none, none⟩]
 
 theorem executeStub {loader table socket act s u target} (entry : Entry loader table socket act s)
     (env : Environment) (phase : ErrorState) (name : Import)
     (stable : MemoryFrame loader s u) (pc : u.pc = stubPC s.pc name)
-    (live : u.status = .Running) (bound : u.mem.read64 (lazySlot s.pc name) = target) :
+    (live : u.status = .Running) (bound : u.mem.read64 (gotSlot s.pc name) = target) :
     Replay env loader s.pc (continuation s) phase u (stubTrace s.pc name) [] phase
       (afterStub s.pc name target u) := by
   have region : Region.mk (stubPC s.pc name) (4 * (stubWords name).length) ∈ loaderCode s.pc := by
@@ -133,7 +100,7 @@ theorem executeStub {loader table socket act s u target} (entry : Entry loader t
   have grant : (stubPage s.pc name u).mem.canRead ((stubPage s.pc name u).readReg64 (.gpr 16) + slotOffset name) 8 = true :=
     stable.2.2 _ _ (entry.slotRead name)
   have first : (program s.pc).evalInst (stubInstructions name)[0]! u = stubPage s.pc name u := by
-    change ((u.writeReg64 (.gpr 16) (page u.pc + 0x9000)).setPC (u.pc + 4#64)) = _
+    change ((u.writeReg64 (.gpr 16) (page u.pc + 0xa000)).setPC (u.pc + 4#64)) = _
     rw [pc]
     rfl
   have second : (program s.pc).evalInst (stubInstructions name)[1]! (stubPage s.pc name u) =
@@ -142,7 +109,7 @@ theorem executeStub {loader table socket act s u target} (entry : Entry loader t
     have retired : (program s.pc).evalInst (.ldr .W64 .X64 false (.gpr 16) (.Offset (.gpr 16) (slotOffset name))) _ = _ :=
       Discv5.IPLAN.ARM64.ldr64_effect s.pc (stubPage s.pc name u) 16 16 (slotOffset name) grant
     rw [retired]
-    change ((stubPage s.pc name u).writeReg64 (.gpr 16) (u.mem.read64 (lazySlot s.pc name))).setPC
+    change ((stubPage s.pc name u).writeReg64 (.gpr 16) (u.mem.read64 (gotSlot s.pc name))).setPC
       (sitePC (stubPC s.pc name) 1 + 4#64) = _
     rw [bound, show sitePC (stubPC s.pc name) 1 + 4#64 = sitePC (stubPC s.pc name) 2 from site_advance _ _]
     rfl

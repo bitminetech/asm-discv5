@@ -52,44 +52,28 @@ def readable (s : State) (action : Action) (a : Address) : Prop :=
 def writable (s : State) (a : Address) : Prop :=
   (frame s).Contains a ∨ (eventStorage s).Contains a
 
-inductive Binding where
-  | unresolved | resolved
-  deriving DecidableEq
-
-def Binding.address (helper api : Address) : Binding → Address
-  | .unresolved => helper
-  | .resolved => api
-
 structure Loader where
   api : Import → Address
-  binding : Import → Binding
-  binder : Address
   threadErrno : Address
 
-def helperStack (s : State) : Region := ⟨s.sp - 208#64, 16⟩
 def errnoStorage (loader : Loader) : Region := ⟨loader.threadErrno, 4⟩
 
 def loaderCode (base : Address) : List Region :=
-  [⟨stubPC base .sendto, 12⟩, ⟨stubPC base .errno, 12⟩, ⟨helperPC base .sendto, 8⟩,
-   ⟨helperPC base .errno, 8⟩, ⟨commonPC base, 24⟩]
+  [⟨stubPC base .sendto, 12⟩, ⟨stubPC base .errno, 12⟩]
 
 def loaderData (base : Address) : List Region :=
-  [⟨lazySlot base .sendto, 8⟩, ⟨lazySlot base .errno, 8⟩,
-   ⟨helperPC base .sendto + 8, 4⟩, ⟨helperPC base .errno + 8, 4⟩, ⟨binderSlot base, 8⟩]
+  [⟨gotSlot base .sendto, 8⟩, ⟨gotSlot base .errno, 8⟩]
 
 def executableRegions (s : State) : List Region := code s :: childCode s :: loaderCode s.pc
 
-def importTarget (loader : Loader) (base : Address) (name : Import) : Address :=
-  Binding.address (helperPC base name) (loader.api name) (loader.binding name)
+def importTarget (loader : Loader) (_base : Address) (name : Import) : Address := loader.api name
 
 structure Entry (loader : Loader) (table : DescriptorTable) (socket : Socket) (action : Action) (s : State) : Prop where
   image : ImageLoaded s.pc s.mem
   childImage : Discv5.ShellSockaddr.ARM64.ImageLoaded .macos (childBase s.pc) s.mem
   stub : ∀ name, Discv5.ShellNow.ARM64.System.Loaded (stubWords name) (stubPC s.pc name) s.mem
-  helper : ∀ name, Discv5.ShellNow.ARM64.System.Loaded ((helperWords name).take 2) (helperPC s.pc name) s.mem
-  common : Discv5.ShellNow.ARM64.System.Loaded commonWords (commonPC s.pc) s.mem
   running : s.status = .Running
-  stackRoom : 208 ≤ s.sp.toNat
+  stackRoom : 192 ≤ s.sp.toNat
   codeRoom : 816 ≤ s.pc.toNat
   stackAligned : s.sp.toNat % 16 = 0
   contextAligned : (context s).base.toNat % 8 = 0
@@ -97,30 +81,19 @@ structure Entry (loader : Loader) (table : DescriptorTable) (socket : Socket) (a
   eventAligned : (eventStorage s).base.toNat % 8 = 0
   errnoAligned : loader.threadErrno.toNat % 4 = 0
   valid : ∀ r ∈ executableRegions s ++ loaderData s.pc ++
-    [frame s, helperStack s, context s, actionStorage s action, eventStorage s, errnoStorage loader], r.Valid
-  disjointWrites : ∀ w ∈ [frame s, helperStack s, eventStorage s, errnoStorage loader],
+    [frame s, context s, actionStorage s action, eventStorage s, errnoStorage loader], r.Valid
+  disjointWrites : ∀ w ∈ [frame s, eventStorage s, errnoStorage loader],
     ∀ r ∈ executableRegions s ++ loaderData s.pc ++ [context s, actionStorage s action], r.Disjoint w
-  separateWritable : [frame s, helperStack s, eventStorage s, errnoStorage loader].Pairwise Region.Disjoint
+  separateWritable : [frame s, eventStorage s, errnoStorage loader].Pairwise Region.Disjoint
   disjointLoader : (executableRegions s ++ loaderData s.pc).Pairwise Region.Disjoint
   read : ∀ r ∈ [frame s, context s, actionStorage s action, errnoStorage loader],
     s.mem.canRead r.base r.size = true
   write : ∀ r ∈ [frame s, eventStorage s, errnoStorage loader], s.mem.canWrite r.base r.size = true
-  helperRead : ∀ name, loader.binding name = .unresolved →
-    s.mem.canRead (helperStack s).base (helperStack s).size = true
-  helperWrite : ∀ name, loader.binding name = .unresolved →
-    s.mem.canWrite (helperStack s).base (helperStack s).size = true
-  slotsApart : ∀ r ∈ executableRegions s ++ [context s, actionStorage s action],
-    ∀ name, r.Disjoint ⟨lazySlot s.pc name, 8⟩
-  slotRead : ∀ name, s.mem.canRead (lazySlot s.pc name) 8 = true
-  slotWrite : ∀ name, loader.binding name = .unresolved → s.mem.canWrite (lazySlot s.pc name) 8 = true
-  slotBound : ∀ name, s.mem.read64 (lazySlot s.pc name) = importTarget loader s.pc name
-  indexRead : ∀ name, s.mem.canRead (helperPC s.pc name + 8) 4 = true
-  indexBound : ∀ name, s.mem.read32 (helperPC s.pc name + 8) = bindIndex name
-  binderRead : s.mem.canRead (binderSlot s.pc) 8 = true
-  binderBound : s.mem.read64 (binderSlot s.pc) = loader.binder
-  executableReturns : ∀ a ∈ [continuation s, loader.api .sendto, loader.api .errno, loader.binder],
+  slotRead : ∀ name, s.mem.canRead (gotSlot s.pc name) 8 = true
+  slotBound : ∀ name, s.mem.read64 (gotSlot s.pc name) = loader.api name
+  executableReturns : ∀ a ∈ [continuation s, loader.api .sendto, loader.api .errno],
     a.toNat % 4 = 0 ∧ s.mem.canExec a 4 = true ∧ ∀ r ∈ executableRegions s, ¬r.Contains a
-  distinctReturns : [continuation s, loader.api .sendto, loader.api .errno, loader.binder].Nodup
+  distinctReturns : [continuation s, loader.api .sendto, loader.api .errno].Nodup
   owns : Owns table socket
   descriptorFits : socket.descriptor.toNat < 2^31
   wellFormed : action.WellFormed
@@ -128,10 +101,7 @@ structure Entry (loader : Loader) (table : DescriptorTable) (socket : Socket) (a
   actionEncoding : encodeAction s action
 
 def mutable (loader : Loader) (s : State) (p : Address) : Prop :=
-  writable s p ∨ ((∃ name, loader.binding name = .unresolved) ∧ (helperStack s).Contains p) ∨
-    (errnoStorage loader).Contains p ∨
-    (loader.binding .sendto = .unresolved ∧ (Region.mk (lazySlot s.pc .sendto) 8).Contains p) ∨
-    (loader.binding .errno = .unresolved ∧ (Region.mk (lazySlot s.pc .errno) 8).Contains p)
+  writable s p ∨ (errnoStorage loader).Contains p
 
 theorem Entry.validData {loader table socket act s} (e : Entry loader table socket act s)
     (r : Region) (mem : r ∈ [frame s, context s, actionStorage s act, eventStorage s]) : r.Valid := by
@@ -153,19 +123,16 @@ theorem Entry.returnOutside {loader table socket act s} (e : Entry loader table 
 theorem Entry.liveOutside {loader table socket act s} (e : Entry loader table socket act s)
     {r : Region} (region : r ∈ executableRegions s ++ [context s, actionStorage s act])
     {p : Address} (inside : r.Contains p) : ¬mutable loader s p := by
-  have disjoint (w : Region) (mem : w ∈ [frame s, helperStack s, eventStorage s, errnoStorage loader]) :=
+  have disjoint (w : Region) (mem : w ∈ [frame s, eventStorage s, errnoStorage loader]) :=
     e.disjointWrites w mem r (by
       simp only [List.mem_append] at region ⊢
       rcases region with h | h
       · exact .inl (.inl h)
       · exact .inr h) p inside
-  rintro ((stack | event) | ⟨_, helper⟩ | thread | ⟨_, send⟩ | ⟨_, err⟩)
+  rintro ((stack | event) | thread)
   · exact disjoint _ (by simp) stack
   · exact disjoint _ (by simp) event
-  · exact disjoint _ (by simp) helper
   · exact disjoint _ (by simp) thread
-  · exact e.slotsApart r region .sendto p inside send
-  · exact e.slotsApart r region .errno p inside err
 
 structure SendCall where
   descriptor : BitVec 32
@@ -220,7 +187,6 @@ structure Environment where
   completion : Completion
   sendClobber : Volatile
   errnoClobber : Volatile
-  binderClobber : Volatile
 
 def Environment.Ready (env : Environment) (socket : Socket) (action : Action) : Prop :=
   ∀ request, route .macos socket action = .issue request → env.completion.Valid .macos request
@@ -233,29 +199,13 @@ def sendReturn (loader : Loader) (env : Environment) (s : State) : State :=
   | .accepted _ => result
   | .rejected error => result.setMem (result.mem.write32 loader.threadErrno error.toBitVec)
 
-def lazyResume (base : Address) : Import → Address
+def importResume (base : Address) : Import → Address
   | .sendto => sitePC base 30
   | .errno => sitePC base 32
-
-def boundReturn (base : Address) (loader : Loader) (env : Environment) (name : Import) (s : State) : State :=
-  {s with
-    pc := loader.api name, sp := s.sp + 16,
-    mem := s.mem.write64 (lazySlot base name) (loader.api name),
-    regs := ⟨fun i => if 8 < i.toNat ∧ i.toNat < 18 then env.binderClobber.gpr i else s.regs.read i⟩,
-    vregs := ⟨fun i => if i.toNat < 8 then s.vregs.read i
-      else if i.toNat < 16 then (env.binderClobber.simd i).extractLsb' 64 64 ++ (s.vregs.read i).truncate 64
-      else env.binderClobber.simd i⟩,
-    pstate := env.binderClobber.flags, fpsr := env.binderClobber.fpsr}
-
-def BindArguments (base : Address) (name : Import) (s : State) : Prop :=
-  s.readReg64 .lr = lazyResume base name ∧ s.mem.canRead s.sp 16 = true ∧
-  s.mem.read64 s.sp = (bindIndex name).zeroExtend 64 ∧
-  s.mem.read64 (s.sp + 8) = loaderCookie base ∧ s.mem.canWrite (lazySlot base name) 8 = true
 
 inductive Observation where
   | ordinary (access : Discv5.ShellSockaddr.ARM64.Observation)
   | child (access : Discv5.ShellSockaddr.ARM64.Observation)
-  | bind (pc : Address) (operation : Import) (index : BitVec 32) (stack slot : Address)
   | send (pc : Address) (call : SendCall)
   | errno (pc address : Address)
   deriving DecidableEq
@@ -292,21 +242,15 @@ inductive Replay (env : Environment) (loader : Loader) (base stop : Address) :
       Discv5.ShellSockaddr.ARM64.Completed .macos (childBase base) (childReturn base) s events u →
       Replay env loader base stop phase u trace sent final t →
       Replay env loader base stop phase s (events.map Observation.child ++ trace) sent final t
-  | bind {phase final s t trace sent} (name : Import) :
-      s.status = .Running → s.pc ≠ stop → s.pc = loader.binder →
-      BindArguments base name s →
-      Replay env loader base stop phase (boundReturn base loader env name s) trace sent final t →
-      Replay env loader base stop phase s
-        (.bind s.pc name (bindIndex name) s.sp (lazySlot base name) :: trace) sent final t
   | send {s t trace sent final} :
-      s.status = .Running → s.pc ≠ stop → s.pc = loader.api .sendto → s.readReg64 .lr = lazyResume base .sendto →
+      s.status = .Running → s.pc ≠ stop → s.pc = loader.api .sendto → s.readReg64 .lr = importResume base .sendto →
       (arguments s).Permitted s.mem →
       (errorAfter env.completion = .pending → s.mem.canWrite loader.threadErrno 4 = true) →
       Replay env loader base stop (errorAfter env.completion) (sendReturn loader env s) trace sent final t →
       Replay env loader base stop .idle s
         (.send s.pc (arguments s) :: trace) (transferred env.completion s :: sent) final t
   | errno {s t trace sent final} :
-      s.status = .Running → s.pc ≠ stop → s.pc = loader.api .errno → s.readReg64 .lr = lazyResume base .errno →
+      s.status = .Running → s.pc ≠ stop → s.pc = loader.api .errno → s.readReg64 .lr = importResume base .errno →
       Replay env loader base stop .reported (env.errnoClobber.return loader.threadErrno s) trace sent final t →
       Replay env loader base stop .pending s (.errno s.pc loader.threadErrno :: trace) sent final t
 

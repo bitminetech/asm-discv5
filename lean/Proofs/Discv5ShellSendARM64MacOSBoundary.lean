@@ -124,10 +124,9 @@ theorem reachesSendBoundary {loader table socket dest payload s}
   refine ⟨boundaryTrace loader s childTrace, sendBoundary loader env s child, run, ?_,
     importPC _ _ _ _ _, sp, (importLive _ _ _ _ _).trans (childValues entry done).live,
     boundaryPermissions entry env stable layout.1 (afterChildFrame entry done), ?_, stable⟩
-  · unfold boundaryTrace importTrace
-    cases loader.binding .sendto <;>
-      simp [setupTrace, preambleTrace, childCallTrace, familyCheckTrace, sendSetupTrace,
-        saveTrace, stubTrace, helperTrace, commonTrace] <;> omega
+  · simp [boundaryTrace, importTrace, setupTrace, preambleTrace, childCallTrace, familyCheckTrace,
+      sendSetupTrace, saveTrace, stubTrace]
+    omega
   · exact (boundaryArguments _ _ _ _).trans (boundArguments entry (afterChildFrame entry done) layout.1)
 
 /-- This result type has no shell continuation, normal status, event

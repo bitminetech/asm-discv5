@@ -747,7 +747,7 @@
       "function": "discv5_shell_send",
       "isa": "arm64",
       "os": "macos",
-      "profile": "linked-shell-macos-arm64-prebound-send",
+      "profile": "linked-shell-macos-arm64-eager-send",
       "environment": {
         "operations": [
           {
@@ -755,39 +755,21 @@
             "symbol": "_sendto",
             "library": "libSystem",
             "apiAbi": "aapcs64",
-            "offset": 116,
-            "stubDelta": 18768,
-            "helperDelta": 432,
-            "commonDelta": -336,
-            "lazyBindIndex": 460,
-            "slotDelta": 55184,
-            "cookieDelta": 55248,
-            "binderSlotDelta": 38632
+            "offset": 116
           },
           {
             "operation": "__error",
             "symbol": "___error",
             "library": "libSystem",
             "apiAbi": "aapcs64",
-            "offset": 124,
-            "stubDelta": 18456,
-            "helperDelta": 432,
-            "commonDelta": -24,
-            "lazyBindIndex": 0,
-            "slotDelta": 54976,
-            "cookieDelta": 55248,
-            "binderSlotDelta": 38632
+            "offset": 124
           }
         ],
         "flags": 0,
         "runtime": {
-          "macOS": "15.6",
-          "darwin": "24.6.0",
-          "dyld": "1286.10",
-          "libpthread": "536",
-          "xnu": "11417.140.69"
+          "macOSMinimum": "11.0"
         },
-        "fixups": "prebound-at-launch",
+        "fixups": "non-lazy-libSystem-got",
         "cancellation": "enabled-pthread-at-sendto"
       },
       "localCalls": [

@@ -22,13 +22,6 @@ theorem supportedStub (name : Import) :
     ∀ i : Fin (stubInstructions name).length, admits (stubInstructions name)[i.val] = true := by
   cases name <;> decide +kernel
 
-theorem supportedHelper (name : Import) :
-    ∀ i : Fin (helperInstructions name).length, admits (helperInstructions name)[i.val] = true := by
-  cases name <;> decide +kernel
-
-theorem supportedCommon : ∀ i : Fin commonInstructions.length,
-    admits commonInstructions[i.val] = true := by decide +kernel
-
 theorem supportedChild : ∀ i : Fin Discv5.ShellSockaddr.Profile.macos.words.length,
     admits (Discv5.ShellSockaddr.ARM64.instructions .macos)[i.val]! = true := by decide +kernel
 

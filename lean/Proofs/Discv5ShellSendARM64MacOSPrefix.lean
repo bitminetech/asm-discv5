@@ -55,7 +55,6 @@ theorem prefixBound {loader table socket act env s t trace effects other}
       have bound := childLength child completed
       simp only [List.length_append, List.length_map]
       omega
-    | bind _ _ _ api _ _ => exact (distinct.childForeign _ (by simp) (pc.symm.trans api)).elim
     | send _ _ api _ _ _ _ => exact (distinct.childForeign _ (by simp) (pc.symm.trans api)).elim
     | errno _ _ api _ _ => exact (distinct.childForeign _ (by simp) (pc.symm.trans api)).elim
 
