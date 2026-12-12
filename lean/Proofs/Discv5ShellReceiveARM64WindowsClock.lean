@@ -326,8 +326,9 @@ private theorem clock_preserves_savedWord {api table socket deadline owner child
 
 private theorem load_deadline {api table socket deadline owner s}
     (entry : Entry api table socket deadline owner) (stable : Frame owner s)
-    (live : s.status = .Running) (pc : s.pc = pcAt owner.pc ⟨60, by decide⟩)
-    (ptr : s.readReg64 (.gpr 20) = (deadlineWord owner).base) :
+    (live : s.status = .Running) (slot : Slot) (pc : s.pc = pcAt owner.pc slot)
+    (ptr : s.readReg64 (.gpr 20) = (deadlineWord owner).base)
+    (decoded : decode words[slot.val] = some (.ldr .W64 .X64 false (.gpr 9) (.Offset (.gpr 20) 0))) :
     let t := (s.writeReg64 (.gpr 9) deadline.toBitVec).advancePC
     ∃ trace, Replay api owner socket s none trace [] t none ∧ trace.length = 1 := by
   let instr := Instr.ldr .W64 .X64 false (.gpr 9) (.Offset (.gpr 20) 0)
@@ -357,7 +358,67 @@ private theorem load_deadline {api table socket deadline owner s}
     change (Discv5.Action.ARM64.program owner.pc).evalInst
       (.ldr .W64 .X64 false (.gpr 9) (.Offset (.gpr 20) 0#64)) s = _
     rw [Discv5.Action.ARM64.load_gpr _ _ _ _ _ read, a, value]
-  exact arithmetic_step entry stable live ⟨60, by decide⟩ pc (by decide +kernel) loan step
+  exact arithmetic_step entry stable live slot pc decoded loan step
+
+theorem first_clock_and_inputs {api table socket deadline owner}
+    (entry : Entry api table socket deadline owner)
+    (completion : Discv5.ShellNow.ARM64.System.Completion) :
+    ∃ (t : State) (trace : List Trace),
+      Replay api owner socket owner none trace [.clock completion] t none ∧ trace.length ≤ 32 ∧
+      Frame owner t ∧ SavedRegisters owner t ∧ t.status = .Running ∧ t.pc = pcAt owner.pc ⟨11, by decide⟩ ∧
+      t.sp = localBase owner ∧ t.readReg64 (.gpr 19) = (context owner).base ∧
+      t.readReg64 (.gpr 20) = (deadlineWord owner).base ∧ t.readReg64 (.gpr 21) = (event owner).base ∧
+      t.readReg64 (.gpr 9) = deadline.toBitVec ∧
+      t.readReg64 .x0 = Discv5.ShellNow.ARM64.System.result .windows completion.value := by
+  let pre := parkedEvent owner
+  let child := firstClockState owner pre
+  let sample := Discv5.ShellNow.ARM64.System.epilogueState .windows api.clock completion child
+  obtain ⟨headTrace, prologue, headLen, stable, saved, live, pc, sp, src, deadlinePtr, output⟩ := prepare entry
+  obtain ⟨callTrace, call, callLen⟩ := first_clock_call entry stable live pc
+  obtain ⟨clock, abi, sampleFrame, value⟩ :=
+    clock_child (child := child) entry stable live rfl sp (.inl rfl) completion
+  have sampleSP : sample.sp = localBase owner := abi.2.2.1.trans sp
+  have sampleSrc : sample.readReg64 (.gpr 19) = (context owner).base :=
+    (abi.2.2.2.1 19 (by decide)).trans src
+  have sampleDeadline : sample.readReg64 (.gpr 20) = (deadlineWord owner).base :=
+    (abi.2.2.2.1 20 (by decide)).trans deadlinePtr
+  have sampleOutput : sample.readReg64 (.gpr 21) = (event owner).base :=
+    (abi.2.2.2.1 21 (by decide)).trans output
+  have samplePC : sample.pc = pcAt owner.pc ⟨10, by decide⟩ := abi.1
+  have sampleSaved : SavedRegisters owner sample := by
+    obtain ⟨fp, l, r19, r20, r21, r22, r23, r24⟩ := saved
+    have word (off : Nat) (fits : off + 8 ≤ 64) :=
+      clock_preserves_savedWord (child := child) entry sp completion off fits
+    have a := word 0 (by decide)
+    simp only [BitVec.add_zero] at a
+    exact ⟨a.trans fp, (word 8 (by decide)).trans l, (word 16 (by decide)).trans r19,
+      (word 24 (by decide)).trans r20, (word 32 (by decide)).trans r21,
+      (word 40 (by decide)).trans r22, (word 48 (by decide)).trans r23, (word 56 (by decide)).trans r24⟩
+  obtain ⟨loadTrace, load, loadLen⟩ :=
+    load_deadline entry sampleFrame abi.2.1 ⟨10, by decide⟩ samplePC sampleDeadline (by decide +kernel)
+  let t := (sample.writeReg64 (.gpr 9) deadline.toBitVec).advancePC
+  have tPC : t.pc = pcAt owner.pc ⟨11, by decide⟩ := by
+    change sample.pc + 4#64 = _
+    rw [samplePC]
+    simp [pcAt, BitVec.add_assoc]
+  have keep (u : State) (v : Address) :
+      let w := (u.writeReg64 (.gpr 9) v).advancePC
+      w.status = u.status ∧ w.sp = u.sp ∧ w.mem = u.mem ∧
+      w.readReg64 (.gpr 19) = u.readReg64 (.gpr 19) ∧
+      w.readReg64 (.gpr 20) = u.readReg64 (.gpr 20) ∧
+      w.readReg64 (.gpr 21) = u.readReg64 (.gpr 21) ∧
+      w.readReg64 (.gpr 9) = v ∧ w.readReg64 .x0 = u.readReg64 .x0 :=
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  obtain ⟨ready, stackPtr, memory, contextPtr, inputPtr, eventPtr, deadlineValue, nowValue⟩ := keep sample deadline.toBitVec
+  have tFrame := frame_same_memory memory.symm sampleFrame
+  have tSaved : SavedRegisters owner t := by simpa only [SavedRegisters, memory] using sampleSaved
+  refine ⟨t, _, (((prologue.append call).append clock).append load), ?_, tFrame, tSaved,
+    ready.trans abi.2.1, tPC, stackPtr.trans sampleSP, contextPtr.trans sampleSrc,
+    inputPtr.trans sampleDeadline, eventPtr.trans sampleOutput, deadlineValue, nowValue.trans value⟩
+  simp only [List.length_append, List.length_map, headLen, callLen, loadLen]
+  have count := Discv5.ShellNow.ARM64.System.trace_length .windows api.clock child
+  change (Discv5.ShellNow.ARM64.System.trace .windows api.clock child).length ≤ 21 at count
+  omega
 
 theorem confirm_clock_and_return {api table socket deadline owner s}
     (entry : Entry api table socket deadline owner) (stable : Frame owner s)
@@ -397,7 +458,7 @@ theorem confirm_clock_and_return {api table socket deadline owner s}
       (word 24 (by decide)).trans r20, (word 32 (by decide)).trans r21, (word 40 (by decide)).trans r22,
       (word 48 (by decide)).trans r23, (word 56 (by decide)).trans r24⟩
   let t := (sample.writeReg64 (.gpr 9) deadline.toBitVec).advancePC
-  obtain ⟨loadTrace, load, loadCount⟩ := load_deadline entry sampleFrame abi.2.1 samplePC sampleDeadline
+  obtain ⟨loadTrace, load, loadCount⟩ := load_deadline entry sampleFrame abi.2.1 ⟨60, by decide⟩ samplePC sampleDeadline (by decide +kernel)
   have tPC : t.pc = pcAt owner.pc ⟨61, by decide⟩ := by
     change sample.pc + 4#64 = _
     rw [samplePC]

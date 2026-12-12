@@ -684,4 +684,77 @@ theorem poll_timeout_and_return {api table socket deadline owner s}
       by simp only [List.length_append, pollLen, chooseLen, checkLen, PollCompletion.status, if_neg (by decide : (0#32) ≠ -1)]; omega,
       returned, size, tag, by simpa only [immediate, false_or] using diagnostic⟩
 
+def firstInterval (deadline : UInt64) (first : Completion) : Nat :=
+  WindowsWait.interval deadline
+    (UInt64.ofBitVec (Discv5.ShellNow.ARM64.System.result .windows first.value))
+
+theorem reaches_poll_setup {api table socket deadline owner}
+    (entry : Entry api table socket deadline owner) (first : Completion) :
+    ∃ (s : State) (trace : List Trace),
+      Replay api owner socket owner none trace [.clock first] s none ∧ trace.length ≤ 38 ∧
+      Frame owner s ∧ SavedRegisters owner s ∧ s.status = .Running ∧ s.sp = localBase owner ∧
+      s.pc = pcAt owner.pc ⟨17, by decide⟩ ∧
+      s.readReg64 (r 19) = (context owner).base ∧ s.readReg64 (r 20) = (deadlineWord owner).base ∧
+      s.readReg64 (r 21) = (event owner).base ∧
+      ((s.readReg64 .x2).truncate 32).toNat = firstInterval deadline first ∧
+      ((s.readReg64 (r 22)).truncate 32).toNat = firstInterval deadline first := by
+  obtain ⟨a, _, clock, clockLen, frame, saved, ready, pc, sp, src, input, output, deadlineValue, firstValue⟩ :=
+    first_clock_and_inputs entry first
+  obtain ⟨_, interval, len, nextPC, live, mem, stk, contextPtr, deadlinePtr, eventPtr⟩ :=
+    calculate_interval_replay entry frame ready pc
+  let s := calculateInterval owner.pc a
+  have stable := frame_same_memory mem.symm frame
+  have intact : SavedRegisters owner s := by simpa only [SavedRegisters, mem] using saved
+  obtain ⟨v, savedV⟩ := interval_registers owner.pc a
+  have count : ((s.readReg64 .x2).truncate 32).toNat = firstInterval deadline first := by
+    change (BitVec.truncate 32 ((calculateInterval owner.pc a).readReg64 .x2)).toNat = _
+    rw [v, deadlineValue, firstValue]
+    exact WindowsWait.pollArgument deadline _
+  have savedV32 : ((s.readReg64 (r 22)).truncate 32).toNat = firstInterval deadline first := by
+    change ((calculateInterval owner.pc a).readReg64 (r 22) |>.truncate 32).toNat = _
+    rw [savedV, deadlineValue, firstValue]
+    have low (x : BitVec 32) : (x.zeroExtend 64).truncate 32 = x := by bv_decide
+    rw [low]
+    exact WindowsWait.pollArgument deadline _
+  exact ⟨s, _, clock.append interval, by simp only [List.length_append, len]; omega,
+    stable, intact, live, stk.trans sp, nextPC, contextPtr.trans src, deadlinePtr.trans input,
+    eventPtr.trans output, count, savedV32⟩
+
+theorem execute_poll_failure {api table socket deadline owner}
+    (entry : Entry api table socket deadline owner) (first : Completion)
+    (e : UInt32) (valid : validError .windows e) (flags : Option (BitVec 16))
+    (pollRegisters errorRegisters : Completion) :
+    ∃ out trace args,
+      Replay api owner socket owner none trace
+        [.clock first, .poll args (.failed e valid flags) pollRegisters, .lastError e errorRegisters] out none ∧
+      args.arguments socket (firstInterval deadline first) ∧ trace.length ≤ 70 ∧ Returned owner out ∧
+      out.mem.read64 (event owner).base = 24 ∧ out.mem.read64 ((event owner).base + 8) = 8 ∧
+      out.mem.read64 ((event owner).base + 16) = e.toBitVec.zeroExtend 64 := by
+  obtain ⟨s, _, initial, initLen, frame, saved, ready, sp, pc, src, _, output, interval, _⟩ :=
+    reaches_poll_setup entry first
+  obtain ⟨out, _, args, tail, reads, tailLen, returned, size, tag, errno⟩ :=
+    poll_failure_and_return entry frame ready sp saved src pc output (firstInterval deadline first) interval
+      (WindowsWait.interval_fits _ _) e valid flags pollRegisters errorRegisters
+  exact ⟨out, _, args, initial.append tail, reads, by simp only [List.length_append, tailLen]; omega,
+    returned, size, tag, errno⟩
+
+theorem execute_poll_timeout {api table socket deadline owner}
+    (entry : Entry api table socket deadline owner) (first : Completion)
+    (pollRegisters confirmation : Completion) :
+    ∃ out trace args,
+      Replay api owner socket owner none trace
+        (.clock first :: .poll args .timedOut pollRegisters ::
+          if firstInterval deadline first = 0 then [] else [.clock confirmation]) out none ∧
+      args.arguments socket (firstInterval deadline first) ∧ trace.length ≤ 93 ∧ Returned owner out ∧
+      out.mem.read64 (event owner).base = 24 ∧ out.mem.read64 ((event owner).base + 8) = 8 ∧
+      out.mem.read64 ((event owner).base + 16) =
+        (if firstInterval deadline first = 0 ∨ deadline.toNat ≤
+            (Discv5.ShellNow.ARM64.System.result .windows confirmation.value).toNat then 0 else 1237) := by
+  obtain ⟨s, _, initial, initLen, frame, saved, ready, sp, pc, src, input, output, interval, intervalSaved⟩ :=
+    reaches_poll_setup entry first
+  obtain ⟨out, _, args, tail, reads, tailLen, returned, size, tag, diagnostic⟩ :=
+    poll_timeout_and_return entry frame ready sp saved src pc output input (firstInterval deadline first) interval
+      (WindowsWait.interval_fits _ _) intervalSaved pollRegisters confirmation
+  exact ⟨out, _, args, initial.append tail, reads, by simp only [List.length_append]; omega, returned, size, tag, diagnostic⟩
+
 end Discv5.ShellReceive.ARM64.Windows
