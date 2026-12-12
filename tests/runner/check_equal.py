@@ -209,6 +209,11 @@ def load_only_proofs(claim):
     if (claim_key(claim) == ("discv5_shell_send", "arm64", "macos")
         and claim["proofModule"] == "Equal.Discv5ShellSendARM64MacOS"):
         return {("discv5_shell_sockaddr", "arm64", "windows"): "Equal.Discv5ShellSockaddrARM64Windows"}
+    # Shared x86 ambient and peer lemmas load LinuxChild. The Intel Mac proof
+    # must use the macOS Sockaddr theorem for its actual child call.
+    if (claim_key(claim) == ("discv5_shell_send", "x86_64", "macos")
+        and claim["proofModule"] == "Equal.Discv5ShellSendX86_64MacOS"):
+        return {("discv5_shell_sockaddr", "x86_64", "linux"): "Equal.Discv5ShellSockaddrX86_64Linux"}
     return {}
 
 

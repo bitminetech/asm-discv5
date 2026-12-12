@@ -807,6 +807,49 @@
     },
     {
       "function": "discv5_shell_send",
+      "isa": "x86_64",
+      "os": "macos",
+      "profile": "linked-shell-macos-x86-64-eager-send",
+      "environment": {
+        "operations": [
+          {
+            "operation": "sendto",
+            "symbol": "_sendto",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 111
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 122
+          }
+        ],
+        "flags": 0,
+        "runtime": {
+          "macOSMinimum": "11.0"
+        },
+        "fixups": "non-lazy-libSystem-got",
+        "cancellation": "enabled-pthread-at-sendto"
+      },
+      "localCalls": [
+        {
+          "offset": 76,
+          "function": "discv5_shell_sockaddr"
+        }
+      ],
+      "entryAlignment": 1,
+      "executableExtent": 156,
+      "macosSymbol": "_discv5_shell_send",
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSendX86_64MacOS",
+      "requirements": "Discv5.ShellSend.X86_64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellSendX86_64MacOS"
+    },
+    {
+      "function": "discv5_shell_send",
       "isa": "arm64",
       "os": "macos",
       "profile": "linked-shell-macos-arm64-eager-send",
