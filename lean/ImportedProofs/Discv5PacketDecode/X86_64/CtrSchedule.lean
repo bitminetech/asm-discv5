@@ -7,7 +7,8 @@ open X86 Crypto.Baseline
 open Crypto.AES128CTR.X86_64
 open Crypto.X86_64 (Environment Event MemoryEffect ObservedByte ReportedAccess platformState)
 open Crypto.ARM64.Imported (DataAccess)
-open Crypto.HMACSHA256 (regionSlice_inside)
+open Crypto.HMACSHA256 (EncodedByteList regionSlice_inside)
+open Crypto.X86_64 (byteView)
 
 structure CtrScopeInside (outer inner : BorrowScope) : Prop where
   read : ∀ address, inner.protected address → outer.protected address
@@ -104,5 +105,38 @@ theorem ctr_keeps_platform {base : Val} {a : Authority} {scope : BorrowScope} {e
   | nil => rfl
   | @step tick s out routine op tail data live fetched form seen grants race rest ih =>
     exact ih.trans (form.platform {s with mem := env.memory tick s} live)
+
+theorem Entry.unmask_call {p : Program} {a : Authority} {initial child : Cpu} {packet : ByteList}
+    {node : EthLibPacket.Networking.Discv5.NodeId} {iv : EthLibPacket.Cryptography.Aes.Block}
+    (entry : Entry p a initial packet node) (ready : CtrReady p initial child packet.bytes node iv)
+    (peer : Environment (p.scope initial packet.size)) (tick : Nat) :
+    ∃ (out : Cpu) (events : List Event) (call : WrapperInvocation p.ctr) (inner : call.Environment),
+      call.cpu = child ∧ call.authority = ctrAuthority p.ctr child a ∧
+      (∀ i s, inner.memory i s = peer.memory (tick + i) s) ∧
+      (∀ i s, inner.event i s = peer.event (tick + i) s) ∧
+      CtrScheduledRun p.ctr call.authority inner 0 call.cpu events out ∧ events.length ≤ call.bound ∧
+      WrapperResult call out ∧ platformState out = platformState child ∧
+      EncodedByteList (byteView out.mem) (child.regs.get .rcx) (maskOutput packet.bytes node iv) ∧
+      (∀ e ∈ events, CallAccess (p.scope initial packet.size) (ReportedAccess e.1 e.2.1 e.2.2)) ∧
+      ∀ x, (p.scope initial packet.size).protected x →
+        ¬call.scope.exclusive x → out.mem.read x = child.mem.read x := by
+  obtain ⟨call, cpu, auth, scope, referenceEq⟩ := entry.ctr_invocation ready
+  have inside : CtrScopeInside (p.scope initial packet.size) call.scope := scope.symm ▸
+    entry.ctr_scope_inside ready.ptr
+  let inner : call.Environment := inside.environment peer tick
+  obtain ⟨out, events, ran, bound, result, grants⟩ := ctr_returns call inner
+  have output := (result.output (maskOutput packet.bytes node iv)
+    (congrArg Prod.snd referenceEq)).2.2
+  have platform := ctr_keeps_platform ran
+  rw [cpu] at platform output
+  have frame := ctr_scope_frame ran grants
+    (held := (p.scope initial packet.size).protected) (fun i s x h => peer.keeps (tick + i) s x h)
+  refine ⟨out, events, call, inner, cpu, auth, fun _ _ => rfl, fun _ _ => rfl, ran, bound, result,
+    platform, output, ?_, ?_⟩
+  · intro e present
+    obtain ⟨r, w, release, protect⟩ := grants e present
+    exact ⟨fun x h => inside.read x (r x h), fun x h => inside.write x (w x h), release, protect⟩
+  · intro x held readonly
+    simpa only [cpu] using frame x held readonly
 
 end Discv5.PacketDecode.X86_64
