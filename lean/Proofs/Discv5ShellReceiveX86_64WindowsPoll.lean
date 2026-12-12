@@ -539,4 +539,61 @@ theorem poll_dispatch {g api table socket deadline owner s}
     exact ⟨f, _, (((replayA.append replayB).append replayD).append replayE).append replayF,
       next, by simp only [List.length_append, List.length_cons, List.length_nil, if_neg failed], fLive, fReg, fMem⟩
 
+private def testInterval : Instr := ⟨.bin .test .d (.reg .r14) (.reg .r14), 3⟩
+private def jumpExpired : Instr := ⟨.jcc .e 27, 2⟩
+
+/-- A zero poll status enters this block. The saved capped interval distinguishes
+an already-confirmed zero-duration poll from a wait that needs a second clock read. -/
+theorem poll_timeout_dispatch {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (pc : s.rip = (Site.wrapper ⟨61, by decide⟩).pc owner.rip) :
+    ∃ (out : Cpu) (trace : List Trace),
+      Replay g api owner socket s none trace [] out none ∧ trace.length = 2 ∧
+      out.rip = (Site.wrapper (if s.regs.r14.truncate 32 = 0 then ⟨70, by decide⟩ else ⟨63, by decide⟩)).pc
+        owner.rip ∧ out.ms = none ∧ out.regs = s.regs ∧ out.mem = s.mem := by
+  let test := step testInterval s
+  let branch := step jumpExpired test
+  have effect : test = {s with
+      flags := Flags.logic .d (Value.trunc .d ((s.getReg .d .r14) &&& (s.getReg .d .r14)))
+        (s.oracle.bits s.oracle.cursor) s.flags
+      oracle := {s.oracle with cursor := s.oracle.cursor + 1}
+      rip := s.rip + 3} := by
+    simp [test, testInterval, step, wellFormed2, Operand.isMem, Cpu.stopped, live, Cpu.getReg,
+      Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Regs.get, Cpu.undefBit, Oracle.draw]
+  have testLive : test.ms = none := by rw [effect]; exact live
+  have testPC : test.rip = (Site.wrapper ⟨62, by decide⟩).pc owner.rip := by
+    rw [effect, pc]
+    simp only [Site.pc, BitVec.add_assoc]
+    rfl
+  have testFrame : Frame owner test := by rw [effect]; exact stable
+  have taken : Cc.e.eval test.flags = (s.regs.r14.truncate 32 == 0) := by
+    rw [effect]
+    change Cc.e.eval (Flags.logic .d _ _ s.flags) = _
+    rw [timeout_taken]
+    have low (x : Val) : (Value.trunc .d ((Value.trunc .d x) &&& (Value.trunc .d x))).truncate 32
+        = x.truncate 32 := by simp [Value.trunc, Size.mask]; bv_decide
+    change ((Value.trunc .d ((Value.trunc .d s.regs.r14) &&& (Value.trunc .d s.regs.r14))).truncate 32
+      == 0) = _
+    rw [low]
+  have target : canonical (test.rip + 2 + 27) = true := by
+    rw [testPC]
+    simp only [Site.pc, BitVec.add_assoc]
+    exact poll_target_canonical entry 287 (by decide)
+  have branchEffect : branch = {test with
+      rip := if s.regs.r14.truncate 32 == 0 then test.rip + 2 + 27 else test.rip + 2} := by
+    change step jumpExpired test = _
+    rw [jumpExpired, step_jcc .e 27 testLive (fun _ => target), taken]
+    rfl
+  have first := poll_branch_step entry stable ⟨61, by decide⟩ live pc testInterval
+    (by decide +kernel) rfl rfl none
+  have second := poll_branch_step entry testFrame ⟨62, by decide⟩ testLive testPC jumpExpired
+    (by decide +kernel) rfl rfl none
+  refine ⟨branch, _, first.append second, rfl, ?_, ?_, ?_, ?_⟩
+  · rw [branchEffect, testPC]
+    by_cases zero : s.regs.r14.truncate 32 = 0 <;>
+      simp only [beq_iff_eq, zero, if_true, if_false, Site.pc, BitVec.add_assoc] <;> rfl
+  · rw [branchEffect, effect]; exact live
+  · rw [branchEffect, effect]
+  · rw [branchEffect, effect]
+
 end Discv5.ShellReceive.X86_64.Windows
