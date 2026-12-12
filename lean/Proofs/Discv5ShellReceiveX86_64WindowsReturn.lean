@@ -52,10 +52,9 @@ theorem pop_properties (owner s : Cpu) (pc : s.rip = owner.rip + 0x13e)
         split <;> split <;> split <;> omega
       rw [shift]
 
-private theorem stack_spill {g api table socket deadline owner}
-    (entry : Entry g api table socket deadline owner) (n : Nat) (positive : 0 < n) (fit : n ≤ 6) :
-    Reads g owner (spillAddress owner n) 8 := by
-  have stackRead : stack owner ∈ ownerReads owner := by simp [ownerReads]
+theorem spill_in_stack {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) {n j : Nat} (positive : 0 < n) (fit : n ≤ 6) (inside : j < 8) :
+    (stack owner).Contains (spillAddress owner n + BitVec.ofNat 64 j) := by
   have stackValid := entry.regionsValid (stack owner) (by simp [ownerWrites])
   have sum : BitVec.ofNat 64 (8 * n) + BitVec.ofNat 64 (304 - 8 * n) = 304#64 := by
     rw [← BitVec.ofNat_add, show 8 * n + (304 - 8 * n) = 304 by omega]
@@ -69,13 +68,17 @@ private theorem stack_spill {g api table socket deadline owner}
     calc
       a + -b = a + -b + (-c + c) := by rw [BitVec.add_left_neg, BitVec.add_zero]
       _ = a + (-b + -c) + c := by ac_rfl
-  have span (j : Nat) (inside : j < 8) : (stack owner).Contains (spillAddress owner n + BitVec.ofNat 64 j) := by
-    rw [same, BitVec.add_assoc, ← BitVec.ofNat_add]
-    apply Discv5.Bucket.X86_64.offset_in stackValid
-    change 304 - 8 * n + j < 304
-    omega
-  exact ⟨fun j inside => ⟨stack owner, stackRead, span j inside⟩,
-    fun j inside => entry.reads _ (by simp) _ (span j inside)⟩
+  rw [same, BitVec.add_assoc, ← BitVec.ofNat_add]
+  apply Discv5.Bucket.X86_64.offset_in stackValid
+  change 304 - 8 * n + j < 304
+  omega
+
+private theorem stack_spill {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) (n : Nat) (positive : 0 < n) (fit : n ≤ 6) :
+    Reads g owner (spillAddress owner n) 8 := by
+  have stackRead : stack owner ∈ ownerReads owner := by simp [ownerReads]
+  exact ⟨fun j inside => ⟨stack owner, stackRead, spill_in_stack entry positive fit inside⟩,
+    fun j inside => entry.reads _ (by simp) _ (spill_in_stack entry positive fit inside)⟩
 
 private theorem pop_loan {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner) (n : Nat) (fit : n < 6)
