@@ -191,6 +191,12 @@ private theorem prepare_layout (owner : Cpu) (live : owner.ms = none)
       Cpu.writeOperand, wellFormed2, Operand.isMem, Regs.get, Regs.set, Value.writeView, Value.trunc,
       Flags.subResult, Size.mask, full, BitVec.add_assoc, BitVec.sub_sub, prologueOffset]
 
+theorem prepared_direction (owner : Cpu) (live : owner.ms = none) :
+    (preparedState owner 4).flags.df = owner.flags.df := by
+  simp [preparedState, prepareInstructions, afterPush, step, Cpu.stopped, live, Cpu.getReg,
+    Cpu.setReg, Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand, wellFormed2,
+    Operand.isMem, Regs.get, Regs.set, Flags.sub, Flags.fromResult]
+
 theorem prepare_replay {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (n : Nat) (fit : n ≤ 4) :
     Replay g api owner socket owner none (preparedTrace owner n) [] (preparedState owner n) none := by

@@ -295,7 +295,7 @@ theorem first_clock_ready {g api table socket deadline owner}
       trace.length = 22 ∧ next.ms = none ∧ next.rip = owner.rip + 0x1f ∧ next.regs.rsp = localBase owner ∧
       next.regs.rax = completion.value / 10000 ∧ next.regs.rbx = (context owner).base ∧
       next.regs.rbp = (deadlineWord owner).base ∧ next.regs.r12 = (event owner).base ∧
-      Frame owner next ∧ SavedRegisters owner next := by
+      Frame owner next ∧ SavedRegisters owner next ∧ next.flags.df = false := by
   let s := preparedState owner 4
   let child := firstClockState owner s
   obtain ⟨prologue, live, pc, rsp, src, dPtr, outPtr, stable, saved⟩ := reaches_first_clock_call entry
@@ -312,8 +312,10 @@ theorem first_clock_ready {g api table socket deadline owner}
   have deadlinePtr : next.regs.rbp = (deadlineWord owner).base := (abi.2.2.2.1 .rbp (by simp)).trans dPtr
   have eventPtr : next.regs.r12 = (event owner).base := (abi.2.2.2.1 .r12 (by simp)).trans outPtr
   have kept := clock_saved entry checked childSP callMem saved completion
+  have direction : next.flags.df = false :=
+    abi.2.2.2.2.2.1.trans ((prepared_direction owner entry.running).trans entry.direction)
   exact ⟨next, _, (prologue.append call).append clock, rfl, abi.1, abi.2.1.trans link, stack,
-    value, contextPtr, deadlinePtr, eventPtr, frame, kept⟩
+    value, contextPtr, deadlinePtr, eventPtr, frame, kept, direction⟩
 
 theorem confirm_clock_and_return {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner)

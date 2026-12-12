@@ -103,4 +103,36 @@ theorem execute_transfer {api table socket deadline owner s}
     result.2, fun a apart => (preserved a apart).trans (congrArg (fun m : Memory => m.cells a) tMem),
     eventResult⟩
 
+theorem execute_receive_success {api table socket deadline owner}
+    (entry : Entry api table socket deadline owner) (first pollRegisters : Completion)
+    (flags : BitVec 16) (nonzero : flags ≠ 0) :
+    ∃ pollArgs call, pollArgs.arguments socket (firstInterval deadline first) ∧
+      ∀ (registers : Completion) (c : ReceiveCompletion socket) (d : Datagram),
+      c.reply = .transferred d → receiveSenderValid call c →
+      let expected := Discv5.ShellEndpoint.reference d.sender
+      let length := BitVec.ofNat 64 d.bytes.length
+      ∃ out trace endpoint,
+        Replay api owner socket owner none trace
+          [.clock first, .poll pollArgs (.signaled flags nonzero) pollRegisters,
+            .receive (receiveCall call) c registers] out none ∧
+        (receiveCall call).arguments socket ∧ trace.length ≤ 146 ∧ Returned owner out ∧
+        readEndpoint endpoint ((event owner).base + 16) = expected.2 ∧
+        (∀ a, ¬Discv5.ShellSockaddr.ARM64.Within ((event owner).base + 16) 32 a →
+          endpoint.cells a = (receiveMemory c call).cells a) ∧
+        (if expected.1 = 0 then
+          out.mem = idleMemory endpoint (event owner).base 10047 ∧
+          out.mem.read64 (event owner).base = 24 ∧ out.mem.read64 ((event owner).base + 8) = 8 ∧
+          out.mem.read64 ((event owner).base + 16) = 10047
+        else
+          out.mem = zeroBytes (packetMemory endpoint (event owner).base length)
+            ((event owner).base + BitVec.ofNat 64 (56 + d.bytes.length)) (tailPadding d.bytes.length)) := by
+  obtain ⟨s, _, pollArgs, arrived, polls, arriveLen, frame, saved, live, sp, pc, src, eventPtr⟩ :=
+    reaches_receive entry first pollRegisters flags nonzero
+  refine ⟨pollArgs, receiveAPIState api socket owner s, polls, ?_⟩
+  intro registers c d transferred sender
+  obtain ⟨out, _, endpoint, delivery, arguments, deliveryLen, returned, decoded, kept, eventResult⟩ :=
+    execute_transfer entry frame saved live sp pc src eventPtr registers c d transferred sender
+  exact ⟨out, _, endpoint, arrived.append delivery, arguments, by simp only [List.length_append]; omega,
+    returned, decoded, kept, eventResult⟩
+
 end Discv5.ShellReceive.ARM64.Windows

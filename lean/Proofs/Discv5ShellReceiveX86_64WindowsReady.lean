@@ -96,20 +96,20 @@ theorem reaches_receive {g api table socket deadline owner}
       args.arguments socket (firstInterval deadline first) ∧ trace.length ≤ 44 ∧
       Frame owner s ∧ SavedRegisters owner s ∧ s.ms = none ∧ s.regs.rsp = localBase owner ∧
       s.rip = owner.rip + 121#64 ∧ s.regs.rbx = (context owner).base ∧
-      s.regs.r12 = (event owner).base := by
+      s.regs.r12 = (event owner).base ∧ s.flags.df = false := by
   let c : PollCompletion := .signaled flags nonzero
-  obtain ⟨t, _, initial, initLen, stable, saved, live, sp, pc, src, _, output, timeout, _⟩ :=
+  obtain ⟨t, _, initial, initLen, stable, saved, live, sp, pc, src, _, output, timeout, _, direction⟩ :=
     reaches_poll_setup entry first
-  obtain ⟨a, _, args, poll, reads, len, aLive, aPC, aSP, aStatus, aFrame, aSaved, aOutput, _, _, aContext⟩ :=
+  obtain ⟨a, _, args, poll, reads, len, aLive, aPC, aSP, aStatus, aFrame, aSaved, aOutput, _, _, aContext, aDF⟩ :=
     poll_native_return entry stable live sp src pc (firstInterval deadline first) timeout
       (WindowsWait.interval_fits _ _) pollRegisters c saved
-  obtain ⟨s, ts, choose, sPC, chooseLen, sLive, regs, memory⟩ := poll_dispatch entry aFrame aLive aPC c aStatus
+  obtain ⟨s, ts, choose, sPC, chooseLen, sLive, regs, memory, sDF⟩ := poll_dispatch entry aFrame aLive aPC c aStatus
   change ts.length = 5 at chooseLen
   have saved : SavedRegisters owner s := by simpa only [SavedRegisters, memory] using aSaved
   exact ⟨s, _, args, (initial.append poll).append choose, reads,
     by simp only [List.length_append, len, chooseLen]; omega, frame_with_same_mem aFrame memory, saved,
     sLive, (congrArg Regs.rsp regs).trans aSP, sPC, (congrArg Regs.rbx regs).trans (aContext.trans src),
-    (congrArg Regs.r12 regs).trans (aOutput.trans output)⟩
+    (congrArg Regs.r12 regs).trans (aOutput.trans output), sDF.trans (aDF.trans direction)⟩
 
 theorem execute_receive_failure {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (first pollRegisters receiveRegisters errorRegisters : Completion)
@@ -128,7 +128,7 @@ theorem execute_receive_failure {g api table socket deadline owner}
   have valid (t : Cpu) : receiveSenderValid t c := by
     unfold receiveSenderValid
     cases reply : c.reply <;> simp_all [ReceiveCompletion.lastError]
-  obtain ⟨s, _, pollArgs, initial, reads, initLen, frame, saved, live, sp, pc, src, output⟩ :=
+  obtain ⟨s, _, pollArgs, initial, reads, initLen, frame, saved, live, sp, pc, src, output, _⟩ :=
     reaches_receive entry first pollRegisters flags nonzero
   let call := receiveAPIState api owner s
   let next := nativeReturn receiveRegisters c.status (receiveMemory c call) call

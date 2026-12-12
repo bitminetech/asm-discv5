@@ -192,7 +192,8 @@ theorem calculate_interval_replay {g api table socket deadline owner s}
       (calculateInterval s).mem = s.mem ∧
       (calculateInterval s).regs.r8 = pollIntervalWord s.regs.r8 s.regs.rcx ∧
       (calculateInterval s).regs.r14 = ((pollIntervalWord s.regs.r8 s.regs.rcx).truncate 32).zeroExtend 64 ∧
-      intervalProtected (calculateInterval s) = intervalProtected s := by
+      intervalProtected (calculateInterval s) = intervalProtected s ∧
+      (calculateInterval s).flags.df = s.flags.df := by
   let a := step subtract s
   let b := step skipClear a
   let c := if a.flags.cf then step clear b else b
@@ -305,7 +306,7 @@ theorem calculate_interval_replay {g api table socket deadline owner s}
     saveCap (by decide +kernel) rfl rfl
   have state := cap_save f fLive
   refine ⟨_, (((cStep.append dStep).append eStep).append fStep).append last, ?_, ?_, ?_, ?_,
-    (interval_registers s live canon).1, (interval_registers s live canon).2, ?_⟩
+    (interval_registers s live canon).1, (interval_registers s live canon).2, ?_, ?_⟩
   · simp only [List.length_append, List.length_cons, List.length_nil]
     omega
   · change result.ms = none
@@ -343,6 +344,26 @@ theorem calculate_interval_replay {g api table socket deadline owner s}
     have fc : intervalProtected f = intervalProtected e := by dsimp only [f]; rw [fState]; rfl
     have lastKeeps : intervalProtected result = intervalProtected f := by dsimp only [result]; rw [state]; rfl
     exact lastKeeps.trans (fc.trans (ec.trans (dc.trans cc)))
+  · have aDF : a.flags.df = s.flags.df := by
+      dsimp only [a]
+      rw [aState]
+      rfl
+    have bDF : b.flags.df = s.flags.df := by rw [bState]; exact aDF
+    have clearDF : (step clear b).flags.df = b.flags.df := by
+      simp [clear, step, wellFormed2, Operand.isMem, Cpu.stopped, bLive, Cpu.getReg, Cpu.setReg,
+        Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand, Regs.get, Regs.set, Cpu.undefBit,
+        Oracle.draw, Flags.logic, Flags.fromResult]
+    have cDF : c.flags.df = s.flags.df := by
+      by_cases borrow : a.flags.cf <;> simp only [c, borrow, if_true, if_false]
+      · exact clearDF.trans bDF
+      · exact bDF
+    have dDF : d.flags.df = s.flags.df := by dsimp only [d]; rw [dState]; exact cDF
+    have eDF : e.flags.df = s.flags.df := by dsimp only [e]; rw [eState]; exact dDF
+    have fDF : f.flags.df = s.flags.df := by dsimp only [f]; rw [fState]; exact eDF
+    change result.flags.df = _
+    dsimp only [result]
+    rw [state]
+    exact fDF
 
 private def compareSample : Instr :=
   ⟨.bin .cmp .q (.reg .rax) (.mem {base := some .rbp}), 4⟩

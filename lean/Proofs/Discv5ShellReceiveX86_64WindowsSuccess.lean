@@ -158,4 +158,38 @@ theorem execute_transfer {g api table socket deadline owner s}
   exact ⟨out, _, normalized.mem, (ready.append normalize).append finish, args,
     by simp only [List.length_append, recvLen, dispatchLen]; omega, returned, result.2, payloadKept, eventResult⟩
 
+theorem execute_receive_success {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) (first pollRegisters : Completion)
+    (flags : BitVec 16) (nonzero : flags ≠ 0) :
+    ∃ pollArgs call, pollArgs.arguments socket (firstInterval deadline first) ∧
+      ∀ (registers : Completion) (c : ReceiveCompletion socket) (d : Datagram),
+      c.reply = .transferred d → receiveSenderValid call c →
+      let expected := Discv5.ShellEndpoint.reference d.sender
+      let length := BitVec.ofNat 64 d.bytes.length
+      let transport := nativeReturn registers c.status (receiveMemory c call) call
+      ∃ out trace endpoint,
+        Replay g api owner socket owner none trace
+          [.clock first, .poll pollArgs (.signaled flags nonzero) pollRegisters,
+            .receive (receiveCall call) c registers] out none ∧
+        (receiveCall call).arguments socket ∧ trace.length ≤ 120 ∧ Returned owner out ∧
+        readEndpoint endpoint ((event owner).base + 16) = expected.2 ∧
+        (∀ i < packetCapacity,
+          endpoint.read ((event owner).base + 56 + BitVec.ofNat 64 i) =
+            transport.mem.read ((event owner).base + 56 + BitVec.ofNat 64 i)) ∧
+        (if expected.1 = 0 then
+          out.mem = idleMemory endpoint (event owner).base 10047 ∧
+          out.mem.readSize .q (event owner).base = 24 ∧ out.mem.readSize .q ((event owner).base + 8) = 8 ∧
+          out.mem.readSize .q ((event owner).base + 16) = 10047
+        else
+          out.mem = zeroBytes (packetMemory endpoint (event owner).base length)
+            ((event owner).base + BitVec.ofNat 64 (56 + d.bytes.length)) (tailPadding d.bytes.length)) := by
+  obtain ⟨s, _, pollArgs, arrived, polls, arriveLen, frame, saved, live, sp, pc, src, eventPtr, direction⟩ :=
+    reaches_receive entry first pollRegisters flags nonzero
+  refine ⟨pollArgs, receiveAPIState api owner s, polls, ?_⟩
+  intro registers c d transferred sender
+  obtain ⟨out, _, endpoint, delivery, arguments, deliveryLen, returned, decoded, kept, eventResult⟩ :=
+    execute_transfer entry frame saved live sp pc src eventPtr direction registers c d transferred sender
+  exact ⟨out, _, endpoint, arrived.append delivery, arguments, by simp only [List.length_append]; omega,
+    returned, decoded, kept, eventResult⟩
+
 end Discv5.ShellReceive.X86_64.Windows

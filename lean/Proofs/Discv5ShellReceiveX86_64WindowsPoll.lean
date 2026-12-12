@@ -356,7 +356,8 @@ theorem poll_native_return {g api table socket deadline owner s}
       out.rip = (Site.wrapper ⟨26, by decide⟩).pc owner.rip ∧
       out.regs.rsp = localBase owner ∧ out.regs.rax.truncate 32 = completion.status ∧
       Frame owner out ∧ SavedRegisters owner out ∧ out.regs.r12 = s.regs.r12 ∧
-      out.regs.rbp = s.regs.rbp ∧ out.regs.r14 = s.regs.r14 ∧ out.regs.rbx = s.regs.rbx := by
+      out.regs.rbp = s.regs.rbp ∧ out.regs.r14 = s.regs.r14 ∧ out.regs.rbx = s.regs.rbx ∧
+      out.flags.df = s.flags.df := by
   let before := pollState s 5
   let child := enterCallState before (Winsock.poll.site.pc owner.rip) (owner.rip + Winsock.poll.returnOffset)
   let call := child.setRip (Winsock.poll.address api)
@@ -438,8 +439,13 @@ theorem poll_native_return {g api table socket deadline owner s}
       rw [childSP, BitVec.sub_add_cancel] at eq
       apply saved_byte_above_local owner kf jf (offset := 0) (i := i.val) (by have := i.isLt; omega)
       simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using eq
+  have direction : out.flags.df = s.flags.df := by
+    change (pollState s 5).flags.df = _
+    simp [pollState, pollInstructions, readDescriptor, storeDescriptor, storePollFlags, pointToPoll,
+      loadPollCount, stackOperand, step, live, Cpu.stopped, wellFormed2, Operand.isMem, Cpu.getReg,
+      Cpu.setReg, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand, Cpu.readMem, Cpu.writeMem, Regs.get, Regs.set]
   refine ⟨out, _, pollCall call, steps.append apiStep, args, ?_, running, link, retSP, retStatus,
-    retFrame, outSaved, r12, rbp, r14, rbx⟩
+    retFrame, outSaved, r12, rbp, r14, rbx, direction⟩
   simp [pollTrace]
 
 private def clearResult : Instr := ⟨.bin .xor .d (.reg .r13) (.reg .r13), 3⟩
@@ -523,7 +529,7 @@ theorem poll_dispatch {g api table socket deadline owner s}
       Replay g api owner socket s c.lastError trace [] out c.lastError ∧
       out.rip = (Site.wrapper (pollContinuation c)).pc owner.rip ∧
       trace.length = (if c.status = -1 then 3 else 5) ∧
-      out.ms = none ∧ out.regs = {s.regs with r13 := 0} ∧ out.mem = s.mem := by
+      out.ms = none ∧ out.regs = {s.regs with r13 := 0} ∧ out.mem = s.mem ∧ out.flags.df = s.flags.df := by
   let a := step clearResult s
   let b := step compareFailure a
   let d := step jumpFailure b
@@ -564,6 +570,9 @@ theorem poll_dispatch {g api table socket deadline owner s}
   have dLive : d.ms = none := by rw [dState]; exact bLive
   have dMem : d.mem = s.mem := by rw [dState]; exact bMem
   have dReg : d.regs = {s.regs with r13 := 0} := by rw [dState]; exact bReg
+  have dDF : d.flags.df = s.flags.df := by
+    rw [dState, bState, aState]
+    rfl
   have replayA := poll_branch_step entry stable ⟨26, by decide⟩ live pc clearResult
     (by decide +kernel) rfl rfl c.lastError
   have replayB := poll_branch_step entry (layout a aMem) ⟨27, by decide⟩ aLive aPC compareFailure
@@ -581,7 +590,7 @@ theorem poll_dispatch {g api table socket deadline owner s}
       | timedOut => exact False.elim ((by decide : (0#32) ≠ -1) failed)
       | signaled => exact False.elim ((by decide : (1#32) ≠ -1) failed)
     refine ⟨d, _, (replayA.append replayB).append replayD, ?_,
-      by simp [failed], dLive, dReg, dMem⟩
+      by simp [failed], dLive, dReg, dMem, dDF⟩
     rwa [selected]
   · have dPC : d.rip = (Site.wrapper ⟨29, by decide⟩).pc owner.rip := by
       rw [dState, bPC]
@@ -625,8 +634,11 @@ theorem poll_dispatch {g api table socket deadline owner s}
     have fLive : f.ms = none := by rw [fState]; exact eLive
     have fReg : f.regs = {s.regs with r13 := 0} := by rw [fState]; exact eReg
     have fMem : f.mem = s.mem := by rw [fState]; exact eMem
+    have fDF : f.flags.df = s.flags.df := by
+      rw [fState, eState]
+      exact dDF
     exact ⟨f, _, (((replayA.append replayB).append replayD).append replayE).append replayF,
-      next, by simp only [List.length_append, List.length_cons, List.length_nil, if_neg failed], fLive, fReg, fMem⟩
+      next, by simp only [List.length_append, List.length_cons, List.length_nil, if_neg failed], fLive, fReg, fMem, fDF⟩
 
 private def testInterval : Instr := ⟨.bin .test .d (.reg .r14) (.reg .r14), 3⟩
 private def jumpExpired : Instr := ⟨.jcc .e 27, 2⟩
@@ -704,7 +716,7 @@ private theorem initial_inputs {g api table socket deadline owner s}
     ∃ (t : Cpu) (trace : List Trace), Replay g api owner socket s none trace [] t none ∧
       trace.length = 2 ∧ t.ms = none ∧ t.rip = (Site.wrapper ⟨13, by decide⟩).pc owner.rip ∧
       t.mem = s.mem ∧ intervalProtected t = intervalProtected s ∧
-      t.regs.r8 = deadline.toBitVec ∧ t.regs.rcx = s.regs.rax := by
+      t.regs.r8 = deadline.toBitVec ∧ t.regs.rcx = s.regs.rax ∧ t.flags.df = s.flags.df := by
   have full (x : Val) : x &&& 0xffffffffffffffff#64 = x := BitVec.and_allOnes
   let a := step moveSample s
   let t := step readDeadline a
@@ -756,7 +768,7 @@ private theorem initial_inputs {g api table socket deadline owner s}
     rfl
   exact ⟨t, _, aStep.append second, rfl, by rw [tState]; exact aLive, tPC,
     by rw [tState, aState], by rw [tState, aState]; rfl, by rw [tState],
-    by rw [tState, aState]⟩
+    by rw [tState, aState], by rw [tState, aState]⟩
 
 def firstInterval (deadline : UInt64) (first : Completion) : Nat :=
   WindowsWait.interval deadline (UInt64.ofBitVec (first.value / 10000))
@@ -770,16 +782,16 @@ theorem reaches_poll_setup {g api table socket deadline owner}
       s.rip = owner.rip + 61 ∧ s.regs.rbx = (context owner).base ∧ s.regs.rbp = (deadlineWord owner).base ∧
       s.regs.r12 = (event owner).base ∧
       (s.regs.r8.truncate 32).toNat = firstInterval deadline first ∧
-      (s.regs.r14.truncate 32).toNat = firstInterval deadline first := by
-  obtain ⟨a, _, clock, clockLen, ready, pc, stk, value, src, input, output, frame, saved⟩ :=
+      (s.regs.r14.truncate 32).toNat = firstInterval deadline first ∧ s.flags.df = false := by
+  obtain ⟨a, _, clock, clockLen, ready, pc, stk, value, src, input, output, frame, saved, direction⟩ :=
     first_clock_ready entry first
-  obtain ⟨b, _, load, loadLen, live, atInterval, memory, kept, deadlineWord, now⟩ :=
+  obtain ⟨b, _, load, loadLen, live, atInterval, memory, kept, deadlineWord, now, bDF⟩ :=
     initial_inputs entry frame ready pc input
   have bFrame : Frame owner b := by
     intro p outside
     rw [memory]
     exact frame p outside
-  obtain ⟨_, interval, len, running, nextPC, tMem, v, savedV, stable⟩ :=
+  obtain ⟨_, interval, len, running, nextPC, tMem, v, savedV, stable, tDF⟩ :=
     calculate_interval_replay entry bFrame live atInterval
   let t := calculateInterval b
   have tFrame : Frame owner t := by
@@ -805,7 +817,7 @@ theorem reaches_poll_setup {g api table socket deadline owner}
     rw [low]
     exact WindowsWait.pollArgument deadline _
   exact ⟨t, _, (clock.append load).append interval, by simp only [List.length_append, clockLen, loadLen]; omega,
-    tFrame, tSaved, running, stackPtr, nextPC, contextPtr, deadlinePtr, eventPtr, count, savedCount⟩
+    tFrame, tSaved, running, stackPtr, nextPC, contextPtr, deadlinePtr, eventPtr, count, savedCount, tDF.trans (bDF.trans direction)⟩
 
 theorem frame_with_same_mem {owner s t : Cpu}
     (stable : Frame owner s) (mem : t.mem = s.mem) : Frame owner t := by
@@ -824,12 +836,12 @@ theorem execute_poll_failure {g api table socket deadline owner}
       out.mem.readSize .q (event owner).base = 24 ∧ out.mem.readSize .q ((event owner).base + 8) = 8 ∧
       out.mem.readSize .q ((event owner).base + 16) = e.toBitVec.zeroExtend 64 := by
   let c : PollCompletion := .failed e valid flags
-  obtain ⟨s, _, initial, initLen, stable, saved, live, sp, pc, src, _, output, timeout, _⟩ :=
+  obtain ⟨s, _, initial, initLen, stable, saved, live, sp, pc, src, _, output, timeout, _, _⟩ :=
     reaches_poll_setup entry first
-  obtain ⟨a, _, args, poll, arg, pollLen, aLive, aPC, aSP, aStatus, aFrame, aSaved, aOutput, _, _, _⟩ :=
+  obtain ⟨a, _, args, poll, arg, pollLen, aLive, aPC, aSP, aStatus, aFrame, aSaved, aOutput, _, _, _, _⟩ :=
     poll_native_return entry stable live sp src pc (firstInterval deadline first) timeout
       (WindowsWait.interval_fits _ _) pollRegisters c saved
-  obtain ⟨b, tb, choose, bPC, chooseLen, bLive, bRegs, bMem⟩ := poll_dispatch entry aFrame aLive aPC c aStatus
+  obtain ⟨b, tb, choose, bPC, chooseLen, bLive, bRegs, bMem, _⟩ := poll_dispatch entry aFrame aLive aPC c aStatus
   change tb.length = 3 at chooseLen
   have bSaved : SavedRegisters owner b := by simpa only [SavedRegisters, bMem] using aSaved
   have bStack : b.regs.rsp = localBase owner := by rw [bRegs]; exact aSP
@@ -852,12 +864,12 @@ theorem execute_poll_timeout {g api table socket deadline owner}
         (if firstInterval deadline first = 0 ∨ deadline.toNat ≤ (confirmation.value / 10000).toNat
           then 0 else 1237) := by
   let ms := firstInterval deadline first
-  obtain ⟨s, _, initial, initLen, stable, saved, live, sp, pc, src, deadlinePtr, output, timeout, savedInterval⟩ :=
+  obtain ⟨s, _, initial, initLen, stable, saved, live, sp, pc, src, deadlinePtr, output, timeout, savedInterval, _⟩ :=
     reaches_poll_setup entry first
-  obtain ⟨a, _, args, poll, arg, pollLen, aLive, aPC, aSP, aStatus, aFrame, aSaved, aOutput, aDeadline, aInterval, _⟩ :=
+  obtain ⟨a, _, args, poll, arg, pollLen, aLive, aPC, aSP, aStatus, aFrame, aSaved, aOutput, aDeadline, aInterval, _, _⟩ :=
     poll_native_return entry stable live sp src pc ms timeout
       (WindowsWait.interval_fits _ _) pollRegisters .timedOut saved
-  obtain ⟨b, tb, choose, bPC, chooseLen, bLive, bRegs, bMem⟩ :=
+  obtain ⟨b, tb, choose, bPC, chooseLen, bLive, bRegs, bMem, _⟩ :=
     poll_dispatch entry aFrame aLive aPC .timedOut aStatus
   change tb.length = 5 at chooseLen
   have bFrame := frame_with_same_mem aFrame bMem
