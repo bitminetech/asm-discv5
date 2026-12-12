@@ -1,6 +1,6 @@
 import ImportedProofs.Discv5PacketDecode.X86_64.CtrRegions
 import ImportedProofs.Discv5PacketDecode.X86_64.CtrReturnSite
-import ImportedProofs.Discv5SendWhoareyouX86_64.MaskDeterministic
+import ImportedProofs.Discv5SendWhoareyouX86_64.CtrDeterministic
 
 namespace Discv5.PacketDecode.X86_64
 
