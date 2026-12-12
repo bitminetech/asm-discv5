@@ -262,6 +262,7 @@ discv5_shell_receive(context, until, event) -> status
 - For the checked Linux x86-64, ARM64 and RISC-V environments, keep the wrapper and both linked helpers stable, with an executable return address outside their code. Use native Linux syscalls with a working `CLOCK_MONOTONIC`, a stable time namespace, and synchronous Linux `ppoll` and nonblocking `recvfrom` ownership and memory behavior.
 - On macOS, keep the socket descriptor live and exclusively owned through return or cancellation. Supply a readable, stable context and an exclusive writable 1336-byte event. On ARM64, align the context, deadline, and event to 8 bytes and the entry stack to 16 bytes. On x86-64, supply a readable return word at the ABI-aligned entry stack pointer. Keep the event and private stack disjoint from each other, the inputs, and code. Reserve native stack headroom for libSystem and pthread cleanup.
 - On Windows, serialize access to the live socket opened by `discv5_shell_open` and its context. Keep the context stable and provide exclusive writable storage for the event. Reserve 296 writable bytes below entry SP and a readable return word on x86-64, or 304 writable bytes below entry SP on ARM64, plus headroom for native calls. Keep the stack and event disjoint from each other, inputs and code.
+- On Windows, use the genuine Winsock and clock imports with their synchronous buffer lifetimes. Follow Winsock’s restriction on re-entering a blocking operation from a same-thread asynchronous procedure call. [Winsock wait behavior](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-wsapoll)
 - Pass an `event` of `DISCV5_EVENT_MAX` bytes.
 
 ### Function does
@@ -283,6 +284,7 @@ discv5_shell_receive(context, until, event) -> status
 
 ### Effects
 
+- Windows waits for the native poll to complete with an empty result, a socket notification, or a native failure. A failed Winsock call is followed immediately by a read of the calling thread’s Winsock error. No operation retains the event or stack buffers after returning. [WSAGetLastError](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-wsagetlasterror)
 - The macOS wrapper writes the event, its private stack, the invoking thread’s cleanup chain, and the temporary read bitmap when allocated. Native calls also use runtime-owned state, including the invoking thread’s errno.
 - The macOS timed path installs a pthread cleanup record while cancellation is disabled. With the caller’s cancellation state restored, a wait can hand off cancellation without publishing an event. The cleanup callback frees any allocated bitmap and invokes noncancellable close on the private queue. Normal completion unlinks the record, runs the same resource cleanup, and restores the caller’s cancellation state.
 
@@ -298,6 +300,10 @@ discv5_shell_receive(context, until, event) -> status
 - Symbol: `discv5_shell_receive` (`_discv5_shell_receive` on macOS).
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6); OS calls use the native convention.
 - Argument order: `context`, `until`, `event`.
+
+### Reference
+
+- Windows: [Causal wait and receive reference](../../lean/Reference/Discv5ShellReceiveWindowsWait.lean).
 
 ### Proofs
 
