@@ -312,10 +312,12 @@ FUNCTION discv5_shell_send
     mov     DISCV5_ACT_SEND_LEN(%rbp), %rdx
     xor     %ecx, %ecx
     mov     %rsp, %r8
-    CALL_GLOBAL sendto
+    call    *_sendto@GOTPCREL(%rip)
     test    %rax, %rax
     jns     9f
-    ERRNO   %r13d
+    /* Read the send's errno through a launch-bound import. */
+    call    *___error@GOTPCREL(%rip)
+    mov     (%rax), %r13d
 8:  mov     %r13, DISCV5_EV_ERROR(%r12)
 9:  xor     %eax, %eax
     SLEAVE  136

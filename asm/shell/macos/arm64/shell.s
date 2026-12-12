@@ -298,9 +298,15 @@ FUNCTION discv5_shell_send
     ldr     x2, [x20, #DISCV5_ACT_SEND_LEN]
     mov     w3, #0
     add     x4, sp, #64
-    CALL_GLOBAL sendto
+    adrp    x16, _sendto@GOTPAGE
+    ldr     x16, [x16, _sendto@GOTPAGEOFF]
+    blr     x16
     tbz     x0, #63, 9f
-    ERRNO
+    /* Read the send's errno through a launch-bound import. */
+    adrp    x16, ___error@GOTPAGE
+    ldr     x16, [x16, ___error@GOTPAGEOFF]
+    blr     x16
+    ldr     w0, [x0]
     mov     w9, w0
 8:  str     x9, [x21, #DISCV5_EV_ERROR]
 9:  mov     x0, #DISCV5_OK
