@@ -48,7 +48,7 @@ private theorem poll_layout (s : Cpu) (live : s.ms = none) (n : Nat) (fit : n â‰
       Regs.get, Regs.set, Value.writeView, Value.trunc, Size.mask, full, Ea.addr, Ea.offset,
       pollOffsets, BitVec.add_assoc]
 
-private theorem local_address (owner : Cpu) (off : Nat) :
+theorem local_address (owner : Cpu) (off : Nat) :
     localBase owner + BitVec.ofNat 64 off = (stack owner).base + BitVec.ofNat 64 (56+off) := by
   rw [BitVec.ofNat_add]
   change owner.regs.rsp - 248#64 + BitVec.ofNat 64 off =

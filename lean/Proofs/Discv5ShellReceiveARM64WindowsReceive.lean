@@ -211,7 +211,7 @@ private theorem patch_frame {owner s : State} (stable : Frame owner s) (addr : A
     have next := ih first (fun pair listed => owned pair (by simp [listed]))
     exact frame_same_memory rfl next
 
-private theorem patch_keeps (m : Memory) (addr a : Address) (patches : List (Nat × UInt8))
+theorem patch_keeps (m : Memory) (addr a : Address) (patches : List (Nat × UInt8))
     (apart : ∀ pair ∈ patches, a ≠ addr + BitVec.ofNat 64 pair.1) :
     (writeBytes m addr patches).cells a = m.cells a := by
   induction patches generalizing m with

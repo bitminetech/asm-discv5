@@ -331,7 +331,7 @@ theorem receive_arguments {g api table socket deadline owner s}
   · rw [lengthRead]
     exact local_write entry 176 4 (by decide)
 
-private theorem patch_keeps (m : Mem) (addr a : Val) (patches : List (Nat × UInt8))
+theorem patch_keeps (m : Mem) (addr a : Val) (patches : List (Nat × UInt8))
     (apart : ∀ pair ∈ patches, a ≠ addr + BitVec.ofNat 64 pair.1) :
     (writeBytes m addr patches).read a = m.read a := by
   induction patches generalizing m with
