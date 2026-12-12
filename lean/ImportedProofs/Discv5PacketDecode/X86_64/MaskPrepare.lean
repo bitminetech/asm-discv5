@@ -97,7 +97,7 @@ theorem mask_copy_state (s : Cpu) (live : s.ms = none) :
     out.regs.get .rsi = s.regs.get .r13 + 16#64 ∧
     out.regs.get .rdx = s.regs.get .rcx ∧
     out.regs.get .r12 = s.regs.get .r12 ∧ out.regs.get .rbp = s.regs.get .rbp ∧
-    out.regs.get .rsp = s.regs.get .rsp := by
+    out.regs.get .rsp = s.regs.get .rsp ∧ out.regs.get .r14 = s.regs.get .r14 := by
   simp [runLinear, setMaskLists, step_putRegister, step_putImmediate, step_pointer, step_move, live,
     maskDescriptors, BitVec.add_assoc, Regs.get_set_ne]
 

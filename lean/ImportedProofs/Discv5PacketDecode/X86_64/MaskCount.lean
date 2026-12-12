@@ -16,25 +16,25 @@ theorem mask_count_decodes :
     [77, 81, 86, 89].map (decode archiveTemplate) = maskCount.map some := by
   decide +kernel
 
-private theorem exec_lea (s : Cpu) (live : s.ms = none) :
+theorem exec_lea (s : Cpu) (live : s.ms = none) :
     step ⟨.lea .q .rcx (adr .r14 0xfffffffffffffff0#64), 4⟩ s =
       {s with regs := s.regs.set .rcx (s.regs.get .r14 - 16#64), rip := s.rip + 4#64} := by
   rw [step_lea _ _ _ live rfl]
   simp [adr, Ea.offset, Value.writeView, BitVec.sub_eq_add_neg]
 
-private theorem exec_mov (s : Cpu) (live : s.ms = none) :
+theorem exec_mov (s : Cpu) (live : s.ms = none) :
     step ⟨.mov .d (.reg .rax) (.imm 496), 5⟩ s =
       {s with regs := s.regs.set .rax (496#64), rip := s.rip + 5#64} := by
   rw [step_mov_reg_imm _ _ _ live]
   rfl
 
-private theorem exec_cmp (s : Cpu) (live : s.ms = none) :
+theorem exec_cmp (s : Cpu) (live : s.ms = none) :
     step ⟨.bin .cmp .q (.reg .rcx) (.reg .rax), 3⟩ s =
       {s with flags := Flags.sub .q (s.regs.get .rcx) (s.regs.get .rax) s.flags, rip := s.rip + 3#64} := by
   rw [step_cmp_reg_reg _ _ _ live]
   simp [Cpu.getReg, Value.trunc_q]
 
-private theorem exec_cmov (s : Cpu) (live : s.ms = none) :
+theorem exec_cmov (s : Cpu) (live : s.ms = none) :
     step ⟨.cmov .a .q .rcx (.reg .rax), 4⟩ s =
       {s with
         regs := s.regs.set .rcx (if Cc.a.eval s.flags then s.regs.get .rax else s.regs.get .rcx)

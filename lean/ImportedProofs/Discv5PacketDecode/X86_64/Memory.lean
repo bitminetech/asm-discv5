@@ -93,4 +93,27 @@ theorem Entry.saved_packet {p : Program} {a : Authority} {initial : Cpu} {packet
     (by simpa [packetRegion] using entry.packetBytes)
   simpa [packetRegion] using encoded
 
+theorem read_word_congr (before after : Mem) (address : Val)
+    (same : ∀ i < 8, after.read (address + BitVec.ofNat 64 i) =
+      before.read (address + BitVec.ofNat 64 i)) :
+    after.readSize .q address = before.readSize .q address := by
+  simpa only [Mem.readSize, Size.bytes] using Mem.readN_congr after before address 8 same
+
+theorem read_word_distinct (m : Mem) (base value : Val) (rd wr : Nat)
+    (rdFits : rd + 8 ≤ 2544) (wrFits : wr + 8 ≤ 2544)
+    (apart : rd + 8 ≤ wr ∨ wr + 8 ≤ rd) :
+    (m.writeSize .q (base + BitVec.ofNat 64 wr) value).readSize .q (base + BitVec.ofNat 64 rd) =
+      m.readSize .q (base + BitVec.ofNat 64 rd) := by
+  apply read_word_congr
+  intro i hi
+  rw [← byteView_read, byteView_write64]
+  apply read8_write64_outside_ne
+  intro j hit
+  simp only [BitVec.add_assoc, ← BitVec.ofNat_add] at hit
+  have offset := congrArg (fun x : Val => (x - base).toNat) hit
+  simp only [Crypto.ARM64.Imported.address_delta, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : rd + i < 2^64),
+    Nat.mod_eq_of_lt (by have := j.isLt; omega : wr + j.val < 2^64)] at offset
+  have jFits := j.isLt
+  omega
+
 end Discv5.PacketDecode.X86_64
