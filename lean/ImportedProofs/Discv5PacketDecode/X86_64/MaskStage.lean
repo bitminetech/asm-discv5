@@ -19,7 +19,7 @@ theorem Entry.mask_stage {p : Program} {a : Authority} {initial : Cpu} {packet :
       Discv5.Copy.X86_64.continuation child = p.wrapper + 192#64 ∧
       child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size ∧ child.flags.df = false ∧
       ∀ x, (spillRegion initial).Contains x → child.mem.read x = (savedMemory initial).read x := by
-  obtain ⟨sizeTrace, current, sizeRun, sizeImages, sizePC, start, saved, direction⟩ := entry.size_prefix
+  obtain ⟨sizeTrace, current, sizeRun, sizeImages, sizePC, start, saved, direction, _⟩ := entry.size_prefix
   have atIv : current.rip = p.wrapper + 53#64 := by
     simpa [Nat.not_lt.mpr size.1, Nat.not_lt.mpr size.2] using sizePC
   obtain ⟨maskTrace, before, maskRun, images, pc, prepared, memory, holdsSpills⟩ :=

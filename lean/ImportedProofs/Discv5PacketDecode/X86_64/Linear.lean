@@ -82,6 +82,29 @@ theorem Linear.count {p : Program} {a : Authority} {ops : List Instr} {s t : Cpu
   | nil => rfl
   | next _ _ _ ih => exact congrArg Nat.succ ih
 
+def linearEvents : List Instr → Cpu → List Event
+  | [], _ => []
+  | op :: ops, s =>
+    (s.rip, op, (localAccesses s op).getD []) :: linearEvents ops (step op s)
+
+theorem Linear.events_eq {p : Program} {a : Authority} {ops : List Instr} {s t : Cpu}
+    {events : List Event} (ran : Linear p a ops s events t) : events = linearEvents ops s := by
+  induction ran with
+  | nil => rfl
+  | next _ single _ ih =>
+    cases single with
+    | step _ _ _ seen _ _ =>
+      simp only [linearEvents, seen, Option.getD_some, List.cons.injEq, true_and]
+      exact ih
+
+theorem linearEvents_append (first last : List Instr) (s : Cpu) :
+    linearEvents (first ++ last) s = linearEvents first s ++ linearEvents last (runLinear first s) := by
+  induction first generalizing s with
+  | nil => rfl
+  | cons op ops ih =>
+    simp only [linearEvents, List.cons_append, List.cons.injEq, true_and]
+    exact ih _
+
 theorem Entry.linear_step {p : Program} {a : Authority} {initial s t : Cpu} {packet : ByteList}
     {node : EthLibPacket.Networking.Discv5.NodeId} (entry : Entry p a initial packet node)
     {offset : Nat} {op : Instr} {ops : List Instr} {events : List Event}

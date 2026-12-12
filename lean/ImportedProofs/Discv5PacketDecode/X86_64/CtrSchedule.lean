@@ -80,12 +80,12 @@ private theorem ctr_write_effect (op : Instr) (s : Cpu) (data : List DataAccess)
     rw [step_not_reg .q r live]
     exact ⟨.none, fun _ h => h.elim, rfl⟩
 
-theorem ctr_scope_frame {base : Val} {a : Authority} {scope : BorrowScope} {env : Environment scope}
+theorem ctr_scope_frame {base : Val} {a : Authority} {scope accessScope : BorrowScope} {env : Environment scope}
     {tick : Nat} {s out : Cpu} {events : List Event} (run : CtrScheduledRun base a env tick s events out)
-    (access : ∀ e ∈ events, CallAccess scope (ReportedAccess e.1 e.2.1 e.2.2))
+    (access : ∀ e ∈ events, CallAccess accessScope (ReportedAccess e.1 e.2.1 e.2.2))
     {held : Val → Prop}
     (stable : ∀ i state x, held x → (env.memory i state).read x = state.mem.read x) :
-    ∀ x, held x → ¬scope.exclusive x → out.mem.read x = s.mem.read x := by
+    ∀ x, held x → ¬accessScope.exclusive x → out.mem.read x = s.mem.read x := by
   induction run with
   | nil => exact fun _ _ _ => rfl
   | @step tick s out routine op tail data live fetched form seen grants race rest ih =>

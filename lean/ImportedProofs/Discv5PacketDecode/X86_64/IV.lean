@@ -27,13 +27,15 @@ theorem Entry.size_prefix {p : Program} {a : Authority} {initial : Cpu} {packet 
     ∃ trace current, Replay p.wrapper p.calls a initial trace current ∧ Images p current ∧
       current.rip = (if packet.bytes.size < 63 ∨ 1280 < packet.bytes.size then p.wrapper + 736#64
         else p.wrapper + 53#64) ∧ IvStart initial current packet ∧
-      current.mem = savedMemory initial ∧ current.flags.df = false := by
+      current.mem = savedMemory initial ∧ current.flags.df = false ∧
+      trace = linearEvents prologue initial ++
+        lengthEvents p.wrapper packet.bytes.size := by
   obtain ⟨prologueTrace, entered⟩ := entry.prologue_runs
   let start := runLinear prologue initial
   obtain ⟨pc, live, _, sp, memory, base, key, header, _⟩ := prologue_state initial entry.live
   have atLength : start.rip = p.wrapper + 30#64 := pc.trans (by rw [entry.pc])
   have images := entry.replay_images entry.images entered.replay
-  obtain ⟨guardTrace, checked⟩ := entry.length_runs atLength live images
+  obtain ⟨guardTrace, checked, guardEvents⟩ := entry.length_runs atLength live images
   obtain ⟨result, keptMemory, regs, running⟩ :=
     length_guard p.wrapper start atLength live (entry.code_at (offset := 736) (by decide)).1
   have length : start.regs.r14.toNat = packet.bytes.size := entry.prologue_length
@@ -43,7 +45,7 @@ theorem Entry.size_prefix {p : Program} {a : Authority} {initial : Cpu} {packet 
     rw [consistent]
     exact entry.saved_packet
   refine ⟨prologueTrace ++ guardTrace, sizeGuard start, whole, entry.replay_images entry.images whole, ?_,
-    ⟨running, ?_, ?_, ?_, ?_, ?_, encoded⟩, consistent, ?_⟩
+    ⟨running, ?_, ?_, ?_, ?_, ?_, encoded⟩, consistent, ?_, ?_⟩
   · simpa only [length] using result
   · rw [regs]; exact sp
   · rw [regs]; exact key
@@ -51,6 +53,7 @@ theorem Entry.size_prefix {p : Program} {a : Authority} {initial : Cpu} {packet 
   · rw [regs]; exact base
   · rw [regs]; exact length
   · exact (congrArg (·.2.2.2.2.2) whole.platform).trans entry.direction
+  · rw [entered.events_eq, guardEvents, length]
 
 private def ivPath : List (Nat × Instr) :=
   [(53, loadWord .r13 .rbx 8 4), (57, add .r13 .rbx), (60, loadWord .rax .r13 0 4),
