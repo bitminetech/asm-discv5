@@ -6,7 +6,7 @@ import Lean.Util.CollectAxioms
 open Lean Meta
 
 private def check (proofModule expectedModule theoremName requirements : Name)
-    (callees : List Name) : MetaM Unit := do
+    (callees loadOnly : List Name) : MetaM Unit := do
   let env ← getEnv
   let some proofOrigin := env.getModuleIdxFor? theoremName
     | throwError "missing theorem {theoremName}"
@@ -33,15 +33,27 @@ private def check (proofModule expectedModule theoremName requirements : Name)
   for callee in callees do
     unless closure.visited.contains callee do
       throwError "{theoremName} does not depend on the registered callee theorem {callee}"
+  for module in loadOnly do
+    let some provider := env.getModuleIdx? module
+      | throwError "missing registered load-only module {module}"
+    for name in closure.visited.toList do
+      if env.getModuleIdxFor? name == some provider then
+        throwError "{theoremName} depends on load-only declaration {name}"
+    IO.println s!"LOAD ONLY PASS {theoremName} {module}"
   IO.println s!"AXIOMS PASS {theoremName}: {axioms}"
   for dependency in env.header.moduleNames do
     IO.println s!"DEPENDENCY {dependency}"
 
 def main (args : List String) : IO Unit := do
-  let proofModule :: expectedModule :: theoremName :: requirements :: callees := args.map String.toName
-    | throw (IO.userError "usage: CheckEqual PROOF_MODULE EXPECTED_MODULE THEOREM REQUIREMENTS [CALLEE ...]")
+  let proofModule :: expectedModule :: theoremName :: requirements :: dependencies := args
+    | throw (IO.userError "usage: CheckEqual PROOF_MODULE EXPECTED_MODULE THEOREM REQUIREMENTS [CALLEE ...] [!LOAD_ONLY_MODULE ...]")
+  let (loadOnly, callees) := dependencies.partition (·.startsWith "!")
+  let loadOnly := loadOnly.map fun module => (module.drop 1).toString.toName
+  let proofModule := proofModule.toName
+  let expectedModule := expectedModule.toName
   initSearchPath (← findSysroot)
   -- Read declarations without executing candidate initializers.
   let env ← importModules #[{module := expectedModule}, {module := proofModule}] {} (loadExts := false)
-  let _ ← (check proofModule expectedModule theoremName requirements callees).toIO
+  let _ ← (check proofModule expectedModule theoremName.toName requirements.toName
+    (callees.map String.toName) loadOnly).toIO
     {fileName := "CheckEqual", fileMap := default} {env}

@@ -178,6 +178,15 @@ def callee_key(claim, function):
     return function, claim["isa"], claim.get("os")
 
 
+def load_only_proofs(claim):
+    # The macOS peer evaluator imports WindowsPatch, which loads WindowsChild.
+    # Its Windows Sockaddr proof must be loadable but unreachable from Mac Send.
+    if (claim_key(claim) == ("discv5_shell_send", "arm64", "macos")
+        and claim["proofModule"] == "Equal.Discv5ShellSendARM64MacOS"):
+        return {("discv5_shell_sockaddr", "arm64", "windows"): "Equal.Discv5ShellSockaddrARM64Windows"}
+    return {}
+
+
 def claim_systems(claim):
     return (claim["os"],) if "os" in claim else TARGETS[claim["isa"]][2]
 
@@ -374,6 +383,11 @@ def proof_order(claims):
             callee = callee_key(claim, call["function"])
             dependencies.update(visit(callee))
             dependencies.add(callee)
+        for support, module in load_only_proofs(claim).items():
+            if support not in by_key or by_key[support]["proofModule"] != module:
+                raise ValueError(f"missing exact registered load-only proof {module}")
+            dependencies.update(visit(support))
+            dependencies.add(support)
         ordered[key] = claim, dependencies
         active.remove(key)
         return dependencies
@@ -408,6 +422,7 @@ def check_context(args, claims):
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
              "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
              "tests/runner/lean/CheckImportedOverlay.lean",
+             "tests/runner/lean/CheckEqual.lean",
              "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
              "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
@@ -584,13 +599,17 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
     direct = {callee_key(claim, call["function"]) for call in claim.get("localCalls", [])}
     callee_theorems = sorted(theorem_name(child) for child in dependencies if claim_key(child) in direct)
+    load_only = sorted(load_only_proofs(claim).values())
+    if load_only:
+        subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet", args.revision,
+                        args.commit, "--", *(f"lean/{module_path(module)}" for module in load_only)], check=True)
     if spec := imported_call(claim):
         callee_theorems.extend(leaf["theorem"] for leaf in IMPORTED["import_leaves"](spec))
         for leaf in IMPORTED["import_leaves"](spec):
             callee_theorems.extend(leaf[key] for key in ("referenceTheorem", "publicTheorem") if key in leaf)
     output = subprocess.check_output(command + [str(lean), STACK, "--run", str(checker), proof_module,
                                                expected_module, theorem, claim["requirements"],
-                                               *callee_theorems], text=True)
+                                               *callee_theorems, *(f"!{module}" for module in load_only)], text=True)
     check_pinned_dependencies(args, output, {proof_module, *(item["proofModule"] for item in dependencies)}, imported_sources)
     print(next(line for line in output.splitlines() if line.startswith("AXIOMS PASS ")), flush=True)
     return audit_dir
