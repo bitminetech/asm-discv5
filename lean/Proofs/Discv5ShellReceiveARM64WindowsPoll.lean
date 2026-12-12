@@ -1,6 +1,8 @@
 import Proofs.Discv5ShellReceiveARM64WindowsWinsock
 import Proofs.Discv5ShellReceiveARM64WindowsPrologue
 import Proofs.Discv5ShellReceiveARM64WindowsInterval
+import Proofs.Discv5ShellReceiveARM64WindowsError
+import Proofs.Discv5ShellReceiveARM64WindowsClock
 
 namespace Discv5.ShellReceive.ARM64.Windows
 
@@ -584,5 +586,102 @@ theorem poll_timeout_dispatch {api table socket deadline owner s}
       rw [pc]
       simp [pcAt, BitVec.add_assoc]
     exact ⟨out, _, replay, rfl, by rwa [if_neg zero], state ▸ live, state ▸ rfl, state ▸ rfl, state ▸ rfl⟩
+
+private theorem after_diagnostic {a b : State} (reg : BitVec 5) (apart : reg ≠ 23)
+    (regs : b.regs = (a.writeReg64 (r 23) 0).regs) :
+    b.readReg64 (r reg) = a.readReg64 (r reg) := by
+  have different : reg ≠ 23#5 := apart
+  simp [State.readReg64, regs, State.writeReg64, RegFile.read, RegFile.write, different]
+
+theorem poll_failure_and_return {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (live : s.status = .Running) (sp : s.sp = localBase owner) (saved : SavedRegisters owner s)
+    (src : s.readReg64 (r 19) = (context owner).base) (pc : s.pc = pcAt owner.pc ⟨17, by decide⟩)
+    (output : s.readReg64 (r 21) = (event owner).base) (ms : Nat)
+    (timeout : ((s.readReg64 .x2).truncate 32).toNat = ms) (bounded : ms ≤ maxPollInterval)
+    (e : UInt32) (valid : validError .windows e) (flags : Option (BitVec 16))
+    (pollRegisters errorRegisters : Completion) :
+    ∃ out trace args,
+      Replay api owner socket s none trace [.poll args (.failed e valid flags) pollRegisters,
+        .lastError e errorRegisters] out none ∧
+      args.arguments socket ms ∧ trace.length = 32 ∧ Returned owner out ∧
+      out.mem.read64 (event owner).base = 24 ∧ out.mem.read64 ((event owner).base + 8) = 8 ∧
+      out.mem.read64 ((event owner).base + 16) = e.toBitVec.zeroExtend 64 := by
+  let c : PollCompletion := .failed e valid flags
+  obtain ⟨a, _, args, poll, arg, pollLen, aLive, aPC, aSP, aStatus, aFrame, aSaved, _, _, aOutput, _⟩ :=
+    poll_native_return entry stable live sp src pc ms timeout bounded pollRegisters c saved
+  obtain ⟨b, _, choose, bPC, chooseLen, bLive, bRegs, bSP, bMem⟩ := poll_dispatch entry aFrame aLive aPC c aStatus
+  have bSaved : SavedRegisters owner b := by simpa only [SavedRegisters, bMem] using aSaved
+  have bFrame := frame_same_memory bMem.symm aFrame
+  have bOutput := (after_diagnostic 21 (by decide) bRegs).trans (aOutput.trans output)
+  obtain ⟨out, _, close, closeLen, returned, size, tag, diagnostic⟩ :=
+    publish_native_error entry bFrame bLive (bSP.trans aSP) bPC bOutput bSaved e valid errorRegisters
+  exact ⟨out, _, args, (poll.append choose).append close, arg,
+    by simp only [List.length_append, pollLen, chooseLen, closeLen]; rfl, returned, size, tag, diagnostic⟩
+
+theorem poll_timeout_and_return {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (live : s.status = .Running) (sp : s.sp = localBase owner) (saved : SavedRegisters owner s)
+    (src : s.readReg64 (r 19) = (context owner).base) (pc : s.pc = pcAt owner.pc ⟨17, by decide⟩)
+    (output : s.readReg64 (r 21) = (event owner).base)
+    (deadlinePtr : s.readReg64 (r 20) = (deadlineWord owner).base) (ms : Nat)
+    (timeout : ((s.readReg64 .x2).truncate 32).toNat = ms) (bounded : ms ≤ maxPollInterval)
+    (savedInterval : ((s.readReg64 (r 22)).truncate 32).toNat = ms)
+    (pollRegisters confirmation : Completion) :
+    ∃ out trace args,
+      Replay api owner socket s none trace
+        (.poll args .timedOut pollRegisters :: if ms = 0 then [] else [.clock confirmation]) out none ∧
+      args.arguments socket ms ∧ trace.length ≤ 55 ∧ Returned owner out ∧
+      out.mem.read64 (event owner).base = 24 ∧ out.mem.read64 ((event owner).base + 8) = 8 ∧
+      out.mem.read64 ((event owner).base + 16) =
+        (if ms = 0 ∨ deadline.toNat ≤
+            (Discv5.ShellNow.ARM64.System.result .windows confirmation.value).toNat then 0 else 1237) := by
+  obtain ⟨a, _, args, poll, arg, pollLen, aLive, aPC, aSP, aStatus, aFrame, aSaved, _, aDeadline, aOutput, aInterval⟩ :=
+    poll_native_return entry stable live sp src pc ms timeout bounded pollRegisters .timedOut saved
+  obtain ⟨b, tb, choose, bPC, chooseLen, bLive, bRegs, bSP, bMem⟩ :=
+    poll_dispatch entry aFrame aLive aPC .timedOut aStatus
+  change tb.length = 4 at chooseLen
+  have bFrame := frame_same_memory bMem.symm aFrame
+  obtain ⟨t, _, check, checkLen, tPC, tLive, tRegs, tSP, tMem⟩ := poll_timeout_dispatch entry bFrame bLive bPC
+  have tFrame := frame_same_memory tMem.symm bFrame
+  have tSaved : SavedRegisters owner t := by simpa only [SavedRegisters, tMem, bMem] using aSaved
+  have reg (i : BitVec 5) : t.readReg64 (r i) = b.readReg64 (r i) := by
+    simp [State.readReg64, tRegs]
+  have tOutput := (reg 21).trans ((after_diagnostic 21 (by decide) bRegs).trans (aOutput.trans output))
+  have tDeadline := (reg 20).trans ((after_diagnostic 20 (by decide) bRegs).trans (aDeadline.trans deadlinePtr))
+  have tZero : t.readReg64 (r 23) = 0 := by
+    rw [reg]
+    change b.regs.regs 23 = _
+    rw [bRegs]
+    rfl
+  have tStack := tSP.trans (bSP.trans aSP)
+  have bInterval : ((b.readReg64 (r 22)).truncate 32).toNat = ms := by
+    rw [after_diagnostic 22 (by decide) bRegs, aInterval, savedInterval]
+  have zero : ((b.readReg64 (r 22)).truncate 32 = 0) ↔ ms = 0 := by
+    constructor
+    · intro eq
+      rw [eq] at bInterval
+      exact bInterval.symm
+    · intro eq
+      apply BitVec.eq_of_toNat_eq
+      rw [bInterval, eq]
+      rfl
+  by_cases immediate : ms = 0
+  · rw [if_pos (zero.mpr immediate)] at tPC
+    obtain ⟨out, _, close, closeLen, returned, _, size, tag, diagnostic⟩ :=
+      publish_idle_and_return entry tFrame tLive tOutput tPC tSaved tStack
+    rw [tOutput] at size tag
+    rw [tOutput, tZero] at diagnostic
+    rw [if_pos immediate, if_pos (Or.inl immediate)]
+    exact ⟨out, _, args, ((poll.append choose).append check).append close, arg,
+      by simp only [List.length_append, pollLen, chooseLen, checkLen, closeLen, PollCompletion.status]; decide,
+      returned, size, tag, diagnostic⟩
+  · rw [if_neg (fun eq => immediate (zero.mp eq))] at tPC
+    obtain ⟨out, _, close, closeLen, returned, size, tag, diagnostic⟩ :=
+      confirm_clock_and_return entry tFrame tLive tStack tPC tOutput tDeadline tZero tSaved confirmation
+    rw [if_neg immediate]
+    exact ⟨out, _, args, ((poll.append choose).append check).append close, arg,
+      by simp only [List.length_append, pollLen, chooseLen, checkLen, PollCompletion.status, if_neg (by decide : (0#32) ≠ -1)]; omega,
+      returned, size, tag, by simpa only [immediate, false_or] using diagnostic⟩
 
 end Discv5.ShellReceive.ARM64.Windows
