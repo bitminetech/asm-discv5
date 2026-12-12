@@ -121,8 +121,10 @@ theorem store_schedule {s v t : Cpu} {sha d a} {trace}
       exact effect.keeps same
     have allowed := (by decide +kernel : ∀ j ∈ StoreBE.X86_64.instructions,
       NodeAdd.X86_64.platformOrdinary j.op = true) i shape
-    have unchanged : (X86.step i v).flags.df = v.flags.df :=
-      congrArg (fun state => state.2.2.1) (ordinary_platform v i allowed)
+    have unchanged : (X86.step i v).flags.df = v.flags.df := by
+      have projected := ordinary_platform v i allowed
+      simp only [platformState, Prod.mk.injEq] at projected
+      exact projected.2.2.2.2.2
     have df := unchanged.trans forward
     obtain ⟨last, replay, result⟩ := ih df (fun o present => grants o (List.mem_cons_of_mem _ present))
       (tick + 1) (effect.apply peer) keepAfter
