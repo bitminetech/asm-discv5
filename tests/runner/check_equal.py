@@ -474,7 +474,9 @@ def build_expected(trusted, claims):
         if name.split(".")[0] in PINNED_SOURCE_ROOTS:
             targets.add(name)
     if challenge:
-        targets.update(("Equal.Discv5CopyARM64", "Equal.Discv5NodeFindARM64", "Equal.Discv5StoreBEARM64"))
+        targets.update(("Equal.Discv5CopyARM64", "Equal.Discv5NodeFindARM64", "Equal.Discv5StoreBEARM64",
+                        "Proofs.Discv5CloserARM64", "Proofs.Discv5NodeAddARM64LoanRetire",
+                        "Proofs.Discv5NodeAddARM64Ambient", "Proofs.Discv5NodeFindReference"))
     if has_imported_calls:
         targets.update(("Proofs.Baseline", "EthLib.Base.Bytes"))
     if has_riscv:

@@ -482,6 +482,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     has_arm_gcm = any(imported_call(claim) == GCM_ARM64 for claim in claims)
     has_x86_gcm = any(imported_call(claim) == GCM_X86 for claim in claims)
     has_gcm = has_arm_gcm or has_x86_gcm
+    challenge_claims = [claim for claim in claims if challenge_new_arm64(claim)]
     has_arm_hash = any(imported_call(claim) == HASH_ARM64 for claim in claims)
     has_x86_hash = any(imported_call(claim) in (HASH_X86, RANDOM_X86) for claim in claims)
     has_x86 = any(imported_call(claim) in (SHA256_X86, HASH_X86, RANDOM_X86, GCM_X86) for claim in claims)
@@ -544,6 +545,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             if has_arm_hash:
                 modules.extend((HASH["KECCAK_ARM64"]["module"], "Proofs.HMACSHA256.ARM64Frame",
                                 "Proofs.ARM64.ImportedLinearFetch"))
+            if challenge_claims:
+                modules.extend(("Proofs.HMACSHA256.RegionSlice", "Proofs.Poly1305.ARM64Replay"))
             if has_x86_hash:
                 modules.append(HASH_X86_HELPERS["KECCAK_X86"]["module"])
         subprocess.run(["lake", "build", *(f"+{module}:olean" for module in dict.fromkeys(modules))], cwd=path, check=True)
@@ -634,14 +637,13 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     toolchain = lean.parent.parent
     combined_path = ":".join(path for path in (str(mixed), lean_path, upstream_path, keccak_path) if path)
     mounts = ((trusted, "ro"), (toolchain, "ro"), (mixed, "rw"))
-    challenge_claims = [claim for claim in claims if challenge_new_arm64(claim)]
     lean_env = ["env", f"LEAN_PATH={combined_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
     command = docker(image, mixed, mounts) + lean_env
     flags = ["-DwarningAsError=true", "--tstack=400000"]
     subprocess.run(command + flags + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                       str(generated)], check=True)
     if challenge_claims:
-        if has_gcm or not has_arm:
+        if has_gcm or not has_arm_hash:
             raise ValueError("ARM64 ChallengeNew requires the inherited Random SHA environment")
         packet = root / "packet"
         relocated = root / "packet-namespaced"
