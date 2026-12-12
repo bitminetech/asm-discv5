@@ -6,10 +6,11 @@ namespace Discv5.ShellReceive.ARM64.Windows
 
 open Arm64 Discv5.Baseline Discv5.ShellReceive.WindowsBoundary
 open Discv5.ShellSockaddr.ARM64 (observe)
-open Discv5.Bucket.ARM64 (offset_in)
+open Discv5.Bucket.ARM64 (offset_in read64_write64)
+open Discv5.ShellNow.ARM64.System (Completion)
 open Discv5.ENREndpoint.ARM64 (read64_same write32_bytes word32Bytes)
 
-set_option maxRecDepth 4096
+set_option maxRecDepth 8192
 set_option maxHeartbeats 2500000
 set_option linter.unusedSimpArgs false
 
@@ -248,5 +249,103 @@ theorem poll_setup {api table socket deadline owner s}
     rw [sp]
   · change (s.mem.write64 (s.sp + 136) socket.descriptor.toBitVec).write32 (s.sp + 144) 256 = _
     rw [sp]
+
+private theorem read_poll_events (m : Memory) (p : Address) :
+    (m.write32 p 256).read16 p = 256 := by
+  simp [Memory.read16, Memory.read8, Memory.write32, Memory.write16, Memory.write8, BitVec.add_assoc]
+
+private theorem descriptor_before_events (m : Memory) (p : Address) (fd : Address) :
+    ((m.write64 p fd).write32 (p + 8) 256).read64 p = fd := by
+  calc
+    _ = (m.write64 p fd).read64 p := by
+      apply read64_same
+      intro j hj
+      rw [write32_bytes, Discv5.Copy.ARM64.writeBytes_outside]
+      rintro ⟨k, fit, same⟩
+      have kf : k < 4 := by simpa [word32Bytes] using fit
+      change p + BitVec.ofNat 64 j = p + BitVec.ofNat 64 8 + BitVec.ofNat 64 k at same
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add] at same
+      have n := congrArg BitVec.toNat ((BitVec.add_right_inj p).mp same)
+      simp only [BitVec.toNat_ofNat] at n
+      rw [Nat.mod_eq_of_lt (by omega : j < 2^64), Nat.mod_eq_of_lt (by omega : 8+k < 2^64)] at n
+      omega
+    _ = fd := read64_write64 m p fd
+
+theorem poll_native_return {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (live : s.status = .Running) (sp : s.sp = localBase owner)
+    (src : s.readReg64 (r 19) = (context owner).base) (pc : s.pc = pcAt owner.pc ⟨17, by decide⟩)
+    (ms : Nat) (timeout : ((s.readReg64 .x2).truncate 32).toNat = ms) (bounded : ms ≤ maxPollInterval)
+    (registers : Completion) (completion : PollCompletion) :
+    ∃ (out : State) (trace : List Trace) (args : PollCall),
+      Replay api owner socket s none trace [.poll args completion registers] out completion.lastError ∧
+      args.arguments socket ms ∧ trace.length = 11 ∧ out.status = .Running ∧
+      out.pc = pcAt owner.pc ⟨24, by decide⟩ ∧ out.sp = localBase owner ∧
+      (out.readReg64 .x0).truncate 32 = completion.status ∧ Frame owner out := by
+  let setup := pollSetup socket s
+  let child := Winsock.poll.enterThunk owner setup
+  let call := Winsock.poll.apiState owner child api
+  obtain ⟨t1, run1, len1, frame1, live1, sp1, pc1, ptr, one, x2, memory⟩ :=
+    poll_setup entry stable live sp src pc
+  obtain ⟨t2, run2, len2, live2, apiPC, link, childSP, frame2⟩ :=
+    winsock_call (pending := none) (s := setup) entry frame1 .poll live1 pc1
+  have ptrCall : (pollCall call).record = localBase owner + 136 := ptr
+  have count : (pollCall call).count = 1 := by
+    change (setup.readReg64 .x1).truncate 32 = _
+    rw [one]
+    rfl
+  have waitArg : (pollCall call).timeout.toNat = ms := by
+    change ((setup.readReg64 .x2).truncate 32).toNat = _
+    rw [x2, timeout]
+  have memCall : call.mem =
+      (s.mem.write64 (localBase owner + 136) socket.descriptor.toBitVec).write32 (localBase owner + 144) 256 := memory
+  have desc : (pollCall call).descriptor = socket.descriptor.toBitVec := by
+    change call.mem.read64 (pollCall call).record = _
+    rw [ptrCall, memCall]
+    have read := descriptor_before_events s.mem (localBase owner + 136) socket.descriptor.toBitVec
+    rw [BitVec.add_assoc] at read
+    exact read
+  have events : (pollCall call).events = 0x0100 := by
+    change call.mem.read16 ((pollCall call).record + 8) = _
+    rw [ptrCall, memCall, BitVec.add_assoc]
+    exact read_poll_events (s.mem.write64 (localBase owner + 136) socket.descriptor.toBitVec) (localBase owner + 144)
+  have args : (pollCall call).arguments socket ms := ⟨count, waitArg, bounded, desc, events⟩
+  have grant : pollLoan owner call := by
+    constructor
+    · rw [ptrCall]
+      exact local_reads entry frame2 136 10 (by decide)
+    · rw [ptrCall, BitVec.add_assoc]
+      exact local_writes entry frame2 146 2 (by decide)
+  have callSP : call.sp = localBase owner := childSP.trans sp1
+  let out := nativeReturn registers completion.status (pollMemory completion call) call
+  have step : Replay api owner socket call none
+      [.poll call.pc (pollCall call)] [.poll (pollCall call) completion registers] out completion.lastError :=
+    .poll registers completion live2 apiPC link callSP args grant (.done _ _)
+  have status : (out.readReg64 .x0).truncate 32 = completion.status := by
+    change ((registers.scratch 0).extractLsb' 32 32 ++ completion.status).truncate 32 = _
+    generalize (registers.scratch 0).extractLsb' 32 32 = high
+    generalize completion.status = low
+    bv_decide
+  have retFrame : Frame owner out := by
+    cases revents : completion.revents with
+    | none =>
+        apply frame_same_memory (s := call) _ frame2
+        simp [out, nativeReturn, pollMemory, revents, State.setMem]
+    | some bits =>
+        let p := (pollCall call).record + 10
+        let low := (call.setMem (call.mem.write8 p (bits.extractLsb' 0 8)))
+        have lo : InLoan (ownerWrites owner) p 1 := by
+          intro j jf
+          exact grant.2.1 j (by omega)
+        have hi : InLoan (ownerWrites owner) (p + 1) 1 := by
+          intro j jf
+          have zero : j = 0 := by omega
+          subst j
+          simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using grant.2.1 1 (by decide)
+        apply frame_same_memory (s := low.setMem (low.mem.write8 (p+1) (bits.extractLsb' 8 8)))
+          _ (frame_write8 (frame_write8 frame2 _ _ lo) _ _ hi)
+        simp [out, nativeReturn, pollMemory, revents, Memory.write16, State.setMem, low, p]
+  exact ⟨out, _, pollCall call, (run1.append run2).append step, args, by simp [len1, len2],
+    live2, link, callSP, status, retFrame⟩
 
 end Discv5.ShellReceive.ARM64.Windows
