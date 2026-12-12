@@ -26,7 +26,7 @@ theorem header_byte_loaded (s : Cpu) (live : s.ms = none) (dst : GPR) (off : Val
   rw [loadHeaderByte, step_movx_memsrc _ _ _ _ _ live rfl]
   simp [adr, Ea.addr, Ea.offset, Cpu.readMem]
 
-private theorem shift_version_state (s : Cpu) (live : s.ms = none) :
+theorem shift_version_state (s : Cpu) (live : s.ms = none) :
     let out := step shiftVersionHigh s
     out.regs = s.regs.set .rcx
       (Value.trunc .d (Value.trunc .d (s.regs.get .rcx) <<< 8#64)) ∧
@@ -36,14 +36,16 @@ private theorem shift_version_state (s : Cpu) (live : s.ms = none) :
     Cpu.setReg, Cpu.getReg, Cpu.setFlags, Cpu.setRip, Value.writeView, Value.trunc,
     BitVec.and_assoc, live]
 
-private theorem combine_version_state (s : Cpu) (live : s.ms = none) :
+theorem combine_version_state (s : Cpu) (live : s.ms = none) :
     let value := s.getReg .d .rcx ||| s.getReg .d .rdx
     let out := step combineVersion s
     out.flags.zf = (Value.trunc .d value == 0#64) ∧
-    out.rip = s.rip + 2#64 ∧ out.mem = s.mem ∧ out.ms = none := by
+    out.rip = s.rip + 2#64 ∧ out.mem = s.mem ∧ out.ms = none ∧
+    out.regs = s.regs.set .rcx (Value.trunc .d value) := by
   simp [combineVersion, step, live, Op.lockIllegal, Cpu.readOperand, Cpu.writeOperand,
     Cpu.undefBit, Oracle.draw, Cpu.stopped, Cpu.setReg, Cpu.setFlags, Cpu.setRip,
-    Flags.logic, Flags.fromResult, Value.isZero, wellFormed2, Operand.isMem]
+    Flags.logic, Flags.fromResult, Value.isZero, wellFormed2, Operand.isMem, Value.writeView,
+    Value.trunc, BitVec.and_assoc]
 
 def versionLanes (s : Cpu) : Val :=
   let high := Value.zext .b (s.mem.readSize .b (s.regs.get .r15 + 6#64))
@@ -97,7 +99,9 @@ theorem version_guard_state (base : Val) (s : Cpu)
     (live : s.ms = none) (pc : s.rip = base + 233#64) (reject : canonical (base + 736#64) = true) :
     let out := versionGuard s
     out.rip = (if versionLanes s == 0#64 then base + 736#64 else base + 254#64) ∧
-    out.ms = none ∧ out.mem = s.mem := by
+    out.ms = none ∧ out.mem = s.mem ∧
+    out.regs.get .rsp = s.regs.get .rsp ∧ out.regs.get .r15 = s.regs.get .r15 ∧
+    out.regs.get .r12 = s.regs.get .r12 ∧ out.regs.get .r14 = s.regs.get .r14 := by
   let words := runLinear [loadHeaderByte .rcx 6, loadHeaderByte .rdx 7] s
   have wordsEq : words = {s with
     regs := (s.regs.set .rcx (Value.writeView .d (s.regs.get .rcx)
@@ -110,15 +114,16 @@ theorem version_guard_state (base : Val) (s : Cpu)
   have sh := shift_version_state words (by rw [wordsEq]; exact live)
   change shifted.regs = _ ∧ shifted.rip = _ ∧ shifted.mem = _ ∧ shifted.ms = _ at sh
   let merged := step combineVersion shifted
-  have cm := combine_version_state shifted sh.2.2.2
-  change merged.flags.zf = _ ∧ merged.rip = _ ∧ merged.mem = _ ∧ merged.ms = _ at cm
+  obtain ⟨zf, mergedPC, mergedMem, mergedLive, mergedRegs⟩ := combine_version_state shifted sh.2.2.2
   have target : canonical (merged.rip + 6#64 + 482#64) = true := by
-    rw [cm.2.1, sh.2.1, wordsEq]
+    rw [mergedPC, sh.2.1, wordsEq]
     simpa only [BitVec.add_assoc] using reject
-  have br := step_jcc (s := merged) (len := 6) .e 482 cm.2.2.2 (fun _ => target)
+  have br := step_jcc (s := merged) (len := 6) .e 482 mergedLive (fun _ => target)
   change step rejectVersion merged = _ at br
   change (step rejectVersion merged).rip = _ ∧
-    (step rejectVersion merged).ms = _ ∧ (step rejectVersion merged).mem = _
+    (step rejectVersion merged).ms = _ ∧ (step rejectVersion merged).mem = _ ∧
+    (step rejectVersion merged).regs.get .rsp = _ ∧ (step rejectVersion merged).regs.get .r15 = _ ∧
+    (step rejectVersion merged).regs.get .r12 = _ ∧ (step rejectVersion merged).regs.get .r14 = _
   have masks : Size.b.mask &&& Size.d.mask = Size.b.mask := by decide
   have value : Value.trunc .d (shifted.getReg .d .rcx ||| shifted.getReg .d .rdx) =
       versionLanes s := by
@@ -129,7 +134,10 @@ theorem version_guard_state (base : Val) (s : Cpu)
     intro i _
     simp [BitVec.getLsbD_and, BitVec.getLsbD_or]
     by_cases small : i < 32 <;> simp [small]
-  rw [br, cm.2.1, sh.2.1, wordsEq, cm.2.2.2, cm.2.2.1, sh.2.2.1]
-  simp [Cc.eval, cm.1, value, BitVec.add_assoc, wordsEq]
+  rw [br, mergedPC, sh.2.1, wordsEq, mergedLive, mergedMem, sh.2.2.1]
+  have zero : merged.flags.zf = (versionLanes s == 0#64) :=
+    zf.trans (congrArg (· == 0#64) value)
+  change merged.regs = _ at mergedRegs
+  simp [Cc.eval, zero, BitVec.add_assoc, mergedRegs, sh.1, wordsEq, Regs.get_set_ne]
 
 end Discv5.PacketDecode.X86_64

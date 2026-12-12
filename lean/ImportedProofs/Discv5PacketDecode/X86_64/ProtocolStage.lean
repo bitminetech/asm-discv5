@@ -7,10 +7,10 @@ open Crypto.X86_64 (Environment Event DataByte)
 open EthLibPacket.Networking.Discv5 (NodeId PROTOCOL_ID)
 open EthLibPacket.Cryptography.Aes (Block)
 
-structure ProtocolChecked (p : Program) (initial out : Cpu) (packet : ByteList)
+structure ClearPrefix (p : Program) (initial out : Cpu) (packet : ByteList)
     (node : NodeId) (iv : Block) : Prop where
-  pc : out.rip = if (clearBytes packet node iv).take 6 = PROTOCOL_ID then p.wrapper + 233#64 else p.wrapper + 736#64
   live : out.ms = none
+  direction : out.flags.df = false
   stack : out.regs.get .rsp = privateStack initial
   header : out.regs.get .r12 = initial.regs.get .rdx
   length : out.regs.get .r14 = BitVec.ofNat 64 packet.bytes.size
@@ -18,6 +18,25 @@ structure ProtocolChecked (p : Program) (initial out : Cpu) (packet : ByteList)
   images : Images p out
   shared : ∀ x, (p.scope initial packet.size).shared x → out.mem.read x = initial.mem.read x
   plaintext : Bytes out.mem (plaintextBase initial) (clearBytes packet node iv)
+
+
+structure ProtocolChecked (p : Program) (initial out : Cpu) (packet : ByteList)
+    (node : NodeId) (iv : Block) : Prop extends ClearPrefix p initial out packet node iv where
+  pc : out.rip = if (clearBytes packet node iv).take 6 = PROTOCOL_ID then p.wrapper + 233#64 else p.wrapper + 736#64
+
+theorem Entry.clear_bytes_frame {p : Program} {a : Authority} {initial : Cpu}
+    {before after : Mem} {packet : ByteList} {node : NodeId} {iv : Block}
+    (entry : Entry p a initial packet node) (bytes : Bytes before (plaintextBase initial) (clearBytes packet node iv))
+    (retained : ∀ x, (p.scope initial packet.size).protected x → after.read x = before.read x) :
+    Bytes after (plaintextBase initial) (clearBytes packet node iv) := by
+  intro i fit
+  have bound : i + 1 ≤ 496 := by
+    rw [clear_bytes_length] at fit
+    have small := Nat.min_le_left 496 (packet.bytes.size - 16)
+    omega
+  have read : DataByte ⟨false, plaintextBase initial + BitVec.ofNat 64 i, 1⟩
+      (plaintextBase initial + BitVec.ofNat 64 i) := ⟨0, by change 0 < 1; decide, by simp⟩
+  exact (retained _ (entry.plaintext_read bound read)).trans (bytes i fit)
 
 theorem Entry.protocol_stage {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node) (size : WellSized packet)
@@ -54,20 +73,11 @@ theorem Entry.protocol_stage {p : Program} {a : Authority} {initial s : Cpu} {pa
     (protectedMem x (.inl held)).trans (by rw [resultMem, memory])
   have stillImages : Images p {result with mem := scheduledMem} :=
     entry.images_frame ready.images shared
-  refine ⟨first ++ last, {result with mem := scheduledMem}, scheduledRun,
-    ⟨target, resultLive, resultStack.trans stack, resultHeader.trans header,
-      resultLength.trans length, resultSource.trans source, stillImages, ?_, ?_⟩⟩
-  · exact fun x held => (shared x held).trans (ready.shared x held)
-  · intro i fit
-    have bound : i + 1 ≤ 496 := by
-      have limit := clear_bytes_length packet node iv
-      rw [limit] at fit
-      have small := Nat.min_le_left 496 (packet.bytes.size - 16)
-      omega
-    have read : DataByte ⟨false, plaintextBase initial + BitVec.ofNat 64 i, 1⟩
-        (plaintextBase initial + BitVec.ofNat 64 i) := ⟨0, by change 0 < 1; decide, by simp⟩
-    have retained := protectedMem _ (entry.plaintext_read bound read)
-    rw [resultMem, memory] at retained
-    exact retained.trans (ready.clear_bytes i fit)
+  have bytes := entry.clear_bytes_frame ready.clear_bytes
+    (fun x h => (protectedMem x h).trans (by rw [resultMem, memory]))
+  exact ⟨first ++ last, {result with mem := scheduledMem}, scheduledRun,
+    ⟨⟨resultLive, (congrArg (·.2.2.2.2.2) all.platform).trans ready.direction, resultStack.trans stack, resultHeader.trans header,
+      resultLength.trans length, resultSource.trans source, stillImages,
+      fun x h => (shared x h).trans (ready.shared x h), bytes⟩, target⟩⟩
 
 end Discv5.PacketDecode.X86_64

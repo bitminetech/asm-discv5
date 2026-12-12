@@ -17,7 +17,7 @@ theorem Entry.mask_stage {p : Program} {a : Authority} {initial : Cpu} {packet :
       copied.length = (masked packet.bytes).length + 4 ∧
       Replay p.wrapper p.calls a out last child ∧ CtrReady p initial child packet.bytes node iv ∧
       Discv5.Copy.X86_64.continuation child = p.wrapper + 192#64 ∧
-      child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size := by
+      child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size ∧ child.flags.df = false := by
   obtain ⟨sizeTrace, current, sizeRun, sizeImages, sizePC, start, _, direction⟩ := entry.size_prefix
   have atIv : current.rip = p.wrapper + 53#64 := by
     simpa [Nat.not_lt.mpr size.1, Nat.not_lt.mpr size.2] using sizePC
@@ -28,7 +28,7 @@ theorem Entry.mask_stage {p : Program} {a : Authority} {initial : Cpu} {packet :
       before.mem.read x = initial.mem.read x :=
     setup.unwritten x (fun writable => entry.apart x held (entry.authorityScope.write x writable))
   have packed := entry.retained_packet entry.packetBytes shared
-  obtain ⟨out, copied, run, count, live, sp, resumePC, keyPtr, ivPtr, _, length, outImages, mask, frame⟩ :=
+  obtain ⟨out, copied, run, count, live, sp, resumePC, keyPtr, ivPtr, directionAfterCopy, length, outImages, mask, frame⟩ :=
     entry.mask_copy_data size prepared pc images packed
   have words := entry.descriptor_word_frame prepared (mask_prefix_words start size memory) frame
   obtain ⟨iv, decodeIV, headerIV⟩ := entry.mask_prefix_iv start size memory
@@ -52,7 +52,8 @@ theorem Entry.mask_stage {p : Program} {a : Authority} {initial : Cpu} {packet :
     entry.ctr_args outImages resumePC live sp keyPtr ivPtr ctrKey ctrIV
       (mask_input_encoding words mask) words.destination length
   have entered := entry.mask_copy_retires prepared pc images
-  exact ⟨iv, decodeIV, _, before, copied, out, last, child, setup.append entered,
-    entry.mask_copy_loan size prepared pc images, run, count, lastRun, ready, returnPC, header, childLength⟩
+  refine ⟨iv, decodeIV, _, before, copied, out, last, child, setup.append entered,
+    entry.mask_copy_loan size prepared pc images, run, count, lastRun, ready, returnPC, header, childLength, ?_⟩
+  exact (congrArg (·.2.2.2.2.2) lastRun.platform).trans directionAfterCopy
 
 end Discv5.PacketDecode.X86_64

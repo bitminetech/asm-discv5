@@ -36,9 +36,9 @@ theorem Entry.mask_scheduled {p : Program} {a : Authority} {initial : Cpu} {pack
     ∃ (iv : Block) (child : Cpu) (tick : Nat), Authdata.vectorOf 16 (packet.bytes.data.toList.take 16) = some iv ∧
       UntilCtr p a initial packet peer child tick ∧ CtrReady p initial child packet.bytes node iv ∧
       Discv5.Copy.X86_64.continuation child = p.wrapper + 192#64 ∧
-      child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size := by
+      child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size ∧ child.flags.df = false := by
   obtain ⟨iv, value, first, before, copy, resumed, last, child, setup, loan, copied, _, arguments, ready,
-    resume, header, length⟩ := entry.mask_stage size
+    resume, header, length, direction⟩ := entry.mask_stage size
   have code (i : Nat) (fit : i < extent) :
       (p.scope initial packet.size).protected (p.wrapper + BitVec.ofNat 64 i) :=
     .inl (Program.executable_shared (.inl (caller_region_contains_offset p.code entry.wrapperPlaced i fit)))
@@ -55,6 +55,6 @@ theorem Entry.mask_scheduled {p : Program} {a : Authority} {initial : Cpu} {pack
   have scheduledReturn := (entry.ctr_continuation_frame ready.ptr agree).trans resume
   exact ⟨iv, {child with mem := childMemory}, _, value,
     ⟨first, last, copy, _, _, _, duringSetup, loan.pc ▸ duringCopy, duringArgs, rfl⟩,
-    scheduledReady, scheduledReturn, header, length⟩
+    scheduledReady, scheduledReturn, header, length, direction⟩
 
 end Discv5.PacketDecode.X86_64
