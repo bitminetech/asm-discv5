@@ -353,4 +353,190 @@ theorem poll_native_return {g api table socket deadline owner s}
   refine ⟨out, _, pollCall call, steps.append apiStep, args, ?_, running, link, retSP, retStatus, retFrame⟩
   simp [pollTrace]
 
+private def clearResult : Instr := ⟨.bin .xor .d (.reg .r13) (.reg .r13), 3⟩
+private def compareFailure : Instr := ⟨.bin .cmp .d (.reg .rax) (.imm (-1)), 3⟩
+private def jumpFailure : Instr := ⟨.jcc .e 166, 6⟩
+private def testTimeout : Instr := ⟨.bin .test .d (.reg .rax) (.reg .rax), 2⟩
+private def jumpTimeout : Instr := ⟨.jcc .e 134, 6⟩
+
+private theorem clear_result (s : Cpu) (live : s.ms = none) :
+    step clearResult s = {s with
+      regs := {s.regs with r13 := 0}
+      flags := Flags.logic .d 0 (s.oracle.bits s.oracle.cursor) s.flags
+      oracle := {s.oracle with cursor := s.oracle.cursor + 1}
+      rip := s.rip + 3} := by
+  simp [clearResult, step, wellFormed2, Operand.isMem, Cpu.stopped, live, Cpu.getReg,
+    Cpu.setReg, Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand, Regs.get,
+    Regs.set, Value.writeView, Value.trunc, Size.mask, Cpu.undefBit, Oracle.draw]
+
+private theorem cmp_failure (s : Cpu) (live : s.ms = none) :
+    step compareFailure s = {s with
+      flags := Flags.sub .d (s.getReg .d .rax) (Value.trunc .d (-1)) s.flags
+      rip := s.rip + 3} := by
+  simp [compareFailure, step, wellFormed2, Operand.isMem, Cpu.stopped, live, Cpu.getReg,
+    Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Regs.get]
+
+private theorem test_timeout (s : Cpu) (live : s.ms = none) :
+    step testTimeout s = {s with
+      flags := Flags.logic .d (Value.trunc .d ((s.getReg .d .rax) &&& (s.getReg .d .rax)))
+        (s.oracle.bits s.oracle.cursor) s.flags
+      oracle := {s.oracle with cursor := s.oracle.cursor + 1}
+      rip := s.rip + 2} := by
+  simp [testTimeout, step, wellFormed2, Operand.isMem, Cpu.stopped, live, Cpu.getReg,
+    Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Regs.get, Cpu.undefBit, Oracle.draw]
+
+private theorem failure_taken (word : Val) (flags : Flags) :
+    Cc.e.eval (Flags.sub .d (Value.trunc .d word) (Value.trunc .d (-1)) flags) = (word.truncate 32 == -1) := by
+  simp [Cc.eval, Flags.sub, Flags.subResult, Flags.fromResult, Value.uval, Value.isZero,
+    Value.trunc, Size.mask]
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq, BitVec.sub_eq_add_neg]
+  bv_decide
+
+private theorem timeout_taken (word : Val) (af : Bool) (flags : Flags) :
+    Cc.e.eval (Flags.logic .d word af flags) = (word.truncate 32 == 0) := by
+  simp [Cc.eval, Flags.logic, Flags.fromResult, Value.uval, Value.isZero,
+    Value.trunc, Size.mask]
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq]
+  bv_decide
+
+private theorem poll_branch_step {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (slot : Fin chunks.length) (live : s.ms = none) (pc : s.rip = (Site.wrapper slot).pc owner.rip)
+    (i : Instr) (decoded : decode (Site.wrapper slot).encoding = some i)
+    (read : (observe s i).read = none) (write : (observe s i).write = none) (pending : Option UInt32) :
+    Replay g api owner socket s pending [.nativeInstruction (observe s i)] [] (step i s) pending := by
+  have body : (⟨owner.rip, Windows.body.length⟩ : Region) ∈ linkedCode owner := by simp [linkedCode, codeRegions]
+  exact retire_wrapper (error := pending) entry (stable_loaded entry stable body entry.wrapper)
+    slot live pc decoded (by
+      constructor <;> intro p n seen
+      · rw [read] at seen; contradiction
+      · rw [write] at seen; contradiction)
+
+private theorem poll_target_canonical {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) (off : Nat) (fits : off < body.length) :
+    canonical (owner.rip + BitVec.ofNat 64 off) = true := by
+  let region : Region := ⟨owner.rip, body.length⟩
+  have code : region ∈ linkedCode owner := by simp [region, linkedCode, codeRegions]
+  exact (entry.execute region code _ (offset_in (entry.regionsValid region (by simp [code])) fits)).2
+
+def pollContinuation : PollCompletion → Fin chunks.length
+  | .failed .. => ⟨68, by decide⟩
+  | .timedOut => ⟨61, by decide⟩
+  | .signaled .. => ⟨31, by decide⟩
+
+theorem poll_dispatch {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (pc : s.rip = (Site.wrapper ⟨26, by decide⟩).pc owner.rip)
+    (c : PollCompletion) (status : s.regs.rax.truncate 32 = c.status) :
+    ∃ (out : Cpu) (trace : List Trace),
+      Replay g api owner socket s c.lastError trace [] out c.lastError ∧
+      out.rip = (Site.wrapper (pollContinuation c)).pc owner.rip ∧
+      trace.length = (if c.status = -1 then 3 else 5) ∧
+      out.ms = none ∧ out.regs = {s.regs with r13 := 0} ∧ out.mem = s.mem := by
+  let a := step clearResult s
+  let b := step compareFailure a
+  let d := step jumpFailure b
+  let e := step testTimeout d
+  let f := step jumpTimeout e
+  have layout (v : Cpu) (mem : v.mem = s.mem) : Frame owner v := by
+    intro p outside
+    rw [mem]
+    exact stable p outside
+  have aState : a = _ := clear_result s live
+  have aLive : a.ms = none := by rw [aState]; exact live
+  have aMem : a.mem = s.mem := by rw [aState]
+  have aReg : a.regs = {s.regs with r13 := 0} := by rw [aState]
+  have aPC : a.rip = (Site.wrapper ⟨27, by decide⟩).pc owner.rip := by
+    rw [aState, pc]
+    simp only [Site.pc, BitVec.add_assoc]
+    rfl
+  have bState : b = _ := cmp_failure a aLive
+  have bLive : b.ms = none := by rw [bState]; exact aLive
+  have bMem : b.mem = s.mem := by rw [bState]; exact aMem
+  have bReg : b.regs = {s.regs with r13 := 0} := by rw [bState]; exact aReg
+  have bPC : b.rip = (Site.wrapper ⟨28, by decide⟩).pc owner.rip := by
+    rw [bState, aPC]
+    simp only [Site.pc, BitVec.add_assoc]
+    rfl
+  have failure : Cc.e.eval b.flags = (c.status == -1) := by
+    rw [bState]
+    change Cc.e.eval (Flags.sub .d (Value.trunc .d a.regs.rax) (Value.trunc .d (-1)) a.flags) = _
+    rw [failure_taken, aReg, status]
+  have errorCanon : canonical (b.rip + 6 + 166) = true := by
+    rw [bPC]
+    simp only [Site.pc, BitVec.add_assoc]
+    exact poll_target_canonical entry 279 (by decide)
+  have dState : d = {b with rip := if c.status == -1 then b.rip + 6 + 166 else b.rip + 6} := by
+    change step jumpFailure b = _
+    rw [jumpFailure, step_jcc .e 166 bLive (fun _ => errorCanon), failure]
+    rfl
+  have dLive : d.ms = none := by rw [dState]; exact bLive
+  have dMem : d.mem = s.mem := by rw [dState]; exact bMem
+  have dReg : d.regs = {s.regs with r13 := 0} := by rw [dState]; exact bReg
+  have replayA := poll_branch_step entry stable ⟨26, by decide⟩ live pc clearResult
+    (by decide +kernel) rfl rfl c.lastError
+  have replayB := poll_branch_step entry (layout a aMem) ⟨27, by decide⟩ aLive aPC compareFailure
+    (by decide +kernel) rfl rfl c.lastError
+  have replayD := poll_branch_step entry (layout b bMem) ⟨28, by decide⟩ bLive bPC jumpFailure
+    (by decide +kernel) rfl rfl c.lastError
+  by_cases failed : c.status = -1
+  · have next : d.rip = (Site.wrapper ⟨68, by decide⟩).pc owner.rip := by
+      rw [dState, bPC]
+      simp only [failed, beq_self_eq_true, if_true, Site.pc, BitVec.add_assoc]
+      rfl
+    have selected : pollContinuation c = ⟨68, by decide⟩ := by
+      cases c with
+      | failed => rfl
+      | timedOut => exact False.elim ((by decide : (0#32) ≠ -1) failed)
+      | signaled => exact False.elim ((by decide : (1#32) ≠ -1) failed)
+    refine ⟨d, _, (replayA.append replayB).append replayD, ?_,
+      by simp [failed], dLive, dReg, dMem⟩
+    rwa [selected]
+  · have dPC : d.rip = (Site.wrapper ⟨29, by decide⟩).pc owner.rip := by
+      rw [dState, bPC]
+      simp only [beq_iff_eq, if_neg failed, Site.pc, BitVec.add_assoc]
+      rfl
+    have eState : e = _ := test_timeout d dLive
+    have eLive : e.ms = none := by rw [eState]; exact dLive
+    have eMem : e.mem = s.mem := by rw [eState]; exact dMem
+    have eReg : e.regs = {s.regs with r13 := 0} := by rw [eState]; exact dReg
+    have ePC : e.rip = (Site.wrapper ⟨30, by decide⟩).pc owner.rip := by
+      rw [eState, dPC]
+      simp only [Site.pc, BitVec.add_assoc]
+      rfl
+    have timeout : Cc.e.eval e.flags = (c.status == 0) := by
+      rw [eState]
+      change Cc.e.eval (Flags.logic .d _ _ d.flags) = _
+      rw [timeout_taken]
+      have low (x : Val) : (Value.trunc .d ((Value.trunc .d x) &&& (Value.trunc .d x))).truncate 32
+          = x.truncate 32 := by simp [Value.trunc, Size.mask]; bv_decide
+      change ((Value.trunc .d ((Value.trunc .d d.regs.rax) &&& (Value.trunc .d d.regs.rax))).truncate 32
+        == 0) = _
+      rw [low, dReg, status]
+    have timeoutCanon : canonical (e.rip + 6 + 134) = true := by
+      rw [ePC]
+      simp only [Site.pc, BitVec.add_assoc]
+      exact poll_target_canonical entry 255 (by decide)
+    have fState : f = {e with rip := if c.status == 0 then e.rip + 6 + 134 else e.rip + 6} := by
+      change step jumpTimeout e = _
+      rw [jumpTimeout, step_jcc .e 134 eLive (fun _ => timeoutCanon), timeout]
+      rfl
+    have replayE := poll_branch_step entry (layout d dMem) ⟨29, by decide⟩ dLive dPC testTimeout
+      (by decide +kernel) rfl rfl c.lastError
+    have replayF := poll_branch_step entry (layout e eMem) ⟨30, by decide⟩ eLive ePC jumpTimeout
+      (by decide +kernel) rfl rfl c.lastError
+    have next : f.rip = (Site.wrapper (pollContinuation c)).pc owner.rip := by
+      rw [fState, ePC]
+      cases c with
+      | failed => exact False.elim (failed rfl)
+      | timedOut => simp only [PollCompletion.status, beq_iff_eq, if_pos (rfl : 0#32 = 0), if_neg (by decide : 1#32 ≠ 0), Site.pc, pollContinuation, BitVec.add_assoc]; rfl
+      | signaled => simp only [PollCompletion.status, beq_iff_eq, if_pos (rfl : 0#32 = 0), if_neg (by decide : 1#32 ≠ 0), Site.pc, pollContinuation, BitVec.add_assoc]; rfl
+    have fLive : f.ms = none := by rw [fState]; exact eLive
+    have fReg : f.regs = {s.regs with r13 := 0} := by rw [fState]; exact eReg
+    have fMem : f.mem = s.mem := by rw [fState]; exact eMem
+    exact ⟨f, _, (((replayA.append replayB).append replayD).append replayE).append replayF,
+      next, by simp only [List.length_append, List.length_cons, List.length_nil, if_neg failed], fLive, fReg, fMem⟩
+
 end Discv5.ShellReceive.X86_64.Windows
