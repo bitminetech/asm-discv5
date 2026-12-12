@@ -40,7 +40,7 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
       CtrReady p initial child packet.bytes node iv := by
   obtain ⟨iv, child, tick, decoded, setup, ready, nextPC, header, length, direction, savedSpill⟩ := entry.mask_scheduled size peer start
   obtain ⟨out, events, call, inner, cpu, authority, memory, event, ran, ticks, returned, scope, platform, bytes, grants, frame, exactEvents⟩ :=
-    entry.unmask_call ready peer tick
+    entry.unmask_call ready nextPC peer tick
   have pc : out.rip = p.wrapper + 192#64 := returned.returns.trans (by rw [cpu]; exact nextPC)
   have stack : out.regs.get .rsp = privateStack initial := by
     rw [returned.stack, cpu, ready.ptr.stack, privateStack]

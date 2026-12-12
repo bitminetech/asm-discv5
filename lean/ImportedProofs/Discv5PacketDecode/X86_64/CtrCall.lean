@@ -1,4 +1,6 @@
 import ImportedProofs.Discv5PacketDecode.X86_64.CtrRegions
+import ImportedProofs.Discv5PacketDecode.X86_64.CtrReturnSite
+import ImportedProofs.Discv5SendWhoareyouX86_64.MaskDeterministic
 
 namespace Discv5.PacketDecode.X86_64
 
@@ -88,21 +90,6 @@ theorem Entry.ctr_invocation {p : Program} {a : Authority} {initial child : Cpu}
     omega
   simp [aes128Ctr, fits, maskOutput, unmasked]
 
-theorem ctr_success_scheduled {base : Val} (c : WrapperInvocation base) (env : c.Environment)
-    (room : aes128CtrRequired c.input ≤ c.capacity) :
-    ∃ out, CtrScheduledRun base c.authority env 0 c.cpu (wrapperSuccessEvents c.cpu) out ∧
-      (wrapperSuccessEvents c.cpu).length ≤ c.bound ∧ WrapperResult c out ∧
-      ∀ e ∈ wrapperSuccessEvents c.cpu, CallAccess c.scope (ReportedAccess e.1 e.2.1 e.2.2) := by
-  obtain ⟨out, run, ticks, result, grants⟩ := wrapper_scheduled c env
-  let events := if c.capacity < aes128CtrRequired c.input then wrapperRejectEvents c.cpu
-    else wrapperSuccessEvents c.cpu
-  change CtrScheduledRun base c.authority env 0 c.cpu events out at run
-  change events.length ≤ c.bound at ticks
-  change ∀ e ∈ events, CallAccess c.scope (ReportedAccess e.1 e.2.1 e.2.2) at grants
-  have exactEvents : events = wrapperSuccessEvents c.cpu := if_neg (Nat.not_lt.mpr room)
-  rw [exactEvents] at run ticks grants
-  exact ⟨out, run, ticks, result, grants⟩
-
 theorem ctr_returns {base : Val} (call : WrapperInvocation base) (env : call.Environment) :
     ∃ out trace, CtrScheduledRun base call.authority env 0 call.cpu trace out ∧
       trace.length ≤ call.bound ∧ WrapperResult call out ∧
@@ -112,5 +99,23 @@ theorem ctr_returns {base : Val} (call : WrapperInvocation base) (env : call.Env
   obtain ⟨out, trace, run, budget, result, access⟩ := complete call env
   exact ⟨out, trace, run, budget, result,
     fun e h => access e h _ (List.mem_singleton_self _)⟩
+
+theorem ctr_success_scheduled {base : Val} (c : WrapperInvocation base) (env : c.Environment)
+    (room : aes128CtrRequired c.input ≤ c.capacity)
+    (apart : ∀ (r : CtrRoutine) (i : Nat), i < Crypto.Keccak256.byteLength r.bytes →
+      c.cpu.mem.readSize .q (c.cpu.regs.get .rsp) ≠ base + BitVec.ofNat 64 (r.offset + i)) :
+    ∃ out, CtrScheduledRun base c.authority env 0 c.cpu (wrapperSuccessEvents c.cpu) out ∧
+      (wrapperSuccessEvents c.cpu).length ≤ c.bound ∧ WrapperResult c out ∧
+      ∀ e ∈ wrapperSuccessEvents c.cpu, CallAccess c.scope (ReportedAccess e.1 e.2.1 e.2.2) := by
+  obtain ⟨out, trace, run, budget, result, access⟩ := ctr_returns c env
+  obtain ⟨other, canonical, _, otherResult, _⟩ := wrapper_scheduled c env
+  let events := if c.capacity < aes128CtrRequired c.input then wrapperRejectEvents c.cpu
+    else wrapperSuccessEvents c.cpu
+  change CtrScheduledRun base c.authority env 0 c.cpu events other at canonical
+  have traceEq := (Discv5.SendWhoareyou.X86_64.CtrScheduledRun.unique_until apart run canonical
+    result.returns otherResult.returns).2
+  have success : events = wrapperSuccessEvents c.cpu := if_neg (Nat.not_lt.mpr room)
+  rw [traceEq, success] at run budget access
+  exact ⟨out, run, budget, result, access⟩
 
 end Discv5.PacketDecode.X86_64

@@ -109,6 +109,7 @@ theorem ctr_keeps_platform {base : Val} {a : Authority} {scope : BorrowScope} {e
 theorem Entry.unmask_call {p : Program} {a : Authority} {initial child : Cpu} {packet : ByteList}
     {node : EthLibPacket.Networking.Discv5.NodeId} {iv : EthLibPacket.Cryptography.Aes.Block}
     (entry : Entry p a initial packet node) (ready : CtrReady p initial child packet.bytes node iv)
+    (continuation : Discv5.Copy.X86_64.continuation child = p.wrapper + 192#64)
     (peer : Environment (p.scope initial packet.size)) (tick : Nat) :
     ∃ (out : Cpu) (events : List Event) (call : WrapperInvocation p.ctr) (inner : call.Environment),
       call.cpu = child ∧ call.authority = ctrAuthority p.ctr child a ∧
@@ -125,7 +126,13 @@ theorem Entry.unmask_call {p : Program} {a : Authority} {initial child : Cpu} {p
   have inside : CtrScopeInside (p.scope initial packet.size) call.scope := scope.symm ▸
     entry.ctr_scope_inside ready.ptr
   let inner : call.Environment := inside.environment peer tick
-  obtain ⟨out, ran, bound, result, grants⟩ := ctr_success_scheduled call inner room
+  have apart (r : CtrRoutine) (i : Nat) (inside : i < Crypto.Keccak256.byteLength r.bytes) :
+      call.cpu.mem.readSize .q (call.cpu.regs.get .rsp) ≠ p.ctr + BitVec.ofNat 64 (r.offset + i) := by
+    rw [cpu]
+    change Discv5.Copy.X86_64.continuation child ≠ _
+    rw [continuation]
+    exact return_outside_ctr ready.images r i inside
+  obtain ⟨out, ran, bound, result, grants⟩ := ctr_success_scheduled call inner room apart
   have bounded : (wrapperSuccessEvents call.cpu).length ≤ ctrBudget (maskInput packet.bytes).bytes.size := by
     simpa only [WrapperInvocation.bound, input, ctrBudget] using bound
   have output := (result.output (maskOutput packet.bytes node iv)
