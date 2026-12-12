@@ -114,25 +114,27 @@ theorem Entry.unmask_call {p : Program} {a : Authority} {initial child : Cpu} {p
       call.cpu = child ∧ call.authority = ctrAuthority p.ctr child a ∧
       (∀ i s, inner.memory i s = peer.memory (tick + i) s) ∧
       (∀ i s, inner.event i s = peer.event (tick + i) s) ∧
-      CtrScheduledRun p.ctr call.authority inner 0 call.cpu events out ∧ events.length ≤ call.bound ∧
+      CtrScheduledRun p.ctr call.authority inner 0 call.cpu events out ∧ events.length ≤ ctrBudget (maskInput packet.bytes).bytes.size ∧
       WrapperResult call out ∧ call.scope = wrapperScope p.ctr child 520 520 ∧ platformState out = platformState child ∧
       EncodedByteList (byteView out.mem) (child.regs.get .rcx) (maskOutput packet.bytes node iv) ∧
       (∀ e ∈ events, CallAccess (p.scope initial packet.size) (ReportedAccess e.1 e.2.1 e.2.2)) ∧
       (∀ x, (p.scope initial packet.size).protected x →
         ¬call.scope.exclusive x → out.mem.read x = child.mem.read x) ∧
       events = wrapperSuccessEvents child := by
-  obtain ⟨call, cpu, auth, scope, referenceEq, room⟩ := entry.ctr_invocation ready
+  obtain ⟨call, cpu, auth, scope, referenceEq, room, input⟩ := entry.ctr_invocation ready
   have inside : CtrScopeInside (p.scope initial packet.size) call.scope := scope.symm ▸
     entry.ctr_scope_inside ready.ptr
   let inner : call.Environment := inside.environment peer tick
   obtain ⟨out, ran, bound, result, grants⟩ := ctr_success_scheduled call inner room
+  have bounded : (wrapperSuccessEvents call.cpu).length ≤ ctrBudget (maskInput packet.bytes).bytes.size := by
+    simpa only [WrapperInvocation.bound, input, ctrBudget] using bound
   have output := (result.output (maskOutput packet.bytes node iv)
     (congrArg Prod.snd referenceEq)).2.2
   have platform := ctr_keeps_platform ran
   rw [cpu] at platform output
   have frame := ctr_scope_frame ran grants
     (held := (p.scope initial packet.size).protected) (fun i s x h => peer.keeps (tick + i) s x h)
-  refine ⟨out, wrapperSuccessEvents call.cpu, call, inner, cpu, auth, fun _ _ => rfl, fun _ _ => rfl, ran, bound, result, scope,
+  refine ⟨out, wrapperSuccessEvents call.cpu, call, inner, cpu, auth, fun _ _ => rfl, fun _ _ => rfl, ran, bounded, result, scope,
     platform, output, ?_, ?_, congrArg wrapperSuccessEvents cpu⟩
   · intro e present
     obtain ⟨r, w, release, protect⟩ := grants e present

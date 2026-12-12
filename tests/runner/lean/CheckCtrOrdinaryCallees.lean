@@ -62,7 +62,7 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
-  unless flags.isEmpty || (isa == "arm64" && flags == ["--load-be"]) do
+  unless flags.isEmpty || (flags == ["--load-be"]) do
     throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")
@@ -72,8 +72,9 @@ def main (args : List String) : IO Unit := do
     (fun name => s!"Equal.Discv5{name}{suffix}".toName)
   let roots := ["copy", "send_packet", "action", "zero"].map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
-  let modules := modules ++ (if flags.isEmpty then [] else [`Equal.Discv5LoadBEARM64])
-  let roots := roots ++ (if flags.isEmpty then [] else [`ARM64.discv5_load_be.equal])
+  let modules := modules ++ (if flags.isEmpty then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
+  let roots := roots ++ (if flags.isEmpty then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
+  let roots := roots ++ (if !flags.isEmpty && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])
   let a ← loadAt ordinary modules
   let b ← loadAt mixed modules
   let _ ← (verify a roots).toIO

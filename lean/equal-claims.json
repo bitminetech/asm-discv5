@@ -3104,6 +3104,82 @@
       "proofModule": "Equal.Discv5PacketDecodeARM64"
     },
     {
+      "function": "discv5_packet_decode",
+      "isa": "x86_64",
+      "profile": "position-independent-core-imported-call",
+      "macosSymbol": "_discv5_packet_decode",
+      "entryAlignment": 1,
+      "executableExtent": 759,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 163
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 286
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 408
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 431
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 516
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 555
+        },
+        {
+          "function": "discv5_load_be",
+          "offset": 569
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 658
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 677
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 699
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 727
+        }
+      ],
+      "localData": [
+        {
+          "name": "protocol",
+          "site": 200,
+          "view": "Discv5.PacketDecode.X86_64.protocolImage"
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "Proofs.AES128CTR.X86WrapperBaseline",
+        "theorem": "Crypto.AES128CTR.X86_64.aes128_ctr.equal",
+        "requirements": "Crypto.AES128CTR.X86_64.aes128_ctr.requirements",
+        "symbol": "crypto_aes128_ctr",
+        "abi": "sysv-amd64",
+        "offset": 187,
+        "referenceTheorem": "Discv5.PacketDecode.unmasked_agrees"
+      },
+      "document": "wire.md",
+      "expectedModule": "Requirements.Discv5PacketDecodeX86_64",
+      "requirements": "Discv5.PacketDecode.X86_64.requirements",
+      "proofModule": "Equal.Discv5PacketDecodeX86_64"
+    },
+    {
       "function": "discv5_message_decrypt",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",

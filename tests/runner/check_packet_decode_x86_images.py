@@ -20,6 +20,13 @@ CALLS = {
 PROTOCOL_SITE = 200
 PROTOCOL_OFFSET = 1696
 PROTOCOL = b"discv5"
+EXTENT = 759
+CTR_PACKET_X86 = {
+    **SEND["CTR_X86"], "offset": 187,
+    "referenceTheorem": "Discv5.PacketDecode.unmasked_agrees",
+}
+LOCAL_CALLS = [{"function": name, "offset": site} for site, name in CALLS.items() if name != AES]
+LOCAL_DATA = [{"name": "protocol", "site": PROTOCOL_SITE, "view": "Discv5.PacketDecode.X86_64.protocolImage"}]
 demand = SEND["demand"]
 
 
@@ -72,7 +79,8 @@ def bind_decoder(image, body, archive):
     return {"address": hex(base), "length": len(body), "protocolAddress": hex(protocol), "calls": sites}
 
 
-def check(build, crypto, root=ARM["ROOT"]):
+def check(build, crypto, root=ARM["ROOT"], expected_body=None, expected_copy=None, expected_load_be=None,
+          expected_protocol=None):
     SEND["check_crypto_source"](crypto)
     pin = ARM["AES_NATIVE_PIN"]
     demand((root / "platform/deps.sh").read_text().splitlines().count(f"fetch asm-crypto {pin}") == 1,
@@ -84,7 +92,13 @@ def check(build, crypto, root=ARM["ROOT"]):
         COPY: model_bytes(models / "Discv5CopyImage.lean", "x86_64"),
         LOAD_BE: model_bytes(models / "Discv5LoadBEImage.lean", "x86_64Bytes"),
     }
-    demand([len(body), *map(len, local.values())] == [759, 9, 26], "unexpected decoder image sizes")
+    for actual, expected, length in ((body, expected_body, EXTENT), (local[COPY], expected_copy, 9),
+                                     (local[LOAD_BE], expected_load_be, 26)):
+        demand(len(actual) == length and (expected is None or actual == expected),
+               "the requirements and loaded image have different instruction bytes")
+    demand(expected_protocol is None or expected_protocol == {
+        "name": "protocol", "site": PROTOCOL_SITE, "offset": PROTOCOL_OFFSET, "bytes": PROTOCOL,
+    }, "the requirements and loaded image have different protocol data")
     with SEND["GCM"]["crypto_checkers"](crypto):
         upstream = runpy.run_path(str(crypto / "tests/runner/check_aes128_ctr_linked_images.py"))
     expected = SEND["aes_reference"](crypto, upstream)
@@ -107,12 +121,22 @@ def check(build, crypto, root=ARM["ROOT"]):
         origin = actual["ctr"][0]
         demand({name: (address - origin, data) for name, (address, data) in actual.items()} == expected,
                f"{aes_obj}: modeled AES images differ")
-        record = {"dependencySHA256": digest(aes_obj)}
+        record = {
+            "profile": f"{system}-sysv-amd64-position-independent-core-imported-call",
+            "symbol": SYMBOL, "nativeSymbol": SEND["symbol_name"](system, SYMBOL),
+            "loadMapping": "pc = linked symbol address + image loader slide + instruction offset",
+            "dependencySHA256": digest(aes_obj),
+        }
         for kind in ("archive", "runner", "node"):
             is_object = kind == "archive"
             path = obj if is_object else folder / (kind + (".exe" if system == "windows" else ""))
             image = ARM["Text"](path, system)
             bound = bind_decoder(image, body, is_object)
+            bound["localBindings"] = {
+                site: {"instruction": bound["calls"][site]["address"],
+                       "destination": bound["calls"][site]["destination"]}
+                for site, name in CALLS.items() if name != AES
+            }
             bound["sha256"] = digest(archive if is_object else path)
             placed = [(int(bound["address"], 16), len(body)), (int(bound["protocolAddress"], 16), len(PROTOCOL))]
             for name, data in local.items():
@@ -146,6 +170,43 @@ def check(build, crypto, root=ARM["ROOT"]):
     return report
 
 
+def receipt_site(row, site):
+    return row["calls"].get(site, row["calls"].get(str(site)))
+
+
+def check_receipt(target, record):
+    system = target.removesuffix("-x86_64")
+    demand(system in SEND["RELOCATIONS"] and target == f"{system}-x86_64"
+           and record["profile"] == f"{system}-sysv-amd64-position-independent-core-imported-call"
+           and record["symbol"] == SYMBOL and record["nativeSymbol"] == SEND["symbol_name"](system, SYMBOL),
+           f"{target}: packet decoder image or ABI differs")
+    for kind in ("archive", "runner", "node"):
+        row = record[kind]
+        base = int(row["address"], 16)
+        local = {int(site): binding for site, binding in row["localBindings"].items()}
+        demand(row["length"] == EXTENT and set(map(int, row["calls"])) == set(CALLS)
+               and set(local) == {site for site, name in CALLS.items() if name != AES}
+               and row["protocolAddress"] == hex(base + PROTOCOL_OFFSET),
+               f"{target}/{kind}: wrong extent, call sites, or protocol address")
+        for site, symbol in CALLS.items():
+            edge = receipt_site(row, site)
+            encoding = bytes.fromhex(edge["encoding"])
+            delta = SEND["displacement"](encoding)
+            demand(edge["address"] == hex(base + site), f"{target}/{kind}: wrong instruction address")
+            if symbol != AES:
+                demand(local[site] == {"instruction": edge["address"], "destination": row[symbol]}
+                       and edge["destination"] == row[symbol],
+                       f"{target}/{kind}: wrong local binding for {symbol}")
+            if kind == "archive" and (symbol == AES or system != "linux"):
+                demand(encoding == SEND["PLACEHOLDER"] and tuple(edge["relocation"]) == (
+                    SEND["RELOCATIONS"][system], SEND["relocation_name"](system, symbol)),
+                    f"{target}: wrong relocation for {symbol}")
+            else:
+                expected = row["ctrBase"] if symbol == AES else row[symbol]
+                demand(edge["destination"] == expected == hex(base + site + 5 + delta),
+                       f"{target}/{kind}: wrong branch destination for {symbol}")
+
+
 def lean_bindings(record):
     examples = [
         "example : Discv5.PacketDecode.X86_64.decode Discv5.PacketDecode.X86_64.archiveTemplate "
@@ -157,7 +218,7 @@ def lean_bindings(record):
         args = " ".join(f"{address}#64" for address in (
             row["address"], row[COPY], row["ctrBase"], row[LOAD_BE]))
         words = ", ".join(
-            f'{int.from_bytes(bytes.fromhex(row["calls"][site]["encoding"])[1:], "little"):#x}'
+            f'{int.from_bytes(bytes.fromhex(receipt_site(row, site)["encoding"])[1:], "little"):#x}'
             for site in CALLS)
         examples.append(
             f"example : Discv5.PacketDecode.X86_64.Relocations {args} ⟨{words}⟩ := by"

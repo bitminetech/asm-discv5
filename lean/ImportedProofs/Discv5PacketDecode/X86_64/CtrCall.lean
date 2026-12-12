@@ -23,6 +23,9 @@ theorem mask_input_wf (packet : ByteArray) : (maskInput packet).WellFormed := by
   change 24 ≤ 24 ∧ 24 % 8 = 0 ∧ 24 ≤ 520 ∧ (maskInput packet).bytes.size ≤ 496
   exact ⟨by decide, by decide, by decide, mask_input_count packet ▸ Nat.min_le_left _ _⟩
 
+def ctrBudget (n : Nat) : Nat :=
+  40 + expandBudget + (26 + (229 + encrypt4Budget) * ((n + 63) / 64))
+
 structure CtrReady (p : Program) (initial child : Cpu) (packet : ByteArray) (node : NodeId) (iv : Block) : Prop where
   ptr : CtrPointers initial child
   live : child.ms = none
@@ -42,7 +45,7 @@ theorem Entry.ctr_invocation {p : Program} {a : Authority} {initial child : Cpu}
     ∃ call : WrapperInvocation p.ctr, call.cpu = child ∧
       call.authority = ctrAuthority p.ctr child a ∧ call.scope = wrapperScope p.ctr child 520 520 ∧
       call.reference = (0, some (maskOutput packet.bytes node iv)) ∧
-      aes128CtrRequired call.input ≤ call.capacity := by
+      aes128CtrRequired call.input ≤ call.capacity ∧ call.input = maskInput packet.bytes := by
   have countFit : (maskInput packet.bytes).bytes.size ≤ 496 := (mask_input_wf packet.bytes).2.2.2
   have countSmall : (maskInput packet.bytes).bytes.size < 2^64 := by
     omega
@@ -68,7 +71,7 @@ theorem Entry.ctr_invocation {p : Program} {a : Authority} {initial child : Cpu}
     simp only [WrapperInvocation.counter, call, Vector.getElem_ofFn]
     rw [ready.counter ⟨i, hi⟩]
     rfl
-  refine ⟨call, rfl, rfl, rfl, ?_, ?_⟩
+  refine ⟨call, rfl, rfl, rfl, ?_, ?_, rfl⟩
   swap
   · change 24 + (maskInput packet.bytes).bytes.size ≤ (wrapperOutputCapacity child).toNat
     rw [ready.capacity]

@@ -160,6 +160,11 @@ private theorem replay_facts {authority : Authority} {s : Cpu} {n : Nat} {final 
   obtain ⟨rfl, rfl⟩ := complete_unique run complete
   exact ⟨rfl, value, returns, scratch⟩
 
+theorem completed_trace {authority : Authority} {s final : Cpu} {n : Nat}
+    {trace : List Access} (entry : Entry authority s n) (run : Completed s final trace) :
+    trace = callTrace s.rip s.regs.rdi s.regs.rsp n :=
+  (replay_facts entry run).1
+
 private theorem readN_stable {s other : Mem} {address : Address} {n : Nat}
     (stable : ∀ i < n, other.read (address + BitVec.ofNat 64 i) =
       s.read (address + BitVec.ofNat 64 i)) : other.readN address n = s.readN address n := by

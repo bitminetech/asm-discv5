@@ -6,6 +6,9 @@ open X86 Crypto.Baseline
 open Crypto.X86_64 (Environment Event)
 open EthLibPacket.Networking.Discv5 (NodeId)
 
+def recordSetupEvents (p : Program) (initial : Cpu) : List Event :=
+  recordArgEvents p initial ++ [callEvent p .copyRecord (privateStack initial)]
+
 set_option maxRecDepth 14000 in
 theorem Entry.record_copy_scheduled {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (pc : s.rip = p.wrapper + 704#64)
@@ -17,10 +20,11 @@ theorem Entry.record_copy_scheduled {p : Program} {a : Authority} {initial s : C
       CopySchedule.Scheduled p.copy (p.wrapper + 732#64) peer (tick + trace.length) child events out ∧
       events.length = bytes.length + 4 ∧ out.rip = p.wrapper + 732#64 ∧ FixedAuthReady p initial out packet ∧
       Bytes out.mem (initial.regs.rdx + 224#64) bytes ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 224 bytes.length).Contains x →
-        ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x := by
+      (∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 224 bytes.length).Contains x →
+        ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x) ∧
+      trace = recordSetupEvents p initial ∧ events = authCopyEvents p initial 224 131 bytes.length := by
   let before := runLinear recordArgs s
-  obtain ⟨trace, setup⟩ := entry.record_args_replay pc ready
+  obtain ⟨trace, setup, exactArgs⟩ := entry.record_args_replay pc ready
   obtain ⟨ip, running, mem, dst, src, n, sp, head, auth⟩ := record_args_state s ready.live
   have atCall : before.rip = Callee.copyRecord.pc p := by rw [ip, pc, BitVec.add_assoc]; rfl
   have callerStack : before.regs.get .rsp = privateStack initial := sp.trans ready.stack
@@ -50,12 +54,18 @@ theorem Entry.record_copy_scheduled {p : Program} {a : Authority} {initial s : C
     entry.schedule_header_copy_from (setup.append entered) loan copied resume peer tick s.mem (fun _ _ => rfl)
   have data := bytes_agree (r := headerRegion initial) entry.headerPlaced
     (fun x h => held x (.inr (.inl h))) 224 dstFit result.data
-  exact ⟨_, _, events, {out with mem := memory}, caller, child, ticks, resume,
+  refine ⟨_, _, events, {out with mem := memory}, caller, child, ticks, resume,
     ⟨result.live, (congrArg (fun t : Cpu => t.flags.df) result.kept).trans forward,
       result.stack, (congrArg (fun t : Cpu => t.regs.get .r12) result.kept).trans (head.trans ready.header),
       (congrArg (fun t : Cpu => t.regs.get .r15) result.kept).trans (auth.trans ready.auth),
       entry.images_frame result.images (fun x h => held x (.inl h))⟩,
     data, fun x h outside slot => (held x h).trans
-      ((result.frame x outside slot).trans (congrArg (fun m : Mem => m.read x) mem))⟩
+      ((result.frame x outside slot).trans (congrArg (fun m : Mem => m.read x) mem)), ?_, ?_⟩
+  · rw [recordSetupEvents, exactArgs, callEvent, atCall, callerStack]
+  · rw [copy_events_of_completed (entry.copy_entry loan) copied, authCopyEvents]
+    change Discv5.Copy.X86_64.callTrace p.copy before.regs.rdi before.regs.rsi
+      (before.regs.rsp - 8#64) before.regs.rdx.toNat = _
+    have rsp : before.regs.rsp = privateStack initial := callerStack
+    rw [dstAddr, srcAddr, rsp, size]
 
 end Discv5.PacketDecode.X86_64

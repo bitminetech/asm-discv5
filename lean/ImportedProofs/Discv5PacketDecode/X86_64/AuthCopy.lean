@@ -6,6 +6,11 @@ open X86 Crypto.Baseline
 open Crypto.X86_64 (Event)
 open EthLibPacket.Networking.Discv5 (NodeId)
 
+def authCopyEvents (p : Program) (initial : Cpu) (dst src n : Nat) :
+    List Discv5.Copy.X86_64.Observation :=
+  Discv5.Copy.X86_64.callTrace p.copy (initial.regs.rdx + BitVec.ofNat 64 dst)
+    (plaintextBase initial + BitVec.ofNat 64 (23 + src)) (privateStack initial - 8#64) n
+
 theorem Entry.fixed_auth_copy {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (c : Callee) (target : c.target p = p.copy)
     {dst dw src sw n : Nat} (width : src = 0 → sw = 3)
@@ -24,7 +29,8 @@ theorem Entry.fixed_auth_copy {p : Program} {a : Authority} {initial s : Cpu} {p
       Discv5.Copy.X86_64.Completed (CallState before p.copy) out events ∧ events.length = n + 4 ∧
       HeaderCopyResult p initial before out c dst bytes ∧ before.mem = s.mem ∧
       out.regs.get .r12 = initial.regs.rdx ∧ out.regs.get .r15 = plaintextBase initial + 23#64 ∧
-      out.flags.df = false := by
+      out.flags.df = false ∧ callTrace = trace ++ [callEvent p c (privateStack initial)] ∧
+      events = authCopyEvents p initial dst src n := by
   let before := runLinear (authCopyArgs dst dw src sw (BitVec.ofNat 64 n)) s
   obtain ⟨pc, running, mem, pointerDst, pointerSrc, size, sp, head, source⟩ :=
     auth_copy_state s live dst dw src sw (BitVec.ofNat 64 n) width
@@ -55,9 +61,15 @@ theorem Entry.fixed_auth_copy {p : Program} {a : Authority} {initial s : Cpu} {p
   have entered := Callee.retired c before running atCall beforeImages.wrapper entry.relocations
     (entry.call_target c) (entry.call_grants c atCall callerSP)
   rw [target] at entered loan copied
-  exact ⟨before, out, events, trace ++ _, setup.append entered, loan, copied, steps.trans (congrArg (· + 4) length),
+  refine ⟨before, out, events, trace ++ _, setup.append entered, loan, copied, steps.trans (congrArg (· + 4) length),
     result, mem, (congrArg (fun t : Cpu => t.regs.get .r12) result.kept).trans (head.trans header),
     (congrArg (fun t : Cpu => t.regs.get .r15) result.kept).trans (source.trans auth),
-    (congrArg (fun t : Cpu => t.flags.df) result.kept).trans direction⟩
+    (congrArg (fun t : Cpu => t.flags.df) result.kept).trans direction, ?_, ?_⟩
+  · rw [callEvent, atCall, callerSP]
+  · rw [copy_events_of_completed (entry.copy_entry loan) copied, authCopyEvents]
+    change Discv5.Copy.X86_64.callTrace p.copy before.regs.rdi before.regs.rsi
+      (before.regs.rsp - 8#64) before.regs.rdx.toNat = _
+    have rsp : before.regs.rsp = privateStack initial := callerSP
+    rw [dstAddr, srcAddr, rsp, count, length]
 
 end Discv5.PacketDecode.X86_64

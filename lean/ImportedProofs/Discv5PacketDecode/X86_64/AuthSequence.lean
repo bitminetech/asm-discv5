@@ -5,17 +5,29 @@ namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline
 open Crypto.X86_64 (Environment Event)
+open Crypto.HMACSHA256.X86_64 (localAccesses)
 open Crypto.HMACSHA256 (regionSlice_valid regionSlice_inside)
 open Crypto.ARM64.Imported (caller_region_contains_offset)
 open EthLibPacket.Networking.Discv5 (NodeId)
 
 def sequenceArgs : List Instr := [pointer .rdi .r15 16 4, setCount .rsi 8]
 
+def sequenceArgEvents (p : Program) : List Event :=
+  [(p.wrapper + 560#64, pointer .rdi .r15 16 4, []),
+   (p.wrapper + 564#64, setCount .rsi 8, [])]
+
+def sequenceSetupEvents (p : Program) (initial : Cpu) : List Event :=
+  sequenceArgEvents p ++ [callEvent p .loadSequence (privateStack initial)]
+
+def sequenceLoadEvents (p : Program) (initial : Cpu) : List Discv5.LoadBE.X86_64.Access :=
+  Discv5.LoadBE.X86_64.callTrace p.loadBE (plaintextBase initial + 39#64) (privateStack initial - 8#64) 8
+
 set_option maxRecDepth 12000 in
 private theorem Entry.sequence_args {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (pc : s.rip = p.wrapper + 560#64)
     (ready : FixedAuthReady p initial s packet) :
-    ∃ trace, Replay p.wrapper p.calls a s trace (runLinear sequenceArgs s) := by
+    ∃ trace, Replay p.wrapper p.calls a s trace (runLinear sequenceArgs s) ∧
+      trace = sequenceArgEvents p := by
   have effect := step_pointer s ready.live .rdi .r15 16 4
   have path : ReadyPath p initial packet.size ([560, 564].zip sequenceArgs) s := by
     simp only [sequenceArgs, List.zip_cons_cons, List.zip_nil_left, ReadyPath]
@@ -24,7 +36,18 @@ private theorem Entry.sequence_args {p : Program} {a : Authority} {initial s : C
         (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
         (by rw [effect]; exact ready.live) rfl, trivial⟩
   obtain ⟨trace, ran⟩ := entry.execute_path ready.images path
-  exact ⟨trace, ran.replay⟩
+  refine ⟨trace, ran.replay, ?_⟩
+  let atCount := step (pointer .rdi .r15 16 4) s
+  have countPC : atCount.rip = p.wrapper + 564#64 := by
+    change (step (pointer .rdi .r15 16 4) s).rip = _
+    rw [effect, pc, BitVec.add_assoc]
+    rfl
+  have destSeen : localAccesses s (pointer .rdi .r15 16 4) = some [] := rfl
+  have countSeen : localAccesses atCount (setCount .rsi 8) = some [] := rfl
+  rw [ran.events_eq]
+  change [(s.rip, _, (localAccesses s _).getD []), (atCount.rip, _, (localAccesses atCount _).getD [])] = _
+  rw [pc, countPC, destSeen, countSeen]
+  rfl
 
 private theorem sequence_state (s : Cpu) (live : s.ms = none) :
     let out := runLinear sequenceArgs s
@@ -59,10 +82,11 @@ theorem Entry.sequence_scheduled {p : Program} {a : Authority} {initial s : Cpu}
       LoadBESchedule.Scheduled p.loadBE peer (tick + localTrace.length) child events out ∧
       events.length = 68 ∧ out.rip = p.wrapper + 574#64 ∧ FixedAuthReady p initial out packet ∧
       out.regs.rax = (UInt64.ofNat (EthLibPacket.Base.ByteOrder.ofBE bytes)).toBitVec ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(childSlot initial).Contains x →
-        out.mem.read x = s.mem.read x := by
+      (∀ x, (p.scope initial packet.size).protected x → ¬(childSlot initial).Contains x →
+        out.mem.read x = s.mem.read x) ∧
+      localTrace = sequenceSetupEvents p initial ∧ events = sequenceLoadEvents p initial := by
   let before := runLinear sequenceArgs s
-  obtain ⟨trace, setup⟩ := entry.sequence_args pc ready
+  obtain ⟨trace, setup, exactArgs⟩ := entry.sequence_args pc ready
   obtain ⟨atPC, live, mem, src, count, sp, head, auth⟩ := sequence_state s ready.live
   have atCall : before.rip = Callee.loadSequence.pc p := by rw [atPC, pc, BitVec.add_assoc]; rfl
   have callerSP : before.regs.get .rsp = privateStack initial := sp.trans ready.stack
@@ -129,10 +153,16 @@ theorem Entry.sequence_scheduled {p : Program} {a : Authority} {initial s : Cpu}
   have image : Images p {out with mem := outMemory} :=
     entry.images_frame loan.images (fun x h => (held x (.inl h)).trans
       (congrArg (fun m : Mem => m.read x) afterMem))
-  exact ⟨localTrace, {child with mem := childMemory}, events, {out with mem := outMemory},
+  refine ⟨localTrace, {child with mem := childMemory}, events, {out with mem := outMemory},
     sched, loan.pc ▸ retired, ticks, resume,
     ⟨running, df, stack, keptHeader, keptAuth, image⟩, value, fun x h slot =>
       (held x h).trans ((congrArg (fun m : Mem => m.read x) afterMem).trans
-        ((call_write_frame callerSP entry.child_slot_valid slot).trans (congrArg (fun m : Mem => m.read x) mem)))⟩
+        ((call_write_frame callerSP entry.child_slot_valid slot).trans (congrArg (fun m : Mem => m.read x) mem))), ?_, ?_⟩
+  · change trace ++ [(before.rip, Callee.loadSequence.op p, [⟨true, before.regs.get .rsp - 8#64, 8⟩])] = _
+    rw [sequenceSetupEvents, exactArgs, callEvent, atCall, callerSP]
+  · rw [Discv5.LoadBE.X86_64.completed_trace (entry.loadBE_entry loan) loaded, sequenceLoadEvents]
+    change Discv5.LoadBE.X86_64.callTrace p.loadBE before.regs.rdi (before.regs.rsp - 8#64) 8 = _
+    have rsp : before.regs.rsp = privateStack initial := callerSP
+    rw [callerSource, base, rsp]
 
 end Discv5.PacketDecode.X86_64

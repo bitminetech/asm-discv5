@@ -83,6 +83,17 @@ theorem auth_slice_from_clear {packet : ByteList} {node : NodeId} {iv : Block}
   rw [List.drop_take, List.drop_drop, List.take_take, Nat.min_eq_left (by omega)]
   exact prior.slice (23 + off) n
 
+def handshakeBodyEvents (p : Program) (initial : Cpu) (recordLength : Nat) : List NativeEvent :=
+  (recordCountEvents p initial).map .scalar ++
+  (authCopyArgEvents p 645 40 5 0 3 32 ++ [callEvent p .copyHandshakeId (privateStack initial)]).map .scalar ++
+  (authCopyEvents p initial 40 0 32).map .copy ++
+  (authCopyArgEvents p 663 96 5 34 4 64 ++ [callEvent p .copySignature (privateStack initial)]).map .scalar ++
+  (authCopyEvents p initial 96 34 64).map .copy ++
+  (authCopyArgEvents p 682 160 8 98 4 33 ++ [callEvent p .copyKey (privateStack initial)]).map .scalar ++
+  (authCopyEvents p initial 160 98 33).map .copy ++
+  (recordSetupEvents p initial).map .scalar ++
+  (authCopyEvents p initial 224 131 recordLength).map .copy
+
 set_option maxRecDepth 16000 in
 theorem Entry.handshake_auth_success {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
@@ -94,8 +105,9 @@ theorem Entry.handshake_auth_success {p : Program} {a : Authority} {initial s : 
     ∃ auth trace out, v4Auth 2 (authBytes packet node iv) = some auth ∧
       NativeSchedule p a peer tick s trace out ∧ out.rip = p.wrapper + 732#64 ∧
       FixedAuthReady p initial out packet ∧ authEncoding out.mem initial.regs.rdx auth ∧ emptyRecord out.mem initial.regs.rdx auth ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 40 488).Contains x →
-        ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x := by
+      (∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 40 488).Contains x →
+        ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x) ∧
+      trace = handshakeBodyEvents p initial ((authBytes packet node iv).length - 131) := by
   let bytes := authBytes packet node iv
   let id := bytes.take 32
   let sig := (bytes.drop 34).take 64
@@ -116,7 +128,7 @@ theorem Entry.handshake_auth_success {p : Program} {a : Authority} {initial s : 
     rw [enrLen, ← ready.count accepts]
     simp
   let prepared := step storeRecordCount s
-  obtain ⟨first, stored, start, regs, running, storedMem⟩ :=
+  obtain ⟨first, stored, firstEvents, start, regs, running, storedMem⟩ :=
     entry.store_record_count (ready.pc.trans (if_pos accepts)) ready.toFixedAuthReady
   obtain ⟨recordMem, recordRun, recordHeld⟩ := entry.schedule_replay stored peer tick
   let startCpu := {prepared with mem := recordMem}
@@ -159,24 +171,24 @@ theorem Entry.handshake_auth_success {p : Program} {a : Authority} {initial s : 
   have srcId : Bytes startCpu.mem (plaintextBase initial + BitVec.ofNat 64 23) id := by
     exact auth_slice_from_clear (off := 0) (n := 32) startPlain (by omega)
   let tId := tick + first.length
-  obtain ⟨idSetup, ranIdSetup⟩ := entry.handshake_copy_args atId startReady.live startReady.images
-  obtain ⟨firstLocal, firstChild, firstCopy, idOut, idCaller, idRun, _, idReady, atSig, idStored, idFrame⟩ :=
+  obtain ⟨idSetup, ranIdSetup, idSetupEvents⟩ := entry.handshake_copy_args atId startReady.live startReady.images
+  obtain ⟨firstLocal, firstChild, firstCopy, idOut, idCaller, idRun, _, idReady, atSig, idStored, idFrame, idLocalEvents, idCopyEvents⟩ :=
     entry.fixed_auth_scheduled .copyHandshakeId rfl (dst := 40) (dw := 5) (src := 0) (sw := 3) (n := 32)
       (fun _ => rfl) (by rw [atId, BitVec.add_assoc]; rfl) startReady (by decide) (by decide) idLen srcId ranIdSetup peer tId
   let tSig := tId + firstLocal.length + firstCopy.length
   have idPlain := entry.plain_after_copy (by decide : 40 + 32 ≤ 1064) startPlain idFrame
   have srcSig : Bytes idOut.mem (plaintextBase initial + BitVec.ofNat 64 (23 + 34)) sig :=
     auth_slice_from_clear idPlain (by omega)
-  obtain ⟨sigSetup, ranSigSetup⟩ := entry.signature_copy_args atSig idReady.live idReady.images
-  obtain ⟨sigLocal, sigChild, sigCopy, sigOut, sigCaller, sigRun, _, sigReady, atKey, sigStored, sigFrame⟩ :=
+  obtain ⟨sigSetup, ranSigSetup, sigSetupEvents⟩ := entry.signature_copy_args atSig idReady.live idReady.images
+  obtain ⟨sigLocal, sigChild, sigCopy, sigOut, sigCaller, sigRun, _, sigReady, atKey, sigStored, sigFrame, sigLocalEvents, sigCopyEvents⟩ :=
     entry.fixed_auth_scheduled .copySignature rfl (dst := 96) (dw := 5) (src := 34) (sw := 4) (n := 64)
       (by decide) (by rw [atSig, BitVec.add_assoc]; rfl) idReady (by decide) (by decide) sigLen srcSig ranSigSetup peer tSig
   let tKey := tSig + sigLocal.length + sigCopy.length
   have sigPlain := entry.plain_after_copy (by decide : 96 + 64 ≤ 1064) idPlain sigFrame
   have srcKey : Bytes sigOut.mem (plaintextBase initial + BitVec.ofNat 64 (23 + 98)) key :=
     auth_slice_from_clear sigPlain (by omega)
-  obtain ⟨keySetup, ranKeySetup⟩ := entry.key_copy_args atKey sigReady.live sigReady.images
-  obtain ⟨keyLocal, keyChild, keyCopy, keyOut, keyCaller, keyRun, _, keyReady, atRecord, keyStored, keyFrame⟩ :=
+  obtain ⟨keySetup, ranKeySetup, keySetupEvents⟩ := entry.key_copy_args atKey sigReady.live sigReady.images
+  obtain ⟨keyLocal, keyChild, keyCopy, keyOut, keyCaller, keyRun, _, keyReady, atRecord, keyStored, keyFrame, keyLocalEvents, keyCopyEvents⟩ :=
     entry.fixed_auth_scheduled .copyKey rfl (dst := 160) (dw := 8) (src := 98) (sw := 4) (n := 33)
       (by decide) (by rw [atKey, BitVec.add_assoc]; rfl) sigReady (by decide) (by decide) keyLen srcKey ranKeySetup peer tKey
   let tRecord := tKey + keyLocal.length + keyCopy.length
@@ -192,7 +204,7 @@ theorem Entry.handshake_auth_success {p : Program} {a : Authority} {initial s : 
       entry.header_word_after_copy (by decide) inside (.inr (by omega)) idFrame]
   have savedCount : wordAt keyOut.mem initial.regs.rdx 216 = BitVec.ofNat 64 enr.length :=
     (stableWords 216 (by decide) (by decide)).trans initialCount
-  obtain ⟨recLocal, recChild, recCopy, out, recCaller, recRun, _, outPC, outReady, recordStored, recordFrame⟩ :=
+  obtain ⟨recLocal, recChild, recCopy, out, recCaller, recRun, _, outPC, outReady, recordStored, recordFrame, recLocalEvents, recCopyEvents⟩ :=
     entry.record_copy_scheduled atRecord keyReady savedCount upper srcRecord peer tRecord
   have recordFits : 224 + enr.length ≤ 1064 := by omega
   have countOut : wordAt out.mem initial.regs.rdx 216 = BitVec.ofNat 64 enr.length :=
@@ -249,8 +261,12 @@ theorem Entry.handshake_auth_success {p : Program} {a : Authority} {initial s : 
   refine ⟨_, _, out, result, .scalar recordRun
     (.scalar idCaller (.copy idRun (.scalar sigCaller (.copy sigRun
       (.scalar keyCaller (.copy keyRun (.scalar recCaller (.copy recRun (.finish _ _))))))))),
-    outPC, outReady, ⟨idOutBytes, ?_, ?_, encoded⟩, trivial, fullFrame⟩
+    outPC, outReady, ⟨idOutBytes, ?_, ?_, encoded⟩, trivial, fullFrame, ?_⟩
   · simpa only [List.toList_toArray] using sigOutBytes
   · simpa only [List.toList_toArray] using keyOutBytes
+  · simp only [handshakeBodyEvents, firstEvents, idLocalEvents, idSetupEvents, idCopyEvents,
+      sigLocalEvents, sigSetupEvents, sigCopyEvents, keyLocalEvents, keySetupEvents, keyCopyEvents,
+      recLocalEvents, recCopyEvents, enrLen, List.append_nil, List.append_assoc]
+    rfl
 
 end Discv5.PacketDecode.X86_64

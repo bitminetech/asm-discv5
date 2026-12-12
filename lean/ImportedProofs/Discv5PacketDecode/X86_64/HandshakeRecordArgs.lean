@@ -4,16 +4,21 @@ namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline
 open Crypto.X86_64 (Event DataByte)
+open Crypto.HMACSHA256.X86_64 (localAccesses)
 open Crypto.HMACSHA256 (regionSlice_valid)
 open EthLibPacket.Networking.Discv5 (NodeId)
 
 def storeRecordCount : Instr := putWord .r12 216 (.reg .rcx) 8
+
+def recordCountEvents (p : Program) (initial : Cpu) : List Event :=
+  [(p.wrapper + 637#64, storeRecordCount, [⟨true, initial.regs.rdx + 216#64, 8⟩])]
 
 set_option maxRecDepth 12000 in
 theorem Entry.store_record_count {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (pc : s.rip = p.wrapper + 637#64)
     (ready : FixedAuthReady p initial s packet) :
     ∃ trace, Replay p.wrapper p.calls a s trace (step storeRecordCount s) ∧
+      trace = recordCountEvents p initial ∧
       let out := step storeRecordCount s
       out.rip = p.wrapper + 645#64 ∧ out.regs = s.regs ∧ out.ms = none ∧
       out.mem = putAt s.mem initial.regs.rdx 216 (s.regs.get .rcx) := by
@@ -25,7 +30,14 @@ theorem Entry.store_record_count {p : Program} {a : Authority} {initial s : Cpu}
         exact entry.region_header (offset := 216) (by decide) h)
   obtain ⟨trace, ran⟩ := entry.execute_path ready.images (path := [(637, storeRecordCount)]) ⟨prepared, trivial⟩
   have effect : step storeRecordCount s = _ := step_putRegister s ready.live .r12 .rcx (216#64) 8
-  exact ⟨trace, ran.replay, by rw [effect, pc, BitVec.add_assoc, ready.header]; exact ⟨rfl, rfl, ready.live, rfl⟩⟩
+  refine ⟨trace, ran.replay, ?_, by rw [effect, pc, BitVec.add_assoc, ready.header]; exact ⟨rfl, rfl, ready.live, rfl⟩⟩
+  have seen : localAccesses s storeRecordCount = some [⟨true, initial.regs.rdx + 216#64, 8⟩] := by
+    simp [localAccesses, storeRecordCount, putWord, adr, Crypto.X86_64.dataAccesses,
+      Crypto.X86_64.operandAccess, Ea.addr, Ea.offset, Size.bytes, ready.header]
+  rw [ran.events_eq]
+  change [(s.rip, storeRecordCount, (localAccesses s storeRecordCount).getD [])] = _
+  rw [pc, seen]
+  rfl
 
 def recordArgs : List Instr :=
   [pointer .rdi .r12 224 8, pointer .rsi .r15 131 7, loadWord .rdx .r12 216 8]
@@ -40,11 +52,17 @@ theorem record_args_state (s : Cpu) (live : s.ms = none) :
     out.regs.get .r15 = s.regs.get .r15 := by
   simp [runLinear, recordArgs, step_pointer, step_loadWord, live, Regs.get_set_ne, BitVec.add_assoc]
 
+def recordArgEvents (p : Program) (initial : Cpu) : List Event :=
+  [(p.wrapper + 704#64, pointer .rdi .r12 224 8, []),
+   (p.wrapper + 712#64, pointer .rsi .r15 131 7, []),
+   (p.wrapper + 719#64, loadWord .rdx .r12 216 8, [⟨false, initial.regs.rdx + 216#64, 8⟩])]
+
 set_option maxRecDepth 12000 in
 theorem Entry.record_args_replay {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (pc : s.rip = p.wrapper + 704#64)
     (ready : FixedAuthReady p initial s packet) :
-    ∃ trace, Replay p.wrapper p.calls a s trace (runLinear recordArgs s) := by
+    ∃ trace, Replay p.wrapper p.calls a s trace (runLinear recordArgs s) ∧
+      trace = recordArgEvents p initial := by
   let dst := step (pointer .rdi .r12 224 8) s
   let src := step (pointer .rsi .r15 131 7) dst
   have dstPC : dst.rip = p.wrapper + 712#64 := by simp [dst, step_pointer s ready.live, pc, BitVec.add_assoc]
@@ -64,6 +82,17 @@ theorem Entry.record_args_replay {p : Program} {a : Authority} {initial s : Cpu}
     rw [header] at h
     exact .inr (entry.region_header (offset := 216) (by decide) h)
   obtain ⟨trace, ran⟩ := entry.execute_path ready.images path
-  exact ⟨trace, ran.replay⟩
+  refine ⟨trace, ran.replay, ?_⟩
+  have dstSeen : localAccesses s (pointer .rdi .r12 224 8) = some [] := rfl
+  have srcSeen : localAccesses dst (pointer .rsi .r15 131 7) = some [] := rfl
+  have countSeen : localAccesses src (loadWord .rdx .r12 216 8) =
+      some [⟨false, initial.regs.rdx + 216#64, 8⟩] := by
+    simp [localAccesses, loadWord, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, header]
+  rw [ran.events_eq]
+  change [(s.rip, _, (localAccesses s _).getD []), (dst.rip, _, (localAccesses dst _).getD []),
+    (src.rip, _, (localAccesses src _).getD [])] = _
+  rw [pc, dstPC, srcPC, dstSeen, srcSeen, countSeen]
+  rfl
 
 end Discv5.PacketDecode.X86_64

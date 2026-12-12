@@ -9,6 +9,11 @@ open EthLibPacket.Networking.Discv5 (NodeId)
 
 def rejectWhen (cc : Cc) (skip : Val) (width : Nat) : Instr := ⟨.jcc cc skip, width⟩
 
+def handshakeTestEvents (p : Program) (site : Nat) (cmp : Instr) (cc : Cc) (skip : Val) (width : Nat)
+    (accesses : List Crypto.ARM64.Imported.DataAccess) : List Event :=
+  [(p.wrapper + BitVec.ofNat 64 site, cmp, accesses),
+   (p.wrapper + BitVec.ofNat 64 (site + cmp.len), rejectWhen cc skip width, [])]
+
 theorem Entry.handshake_guard_at {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node)
     (cmp : Instr) (cc : Cc) (skip : Val) (width site : Nat) (rejects : Bool)
@@ -18,6 +23,7 @@ theorem Entry.handshake_guard_at {p : Program} {a : Authority} {initial s : Cpu}
     (test : cc.eval (step cmp s).flags = rejects)
     (unchanged : (step cmp s).mem = s.mem ∧ (step cmp s).regs = s.regs) :
     ∃ trace out, Replay p.wrapper p.calls a s trace out ∧
+      trace = handshakeTestEvents p site cmp cc skip width ((localAccesses s cmp).getD []) ∧
       out.rip = (if rejects then p.wrapper + 736#64 else p.wrapper + BitVec.ofNat 64 (site + cmp.len + width)) ∧
       out.mem = s.mem ∧ out.regs = s.regs ∧ out.ms = none := by
   let checked := step cmp s
@@ -32,7 +38,14 @@ theorem Entry.handshake_guard_at {p : Program} {a : Authority} {initial s : Cpu}
     rw [fallthrough, BitVec.add_assoc, edge]
   have valid := (entry.code_at (offset := 736) (by decide)).1
   have action := step_jcc (s := checked) (len := width) cc skip second.live (fun _ => by rw [target]; exact valid)
-  refine ⟨trace, step jump checked, ran.replay, ?_⟩
+  have exactTrace : trace = handshakeTestEvents p site cmp cc skip width ((localAccesses s cmp).getD []) := by
+    have nextPC : checked.rip = p.wrapper + BitVec.ofNat 64 (site + cmp.len) := second.pc
+    have seen : localAccesses checked jump = some [] := rfl
+    rw [ran.events_eq]
+    change [(s.rip, cmp, (localAccesses s cmp).getD []), (checked.rip, jump, (localAccesses checked jump).getD [])] = _
+    rw [first.pc, nextPC, seen]
+    rfl
+  refine ⟨trace, step jump checked, ran.replay, exactTrace, ?_⟩
   change step ⟨.jcc cc skip, width⟩ checked = _ at action
   rw [show jump = ⟨.jcc cc skip, width⟩ from rfl, action, show cc.eval checked.flags = rejects from test,
     target, fallthrough]
@@ -46,34 +59,36 @@ theorem Entry.handshake_minimum {p : Program} {a : Authority} {initial s : Cpu} 
     {node : NodeId} (entry : Entry p a initial packet node)
     (pc : s.rip = p.wrapper + 594#64) (live : s.ms = none) (images : Images p s) :
     ∃ trace out, Replay p.wrapper p.calls a s trace out ∧
+      trace = handshakeTestEvents p 594 checkHandshakeLength .b 129 6 [] ∧
       out.rip = (if (s.regs.get .rcx).toNat < 131 then p.wrapper + 736#64 else p.wrapper + 607#64) ∧
       out.mem = s.mem ∧ out.regs = s.regs ∧ out.ms = none := by
   have effect : step checkHandshakeLength s = _ := cmp_immediate_state s live .rcx 131 7
-  obtain ⟨trace, out, ran, target, after⟩ := entry.handshake_guard_at checkHandshakeLength .b 129 6 594
+  obtain ⟨trace, out, ran, exactTrace, target, after⟩ := entry.handshake_guard_at checkHandshakeLength .b 129 6 594
     (decide ((s.regs.get .rcx).toNat < 131)) images
     (.empty pc (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) live rfl)
     (.empty (by rw [effect, pc, BitVec.add_assoc]; rfl)
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by rw [effect]; exact live) rfl)
     (by decide) (by rw [effect]; exact below_decision _ _ _) (by rw [effect]; exact ⟨rfl, rfl⟩)
-  exact ⟨trace, out, ran, by simpa only [decide_eq_true_eq] using target, after⟩
+  exact ⟨trace, out, ran, exactTrace, by simpa only [decide_eq_true_eq] using target, after⟩
 
 set_option maxRecDepth 12000 in
 theorem Entry.handshake_maximum {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node)
     (pc : s.rip = p.wrapper + 628#64) (live : s.ms = none) (images : Images p s) :
     ∃ trace out, Replay p.wrapper p.calls a s trace out ∧
+      trace = handshakeTestEvents p 628 checkRecordLength .a 99 2 [] ∧
       out.rip = (if 300 < (s.regs.get .rcx).toNat then p.wrapper + 736#64 else p.wrapper + 637#64) ∧
       out.mem = s.mem ∧ out.regs = s.regs ∧ out.ms = none := by
   have effect : step checkRecordLength s = _ := cmp_immediate_state s live .rcx 300 7
-  obtain ⟨trace, out, ran, target, after⟩ := entry.handshake_guard_at checkRecordLength .a 99 2 628
+  obtain ⟨trace, out, ran, exactTrace, target, after⟩ := entry.handshake_guard_at checkRecordLength .a 99 2 628
     (decide (300 < (s.regs.get .rcx).toNat)) images
     (.empty pc (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) live rfl)
     (.empty (by rw [effect, pc, BitVec.add_assoc]; rfl)
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by rw [effect]; exact live) rfl)
     (by decide) (by rw [effect]; exact above64 _ _ _) (by rw [effect]; exact ⟨rfl, rfl⟩)
-  exact ⟨trace, out, ran, by simpa only [decide_eq_true_eq] using target, after⟩
+  exact ⟨trace, out, ran, exactTrace, by simpa only [decide_eq_true_eq] using target, after⟩
 
 def compareAuthOctet (field : Nat) (octet : BitVec 8) : Instr :=
   ⟨.bin .cmp .b (.mem (adr .r15 (BitVec.ofNat 64 field))) (.imm (octet.zeroExtend 64)), 5⟩
@@ -98,35 +113,22 @@ theorem octet_decision (m : Mem) (ptr : Val) (octet : BitVec 8) (f : Flags) :
     unfold Mem.readSize
     change ((0#64 <<< 8) ||| (m.read ptr).zeroExtend 64) = _
     simp
-  rw [read]
-  simp only [Cc.eval, Flags.sub, Flags.fromResult, Flags.subResult, Value.isZero]
-  apply Bool.eq_iff_iff.mpr
-  have low (x y : BitVec 8) : Value.trunc .b (x.zeroExtend 64 - y.zeroExtend 64) =
-      (x - y).zeroExtend 64 := by
-    apply BitVec.eq_of_toNat_eq
-    unfold Value.trunc
-    rw [BitVec.toNat_and]
-    change (x.zeroExtend 64 - y.zeroExtend 64).toNat &&& (2 ^ 8 - 1) = (x - y).toNat
-    rw [Nat.and_two_pow_sub_one_eq_mod]
-    exact congrArg BitVec.toNat (show (x.zeroExtend 64 - y.zeroExtend 64).setWidth 8 = x - y by
-      bv_decide)
-  rw [low]
   have trunc (x : BitVec 8) : Value.trunc .b (x.zeroExtend 64) = x.zeroExtend 64 := by
-    change (x.zeroExtend 64 &&& 255#64) = x.zeroExtend 64
-    bv_decide
-  rw [trunc]
-  have same (x y : BitVec 8) : (x - y).zeroExtend 64 = 0#64 ↔ x = y := by
-    constructor
-    · intro h
-      have z := congrArg (fun v : BitVec 64 => v.setWidth 8) h
-      have eq : x - y = 0#8 := by
-        change ((x - y).setWidth 64).setWidth 8 = _ at z
-        simpa [BitVec.setWidth_setWidth_of_le] using z
-      exact (BitVec.sub_eq_iff_eq_add.mp eq).trans (BitVec.zero_add _)
-    · rintro rfl
-      simp
-  simp only [ne_eq, Bool.not_eq_true', beq_eq_false_iff_ne, decide_eq_true_eq]
-  exact not_congr (same _ _)
+    apply BitVec.eq_of_toNat_eq
+    have bound := BitVec.isLt x
+    change x.toNat &&& 255 = x.toNat
+    rw [show 255 = 2 ^ 8 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt bound]
+  rw [read, compare_rejects, trunc, trunc]
+  congr 1
+  apply propext
+  constructor
+  · intro different same
+    exact different (congrArg (BitVec.zeroExtend 64) same)
+  · intro different same
+    apply different
+    have narrowed := congrArg (fun v : BitVec 64 => v.setWidth 8) same
+    change ((m.read ptr).setWidth 64).setWidth 8 = (octet.setWidth 64).setWidth 8 at narrowed
+    simpa [BitVec.setWidth_setWidth_of_le] using narrowed
 
 set_option maxRecDepth 12000 in
 theorem Entry.check_auth_octet {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
@@ -139,6 +141,8 @@ theorem Entry.check_auth_octet {p : Program} {a : Authority} {initial s : Cpu} {
     (jumpDecoded : decode archiveTemplate (site + 5) = some (rejectWhen .ne skip 2))
     (edge : BitVec.ofNat 64 (site + 5 + 2) + skip = 736#64) (fieldFit : 23 + field + 1 ≤ 496) :
     ∃ trace out, Replay p.wrapper p.calls a s trace out ∧
+      trace = handshakeTestEvents p site (compareAuthOctet field octet) .ne skip 2
+        [⟨false, plaintextBase initial + BitVec.ofNat 64 (23 + field), 1⟩] ∧
       out.rip = (if s.mem.read (plaintextBase initial + BitVec.ofNat 64 (23 + field)) ≠ octet
         then p.wrapper + 736#64 else p.wrapper + BitVec.ofNat 64 (site + 5 + 2)) ∧
       out.mem = s.mem ∧ out.regs = s.regs ∧ out.ms = none := by
@@ -157,40 +161,44 @@ theorem Entry.check_auth_octet {p : Program} {a : Authority} {initial s : Cpu} {
       (step (compareAuthOctet field octet) s) :=
     .empty (by rw [effect, pc, BitVec.ofNat_add, BitVec.add_assoc])
       jumpSite jumpLocal jumpFit jumpDecoded (by rw [effect]; exact ready.live) rfl
-  obtain ⟨trace, out, ran, result, other⟩ :=
+  obtain ⟨trace, out, ran, exactTrace, result, other⟩ :=
     entry.handshake_guard_at (compareAuthOctet field octet) .ne skip 2 site
       (decide (s.mem.read (plaintextBase initial + BitVec.ofNat 64 (23 + field)) ≠ octet))
       ready.images first second edge
       (by rw [effect, ← address]; exact octet_decision _ _ _ _)
       (by rw [effect]; exact ⟨rfl, rfl⟩)
-  exact ⟨trace, out, ran, by simpa only [decide_eq_true_eq] using result, other⟩
+  exact ⟨trace, out, ran, by rw [exactTrace, access, address]; rfl, by simpa only [decide_eq_true_eq] using result, other⟩
 
 set_option maxRecDepth 12000 in
 theorem Entry.handshake_signature_width {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node)
     (pc : s.rip = p.wrapper + 607#64) (ready : FixedAuthReady p initial s packet) :
     ∃ trace out, Replay p.wrapper p.calls a s trace out ∧
+      trace = handshakeTestEvents p 607 (compareAuthOctet 32 64) .ne 122 2
+        [⟨false, plaintextBase initial + 55#64, 1⟩] ∧
       out.rip = (if s.mem.read (plaintextBase initial + 55#64) ≠ 64#8
         then p.wrapper + 736#64 else p.wrapper + 614#64) ∧
       out.mem = s.mem ∧ out.regs = s.regs ∧ out.ms = none := by
-  obtain ⟨trace, out, ran, target, after⟩ := entry.check_auth_octet pc ready 32 64 122
+  obtain ⟨trace, out, ran, exactTrace, target, after⟩ := entry.check_auth_octet pc ready 32 64 122
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide) (by decide)
-  exact ⟨trace, out, ran, target, after⟩
+  exact ⟨trace, out, ran, exactTrace, target, after⟩
 
 set_option maxRecDepth 12000 in
 theorem Entry.handshake_key_width {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node)
     (pc : s.rip = p.wrapper + 614#64) (ready : FixedAuthReady p initial s packet) :
     ∃ trace out, Replay p.wrapper p.calls a s trace out ∧
+      trace = handshakeTestEvents p 614 (compareAuthOctet 33 33) .ne 115 2
+        [⟨false, plaintextBase initial + 56#64, 1⟩] ∧
       out.rip = (if s.mem.read (plaintextBase initial + 56#64) ≠ 33#8
         then p.wrapper + 736#64 else p.wrapper + 621#64) ∧
       out.mem = s.mem ∧ out.regs = s.regs ∧ out.ms = none := by
-  obtain ⟨trace, out, ran, target, after⟩ := entry.check_auth_octet pc ready 33 33 115
+  obtain ⟨trace, out, ran, exactTrace, target, after⟩ := entry.check_auth_octet pc ready 33 33 115
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide) (by decide)
-  exact ⟨trace, out, ran, target, after⟩
+  exact ⟨trace, out, ran, exactTrace, target, after⟩
 
 end Discv5.PacketDecode.X86_64

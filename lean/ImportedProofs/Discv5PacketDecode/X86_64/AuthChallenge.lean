@@ -13,6 +13,10 @@ attribute [local irreducible] Mem.readSize Mem.writeSize
 
 def storeSequence : Instr := putWord .r12 88 (.reg .rax) 5
 
+def sequenceDeliverEvents (p : Program) (initial : Cpu) : List Event :=
+  [(p.wrapper + 574#64, storeSequence, [⟨true, initial.regs.rdx + 88#64, 8⟩]),
+   (p.wrapper + 579#64, jumpForward 148 5, [])]
+
 set_option maxRecDepth 12000 in
 theorem Entry.sequence_deliver {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (pc : s.rip = p.wrapper + 574#64)
@@ -21,8 +25,8 @@ theorem Entry.sequence_deliver {p : Program} {a : Authority} {initial s : Cpu} {
     ∃ trace out, Schedule p.wrapper p.calls a peer tick s trace out ∧
       out.rip = p.wrapper + 732#64 ∧ FixedAuthReady p initial out packet ∧
       out.mem.readSize .q (initial.regs.rdx + 88#64) = s.regs.rax ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 88 8).Contains x →
-        out.mem.read x = s.mem.read x := by
+      (∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 88 8).Contains x →
+        out.mem.read x = s.mem.read x) ∧ trace = sequenceDeliverEvents p initial := by
   let stored := step storeSequence s
   have effect := step_putRegister s ready.live .r12 .rax (88#64) 5
   change stored = _ at effect
@@ -42,7 +46,7 @@ theorem Entry.sequence_deliver {p : Program} {a : Authority} {initial s : Cpu} {
       change DataByte ⟨true, s.regs.get .r12 + 88#64, 8⟩ x at hit
       rw [ready.header] at hit
       exact entry.region_header (offset := 88) (by decide) hit)
-  obtain ⟨tail, jump⟩ := entry.challenge_done atJump running (entry.replay_images ready.images event)
+  have jump := entry.challenge_done atJump running (entry.replay_images ready.images event)
   have all := event.append jump
   obtain ⟨memory, execution, held⟩ := entry.schedule_replay all peer tick
   have mem : stored.mem = s.mem.writeSize .q (initial.regs.rdx + 88#64) s.regs.rax := by
@@ -65,7 +69,7 @@ theorem Entry.sequence_deliver {p : Program} {a : Authority} {initial s : Cpu} {
     have address : (headerSlice initial 88 8).base + BitVec.ofNat 64 0 = initial.regs.rdx + 88#64 :=
       BitVec.add_zero _
     rwa [address] at written
-  refine ⟨_, _, execution, rfl, ⟨running, ?_, ?_, ?_, ?_, ?_⟩, delivered, frame⟩
+  refine ⟨_, _, execution, rfl, ⟨running, ?_, ?_, ?_, ?_, ?_⟩, delivered, frame, ?_⟩
   · rw [effect]
     exact ready.direction
   · rw [effect]
@@ -75,6 +79,8 @@ theorem Entry.sequence_deliver {p : Program} {a : Authority} {initial s : Cpu} {
   · rw [effect]
     exact ready.auth
   · exact entry.images_frame (entry.replay_images ready.images all) (fun x h => held x (.inl h))
+  · rw [sequenceDeliverEvents, pc, ready.header]
+    rfl
 
 set_option maxRecDepth 14000 in
 theorem Entry.challenge_auth_success {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
@@ -95,8 +101,12 @@ theorem Entry.challenge_auth_success {p : Program} {a : Authority} {initial s : 
         loaded tail out ∧ out.rip = p.wrapper + 732#64 ∧ FixedAuthReady p initial out packet ∧
       authEncoding out.mem initial.regs.rdx (.whoareyou nonce sequence) ∧
       EncodedByteList (byteView out.mem) (initial.regs.rdx + 200#64) ⟨324, 24, ByteArray.empty⟩ ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 72 16).Contains x →
-        ¬(headerSlice initial 88 8).Contains x → ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x := by
+      (∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 72 16).Contains x →
+        ¬(headerSlice initial 88 8).Contains x → ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x) ∧
+      copyTrace = authCopyArgEvents p 542 72 5 0 3 16 ++ [callEvent p .copyIdNonce (privateStack initial)] ∧
+      copyEvents = authCopyEvents p initial 72 0 16 ∧
+      loadTrace = sequenceSetupEvents p initial ∧ loadEvents = sequenceLoadEvents p initial ∧
+      tail = sequenceDeliverEvents p initial := by
   let bytes := authBytes packet node iv
   have length : bytes.length = 24 := (auth_bytes_length packet node iv passed).trans width
   have nonceLen : (bytes.take 16).length = 16 := by rw [List.length_take, length]; decide
@@ -107,12 +117,12 @@ theorem Entry.challenge_auth_success {p : Program} {a : Authority} {initial s : 
   have pc : s.rip = p.wrapper + 542#64 := by
     rw [ready.pc, firstFlag, width]
     rfl
-  obtain ⟨trace, setup⟩ := entry.challenge_copy_args pc ready.live ready.images
+  obtain ⟨trace, setup, setupEvents⟩ := entry.challenge_copy_args pc ready.live ready.images
   have nonceSource : Bytes s.mem (plaintextBase initial + BitVec.ofNat 64 (23 + 0)) (bytes.take 16) := by
     dsimp only [bytes, authBytes]
     rw [width, List.take_take]
     exact ready.plaintext.slice 23 16
-  obtain ⟨copyTrace, copyChild, copyEvents, copied, copyStart, copyRun, copyTicks, copyReady, callPC, written, frameCopy⟩ :=
+  obtain ⟨copyTrace, copyChild, copyEvents, copied, copyStart, copyRun, copyTicks, copyReady, callPC, written, frameCopy, exactCopySetup, exactCopy⟩ :=
     entry.fixed_auth_scheduled .copyIdNonce rfl (dst := 72) (dw := 5) (src := 0) (sw := 3) (n := 16)
       (fun _ => rfl) (by rw [pc, BitVec.add_assoc]; rfl) ready.toFixedAuthReady (by decide) (by decide)
       nonceLen nonceSource setup peer tick
@@ -135,9 +145,9 @@ theorem Entry.challenge_auth_success {p : Program} {a : Authority} {initial s : 
     dsimp only [bytes, authBytes]
     rw [width, List.drop_take, List.drop_drop]
     exact clear.slice 39 8
-  obtain ⟨loadTrace, loadChild, loadEvents, loaded, loadStart, loadRun, loadTicks, writePC, loadReady, value, frameLoad⟩ :=
+  obtain ⟨loadTrace, loadChild, loadEvents, loaded, loadStart, loadRun, loadTicks, writePC, loadReady, value, frameLoad, exactLoadSetup, exactLoad⟩ :=
     entry.sequence_scheduled callPC copyReady seqLen seqSource peer (tick + copyTrace.length + copyEvents.length)
-  obtain ⟨tail, out, delivery, returned, outReady, seqValue, frameDelivery⟩ :=
+  obtain ⟨tail, out, delivery, returned, outReady, seqValue, frameDelivery, exactDelivery⟩ :=
     entry.sequence_deliver writePC loadReady peer (tick + copyTrace.length + copyEvents.length + loadTrace.length + loadEvents.length)
   have frameOut (x : Val) (guard : (p.scope initial packet.size).protected x)
       (outsideCopy : ¬(headerSlice initial 72 16).Contains x)
@@ -177,7 +187,8 @@ theorem Entry.challenge_auth_success {p : Program} {a : Authority} {initial s : 
     rw [frameOut x (.inr (.inl header)) (apart 72 16 (by decide)) (apart 88 8 (by decide)) offSlot]
   refine ⟨nonce, num, copyTrace, copyChild, copyEvents, copied, loadTrace, loadChild, loadEvents, loaded, tail, out,
     ?_, copyStart, copyRun, copyTicks, loadStart, loadRun, loadTicks, delivery, returned, outReady,
-    ⟨nonceOut, seqValue.trans value⟩, recordOut, frameOut⟩
+    ⟨nonceOut, seqValue.trans value⟩, recordOut, frameOut,
+    exactCopySetup.trans (by rw [setupEvents]), exactCopy, exactLoadSetup, exactLoad, exactDelivery⟩
   rw [flag, v4_challenge, if_pos length, chosen]
   rfl
 

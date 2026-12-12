@@ -28,24 +28,26 @@ theorem Entry.message_auth_success {p : Program} {a : Authority} {initial s : Cp
       out.rip = p.wrapper + 732#64 ∧ FixedAuthReady p initial out packet ∧
       authEncoding out.mem initial.regs.rdx (.message id) ∧
       EncodedByteList (byteView out.mem) (initial.regs.rdx + 200#64) ⟨324, 24, ByteArray.empty⟩ ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 40 32).Contains x →
-        ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x := by
+      (∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 40 32).Contains x →
+        ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x) ∧
+      localTrace = authCopyArgEvents p 503 40 5 0 3 32 ++ [callEvent p .copyMessageId (privateStack initial)] ∧
+      events = authCopyEvents p initial 40 0 32 ∧ tail = [(p.wrapper + 521#64, jumpForward 206 5, [])] := by
   have length : (authBytes packet node iv).length = 32 := (auth_bytes_length packet node iv passed).trans width
   obtain ⟨id, selected, idBytes⟩ := vectorOf_exists length
   have pc : s.rip = p.wrapper + 503#64 := by
     rw [ready.pc, flag, width]
     rfl
-  obtain ⟨trace, setup⟩ := entry.message_copy_args pc ready.live ready.images
+  obtain ⟨trace, setup, setupEvents⟩ := entry.message_copy_args pc ready.live ready.images
   have source : Bytes s.mem (plaintextBase initial + BitVec.ofNat 64 (23 + 0)) (authBytes packet node iv) := by
     unfold authBytes
     rw [width]
     exact ready.plaintext.slice 23 32
-  obtain ⟨localTrace, child, events, copied, parent, called, ticks, copiedReady, atJump, data, frame⟩ :=
+  obtain ⟨localTrace, child, events, copied, parent, called, ticks, copiedReady, atJump, data, frame, localEvents, copiedEvents⟩ :=
     entry.fixed_auth_scheduled .copyMessageId rfl
       (dst := 40) (dw := 5) (src := 0) (sw := 3) (n := 32) (fun _ => rfl)
       (by rw [pc, BitVec.add_assoc]; rfl) ready.toFixedAuthReady (by decide) (by decide)
       length source setup peer tick
-  obtain ⟨tail, done⟩ := entry.message_done atJump copiedReady.live copiedReady.images
+  have done := entry.message_done atJump copiedReady.live copiedReady.images
   obtain ⟨outMemory, sched, held⟩ := entry.schedule_replay done peer (tick + localTrace.length + events.length)
   have frameOut (x : Val) (guard : (p.scope initial packet.size).protected x)
       (outside : ¬(headerSlice initial 40 32).Contains x) (slot : ¬(childSlot initial).Contains x) :
@@ -68,10 +70,10 @@ theorem Entry.message_auth_success {p : Program} {a : Authority} {initial s : Cp
     rw [same]
   have delivered := bytes_agree (r := headerRegion initial) entry.headerPlaced
     (fun x h => held x (.inr (.inl h))) 40 (by rw [length]; change 72 ≤ 1064; decide) data
-  refine ⟨id, localTrace, child, events, copied, tail, _, ?_, parent, called, ticks, sched, rfl,
+  refine ⟨id, localTrace, child, events, copied, _, _, ?_, parent, called, ticks, sched, rfl,
     ⟨copiedReady.live, copiedReady.direction, copiedReady.stack, copiedReady.header, copiedReady.auth,
       entry.images_frame copiedReady.images (fun x h => held x (.inl h))⟩,
-    ?_, recordOut, frameOut⟩
+    ?_, recordOut, frameOut, localEvents.trans (by rw [setupEvents]), copiedEvents, rfl⟩
   · rw [flag, v4_message, selected]
     rfl
   · change Bytes outMemory (initial.regs.rdx + 40#64) id.toList

@@ -124,8 +124,8 @@ theorem unmask_events_public {p : Program} {a b : Authority} {s t childS childT 
     (entryT : Entry p b t packet node) (same : SameInput s t)
     (readyS : CtrReady p s childS packet.bytes node ivS) (readyT : CtrReady p t childT packet.bytes node ivT) :
     unmaskEvents p s packet childS = unmaskEvents p t packet childT := by
-  obtain ⟨callS, cpuS, _, _, _, fit⟩ := entryS.ctr_invocation readyS
-  obtain ⟨callT, cpuT, _, _, _, _⟩ := entryT.ctr_invocation readyT
+  obtain ⟨callS, cpuS, _, _, _, fit, _⟩ := entryS.ctr_invocation readyS
+  obtain ⟨callT, cpuT, _, _, _, _, _⟩ := entryT.ctr_invocation readyT
   have crypto : wrapperSuccessEvents childS = wrapperSuccessEvents childT := by
     have paired : WrapperPublic callS.cpu callT.cpu := by
       rw [cpuS, cpuT]
@@ -137,5 +137,48 @@ theorem unmask_events_public {p : Program} {a b : Authority} {s t childS childT 
   have sp : privateStack s = privateStack t := congrArg (· - 1112#64) same.stack
   simp only [unmaskEvents, maskOpeningEvents, prologue, sp, maskedCopyEvents, packetData, packetPtr, crypto,
     ivEvents, same.packet, same.header]
+
+set_option maxRecDepth 14000 in
+theorem decode_tail_events_public (p : Program) {s t : Cpu} (same : SameInput s t)
+    (packet : ByteList) (node : NodeId) (iv : Block) :
+    decodeTailEvents p s packet node iv = decodeTailEvents p t packet node iv := by
+  have sp : privateStack s = privateStack t := congrArg (· - 1112#64) same.stack
+  have plain : plaintextBase s = plaintextBase t := congrArg (· + 544#64) sp
+  have exit := exit_events_public p.wrapper same.stack
+  simp only [decodeTailEvents, authTailEvents, exit, plain, sp, same.header,
+    nonceSetupEvents, nonceEvents, nonceCopyEvents, envelopeEvents, authLengthEvents,
+    associatedIvSetupEvents, associatedIvCopyEvents, associatedDataSetupEvents, associatedDataEvents,
+    associatedDataCopyEvents, authStartEvents, authRecordEvents]
+  by_cases flagZero : clearFlag packet node iv = 0 <;>
+    by_cases flagOne : clearFlag packet node iv = 1 <;>
+    by_cases flagTwo : clearFlag packet node iv = 2 <;>
+    simp [authEvents, flagZero, flagOne, flagTwo, messageAuthEvents, challengeAuthEvents, handshakeBodyEvents,
+      authCopyEvents, sequenceSetupEvents, sequenceLoadEvents, sequenceDeliverEvents, recordCountEvents,
+      recordSetupEvents, recordArgEvents, sp, plain, same.header]
+
+theorem Entry.decode_public {p : Program} {a b : Authority} {s t : Cpu}
+    {packet : ByteList} {node : NodeId} (entryS : Entry p a s packet node)
+    (entryT : Entry p b t packet node) (same : SameInput s t)
+    (peerS : Environment (p.scope s packet.size)) (peerT : Environment (p.scope t packet.size))
+    (tickS tickT : Nat) :
+    ∃ outS outT events, NativeSchedule p a peerS tickS s events outS ∧
+      NativeSchedule p b peerT tickT t events outT ∧
+      DecodeResult p s outS packet (reference node packet.bytes) ∧
+      DecodeResult p t outT packet (reference node packet.bytes) := by
+  by_cases size : WellSized packet
+  · obtain ⟨ivS, _, _, ivValueS, maskS, readyS, savedS, childS, ctrS, openingS, _⟩ :=
+      entryS.decode_start size peerS tickS
+    obtain ⟨ivT, _, _, ivValueT, maskT, readyT, savedT, childT, ctrT, openingT, _⟩ :=
+      entryT.decode_start size peerT tickT
+    have iv : ivS = ivT := Option.some.inj (ivValueS.symm.trans ivValueT)
+    obtain ⟨outS, eventsS, runS, resultS, exactS⟩ :=
+      entryS.decode_after_mask peerS tickS size ivValueS maskS readyS savedS
+    obtain ⟨outT, eventsT, runT, resultT, exactT⟩ :=
+      entryT.decode_after_mask peerT tickT size ivValueT maskT readyT savedT
+    have masked := unmask_events_public entryS entryT same ctrS ctrT
+    have exactEvents : eventsS = eventsT := by
+      rw [exactS, exactT, openingS, openingT, masked, iv, decode_tail_events_public p same]
+    exact ⟨outS, outT, eventsS, runS, exactEvents.symm ▸ runT, resultS, resultT⟩
+  · exact reject_size_public entryS entryT same peerS peerT tickS tickT size
 
 end Discv5.PacketDecode.X86_64

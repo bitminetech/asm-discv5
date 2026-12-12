@@ -90,14 +90,15 @@ theorem Entry.decode_start {p : Program} {a : Authority} {initial : Cpu} {packet
       Authdata.vectorOf 16 (packet.bytes.data.toList.take 16) = some iv ∧
       NativeSchedule p a peer tick initial events out ∧ Unmasked p initial out packet node iv ∧
       (∀ x, (spillRegion initial).Contains x → out.mem.read x = (savedMemory initial).read x) ∧
-      ∃ child, CtrReady p initial child packet.bytes node iv ∧ events = unmaskEvents p initial packet child := by
+      ∃ child, CtrReady p initial child packet.bytes node iv ∧ events = unmaskEvents p initial packet child ∧
+        (Crypto.AES128CTR.X86_64.wrapperSuccessEvents child).length ≤ ctrBudget (maskInput packet.bytes).bytes.size := by
   obtain ⟨iv, child, out, ctrTick, call, inner, last, value, start, cpu, authority, memory,
-    interference, replay, _, granted, _, ready, saved, exactCTR, childReady⟩ := entry.mask_unmasked size peer tick
+    interference, replay, ctrBound, granted, _, ready, saved, exactCTR, childReady⟩ := entry.mask_unmasked size peer tick
   obtain ⟨first, next, copy, opened, copied, link, opening, copyRun, suffix, tickEq, exactOpening, exactCopy, exactArgs⟩ := start.schedule
   subst ctrTick
   have remainder := NativeSchedule.copy copyRun (NativeSchedule.scalar suffix
     (.ctr call inner cpu authority memory interference replay granted (.finish _ _)))
-  refine ⟨iv, out, _, value, .scalar opening remainder, ready, saved, child, childReady, ?_⟩
+  refine ⟨iv, out, _, value, .scalar opening remainder, ready, saved, child, childReady, ?_, exactCTR ▸ ctrBound⟩
   simp only [unmaskEvents, exactOpening, exactCopy, exactArgs, exactCTR, List.append_nil, List.append_assoc]
 
 end Discv5.PacketDecode.X86_64

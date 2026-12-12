@@ -32,7 +32,7 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
       call.cpu = child ∧ call.authority = ctrAuthority p.ctr child a ∧
       (∀ i s, inner.memory i s = peer.memory (tick + i) s) ∧
       (∀ i s, inner.event i s = peer.event (tick + i) s) ∧
-      CtrScheduledRun p.ctr call.authority inner 0 call.cpu events out ∧ events.length ≤ call.bound ∧
+      CtrScheduledRun p.ctr call.authority inner 0 call.cpu events out ∧ events.length ≤ ctrBudget (maskInput packet.bytes).bytes.size ∧
       (∀ e ∈ events, CallAccess (p.scope initial packet.size) (ReportedAccess e.1 e.2.1 e.2.2)) ∧
       platformState out = platformState child ∧ Unmasked p initial out packet node iv ∧
       (∀ x, (spillRegion initial).Contains x → out.mem.read x = (savedMemory initial).read x) ∧

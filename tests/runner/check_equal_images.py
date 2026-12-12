@@ -197,6 +197,7 @@ def bind_local_calls(checked, expected, registry):
         imported_copy = registry["imported_call"](claim) in (
             imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
             imports["GCM_RISCV64"], imports["CTR_ARM64"], imports["CTR_PACKET_ARM64"], imports["CTR_X86"],
+            imports["CTR_PACKET_X86"],
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"])
         if imported_copy:
             branches = None
@@ -716,8 +717,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec == support["CTR_PACKET_ARM64"]:
-                artifacts = support["PACKET_DECODE"]["check"](
+            if spec in (support["CTR_PACKET_ARM64"], support["CTR_PACKET_X86"]):
+                artifacts = support["ctr_helper"](spec)["check"](
                     build, provider, root=here.resolve().parents[1], expected_body=body,
                     expected_copy=expected[isa, "discv5_copy"], expected_load_be=expected[isa, "discv5_load_be"],
                     expected_protocol=expected_data[isa, fn, "protocol"])

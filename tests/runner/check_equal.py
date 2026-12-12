@@ -473,6 +473,7 @@ def check_context(args, claims):
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
              "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
              "tests/runner/check_packet_decode_arm64_images.py",
+             "tests/runner/check_packet_decode_x86_images.py",
              "tests/runner/check_message_decrypt_riscv64.py",
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
              "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
@@ -577,9 +578,11 @@ def build_expected(trusted, claims):
     if any(imported_call(claim) in (IMPORTED["CTR_ARM64"], IMPORTED["CTR_PACKET_ARM64"]) for claim in imported_claims):
         targets.update(("Equal.Discv5CopyARM64", "Equal.Discv5SendPacketARM64",
                         "Proofs.Discv5SessionPutARM64CopyEntryTransfer"))
-    if any(imported_call(claim) == IMPORTED["CTR_X86"] for claim in imported_claims):
+    if any(imported_call(claim) in (IMPORTED["CTR_X86"], IMPORTED["CTR_PACKET_X86"]) for claim in imported_claims):
         targets.update(("Equal.Discv5CopyX86_64", "Equal.Discv5SendPacketX86_64",
                         "EthLib.Cryptography.Hash.Keccak"))
+    if any(imported_call(claim) == IMPORTED["CTR_PACKET_X86"] for claim in imported_claims):
+        targets.update(("Equal.Discv5LoadBEX86_64", "Proofs.Discv5BucketX86_64Memory"))
     if has_x86_hash:
         targets.add("Proofs.Discv5CopyX86_64")
     subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],

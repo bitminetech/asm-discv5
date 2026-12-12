@@ -22,7 +22,7 @@ set_option maxRecDepth 12000 in
 theorem Entry.message_done {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node)
     (pc : s.rip = p.wrapper + 521#64) (live : s.ms = none) (images : Images p s) :
-    ∃ trace, Replay p.wrapper p.calls a s trace {s with rip := p.wrapper + 732#64} := by
+    Replay p.wrapper p.calls a s [(p.wrapper + 521#64, jumpForward 206 5, [])] {s with rip := p.wrapper + 732#64} := by
   have exactStep : step (jumpForward 206 5) s = {s with rip := p.wrapper + 732#64} :=
     jump_forward_state s live pc (by decide) (entry.code_at (offset := 732) (by decide)).1
   have ran := entry.replay_at pc (by decide +kernel) (by decide +kernel)
@@ -30,13 +30,13 @@ theorem Entry.message_done {p : Program} {a : Authority} {initial s : Cpu} {pack
     live images (show localAccesses s (jumpForward 206 5) = some [] from rfl)
     (fun _ absent => by cases absent) (fun _ absent => by cases absent)
   rw [exactStep] at ran
-  exact ⟨_, ran⟩
+  exact pc ▸ ran
 
 set_option maxRecDepth 12000 in
 theorem Entry.challenge_done {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node)
     (pc : s.rip = p.wrapper + 579#64) (live : s.ms = none) (images : Images p s) :
-    ∃ trace, Replay p.wrapper p.calls a s trace {s with rip := p.wrapper + 732#64} := by
+    Replay p.wrapper p.calls a s [(p.wrapper + 579#64, jumpForward 148 5, [])] {s with rip := p.wrapper + 732#64} := by
   have exactStep : step (jumpForward 148 5) s = {s with rip := p.wrapper + 732#64} :=
     jump_forward_state s live pc (by decide) (entry.code_at (offset := 732) (by decide)).1
   have ran := entry.replay_at pc (by decide +kernel) (by decide +kernel)
@@ -44,7 +44,7 @@ theorem Entry.challenge_done {p : Program} {a : Authority} {initial s : Cpu} {pa
     live images (show localAccesses s (jumpForward 148 5) = some [] from rfl)
     (fun _ absent => by cases absent) (fun _ absent => by cases absent)
   rw [exactStep] at ran
-  exact ⟨_, ran⟩
+  exact pc ▸ ran
 
 set_option maxRecDepth 12000 in
 theorem Entry.success_done {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}

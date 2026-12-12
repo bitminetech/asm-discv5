@@ -104,6 +104,7 @@ The header decoder's Lean reference applies the pinned EthLib masking and authda
 ### Proofs
 
 - ARM64 Linux, Windows, and macOS share the native AAPCS64 proof. [Requirements](../../lean/Requirements/Discv5PacketDecodeARM64.lean)
+- x86-64 Linux, Windows, and macOS share the native System V AMD64 proof. [Requirements](../../lean/Requirements/Discv5PacketDecodeX86_64.lean)
 
 ## Function `discv5_message_decrypt`
 

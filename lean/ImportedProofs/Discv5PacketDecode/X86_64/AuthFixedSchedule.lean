@@ -37,9 +37,11 @@ theorem Entry.fixed_auth_scheduled {p : Program} {a : Authority} {initial s : Cp
         (tick + localTrace.length) child events out ∧ events.length = n + 4 ∧
       FixedAuthReady p initial out packet ∧ out.rip = p.wrapper + BitVec.ofNat 64 (c.site + 5) ∧
       Bytes out.mem (initial.regs.rdx + BitVec.ofNat 64 dst) bytes ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial dst n).Contains x →
-        ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x := by
-  obtain ⟨before, serial, events, localTrace, call, loan, copied, ticks, result, setupMem, header, auth, df⟩ :=
+      (∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial dst n).Contains x →
+        ¬(childSlot initial).Contains x → out.mem.read x = s.mem.read x) ∧
+      localTrace = trace ++ [callEvent p c (privateStack initial)] ∧
+      events = authCopyEvents p initial dst src n := by
+  obtain ⟨before, serial, events, localTrace, call, loan, copied, ticks, result, setupMem, header, auth, df, exactLocal, exactCopy⟩ :=
     entry.fixed_auth_copy c target width callPC ready.live ready.direction ready.images ready.stack ready.header
       ready.auth sourceFits destinationFits length sourceBytes setup
   obtain ⟨childMem, memory, parent, child, held⟩ :=
@@ -49,7 +51,8 @@ theorem Entry.fixed_auth_scheduled {p : Program} {a : Authority} {initial s : Cp
   exact ⟨localTrace, _, events, _, parent, child, ticks,
     ⟨result.live, df, result.stack, header, auth, entry.images_frame result.images (fun x h => held x (.inl h))⟩,
     result.pc, data, fun x h off slot => (held x h).trans
-      ((result.frame x (length.symm ▸ off) slot).trans (congrArg (fun m : Mem => m.read x) setupMem))⟩
+      ((result.frame x (length.symm ▸ off) slot).trans (congrArg (fun m : Mem => m.read x) setupMem)),
+    exactLocal, exactCopy⟩
 
 theorem auth_bytes_length (packet : ByteList) (node : NodeId) (iv : Block)
     (passed : ¬badEnvelope (clearFlag packet node iv) packet.bytes.size (authSize (clearBytes packet node iv))) :

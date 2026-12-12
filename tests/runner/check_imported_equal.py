@@ -48,6 +48,8 @@ PACKET_DECODE = runpy.run_path(str(Path(__file__).with_name("check_packet_decode
 CTR_PACKET_ARM64 = PACKET_DECODE["CTR_PACKET_ARM64"]
 SEND_WHOAREYOU_X86 = runpy.run_path(str(Path(__file__).with_name("check_send_whoareyou_x86_images.py")))
 CTR_X86 = SEND_WHOAREYOU_X86["CTR_X86"]
+PACKET_DECODE_X86 = runpy.run_path(str(Path(__file__).with_name("check_packet_decode_x86_images.py")))
+CTR_PACKET_X86 = PACKET_DECODE_X86["CTR_PACKET_X86"]
 MESSAGE_DECRYPT_X86 = runpy.run_path(str(Path(__file__).with_name("check_message_decrypt_x86.py")))
 GCM_X86 = MESSAGE_DECRYPT_X86["GCM_X86"]
 MESSAGE_DECRYPT_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_message_decrypt_riscv64.py")))
@@ -55,12 +57,14 @@ GCM_RISCV64 = MESSAGE_DECRYPT_RISCV64["GCM_RISCV64"]
 
 
 def ctr_import(spec):
-    return spec in (CTR_ARM64, CTR_PACKET_ARM64, CTR_X86)
+    return spec in (CTR_ARM64, CTR_PACKET_ARM64, CTR_X86, CTR_PACKET_X86)
 
 
 def ctr_helper(spec):
     if spec == CTR_PACKET_ARM64:
         return PACKET_DECODE
+    if spec == CTR_PACKET_X86:
+        return PACKET_DECODE_X86
     return SEND_WHOAREYOU if spec == CTR_ARM64 else SEND_WHOAREYOU_X86
 
 
@@ -138,6 +142,13 @@ def imported_call(claim):
             or specification != CTR_PACKET_ARM64 or claim.get("entryAlignment") != 4
             or claim.get("executableExtent") != PACKET_DECODE["EXTENT"]):
             raise ValueError("ARM64 packet decoder requires its exact Copy, LoadBE, AES CTR, and protocol bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_packet_decode", "x86_64", None):
+        if (claim.get("localCalls") != PACKET_DECODE_X86["LOCAL_CALLS"]
+            or claim.get("localData") != PACKET_DECODE_X86["LOCAL_DATA"]
+            or specification != CTR_PACKET_X86 or claim.get("entryAlignment") != 1
+            or claim.get("executableExtent") != PACKET_DECODE_X86["EXTENT"]):
+            raise ValueError("x86-64 packet decoder requires its exact Copy, LoadBE, AES CTR, and protocol bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_send_whoareyou", "x86_64", None):
         if (claim.get("localCalls") != SEND_WHOAREYOU_X86["LOCAL_CALLS"] or claim.get("localData")
@@ -420,6 +431,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import Requirements.Discv5SendWhoareyouARM64")
     if any(imported_call(claim) == CTR_PACKET_ARM64 for claim in claims):
         examples.append("import Requirements.Discv5PacketDecodeARM64")
+    if any(imported_call(claim) == CTR_PACKET_X86 for claim in claims):
+        examples.append("import Requirements.Discv5PacketDecodeX86_64")
     if any(imported_call(claim) == CTR_X86 for claim in claims):
         examples.append("import Requirements.Discv5SendWhoareyouX86_64")
     if any(imported_call(claim) == GCM_X86 for claim in claims):
@@ -806,12 +819,13 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
-    supported = {"arm64": (CTR_ARM64, CTR_PACKET_ARM64), "x86_64": (CTR_X86,)}[isa]
+    supported = {"arm64": (CTR_ARM64, CTR_PACKET_ARM64), "x86_64": (CTR_X86, CTR_PACKET_X86)}[isa]
     specifications = [imported_call(claim) for claim in claims]
     if any(claim["isa"] != isa for claim in claims) or any(spec not in supported for spec in specifications):
         raise ValueError("unexpected claim in the CTR proof environment")
     spec = supported[0]
-    packet_decode = CTR_PACKET_ARM64 in specifications
+    arm_packet_decode = CTR_PACKET_ARM64 in specifications
+    packet_decode = arm_packet_decode or CTR_PACKET_X86 in specifications
     native = ctr_helper(spec)
     root = Path(tempfile.mkdtemp(prefix="ctr-equal-", dir=trusted / ".lake"))
     crypto = root / "crypto"
@@ -828,7 +842,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     if spec == CTR_ARM64:
         modules = (spec["module"], "Proofs.AES128CTR.ARM64PlatformFrame", SHA256_ARM64["module"],
                    "Proofs.ARM64.ImportedLinearFetch", "Proofs.HMACSHA256.ARM64FrameTrace")
-        if packet_decode:
+        if arm_packet_decode:
             MESSAGE_DECRYPT["check_crypto_source"](crypto)
             modules += (
                 GCM_ARM64["module"], "Proofs.AES128CTR.ARM64Scheduling",
@@ -838,6 +852,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             )
     else:
         modules = (spec["module"], SHA256_X86["module"], "Proofs.HMACSHA256.ARM64FrameTrace")
+        if packet_decode:
+            modules += ("Proofs.AES128CTR.X86PlatformFrame",)
         for repo in (trusted, crypto):
             packages = json.loads((repo / "lake-manifest.json").read_text())["packages"]
             pins = [row for row in packages if row["name"] == "x86lean"]
@@ -911,7 +927,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         "Reference.Discv5LoadBE", "Models.Discv5LoadBE", "Proofs.Discv5LoadBE",
         "Requirements.Discv5LoadBEARM64", "Proofs.Discv5LoadBEARM64",
         "Equal.Discv5LoadBEARM64",
-    } if packet_decode else set()
+    } if arm_packet_decode else set()
     load_be_references = {
         "Reference.Discv5LoadBE", "Proofs.Discv5LoadBE",
         "ImportedProofs.Discv5PacketDecode.ARM64.AuthChallenge",
@@ -943,7 +959,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                 or packet_reference(dependency) or dependency in load_be_modules):
                 build_local(dependency)
         source_root = trusted / "lean"
-        if packet_decode and module in load_be_references:
+        if arm_packet_decode and module in load_be_references:
             source_root = translated
             isolated = source_root / relative
             isolated.parent.mkdir(parents=True, exist_ok=True)
