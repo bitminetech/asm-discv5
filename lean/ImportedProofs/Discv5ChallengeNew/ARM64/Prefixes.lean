@@ -110,4 +110,43 @@ theorem Replay.first_return_state {base stop : Word} {s t u : State} {events : L
       | extern _ hooked _ _ => simp [wrapper_unhooked] at hooked
       | extern_fault _ hooked _ => simp [wrapper_unhooked] at hooked
 
+/-- Two traces which reach the same first return cannot differ in length or
+in any fetched observation. -/
+theorem Replay.first_return_trace {base stop : Word} {s a b : State}
+    {left right : List InstructionObservation}
+    (l : Replay base s left a) (r : Replay base s right b)
+    (la : a.pc = stop) (rb : b.pc = stop)
+    (leftBefore : ∀ e ∈ left, e.pc ≠ stop)
+    (rightBefore : ∀ e ∈ right, e.pc ≠ stop) :
+    left = right ∧ a = b := by
+  have bound {x y : State} {before after : List InstructionObservation}
+      (p : Replay base s before x) (q : Replay base s after y) (ret : x.pc = stop)
+      (avoid : ∀ e ∈ after, e.pc ≠ stop) (le : before.length ≤ after.length) :
+      after.length ≤ before.length := by
+    obtain ⟨suffix, parts, rest⟩ := p.prefix q le
+    cases rest with
+    | nil => simp [parts]
+    | @retire _ _ op _ _ _ _ _ =>
+      exact (avoid _ (parts ▸ List.mem_append_right _ List.mem_cons_self) ret).elim
+  apply l.unique r
+  rcases Nat.le_total left.length right.length with h | h
+  · exact Nat.le_antisymm h (bound l r la rightBefore h)
+  · exact Nat.le_antisymm (bound r l rb leftBefore h) h
+
+/-- Arbitrary native instruction cuts preserve the serial protected state and
+support resuming the same execution with the correct peer clock. -/
+theorem challenge_schedule_cut {s t actual : State} {sha events}
+    (stage : CallStages s t events) (verified : TraceVerified s sha events)
+    (env : BorrowEnvironment (scope s sha) (fun _ => True))
+    (tick n : Nat) (cut : n ≤ events.length) (cpu : CPUProjection s = CPUProjection actual)
+    (mem : SameCellsOn (scope s sha).protected s.mem actual.mem) :
+    ∃ mid next out,
+      Replay s.pc s (events.take n) mid ∧ Replay s.pc mid (events.drop n) t ∧
+      ScheduledTrace (program s.pc) env tick actual (events.take n) next ∧
+      CPUProjection mid = CPUProjection next ∧
+      SameCellsOn (scope s sha).protected mid.mem next.mem ∧
+      ScheduledTrace (program s.pc) env (tick + n) next (events.drop n) out ∧
+      CPUProjection t = CPUProjection out ∧ SameCellsOn (scope s sha).protected t.mem out.mem :=
+  stage.path.schedule_cut stage.running env verified.access tick n cut cpu mem
+
 end Discv5.ChallengeNew.ARM64
