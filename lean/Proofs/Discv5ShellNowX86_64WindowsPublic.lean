@@ -8,7 +8,7 @@ def publicTrace (api : Val) (c : Completion) (s : Cpu) : List Observation :=
   [⟨s.rip, 4, none, none, false, []⟩,
    ⟨s.rip + 4, 5, none, none, false, []⟩,
    ⟨s.rip + 9, 5, none, some (s.regs.rsp - 48, 8), false, []⟩,
-   ⟨s.rip + 0xf20, 6, some (s.rip + 0x2428, 8), none, false, []⟩,
+   ⟨s.rip + 0xf40, 6, some (s.rip + 0x2408, 8), none, false, []⟩,
    ⟨api, 0, none, some (s.regs.rsp - 8, 8), true, c.homeWrites.map (fun (i, _) => s.regs.rsp - 40 + BitVec.ofNat 64 i.val)⟩,
    ⟨s.rip + 14, 5, some (s.regs.rsp - 8, 8), none, false, []⟩,
    ⟨s.rip + 19, 2, none, none, false, []⟩,

@@ -18,7 +18,7 @@ private def leaveWords : List (BitVec 32) :=
 
 def words : Target → List (BitVec 32)
   | .windows => enterWords ++
-      [0xd10043ff, 0x910003e0, 0x9400037a, 0xf94003e0, 0xd284e209, 0x9ac90800, 0x910043ff] ++ leaveWords
+      [0xd10043ff, 0x910003e0, 0x94000385, 0xf94003e0, 0xd284e209, 0x9ac90800, 0x910043ff] ++ leaveWords
   | .macos => enterWords ++
       [0xd2800080, 0x94000009, 0xd2884809, 0xf2a001e9, 0x9ac90800] ++ leaveWords
 
@@ -34,7 +34,7 @@ def callSite : Target → Nat
   | .macos => 6
 
 def branchDelta : Target → Address
-  | .windows => 0xde8
+  | .windows => 0xe14
   | .macos => 0x24
 
 def slotPageDelta : Target → Address

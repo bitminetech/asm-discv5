@@ -5,10 +5,10 @@ open X86
 
 /-- Exact caller and import thunk in the reviewed Windows x86-64 node. -/
 def image : List UInt8 :=
-  [0x48, 0x83, 0xec, 0x28, 0x48, 0x8d, 0x4c, 0x24, 0x20, 0xe8, 0x12, 0x0f, 0, 0,
+  [0x48, 0x83, 0xec, 0x28, 0x48, 0x8d, 0x4c, 0x24, 0x20, 0xe8, 0x32, 0x0f, 0, 0,
    0x48, 0x8b, 0x44, 0x24, 0x20, 0x31, 0xd2, 0xb9, 0x10, 0x27, 0, 0, 0x48, 0xf7, 0xf1,
    0x48, 0x83, 0xc4, 0x28, 0xc3]
-def importImage : List UInt8 := [0xff, 0x25, 0x02, 0x15, 0, 0]
+def importImage : List UInt8 := [0xff, 0x25, 0xc2, 0x14, 0, 0]
 
 def signed32 (a b c d : UInt8) : Val :=
   (d.toBitVec ++ c.toBitVec ++ b.toBitVec ++ a.toBitVec).signExtend 64
@@ -34,12 +34,12 @@ def decode : List UInt8 → Option Instr
 def offsets : List Nat := [0, 4, 9, 14, 19, 21, 26, 29, 33]
 def lengths : List Nat := [4, 5, 5, 5, 2, 5, 3, 4, 1]
 def instructions : List Instr :=
-  [⟨.bin .sub .q (.reg .rsp) (.imm 40), 4⟩, ⟨.lea .q .rcx outputOperand, 5⟩, ⟨.call (.rel 3858), 5⟩,
+  [⟨.bin .sub .q (.reg .rsp) (.imm 40), 4⟩, ⟨.lea .q .rcx outputOperand, 5⟩, ⟨.call (.rel 3890), 5⟩,
    ⟨.mov .q (.reg .rax) (.mem outputOperand), 5⟩, ⟨.bin .xor .d (.reg .rdx) (.reg .rdx), 2⟩,
    ⟨.mov .d (.reg .rcx) (.imm 10000), 5⟩, ⟨.muldiv .div .q (.reg .rcx), 3⟩,
    ⟨.bin .add .q (.reg .rsp) (.imm 40), 4⟩, ⟨.ret, 1⟩]
 def importInstruction : Instr :=
-  ⟨.jmp (.indirect (.mem {ripRel := true, disp := 5378})), 6⟩
+  ⟨.jmp (.indirect (.mem {ripRel := true, disp := 5314})), 6⟩
 
 theorem decode_image : offsets.map (fun off => decode (image.drop off)) = instructions.map some := by
   decide +kernel

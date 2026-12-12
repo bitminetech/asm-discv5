@@ -8,7 +8,7 @@ set_option maxHeartbeats 3000000
 def runTrace (api : Val) (c : Completion) (s : Cpu) : List Observation :=
   [observe s ⟨.bin .sub .q (.reg .rsp) (.imm 40), 4⟩,
    observe (reserved s) ⟨.lea .q .rcx outputOperand, 5⟩,
-   observe (arguments s) ⟨.call (.rel 3858), 5⟩,
+   observe (arguments s) ⟨.call (.rel 3890), 5⟩,
    observe (called s) importInstruction,
    observeAPI c ((called s).setRip api),
    observe (returned api c s) loadInstruction,

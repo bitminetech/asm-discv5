@@ -6,8 +6,8 @@ namespace Discv5.ShellNow.X86_64.Windows
 open X86 Discv5.Baseline
 
 def text (base : Val) : Region := ⟨base, image.length⟩
-def importCode (base : Val) : Region := ⟨base + 0xf20, importImage.length⟩
-def importSlot (base : Val) : Region := ⟨base + 0x2428, 8⟩
+def importCode (base : Val) : Region := ⟨base + 0xf40, importImage.length⟩
+def importSlot (base : Val) : Region := ⟨base + 0x2408, 8⟩
 def frame (sp : Val) : Region := ⟨sp - 48, 48⟩
 def home (sp : Val) : Region := ⟨sp - 40, 32⟩
 def output (sp : Val) : Region := ⟨sp - 8, 8⟩
@@ -80,7 +80,7 @@ structure Observation where
 def observe (s : Cpu) (i : Instr) : Observation :=
   match i.op with
   | .call _ => ⟨s.rip, i.len, none, some (s.regs.rsp - 8, 8), false, []⟩
-  | .jmp (.indirect _) => ⟨s.rip, i.len, some (s.rip + 6 + 5378, 8), none, false, []⟩
+  | .jmp (.indirect _) => ⟨s.rip, i.len, some (s.rip + 6 + 5314, 8), none, false, []⟩
   | .mov .q (.reg .rax) (.mem _) => ⟨s.rip, i.len, some (s.regs.rsp + 32, 8), none, false, []⟩
   | .ret => ⟨s.rip, i.len, some (s.regs.rsp, 8), none, false, []⟩
   | _ => ⟨s.rip, i.len, none, none, false, []⟩
