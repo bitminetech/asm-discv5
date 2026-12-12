@@ -165,7 +165,7 @@ theorem poll_setup {g api table socket deadline owner s}
       (poll_setup_loan entry live sp contextPtr n (by omega))
     simpa [pollTrace, List.range_succ, pollState] using (ih (by omega)).append next
 
-private theorem poll_record_above_link {g api table socket deadline owner}
+theorem local_above_link {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) {off j : Nat} (fit : off + j < 248) :
     ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains
       (localBase owner + BitVec.ofNat 64 off + BitVec.ofNat 64 j) := by
@@ -280,7 +280,7 @@ theorem poll_enter {g api table socket deadline owner s}
     rw [record]
     calc
       _ = b.mem.readSize .q (loc + 184) := read_word_unchanged _ fun j jf =>
-        callMem _ (poll_record_above_link entry (off := 184) (by omega : 184 + j < 248))
+        callMem _ (local_above_link entry (off := 184) (by omega : 184 + j < 248))
       _ = descMem.readSize .q (loc + 184) := by
         rw [beforeMem]
         apply read_word_unchanged
@@ -306,7 +306,7 @@ theorem poll_enter {g api table socket deadline owner s}
       apply Mem.readN_congr
       intro j jf
       rw [← beforeMem]
-      exact callMem _ (poll_record_above_link entry (off := 192) (by omega : 192 + j < 248))
+      exact callMem _ (local_above_link entry (off := 192) (by omega : 192 + j < 248))
     rw [same]
     have lo : readyMem.read (loc + 192) = 0 := by
       simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using

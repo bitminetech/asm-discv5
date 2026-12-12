@@ -1,4 +1,7 @@
 import Proofs.Discv5ShellReceiveX86_64WindowsPoll
+import Proofs.Discv5ShellReceiveX86_64WindowsPacket
+import Proofs.Discv5ShellReceiveX86_64LinuxDeliveryMemory
+import Proofs.Discv5ShellReceiveX86_64LinuxPoll
 
 namespace Discv5.ShellReceive.X86_64.Windows
 
@@ -199,5 +202,123 @@ theorem receive_enter {g api table socket deadline owner s}
   refine ⟨_, setup.append call, by simp [receiveTrace], callLive, callPC, callSP, link, frame, home, keep, memEq,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     simp only [receiveAPIState, enterCallState, Cpu.setRip, Cpu.push, Cpu.writeMem, Cpu.setReg, Regs.set, regs, contextPtr, if_false, Nat.reduceLT, Nat.reduceEqDiff]
+
+
+private theorem read_length_apart (s : Cpu) (m : Mem) (offset : Nat) (ptr : Val) (small : offset + 8 ≤ 176) :
+      (m.writeSize .q (s.regs.rsp + BitVec.ofNat 64 offset) ptr).readSize .d (s.regs.rsp + 176) =
+        m.readSize .d (s.regs.rsp + 176) := by
+  apply Mem.readN_congr
+  intro i hi
+  refine writeN_outside m _ _ ptr 8 ?_
+  intro j hj eq
+  have same := (BitVec.add_right_inj s.regs.rsp).mp (by
+    simpa only [BitVec.add_assoc] using eq :
+    s.regs.rsp + (176#64 + BitVec.ofNat 64 i) =
+      s.regs.rsp + (BitVec.ofNat 64 offset + BitVec.ofNat 64 j))
+  rw [← BitVec.ofNat_add, ← BitVec.ofNat_add] at same
+  have nat := congrArg BitVec.toNat same
+  change i < 4 at hi
+  simp only [BitVec.toNat_ofNat] at nat
+  rw [Nat.mod_eq_of_lt (by omega : 176 + i < 2^64),
+    Nat.mod_eq_of_lt (by omega : offset + j < 2^64)] at nat
+  omega
+
+private theorem length_word_keeps (s : Cpu) :
+    ((lengthMemory s).readSize .d (s.regs.rsp + 176)).truncate 32 = 128 := by
+  have undoLength : (lengthMemory s).readSize .d (s.regs.rsp + 176) =
+      (senderMemory s).readSize .d (s.regs.rsp + 176) :=
+    read_length_apart s (senderMemory s) 40 (s.regs.rsp + 176) (by decide)
+  have undoSender : (senderMemory s).readSize .d (s.regs.rsp + 176) =
+      (capacityMemory s).readSize .d (s.regs.rsp + 176) :=
+    read_length_apart s (capacityMemory s) 32 (s.regs.rsp + 48) (by decide)
+  have written : ((capacityMemory s).readSize .d (s.regs.rsp + 176)).truncate 32 = 128 := by
+    let addr := s.regs.rsp + 176
+    change ((s.mem.writeN addr 128 4).readN addr 4).truncate (8 * 4) = (128 : Val).truncate (8 * 4)
+    exact Discv5.ShellReceive.X86_64.Linux.read_written_prefix s.mem addr 128 4 4 (by decide) (by decide)
+  exact (congrArg (BitVec.truncate 32) (undoLength.trans undoSender)).trans written
+
+theorem receive_arguments {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (sp : s.regs.rsp = localBase owner)
+    (contextPtr : s.regs.rbx = (context owner).base) (pc : s.rip = owner.rip + 121#64)
+    (eventPtr : s.regs.r12 = (event owner).base) :
+    let call := receiveAPIState api owner s
+    (receiveCall call).arguments socket ∧ receiveLoan g owner call ∧
+      (receiveCall call).payload = (event owner).base + 56 ∧
+      (receiveCall call).sender = localBase owner + 48 ∧
+      (receiveCall call).senderLength = localBase owner + 176 := by
+  let call := receiveAPIState api owner s
+  obtain ⟨_, _, _, _, _, callSP, _, _, home, keep, beforeMem, rcx, rdx, r8, r9, _, _, _⟩ :=
+    receive_enter entry stable live sp contextPtr pc
+  have keeps (off width : Nat) (fit : off + width ≤ 248) :
+      call.mem.readN (s.regs.rsp + BitVec.ofNat 64 off) width =
+        (lengthMemory s).readN (s.regs.rsp + BitVec.ofNat 64 off) width := by
+    apply Mem.readN_congr
+    intro i inside
+    rw [← beforeMem]
+    apply keep
+    rw [sp]
+    exact local_above_link entry (by omega : off + i < 248)
+  have senderRead : (receiveCall call).sender = localBase owner + 48 := by
+    change call.mem.readSize .q (call.regs.rsp + 40) = _
+    rw [callSP, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    change call.mem.readSize .q (localBase owner + 32) = _
+    rw [← sp]
+    change call.mem.readN (s.regs.rsp + BitVec.ofNat 64 32) 8 = _
+    rw [keeps 32 8 (by decide)]
+    unfold lengthMemory
+    change ((senderMemory s).writeSize .q (s.regs.rsp + BitVec.ofNat 64 40) _).readSize .q
+      (s.regs.rsp + BitVec.ofNat 64 32) = _
+    rw [Discv5.ShellReceive.X86_64.Linux.read_word_disjoint _ _ _ 32 40 (by decide)
+      (fun i hi j hj => by omega)]
+    exact read_write_word _ _ _
+  have lengthRead : (receiveCall call).senderLength = localBase owner + 176 := by
+    change call.mem.readSize .q (call.regs.rsp + 48) = _
+    rw [callSP, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    change call.mem.readSize .q (localBase owner + 40) = _
+    rw [← sp]
+    change call.mem.readN (s.regs.rsp + BitVec.ofNat 64 40) 8 = _
+    rw [keeps 40 8 (by decide)]
+    exact read_write_word _ _ _
+  have capacityRead : (receiveCall call).senderCapacity = 128 := by
+    change (call.mem.readSize .d (receiveCall call).senderLength).truncate 32 = _
+    rw [lengthRead, ← sp]
+    change (call.mem.readN (s.regs.rsp + BitVec.ofNat 64 176) 4).truncate 32 = _
+    rw [keeps 176 4 (by decide)]
+    exact length_word_keeps s
+  have payload : (receiveCall call).payload = (event owner).base + 56 := by
+    change call.regs.rdx = _
+    exact rdx.trans (congrArg (· + 56) eventPtr)
+  have descriptor : (receiveCall call).descriptor = socket.descriptor.toBitVec := by
+    change call.regs.rcx = _
+    rw [rcx, ← entry.descriptor, ← beforeMem]
+    apply read_word_unchanged
+    intro j jf
+    apply receive_frame entry stable live sp 9 (by decide)
+    intro target wt
+    apply entry.immutable (context owner) (by simp [stableData]) target wt
+    exact offset_in (entry.regionsValid _ (by simp [stableData])) (by change j < 64; omega)
+  have cap : (receiveCall call).capacity.toNat = packetCapacity := by
+    change (call.regs.r8.truncate 32).toNat = _
+    rw [r8]
+    rfl
+  have flags : (receiveCall call).flags = 0 := by
+    change call.regs.r9.truncate 32 = _
+    rw [r9]
+    rfl
+  refine ⟨⟨descriptor, cap, flags, by rw [capacityRead]; rfl⟩,
+    ⟨home, ?_, ?_, ?_, ?_, ?_⟩, payload, senderRead, lengthRead⟩
+  · rw [callSP, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    exact local_read entry 32 16 (by decide)
+  · rw [payload]
+    have writable : event owner ∈ ownerWrites owner := by simp [ownerWrites]
+    exact ⟨fun i hi => ⟨event owner, writable, event_contains entry 56 packetCapacity (by decide) hi⟩,
+      fun i hi => entry.writes _ writable _ (event_contains entry 56 packetCapacity (by decide) hi)⟩
+  · rw [senderRead]
+    exact local_write entry 48 senderCapacity (by decide)
+  · rw [lengthRead]
+    exact local_read entry 176 4 (by decide)
+  · rw [lengthRead]
+    exact local_write entry 176 4 (by decide)
 
 end Discv5.ShellReceive.X86_64.Windows
