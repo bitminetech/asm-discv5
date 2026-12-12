@@ -161,4 +161,50 @@ theorem poll_setup {g api table socket deadline owner s}
       (poll_setup_loan entry live sp contextPtr n (by omega))
     simpa [pollTrace, List.range_succ, pollState] using (ih (by omega)).append next
 
+/-- The setup and linker thunk preserve the Windows poll arguments and grant
+the native call access to the exact WSAPOLLFD fields and ABI home area. -/
+theorem poll_enter {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (sp : s.regs.rsp = localBase owner)
+    (contextPtr : s.regs.rbx = (context owner).base) (pc : s.rip = owner.rip + 61#64) :
+    let before := pollState s 5
+    let child := enterCallState before (Winsock.poll.site.pc owner.rip) (owner.rip + Winsock.poll.returnOffset)
+    let out := child.setRip (Winsock.poll.address api)
+    Replay g api owner socket s none
+      (pollTrace s 5 ++ [.nativeInstruction (observe before ⟨.call (.rel Winsock.poll.displacement), 5⟩),
+        .nativeInstruction (observe child Winsock.poll.thunk)]) [] out none ∧
+      out.ms = none ∧ out.rip = Winsock.poll.address api ∧
+      out.regs.rsp = localBase owner - 8#64 ∧ resume out = owner.rip + Winsock.poll.returnOffset ∧
+      Frame owner out ∧ pollLoan g owner out ∧
+      (pollCall out).record = localBase owner + 184#64 ∧ (pollCall out).count = 1 ∧
+      (pollCall out).timeout = s.regs.r8.truncate 32 := by
+  obtain ⟨isLive, ips, _, regs⟩ := poll_layout s live 5 (by decide)
+  have stackEq : (pollState s 5).regs.rsp = localBase owner := by simp [regs, sp]
+  have callPC : (pollState s 5).rip = (Site.wrapper Winsock.poll.callSlot).pc owner.rip := by
+    rw [ips, pc, BitVec.add_assoc]
+    rfl
+  obtain ⟨call, childLive, childPC, childSP, link, frame, home, _⟩ :=
+    winsock_call (pending := none) entry (poll_frame entry stable live sp 5 (by decide))
+      .poll isLive stackEq callPC
+  let b := pollState s 5
+  let c := (enterCallState b (Winsock.poll.site.pc owner.rip)
+    (owner.rip + Winsock.poll.returnOffset)).setRip (Winsock.poll.address api)
+  have record : (pollCall c).record = localBase owner + 184#64 := by
+    change b.regs.rcx = _
+    simp [b, regs, sp]
+  have count : (pollCall c).count = 1 := by
+    change b.regs.rdx.truncate 32 = _
+    simp [b, regs]
+  have timeout : (pollCall c).timeout = s.regs.r8.truncate 32 := by
+    change b.regs.r8.truncate 32 = _
+    simp [b, regs]
+  have grant : pollLoan g owner c := by
+    refine ⟨home, ?_, ?_⟩
+    · rw [record]
+      exact local_read entry 184 10 (by decide)
+    · rw [record, BitVec.add_assoc]
+      exact local_write entry 194 2 (by decide)
+  exact ⟨(poll_setup entry stable live sp contextPtr pc 5 (by decide)).append call,
+    childLive, childPC, childSP, link, frame, grant, record, count, timeout⟩
+
 end Discv5.ShellReceive.X86_64.Windows
