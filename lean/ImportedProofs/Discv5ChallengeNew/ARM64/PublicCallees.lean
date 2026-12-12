@@ -1,16 +1,10 @@
 import ImportedProofs.Discv5ChallengeNew.ARM64.PublicInputs
+import ImportedProofs.Discv5ChallengeNew.ARM64.Prefixes
 
 namespace Discv5.ChallengeNew.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.Baseline (AccessEvent)
-
-structure PublicTrace where
-  instructions : List Word
-  accesses : List AccessEvent
-
-def publicTrace (events : List InstructionObservation) : PublicTrace :=
-  ⟨events.map InstructionObservation.pc, events.map observedAccessEvent⟩
 
 def PublicTrace.append (a b : PublicTrace) : PublicTrace :=
   ⟨a.instructions ++ b.instructions, a.accesses ++ b.accesses⟩
