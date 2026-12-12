@@ -146,9 +146,9 @@ structure ObservationStages (s : State) (sha : Word) (calls : Random.ARM64.Branc
   pieces : ∃ (a b c d e f g h : State) (p0 p1 p2 p3 p4 p5 p6 p7 : List InstructionObservation),
     Phase s a 60 ∧ Phase s b 76 ∧ Phase s c 104 ∧ Phase s d 120 ∧
     Phase s e 152 ∧ Phase s f 188 ∧
-    g.pc = site s.pc 200 ∧ g.sp = s.sp - 96#64 ∧
+    g.pc = site s.pc 200 ∧ g.status = .Running ∧ Frame s g.mem ∧
     g.readReg64 .x0 = ((matchedSlot s).map (nodeAddress s)).getD 0#64 ∧
-    h.pc = site s.pc 224 ∧ h.sp = s.sp - 96#64 ∧ h.mem.read64 (h.sp + 8#64) = s.readReg64 .lr ∧
+    h.pc = site s.pc 224 ∧ h.sp = s.sp - 96#64 ∧ (runDecoded leaveCode h).status = .Running ∧
     d.readReg64 .x0 = challenge s + 94#64 ∧ e.readReg64 .x0 = challenge s + 109#64 ∧
     CopyObservation s (runDecoded setupCode s) (senderBytes s) 0 56 (-0x26d8#64) p0 ∧
     CopyObservation s (runDecoded endpointCode a) (endpointBytes s) 32 72 (-0x26e8#64) p1 ∧
@@ -260,7 +260,7 @@ theorem serial_observed_stages {s : State} {sha calls} (entry : Entry s sha call
     ⟨a, b, c, d, e, f, g, h, am, bm, cm, iv, keepC, dm, em, fm, nonce, keepF, keepG, keepH, seq, memory, aReady.mem, cReady.mem, dReady.mem⟩⟩,
     g0.append (g1.append (g2.append (g3.append (g4.append (g5.append (g6.append (g7.append g8))))))), ?_⟩
   refine ⟨a, b, c, d, e, f, g, h, q0, q1, q2, q3, q4, q5, q6, q7,
-    aReady, bReady, cReady, dReady, eReady, fReady, gip, gsp, found, hip, stack, linkSaved,
+    aReady, bReady, cReady, dReady, eReady, fReady, gip, glive, gframe, found, hip, stack, done,
     pointerD, pointerE, obs0, obs1, obs2, obs3, obs4, obs5, obs6, obs7, ?_⟩
   rw [eq0, eq1, eq2, eq3, eq4, eq5, eq6, eq7]
 

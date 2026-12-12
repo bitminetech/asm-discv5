@@ -123,7 +123,7 @@ theorem frame_access {s : State} {sha calls} (entry : Entry s sha calls)
 
 private theorem sp_read (q : State) : q.readReg64 .sp = q.sp := rfl
 
-private theorem load_stack_kept (v : State) (o : Word) (r q : BitVec 5) :
+theorem load_stack_kept (v : State) (o : Word) (r q : BitVec 5) :
     (execute (.ldp .W64 false (.gpr r) (.gpr q) (.Offset .sp o)) v).sp = v.sp := by
   simp [execute, execInstWithSvc, execLdp, checkAddrSPAligned, checkRegSPAligned, evalAddrMode,
     AddrMode.baseReg, State.writeReg, State.writeReg64, State.advancePC, State.setPC, State.setStatus,
@@ -180,20 +180,19 @@ theorem setup_arguments_data {s : State} {sha calls} (entry : Entry s sha calls)
     State.writeReg64, State.writeReg, State.setPC, State.advancePC, State.setMem,
     RegFile.read, RegFile.write, Discv5.Reseed.ARM64.enteredState, Reg.x19, Reg.x28, Reg.x29] using granted
 
-private theorem stp_offset_kept (v : State) (o : Word) (r q : Reg) :
+theorem stp_offset_kept (v : State) (o : Word) (r q : Reg) :
     (execute (.stp .W64 r q (.Offset .sp o)) v).sp = v.sp := by
   simp [execute, execInstWithSvc, execStp, checkAddrSPAligned, checkRegSPAligned, evalAddrMode,
     AddrMode.baseReg, State.writeReg, State.writeReg64, State.advancePC, State.setPC, State.setStatus,
     State.setMem, apply_ite State.sp]
 
-private theorem add_frame_kept (v : State) :
+theorem add_frame_kept (v : State) :
     (execute (.addSubImm .W64 .ADD .x29 .sp 0#12 false) v).sp = v.sp := by
   simp (config := {decide := true}) [add, execute, execInstWithSvc, execAddSubImm, evalAddSub,
     State.setPState, State.writeReg, State.writeReg64, State.advancePC, State.setPC, Reg.x29]
 
-theorem setup_save_data {s : State} {sha calls} (entry : Entry s sha calls) :
-    ∀ e ∈ decodedEvents (Discv5.Reseed.ARM64.saveCode 96#64) s,
-      ∀ a ∈ e.accesses, DataGranted s sha a := by
+theorem save_first_stack {s : State} {sha calls} (entry : Entry s sha calls) :
+    (execute (.stp .W64 .x29 .lr (.PreIndex .sp (-96#64))) s).sp = s.sp - 96#64 := by
   have w0 : s.mem.canWrite (s.sp - 96#64) 8 = true := by simpa using saved_writable entry ⟨0, by decide⟩
   have w1 : s.mem.canWrite (s.sp - 96#64 + 8#64) 8 = true := saved_writable entry ⟨1, by decide⟩
   have aligned : s.spAligned = true :=
@@ -207,11 +206,15 @@ theorem setup_save_data {s : State} {sha calls} (entry : Entry s sha calls) :
   rw [BitVec.sub_eq_add_neg] at before w0 w1
   change s.mem.canWrite (s.sp + 18446744073709551520#64) 8 = true at w0
   change s.mem.canWrite (s.sp + 18446744073709551520#64 + 8#64) 8 = true at w1
-  have down : (execute (.stp .W64 .x29 .lr (.PreIndex .sp (-96#64))) s).sp = s.sp - 96#64 := by
-    simp (config := {decide := true}) [execute, execInstWithSvc, execStp, checkAddrSPAligned,
-      checkRegSPAligned, AddrMode.baseReg, evalAddrMode, MemWidth.bytes, State.readReg64,
-      State.readReg, State.writeReg, State.writeReg64, State.advancePC, State.setPC, State.setMem,
-      aligned, BitVec.sub_eq_add_neg, before, w0, w1]
+  simp (config := {decide := true}) [execute, execInstWithSvc, execStp, checkAddrSPAligned,
+    checkRegSPAligned, AddrMode.baseReg, evalAddrMode, MemWidth.bytes, State.readReg64,
+    State.readReg, State.writeReg, State.writeReg64, State.advancePC, State.setPC, State.setMem,
+    aligned, BitVec.sub_eq_add_neg, before, w0, w1]
+
+theorem setup_save_data {s : State} {sha calls} (entry : Entry s sha calls) :
+    ∀ e ∈ decodedEvents (Discv5.Reseed.ARM64.saveCode 96#64) s,
+      ∀ a ∈ e.accesses, DataGranted s sha a := by
+  have down := save_first_stack entry
   have downAdd : (execute (.addSubImm .W64 .ADD .x29 .sp 0#12 false)
       (execute (.stp .W64 .x29 .lr (.PreIndex .sp (-96#64))) s)).sp = s.sp - 96#64 := by
     exact (add_frame_kept _).trans down
