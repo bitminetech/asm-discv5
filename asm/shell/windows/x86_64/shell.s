@@ -18,6 +18,8 @@
 /* Windows numbers: the llvm-mingw headers. */
 .set OS_AF_INET, 2                  /* winsock2.h */
 .set OS_AF_INET6, 23                /* winsock2.h */
+.set OS_FIONBIO, 0x8004667E        /* winsock2.h: _IOW('f', 126, u_long) */
+.set OS_WSAVERNOTSUPPORTED, 10092 /* winerror.h */
 .set OS_SOCK_DGRAM, 2               /* winsock2.h */
 .set OS_IPPROTO_IPV6, 41            /* winsock2.h */
 .set OS_IPV6_V6ONLY, 27             /* ws2ipdef.h */
@@ -214,7 +216,7 @@ END_FUNCTION discv5_shell_clock
 
 /*
  * discv5_shell_open(endpoint, context, event) -> status 0: starts Winsock,
- * then a UDP socket bound to the endpoint. An IPv6 socket also takes IPv4.
+ * then a nonblocking UDP socket bound to the endpoint. IPv6 also takes IPv4.
  * The OPENED event holds 0 and the bound endpoint, or the Winsock error.
  * rbx endpoint, rbp context, r12 event, r13 socket, r14 error.
  */
@@ -248,7 +250,10 @@ FUNCTION discv5_shell_open
     jz      11f
     mov     %eax, %r14d                     /* WSAStartup returns its error */
     jmp     8f
-11: movq    $1, DISCV5_SHELL_STARTED(%rbp)
+11: movq    $DISCV5_SHELL_WSA_STARTED, DISCV5_SHELL_STARTED(%rbp)
+    mov     $OS_WSAVERNOTSUPPORTED, %r14d
+    cmpw    $OS_WINSOCK_VERSION, OP_WSA(%rsp) /* wVersion */
+    jne     .Lopen_cleanup
     mov     $OS_AF_INET, %ecx
     cmpq    $4, DISCV5_SHELL_FAMILY(%rbp)
     je      12f
@@ -270,7 +275,14 @@ FUNCTION discv5_shell_open
     CALL_GLOBAL setsockopt
     test    %eax, %eax
     jnz     6f
-2:  mov     %rbx, %rdi
+2:  movl    $1, OP_INT(%rsp)
+    mov     %r13, %rcx
+    mov     $OS_FIONBIO, %edx
+    lea     OP_INT(%rsp), %r8
+    CALL_GLOBAL ioctlsocket
+    test    %eax, %eax
+    jnz     6f
+    mov     %rbx, %rdi
     mov     DISCV5_SHELL_FAMILY(%rbp), %rsi
     lea     OP_ADDR(%rsp), %rdx
     call    discv5_shell_sockaddr
@@ -292,13 +304,24 @@ FUNCTION discv5_shell_open
     call    discv5_shell_endpoint
     mov     %r13, DISCV5_SHELL_SOCKET(%rbp)
     jmp     9f
-6:  CALL_GLOBAL WSAGetLastError             /* close the socket, keep the error */
+6:  CALL_GLOBAL WSAGetLastError             /* record the setup error before teardown */
     mov     %eax, %r14d
     mov     %r13, %rcx
     CALL_GLOBAL closesocket
+    test    %eax, %eax
+    jz      .Lopen_cleanup
+    mov     %r13, DISCV5_SHELL_SOCKET(%rbp)
+    movq    $DISCV5_SHELL_SOCKET_UNKNOWN, DISCV5_SHELL_STARTED(%rbp)
     jmp     8f
 7:  CALL_GLOBAL WSAGetLastError
     mov     %eax, %r14d
+.Lopen_cleanup:
+    CALL_GLOBAL WSACleanup
+    test    %eax, %eax
+    mov     $DISCV5_SHELL_WSA_RELEASED, %eax
+    mov     $DISCV5_SHELL_WSA_UNKNOWN, %ecx
+    cmovnz  %rcx, %rax
+    mov     %rax, DISCV5_SHELL_STARTED(%rbp)
 8:  mov     %r14, DISCV5_EV_ERROR(%r12)
 9:  xor     %eax, %eax
     SLEAVE  OP_FRAME

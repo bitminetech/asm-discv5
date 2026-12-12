@@ -3261,11 +3261,12 @@ Event kind 6: the result of `discv5_shell_open`.
 | Offset | Field | Type | Meaning |
 |---|---|---|---|
 | 16 | `error` | u64 | 0, or the OS error |
-| 24 | `endpoint` | `Endpoint` | The bound endpoint |
+| 24 | `endpoint` | `Endpoint` | The bound endpoint on success. Zero bytes on Windows setup failure. |
 
 ### Rules
 
 - `size` is at least 56.
+- A Windows error can accompany an unresolved ownership record in the context. The [Open requirements](shell.md#function-discv5_shell_open) describe lifecycle handling.
 - The step accepts it and changes nothing.
 
 ## Type `SentEvent`

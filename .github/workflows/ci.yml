@@ -111,6 +111,13 @@ jobs:
         run: |
           & "build/windows-${{ matrix.isa }}/runner.exe" vectors | Tee-Object results-windows-${{ matrix.isa }}.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check Windows open outcomes and Winsock mode
+        shell: pwsh
+        run: |
+          & "build/windows-${{ matrix.isa }}/shell-open-test.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "build/windows-${{ matrix.isa }}/shell-open-winsock-test.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check Windows close outcomes
         shell: pwsh
         run: |
