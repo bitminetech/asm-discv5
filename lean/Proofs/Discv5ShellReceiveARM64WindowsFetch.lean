@@ -24,7 +24,8 @@ theorem fetch_loaded {base start : Address} {m : Memory} {text : List (BitVec 32
 /-- Writes by the receiver are limited to its stack loan and event. -/
 def Frame (owner s : State) : Prop :=
   (∀ a, (∀ region ∈ ownerWrites owner, ¬region.Contains a) → s.mem.cells a = owner.mem.cells a) ∧
-    ∀ a, s.mem.perm a = owner.mem.perm a
+    (∀ a, s.mem.perm a = owner.mem.perm a) ∧
+    ∀ a n, owner.mem.canRead a n = true → s.mem.canRead a n = true
 
 theorem stable_loaded {api table socket deadline owner s} (entry : Entry api table socket deadline owner)
     (frame : Frame owner s) {text : List (BitVec 32)} {base : Address}

@@ -1,6 +1,7 @@
 import Proofs.Discv5ShellReceiveARM64WindowsFetch
 import Proofs.Discv5ZeroARM64Memory
 import Proofs.Discv5BucketARM64Memory
+import Proofs.Discv5ShellReceiveARM64LinuxMemory
 
 namespace Discv5.ShellReceive.ARM64.Windows
 
@@ -31,7 +32,7 @@ theorem event_writes {api table socket deadline owner s}
       s.mem.allPerm p a n = owner.mem.allPerm p a n := by
     induction n generalizing a with
     | zero => rfl
-    | succ n ih => simp only [Memory.allPerm, stable.2, ih]
+    | succ n ih => simp only [Memory.allPerm, stable.2.1, ih]
   unfold Memory.canWrite at grant ⊢
   rw [same]
   have split : (event owner).size = offset + (width + ((event owner).size - offset - width)) := by
@@ -46,7 +47,7 @@ theorem event_writes {api table socket deadline owner s}
 theorem frame_write64 {owner s : State} (stable : Frame owner s)
     (address value : Address) (owned : InLoan (ownerWrites owner) address 8) :
     Frame owner (s.setMem (s.mem.write64 address value)) := by
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · intro a outside
     change (s.mem.write64 address value).cells a = _
     rw [Discv5.Bucket.ARM64.write64_outside _ _ _ _ (by
@@ -57,12 +58,14 @@ theorem frame_write64 {owner s : State} (stable : Frame owner s)
   · intro a
     change (s.mem.write64 address value).perm a = _
     rw [Discv5.Bucket.ARM64.write64_bytes, Discv5.Copy.ARM64.writeBytes_perm]
-    exact stable.2 a
+    exact stable.2.1 a
+  · intro a n permitted
+    exact Discv5.ShellReceive.ARM64.Linux.word_readable _ _ _ _ _ (stable.2.2 a n permitted)
 
 theorem frame_write8 {owner s : State} (stable : Frame owner s)
     (address : Address) (value : BitVec 8) (owned : InLoan (ownerWrites owner) address 1) :
     Frame owner (s.setMem (s.mem.write8 address value)) := by
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · intro a outside
     change (s.mem.write8 address value).cells a = _
     have apart : a ≠ address := by
@@ -76,6 +79,25 @@ theorem frame_write8 {owner s : State} (stable : Frame owner s)
   · intro a
     change (s.mem.write8 address value).perm a = _
     rw [Discv5.StoreBE.ARM64.write8_perm]
-    exact stable.2 a
+    exact stable.2.1 a
+  · intro a n permitted
+    exact Discv5.Model.NodeRemove.ARM64.write8_canRead _ _ _ _ _ (stable.2.2 a n permitted)
+
+theorem stack_reads {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (offset width : Nat) (fits : offset + width ≤ (stack owner).size) :
+    Reads owner s ((stack owner).base + BitVec.ofNat 64 offset) width := by
+  have valid := entry.regionsValid (stack owner) (by simp [ownerWrites])
+  refine ⟨?_, stable.2.2 _ _ ?_⟩
+  · intro j inside
+    refine ⟨stack owner, by simp [ownerReads], ?_⟩
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact Discv5.Bucket.ARM64.offset_in valid (by omega)
+  · have permitted := entry.reads (stack owner) (by simp)
+    have split : (stack owner).size = offset + (width + ((stack owner).size - offset - width)) := by omega
+    rw [split, Discv5.Copy.ARM64.canRead_split (p := offset)] at permitted
+    have tail := (Bool.and_eq_true_iff.mp permitted).2
+    rw [Discv5.Copy.ARM64.canRead_split (p := width)] at tail
+    exact (Bool.and_eq_true_iff.mp tail).1
 
 end Discv5.ShellReceive.ARM64.Windows
