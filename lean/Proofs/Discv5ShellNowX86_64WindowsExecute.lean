@@ -4,7 +4,7 @@ import Proofs.Discv5ShellNowX86_64WindowsMemory
 import Proofs.Discv5ShellNowX86_64WindowsFetch
 import Proofs.Discv5BucketX86_64Execute
 
-set_option maxRecDepth 4000
+set_option maxRecDepth 8000
 set_option maxHeartbeats 3000000
 set_option linter.unusedSimpArgs false
 
@@ -12,8 +12,8 @@ namespace Discv5.ShellNow.X86_64.Windows
 open X86 Discv5.Baseline
 
 theorem import_effect (s : Cpu) (live : s.ms = none)
-    (canonicalTarget : canonical (s.mem.readSize .q (s.rip + 6 + 5314)) = true) :
-    step importInstruction s = s.setRip (s.mem.readSize .q (s.rip + 6 + 5314)) := by
+    (canonicalTarget : canonical (s.mem.readSize .q (s.rip + 6 + 5194)) = true) :
+    step importInstruction s = s.setRip (s.mem.readSize .q (s.rip + 6 + 5194)) := by
   simp [importInstruction, step, Cpu.stopped, live, Cpu.readOperand, Cpu.readMem,
     Ea.addr, Ea.offset, Cpu.setRipChecked]
   split <;> simp_all [Cpu.setRip]
@@ -72,9 +72,9 @@ theorem called_output (s : Cpu) : (called s).regs.rcx = (called s).regs.rsp + 40
 
 theorem call_effect (s : Cpu) (live : s.ms = none)
     (target : canonical (importCode s.rip).base = true) :
-    step ⟨.call (.rel 3890), 5⟩ (arguments s) = called s := by
+    step ⟨.call (.rel 4018), 5⟩ (arguments s) = called s := by
   have live' : (arguments s).ms = none := by simpa [arguments_live] using live
-  have target' : canonical ((arguments s).rip + 5 + 3890) = true := by
+  have target' : canonical ((arguments s).rip + 5 + 4018) = true := by
     simpa [arguments_pc, importCode, BitVec.add_assoc] using target
   rw [Discv5.Bucket.X86_64.call_effect _ _ live' target']
   simp [called, arguments_pc, importCode, BitVec.add_assoc]
@@ -126,15 +126,15 @@ theorem called_slot {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
     exact fits)
 
 theorem called_target {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
-    (called s).mem.readSize .q ((called s).rip + 6 + 5314) = api := by
-  have addr : (called s).rip + 6 + 5314 = (importSlot s.rip).base := by
+    (called s).mem.readSize .q ((called s).rip + 6 + 5194) = api := by
+  have addr : (called s).rip + 6 + 5194 = (importSlot s.rip).base := by
     simp [called_pc, importCode, importSlot, BitVec.add_assoc]
   rw [addr, called_slot e]
 
 theorem jump_import {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
     step importInstruction (called s) = (called s).setRip api := by
   have live : (called s).ms = none := by simpa [called_live] using e.live
-  have canon : canonical ((called s).mem.readSize .q ((called s).rip + 6 + 5314)) = true := by
+  have canon : canonical ((called s).mem.readSize .q ((called s).rip + 6 + 5194)) = true := by
     rw [called_target e]
     exact e.apiExecutable.1
   rw [import_effect _ live canon, called_target e]

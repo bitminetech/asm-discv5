@@ -18,12 +18,12 @@ private def leaveWords : List (BitVec 32) :=
 
 def words : Target → List (BitVec 32)
   | .windows => enterWords ++
-      [0xd10043ff, 0x910003e0, 0x94000385, 0xf94003e0, 0xd284e209, 0x9ac90800, 0x910043ff] ++ leaveWords
+      [0xd10043ff, 0x910003e0, 0x940003a1, 0xf94003e0, 0xd284e209, 0x9ac90800, 0x910043ff] ++ leaveWords
   | .macos => enterWords ++
       [0xd2800080, 0x94000009, 0xd2884809, 0xf2a001e9, 0x9ac90800] ++ leaveWords
 
 def importWords : Target → List (BitVec 32)
-  | .windows => [0xb0000010, 0xf945a610, 0xd61f0200]
+  | .windows => [0xb0000010, 0xf945aa10, 0xd61f0200]
   | .macos => [0xd0000050, 0xf9401210, 0xd61f0200]
 
 def image (target : Target) : List UInt8 := arm64Image (words target)
@@ -34,7 +34,7 @@ def callSite : Target → Nat
   | .macos => 6
 
 def branchDelta : Target → Address
-  | .windows => 0xe14
+  | .windows => 0xe84
   | .macos => 0x24
 
 def slotPageDelta : Target → Address
@@ -42,7 +42,7 @@ def slotPageDelta : Target → Address
   | .macos => 0xa000
 
 def slotInPage : Target → Address
-  | .windows => 0xb48
+  | .windows => 0xb50
   | .macos => 0x20
 
 def sitePC (base : Address) (site : Nat) : Address := base + BitVec.ofNat 64 (4 * site)
