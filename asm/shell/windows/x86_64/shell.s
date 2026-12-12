@@ -374,12 +374,10 @@ END_FUNCTION discv5_shell_send
 .set RV_FRAME, LOC + 152
 
 /*
- * discv5_shell_receive(context, until, event) -> status 0: waits until a
- * datagram arrives or the time until (milliseconds, the clock of
- * discv5_shell_clock) passes. The event is a DATAGRAM, or IDLE holding 0
- * when the time passed, else the Winsock error. A datagram over 1280 bytes
- * gives IDLE with the error. rbx context, rbp until, r12 event, r13 error,
- * r14 count.
+ * discv5_shell_receive(context, until, event) -> status 0: polls once
+ * for a nonblocking UDP socket. IDLE holds 0 after a confirmed deadline,
+ * ERROR_RETRY after an early timeout, or the Winsock error. rbx context, rbp until, r12 event, r13 error,
+ * r14 timeout then count.
  */
 FUNCTION discv5_shell_receive
     SENTER  RV_FRAME
@@ -395,6 +393,7 @@ FUNCTION discv5_shell_receive
 1:  mov     $0x7FFFFFFF, %eax
     cmp     %rax, %r8
     cmova   %rax, %r8
+    mov     %r8d, %r14d
     mov     DISCV5_SHELL_SOCKET(%rbx), %rax
     mov     %rax, RV_POLL(%rsp)
     movl    $OS_POLLRDNORM, RV_POLL+8(%rsp)    /* events, then revents 0 */
@@ -405,7 +404,7 @@ FUNCTION discv5_shell_receive
     cmp     $-1, %eax
     je      7f
     test    %eax, %eax
-    jz      8f
+    jz      .Lreceive_timeout
     movl    $OS_SOCKADDR_SIZE, RV_LEN(%rsp)
     lea     RV_ADDR(%rsp), %rax
     mov     %rax, ARG5(%rsp)
@@ -436,6 +435,14 @@ FUNCTION discv5_shell_receive
     xor     %eax, %eax
     rep stosb
     jmp     9f
+.Lreceive_timeout:
+    test    %r14d, %r14d
+    jz      8f
+    call    discv5_shell_now
+    cmp     (%rbp), %rax
+    jae     8f
+    mov     $1237, %r13d                    /* ERROR_RETRY, winerror.h */
+    jmp     8f
 7:  CALL_GLOBAL WSAGetLastError
     mov     %eax, %r13d
 8:  movq    $DISCV5_EV_ERROR_SIZE, DISCV5_EV_SIZE(%r12)
