@@ -182,13 +182,13 @@ theorem challenge_schedule {s actual : State} {sha calls} (entry : Entry s sha c
       Discv5.Reseed.ARM64.ScheduledTrace (program s.pc) env tick actual events result ∧
       CPUProjection serial = CPUProjection result ∧
       SameCellsOn (scope s sha).protected serial.mem result.mem ∧
-      result.pc = s.readReg64 .lr ∧ result.sp = s.sp ∧ Functional s result := by
+      result.pc = s.readReg64 .lr ∧ ModeledCPUABI actual result ∧ Functional s result := by
   obtain ⟨serial, events, stage, grants⟩ := serial_stages entry
   obtain ⟨out, scheduled, registers, protectedCells⟩ :=
     stage.path.schedule stage.running env grants tick actual cpu mem
   exact ⟨serial, out, events, stage, scheduled, registers, protectedCells,
     (congrArg State.pc registers).symm.trans stage.ip,
-    (congrArg State.sp registers).symm.trans stage.stack,
+    modeled_abi_of_projection actual s serial out cpu registers stage.abi,
     Functional.transfer entry (serial_functional entry stage) protectedCells⟩
 
 end Discv5.ChallengeNew.ARM64

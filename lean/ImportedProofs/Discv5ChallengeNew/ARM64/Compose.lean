@@ -1,5 +1,6 @@
 import ImportedProofs.Discv5ChallengeNew.ARM64.Children
 import ImportedProofs.Discv5ChallengeNew.ARM64.CopyCall
+import Proofs.Discv5NodeAddARM64Ambient
 
 namespace Discv5.ChallengeNew.ARM64
 
@@ -11,6 +12,37 @@ open Discv5.Reseed.ARM64 (frameMem)
 
 set_option maxRecDepth 12000
 
+structure PreservedCPU (s t : State) : Prop where
+  x18 : t.readReg64 .x18 = s.readReg64 .x18
+  vectors : t.vregs = s.vregs
+  fpsr : t.fpsr = s.fpsr
+  thread : t.tpidrEl0 = s.tpidrEl0
+
+theorem PreservedCPU.trans {s t u : State} (a : PreservedCPU s t) (b : PreservedCPU t u) :
+    PreservedCPU s u :=
+  ⟨b.x18.trans a.x18, b.vectors.trans a.vectors, b.fpsr.trans a.fpsr, b.thread.trans a.thread⟩
+
+theorem decoded_preserved (code : List Instr) (v : State)
+    (safe : code.all NodeAdd.ARM64.supportedInstruction = true) :
+    PreservedCPU v (runDecoded code v) := by
+  induction code generalizing v with
+  | nil => exact ⟨rfl, rfl, rfl, rfl⟩
+  | cons op tail ih =>
+    simp only [List.all_cons, Bool.and_eq_true] at safe
+    have x := NodeAdd.ARM64.supported_x18 0 v op safe.1
+    have ambient := NodeAdd.ARM64.supported_ambient 0 v op safe.1
+    let after := (NodeAdd.ARM64.program 0).evalInst op v
+    have regs := congrArg State.vregs ambient
+    have status := congrArg State.fpsr ambient
+    have thread := congrArg State.tpidrEl0 ambient
+    have physical : PreservedCPU v after := ⟨x, regs, status, thread⟩
+    have agree : execInstWithSvc noSyscalls op v = after := by
+      cases op <;> first | rfl | cases safe.1
+    have actual : runDecoded (op :: tail) v = runDecoded tail after :=
+      congrArg (runDecoded tail) agree
+    rw [actual]
+    exact physical.trans (ih after safe.2)
+
 structure Phase (s v : State) (off : Nat) : Prop where
   pc : v.pc = site s.pc off
   live : v.status = .Running
@@ -21,6 +53,7 @@ structure Phase (s v : State) (off : Nat) : Prop where
   x21 : v.readReg64 .x21 = root s
   x22 : v.readReg64 .x22 = scratch s + 136#64
   x28 : v.readReg64 .x28 = scratch s
+  preserved : PreservedCPU s v
 
 theorem Phase.aligned {s v : State} {sha calls off} (entry : Entry s sha calls)
     (phase : Phase s v off) : v.sp.toNat % 16 = 0 := by
@@ -35,6 +68,9 @@ theorem linked_regs (s : State) (target : Word) (r : BitVec 5) (away : r ≠ 30#
     (linked s target).readReg64 (.gpr r) = s.readReg64 (.gpr r) := by
   simp [linked, State.writeReg64, State.readReg64, RegFile.read,
     RegFile.write, State.setPC, away]
+
+theorem linked_preserved (s : State) (target : Word) : PreservedCPU s (linked s target) :=
+  ⟨linked_regs _ _ 18 (by decide), rfl, rfl, rfl⟩
 
 theorem linked_resume {s v : State} {off : Nat} {target : Word} (pc : v.pc = site s.pc off) :
     (linked v target).readReg64 .lr = site s.pc (off + 4) := by
@@ -128,13 +164,18 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
     (copy_keep_reg kept r r0 r1 r2 r3).trans (linked_regs _ _ _ lr)
   have branch := linked_branch_at entry phase (by omega) decoded edge
   refine ⟨t, _, branch.append native, ?_, mem, result, reg, ?_, ?_⟩
-  · refine ⟨ip, actual.2.2, (congrArg State.sp kept).trans phase.sp, frame, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨ip, actual.2.2, (congrArg State.sp kept).trans phase.sp, frame, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [mem]
       exact phase.reads.trans (.writeBytes _ _ _)
     · exact (reg 19 (by decide) (by decide) (by decide) (by decide) (by decide)).trans phase.x19
     · exact (reg 21 (by decide) (by decide) (by decide) (by decide) (by decide)).trans phase.x21
     · exact (reg 22 (by decide) (by decide) (by decide) (by decide) (by decide)).trans phase.x22
     · exact (reg 28 (by decide) (by decide) (by decide) (by decide) (by decide)).trans phase.x28
+    · have regs := congrArg State.vregs kept
+      have status := congrArg State.fpsr kept
+      have thread := congrArg State.tpidrEl0 kept
+      exact phase.preserved.trans ⟨reg 18 (by decide) (by decide) (by decide) (by decide) (by decide),
+        regs, status, thread⟩
   · simp only [List.cons_append, List.nil_append, List.length_cons, len]
     omega
   · intro e seen
@@ -164,7 +205,7 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
 theorem phase_setup {s : State} {sha calls} (entry : Entry s sha calls) :
     Phase s (runDecoded setupCode s) 56 := by
   have done := setup_effect entry
-  refine ⟨done.pc, done.live, done.sp, ?_, ?_, done.x19, done.x21, done.x22, done.x28⟩
+  refine ⟨done.pc, done.live, done.sp, ?_, ?_, done.x19, done.x21, done.x22, done.x28, decoded_preserved _ _ (by decide +kernel)⟩
   · rw [done.mem]
     exact frame_mem entry
   · rw [done.mem]
@@ -207,12 +248,14 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
       rw [add]; apply BitVec.eq_of_toNat_eq; simp
     simpa only [nonvolatile, same] using view
   refine ⟨t, _, (linked_branch_at entry phase (by omega) decoded edge).append (random_replay actual),
-    ⟨pc, live, abi.stack.trans phase.sp, frame, phase.reads.trans reads, ?_, ?_, ?_, ?_⟩,
+    ⟨pc, live, abi.stack.trans phase.sp, frame, phase.reads.trans reads, ?_, ?_, ?_, ?_, ?_⟩,
     ?_, footprint, ?_, ?_⟩
   · exact ((nonvol 19 (by decide) (by decide)).trans (linked_regs _ _ 19 (by decide))).trans phase.x19
   · exact ((nonvol 21 (by decide) (by decide)).trans (linked_regs _ _ 21 (by decide))).trans phase.x21
   · exact ((nonvol 22 (by decide) (by decide)).trans (linked_regs _ _ 22 (by decide))).trans phase.x22
   · exact ((nonvol 28 (by decide) (by decide)).trans (linked_regs _ _ 28 (by decide))).trans phase.x28
+  · have x18 : t.readReg64 .x18 = entered.readReg64 .x18 := congrFun abi.nonvolatile ⟨0, by decide⟩
+    exact (phase.preserved.trans (linked_preserved _ _)).trans ⟨x18, abi.vectors, abi.fpsr, abi.threadPointer⟩
   · have output : Random.ARM64.callerOutputRegion entered = regionSlice (slotLoan s) offset 16 :=
       before.randomOutput
     have counter : Random.ARM64.callerCounterRegion entered = counterBytes s := before.randomCounter

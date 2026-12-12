@@ -25,7 +25,7 @@ theorem nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls) (pha
   have frame : Frame s (v.mem.writeBytes (v.readReg64 .x0) [0, 1, 1]) := by
     rw [pointer]
     exact phase.mem.writeBytes_slot (off := 94) entry [0, 1, 1] (by decide)
-  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel)
+  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (nonce_registers v w0 w1 w2) frame (.writeBytes _ _ _)
   obtain ⟨t, trace, native, next, memory, advanced, _, _, granted⟩ :=
     copy_stage (off := 148) (offset := 97) (src := nonceBytes s) (delta := -0x2734#64)
@@ -64,7 +64,7 @@ theorem id_nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls)
   have frame : Frame s (v.mem.writeBytes (v.readReg64 .x0) [0, 24]) := by
     rw [pointer]
     exact phase.mem.writeBytes_slot (off := 109) entry [0, 24] (by decide)
-  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel)
+  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (second_registers v w0 w1) frame (.writeBytes _ _ _)
   obtain ⟨t, events, native, next, functional, footprint, owned, granted⟩ :=
     random_stage (off := 184) (offset := 111) (delta := -0x2488#64)
@@ -138,9 +138,9 @@ theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
       t.sp = s.sp - 96#64 ∧ Frame s t.mem ∧
       t.readReg64 .x0 = ((matchedSlot s).map (nodeAddress s)).getD 0#64 ∧
       t.readReg64 .x20 = challenge s + 111#64 ∧
-      (∀ p, ¬(findStack s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceGranted s sha events := by
+      (∀ p, ¬(findStack s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceGranted s sha events ∧ PreservedCPU s t := by
   have args := lookup_arguments v
-  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel)
+  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (lookup_registers v) phase.mem (.refl _)
   let u := runDecoded lookupCode v
   let linkedState := linked u (nodeFindBase s.pc)
@@ -151,14 +151,14 @@ theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     senderArg := (linked_regs _ _ 1 (by decide)).trans
       (by simpa [phase.x22, senderAddress, BitVec.add_assoc] using args.x1)
   }
-  obtain ⟨t, trace, actual, _, pc, sp, _, regs, result, frame, outside⟩ :=
+  obtain ⟨t, trace, actual, _, pc, sp, keptCPU, regs, result, frame, outside⟩ :=
     find_advance entry before
   have branch := linked_branch_at entry ready (by decide) (by decide +kernel)
     (relative_call_adds s.pc).2.2.2.2.2.2.1
   obtain ⟨events, replay, _, granted⟩ := find_native entry before actual
   have same : u.readReg64 .x20 = v.readReg64 .x20 := by rfl
   refine ⟨t, _, body.append (branch.append replay), pc, actual.2.2, sp.trans ready.sp, frame,
-    result, (regs 20 (by decide)).trans ((linked_regs _ _ 20 (by decide)).trans (same.trans pointer)), ?_, ?_⟩
+    result, (regs 20 (by decide)).trans ((linked_regs _ _ 20 (by decide)).trans (same.trans pointer)), ?_, ?_, ?_⟩
   · intro p away
     have kept := outside p away
     change t.mem.cells p = u.mem.cells p at kept
@@ -173,5 +173,10 @@ theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
       rcases seen with rfl | inFind
       · exact bl_granted entry ready.pc (by decide) _
       · exact granted event inFind
+  · have vectors := congrArg State.vregs keptCPU
+    have fpsr := congrArg State.fpsr keptCPU
+    have thread := congrArg State.tpidrEl0 keptCPU
+    exact (ready.preserved.trans (linked_preserved _ _)).trans
+      ⟨regs 18 (by decide), vectors, fpsr, thread⟩
 
 end Discv5.ChallengeNew.ARM64

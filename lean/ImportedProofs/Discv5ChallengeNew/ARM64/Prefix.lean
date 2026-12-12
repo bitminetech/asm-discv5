@@ -50,7 +50,7 @@ theorem endpoint_advance {s v : State} {sha calls} (entry : Entry s sha calls) (
       t.mem = v.mem.writeBytes (challenge s + 32#64) (Copy.ARM64.readBytes v.mem (endpointAddress s) 32) ∧ TraceGranted s sha events := by
   let u := runDecoded endpointCode v
   have args := endpoint_arguments v
-  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel)
+  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (endpoint_registers v) phase.mem (.refl _)
   obtain ⟨t, events, native, next, memory, _, _, _, grant⟩ :=
     copy_stage (off := 72) (offset := 32) (src := endpointBytes s) (delta := -0x26e8#64)
@@ -96,7 +96,7 @@ theorem iv_advance {s v : State} {sha calls} (entry : Entry s sha calls) (phase 
       (v.mem.read64 (v.readReg64 .x28 + 24#64) + 1#64)) := by
     rw [phase.x19]
     exact timestamp_frame entry phase.mem _
-  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel)
+  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (first_registers v read write) frame (.writeWord _ _ _)
   obtain ⟨t, events, native, next, functional, footprint, _, grant⟩ :=
     random_stage (off := 100) (offset := 72) (delta := -0x2434#64)
@@ -114,7 +114,7 @@ theorem protocol_advance {s v : State} {sha calls} (entry : Entry s sha calls) (
       t.mem = v.mem.writeBytes (challenge s + 88#64) (Copy.ARM64.readBytes v.mem (protocolAddress s.pc) 6) ∧
       t.readReg64 .x0 = challenge s + 94#64 ∧ TraceGranted s sha events := by
   have args := protocol_arguments v
-  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel)
+  obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (protocol_registers v _) phase.mem (.refl _)
   have protocol : (runDecoded protocolCode v).readReg64 .x1 = (protocolBytes s.pc).base := by
     rw [args.x1, phase.pc]

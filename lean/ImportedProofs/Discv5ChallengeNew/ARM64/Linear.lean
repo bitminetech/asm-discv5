@@ -65,6 +65,7 @@ theorem after_linear {s v : State} {sha calls off span} {ops : List Instr}
     {x0 x1 x2 : Word} {m : Memory}
     (entry : Entry s sha calls) (phase : Phase s v off)
     (checked : checkStraightLine program off ops = true)
+    (safe : ops.all NodeAdd.ARM64.supportedInstruction = true)
     (args : Args v (runDecoded ops v) x0 x1 x2 span m)
     (kept : StageRegisters v (runDecoded ops v)) (frame : Frame s m)
     (reads : ReadsKept v.mem m) :
@@ -74,7 +75,8 @@ theorem after_linear {s v : State} {sha calls off span} {ops : List Instr}
   refine ⟨native_fragment checked phase.pc (frame_keeps_wrapper entry phase.mem) live, ?_⟩
   refine ⟨?_, live, args.sp.trans phase.sp, args.mem ▸ frame,
     args.mem ▸ phase.reads.trans reads, kept.slot.trans phase.x19, kept.root.trans phase.x21,
-    kept.header.trans phase.x22, kept.context.trans phase.x28⟩
+    kept.header.trans phase.x22, kept.context.trans phase.x28,
+    phase.preserved.trans (decoded_preserved ops v safe)⟩
   rw [args.pc, phase.pc, site, site, site, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 theorem Frame.writeBytes_slot {s : State} {m : Memory} {sha calls off}

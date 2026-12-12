@@ -117,6 +117,7 @@ structure CallStages (s t : State) (events : List InstructionObservation) : Prop
   ip : t.pc = s.readReg64 .lr
   running : t.status = .Running
   stack : t.sp = s.sp
+  abi : ModeledCPUABI s t
   frame : Frame s t.mem
   restored : ∀ i : Fin 12, t.readReg64 (Discv5.Reseed.ARM64.savedRegister i.val) =
     s.readReg64 (Discv5.Reseed.ARM64.savedRegister i.val)
@@ -148,8 +149,8 @@ theorem serial_stages {s : State} {sha calls} (entry : Entry s sha calls) :
   obtain ⟨d, p3, r3, dReady, dm, pointerD, g3⟩ := protocol_advance entry cReady
   obtain ⟨e, p4, r4, eReady, em, pointerE, g4⟩ := nonce_advance entry dReady pointerD
   obtain ⟨f, p5, r5, fReady, fm, nonce, keepF, pointerF, g5⟩ := id_nonce_advance entry eReady pointerE
-  obtain ⟨g, p6, r6, gip, glive, gsp, gframe, found, pointerG, keepG, g6⟩ := lookup_advance entry fReady pointerF
-  obtain ⟨h, p7, r7, hip, hlive, hsp, hframe, seq, keepH, g7⟩ :=
+  obtain ⟨g, p6, r6, gip, glive, gsp, gframe, found, pointerG, keepG, g6, ambientG⟩ := lookup_advance entry fReady pointerF
+  obtain ⟨h, p7, r7, hip, hlive, hsp, hframe, seq, keepH, g7, ambientH⟩ :=
     sequence_advance entry gframe gip glive gsp found pointerG
   have original : SaveIntact s (frameMem s 96#64) := fun _ _ => rfl
   have aSaved : SaveIntact s a.mem := by
@@ -191,11 +192,35 @@ theorem serial_stages {s : State} {sha calls} (entry : Entry s sha calls) :
   have linkSaved : h.mem.read64 (h.sp + 8#64) = s.readReg64 .lr := by
     rw [stack]
     exact hSaved.word entry 1
-  obtain ⟨r8, ret, done, sp, memory, state, g8⟩ := leave_advance entry hframe hip hlive stack readSaved linkSaved
-  exact ⟨runDecoded leaveCode h, _, ⟨
+  obtain ⟨r8, ret, done, sp, memory, state, g8, ambientT⟩ := leave_advance entry hframe hip hlive stack readSaved linkSaved
+  let t := runDecoded leaveCode h
+  have savedRegs (i : Fin 12) : t.readReg64 (Discv5.Reseed.ARM64.savedRegister i.val) =
+      s.readReg64 (Discv5.Reseed.ARM64.savedRegister i.val) := by
+    change (runDecoded leaveCode h).readReg64 _ = _
+    rw [state]
+    exact restore_saved_registers entry hSaved stack _ i
+  have ambient := (ambientG.trans ambientH).trans ambientT
+  have nonvol : nonvolatile t = nonvolatile s := by
+    funext i
+    rcases i with ⟨i, bound⟩
+    interval_cases i
+    · exact ambient.x18
+    · exact savedRegs 2
+    · exact savedRegs 3
+    · exact savedRegs 4
+    · exact savedRegs 5
+    · exact savedRegs 6
+    · exact savedRegs 7
+    · exact savedRegs 8
+    · exact savedRegs 9
+    · exact savedRegs 10
+    · exact savedRegs 11
+    · exact savedRegs 0
+    · exact savedRegs 1
+  exact ⟨t, _, ⟨
     r0.append (r1.append (r2.append (r3.append (r4.append (r5.append (r6.append (r7.append r8))))))),
-    ret, done, sp, memory ▸ hframe,
-    fun i => state.symm ▸ restore_saved_registers entry hSaved stack _ i,
+    ret, done, sp, ⟨nonvol, sp, ambient.vectors, ambient.fpsr, ambient.thread⟩, memory ▸ hframe,
+    savedRegs,
     ⟨a, b, c, d, e, f, g, h, am, bm, cm, iv, keepC, dm, em, fm, nonce, keepF, keepG, keepH, seq, memory, aReady.mem, cReady.mem, dReady.mem⟩⟩,
     g0.append (g1.append (g2.append (g3.append (g4.append (g5.append (g6.append (g7.append g8)))))))⟩
 

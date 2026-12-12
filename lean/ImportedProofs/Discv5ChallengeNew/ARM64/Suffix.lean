@@ -132,7 +132,7 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     ∃ t events, Replay s.pc v events t ∧ t.pc = site s.pc 224 ∧
       t.status = .Running ∧ t.sp = v.sp ∧ Frame s t.mem ∧
       t.mem.readBytes (sequenceLoan s).base 8 = StoreBE.encode (knownSequence (input s)) 8 ∧
-      (∀ p, ¬(sequenceLoan s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceGranted s sha events := by
+      (∀ p, ¬(sequenceLoan s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceGranted s sha events ∧ PreservedCPU v t := by
   let mid := runDecoded (lookupChoice s) v
   obtain ⟨ip, memory, stack, running, sequence, x20⟩ := lookup_join entry frame start found
   have choice := lookup_native entry frame start live found
@@ -166,7 +166,7 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
   obtain ⟨events, replay, _, granted⟩ := store_native entry before actual
   have endLive : t.status = .Running := (congrArg State.status kept).trans postLive
   refine ⟨t, _, choice.append (fragment.append (branch.append replay)), ret, endLive,
-    returnedSp.trans postStack, endFrame, result, ?_, ?_⟩
+    returnedSp.trans postStack, endFrame, result, ?_, ?_, ?_⟩
   · intro p away
     exact (footprint p away).trans (congrArg (fun m : Memory => m.cells p) unchanged)
   · apply TraceGranted.append (lookup_granted entry frame start live found)
@@ -180,6 +180,17 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
       rcases seen with rfl | hit
       · exact bl_granted entry postIP (by decide) _
       · exact granted e hit
+  · have choiceSafe : (lookupChoice s).all NodeAdd.ARM64.supportedInstruction = true := by
+      cases selected : matchedSlot s <;> simp [lookupChoice, selected] <;> decide +kernel
+    have locally := (decoded_preserved (lookupChoice s) v choiceSafe).trans
+      (decoded_preserved sequenceCode mid (by decide +kernel))
+    have leafVectors := congrArg State.vregs kept
+    have leafFPSR := congrArg State.fpsr kept
+    have leafThread := congrArg State.tpidrEl0 kept
+    have leafX18 := congrArg (fun k : State => k.readReg64 .x18) kept
+    have restoredX18 : t.readReg64 .x18 = entered.readReg64 .x18 := by
+      simpa (config := {decide := true}) [StoreBE.ARM64.keptState, State.readReg64, Reg.x18, RegFile.read] using leafX18
+    exact (locally.trans (linked_preserved _ _)).trans ⟨restoredX18, leafVectors, leafFPSR, leafThread⟩
 
 theorem leave_matches : leaveCode = restoreCode 96#64 ++ [.ret .lr] := by decide +kernel
 
@@ -192,7 +203,7 @@ theorem leave_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     Replay s.pc v (decodedEvents leaveCode v) t ∧ t.pc = s.readReg64 .lr ∧
       t.status = .Running ∧ t.sp = s.sp ∧ t.mem = v.mem ∧
       t = (restoreState v 96#64).setPC (s.readReg64 .lr) ∧
-      TraceGranted s sha (decodedEvents leaveCode v) := by
+      TraceGranted s sha (decodedEvents leaveCode v) ∧ PreservedCPU v t := by
   have alignment : v.spAligned = true := by
     apply beq_iff_eq.mpr
     apply sp_mask_of_mod
@@ -207,7 +218,7 @@ theorem leave_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     rw [link, returnWord]
   have endLive : (runDecoded leaveCode v).status = .Running := by rw [same]; exact live
   refine ⟨native_fragment (by decide +kernel) start (frame_keeps_wrapper entry frame) endLive,
-    ?_, endLive, ?_, ?_, same, ?_⟩
+    ?_, endLive, ?_, ?_, same, ?_, decoded_preserved _ _ (by decide +kernel)⟩
   · rw [same]; rfl
   · rw [same]
     change v.sp + 96#64 = s.sp
