@@ -128,4 +128,37 @@ theorem protocol_guard_state (base : Val) (s : Cpu)
     rw [secondPath, secondBranch, secondEq]
     simp [protocolRejected, low, BitVec.add_assoc, live]
 
+private theorem trunc_nat (size : Size) (v : Val) :
+    (Value.trunc size v).toNat = v.toNat % 2^size.bits := by
+  have mask : size.mask.toNat = 2^size.bits - 1 := by cases size <;> decide
+  rw [Value.trunc, BitVec.toNat_and, mask, Nat.and_two_pow_sub_one_eq_mod]
+
+private theorem lowSubZero (size : Size) (a b : Val) :
+    Value.trunc size (a - b) = 0#64 ↔ Value.trunc size a = Value.trunc size b := by
+  rw [← BitVec.toNat_inj, ← BitVec.toNat_inj, trunc_nat, trunc_nat, trunc_nat, BitVec.toNat_sub]
+  have aBound := a.isLt
+  have bBound := b.isLt
+  cases size <;> simp only [Size.bits, BitVec.toNat_zero] <;> omega
+
+theorem compare_rejects (size : Size) (a b : Val) (flags : Flags) :
+    Cc.ne.eval (Flags.sub size a b flags) = decide (Value.trunc size a ≠ Value.trunc size b) := by
+  simp only [Cc.eval, Flags.sub, Flags.fromResult, Flags.subResult, Value.isZero]
+  have truncated : Value.trunc size (Value.trunc size (a - b)) = Value.trunc size (a - b) := by
+    simp only [Value.trunc, BitVec.and_assoc, BitVec.and_self]
+  rw [truncated]
+  by_cases equal : Value.trunc size a = Value.trunc size b
+  · simp [equal, (lowSubZero size a b).mpr equal]
+  · have different : Value.trunc size (a - b) ≠ 0#64 := fun h => equal ((lowSubZero size a b).mp h)
+    simp [equal, different]
+
+theorem protocol_word_tests (s : Cpu) :
+    protocolRejected s =
+      (decide (Value.trunc .d (s.mem.readSize .d (s.regs.get .r15)) ≠
+        Value.trunc .d (s.mem.readSize .d (s.regs.get .rax))) ||
+       decide (Value.trunc .w (s.mem.readSize .w (s.regs.get .r15 + 4#64)) ≠
+        Value.trunc .w (s.mem.readSize .w (s.regs.get .rax + 4#64)))) := by
+  have masks : Size.d.mask &&& Size.w.mask = Size.w.mask := by decide
+  simp [protocolRejected, protocolLow, protocolHigh, compare_rejects,
+    Value.writeView, Value.zext, Value.trunc, BitVec.and_assoc, masks]
+
 end Discv5.PacketDecode.X86_64
