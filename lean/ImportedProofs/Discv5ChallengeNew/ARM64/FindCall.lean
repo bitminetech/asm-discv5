@@ -272,39 +272,41 @@ theorem FindCall.identifier_same {s v : State} {sha calls} (entry : Entry s sha 
   apply read8_of_cells
   exact table_cells entry call.mem bound (by change j < 448; change j < 32 at read; omega)
 
+theorem FindCall.match_same {s v : State} {sha calls} (entry : Entry s sha calls)
+    (call : FindCall s v) :
+    NodeFind.reference (NodeFind.ARM64.slotData v) (NodeFind.ARM64.request v) = matchedSlot s := by
+  apply Option.eq_of_eq_some
+  intro i
+  unfold matchedSlot
+  rw [NodeFind.reference_is_first, NodeFind.reference_is_first]
+  constructor <;> rintro ⟨hi, used, equal, first⟩ <;>
+    refine ⟨hi, ?_, ?_, ?_⟩
+  · rwa [← call.marker_same entry i hi]
+  · intro j hj
+    rw [← call.identifier_same entry i j hi hj, ← call.request_same entry j hj]
+    exact equal j hj
+  · intro j hj
+    have inRange : j < NodeFind.slotCount := by omega
+    rcases first j hj with free | ⟨k, hk, diff⟩
+    · exact .inl ((call.marker_same entry j inRange).symm.trans free)
+    · refine .inr ⟨k, hk, ?_⟩
+      rwa [← call.identifier_same entry j k inRange hk, ← call.request_same entry k hk]
+  · rwa [call.marker_same entry i hi]
+  · intro j hj
+    rw [call.identifier_same entry i j hi hj, call.request_same entry j hj]
+    exact equal j hj
+  · intro j hj
+    have inRange : j < NodeFind.slotCount := by omega
+    rcases first j hj with free | ⟨k, hk, diff⟩
+    · exact .inl ((call.marker_same entry j inRange).trans free)
+    · refine .inr ⟨k, hk, ?_⟩
+      rwa [call.identifier_same entry j k inRange hk, call.request_same entry k hk]
+
 theorem FindCall.result_same {s v : State} {sha calls} (entry : Entry s sha calls)
     (call : FindCall s v) : NodeFind.ARM64.resultAddress v =
       ((matchedSlot s).map (nodeAddress s)).getD 0#64 := by
   unfold NodeFind.ARM64.resultAddress
-  rw [call.table entry]
-  have same : NodeFind.reference (NodeFind.ARM64.slotData v) (NodeFind.ARM64.request v) = matchedSlot s := by
-    apply Option.eq_of_eq_some
-    intro i
-    unfold matchedSlot
-    rw [NodeFind.reference_is_first, NodeFind.reference_is_first]
-    constructor <;> rintro ⟨hi, used, equal, first⟩ <;>
-      refine ⟨hi, ?_, ?_, ?_⟩
-    · rwa [← call.marker_same entry i hi]
-    · intro j hj
-      rw [← call.identifier_same entry i j hi hj, ← call.request_same entry j hj]
-      exact equal j hj
-    · intro j hj
-      have inRange : j < NodeFind.slotCount := by omega
-      rcases first j hj with free | ⟨k, hk, diff⟩
-      · exact .inl ((call.marker_same entry j inRange).symm.trans free)
-      · refine .inr ⟨k, hk, ?_⟩
-        rwa [← call.identifier_same entry j k inRange hk, ← call.request_same entry k hk]
-    · rwa [call.marker_same entry i hi]
-    · intro j hj
-      rw [call.identifier_same entry i j hi hj, call.request_same entry j hj]
-      exact equal j hj
-    · intro j hj
-      have inRange : j < NodeFind.slotCount := by omega
-      rcases first j hj with free | ⟨k, hk, diff⟩
-      · exact .inl ((call.marker_same entry j inRange).trans free)
-      · refine .inr ⟨k, hk, ?_⟩
-        rwa [call.identifier_same entry j k inRange hk, call.request_same entry k hk]
-  rw [same]
+  rw [call.table entry, call.match_same entry]
   rfl
 
 theorem find_advance {s v : State} {sha calls} (entry : Entry s sha calls)
