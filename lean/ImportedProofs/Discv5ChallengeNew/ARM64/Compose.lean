@@ -147,6 +147,7 @@ theorem copy_exact_memory {s v t : State} {sha calls src off ret}
 
 structure CopyObservation (s before : State) (src : Region) (offset siteOffset : Nat)
     (delta : Word) (events : List InstructionObservation) : Prop where
+  stack : before.sp = s.sp - 96#64
   witnessed : ∃ t child native typed,
     child = linked before (copyBase s.pc) ∧
     CopyCall s child src offset (siteOffset + 4) ∧
@@ -236,8 +237,8 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
       refine ⟨copyCode s, member, ?_⟩
       exact within_region (entry.codeValid _ member) (by simpa using fact)
 
-  · exact ⟨t, entered, events, trace, rfl, before,
-      copy_entry entry before source fits retFit alignment, actual, rfl, points, accesses⟩
+  · exact ⟨phase.sp, ⟨t, entered, events, trace, rfl, before,
+      copy_entry entry before source fits retFit alignment, actual, rfl, points, accesses⟩⟩
 
 theorem phase_setup {s : State} {sha calls} (entry : Entry s sha calls) :
     Phase s (runDecoded setupCode s) 56 := by
