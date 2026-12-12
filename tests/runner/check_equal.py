@@ -85,8 +85,8 @@ SYSTEM_MACOS_CLOSE_IMPORTS = {
 }
 WINDOWS_ARM64_SEND = {
     "operation": "sendto", "library": "WS2_32.dll", "apiAbi": "windows-arm64", "flags": 0,
-    "offset": 120, "stubDelta": 3136, "iatPageDelta": 4096, "iatOffset": 2984,
-    "error": {"operation": "WSAGetLastError", "offset": 132, "stubDelta": 3112,
+    "offset": 120, "stubDelta": 3180, "iatPageDelta": 4096, "iatOffset": 2984,
+    "error": {"operation": "WSAGetLastError", "offset": 132, "stubDelta": 3156,
               "iatPageDelta": 4096, "iatOffset": 2928},
 }
 SHELL_MACOS_ARM64_SEND = "linked-shell-macos-arm64-prebound-send"

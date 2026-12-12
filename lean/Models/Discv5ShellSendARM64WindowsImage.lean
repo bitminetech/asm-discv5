@@ -10,7 +10,7 @@ def words : List (BitVec 32) :=
    0xf90006a9, 0xf9000abf, 0xd284e4d7, 0xf940068a, 0xf100055f, 0x54000241,
    0x91004280, 0xf9400661, 0x910003e2, 0x97ffff13, 0xd284e7f7, 0xb4000180,
    0x2a0003e5, 0xf9400260, 0x9100e281, 0xf9401a82, 0x52800003, 0x910003e4,
-   0x940002f2, 0x3100041f, 0x54000081, 0x940002e9, 0x2a0003f7, 0xf9000ab7,
+   0x940002fd, 0x3100041f, 0x54000081, 0x940002f4, 0x2a0003f7, 0xf9000ab7,
    0xd2800000, 0x910203ff, 0xa94363f7, 0xa9425bf5, 0xa94153f3, 0xa8c47bfd,
    0xd65f03c0]
 
@@ -57,10 +57,10 @@ def instructions : List Instr :=
    .ldr .W64 .X64 false .x2 (.Offset (g 20) 48),
    .moveWide .W32 .MOVZ (g 3) 0 0,
    .addSubImm .W64 .ADD (g 4) .sp 0 false,
-   .bl 3016,
+   .bl 3060,
    .addSubImm .W32 .ADDS .xzr .x0 1 false,
    .bCond .NE 16,
-   .bl 2980,
+   .bl 3024,
    .logicalShift .W32 .ORR (g 23) .xzr .x0 .LSL 0,
    .str .X64 (g 23) (.Offset (g 21) 16),
    .moveWide .W64 .MOVZ .x0 0 0,

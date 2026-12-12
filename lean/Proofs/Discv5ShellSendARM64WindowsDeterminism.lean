@@ -71,8 +71,8 @@ theorem distinctPC {sendAPI errorAPI table socket act s}
   · intro name other i j diff same
     have separated : ∀ (a b : Fin 3), sitePC (sendThunk s.pc) a.val ≠ sitePC (errorThunk s.pc) b.val := by
       intro a b collision
-      have reduced : (3136#64 + BitVec.ofNat 64 (4 * a.val)) =
-          (3112#64 + BitVec.ofNat 64 (4 * b.val)) := by
+      have reduced : (3180#64 + BitVec.ofNat 64 (4 * a.val)) =
+          (3156#64 + BitVec.ofNat 64 (4 * b.val)) := by
         have ordered := collision
         unfold sitePC sendThunk errorThunk at ordered
         simp only [BitVec.add_assoc] at ordered
@@ -81,7 +81,7 @@ theorem distinctPC {sendAPI errorAPI table socket act s}
         rw [BitVec.add_comm s.pc, BitVec.add_comm s.pc, BitVec.add_sub_cancel, BitVec.add_sub_cancel] at c
         exact c
       exact (show ∀ a b : Fin 3,
-          3136#64 + BitVec.ofNat 64 (4 * a.val) ≠ 3112#64 + BitVec.ofNat 64 (4 * b.val) by
+          3180#64 + BitVec.ofNat 64 (4 * a.val) ≠ 3156#64 + BitVec.ofNat 64 (4 * b.val) by
         decide +kernel) a b reduced
     cases name <;> cases other
     · exact diff rfl

@@ -25,9 +25,9 @@ theorem walkSendImport {sendAPI errorAPI table socket act s u}
       (.ordinary ⟨sitePC s.pc 30, none, none⟩ :: thunkTrace s.pc .sendto)
       [] .idle (sendEntry s.pc sendAPI u) := by
   have evaluation : (program s.pc).evalInst instructions[30]! u = enterImport s.pc .sendto 31 u := by
-    change ((u.writeReg64 .lr (u.pc + 4#64)).setPC (u.pc + 3016#64)) = _
+    change ((u.writeReg64 .lr (u.pc + 4#64)).setPC (u.pc + 3060#64)) = _
     rw [pc, show sitePC s.pc 30 + 4#64 = sitePC s.pc 31 from site_advance _ _,
-      show sitePC s.pc 30 + 3016#64 = sendThunk s.pc by
+      show sitePC s.pc 30 + 3060#64 = sendThunk s.pc by
       unfold sitePC sendThunk
       rw [BitVec.add_assoc]
       rfl]
@@ -118,9 +118,9 @@ theorem retireError {sendAPI errorAPI table socket act s u}
       ([.ordinary ⟨sitePC s.pc 33, none, none⟩] ++ thunkTrace s.pc .getError ++ [.getError errorAPI])
       [] .reported (env.errorClobber.return errno.toBitVec (errorEntry s.pc errorAPI u)) := by
   have evaluation : (program s.pc).evalInst instructions[33]! u = enterImport s.pc .getError 34 u := by
-    change ((u.writeReg64 .lr (u.pc + 4#64)).setPC (u.pc + 2980#64)) = _
+    change ((u.writeReg64 .lr (u.pc + 4#64)).setPC (u.pc + 3024#64)) = _
     rw [pc, show sitePC s.pc 33 + 4#64 = sitePC s.pc 34 from site_advance _ _,
-      show sitePC s.pc 33 + 2980#64 = errorThunk s.pc by
+      show sitePC s.pc 33 + 3024#64 = errorThunk s.pc by
       unfold sitePC errorThunk
       rw [BitVec.add_assoc]
       rfl]

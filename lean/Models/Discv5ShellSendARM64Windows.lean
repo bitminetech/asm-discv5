@@ -52,8 +52,8 @@ def readable (s : State) (action : Action) (a : Address) : Prop :=
 def writable (s : State) (a : Address) : Prop :=
   (frame s).Contains a ∨ (eventStorage s).Contains a
 
-def sendThunk (base : Address) : Address := base + 3136#64
-def errorThunk (base : Address) : Address := base + 3112#64
+def sendThunk (base : Address) : Address := base + 3180#64
+def errorThunk (base : Address) : Address := base + 3156#64
 def sendSlot (base : Address) : Address :=
   (sendThunk base &&& 0xfffffffffffff000#64) + 0x1ba8#64
 def errorSlot (base : Address) : Address :=

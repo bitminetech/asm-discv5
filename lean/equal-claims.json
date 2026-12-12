@@ -719,13 +719,13 @@
         "apiAbi": "windows-arm64",
         "flags": 0,
         "offset": 120,
-        "stubDelta": 3136,
+        "stubDelta": 3180,
         "iatPageDelta": 4096,
         "iatOffset": 2984,
         "error": {
           "operation": "WSAGetLastError",
           "offset": 132,
-          "stubDelta": 3112,
+          "stubDelta": 3156,
           "iatPageDelta": 4096,
           "iatOffset": 2928
         }
