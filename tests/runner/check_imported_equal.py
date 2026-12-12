@@ -517,6 +517,10 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         else:
             pinned_source(path, trusted, specification, native_pin, keccak_isas)
         modules = [specification["module"]]
+        if challenge_claims and native_pin is None:
+            # The pinned Poly1305 wrapper support imports this tactic through
+            # the shared Mathlib package, whose SHA objects resolve first.
+            modules.append("Mathlib.Tactic.Linarith")
         if has_riscv:
             modules.append("Proofs.Reference")
             if has_rv_hash:
