@@ -50,6 +50,45 @@ def versionLanes (s : Cpu) : Val :=
   let low := Value.zext .b (s.mem.readSize .b (s.regs.get .r15 + 7#64))
   Value.trunc .d ((high <<< 8#64) ||| low)
 
+private theorem read_byte_size (m : Mem) (p : Val) :
+    m.readSize .b p = (m.read p).setWidth 64 := by
+  change ((0#64 <<< 8) ||| (m.read p).setWidth 64) = _
+  simp
+
+private theorem mask_bit (size : Size) (i : Nat) (inside : i < size.bits) :
+    size.mask.getLsbD i = true := by
+  have shape : size.mask = BitVec.ofNat 64 (2^size.bits - 1) := by cases size <;> decide
+  have width : size.bits ≤ 64 := by cases size <;> decide
+  rw [shape, BitVec.getLsbD_ofNat, Nat.testBit_two_pow_sub_one]
+  simp [inside, show i < 64 by omega]
+
+private theorem mask_index (size : Size) (i : Nat) (width : i < 64) (span : i < size.bits) :
+    size.mask[i]'width = true :=
+  mask_bit size i span
+
+theorem version_lanes_zero (s : Cpu) :
+    versionLanes s = 0#64 ↔
+      s.mem.read (s.regs.get .r15 + 6#64) = 0#8 ∧
+      s.mem.read (s.regs.get .r15 + 7#64) = 0#8 := by
+  constructor
+  · intro zero
+    constructor
+    · apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      have bit := congrArg (fun v : Val => v.getLsbD (i + 8)) zero
+      have span : i + 8 < 32 := by omega
+      have inside : i + 8 < 64 := by omega
+      have outside : ¬ i + 8 < 8 := by omega
+      simpa [versionLanes, read_byte_size, Value.zext, Value.trunc, inside, outside, hi, mask_index .b i (by omega) hi, mask_index .d (i + 8) inside span] using bit
+    · apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      have bit := congrArg (fun v : Val => v.getLsbD i) zero
+      have span : i < 32 := by omega
+      have inside : i < 64 := by omega
+      simpa [versionLanes, read_byte_size, Value.zext, Value.trunc, inside, hi, mask_index .b i inside hi, mask_index .d i inside span] using bit
+  · rintro ⟨high, low⟩
+    simp [versionLanes, read_byte_size, high, low, Value.zext, Value.trunc]
+
 def versionGuard (s : Cpu) : Cpu :=
   runLinear [loadHeaderByte .rcx 6, loadHeaderByte .rdx 7,
     shiftVersionHigh, combineVersion, rejectVersion] s
