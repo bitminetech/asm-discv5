@@ -170,7 +170,7 @@ inductive Replay (g : Grants) (api : APIs) (owner : Cpu) (socket : Socket) :
   | endpoint {s next t : Cpu} {old final : Option UInt32} {trace childTrace effects}
       (atEndpoint : s.rip = endpointPC owner.rip) (link : resume s = owner.rip + 0xc8)
       (frame : s.regs.rsp = localBase owner - 8)
-      (entry : Discv5.ShellEndpoint.X86_64.Entry .windows ⟨g.readable, g.writable, g.executable⟩ s)
+      (entry : Discv5.ShellEndpoint.X86_64.Entry .windows ⟨g.executable, g.readable, g.writable⟩ s)
       (source : Reads g owner s.regs.rdi 24) (target : Writes g owner s.regs.rsi 32)
       (run : Completed .windows s.rip (resume s) s childTrace next)
       (tail : Replay g api owner socket next old trace effects t final) :
