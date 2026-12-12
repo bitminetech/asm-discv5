@@ -23,7 +23,8 @@ theorem fetch_loaded {base start : Address} {m : Memory} {text : List (BitVec 32
 
 /-- Writes by the receiver are limited to its stack loan and event. -/
 def Frame (owner s : State) : Prop :=
-  ∀ a, (∀ region ∈ ownerWrites owner, ¬region.Contains a) → s.mem.cells a = owner.mem.cells a
+  (∀ a, (∀ region ∈ ownerWrites owner, ¬region.Contains a) → s.mem.cells a = owner.mem.cells a) ∧
+    ∀ a, s.mem.perm a = owner.mem.perm a
 
 theorem stable_loaded {api table socket deadline owner s} (entry : Entry api table socket deadline owner)
     (frame : Frame owner s) {text : List (BitVec 32)} {base : Address}
@@ -37,7 +38,7 @@ theorem stable_loaded {api table socket deadline owner s} (entry : Entry api tab
   have same (j : Nat) (fits : j < 4) :
       s.mem.cells (sitePC base slot.val + BitVec.ofNat 64 j) =
         owner.mem.cells (sitePC base slot.val + BitVec.ofNat 64 j) := by
-    apply frame
+    apply frame.1
     intro result written
     exact entry.immutable region (by simp [region, linked]) result written _
       (by
