@@ -298,14 +298,9 @@ FUNCTION discv5_shell_send
     ldr     x2, [x20, #DISCV5_ACT_SEND_LEN]
     mov     w3, #0
     add     x4, sp, #64
-    adrp    x16, _sendto@GOTPAGE
-    ldr     x16, [x16, _sendto@GOTPAGEOFF]
-    blr     x16
+    bl      .Lshell_sendto
     tbz     x0, #63, 9f
-    /* Read the send's errno through a launch-bound import. */
-    adrp    x16, ___error@GOTPAGE
-    ldr     x16, [x16, ___error@GOTPAGEOFF]
-    blr     x16
+    bl      .Lshell_send_error
     ldr     w0, [x0]
     mov     w9, w0
 8:  str     x9, [x21, #DISCV5_EV_ERROR]
@@ -595,3 +590,13 @@ END_FUNCTION discv5_shell_close
     adrp x16, _getentropy@GOTPAGE
     ldr x16, [x16, _getentropy@GOTPAGEOFF]
     br x16
+
+/* Tail calls preserve the wrapper's link register and use launch-bound GOT entries. */
+.Lshell_sendto:
+    adrp    x16, _sendto@GOTPAGE
+    ldr     x16, [x16, _sendto@GOTPAGEOFF]
+    br      x16
+.Lshell_send_error:
+    adrp    x16, ___error@GOTPAGE
+    ldr     x16, [x16, ___error@GOTPAGEOFF]
+    br      x16
