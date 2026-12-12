@@ -115,7 +115,7 @@ theorem Entry.unmask_call {p : Program} {a : Authority} {initial child : Cpu} {p
       (∀ i s, inner.memory i s = peer.memory (tick + i) s) ∧
       (∀ i s, inner.event i s = peer.event (tick + i) s) ∧
       CtrScheduledRun p.ctr call.authority inner 0 call.cpu events out ∧ events.length ≤ call.bound ∧
-      WrapperResult call out ∧ platformState out = platformState child ∧
+      WrapperResult call out ∧ call.scope = wrapperScope p.ctr child 520 520 ∧ platformState out = platformState child ∧
       EncodedByteList (byteView out.mem) (child.regs.get .rcx) (maskOutput packet.bytes node iv) ∧
       (∀ e ∈ events, CallAccess (p.scope initial packet.size) (ReportedAccess e.1 e.2.1 e.2.2)) ∧
       ∀ x, (p.scope initial packet.size).protected x →
@@ -131,7 +131,7 @@ theorem Entry.unmask_call {p : Program} {a : Authority} {initial child : Cpu} {p
   rw [cpu] at platform output
   have frame := ctr_scope_frame ran grants
     (held := (p.scope initial packet.size).protected) (fun i s x h => peer.keeps (tick + i) s x h)
-  refine ⟨out, events, call, inner, cpu, auth, fun _ _ => rfl, fun _ _ => rfl, ran, bound, result,
+  refine ⟨out, events, call, inner, cpu, auth, fun _ _ => rfl, fun _ _ => rfl, ran, bound, result, scope,
     platform, output, ?_, ?_⟩
   · intro e present
     obtain ⟨r, w, release, protect⟩ := grants e present

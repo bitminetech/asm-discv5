@@ -178,6 +178,20 @@ theorem completed {s out : Cpu} {trace : List Observation} {scope : BorrowScope}
   · intro e there
     exact authority (authorized e there) images inputs returns outputs
 
+
+theorem Scheduled.shared_frame {base stop : Val} {scope : BorrowScope} {env : Environment scope}
+    {tick : Nat} {s t : Cpu} {events : List Observation}
+    (run : Scheduled base stop env tick s events t)
+    (apart : ∀ x, scope.shared x → ¬scope.exclusive x) :
+    ∀ x, scope.shared x → t.mem.read x = s.mem.read x := by
+  induction run with
+  | nil => exact fun _ _ => rfl
+  | @next tick s t op tail _ _ _ frame granted _ _ ih =>
+    intro x owns
+    have noHit : (observe s op).write ≠ some x := fun written =>
+      apart x owns (granted.2.1 x written)
+    exact (ih x owns).trans ((frame x noHit).trans (env.keeps tick s x (.inl owns)))
+
 end Discv5.PacketDecode.X86_64.CopySchedule
 
 namespace Discv5.PacketDecode.X86_64

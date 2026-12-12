@@ -15,6 +15,8 @@ structure Unmasked (p : Program) (initial out : Cpu) (packet : ByteList) (node :
   stack : out.regs.get .rsp = privateStack initial
   header : out.regs.get .r12 = initial.regs.get .rdx
   length : out.regs.r14 = BitVec.ofNat 64 packet.bytes.size
+  images : Images p out
+  shared : ∀ x, (p.scope initial packet.size).shared x → out.mem.read x = initial.mem.read x
   plaintext : EncodedByteList (byteView out.mem) (privateStack initial + 520#64) (maskOutput packet.bytes node iv)
 
 theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packet : ByteList}
@@ -31,7 +33,7 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
       (∀ e ∈ events, CallAccess (p.scope initial packet.size) (ReportedAccess e.1 e.2.1 e.2.2)) ∧
       platformState out = platformState child ∧ Unmasked p initial out packet node iv := by
   obtain ⟨iv, child, tick, decoded, setup, ready, nextPC, header, length⟩ := entry.mask_scheduled size peer
-  obtain ⟨out, events, call, inner, cpu, authority, memory, event, ran, ticks, returned, platform, bytes, grants, _⟩ :=
+  obtain ⟨out, events, call, inner, cpu, authority, memory, event, ran, ticks, returned, scope, platform, bytes, grants, frame⟩ :=
     entry.unmask_call ready peer tick
   have pc : out.rip = p.wrapper + 192#64 := returned.returns.trans (by rw [cpu]; exact nextPC)
   have stack : out.regs.get .rsp = privateStack initial := by
@@ -40,8 +42,16 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
   have keepHeader : out.regs.get .r12 = call.cpu.regs.get .r12 := returned.saved ⟨2, by decide⟩
   have keepLength : out.regs.r14 = call.cpu.regs.r14 := returned.saved ⟨4, by decide⟩
   rw [cpu] at keepHeader keepLength
+  have shared (x : Val) (held : (p.scope initial packet.size).shared x) : out.mem.read x = child.mem.read x := by
+    apply frame x (.inl held)
+    rw [scope]
+    exact fun hit => entry.apart x held ((entry.ctr_scope_inside ready.ptr).write x hit)
+  have images : Images p out := entry.images_frame ready.images shared
+  have initialShared (x : Val) (held : (p.scope initial packet.size).shared x) :
+      out.mem.read x = initial.mem.read x :=
+    (shared x held).trans (entry.mask_shared_frame setup x held)
   rw [ready.ptr.output] at bytes
   exact ⟨iv, child, out, tick, call, inner, events, decoded, setup, cpu, authority, memory, event, ran, ticks,
-    grants, platform, ⟨pc, returned.live, stack, keepHeader.trans header, keepLength.trans length, bytes⟩⟩
+    grants, platform, ⟨pc, returned.live, stack, keepHeader.trans header, keepLength.trans length, images, initialShared, bytes⟩⟩
 
 end Discv5.PacketDecode.X86_64

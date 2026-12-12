@@ -60,7 +60,7 @@ theorem second_loaded (s : Cpu) (live : s.ms = none) :
   rw [wordLoad, step_movx_memsrc _ _ _ _ _ live rfl]
   simp [adr, Ea.addr, Ea.offset, Cpu.readMem]
 
-private def protocolLow (s : Cpu) : Flags :=
+def protocolLow (s : Cpu) : Flags :=
   let lhs := s.mem.readSize .d (s.regs.get .r15)
   let rhs := s.mem.readSize .d (s.regs.get .rax)
   Flags.sub .d (Value.trunc .d (Value.writeView .d (s.regs.get .rcx) lhs)) rhs s.flags
@@ -76,6 +76,30 @@ def protocolRejected (s : Cpu) : Bool :=
 def protocolGuard (s : Cpu) : Cpu :=
   let lo := runLinear [firstLoad, firstCompare, firstReject] s
   if Cc.ne.eval (protocolLow s) then lo else runLinear [wordLoad, secondCompare, secondReject] lo
+
+
+theorem protocol_low_state (base : Val) (s : Cpu)
+    (live : s.ms = none) (pc : s.rip = base + 207#64) (reject : canonical (base + 736#64) = true) :
+    let out := runLinear [firstLoad, firstCompare, firstReject] s
+    out.rip = (if Cc.ne.eval (protocolLow s) then base + 736#64 else base + 218#64) ∧
+    out.ms = none ∧ out.mem = s.mem ∧ out.regs.get .r15 = s.regs.get .r15 ∧ out.regs.get .rax = s.regs.get .rax := by
+  let comparedLow := runLinear [firstLoad, firstCompare] s
+  have state : comparedLow = {s with
+      regs := s.regs.set .rcx (Value.writeView .d (s.regs.get .rcx) (s.mem.readSize .d (s.regs.get .r15)))
+      flags := protocolLow s
+      rip := base + 212#64} := by
+    simp only [comparedLow, runLinear, List.foldl_cons, List.foldl_nil]
+    rw [first_loaded _ live, firstCompare, compared] <;> try exact live
+    simp [protocolLow, Cpu.getReg, pc, BitVec.add_assoc]
+  have running : comparedLow.ms = none := by rw [state]; exact live
+  have allowed : canonical (comparedLow.rip + 6#64 + 518#64) = true := by
+    rw [state]
+    simpa only [BitVec.add_assoc] using reject
+  have effect := branch_state comparedLow running .ne 518#64 allowed
+  change step firstReject comparedLow = _ at effect
+  rw [show runLinear [firstLoad, firstCompare, firstReject] s = step firstReject comparedLow from rfl,
+    effect, state]
+  simp [BitVec.add_assoc, live, Regs.get_set_ne]
 
 set_option maxRecDepth 12000 in
 theorem protocol_guard_state (base : Val) (s : Cpu)

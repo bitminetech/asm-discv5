@@ -90,4 +90,28 @@ theorem Replay.scheduled {base : Val} {edges : CallWords} {authority : Authority
     rw [next]
     exact execution
 
+
+theorem Schedule.shared_frame {base : Val} {edges : CallWords} {authority : Authority}
+    {scope : BorrowScope} {peer : Environment scope} {tick : Nat} {s t : Cpu} {events : List Event}
+    (run : Schedule base edges authority peer tick s events t)
+    (rights : ScopedAuthority scope authority)
+    (apart : ∀ x, scope.shared x → ¬scope.exclusive x) :
+    ∀ x, scope.shared x → t.mem.read x = s.mem.read x := by
+  induction run with
+  | nil => exact fun _ _ => rfl
+  | @step tick s t i data events live _ form seen grants _ ih =>
+    intro x owns
+    let m := peer.memory tick s
+    have accesses := (Crypto.HMACSHA256.X86_64.localAccesses_overlay s m i).trans seen
+    obtain ⟨effect, touches, memory, _⟩ :=
+      form.memory_effect {s with mem := m} m data live accesses (fun _ _ => rfl)
+    have frame : ¬effect.touches x := by
+      intro hit
+      obtain ⟨acc, present, writes, atX⟩ := touches x hit
+      have writable := (grants.2 acc present x atX).2
+      rw [writes, if_pos rfl] at writable
+      exact apart x owns (rights.write x writable)
+    exact (ih x owns).trans ((congrArg (fun mem : Mem => mem.read x) memory).trans
+      ((effect.frame _ _ frame).trans (peer.keeps tick s x (.inl owns))))
+
 end Discv5.PacketDecode.X86_64

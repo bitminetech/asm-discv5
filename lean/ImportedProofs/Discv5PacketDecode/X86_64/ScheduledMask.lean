@@ -20,6 +20,16 @@ structure UntilCtr (p : Program) (a : Authority) (initial : Cpu) (packet : ByteL
       Schedule p.wrapper p.calls a peer (first.length + copy.length) resumed last child ∧
       ticks = first.length + copy.length + last.length
 
+
+theorem Entry.mask_shared_frame {p : Program} {a : Authority} {initial child : Cpu}
+    {packet : ByteList} {node : NodeId} {peer : Environment (p.scope initial packet.size)} {tick : Nat}
+    (entry : Entry p a initial packet node) (ran : UntilCtr p a initial packet peer child tick) :
+    ∀ x, (p.scope initial packet.size).shared x → child.mem.read x = initial.mem.read x := by
+  obtain ⟨_, _, _, _, _, _, opening, copy, suffix, _⟩ := ran.schedule
+  intro x owns
+  exact (suffix.shared_frame entry.authorityScope entry.apart x owns).trans
+    ((copy.shared_frame entry.apart x owns).trans (opening.shared_frame entry.authorityScope entry.apart x owns))
+
 theorem Entry.mask_scheduled {p : Program} {a : Authority} {initial : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (size : WellSized packet)
     (peer : Environment (p.scope initial packet.size)) :
