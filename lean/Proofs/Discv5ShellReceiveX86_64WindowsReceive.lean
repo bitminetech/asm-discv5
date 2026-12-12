@@ -165,4 +165,39 @@ theorem receive_setup {g api table socket deadline owner s}
       (receive_setup_loan entry live sp contextPtr n (by omega))
     simpa [receiveTrace, List.range_succ, receiveState] using (ih (by omega)).append next
 
+
+def receiveAPIState (api : APIs) (owner s : Cpu) : Cpu :=
+  let before := receiveState s 9
+  let child := enterCallState before (Winsock.receive.site.pc owner.rip) (owner.rip + Winsock.receive.returnOffset)
+  child.setRip (Winsock.receive.address api)
+
+theorem receive_enter {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (sp : s.regs.rsp = localBase owner)
+    (contextPtr : s.regs.rbx = (context owner).base) (pc : s.rip = owner.rip + 121#64) :
+    let before := receiveState s 9
+    let out := receiveAPIState api owner s
+    ∃ trace, Replay g api owner socket s none trace [] out none ∧ trace.length = 11 ∧
+      out.ms = none ∧ out.rip = Winsock.receive.address api ∧
+      out.regs.rsp = localBase owner - 8#64 ∧ resume out = owner.rip + Winsock.receive.returnOffset ∧
+      Frame owner out ∧ homeLoan g owner out ∧
+      (∀ a, ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains a → out.mem.read a = before.mem.read a) ∧
+      before.mem = lengthMemory s ∧
+      out.regs.rcx = (lengthMemory s).readSize .q (context owner).base ∧
+      out.regs.rdx = s.regs.r12 + 56 ∧ out.regs.r8 = 1280 ∧ out.regs.r9 = 0 ∧
+      out.regs.r12 = s.regs.r12 ∧ out.regs.rbp = s.regs.rbp ∧ out.regs.rbx = s.regs.rbx := by
+  obtain ⟨running, ips, mem, regs⟩ := receive_layout s live 9 (by decide)
+  have stackEq : (receiveState s 9).regs.rsp = localBase owner := by simp [regs, sp]
+  have callPC : (receiveState s 9).rip = (Site.wrapper Winsock.receive.callSlot).pc owner.rip := by
+    rw [ips, pc, BitVec.add_assoc]
+    rfl
+  obtain ⟨call, callLive, callPC, callSP, link, frame, home, keep⟩ :=
+    winsock_call (pending := none) entry (receive_frame entry stable live sp 9 (by decide))
+      .receive running stackEq callPC
+  have setup := receive_setup entry stable live sp contextPtr pc 9 (by decide)
+  have memEq : (receiveState s 9).mem = lengthMemory s := by simpa only [if_false] using mem
+  refine ⟨_, setup.append call, by simp [receiveTrace], callLive, callPC, callSP, link, frame, home, keep, memEq,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp only [receiveAPIState, enterCallState, Cpu.setRip, Cpu.push, Cpu.writeMem, Cpu.setReg, Regs.set, regs, contextPtr, if_false, Nat.reduceLT, Nat.reduceEqDiff]
+
 end Discv5.ShellReceive.X86_64.Windows
