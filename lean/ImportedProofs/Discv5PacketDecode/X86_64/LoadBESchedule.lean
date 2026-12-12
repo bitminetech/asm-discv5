@@ -52,7 +52,7 @@ inductive Scheduled (base : Val) {scope : BorrowScope} (env : Environment scope)
   | nil (tick s) : Scheduled base env tick s [] s
   | next {tick : Nat} {s out : Cpu} {op : Instr} {tail : List Access}
       (live : s.ms = none) (fetched : Discv5.LoadBE.X86_64.fetch base {s with mem := env.memory tick s} = some op)
-      (memory : (step op {s with mem := env.memory tick s}).mem = env.memory tick s)
+      (known : op ∈ instructions) (memory : (step op {s with mem := env.memory tick s}).mem = env.memory tick s)
       (authorized : CallAccess scope (Accesses base (observe op s)))
       (race : ¬DataRace (Accesses base (observe op s)) (env.event tick s))
       (later : Scheduled base env (tick + 1) (step op {s with mem := env.memory tick s}) tail out) :
@@ -124,7 +124,7 @@ theorem stable {base : Val} {s out : Cpu} {trace : List Access} {scope : BorrowS
       exact execution
     refine ⟨memory, ?_, preserved⟩
     rw [← observation]
-    exact .next running decoded memoryEq (observation ▸ rights)
+    exact .next running decoded known memoryEq (observation ▸ rights)
       (borrow_accesses_race_free scope _ _ (observation ▸ rights) (env.permitted tick current)) nextRun
 
 end Discv5.PacketDecode.X86_64.LoadBESchedule

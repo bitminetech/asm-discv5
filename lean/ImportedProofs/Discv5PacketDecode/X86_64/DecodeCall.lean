@@ -11,14 +11,14 @@ open EthLibPacket.Cryptography.Aes (Block)
 private theorem Entry.decode_auth {p : Program} {a : Authority} {initial s : Cpu}
     {packet : ByteList} {node : NodeId} {iv : Block} {nonce : Vector UInt8 12}
     (entry : Entry p a initial packet node) (peer : Environment (p.scope initial packet.size))
-    {first : List NativeEvent} (prefixRun : NativeSchedule p a peer 0 initial first s)
+    {tick : Nat} {first : List NativeEvent} (prefixRun : NativeSchedule p a peer tick initial first s)
     (envelope : EnvelopeChecked p initial s packet node iv)
     (passed : ¬badEnvelope (clearFlag packet node iv) packet.bytes.size (authSize (clearBytes packet node iv)))
     (nonceBytes : Bytes s.mem (initial.regs.rdx + 16#64) nonce.toList) :
-    ∃ out events, NativeSchedule p a peer 0 initial events out ∧
+    ∃ out events, NativeSchedule p a peer tick initial events out ∧
       DecodeResult p initial out packet ((v4Auth (clearFlag packet node iv) (authBytes packet node iv)).map
         (decodedHeader packet node iv nonce)) := by
-  let t := 0 + first.length
+  let t := tick + first.length
   obtain ⟨aSteps, aChild, aOut, bSteps, bChild, associated, aCopy, bCopy, aRun, acRun,
     bRun, bcRun, fields, associatedFrame⟩ := entry.associated_scheduled envelope passed peer t
   let tAuth := t + aSteps.length + aCopy.length + bSteps.length + bCopy.length
@@ -74,13 +74,13 @@ private theorem Entry.decode_auth {p : Program} {a : Authority} {initial s : Cpu
 
 theorem Entry.decode_call {p : Program} {a : Authority} {initial : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node)
-    (peer : Environment (p.scope initial packet.size)) :
-    ∃ out events, NativeSchedule p a peer 0 initial events out ∧
+    (peer : Environment (p.scope initial packet.size)) (tick : Nat) :
+    ∃ out events, NativeSchedule p a peer tick initial events out ∧
       DecodeResult p initial out packet (reference node packet.bytes) := by
   by_cases size : WellSized packet
   swap
-  · exact entry.reject_size peer size
-  obtain ⟨iv, clear, first, ivValue, maskRun, ready, saved⟩ := entry.decode_start size peer
+  · exact entry.reject_size peer tick size
+  obtain ⟨iv, clear, first, ivValue, maskRun, ready, saved⟩ := entry.decode_start size peer tick
   have allowed : ¬(packet.bytes.size < MIN_PACKET_SIZE ∨ MAX_PACKET_SIZE < packet.bytes.size) := by
     change ¬(packet.bytes.size < 63 ∨ 1280 < packet.bytes.size)
     omega
@@ -92,7 +92,7 @@ theorem Entry.decode_call {p : Program} {a : Authority} {initial : Cpu} {packet 
     rfl
   rw [ref]
   obtain ⟨protocolSteps, afterProtocol, protocolRun, protocol⟩ :=
-    entry.protocol_stage size ready saved peer (0 + first.length)
+    entry.protocol_stage size ready saved peer (tick + first.length)
   have testedProtocol := maskRun.append (.scalar protocolRun (.finish _ _))
   by_cases name : (clearBytes packet node iv).take 6 = PROTOCOL_ID
   swap
@@ -121,7 +121,7 @@ theorem Entry.decode_call {p : Program} {a : Authority} {initial : Cpu} {packet 
   have policy := decodeClear_after_static packet.bytes.size iv (clearBytes packet node iv)
     name old (clear_flag_present packet node iv size) nonceValue
   rw [policy]
-  change ∃ out events, NativeSchedule p a peer 0 initial events out ∧
+  change ∃ out events, NativeSchedule p a peer tick initial events out ∧
     DecodeResult p initial out packet
       (if badEnvelope (clearFlag packet node iv) packet.bytes.size (authSize (clearBytes packet node iv))
       then none else (v4Auth (clearFlag packet node iv) (authBytes packet node iv)).map

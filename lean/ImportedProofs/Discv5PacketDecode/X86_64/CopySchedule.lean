@@ -51,7 +51,7 @@ theorem bytes_overlay {base : Val} {s : Cpu} {m : Mem} {op : Instr}
     rw [same _ (List.mem_range.mp inside)]
   simpa only [Discv5.Copy.X86_64.fetch, image] using loaded
 
-private theorem copy_iteration (s : Cpu) (live : s.ms = none) (positive : s.regs.rcx ≠ 0) :
+theorem copy_iteration (s : Cpu) (live : s.ms = none) (positive : s.regs.rcx ≠ 0) :
     X86.step copyBytes s =
       let advance := if s.flags.df then -1 else 1
       {s with
