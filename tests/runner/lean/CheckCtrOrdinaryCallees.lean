@@ -31,11 +31,16 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
     IO.println s!"EXACT CONSUMER CLOSURE PASS {root} {closure.visited.toList.length}"
 
 def main (args : List String) : IO Unit := do
-  let ordinary :: mixed :: [] := args | throw (IO.userError "expected ordinary and mixed search paths")
-  let modules := [`Equal.Discv5CopyARM64, `Equal.Discv5SendPacketARM64,
-    `Equal.Discv5ActionARM64, `Equal.Discv5ZeroARM64]
+  let ordinary :: mixed :: isa :: [] := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  let (suffix, namespaceName) ← match isa with
+    | "arm64" => pure ("ARM64", "ARM64")
+    | "x86_64" => pure ("X86_64", "X86_64")
+    | _ => throw (IO.userError s!"unknown CTR consumer ISA {isa}")
+  let modules := ["Copy", "SendPacket", "Action", "Zero"].map
+    (fun name => s!"Equal.Discv5{name}{suffix}".toName)
+  let roots := ["copy", "send_packet", "action", "zero"].map
+    (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
   let a ← loadAt ordinary modules
   let b ← loadAt mixed modules
-  let _ ← (verify a [`ARM64.discv5_copy.equal, `ARM64.discv5_send_packet.equal,
-    `ARM64.discv5_action.equal, `ARM64.discv5_zero.equal]).toIO
+  let _ ← (verify a roots).toIO
     { fileName := "<ordinary callee closure>", fileMap := default } { env := b }

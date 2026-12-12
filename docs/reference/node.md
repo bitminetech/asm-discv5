@@ -829,6 +829,7 @@ discv5_send_whoareyou(scratch, challenge) -> nothing
 - Provide a readable WHOAREYOU challenge slot with a valid endpoint and a writable step scratch buffer.
 - Provide a writable action queue with a valid header, capacity, and eight-byte-aligned used count.
 - Keep the scratch, challenge slot, action queue, and private stack regions disjoint.
+- On x86-64, enter with the core ABI stack alignment and 1,488 writable bytes below the return slot.
 - On ARM64, provide a 16-byte-aligned stack with 1,520 bytes available for the caller and its nested calls.
 
 ### Function does
@@ -861,6 +862,8 @@ The queue contents and count are preserved when fewer than 120 bytes are availab
 
 - [ARM64 requirements](../../lean/Requirements/Discv5SendWhoareyouARM64.lean)
 - [ARM64 equality](../../lean/Equal/Discv5SendWhoareyouARM64.lean)
+- [x86-64 requirements](../../lean/Requirements/Discv5SendWhoareyouX86_64.lean)
+- [x86-64 equality](../../lean/Equal/Discv5SendWhoareyouX86_64.lean)
 
 ## Function `discv5_request_find`
 

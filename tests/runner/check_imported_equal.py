@@ -44,10 +44,16 @@ MESSAGE_DECRYPT = runpy.run_path(str(Path(__file__).with_name("check_message_dec
 GCM_ARM64 = MESSAGE_DECRYPT["GCM_ARM64"]
 SEND_WHOAREYOU = runpy.run_path(str(Path(__file__).with_name("check_send_whoareyou_arm64_images.py")))
 CTR_ARM64 = SEND_WHOAREYOU["CTR_ARM64"]
+SEND_WHOAREYOU_X86 = runpy.run_path(str(Path(__file__).with_name("check_send_whoareyou_x86_images.py")))
+CTR_X86 = SEND_WHOAREYOU_X86["CTR_X86"]
 MESSAGE_DECRYPT_X86 = runpy.run_path(str(Path(__file__).with_name("check_message_decrypt_x86.py")))
 GCM_X86 = MESSAGE_DECRYPT_X86["GCM_X86"]
 MESSAGE_DECRYPT_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_message_decrypt_riscv64.py")))
 GCM_RISCV64 = MESSAGE_DECRYPT_RISCV64["GCM_RISCV64"]
+
+
+def ctr_import(spec):
+    return spec in (CTR_ARM64, CTR_X86)
 
 
 def gcm_import(spec):
@@ -117,6 +123,12 @@ def imported_call(claim):
             or specification != CTR_ARM64 or claim.get("entryAlignment") != 4
             or claim.get("executableExtent") != 228):
             raise ValueError("ARM64 WHOAREYOU requires its exact Copy, SendPacket, and AES CTR bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_send_whoareyou", "x86_64", None):
+        if (claim.get("localCalls") != SEND_WHOAREYOU_X86["LOCAL_CALLS"] or claim.get("localData")
+            or specification != CTR_X86 or claim.get("entryAlignment") != 1
+            or claim.get("executableExtent") != SEND_WHOAREYOU_X86["EXTENT"]):
+            raise ValueError("x86-64 WHOAREYOU requires its exact Copy, SendPacket, and AES CTR bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_message_decrypt", "riscv64", None):
         if (claim.get("localCalls") != [MESSAGE_DECRYPT_RISCV64["COPY_CALL"]] or claim.get("localData")
@@ -277,8 +289,9 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
-    if spec == CTR_ARM64:
-        SEND_WHOAREYOU["check_receipt"](target, record)
+    if ctr_import(spec):
+        helper = SEND_WHOAREYOU if spec == CTR_ARM64 else SEND_WHOAREYOU_X86
+        helper["check_receipt"](target, record)
         return
     if gcm_import(spec):
         if keys != {"copyCall"}:
@@ -390,6 +403,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5MessageDecrypt.ARM64.Code")
     if any(imported_call(claim) == CTR_ARM64 for claim in claims):
         examples.append("import Requirements.Discv5SendWhoareyouARM64")
+    if any(imported_call(claim) == CTR_X86 for claim in claims):
+        examples.append("import Requirements.Discv5SendWhoareyouX86_64")
     if any(imported_call(claim) == GCM_X86 for claim in claims):
         examples.append("import ImportedProofs.Discv5MessageDecrypt.X86_64.Code")
     if any(imported_call(claim) == HASH_X86 for claim in claims):
@@ -411,8 +426,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
-            if spec == CTR_ARM64:
-                examples.extend(SEND_WHOAREYOU["lean_bindings"](record))
+            if ctr_import(spec):
+                helper = SEND_WHOAREYOU if spec == CTR_ARM64 else SEND_WHOAREYOU_X86
+                examples.extend(helper["lean_bindings"](record))
                 continue
             if gcm_import(spec):
                 helper = MESSAGE_DECRYPT if spec == GCM_ARM64 else MESSAGE_DECRYPT_X86
@@ -768,26 +784,35 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None):
-    """Build the ARM64 CTR proof beside the sealed EthLib Packet provider."""
-    if not claims or any(imported_call(claim) != CTR_ARM64 for claim in claims):
-        raise ValueError("unexpected claim in the ARM64 CTR proof environment")
+    """Build one native CTR proof beside the sealed EthLib Packet provider."""
+    spec = imported_call(claims[0])
+    if not ctr_import(spec) or any(imported_call(claim) != spec for claim in claims):
+        raise ValueError("unexpected claim in the CTR proof environment")
+    native = SEND_WHOAREYOU if spec == CTR_ARM64 else SEND_WHOAREYOU_X86
+    isa = claims[0]["isa"]
     root = Path(tempfile.mkdtemp(prefix="ctr-equal-", dir=trusted / ".lake"))
     crypto = root / "crypto"
     crypto.mkdir()
     git(crypto, "init", "-q")
     location = selected_source or "https://github.com/bitminetech/asm-crypto.git"
-    git(crypto, "fetch", "--quiet", "--depth", "1", str(location), CTR_ARM64["revision"])
+    git(crypto, "fetch", "--quiet", "--depth", "1", str(location), spec["revision"])
     git(crypto, "checkout", "--quiet", "--detach", "FETCH_HEAD")
     git(crypto, "fetch", "--quiet", "--depth", "1", str(location), SHA256_ARM64["revision"])
     git(crypto, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
-    SEND_WHOAREYOU["check_crypto_source"](crypto)
-    pinned_source(crypto, trusted, CTR_ARM64, native_pin=crypto)
+    native["check_crypto_source"](crypto)
+    pinned_source(crypto, trusted, spec, native_pin=crypto)
 
-    modules = (
-        CTR_ARM64["module"], "Proofs.AES128CTR.ARM64PlatformFrame",
-        SHA256_ARM64["module"], "Proofs.ARM64.ImportedLinearFetch",
-        "Proofs.HMACSHA256.ARM64FrameTrace",
-    )
+    if spec == CTR_ARM64:
+        modules = (spec["module"], "Proofs.AES128CTR.ARM64PlatformFrame", SHA256_ARM64["module"],
+                   "Proofs.ARM64.ImportedLinearFetch", "Proofs.HMACSHA256.ARM64FrameTrace")
+    else:
+        modules = (spec["module"], SHA256_X86["module"], "Proofs.HMACSHA256.ARM64FrameTrace")
+        for repo in (trusted, crypto):
+            packages = json.loads((repo / "lake-manifest.json").read_text())["packages"]
+            pins = [row for row in packages if row["name"] == "x86lean"]
+            if (len(pins) != 1 or pins[0]["url"] != "https://github.com/jyh/x86lean"
+                or pins[0]["rev"] != "2a32a6ec0b5ddfe625f3720ac647082830390917"):
+                raise ValueError("CTR and DiscV5 require the same pinned x86 semantics")
     subprocess.run(["lake", "build", *(f"+{module}:olean" for module in modules)], cwd=crypto, check=True)
     upstream = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=crypto, text=True).strip()
     mixed = root / "mixed"
@@ -815,6 +840,15 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
 
     shutil.copytree(local, mixed)
     shutil.copytree(imported, mixed, dirs_exist_ok=True, ignore=exclude_keccak)
+
+    if spec == CTR_X86:
+        for repo in (trusted, crypto):
+            package = repo / ".lake/packages/x86lean"
+            if (git(package, "rev-parse", "HEAD") != "2a32a6ec0b5ddfe625f3720ac647082830390917"
+                or git(package, "status", "--porcelain", "--untracked-files=all")):
+                raise ValueError("mixed x86 semantics do not come from the clean pinned source")
+            x86 = package / ".lake/build/lib/lean/X86"
+            shutil.copytree(x86, mixed / "X86", dirs_exist_ok=True)
 
     packet = root / "packet"
     namespaced_packet = root / "packet-namespaced"
@@ -868,8 +902,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
                                    "--namespaced", str(packet), path, *consumers], check=True)
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
-                                   lean_path, upstream, path, CTR_ARM64["module"], CTR_ARM64["theorem"],
-                                   CTR_ARM64["requirements"], *consumers], check=True)
+                                   lean_path, upstream, path, spec["module"], spec["theorem"],
+                                   spec["requirements"], *consumers], check=True)
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
-                                   lean_path, path], check=True)
+                                   lean_path, path, isa], check=True)
     return crypto, path

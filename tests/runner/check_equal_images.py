@@ -195,7 +195,7 @@ def bind_local_calls(checked, expected, registry):
         imports = registry["IMPORTED"]
         imported_copy = registry["imported_call"](claim) in (
             imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
-            imports["GCM_RISCV64"], imports["CTR_ARM64"],
+            imports["GCM_RISCV64"], imports["CTR_ARM64"], imports["CTR_X86"],
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"])
         if imported_copy:
             branches = None
@@ -231,7 +231,7 @@ def bind_local_calls(checked, expected, registry):
                     if source["sha256"] != destination["sha256"]:
                         raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
                     if imported_copy:
-                        if registry["imported_call"](claim) == imports["CTR_ARM64"]:
+                        if imports["ctr_import"](registry["imported_call"](claim)):
                             calls = records[kind]["localBindings"]
                             linked = calls.get(offset, calls.get(str(offset)))
                         else:
@@ -640,7 +640,7 @@ def macos_arm64_send_unwind(binary, address):
     return {"functionOffset": hex(offset), "encoding": encoding[0], "fdeOffset": "0x14f8"}
 
 
-def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None, riscv_source=None, gcm_source=None, ctr_source=None):
+def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None, riscv_source=None, gcm_source=None, ctr_sources=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
     registry = runpy.run_path(str(here / "check_equal.py"))
@@ -660,7 +660,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         body = expected[registry["image_isa"](claim), fn]
         if spec := registry["imported_call"](claim):
             support = registry["IMPORTED"]
-            provider = (ctr_source if spec == support["CTR_ARM64"] else
+            provider = ((ctr_sources or {}).get(isa) if support["ctr_import"](spec) else
                         gcm_source if support["gcm_import"](spec) else
                         riscv_source if support["riscv_import"](spec) else imported_source)
             if provider is None:
@@ -672,9 +672,10 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec == support["CTR_ARM64"]:
-                artifacts = support["SEND_WHOAREYOU"]["check"](
-                    build, ctr_source, expected_body=body, expected_copy=expected[isa, "discv5_copy"])
+            if support["ctr_import"](spec):
+                helper = support["SEND_WHOAREYOU"] if isa == "arm64" else support["SEND_WHOAREYOU_X86"]
+                artifacts = helper["check"](
+                    build, provider, expected_body=body, expected_copy=expected[isa, "discv5_copy"])
             elif spec == support["GCM_ARM64"]:
                 artifacts = support["MESSAGE_DECRYPT"]["verify"](
                     build, body, expected[isa, "discv5_copy"], tools, gcm_source)
@@ -919,10 +920,10 @@ if __name__ == "__main__":
     parser.add_argument("--keccak-source", type=Path)
     parser.add_argument("--riscv-source", type=Path)
     parser.add_argument("--gcm-source", type=Path)
-    parser.add_argument("--ctr-source", type=Path)
+    parser.add_argument("--ctr-source", nargs=2, action="append", metavar=("ISA", "PATH"), default=[])
     args = parser.parse_args()
     claims = json.loads(args.registry.read_text())["claims"]
     with redirect_stdout(sys.stderr):
         records = verify(args.build, claims, args.modeled, args.modeled_data,
-                         args.imported_source, args.keccak_source, args.riscv_source, args.gcm_source, args.ctr_source)
+                         args.imported_source, args.keccak_source, args.riscv_source, args.gcm_source, {isa: Path(path) for isa, path in args.ctr_source})
     print(json.dumps(records))
