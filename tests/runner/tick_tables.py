@@ -148,8 +148,7 @@ def checked_proofs(receipt_path, roles):
                     or not re.fullmatch(r"0x[0-9a-f]+", evidence["address"])):
                     raise ValueError(f"missing {artifact} identity for {target}.{function}")
             if environment is not None:
-                locations = registry["environment_locations"](record, environment)
-                if record.get("environment") != {**environment, "locations": locations}:
+                if record.get("environment") != registry["environment_evidence"](record, environment):
                     raise ValueError(f"incorrect environment binding for {target}.{function}")
             elif "environment" in record:
                 raise ValueError(f"unregistered environment binding for {target}.{function}")

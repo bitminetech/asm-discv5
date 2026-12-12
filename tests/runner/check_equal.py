@@ -298,6 +298,16 @@ def environment_locations(record, environment):
     }
 
 
+def environment_evidence(record, environment):
+    """Attach the native locations of each registered operation to a receipt."""
+    if "operations" in environment:
+        return {**environment, "operations": [
+            {**operation, "locations": environment_locations(record, operation)}
+            for operation in environment["operations"]
+        ]}
+    return {**environment, "locations": environment_locations(record, environment)}
+
+
 def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args])
 

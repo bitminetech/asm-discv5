@@ -930,14 +930,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                                          "callEncoding": body[site:site + (5 if isa == "x86_64" else 4)].hex()})
                         record[name]["rngImport"] = imported
             if environment is not None:
-                if "operations" in environment:
-                    record["environment"] = {**environment, "operations": [
-                        {**operation, "locations": registry["environment_locations"](record, operation)}
-                        for operation in environment["operations"]
-                    ]}
-                else:
-                    locations = registry["environment_locations"](record, environment)
-                    record["environment"] = {**environment, "locations": locations}
+                record["environment"] = registry["environment_evidence"](record, environment)
             artifacts[target] = record
         checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim), "artifacts": artifacts})
     bind_local_calls(checked, expected, registry)
