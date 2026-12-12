@@ -179,4 +179,25 @@ inductive Replay (api : APIs) (owner : State) (socket : Socket) :
         none trace effects t final) :
       Replay api owner socket s (some error) (.lastError s.pc :: trace) (.lastError error registers :: effects) t final
 
+theorem Replay.append {s t u old middle final trace later effects rest}
+    (first : Replay api owner socket s old trace effects t middle)
+    (second : Replay api owner socket t middle later rest u final) :
+    Replay api owner socket s old (trace ++ later) (effects ++ rest) u final := by
+  induction first with
+  | done => exact second
+  | instruction instr running inside site fetched loan tail ih =>
+      exact .instruction instr running inside site fetched loan (ih second)
+  | clock completion atClock link frame entry run tail ih =>
+      simpa only [List.append_assoc, List.cons_append] using
+        Replay.clock completion atClock link frame entry run (ih second)
+  | endpoint atEndpoint link entry source target run tail ih =>
+      simpa only [List.append_assoc] using
+        Replay.endpoint atEndpoint link entry source target run (ih second)
+  | poll registers completion running atAPI link stackPointer args loan tail ih =>
+      exact .poll registers completion running atAPI link stackPointer args loan (ih second)
+  | receive registers completion running atAPI link stackPointer args loan sender tail ih =>
+      exact .receive registers completion running atAPI link stackPointer args loan sender (ih second)
+  | lastError registers error valid running atAPI link stackPointer tail ih =>
+      exact .lastError registers error valid running atAPI link stackPointer (ih second)
+
 end Discv5.ShellReceive.ARM64.Windows
