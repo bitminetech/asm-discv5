@@ -13,6 +13,8 @@
 /* Windows numbers: the llvm-mingw headers. */
 .set OS_AF_INET, 2                  /* winsock2.h */
 .set OS_AF_INET6, 23                /* winsock2.h */
+.set OS_FIONBIO, 0x8004667E        /* winsock2.h: _IOW('f', 126, u_long) */
+.set OS_WSAVERNOTSUPPORTED, 10092 /* winerror.h */
 .set OS_SOCK_DGRAM, 2               /* winsock2.h */
 .set OS_IPPROTO_IPV6, 41            /* winsock2.h */
 .set OS_IPV6_V6ONLY, 27             /* ws2ipdef.h */
@@ -191,7 +193,7 @@ END_FUNCTION discv5_shell_clock
 
 /*
  * discv5_shell_open(endpoint, context, event) -> status 0: starts Winsock,
- * then a UDP socket bound to the endpoint. An IPv6 socket also takes IPv4.
+ * then a nonblocking UDP socket bound to the endpoint. IPv6 also takes IPv4.
  * The OPENED event holds 0 and the bound endpoint, or the Winsock error.
  * x19 endpoint, x20 context, x21 event, x22 socket, x23 error.
  */
@@ -224,8 +226,12 @@ FUNCTION discv5_shell_open
     cbz     w0, 11f
     mov     w23, w0                         /* WSAStartup returns its error */
     b       8f
-11: mov     x9, #1
+11: mov     x9, #DISCV5_SHELL_WSA_STARTED
     str     x9, [x20, #DISCV5_SHELL_STARTED]
+    mov     w23, #OS_WSAVERNOTSUPPORTED
+    ldrh    w9, [sp, #OP_WSA]              /* wVersion */
+    cmp     w9, #OS_WINSOCK_VERSION
+    b.ne    .Lopen_cleanup
     ldr     x9, [x20, #DISCV5_SHELL_FAMILY]
     mov     w0, #OS_AF_INET
     cmp     x9, #4
@@ -248,7 +254,15 @@ FUNCTION discv5_shell_open
     mov     w4, #4
     CALL_GLOBAL setsockopt
     cbnz    w0, 6f
-2:  mov     x0, x19
+2:  mov     w9, #1
+    str     w9, [sp, #OP_INT]
+    mov     x0, x22
+    movz    w1, #(OS_FIONBIO & 0xFFFF)
+    movk    w1, #(OS_FIONBIO >> 16), lsl #16
+    add     x2, sp, #OP_INT
+    CALL_GLOBAL ioctlsocket
+    cbnz    w0, 6f
+    mov     x0, x19
     ldr     x1, [x20, #DISCV5_SHELL_FAMILY]
     add     x2, sp, #OP_ADDR
     bl      discv5_shell_sockaddr
@@ -269,13 +283,23 @@ FUNCTION discv5_shell_open
     bl      discv5_shell_endpoint
     str     x22, [x20, #DISCV5_SHELL_SOCKET]
     b       9f
-6:  CALL_GLOBAL WSAGetLastError             /* close the socket, keep the error */
+6:  CALL_GLOBAL WSAGetLastError             /* record the setup error before teardown */
     mov     w23, w0
     mov     x0, x22
     CALL_GLOBAL closesocket
+    cbz     w0, .Lopen_cleanup
+    str     x22, [x20, #DISCV5_SHELL_SOCKET]
+    mov     x9, #DISCV5_SHELL_SOCKET_UNKNOWN
+    str     x9, [x20, #DISCV5_SHELL_STARTED]
     b       8f
 7:  CALL_GLOBAL WSAGetLastError
     mov     w23, w0
+.Lopen_cleanup:
+    CALL_GLOBAL WSACleanup
+    cmp     w0, #0
+    mov     x9, #DISCV5_SHELL_WSA_UNKNOWN
+    csel    x9, xzr, x9, eq
+    str     x9, [x20, #DISCV5_SHELL_STARTED]
 8:  str     x23, [x21, #DISCV5_EV_ERROR]
 9:  mov     x0, #DISCV5_OK
     SLEAVE  OP_FRAME

@@ -59,32 +59,38 @@ discv5_shell_open(endpoint, context, event) -> status
 
 ### Returns
 
-- `DISCV5_OK`: `event` holds 0 and the bound endpoint, or the OS error.
+- `DISCV5_OK` reports the setup outcome in `event`. On Windows, `event.error == 0` means setup succeeded and `context` owns a bound nonblocking socket.
 
 ### Caller must
 
-- Pass family 4 or 6; port 0 binds any free port.
-- Call `discv5_shell_close` before the context is reused. On Windows, require the published outcome to confirm both releases before reuse.
+- Pass a readable 32-byte endpoint with an IPv4 or IPv6 address and a port in 0–65535. Port 0 requests an ephemeral port. Windows reports `WSAEAFNOSUPPORT` for other family values.
+- Provide a writable 64-byte context and a writable 56-byte event, both aligned to eight bytes. Keep the endpoint, context, event, code, import slots and private stack disjoint. Serialize all access to the context and socket.
+- On Windows, use a fresh context or one whose lifecycle and socket fields confirm release. Call outside `DllMain`, provide an ABI-aligned readable and writable stack with 656 bytes available below entry on x86-64 and 624 on ARM64, and leave the direction flag clear and the eight-byte entry return slot readable on x86-64. The stack requirements of the native system libraries are additional.
+- Keep a successful Windows socket in nonblocking mode. Preserve the context-owned Winsock startup reference and socket ownership until teardown.
+- On Windows, check `event.error` before using the socket. When setup fails, inspect the lifecycle field before reusing the context. Preserve an unresolved ownership record under the same rules as close. Close a successful socket before reusing its context.
 
 ### Function does
 
-- Windows: starts Winsock 2.2 first.
-- Makes a datagram socket of the family; an IPv6 socket also takes IPv4.
-- Binds it, then reads the bound endpoint.
-- On an error closes the socket and keeps the error.
+- Windows requests Winsock 2.2 first. It reports the startup error directly or `WSAVERNOTSUPPORTED` if Winsock negotiates a different version.
+- Makes a UDP socket of the requested family. Windows configures IPv6 sockets with `IPV6_V6ONLY=0` and enables nonblocking mode with `ioctlsocket(FIONBIO)` and a 32-bit value of 1 before binding. [Microsoft ioctlsocket](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-ioctlsocket)
+- Binds the socket, reads the bound address, and publishes the socket and endpoint after successful setup.
+- On Windows setup failure, leaves the event endpoint zero and reports the original error. It attempts to close any acquired socket and releases an acquired Winsock reference after confirmed socket release or when socket acquisition failed.
 
 ### Function never
 
-- Writes more than `context`, `event` and its own stack.
-- Keeps a pointer after it returns.
+- Writes outside the context fields, event and its own stack.
+- Retains pointers to the caller's buffers after it returns.
 
 ### Effects
 
 - The context owns the socket until `discv5_shell_close`.
+- A Windows cleanup failure publishes lifecycle 2 with the acquired handle when release of the socket is unresolved, or lifecycle 3 with the closed sentinel when release of the Winsock reference is unresolved. An unresolved socket still has its retained Winsock reference. A later close preserves unresolved ownership records.
+- The address, port, event and native status values are public. Open does not read protocol secrets.
 
 ### Limits
 
-- Stack of its own: 208 bytes on Linux x86-64, 208 bytes on Linux ARM64, 208 bytes on Linux RISC-V, 208 bytes on macOS x86-64, 208 bytes on macOS ARM64, 656 bytes on Windows x86-64, 624 bytes on Windows ARM64 (x86-64 return address included). OS calls add their own.
+- Stack of its own: 208 bytes on Linux x86-64, 208 bytes on Linux ARM64, 208 bytes on Linux RISC-V, 208 bytes on macOS x86-64, 208 bytes on macOS ARM64, 656 bytes on Windows x86-64, 624 bytes on Windows ARM64. Native OS stack usage is additional.
+- Windows performs at most nine Winsock calls, with at most one socket close and one Winsock cleanup attempt.
 
 ### ABI
 
@@ -520,14 +526,14 @@ The native resource context of the shell: one UDP socket.
 | Offset | Field | Type | Meaning |
 |---|---|---|---|
 | 0 | `socket` | u64 | The descriptor or SOCKET; all ones when closed |
-| 8 | `family` | u64 | 4 or 6 |
+| 8 | `family` | u64 | Requested family, 4 or 6 for an open socket |
 | 16 | `started` | u64 | Windows Winsock reference state and teardown outcome |
 
 ### Rules
 
 - Size: 64 bytes (`DISCV5_SHELL_SIZE`).
 - One thread uses a context at a time.
-- Native and opaque to the core. The Windows caller may read the lifecycle field after close while holding serialized access.
+- Native and opaque to the core. The Windows caller may read the lifecycle field after open or close while holding serialized access.
 
 | Windows value | Meaning |
 |---|---|
@@ -538,6 +544,8 @@ The native resource context of the shell: one UDP socket.
 
 ## Test vectors
 
+- [Windows Open vectors](../../tests/runner/shell_open_windows.c) check native-ABI call order, argument values and injected setup and cleanup outcomes. Expected results follow the Open requirements.
+- The same Windows test source links to Winsock to verify bound IPv4 and IPv6 loopback endpoints, IPv6 dual-stack mode and would-block on an empty socket.
 - go-ethereum v1.17.10 conformance suite: `devp2p discv5 test`
   - Run by: [tests/conformance/](../../tests/conformance/) against the test node on each target
 
