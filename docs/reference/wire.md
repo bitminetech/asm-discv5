@@ -144,6 +144,9 @@ discv5_message_decrypt(header, key, packet, message) -> status
   [ARM64 requirements](../../lean/Requirements/Discv5MessageDecryptARM64.lean) cover
   Linux, Windows, and macOS. They bind the exact Copy and AES-128-GCM OPEN proofs
   and use the pinned EthLib message codec.
+- The [RISC-V requirements](../../lean/Requirements/Discv5MessageDecryptRISCV64.lean)
+  cover Linux LP64D. They check the linked wrapper, Copy, and transitive AES OPEN
+  routines under Sail Linux User-mode execution.
 - `discv5_on_datagram` establishes the matching header and packet by successful
   packet decode before dispatch to `discv5_on_message_packet` or
   `discv5_on_handshake`. The [decoded call adapter](../../lean/ImportedProofs/Discv5MessageDecrypt/DecodedCall.lean)
@@ -270,8 +273,8 @@ A node ID: 32 bytes, Keccak-256 of the public key.
 | ISA | Linux | Windows | macOS | `equal` |
 |---|---|---|---|---|
 | x86-64 | ✅ | ✅ | ✅ | [Requirements](../../lean/Requirements/Discv5MessageDecryptX86_64.lean) |
-| ARM64 | ✅ | ✅ | ✅ |  |
-| RISC-V | ✅ |  |  |  |
+| ARM64 | ✅ | ✅ | ✅ | [Requirements](../../lean/Requirements/Discv5MessageDecryptARM64.lean) |
+| RISC-V | ✅ |  |  | [Requirements](../../lean/Requirements/Discv5MessageDecryptRISCV64.lean) |
 
 ### `discv5_packet_encode`
 

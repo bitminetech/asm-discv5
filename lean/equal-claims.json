@@ -2935,6 +2935,37 @@
       ]
     },
     {
+      "function": "discv5_message_decrypt",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 164,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 102
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "Proofs.AES128GCMAD.RISCVEqual",
+        "theorem": "Discv5.MessageDecrypt.RISCV64.Open.gcm_open_in_user_scope",
+        "requirements": "Crypto.AES128GCMAD.RISCV64.aes128_gcm_ad.requirements",
+        "checkedRoot": "Crypto.AES128GCMAD.RISCV64.aes128_gcm_ad.equal",
+        "symbol": "crypto_aes128_gcm_ad",
+        "abi": "lp64d-linux-user",
+        "offset": 120
+      },
+      "document": "wire.md",
+      "expectedModule": "Requirements.Discv5MessageDecryptRISCV64",
+      "requirements": "Discv5.MessageDecrypt.RISCV64.requirements",
+      "proofModule": "Equal.Discv5MessageDecryptRISCV64",
+      "supportModules": [
+        "ImportedProofs.Discv5MessageDecrypt.DecodedCall"
+      ]
+    },
+    {
       "function": "discv5_hash",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",

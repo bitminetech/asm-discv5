@@ -420,6 +420,7 @@ def check_context(args, claims):
              "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
+             "tests/runner/check_message_decrypt_riscv64.py",
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
              "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
              "tests/runner/lean/CheckImportedOverlay.lean",
@@ -496,11 +497,18 @@ def build_expected(trusted, claims):
         ))
     has_arm_gcm = any(imported_call(claim) == IMPORTED["GCM_ARM64"] for claim in imported_claims)
     has_x86_gcm = any(imported_call(claim) == IMPORTED["GCM_X86"] for claim in imported_claims)
+    has_rv_gcm = any(imported_call(claim) == IMPORTED["GCM_RISCV64"] for claim in imported_claims)
+    if has_rv_gcm:
+        targets.update(("Proofs.Discv5CopyRISCV64Contract", "Models.Discv5MsgFinishRISCV64",
+                        "Proofs.Discv5MsgFinishRISCV64Scalar", "Proofs.Discv5BucketRISCV64Adjust",
+                        "Proofs.Discv5BucketRISCV64Execute", "Proofs.Discv5BucketRISCV64RAM",
+                        "Proofs.Discv5BucketRISCV64Restore", "Proofs.Discv5BucketRISCV64Spills",
+                        "Proofs.Discv5CopyRISCV64RAM"))
     if has_x86_gcm:
         targets.add("Equal.Discv5CopyX86_64")
     if has_hash or has_arm_gcm:
         targets.add("Equal.Discv5CopyARM64")
-    if has_arm_gcm or has_x86_gcm:
+    if has_arm_gcm or has_x86_gcm or has_rv_gcm:
         targets.update(("Models.Discv5MessageDecryptImage", "Reference.Discv5MessageDecrypt"))
     if any(imported_call(claim) == IMPORTED["CTR_ARM64"] for claim in imported_claims):
         targets.update(("Equal.Discv5CopyARM64", "Equal.Discv5SendPacketARM64",

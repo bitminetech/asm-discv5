@@ -194,7 +194,8 @@ def bind_local_calls(checked, expected, registry):
         send_imports = registry["system_windows_send_imports"](claim) or registry["system_macos_send_imports"](claim)
         imports = registry["IMPORTED"]
         imported_copy = registry["imported_call"](claim) in (
-            imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"], imports["CTR_ARM64"],
+            imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
+            imports["GCM_RISCV64"], imports["CTR_ARM64"],
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"])
         if imported_copy:
             branches = None
@@ -680,6 +681,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             elif spec == support["GCM_X86"]:
                 artifacts = support["MESSAGE_DECRYPT_X86"]["verify"](
                     build, body, expected[isa, "discv5_copy"], tools, gcm_source)
+            elif spec == support["GCM_RISCV64"]:
+                artifacts = support["MESSAGE_DECRYPT_RISCV64"]["verify"](
+                    build, here.resolve().parents[1], body, tools, riscv_source, riscv_calls)
             elif spec == support["HASH_ARM64"]:
                 if keccak_source is None:
                     raise ValueError("missing exact Keccak-256 proof source")

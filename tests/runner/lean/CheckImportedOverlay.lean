@@ -121,13 +121,16 @@ def main (args : List String) : IO Unit := do
   let localBytes ← atPath discv [`EthLib.Base.Bytes]
   let riscv := module.toName == `Proofs.RISCV64.ModeledBaseline
   let riscvKeccak := module.toName == `Proofs.Keccak256.RISCV64Equal
-  let localByteOrder ← if riscvKeccak then some <$> atPath discv [`EthLib.Base.ByteOrder] else pure none
+  let riscvGCM := module.toName == `Proofs.AES128GCMAD.RISCVEqual
+  let localByteOrder ← if riscvKeccak || riscvGCM then
+    some <$> atPath discv [`EthLib.Base.ByteOrder]
+  else pure none
   let imported := if riscv then [module.toName, `Proofs.Reference] else [module.toName]
   let upstream ← atPath crypto imported
   let copy ← if module.toName == `Proofs.Keccak256.ARM64Equal ||
       module.toName == `Proofs.AES128GCMAD.ARMEqual then
     some <$> atPath discv [`Equal.Discv5CopyARM64]
-  else if riscv || riscvKeccak then
+  else if riscv || riscvKeccak || riscvGCM then
     some <$> atPath discv [`Equal.Discv5CopyRISCV64]
   else
     pure none
@@ -141,11 +144,33 @@ def main (args : List String) : IO Unit := do
     let byteOrder ← match localByteOrder with
       | some original => pure [← checkModule original `EthLib.Base.ByteOrder]
       | none => pure []
-    let declarations ← checkImportedTheorem upstream module.toName theoremName.toName requirements.toName
+    let declarations ← if riscvGCM then do
+      -- The board theorem is checked in its original provider. The Linux User
+      -- adapter is kernel-replayed with the discv5 byte-order implementation.
+      let moduleName := `EthLib.Base.ByteOrder
+      let fold := `EthLib.Base.ByteOrder.ofBE_eq_foldl
+      let encoding := `EthLib.Base.ByteOrder.toBE
+      let actual ← getEnv
+      for symbol in [fold, encoding] do
+        unless upstream.getModuleIdxFor? symbol == upstream.getModuleIdx? moduleName &&
+            actual.getModuleIdxFor? symbol == actual.getModuleIdx? moduleName do
+          throwError "unexpected byte-order provider for {symbol}"
+      let some (.thmInfo upstreamFold) := upstream.find? fold
+        | throwError "missing upstream byte-order fold theorem"
+      let some (.thmInfo localFold) := actual.find? fold
+        | throwError "missing local byte-order fold theorem"
+      unless upstreamFold.type.eqv localFold.type do
+        throwError "byte-order fold statements differ"
+      compareDeclaration upstream encoding
+      let _ ← checkClosure actual fold
+      withEnv upstream do
+        let _ ← checkClosure upstream fold
+        checkImportedTheorem upstream module.toName theoremName.toName requirements.toName
+    else checkImportedTheorem upstream module.toName theoremName.toName requirements.toName
     let copyDeclarations ← match copy with
       | none => pure 0
       | some original =>
-        checkClosure original (if riscv || riscvKeccak then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
+        checkClosure original (if riscv || riscvKeccak || riscvGCM then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
     let riscvDeclarations ← if riscv then do
       let leaf := `Crypto.RISCV64.SailPort.sha_call_path
       let (_, closure) := ((CollectAxioms.collect theoremName.toName).run upstream).run {}
