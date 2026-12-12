@@ -42,7 +42,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
     unless closure.visited.contains root do throwError "missing ordinary theorem {root}"
     unless closure.axioms.all (#[`propext, `Quot.sound, `Classical.choice].contains ·) do
       throwError "forbidden axioms in ordinary theorem {root}"
-    let byteOrder := root == `ARM64.discv5_load_be.equal
+    let byteOrder := #[`ARM64.discv5_load_be.equal, `X86_64.discv5_load_be.equal,
+      `Discv5.LoadBE.X86_64.completed_trace].contains root
     let translateName := if byteOrder then byteOrderName else id
     let translateExpr := if byteOrder then byteOrderExpr else id
     for name in closure.visited.toList do
@@ -62,7 +63,7 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
-  unless flags.isEmpty || (flags == ["--load-be"]) do
+  unless flags.isEmpty || flags == ["--load-be"] do
     throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")

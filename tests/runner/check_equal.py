@@ -611,7 +611,7 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
                                   "tests/runner/build_ethlib_packet_provider.py",
                                   "tests/runner/lean/CheckEthLibPacketProvider.lean"))
                 elif (allowed_proofs & {"Equal.Discv5SendWhoareyouARM64", "Equal.Discv5SendWhoareyouX86_64",
-                                        "Equal.Discv5PacketDecodeARM64"} and
+                                        "Equal.Discv5PacketDecodeARM64", "Equal.Discv5PacketDecodeX86_64"} and
                       name == "EthLib.Base.ByteOrder"):
                     provider = imported_sources[-1]
                     if not (provider / path).is_file() or not git(provider, "ls-tree", "HEAD", "--", str(path)):
@@ -789,17 +789,17 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         else:
             path, providers = overlay_path, sources
         proof_audits = audits
-        if specification == IMPORTED["CTR_PACKET_ARM64"]:
+        if specification in (IMPORTED["CTR_PACKET_ARM64"], IMPORTED["CTR_PACKET_X86"]):
             # Recheck the candidate's LoadBE proof against the mechanically
             # namespaced ordinary provider previously checked by the CTR overlay.
             child = next(item for item in dependencies
-                         if claim_key(item) == ("discv5_load_be", "arm64", None))
+                         if claim_key(item) == ("discv5_load_be", claim["isa"], None))
             child_module = child["proofModule"]
             subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
                             args.revision, args.commit,
                             "--", f"lean/{module_path(child_module)}"], check=True)
             decoder_audits[child_module] = check_theorem(
-                args, child, image, lean, path, work / "packet-decode-load-be", {}, (), providers)
+                args, child, image, lean, path, work / f"packet-decode-load-be-{claim['isa']}", {}, (), providers)
             proof_audits = {**audits, **decoder_audits}
         audits[module] = check_theorem(args, claim, image, lean, path, work / str(index),
                                       proof_audits, dependencies, providers)
@@ -831,7 +831,9 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         if group:
             scope = work / label
             scope.mkdir()
-            proof_audits = {**audits, **decoder_audits} if label == "ctr-arm64" else audits
+            local_audits = {name: audit for name, audit in decoder_audits.items()
+                            if name.endswith(TARGETS[group[0]["isa"]][0])}
+            proof_audits = {**audits, **local_audits} if label.startswith("ctr-") else audits
             replay_target(args, group, image, lean, path, proof_audits, scope, ordered)
             exports.append(export_images(args, group, image, lean, path, scope))
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"

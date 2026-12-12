@@ -825,7 +825,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         raise ValueError("unexpected claim in the CTR proof environment")
     spec = supported[0]
     arm_packet_decode = CTR_PACKET_ARM64 in specifications
-    packet_decode = arm_packet_decode or CTR_PACKET_X86 in specifications
+    x86_packet_decode = CTR_PACKET_X86 in specifications
+    packet_decode = arm_packet_decode or x86_packet_decode
     native = ctr_helper(spec)
     root = Path(tempfile.mkdtemp(prefix="ctr-equal-", dir=trusted / ".lake"))
     crypto = root / "crypto"
@@ -928,9 +929,16 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         "Requirements.Discv5LoadBEARM64", "Proofs.Discv5LoadBEARM64",
         "Equal.Discv5LoadBEARM64",
     } if arm_packet_decode else set()
+    if x86_packet_decode:
+        load_be_modules.update((
+            "Reference.Discv5LoadBE", "Proofs.Discv5LoadBE",
+            "Requirements.Discv5LoadBEX86_64", "Proofs.Discv5LoadBEX86_64",
+            "Equal.Discv5LoadBEX86_64",
+        ))
     load_be_references = {
         "Reference.Discv5LoadBE", "Proofs.Discv5LoadBE",
         "ImportedProofs.Discv5PacketDecode.ARM64.AuthChallenge",
+        "ImportedProofs.Discv5PacketDecode.X86_64.AuthSequence",
     }
     translated = root / "translated"
     if packet_decode:
@@ -959,7 +967,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                 or packet_reference(dependency) or dependency in load_be_modules):
                 build_local(dependency)
         source_root = trusted / "lean"
-        if arm_packet_decode and module in load_be_references:
+        if packet_decode and module in load_be_references:
             source_root = translated
             isolated = source_root / relative
             isolated.parent.mkdir(parents=True, exist_ok=True)
