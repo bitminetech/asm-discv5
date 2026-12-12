@@ -7,6 +7,7 @@ import re
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 
 PROFILE = "position-independent-core-imported-call"
@@ -471,6 +472,10 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
 KECCAK_REFERENCE_MODULE = "EthLib.Cryptography.Hash.Keccak"
 
 
+def challenge_new_arm64(claim):
+    return (claim["function"], claim["isa"]) == ("discv5_challenge_new", "arm64")
+
+
 def build_overlay(trusted, claims, lean, lean_path, image, docker,
                   selected_source=None, selected_keccak=None):
     """Join exact checked declaration providers and compile only pinned local sources."""
@@ -628,11 +633,24 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
 
     toolchain = lean.parent.parent
     combined_path = ":".join(path for path in (str(mixed), lean_path, upstream_path, keccak_path) if path)
-    command = docker(image, mixed, ((trusted, "ro"), (toolchain, "ro"), (mixed, "rw")))
-    command += ["env", f"LEAN_PATH={combined_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
+    mounts = ((trusted, "ro"), (toolchain, "ro"), (mixed, "rw"))
+    challenge_claims = [claim for claim in claims if challenge_new_arm64(claim)]
+    lean_env = ["env", f"LEAN_PATH={combined_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
+    command = docker(image, mixed, mounts) + lean_env
     flags = ["-DwarningAsError=true", "--tstack=400000"]
     subprocess.run(command + flags + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                       str(generated)], check=True)
+    if challenge_claims:
+        if has_gcm or not has_arm:
+            raise ValueError("ARM64 ChallengeNew requires the inherited Random SHA environment")
+        packet = root / "packet"
+        relocated = root / "packet-namespaced"
+        builder = trusted / "tests/runner/build_ethlib_packet_provider.py"
+        for target, extra in ((packet, []), (relocated, ["--namespaced"])):
+            subprocess.run([sys.executable, str(builder), "--lean", str(lean),
+                            "--out", str(target), *extra], check=True)
+        shutil.copytree(relocated / "EthLibPacket", mixed / "EthLibPacket")
+
     built = set()
     parser = trusted / "tests/runner/lean/EqualImports.lean"
 
@@ -659,6 +677,22 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             build_local(claim["expectedModule"])
             for support in claim.get("supportModules", []):
                 build_local(support)
+    if challenge_claims:
+        # The trusted support closure needs the pinned Random proof while building.
+        # The candidate audit uses independently checked callee objects.
+        module = Path("Equal/Discv5RandomARM64.lean")
+        out = (mixed / module).with_suffix(".olean")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(command + flags + ["-R", str(trusted / "lean"), "-o", str(out),
+                                          str(trusted / "lean" / module)], check=True)
+        for claim in challenge_claims:
+            build_local(claim["expectedModule"])
+            for support in claim.get("supportModules", []):
+                build_local(support)
+        packet_command = docker(image, mixed, (*mounts, (packet, "ro"))) + lean_env
+        subprocess.run(packet_command + flags + ["--run", str(trusted / "tests/runner/lean/CheckEthLibPacketProvider.lean"),
+                                          "--namespaced", str(packet), combined_path,
+                                          "ImportedProofs.Discv5ChallengeNewReference"], check=True)
 
     check = trusted / "tests/runner/lean/CheckImportedOverlay.lean"
     if has_riscv:
@@ -674,6 +708,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64, RANDOM_ARM64)),
                             (SHA256_X86, (SHA256_X86, HASH_X86, RANDOM_X86))):
         expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) in consumers)
+        if leaf == SHA256_ARM64:
+            expected_modules.extend(claim["expectedModule"] for claim in challenge_claims)
         if expected_modules:
             subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                               leaf["module"], leaf["theorem"], leaf["requirements"],

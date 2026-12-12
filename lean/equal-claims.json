@@ -2805,6 +2805,31 @@
       "proofModule": "Equal.Discv5HashX86_64"
     },
     {
+      "function": "discv5_challenge_new",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 252,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 56},
+        {"function": "discv5_copy", "offset": 72},
+        {"function": "discv5_random", "offset": 100},
+        {"function": "discv5_copy", "offset": 116},
+        {"function": "discv5_copy", "offset": 148},
+        {"function": "discv5_random", "offset": 184},
+        {"function": "discv5_node_find", "offset": 196},
+        {"function": "discv5_store_be", "offset": 220}
+      ],
+      "localData": [
+        {"name": "protocol", "site": 108, "view": "Discv5.ChallengeNew.ARM64.expectedProtocol"}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5ChallengeNewARM64",
+      "requirements": "Discv5.ChallengeNew.ARM64.requirements",
+      "proofModule": "Equal.Discv5ChallengeNewARM64",
+      "supportModules": ["ImportedProofs.Discv5ChallengeNew.ARM64.Public"]
+    },
+    {
       "function": "discv5_send_whoareyou",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",

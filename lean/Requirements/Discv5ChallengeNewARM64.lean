@@ -33,6 +33,9 @@ def modeledTime (cost : PublicTrace → Word → Nat) (events : List Instruction
     (returned : Word) : Nat :=
   cost (publicTrace events) returned
 
+def expectedProtocol : Int × List UInt8 :=
+  (-0x15f0, Image.protocol.map UInt8.ofBitVec)
+
 def requirements : Discv5.Baseline.Requirements where
   image := Discv5.Baseline.arm64Image Image.arm64
   reference := ∀ sha calls s t events, Entry s sha calls → Completed s t events →

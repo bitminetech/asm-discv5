@@ -779,6 +779,11 @@ discv5_challenge_new(scratch, challenge) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `challenge` | output | `ChallengeSlot` |
 
+### Caller must
+
+- Provide the 136-byte slot, the random counter, and a 704-byte stack borrow on ARM64, including the deepest child frame.
+- Keep the code and shared read regions stable through first return. Treat node-table occupancy and the first matching index as public and keep volatile registers and private stack contents private. The ARM64 target timing model holds the public context fixed. [Entry and borrow conditions](../../lean/ImportedProofs/Discv5ChallengeNew/ARM64/Entry.lean)
+
 ### Function does
 
 - Stores the sender, the time, and the 63 bytes: a random IV, the static header with the packet nonce, a random ID nonce, and the sequence number of the sender in the table (0 when unknown).
@@ -797,6 +802,10 @@ discv5_challenge_new(scratch, challenge) -> nothing
 - Symbol: `discv5_challenge_new`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `challenge`.
+
+### Proofs
+
+- The ARM64 `equal` covers the local entry on Linux, Windows, and macOS. It checks the exact eight linked calls and the six protocol bytes in the linked image. The slot contains the sender ID, endpoint, incremented clock, and the 63-byte WHOAREYOU representation. The two 16-byte draws each advance the random counter once. An unknown sender gives sequence zero. The final slot byte is preserved. [Expected Lean statement](../../lean/Requirements/Discv5ChallengeNewARM64.lean)
 
 ## Function `discv5_send_whoareyou`
 
@@ -3482,7 +3491,7 @@ Action kind 6: call `discv5_step` again by this time.
 | ISA | Linux | Windows | macOS | `equal` |
 |---|---|---|---|---|
 | x86-64 | ✅ | ✅ | ✅ |  |
-| ARM64 | ✅ | ✅ | ✅ |  |
+| ARM64 | ✅ | ✅ | ✅ | ✅ |
 | RISC-V | ✅ |  |  |  |
 
 ### `discv5_send_whoareyou`
