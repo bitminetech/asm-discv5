@@ -350,4 +350,77 @@ theorem receive_native_return {api table socket deadline owner s}
     receive_preserves_saved entry saved memory payload sender length completion
   exact ⟨_, setup.append step, by simp [len], running, link, stack, result, framed, preserved, eventPtr⟩
 
+private def jumpReceiveFailure : Instr := .bCond .EQ 108
+private def saveReceivedLength : Instr := .logicalShift .W32 .ORR (r 22) .xzr .x0 .LSL 0
+
+theorem dispatch_receive {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (live : s.status = .Running) (pc : s.pc = pcAt owner.pc ⟨37, by decide⟩)
+    (c : ReceiveCompletion socket) (status : (s.readReg64 .x0).truncate 32 = c.status) :
+    ∃ (out : State) (trace : List Trace),
+      Replay api owner socket s c.lastError trace [] out c.lastError ∧
+      out.pc = pcAt owner.pc (if c.status = -1 then ⟨65, by decide⟩ else ⟨40, by decide⟩) ∧
+      trace.length = (if c.status = -1 then 2 else 3) ∧ out.status = .Running ∧ out.sp = s.sp ∧
+      out.readReg64 (r 21) = s.readReg64 (r 21) ∧ out.mem = s.mem ∧
+      (c.status ≠ -1 → out.readReg64 (r 22) = c.status.zeroExtend 64) := by
+  let a := (s.setPState (AddWithCarry32 (s.readReg32 .x0) 1 false).2).advancePC
+  let b := if c.status = -1 then a.setPC (a.pc + 108) else a.advancePC
+  let t := (b.writeReg64 (r 22) (c.status.zeroExtend 64)).advancePC
+  have atCmp : a.pc = pcAt owner.pc ⟨38, by decide⟩ := by
+    change s.pc + 4#64 = _
+    rw [pc]
+    simp [pcAt, BitVec.add_assoc]
+  have test : ConditionHolds .EQ a.pstate = (c.status == -1) := by
+    change ConditionHolds .EQ (AddWithCarry32 (s.readReg32 .x0) 1 false).2 = _
+    rw [compare_failure_taken, show s.readReg32 .x0 = c.status from status]
+  have branch : (program owner.pc).evalInst jumpReceiveFailure a = b := by
+    change (if ConditionHolds .EQ a.pstate then a.setPC (a.pc + 108) else a.advancePC) = _
+    rw [test]
+    simp [b]
+  have compare := branch_step entry stable ⟨37, by decide⟩ live pc compareFailure
+    (by decide +kernel) c.lastError rfl rfl (compare_failure_effect _ _)
+  have choose := branch_step (s := a) entry stable ⟨38, by decide⟩ live atCmp jumpReceiveFailure
+    (by decide +kernel) c.lastError rfl rfl branch
+  by_cases failed : c.status = -1
+  · have same : b = a.setPC (a.pc + 108) := if_pos failed
+    have atFail : b.pc = pcAt owner.pc ⟨65, by decide⟩ := by
+      rw [same]
+      change a.pc + 108#64 = _
+      rw [atCmp]
+      simp [pcAt, BitVec.add_assoc]
+    refine ⟨b, _, compare.append choose, by rwa [if_pos failed],
+      by simp only [List.length_append, List.length_cons, List.length_nil, if_pos failed],
+      ?_, ?_, ?_, ?_, fun h => False.elim (h failed)⟩
+    · rw [same]; exact live
+    · rw [same] <;> rfl
+    · rw [same] <;> rfl
+    · rw [same] <;> rfl
+  · have same : b = a.advancePC := if_neg failed
+    have nextPC : b.pc = pcAt owner.pc ⟨39, by decide⟩ := by
+      rw [same]
+      change a.pc + 4#64 = _
+      rw [atCmp]
+      simp [pcAt, BitVec.add_assoc]
+    have bLive : b.status = .Running := by rw [same]; exact live
+    have bFrame : Frame owner b := by rw [same]; exact stable
+    have bStatus : (b.readReg64 .x0).truncate 32 = c.status := by rw [same]; exact status
+    have storeEffect (u : State) :
+        (program owner.pc).evalInst saveReceivedLength u =
+          (u.writeReg64 (r 22) (((u.readReg64 .x0).truncate 32).zeroExtend 64)).advancePC := by
+      simp [saveReceivedLength, Program.evalInst, execInstWithSvc, execLogicalShift, evalLogical, shiftVal, shift32,
+        State.readReg, State.readReg32, State.readReg64, State.writeReg, State.writeReg64, RegFile.read,
+        RegFile.write, State.advancePC]
+    have store : (program owner.pc).evalInst saveReceivedLength b = t := by rw [storeEffect, bStatus]
+    have save := branch_step entry bFrame ⟨39, by decide⟩ bLive nextPC saveReceivedLength
+      (by decide +kernel) c.lastError rfl rfl store
+    have tPC : t.pc = pcAt owner.pc ⟨40, by decide⟩ := by
+      change b.pc + 4#64 = _
+      rw [nextPC]
+      simp [pcAt, BitVec.add_assoc]
+    exact ⟨t, _, (compare.append choose).append save, by rwa [if_neg failed],
+      by simp only [List.length_append, List.length_cons, List.length_nil, if_neg failed],
+      bLive, by rw [show t.sp = b.sp from rfl, same] <;> rfl,
+      by rw [show t.readReg64 (r 21) = b.readReg64 (r 21) from rfl, same] <;> rfl,
+      by rw [show t.mem = b.mem from rfl, same] <;> rfl, fun _ => rfl⟩
+
 end Discv5.ShellReceive.ARM64.Windows

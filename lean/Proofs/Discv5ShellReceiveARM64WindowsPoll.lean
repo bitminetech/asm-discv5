@@ -415,11 +415,11 @@ theorem poll_native_return {api table socket deadline owner s}
     live2, link, callSP, status, retFrame, retSaved, rfl, rfl, rfl, rfl⟩
 
 private def clearDiagnostic : Instr := .moveWide .W64 .MOVZ (r 23) 0 0
-private def compareFailure : Instr := .addSubImm .W32 .ADDS .xzr .x0 1 false
+def compareFailure : Instr := .addSubImm .W32 .ADDS .xzr .x0 1 false
 private def jumpFailure : Instr := .bCond .EQ 156
 private def jumpTimeout : Instr := .cbz .W32 false .x0 124
 
-private theorem poll_branch_step {api table socket deadline owner s t}
+theorem branch_step {api table socket deadline owner s t}
     (entry : Entry api table socket deadline owner) (stable : Frame owner s)
     (slot : Slot) (live : s.status = .Running) (pc : s.pc = pcAt owner.pc slot)
     (i : Instr) (decoded : decode words[slot.val] = some i) (pending : Option UInt32)
@@ -433,13 +433,13 @@ private theorem poll_branch_step {api table socket deadline owner s t}
       · rw [write] at seen; contradiction)
   rwa [computed] at step
 
-private theorem compare_failure_effect (base : Address) (s : State) :
+theorem compare_failure_effect (base : Address) (s : State) :
     (program base).evalInst compareFailure s =
       (s.setPState (AddWithCarry32 (s.readReg32 .x0) 1 false).2).advancePC := by
   simp [compareFailure, Program.evalInst, execInstWithSvc, execAddSubImm, evalAddSub,
     State.readReg, State.readReg32, State.writeReg, State.writeReg32, State.writeReg64]
 
-private theorem compare_failure_taken (v : BitVec 32) :
+theorem compare_failure_taken (v : BitVec 32) :
     ConditionHolds .EQ (AddWithCarry32 v 1 false).2 = (v == -1) := by
   unfold ConditionHolds AddWithCarry32
   apply Bool.eq_iff_iff.mpr
@@ -497,11 +497,11 @@ theorem poll_dispatch {api table socket deadline owner s}
     change (if ConditionHolds .EQ b.pstate then b.setPC (b.pc + 156) else b.advancePC) = _
     rw [fail]
     simp [d]
-  have da := poll_branch_step entry stable ⟨24, by decide⟩ live pc clearDiagnostic
+  have da := branch_step entry stable ⟨24, by decide⟩ live pc clearDiagnostic
     (by decide +kernel) c.lastError rfl rfl (show (program owner.pc).evalInst clearDiagnostic s = a from rfl)
-  have db := poll_branch_step (s := a) entry stable ⟨25, by decide⟩ live aPC compareFailure
+  have db := branch_step (s := a) entry stable ⟨25, by decide⟩ live aPC compareFailure
     (by decide +kernel) c.lastError rfl rfl (compare_failure_effect _ _)
-  have dd := poll_branch_step (s := b) entry stable ⟨26, by decide⟩ live bPC jumpFailure
+  have dd := branch_step (s := b) entry stable ⟨26, by decide⟩ live bPC jumpFailure
     (by decide +kernel) c.lastError rfl rfl jump
   by_cases failed : c.status = -1
   · have selected : pollContinuation c = ⟨65, by decide⟩ := by
@@ -529,7 +529,7 @@ theorem poll_dispatch {api table socket deadline owner s}
       change (program owner.pc).evalInst (.cbz .W32 false .x0 124) d = _
       change (d.readReg64 .x0).truncate 32 = c.status at dStatus
       rw [cbz32_effect, dStatus]
-    have de := poll_branch_step entry dFrame ⟨27, by decide⟩ dLive dPC jumpTimeout
+    have de := branch_step entry dFrame ⟨27, by decide⟩ dLive dPC jumpTimeout
       (by decide +kernel) c.lastError rfl rfl branch
     have target : e.pc = pcAt owner.pc (pollContinuation c) := by
       unfold e
@@ -569,7 +569,7 @@ theorem poll_timeout_dispatch {api table socket deadline owner s}
   let instr := Instr.cbz .W32 false (r 22) 36
   let out := if (s.readReg64 (r 22)).truncate 32 = 0 then s.setPC (s.pc + 36) else s.advancePC
   have computed : (program owner.pc).evalInst instr s = out := cbz32_effect _ _ _ _
-  have replay := poll_branch_step entry stable ⟨58, by decide⟩ live pc instr
+  have replay := branch_step entry stable ⟨58, by decide⟩ live pc instr
     (by decide +kernel) none rfl rfl computed
   by_cases zero : (s.readReg64 (r 22)).truncate 32 = 0
   · have state : out = s.setPC (s.pc + 36) := if_pos zero
@@ -587,7 +587,7 @@ theorem poll_timeout_dispatch {api table socket deadline owner s}
       simp [pcAt, BitVec.add_assoc]
     exact ⟨out, _, replay, rfl, by rwa [if_neg zero], state ▸ live, state ▸ rfl, state ▸ rfl, state ▸ rfl⟩
 
-private theorem after_diagnostic {a b : State} (reg : BitVec 5) (apart : reg ≠ 23)
+theorem after_diagnostic {a b : State} (reg : BitVec 5) (apart : reg ≠ 23)
     (regs : b.regs = (a.writeReg64 (r 23) 0).regs) :
     b.readReg64 (r reg) = a.readReg64 (r reg) := by
   have different : reg ≠ 23#5 := apart
