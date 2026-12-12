@@ -185,6 +185,14 @@ def load_only_proofs(claim):
     if (claim_key(claim) == ("discv5_shell_send", "arm64", "macos")
         and claim["proofModule"] == "Equal.Discv5ShellSendARM64MacOS"):
         return {("discv5_shell_sockaddr", "arm64", "windows"): "Equal.Discv5ShellSockaddrARM64Windows"}
+    if (challenge_new_arm64(claim) and claim["proofModule"] == "Equal.Discv5ChallengeNewARM64"):
+        # NodeFind's classified-retirement adapter shares a module with NodeAdd.
+        # The other NodeAdd proofs may load but must stay outside this theorem.
+        return {
+            ("discv5_log_distance", "arm64", None): "Equal.Discv5LogDistanceARM64",
+            ("discv5_ip_lan", "arm64", None): "Equal.Discv5IPLANARM64",
+            ("discv5_prefix_equal", "arm64", None): "Equal.Discv5PrefixEqualARM64",
+        }
     return {}
 
 
