@@ -147,4 +147,71 @@ theorem interval_registers (s : Cpu) (live : s.ms = none)
     · simpa [borrow, underflow, branch] using difference
   simpa [pollIntervalWord, maxPollInterval, deltaWord] using interval_cap delta deltaLive
 
+private def compareSample : Instr :=
+  ⟨.bin .cmp .q (.reg .rax) (.mem {base := some .rbp}), 4⟩
+private def skipRetry : Instr := ⟨.jcc .ae 16, 2⟩
+private def setRetry : Instr := ⟨.mov .d (.reg .r13) (.imm 1237), 6⟩
+private def skipErrorCall : Instr := ⟨.jmp (.rel 8), 2⟩
+
+theorem confirmDecode :
+    ((chunks.drop 64).take 4).map decode =
+      [compareSample, skipRetry, setRetry, skipErrorCall].map some := by
+  decide +kernel
+
+def confirmDeadline (s : Cpu) : Cpu :=
+  let compared := step compareSample s
+  let branched := step skipRetry compared
+  if compared.flags.cf then step skipErrorCall (step setRetry branched) else branched
+
+/-- The confirmation reads the stable deadline through RBP and compares
+it with the second precise clock sample in RAX. R13 begins with zero. -/
+theorem confirm_deadline (s : Cpu) (live : s.ms = none) (initial : s.regs.r13 = 0)
+    (target : canonical (s.rip + 22) = true) :
+    let result := confirmDeadline s
+    result.regs.r13 =
+      (if (s.mem.readSize .q s.regs.rbp).toNat ≤ s.regs.rax.toNat then 0 else 1237) ∧
+    result.rip = s.rip + 22 := by
+  let compared := step compareSample s
+  have cmp : compared = {s with
+      flags := Flags.sub .q s.regs.rax (s.mem.readSize .q s.regs.rbp) s.flags
+      rip := s.rip + 4} := by
+    simp [compared, compareSample, step, Cpu.stopped, live, wellFormed2, Operand.isMem,
+      Cpu.getReg, Cpu.readOperand, Cpu.readMem, Cpu.setFlags, Cpu.setRip, Ea.addr, Ea.offset, Regs.get]
+  have carry : compared.flags.cf =
+      decide (s.regs.rax.toNat < (s.mem.readSize .q s.regs.rbp).toNat) := by
+    rw [cmp]
+    simp [Flags.sub, Flags.subCF, Value.uval, Value.trunc, Size.mask, full_mask]
+  have comparedLive : compared.ms = none := by rw [cmp]; exact live
+  have branchTarget : canonical (compared.rip + 2 + 16) = true := by
+    rw [cmp]
+    simpa [BitVec.add_assoc] using target
+  unfold confirmDeadline
+  change (if compared.flags.cf then step skipErrorCall (step setRetry (step skipRetry compared))
+          else step skipRetry compared).regs.r13 = _ ∧
+    (if compared.flags.cf then step skipErrorCall (step setRetry (step skipRetry compared))
+          else step skipRetry compared).rip = _
+  rw [skipRetry, step_jcc .ae 16 comparedLive (fun _ => branchTarget)]
+  by_cases due : (s.mem.readSize .q s.regs.rbp).toNat ≤ s.regs.rax.toNat
+  · have noCarry : compared.flags.cf = false := by simp [carry, Nat.not_lt.mpr due]
+    simp only [Cc.eval, noCarry, Bool.not_false, Bool.false_eq_true, if_false, if_true]
+    simp [cmp, due, initial, BitVec.add_assoc]
+  · have early := Nat.lt_of_not_ge due
+    have moved (t : Cpu) (liveT : t.ms = none) :
+        step setRetry t = {t with regs := {t.regs with r13 := 1237}, rip := t.rip + 6} := by
+      rw [setRetry, step_mov_reg_imm .d .r13 1237 liveT]
+      rfl
+    have earlyCarry : compared.flags.cf = true := by simp [carry, early]
+    simp only [Cc.eval, earlyCarry, if_true, Bool.not_true, Bool.false_eq_true, if_false]
+    rw [cmp]
+    simp only [moved, live]
+    have jump (t : Cpu) (liveT : t.ms = none)
+        (canon : canonical (t.rip + 2 + 8) = true) :
+        step skipErrorCall t = {t with rip := t.rip + 2 + 8} := by
+      rw [skipErrorCall, step_jmp_rel 8 liveT canon]
+      rfl
+    rw [jump]
+    · simp [due, BitVec.add_assoc]
+    · rfl
+    · simpa [BitVec.add_assoc] using target
+
 end Discv5.ShellReceive.X86_64.Windows

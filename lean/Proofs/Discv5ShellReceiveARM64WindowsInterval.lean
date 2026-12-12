@@ -93,4 +93,42 @@ theorem interval_registers (base : Address) (s : State) :
     exact lowCap cap
   exact ⟨h, congrArg (fun v => BitVec.setWidth 64 (BitVec.setWidth 32 v)) h⟩
 
+private def compareSample : Instr := .addSubShift .W64 .SUBS .xzr .x0 (r 9) .LSL 0
+private def skipRetry : Instr := .bCond .CS 20
+private def setRetry : Instr := .moveWide .W32 .MOVZ (r 23) 1237 0
+private def skipErrorCall : Instr := .b 12
+
+theorem confirmDecode :
+    ((words.drop 61).take 4).map decode =
+      [compareSample, skipRetry, setRetry, skipErrorCall].map some := by
+  decide +kernel
+
+/-- The post-timeout confirmation uses the sampled clock word in X0 and
+the original deadline in X9. X23 is the idle diagnostic, initially zero. -/
+def confirmDeadline (base : Address) (s : State) : State :=
+  let p := program base
+  let compared := p.evalInst compareSample s
+  let branched := p.evalInst skipRetry compared
+  if ConditionHolds .CS compared.pstate then branched
+  else p.evalInst skipErrorCall (p.evalInst setRetry branched)
+
+set_option linter.unusedSimpArgs false in
+theorem confirm_deadline (base : Address) (s : State) (initial : s.readReg64 (r 23) = 0) :
+    let result := confirmDeadline base s
+    result.readReg64 (r 23) =
+      (if (s.readReg64 (r 9)).toNat ≤ (s.readReg64 .x0).toNat then 0 else 1237) ∧
+    result.pc = s.pc + 24 := by
+  have compare (a b : Address) :
+      ConditionHolds .CS (AddWithCarry64 a (~~~b) true).2 = decide (b.toNat ≤ a.toNat) := by
+    change _ = decide (b ≤ a)
+    dsimp only [ConditionHolds, AddWithCarry64]
+    bv_decide
+  change s.regs.regs 23#5 = 0#64 at initial
+  by_cases due : (s.regs.regs 9#5).toNat ≤ (s.regs.regs 0#5).toNat <;>
+    simp [confirmDeadline, compareSample, skipRetry, setRetry, skipErrorCall, Program.evalInst,
+      execInstWithSvc, execAddSubShift, execMoveWide, evalAddSub, shiftVal, shift64,
+      State.readReg, State.readReg64, State.writeReg, State.writeReg64, RegFile.read,
+      RegFile.write, State.setPState, State.advancePC, State.setPC, compare, due, initial,
+      BitVec.add_assoc]
+
 end Discv5.ShellReceive.ARM64.Windows
