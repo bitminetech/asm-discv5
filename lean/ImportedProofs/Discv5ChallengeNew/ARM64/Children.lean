@@ -28,7 +28,7 @@ private theorem copy_observed_opcode (u : State) (op : Instr) :
   unfold Copy.ARM64.observe
   split <;> rfl
 
-private def copyAccess (event : Observation) : AccessEvent where
+def copyAccess (event : Observation) : AccessEvent where
   reads p := (∃ i, i < 4 ∧ p = event.pc + BitVec.ofNat 64 i) ∨
     ∃ a width, event.read = some (a, width) ∧ ∃ i < width, p = a + BitVec.ofNat 64 i
   writes p := ∃ a width, event.write = some (a, width) ∧ ∃ i < width, p = a + BitVec.ofNat 64 i
