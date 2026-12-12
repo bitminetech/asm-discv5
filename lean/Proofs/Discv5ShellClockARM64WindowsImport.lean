@@ -15,7 +15,7 @@ theorem call_import {clockAPI rngAPI : Address} {s u : State} (c : RandomComplet
     (live : u.status = .Running) (atCall : u.pc = sitePC s.pc 14) :
     Replay s.pc (continuation s) rngAPI (destination s) c u [⟨sitePC s.pc 14, none, none, none⟩] (rngCall s.pc u) := by
   have step : (program s.pc).evalInst instructions[14]! u = rngCall s.pc u := by
-    change Discv5.Model.NodeCount.ARM64.writeAt u 30 (u.pc + 4#64) (u.pc + 0xdb4#64) = _
+    change Discv5.Model.NodeCount.ARM64.writeAt u 30 (u.pc + 4#64) (u.pc + 0xe24#64) = _
     rw [atCall, site_advance]
     rfl
   have result := retire c entry ⟨14, by decide⟩ loaded live atCall step
@@ -54,11 +54,11 @@ theorem execute_import {clockAPI rngAPI : Address} {s u : State} (c : RandomComp
     rfl
   have pointer : (Program.ofWords (importPC s.pc) importWords [] noSyscalls).evalInst importInstructions[1]! (pageLoaded s.pc u) = addressLoaded s.pc rngAPI u := by
     change (Program.ofWords (importPC s.pc) importWords [] noSyscalls).evalInst
-      (.ldr .W64 .X64 false (.gpr 16) (.Offset (.gpr 16) (0xb58#64))) (pageLoaded s.pc u) = _
-    have grant : (pageLoaded s.pc u).mem.canRead ((pageLoaded s.pc u).readReg64 (.gpr 16) + 0xb58#64) 8 = true := readable
-    have effect := Discv5.IPLAN.ARM64.ldr64_effect (importPC s.pc) (pageLoaded s.pc u) 16 16 (0xb58#64) grant
+      (.ldr .W64 .X64 false (.gpr 16) (.Offset (.gpr 16) (0xb60#64))) (pageLoaded s.pc u) = _
+    have grant : (pageLoaded s.pc u).mem.canRead ((pageLoaded s.pc u).readReg64 (.gpr 16) + 0xb60#64) 8 = true := readable
+    have effect := Discv5.IPLAN.ARM64.ldr64_effect (importPC s.pc) (pageLoaded s.pc u) 16 16 (0xb60#64) grant
     change (Discv5.IPLAN.ARM64.program (importPC s.pc)).evalInst
-      (.ldr .W64 .X64 false (.gpr 16) (.Offset (.gpr 16) (0xb58#64))) (pageLoaded s.pc u) = _
+      (.ldr .W64 .X64 false (.gpr 16) (.Offset (.gpr 16) (0xb60#64))) (pageLoaded s.pc u) = _
     rw [effect]
     change ((pageLoaded s.pc u).writeReg64 (.gpr 16) (u.mem.read64 (slot s.pc))).advancePC = _
     rw [binding]
