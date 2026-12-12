@@ -101,9 +101,9 @@ private theorem common_public (loader : Loader) (s : State) :
   change ([⟨commonPC s.pc, some commonInstructions[0]!, [], [], none⟩, _,
     ⟨sitePC (commonPC s.pc) 2, some commonInstructions[2]!, [], [(s.sp - 64#64 + (-16#64),16)], none⟩,
     _,⟨sitePC (commonPC s.pc) 4, some commonInstructions[4]!,
-      [(imagePage (sitePC (commonPC s.pc) 3) + 0x5000 + 0x28,8)], [], none⟩,_] : List Observation) = _
+      [(imagePage (sitePC (commonPC s.pc) 3) + 0x5000 + 0x38,8)], [], none⟩,_] : List Observation) = _
   rw [entryPC, bottom, BitVec.add_assoc]
-  have address : imagePage (sitePC (commonPC s.pc) 3) + (0x5000 + 0x28) = binderSlot s.pc := rfl
+  have address : imagePage (sitePC (commonPC s.pc) 3) + (0x5000 + 0x38) = binderSlot s.pc := rfl
   rw [address]
   change [_ , ⟨sitePC (commonPC s.pc) 1, some commonInstructions[1]!, [], [], none⟩, _,
     ⟨sitePC (commonPC s.pc) 3, some commonInstructions[3]!, [], [], none⟩, _,

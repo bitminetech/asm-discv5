@@ -196,17 +196,17 @@ theorem executeCommon {loader : Loader} {owned : Option Socket} {table : Descrip
       cookieReady loader s := by
     let u := cookiePage loader s
     have adds : (program s.pc).evalInst commonInstructions[1]! u = _ :=
-      add_imm s.pc u (.gpr 17) (.gpr 17) 0x110
+      add_imm s.pc u (.gpr 17) (.gpr 17) 0x108
     rw [adds]
-    change (u.writeReg64 (.gpr 17) (imagePage (commonPC s.pc) + 0x9000 + 0x110)).setPC
+    change (u.writeReg64 (.gpr 17) (imagePage (commonPC s.pc) + 0x9000 + 0x108)).setPC
       (sitePC (commonPC s.pc) 1 + 4#64) = _
     rw [BitVec.add_assoc, site_succ]
     rfl
-  have binderAddress : (binderPage loader s).readReg64 (.gpr 16) + 0x28 = binderSlot s.pc := by
-    change imagePage (sitePC (commonPC s.pc) 3) + 0x5000 + 0x28 = _
+  have binderAddress : (binderPage loader s).readReg64 (.gpr 16) + 0x38 = binderSlot s.pc := by
+    change imagePage (sitePC (commonPC s.pc) 3) + 0x5000 + 0x38 = _
     rw [BitVec.add_assoc]
     rfl
-  have lock : (binderPage loader s).mem.canRead ((binderPage loader s).readReg64 (.gpr 16) + 0x28) 8 = true := by
+  have lock : (binderPage loader s).mem.canRead ((binderPage loader s).readReg64 (.gpr 16) + 0x38) 8 = true := by
     rw [binderAddress]
     rw [binderPageMem]
     exact late.2.2 (binderSlot s.pc) 8 entry.binderRead
@@ -214,11 +214,11 @@ theorem executeCommon {loader : Loader} {owned : Option Socket} {table : Descrip
       binderPointer loader s := by
     let u := binderPage loader s
     have effect : (program s.pc).evalInst commonInstructions[4]! u =
-        (u.writeReg64 (.gpr 16) (u.mem.read64 (u.readReg64 (.gpr 16) + 0x28))).advancePC :=
-      Discv5.IPLAN.ARM64.ldr64_effect s.pc u 16 16 0x28 lock
+        (u.writeReg64 (.gpr 16) (u.mem.read64 (u.readReg64 (.gpr 16) + 0x38))).advancePC :=
+      Discv5.IPLAN.ARM64.ldr64_effect s.pc u 16 16 0x38 lock
     rw [effect]
-    change (u.writeReg64 (.gpr 16) (u.mem.read64 (u.readReg64 (.gpr 16) + 0x28))).advancePC = _
-    rw [show u.readReg64 (.gpr 16) + 0x28 = binderSlot s.pc from binderAddress]
+    change (u.writeReg64 (.gpr 16) (u.mem.read64 (u.readReg64 (.gpr 16) + 0x38))).advancePC = _
+    rw [show u.readReg64 (.gpr 16) + 0x38 = binderSlot s.pc from binderAddress]
     rw [show u.mem = (helperSaved loader s).mem from binderPageMem loader s]
     change ((binderPage loader s).writeReg64 (.gpr 16) ((helperSaved loader s).mem.read64 (binderSlot s.pc))).setPC
       (sitePC (commonPC s.pc) 4 + 4#64) = _

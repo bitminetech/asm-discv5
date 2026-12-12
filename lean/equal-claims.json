@@ -396,13 +396,13 @@
         "library": "libSystem",
         "apiAbi": "aapcs64",
         "offset": 36,
-        "stubDelta": 17424,
-        "helperDelta": 432,
+        "stubDelta": 17440,
+        "helperDelta": 420,
         "commonDelta": -96,
         "lazyBindIndex": 98,
         "slotDelta": 53920,
-        "cookieDelta": 54144,
-        "binderSlotDelta": 37528
+        "cookieDelta": 54136,
+        "binderSlotDelta": 37544
       },
       "entryAlignment": 4,
       "executableExtent": 72,
@@ -423,12 +423,12 @@
         "apiAbi": "sysv",
         "offset": 35,
         "stubDelta": 22038,
-        "helperDelta": 232,
+        "helperDelta": 226,
         "commonDelta": -76,
         "lazyBindIndex": 98,
         "slotDelta": 38448,
-        "cookieDelta": 38656,
-        "binderSlotDelta": 34344
+        "cookieDelta": 38648,
+        "binderSlotDelta": 34360
       },
       "entryAlignment": 1,
       "executableExtent": 57,

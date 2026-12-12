@@ -16,17 +16,17 @@ def stubImage : List UInt8 := [0xff,0x25,0x14,0x40,0,0]
 
 def helperImage : List UInt8 := [0x68,0x62,0,0,0,0xe9,0xaa,0xff,0xff,0xff]
 
-def commonImage : List UInt8 := [0x4c,0x8d,0x1d,0x47,0x40,0,0,0x41,0x53,0xff,0x25,0x67,0x2f,0,0]
+def commonImage : List UInt8 := [0x4c,0x8d,0x1d,0x45,0x40,0,0,0x41,0x53,0xff,0x25,0x7d,0x2f,0,0]
 
 def image : List UInt8 := mainImage ++ stubImage ++ helperImage ++ commonImage
 
 def resume (base : Val) : Val := base + 40
 def stubPC (base : Val) : Val := resume base + 0x55ee
-def helperPC (base : Val) : Val := stubPC base + 0xe8
+def helperPC (base : Val) : Val := stubPC base + 0xe2
 def commonPC (base : Val) : Val := helperPC base - 0x4c
 def lazySlot (base : Val) : Val := stubPC base + 6 + 0x4014
-def loaderCookie (base : Val) : Val := commonPC base + 7 + 0x4047
-def binderSlot (base : Val) : Val := commonPC base + 15 + 0x2f67
+def loaderCookie (base : Val) : Val := commonPC base + 7 + 0x4045
+def binderSlot (base : Val) : Val := commonPC base + 15 + 0x2f7d
 def bindIndex : Val := 0x62
 
 def decode : List UInt8 → Option Instr
@@ -116,8 +116,8 @@ theorem helper_decoded :
     decode (helperImage.drop 5) = some ⟨.jmp (.rel (-0x56)), 5⟩ := by decide +kernel
 
 theorem common_decoded :
-    decode commonImage = some ⟨.lea .q .r11 {ripRel := true, disp := 0x4047}, 7⟩ ∧
+    decode commonImage = some ⟨.lea .q .r11 {ripRel := true, disp := 0x4045}, 7⟩ ∧
     decode (commonImage.drop 7) = some ⟨.push .q (.reg .r11), 2⟩ ∧
-    decode (commonImage.drop 9) = some (ripJump 0x2f67) := by decide +kernel
+    decode (commonImage.drop 9) = some (ripJump 0x2f7d) := by decide +kernel
 
 end Discv5.ShellClose.X86_64.MacOS
