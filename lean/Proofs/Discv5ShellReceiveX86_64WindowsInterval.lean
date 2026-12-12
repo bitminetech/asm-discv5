@@ -327,6 +327,13 @@ private def skipRetry : Instr := ⟨.jcc .ae 16, 2⟩
 private def setRetry : Instr := ⟨.mov .d (.reg .r13) (.imm 1237), 6⟩
 private def skipErrorCall : Instr := ⟨.jmp (.rel 8), 2⟩
 
+private theorem compare_sample_state (s : Cpu) (live : s.ms = none) :
+    step compareSample s = {s with
+      flags := Flags.sub .q s.regs.rax (s.mem.readSize .q s.regs.rbp) s.flags
+      rip := s.rip + 4} := by
+  simp [compareSample, step, Cpu.stopped, live, wellFormed2, Operand.isMem,
+    Cpu.getReg, Cpu.readOperand, Cpu.readMem, Cpu.setFlags, Cpu.setRip, Ea.addr, Ea.offset, Regs.get]
+
 theorem confirmDecode :
     ((chunks.drop 64).take 4).map decode =
       [compareSample, skipRetry, setRetry, skipErrorCall].map some := by
@@ -346,11 +353,7 @@ theorem confirm_deadline (s : Cpu) (live : s.ms = none) (initial : s.regs.r13 = 
       (if (s.mem.readSize .q s.regs.rbp).toNat ≤ s.regs.rax.toNat then 0 else 1237) ∧
     result.rip = s.rip + 22 := by
   let compared := step compareSample s
-  have cmp : compared = {s with
-      flags := Flags.sub .q s.regs.rax (s.mem.readSize .q s.regs.rbp) s.flags
-      rip := s.rip + 4} := by
-    simp [compared, compareSample, step, Cpu.stopped, live, wellFormed2, Operand.isMem,
-      Cpu.getReg, Cpu.readOperand, Cpu.readMem, Cpu.setFlags, Cpu.setRip, Ea.addr, Ea.offset, Regs.get]
+  have cmp : compared = _ := compare_sample_state s live
   have carry : compared.flags.cf =
       decide (s.regs.rax.toNat < (s.mem.readSize .q s.regs.rbp).toNat) := by
     rw [cmp]
@@ -387,5 +390,135 @@ theorem confirm_deadline (s : Cpu) (live : s.ms = none) (initial : s.regs.r13 = 
     · simp [due, BitVec.add_assoc]
     · rfl
     · simpa [BitVec.add_assoc] using target
+
+theorem confirm_deadline_replay {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (initial : s.regs.r13 = 0)
+    (pc : s.rip = (Site.wrapper ⟨64, by decide⟩).pc owner.rip)
+    (deadlinePtr : s.regs.rbp = owner.regs.rsi) :
+    ∃ trace, Replay g api owner socket s none trace [] (confirmDeadline s) none ∧ trace.length ≤ 4 ∧
+      (confirmDeadline s).mem = s.mem ∧ (confirmDeadline s).ms = none ∧
+      (confirmDeadline s).regs.rsp = s.regs.rsp ∧ (confirmDeadline s).regs.r12 = s.regs.r12 ∧
+      (confirmDeadline s).regs.r13 =
+        (if (s.mem.readSize .q s.regs.rbp).toNat ≤ s.regs.rax.toNat then 0 else 1237) ∧
+      (confirmDeadline s).rip = owner.rip + 0x11f := by
+  let a := step compareSample s
+  let b := step skipRetry a
+  let c := step setRetry b
+  let w := step skipErrorCall c
+  let region : Region := ⟨owner.rip, body.length⟩
+  have code : region ∈ linkedCode owner := by simp [region, linkedCode, codeRegions]
+  have valid := entry.regionsValid region (by simp [code])
+  have targetIn : region.Contains (owner.rip + 0x11f#64) :=
+    Discv5.Bucket.X86_64.offset_in valid (by change 0x11f < body.length; decide)
+  have target : canonical (s.rip + 22) = true := by
+    rw [pc]
+    change canonical (owner.rip + 0x109#64 + 22#64) = true
+    rw [BitVec.add_assoc]
+    exact (entry.execute _ code _ targetIn).2
+  have loaded := stable_loaded entry stable code entry.wrapper
+  have deadlineRead : Reads g owner s.regs.rbp 8 := by
+    have valid := entry.regionsValid (deadlineWord owner) (by simp [stableData])
+    rw [deadlinePtr]
+    exact ⟨fun j fit => ⟨deadlineWord owner, by simp [ownerReads],
+      Discv5.Bucket.X86_64.offset_in valid fit⟩,
+      fun j fit => entry.reads _ (by simp [stableData]) _ (Discv5.Bucket.X86_64.offset_in valid fit)⟩
+  have loan : AccessLoan g owner s compareSample := by
+    constructor
+    · intro p n seen
+      have addr : (observe s compareSample).read = some (s.regs.rbp, 8) := by
+        simp [observe, Discv5.ShellReceive.X86_64.Linux.observe, compareSample, Ea.addr,
+          Ea.offset, Regs.get, Size.bytes]
+      rw [addr, Option.some.injEq, Prod.mk.injEq] at seen
+      obtain ⟨rfl, rfl⟩ := seen
+      exact deadlineRead
+    · intro p n seen
+      contradiction
+  have aStep := retire_wrapper (error := none) entry loaded ⟨64, by decide⟩ live pc (by decide +kernel) loan
+  have aState : a = _ := compare_sample_state s live
+  have aLive : a.ms = none := by rw [aState]; exact live
+  have aPC : a.rip = (Site.wrapper ⟨65, by decide⟩).pc owner.rip := by
+    rw [aState]
+    change s.rip + 4#64 = _
+    rw [pc]
+    change owner.rip + 0x109#64 + 4#64 = owner.rip + 0x10d#64
+    rw [BitVec.add_assoc]
+    rfl
+  have frameOf (v : Cpu) (memory : v.mem = s.mem) : Frame owner v := by
+    intro p outside
+    rw [memory]
+    exact stable p outside
+  have aFrame : Frame owner a := frameOf _ (by rw [aState])
+  have bStep := arithmetic_replay entry aFrame ⟨65, by decide⟩ aLive aPC
+    skipRetry (by decide +kernel) rfl rfl
+  have branchCanon : canonical (a.rip + 2 + 16) = true := by
+    rw [aPC]
+    change canonical (owner.rip + 0x10d#64 + 2#64 + 16#64) = true
+    simp only [BitVec.add_assoc]
+    exact (entry.execute _ code _ targetIn).2
+  have bState : b = {a with rip := if a.flags.cf then a.rip + 2 else a.rip + 2 + 16} := by
+    dsimp only [b]
+    rw [skipRetry, step_jcc .ae 16 aLive (fun _ => branchCanon)]
+    cases cf : a.flags.cf <;> simp [Cc.eval, cf]
+  have bLive : b.ms = none := by rw [bState]; exact aLive
+  have bMem : b.mem = s.mem := by rw [bState, aState]
+  have semantic := confirm_deadline s live initial target
+  have finishPC : (confirmDeadline s).rip = owner.rip + 0x11f := by
+    rw [semantic.2, pc]
+    change owner.rip + 0x109#64 + 22#64 = _
+    rw [BitVec.add_assoc]
+    rfl
+  have path : ∃ trace, Replay g api owner socket s none trace [] (confirmDeadline s) none ∧
+      trace.length ≤ 4 ∧ (confirmDeadline s).mem = s.mem ∧ (confirmDeadline s).ms = none ∧
+      (confirmDeadline s).regs.rsp = s.regs.rsp ∧ (confirmDeadline s).regs.r12 = s.regs.r12 := by
+    cases cf : a.flags.cf
+    · have exit : confirmDeadline s = b := by
+        change (if a.flags.cf then w else b) = b
+        simp [cf]
+      rw [exit]
+      refine ⟨_, aStep.append bStep, by change 2 ≤ 4; decide, bMem, bLive, ?_, ?_⟩
+      · rw [bState, aState]
+      · rw [bState, aState]
+    · have exit : confirmDeadline s = w := by
+        change (if a.flags.cf then w else b) = w
+        simp [cf]
+      have bPC : b.rip = (Site.wrapper ⟨66, by decide⟩).pc owner.rip := by
+        rw [bState, cf, aPC]
+        change owner.rip + 0x10d#64 + 2#64 = owner.rip + 0x10f#64
+        rw [BitVec.add_assoc]
+        rfl
+      have cState : c = {b with regs := {b.regs with r13 := 1237}, rip := b.rip + 6} := by
+        dsimp only [c]
+        rw [setRetry, step_mov_reg_imm .d .r13 1237 bLive]
+        rfl
+      have cLive : c.ms = none := by rw [cState]; exact bLive
+      have cPC : c.rip = (Site.wrapper ⟨67, by decide⟩).pc owner.rip := by
+        rw [cState]
+        change b.rip + 6#64 = _
+        rw [bPC]
+        change owner.rip + 0x10f#64 + 6#64 = owner.rip + 0x115#64
+        rw [BitVec.add_assoc]
+        rfl
+      have canon : canonical (c.rip + 2 + 8) = true := by
+        rw [cPC]
+        change canonical (owner.rip + 0x115#64 + 2#64 + 8#64) = true
+        simp only [BitVec.add_assoc]
+        exact (entry.execute _ code _ targetIn).2
+      have wState : w = {c with rip := c.rip + 2 + 8} := by
+        dsimp only [w]
+        rw [skipErrorCall, step_jmp_rel 8 cLive canon]
+        rfl
+      have cStep := arithmetic_replay entry (frameOf b bMem) ⟨66, by decide⟩ bLive bPC
+        setRetry (by decide +kernel) rfl rfl
+      have wStep := arithmetic_replay entry (frameOf c (by rw [cState]; exact bMem)) ⟨67, by decide⟩
+        cLive cPC skipErrorCall (by decide +kernel) rfl rfl
+      rw [exit]
+      refine ⟨_, ((aStep.append bStep).append cStep).append wStep, by change 4 ≤ 4; decide, ?_, ?_, ?_, ?_⟩
+      · rw [wState, cState]; exact bMem
+      · rw [wState]; exact cLive
+      · rw [wState, cState, bState, aState]
+      · rw [wState, cState, bState, aState]
+  obtain ⟨trace, replay, count, mem, running, stack, out⟩ := path
+  exact ⟨trace, replay, count, mem, running, stack, out, semantic.1, finishPC⟩
 
 end Discv5.ShellReceive.X86_64.Windows
