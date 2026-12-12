@@ -16,7 +16,7 @@ private theorem saved_start (s : State) : savedBase s = (stack s).base + 240#64 
   simp only [savedBase, stack, BitVec.sub_eq_add_neg, BitVec.add_assoc]
   rfl
 
-private theorem stack_loan {api table socket deadline owner s}
+theorem stack_loan {api table socket deadline owner s}
     (entry : Entry api table socket deadline owner) (frame : Frame owner s)
     (off width : Nat) (fits : off + width ≤ 304) :
     Writes owner s ((stack owner).base + BitVec.ofNat 64 off) width := by
