@@ -20,7 +20,7 @@ structure DistinctPC (base sendAPI errorAPI : Address) : Prop where
   childError : childBase base ≠ errorAPI
   differentAPIs : sendAPI ≠ errorAPI
 
-theorem callerOutsideChild (base : Address) (i : Site) (room : 864 ≤ base.toNat)
+theorem callerOutsideChild (base : Address) (i : Site) (room : 944 ≤ base.toNat)
     (upper : base.toNat + 172 ≤ 2 ^ 64) :
     sitePC base i.val ≠ childBase base := by
   intro same
@@ -30,7 +30,7 @@ theorem callerOutsideChild (base : Address) (i : Site) (room : 864 ≤ base.toNa
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_sub_of_le
     (by exact room), Nat.mod_eq_of_lt (by omega : 4 * i.val < 2 ^ 64),
     Nat.mod_eq_of_lt (by omega : base.toNat + 4 * i.val < 2 ^ 64)] at unequal
-  change base.toNat + 4 * i.val = base.toNat - 864 at unequal
+  change base.toNat + 4 * i.val = base.toNat - 944 at unequal
   omega
 
 theorem distinctPC {sendAPI errorAPI table socket act s}
@@ -71,8 +71,8 @@ theorem distinctPC {sendAPI errorAPI table socket act s}
   · intro name other i j diff same
     have separated : ∀ (a b : Fin 3), sitePC (sendThunk s.pc) a.val ≠ sitePC (errorThunk s.pc) b.val := by
       intro a b collision
-      have reduced : (3180#64 + BitVec.ofNat 64 (4 * a.val)) =
-          (3156#64 + BitVec.ofNat 64 (4 * b.val)) := by
+      have reduced : (3236#64 + BitVec.ofNat 64 (4 * a.val)) =
+          (3200#64 + BitVec.ofNat 64 (4 * b.val)) := by
         have ordered := collision
         unfold sitePC sendThunk errorThunk at ordered
         simp only [BitVec.add_assoc] at ordered
@@ -81,7 +81,7 @@ theorem distinctPC {sendAPI errorAPI table socket act s}
         rw [BitVec.add_comm s.pc, BitVec.add_comm s.pc, BitVec.add_sub_cancel, BitVec.add_sub_cancel] at c
         exact c
       exact (show ∀ a b : Fin 3,
-          3180#64 + BitVec.ofNat 64 (4 * a.val) ≠ 3156#64 + BitVec.ofNat 64 (4 * b.val) by
+          3236#64 + BitVec.ofNat 64 (4 * a.val) ≠ 3200#64 + BitVec.ofNat 64 (4 * b.val) by
         decide +kernel) a b reduced
     cases name <;> cases other
     · exact diff rfl

@@ -85,9 +85,9 @@ SYSTEM_MACOS_CLOSE_IMPORTS = {
 }
 WINDOWS_ARM64_SEND = {
     "operation": "sendto", "library": "WS2_32.dll", "apiAbi": "windows-arm64", "flags": 0,
-    "offset": 120, "stubDelta": 3180, "iatPageDelta": 4096, "iatOffset": 2984,
-    "error": {"operation": "WSAGetLastError", "offset": 132, "stubDelta": 3156,
-              "iatPageDelta": 4096, "iatOffset": 2928},
+    "offset": 120, "stubDelta": 3236, "iatPageDelta": 4096, "iatOffset": 3000,
+    "error": {"operation": "WSAGetLastError", "offset": 132, "stubDelta": 3200,
+              "iatPageDelta": 4096, "iatOffset": 2936},
 }
 SHELL_WINDOWS_ARM64_CLOSE = "linked-shell-windows-arm64-close"
 SHELL_WINDOWS_X86_CLOSE = "linked-shell-windows-x86-64-close"

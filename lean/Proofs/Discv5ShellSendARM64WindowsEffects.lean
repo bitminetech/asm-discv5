@@ -108,6 +108,31 @@ theorem delivered {sendAPI errorAPI table socket act env s t trace effects}
     refine ⟨env.completion, ?_, (by cases h : env.completion <;> simpa only [h] using queries), .issue owned rfl rfl, .complete owned (os _ eq), rfl⟩
     rw [sent, issuedEffect]
 
+/-- A nonblocking Winsock failure is published after exactly one send and one error query. -/
+theorem wouldBlock {sendAPI errorAPI table socket dest payload env s t trace effects}
+    (entry : Entry sendAPI errorAPI table socket (.send dest payload) s)
+    (present : (sockaddr .windows socket.family dest).length ≠ 0)
+    (blocked : env.completion = .rejected 10035)
+    (finished : Finished env sendAPI errorAPI s t trace effects) :
+    t.readReg64 .x0 = 0#64 ∧ encodeEvent s t {error := 10035} ∧
+      (sentCalls trace).length = 1 ∧ errorCalls trace = 1 := by
+  have ready : env.Ready socket (.send dest payload) := by
+    intro request _
+    rw [blocked]
+    change 0 < (10035 : UInt32).toNat ∧ (10035 : UInt32).toNat < 2 ^ 31
+    decide
+  have facts := complete entry ready finished
+  have transfer := delivered entry ready finished entry.owns
+  have routed := routeIssue (payload := payload) present
+  have issued := transfer.2
+  rw [routed] at issued
+  obtain ⟨_, effectList, _⟩ := issued
+  refine ⟨facts.status, ?_, ?_, ?_⟩
+  · simpa [publishedEvent, present, blocked, Completion.error] using facts.output
+  · have len := congrArg List.length effectList
+    simpa [transfer.1, decodedEffects] using len
+  · rw [facts.traceEq, expectedQueries, routed, blocked]
+
 private theorem replaceDelivered {table socket act trace effects fd replacement}
     (send : Delivered table socket act trace effects) (peer : PeerMayReplace socket fd) :
     Delivered (replace table fd replacement) socket act trace effects := by

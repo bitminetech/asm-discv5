@@ -9,7 +9,7 @@ open Arm64 Discv5.Baseline
 abbrev Site := Fin 43
 
 def sitePC (base : Address) (site : Nat) : Address := base + BitVec.ofNat 64 (4 * site)
-def childBase (base : Address) : Address := base - 864#64
+def childBase (base : Address) : Address := base - 944#64
 def childReturn (base : Address) : Address := sitePC base 22
 def continuation (s : State) : Address := s.readReg64 .lr
 def code (s : State) : Region := ⟨s.pc, 172⟩
@@ -52,12 +52,12 @@ def readable (s : State) (action : Action) (a : Address) : Prop :=
 def writable (s : State) (a : Address) : Prop :=
   (frame s).Contains a ∨ (eventStorage s).Contains a
 
-def sendThunk (base : Address) : Address := base + 3180#64
-def errorThunk (base : Address) : Address := base + 3156#64
+def sendThunk (base : Address) : Address := base + 3236#64
+def errorThunk (base : Address) : Address := base + 3200#64
 def sendSlot (base : Address) : Address :=
-  (sendThunk base &&& 0xfffffffffffff000#64) + 0x1ba8#64
+  (sendThunk base &&& 0xfffffffffffff000#64) + 0x1bb8#64
 def errorSlot (base : Address) : Address :=
-  (errorThunk base &&& 0xfffffffffffff000#64) + 0x1b70#64
+  (errorThunk base &&& 0xfffffffffffff000#64) + 0x1b78#64
 
 def ImportLoaded (words : List (BitVec 32)) (thunk slot api : Address) (m : Memory) : Prop :=
   (∀ i : Fin 3, let pc := sitePC thunk i.val
@@ -84,7 +84,7 @@ structure Entry (sendAPI errorAPI : Address) (table : DescriptorTable) (socket :
   running : s.status = .Running
   image : ImageLoaded s.pc s.mem
   childImage : Discv5.ShellSockaddr.ARM64.ImageLoaded .windows (childBase s.pc) s.mem
-  codeRoom : 864 ≤ s.pc.toNat
+  codeRoom : 944 ≤ s.pc.toNat
   stackRoom : 192 ≤ s.sp.toNat
   codeValid : (code s).Valid
   childCodeValid : (childCode s).Valid
