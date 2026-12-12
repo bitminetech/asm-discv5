@@ -517,10 +517,6 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         else:
             pinned_source(path, trusted, specification, native_pin, keccak_isas)
         modules = [specification["module"]]
-        if challenge_claims and native_pin is None:
-            # The pinned Poly1305 wrapper support imports this tactic through
-            # the shared Mathlib package, whose SHA objects resolve first.
-            modules.append("Mathlib.Tactic.Linarith")
         if has_riscv:
             modules.append("Proofs.Reference")
             if has_rv_hash:
@@ -605,7 +601,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         for artifact in (local_objects / byte_order).glob("ByteOrder.olean*"):
             shutil.copy2(artifact, mixed / byte_order / artifact.name)
 
-    if has_x86_hash or has_x86_gcm:
+    if has_x86_hash or has_x86_gcm or challenge_claims:
         # Lean resolves a library prefix before its files. The different proof
         # builds can populate different modules from the same pinned package.
         built_sources = (keccak,) if has_gcm else (source, keccak)
@@ -615,6 +611,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             ("mathlib", "Mathlib", "https://github.com/leanprover-community/mathlib4",
              "5e932f97dd25535344f80f9dd8da3aab83df0fe6", built_sources),
         ):
+            if name == "x86lean" and not (has_x86_hash or has_x86_gcm):
+                continue
             for repo in providers:
                 manifest = json.loads((repo / "lake-manifest.json").read_text())["packages"]
                 rows = [row for row in manifest if row["name"] == name]
