@@ -139,9 +139,74 @@ def frameSiteClosed (site : FrameSite) : Bool :=
   decide (site.pc.depth ≤ 192) && ((successors site).isSome) &&
     ((successors site).getD []).all (fun target => decide (target ∈ locations))
 
+private theorem all_of_take_drop {α : Type} {xs : List α} {p : α → Bool} (n : Nat)
+    (first : (xs.take n).all p = true) (rest : (xs.drop n).all p = true) :
+    xs.all p = true := by
+  rw [← List.take_append_drop n xs, List.all_append, first, rest]
+  rfl
+
+-- Bound the kernel's per-certificate reduction cache by checking one slice at a time.
+-- Each slice still checks every successor against the full location graph.
+private theorem checkSites0 : (stackSites.take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites64 : ((stackSites.drop 64).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites128 : ((stackSites.drop 128).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites192 : ((stackSites.drop 192).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites256 : ((stackSites.drop 256).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites320 : ((stackSites.drop 320).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites384 : ((stackSites.drop 384).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites448 : ((stackSites.drop 448).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites512 : ((stackSites.drop 512).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites576 : ((stackSites.drop 576).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites640 : ((stackSites.drop 640).take 64).all frameSiteClosed = true := by
+  decide +kernel
+
+private theorem checkSites704 : (stackSites.drop 704).all frameSiteClosed = true := by
+  decide +kernel
+
 theorem stack_graph_closed : ∀ site ∈ stackSites, frameSiteClosed site = true := by
-  have check : stackSites.all frameSiteClosed = true := by decide +kernel
-  exact List.all_eq_true.mp check
+  apply List.all_eq_true.mp
+  apply all_of_take_drop 64 checkSites0
+  apply all_of_take_drop 64 checkSites64
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites128
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites192
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites256
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites320
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites384
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites448
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites512
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites576
+  simp only [List.drop_drop, Nat.reduceAdd]
+  apply all_of_take_drop 64 checkSites640
+  simp only [List.drop_drop, Nat.reduceAdd]
+  exact checkSites704
 
 theorem frame_graph_start : (⟨⟨0,0,[]⟩, instructionAt ⟨0, by decide⟩⟩ : FrameSite) ∈ stackSites := by
   decide +kernel
