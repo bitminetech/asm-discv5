@@ -32,8 +32,9 @@ theorem child_outcome {api g table socket endpoint payload s}
       t.regs.rax = BitVec.ofNat 64 (datagramLayout socket endpoint).length ∧
       (∀ i < 32, t.mem.read (sockaddrAddress s + BitVec.ofNat 64 i) =
         ((datagramLayout socket endpoint).byte i).toBitVec) ∧
-      Linux.Saved s t ∧ Linux.encodeEvent s t {} := by
-  obtain ⟨t, trace, edge, cost, typed, abi, _, framed, changedOnlySockaddr⟩ :=
+      Linux.Saved s t ∧ Linux.encodeEvent s t {} ∧
+      trace = Discv5.ShellSockaddr.X86_64.nativeTrace .macos (childEntry s) := by
+  obtain ⟨t, trace, edge, cost, typed, abi, _, framed, changedOnlySockaddr, observed⟩ :=
     checked_child entry (child_frame entry) rfl entry.live rfl rfl rfl
       (child_continuation s) (child_formation entry)
   have returnPC : t.rip = s.rip + 81 := abi.2.1.trans (child_continuation s)
@@ -49,7 +50,7 @@ theorem child_outcome {api g table socket endpoint payload s}
     simpa [datagramLayout, Discv5.ShellSockaddr.X86_64.family, Discv5.ShellSockaddr.X86_64.output,
       Discv5.ShellSockaddr.X86_64.profileABI, familyValue, child_pointer] using typed
   refine ⟨t, trace, edge, cost, ⟨abi.1, framed, stack, ?_, ?_, ?_⟩, returnPC,
-    layoutPair.1, layoutPair.2, ?_, ?_⟩
+    layoutPair.1, layoutPair.2, ?_, ?_, observed⟩
   · exact abi.2.2.2 .rbx (by simp)
   · exact abi.2.2.2 .rbp (by simp)
   · exact abi.2.2.2 .r12 (by simp)
@@ -120,7 +121,7 @@ theorem destination_step {api g table socket action s v}
     (entry : ScopedEntry api g table socket action s) (prep : Prepared api s v)
     (pc : v.rip = s.rip + 81) :
     ∃ trace, Replay api g table socket s.rip (continuation s) .idle v trace [] .idle
-      (routeDestination v) ∧ trace.length = 3 := by
+      (routeDestination v) ∧ trace.length = 3 ∧ trace = routeTrace s := by
   have live1 : (setFamilyError v).ms = none := prep.live
   have live2 : (testDestination v).ms = none := prep.live
   have setErr : step ⟨.mov .d (.reg .r13) (.imm 47), 6⟩ v = setFamilyError v := by
@@ -153,7 +154,11 @@ theorem destination_step {api g table socket action s v}
   have a := entry.userStep prep.frame (.wrapper ⟨20, by decide⟩) startPC prep.live setErr .idle
   have b := entry.userStep frame1 (.wrapper ⟨21, by decide⟩) at1 live1 test .idle
   have d := entry.userStep frame2 (.wrapper ⟨22, by decide⟩) at2 live2 branch .idle
-  exact ⟨_, .extend a (.extend b (.extend d (.empty _ _))), rfl⟩
+  refine ⟨_, .extend a (.extend b (.extend d (.empty _ _))), rfl, ?_⟩
+  change [Observation.ordinary ⟨v.rip, 6, none, none⟩, Observation.ordinary ⟨(setFamilyError v).rip, 3, none, none⟩,
+    Observation.ordinary ⟨(testDestination v).rip, 2, none, none⟩] = _
+  rw [pc, at1, at2]
+  rfl
 
 theorem sockaddr_length_cases (socket : Socket) (endpoint : UDPEndpoint) :
     (datagramLayout socket endpoint).length = 0 ∨

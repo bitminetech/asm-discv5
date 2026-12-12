@@ -89,14 +89,15 @@ theorem call_errno {api g table socket act s v} (entry : ScopedEntry api g table
       t.rip = s.rip + 128 ∧ t.ms = none ∧ Frame api s t ∧
       t.regs.rax = api.threadErrno ∧ t.regs.rsp = s.regs.rsp - 184 ∧ t.regs.r12 = s.regs.rdx ∧
       t.mem.readSize .d api.threadErrno = code.toBitVec.zeroExtend 64 ∧
-      Linux.Saved s t ∧ Linux.encodeEvent s t {} := by
+      Linux.Saved s t ∧ Linux.encodeEvent s t {} ∧
+      trace = [importObservation s .errno, .errno api.errno api.threadErrno] := by
   have slotWithin (i : Nat) (hi : i < 8) :
       (Linux.frame s.regs.rsp).Contains (v.regs.rsp - 8 + BitVec.ofNat 64 i) := by
     rw [sp, BitVec.sub_sub]
     change (Linux.frame s.regs.rsp).Contains (s.regs.rsp - 192#64 + BitVec.ofNat 64 i)
     simpa only [BitVec.add_zero] using stack_span entry (n := 192) (off := 0) (i := i) (by decide) (by omega)
-  obtain ⟨_, u, got, gotLen, atErrno, uLive, _, frame, uSp, ret, uMem, uR12⟩ :=
-    entry.reachesBoundImport .errno live stable pc slotWithin (.errorPending code)
+  obtain ⟨_, u, got, gotLen, atErrno, uLive, _, frame, uSp, ret, uMem, uR12, importObserved⟩ :=
+    entry.reachesBoundImport .errno live stable pc slotWithin (.errorPending code) sp
   have exactSP : u.regs.rsp = s.regs.rsp - 192 := by
     rw [uSp, sp, BitVec.sub_sub]
     rfl
@@ -125,7 +126,7 @@ theorem call_errno {api g table socket act s v} (entry : ScopedEntry api g table
     rw [exactSP, BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.add_assoc]
     rfl
   refine ⟨_, _, got.append (.extend edge (.empty _ _)), by simp [gotLen], ?_, uLive, frame, rfl,
-    fits, uR12.trans pointer, errnoOK, ?_, ?_⟩
+    fits, uR12.trans pointer, errnoOK, ?_, ?_, ?_⟩
   · change u.mem.readSize .q u.regs.rsp = s.rip + 128
     simpa [returnPC, callOffset, BitVec.add_assoc] using ret
   · intro i hi
@@ -151,6 +152,8 @@ theorem call_errno {api g table socket act s v} (entry : ScopedEntry api g table
     have first := equiv 0 (by decide)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at first
     exact ⟨first.trans event.1, (equiv 8 (by decide)).trans event.2.1, (equiv 16 (by decide)).trans event.2.2⟩
+  · rw [importObserved, atErrno]
+    rfl
 
 theorem load_errno_replay {api g table socket act s v}
     (entry : ScopedEntry api g table socket act s) (code : UInt32)
@@ -160,7 +163,7 @@ theorem load_errno_replay {api g table socket act s v}
     let w := loadError v
     ∃ trace, Replay api g table socket s.rip (continuation s) .errorRead v trace [] .errorRead w ∧
       trace.length = 1 ∧ w.rip = s.rip + 131 ∧ w.regs.r13 = code.toBitVec.zeroExtend 64 ∧
-      w.mem = v.mem ∧ w.ms = v.ms ∧ w.regs.rsp = v.regs.rsp ∧ w.regs.r12 = v.regs.r12 := by
+      w.mem = v.mem ∧ w.ms = v.ms ∧ w.regs.rsp = v.regs.rsp ∧ w.regs.r12 = v.regs.r12 ∧ trace = [ordinaryAt s 128 3 (some (api.threadErrno, 4))] := by
   obtain ⟨err, next, mem⟩ := errno_load v live api.threadErrno code ptr value
   have nextPC : (loadError v).rip = s.rip + 131 := by
     rw [next, pc, BitVec.add_assoc]
@@ -174,7 +177,17 @@ theorem load_errno_replay {api g table socket act s v}
     exact ⟨rfl, rfl, rfl⟩
   have read := entry.userStep (t := v) (u := loadError v) stable (.wrapper ⟨33, by decide⟩)
     pc live rfl .errorRead
-  exact ⟨_, .extend read (.empty _ _), rfl, nextPC, err, mem, frameFacts.1, frameFacts.2.1, frameFacts.2.2⟩
+  refine ⟨_, .extend read (.empty _ _), rfl, nextPC, err, mem, frameFacts.1, frameFacts.2.1, frameFacts.2.2, ?_⟩
+  let ea : Ea := {base := some .rax}
+  have address : ea.addr v (v.rip + 3#64) = api.threadErrno := by
+    simp [ea, Ea.addr, Ea.offset, Regs.get, ptr]
+  change [Observation.ordinary ⟨v.rip, 3, some (ea.addr v (v.rip + 3#64), 4), none⟩] = _
+  rw [address, pc]
+  rfl
+
+def errnoTrace (api : APIs) (s : Cpu) : List Observation :=
+  [importObservation s .errno, .errno api.errno api.threadErrno,
+    ordinaryAt s 128 3 (some (api.threadErrno, 4))]
 
 theorem fails_to_return {api g table socket s endpoint payload}
     (entry : ScopedEntry api g table socket (.send endpoint payload) s)
@@ -183,8 +196,10 @@ theorem fails_to_return {api g table socket s endpoint payload}
     let request : Request := ⟨socket.descriptor, socket.identity,
       (List.range (datagramLayout socket endpoint).length).map (datagramLayout socket endpoint).byte, payload⟩
     ∃ trace t, Finished api g table socket s t trace [(request, .rejected code)] ∧ trace.length ≤ 73 ∧
-      Returned api s t ∧ Linux.encodeEvent s t {error := UInt64.ofNat code.toNat} := by
-  obtain ⟨_, native, before, len, atSend, live, sp, ret, args, stable, requested, saved, event, eventPtr⟩ :=
+      Returned api s t ∧ Linux.encodeEvent s t {error := UInt64.ofNat code.toNat} ∧
+      trace = observedSend api s socket endpoint payload.length ++ replyTestTrace s ++
+        errnoTrace api s ++ storeTrace s ++ returnTailTrace s := by
+  obtain ⟨_, native, before, len, atSend, live, sp, ret, args, stable, requested, saved, event, eventPtr, callsObserved, argsObserved⟩ :=
     native_reachable entry nonempty
   have desc : (asRequest native socket).descriptor = socket.descriptor := by rw [requested]
   have send := send_reply_reached entry (.rejected code) live atSend sp ret args desc codeOK
@@ -194,7 +209,7 @@ theorem fails_to_return {api g table socket s endpoint payload}
   have sign : after.regs.rax.msb = true := by
     change (-1#64).msb = true
     decide
-  obtain ⟨_, branch, branchLen⟩ := reply_replay entry (.errorPending code) afterFrame live testPC
+  obtain ⟨_, branch, branchLen, branchObserved⟩ := reply_replay entry (.errorPending code) afterFrame live testPC
   have pc : (branchReply after).rip = s.rip + 122 := by
     change after.rip + (if after.regs.rax.msb then 5 else 19) = _
     rw [testPC, sign]
@@ -209,10 +224,10 @@ theorem fails_to_return {api g table socket s endpoint payload}
   obtain ⟨savedAfter, eventAfter⟩ :=
     saved_and_event (w := branchReply after) entry memFrame saved event
   obtain ⟨_, errno, invokeErrno, errnoLen, errnoPC, errnoLive, afterErrnoFrame, ptr,
-    errnoSP, eventAddress, lookup, errnoSaved, errnoEvent⟩ :=
+    errnoSP, eventAddress, lookup, errnoSaved, errnoEvent, errnoObserved⟩ :=
     call_errno (v := branchReply after) entry code live afterFrame pc (native_sp_back sp) eventPtr
       currentError savedAfter eventAfter
-  obtain ⟨_, load, loadLen, loadPC, value, mem, loadLive, loadSP, loadPtr⟩ :=
+  obtain ⟨_, load, loadLen, loadPC, value, mem, loadLive, loadSP, loadPtr, loadObserved⟩ :=
     load_errno_replay entry code afterErrnoFrame errnoLive errnoPC ptr lookup
   have loadedFrame : Frame api s (loadError errno) := by
     intro a outside
@@ -223,7 +238,7 @@ theorem fails_to_return {api g table socket s endpoint payload}
     rw [mem]
     exact errnoSaved i hi
   have loadedEvent : Linux.encodeEvent s (loadError errno) {} := Linux.event_copy {} mem errnoEvent
-  obtain ⟨_, t, finish, finishLen, abi, published⟩ := rejects_to_return entry .errorRead
+  obtain ⟨_, t, finish, finishLen, abi, published, finishObserved⟩ := rejects_to_return entry .errorRead
     (loadLive.trans errnoLive) loadedFrame loadedSaved loadedEvent loadPC
       (loadSP.trans errnoSP) (loadPtr.trans eventAddress)
   have history := before.append (.extend send (branch.append (invokeErrno.append (load.append finish))))
@@ -235,8 +250,10 @@ theorem fails_to_return {api g table socket s endpoint payload}
     rw [BitVec.toNat_setWidth_of_le (by decide), UInt32.toNat_toBitVec, BitVec.toNat_ofNat]
     exact (Nat.mod_eq_of_lt (by omega)).symm
   rw [codeWord] at published
-  refine ⟨_, t, ⟨.errorRead, history, abi.pc⟩, ?_, abi, published⟩
-  simp only [List.length_append, List.length_cons, List.length_nil]
-  omega
+  refine ⟨_, t, ⟨.errorRead, history, abi.pc⟩, ?_, abi, published, ?_⟩
+  · simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
+  · simp only [observedSend, callsObserved, argsObserved, atSend, branchObserved, errnoObserved,
+      loadObserved, finishObserved, errnoTrace, List.append_assoc, List.cons_append, List.nil_append]
 
 end Discv5.ShellSend.X86_64.MacOS

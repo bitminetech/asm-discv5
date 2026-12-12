@@ -1,3 +1,4 @@
+import Models.Discv5ShellSendX86_64MacOSTrace
 import Models.Discv5ShellSendX86_64MacOSEntry
 import Proofs.Discv5ShellSendX86_64MacOSReplay
 import Proofs.Discv5ShellSendX86_64MacOSCalls
@@ -142,13 +143,13 @@ theorem ScopedEntry.reachesBoundImport {api g table socket act initial caller}
     (stable : Frame api initial caller) (pc : caller.rip = initial.rip + callOffset name)
     (callSlotWithin : ∀ i < 8,
       (frame initial.regs.rsp).Contains (caller.regs.rsp - 8 + BitVec.ofNat 64 i))
-    (p : Phase) :
+    (p : Phase) (sp : caller.regs.rsp = initial.regs.rsp - 184) :
     ∃ trace t, Replay api g table socket initial.rip (continuation initial) p caller trace [] p t ∧
       trace.length = 1 ∧ t.rip = api.address name ∧ t.ms = none ∧
       arguments t = arguments caller ∧ Frame api initial t ∧ t.regs.rsp = caller.regs.rsp - 8 ∧
       t.mem.readSize .q t.regs.rsp = returnPC initial.rip name ∧
       t.mem = caller.mem.writeN (caller.regs.rsp - 8) (returnPC initial.rip name) 8 ∧
-      t.regs.r12 = caller.regs.r12 := by
+      t.regs.r12 = caller.regs.r12 ∧ trace = [importObservation initial name] := by
   have callOpcode : (Site.wrapper (importSite name)).instruction = importCall name := by
     cases name <;> rfl
   have callPC : caller.rip = (Site.wrapper (importSite name)).address initial.rip := by
@@ -168,7 +169,19 @@ theorem ScopedEntry.reachesBoundImport {api g table socket act initial caller}
     rw [Discv5.Bucket.X86_64.writeN_outside, stable a outside]
     intro i fits equal
     exact outside (.inl (equal ▸ callSlotWithin i fits))
-  refine ⟨_, u, .extend callRun (.empty _ _), rfl, rfl, live, rfl, uStable, rfl, ?_, rfl, rfl⟩
-  exact Discv5.Bucket.X86_64.read_write_word _ _ _
+  refine ⟨_, u, .extend callRun (.empty _ _), rfl, rfl, live, rfl, uStable, rfl, ?_, rfl, rfl, ?_⟩
+  · exact Discv5.Bucket.X86_64.read_write_word _ _ _
+  · have slot : caller.regs.rsp - 8#64 = initial.regs.rsp - 192#64 := by
+      rw [sp, BitVec.sub_sub]
+      rfl
+    change [Observation.ordinary (observe caller (Site.wrapper (importSite name)).instruction)] = _
+    rw [callOpcode]
+    have address : caller.rip + 6#64 + callDisp name = slotPC initial.rip name := by
+      rw [pc]
+      rfl
+    change [Observation.ordinary ⟨caller.rip, 6, some (caller.rip + 6#64 + callDisp name, 8),
+      some (caller.regs.rsp - 8#64, 8)⟩] = _
+    rw [address, slot, pc]
+    rfl
 
 end Discv5.ShellSend.X86_64.MacOS

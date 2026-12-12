@@ -1,3 +1,4 @@
+import Models.Discv5ShellSendX86_64MacOSTrace
 import Proofs.Discv5ShellSendX86_64MacOSMemory
 import Proofs.Discv5ShellSendX86_64MacOSResult
 import Proofs.Discv5ShellSendX86_64LinuxPrepare
@@ -30,24 +31,31 @@ theorem Replay.append {api g table socket base stop p q r s t u before after fir
 theorem push_run {api g table socket act s}
     (entry : ScopedEntry api g table socket act s) (n : Nat) (fit : n ≤ 6) :
     ∃ trace, Replay api g table socket s.rip (continuation s)
-        .idle s trace [] .idle (afterPush s n) ∧ trace.length = n := by
+        .idle s trace [] .idle (afterPush s n) ∧ trace.length = n ∧ trace = pushTrace s n := by
   induction n with
   | zero =>
     rw [first_push_state]
-    exact ⟨[], .empty _ _, rfl⟩
+    exact ⟨[], .empty _ _, rfl, rfl⟩
   | succ n ih =>
-    obtain ⟨trace, pre, len⟩ := ih (by omega)
+    obtain ⟨trace, pre, len, written⟩ := ih (by omega)
     let slot : WrapperSite := ⟨n, by change n < 44; omega⟩
     have frame : Frame api s (afterPush s n) := spill_frame entry n (by omega)
     have edge := entry.userStep frame (.wrapper slot) rfl entry.live
       (push_step s entry.live n (by omega)) .idle
-    refine ⟨_, pre.append (.extend edge (.empty _ _)), ?_⟩
-    simp [len]
+    refine ⟨_, pre.append (.extend edge (.empty _ _)), by simp [len], ?_⟩
+    rw [written, pushTrace]
+    have instruction := (push_slot n (by omega)).1
+    change pushTrace s n ++ [Observation.ordinary (observe (afterPush s n) (siteInstr slot))] = _
+    rw [instruction]
+    change _ ++ [ordinaryAt s eagerOffsets[n]! _ none (some (spillAddress s n - 8, 8))] = _
+    have sp : spillAddress s n - (8 : Val) = spillAddress s (n+1) :=
+      Discv5.Bucket.X86_64.spill_one_less s n
+    rw [sp]
 
 theorem local_run {api g table socket act s}
     (entry : ScopedEntry api g table socket act s) :
     ∃ trace, Replay api g table socket s.rip (continuation s)
-      .idle (afterPush s 6) trace [] .idle (allocate s) ∧ trace.length = 1 := by
+      .idle (afterPush s 6) trace [] .idle (allocate s) ∧ trace.length = 1 ∧ trace = [ordinaryAt s 10 7] := by
   have sLive : (afterPush s 6).ms = none := entry.live
   have eq : locals s = allocate s := by
     unfold locals
@@ -58,12 +66,12 @@ theorem local_run {api g table socket act s}
       eagerOffsets, linuxOffsets]
   have edge := entry.userStep (t := afterPush s 6) (spill_frame entry 6 (by decide)) (.wrapper ⟨6, by decide⟩)
     rfl sLive eq .idle
-  exact ⟨_, .extend edge (.empty _ _), rfl⟩
+  exact ⟨_, .extend edge (.empty _ _), rfl, rfl⟩
 
 theorem move_run {api g table socket act s}
     (entry : ScopedEntry api g table socket act s) (n : Nat) (fit : n < 3) :
     ∃ trace, Replay api g table socket s.rip (continuation s)
-      .idle (moveArgs s n) trace [] .idle (moveArgs s (n + 1)) ∧ trace.length = 1 := by
+      .idle (moveArgs s n) trace [] .idle (moveArgs s (n + 1)) ∧ trace.length = 1 ∧ trace = [ordinaryAt s (17+3*n) 3] := by
   have stable (k : Nat) : Frame api s (moveArgs s k) := spill_frame entry 6 (by decide)
   have live (k : Nat) : (moveArgs s k).ms = none := entry.live
   have which : n = 0 ∨ n = 1 ∨ n = 2 := by omega
@@ -73,19 +81,19 @@ theorem move_run {api g table socket act s}
       simp [moveArgs, allocate, Linux.afterPush, Regs.set, Regs.get, Cpu.getReg, Value.writeView,
         Value.trunc_q, BitVec.add_assoc]
     exact ⟨_, .extend (entry.userStep (stable 0) (.wrapper ⟨7, by decide⟩) rfl (live 0) eq .idle)
-      (.empty _ _), rfl⟩
+      (.empty _ _), rfl, rfl⟩
   · have eq : step ⟨.mov .q (.reg .rbp) (.reg .rsi), 3⟩ (moveArgs s 1) = moveArgs s 2 := by
       rw [step_mov_reg_reg .q .rbp .rsi (live 1)]
       simp [moveArgs, allocate, Linux.afterPush, Regs.set, Regs.get, Cpu.getReg, Value.writeView,
         Value.trunc_q, BitVec.add_assoc]
     exact ⟨_, .extend (entry.userStep (stable 1) (.wrapper ⟨8, by decide⟩) rfl (live 1) eq .idle)
-      (.empty _ _), rfl⟩
+      (.empty _ _), rfl, rfl⟩
   · have eq : step ⟨.mov .q (.reg .r12) (.reg .rdx), 3⟩ (moveArgs s 2) = moveArgs s 3 := by
       rw [step_mov_reg_reg .q .r12 .rdx (live 2)]
       simp [moveArgs, allocate, Linux.afterPush, Regs.set, Regs.get, Cpu.getReg, Value.writeView,
         Value.trunc_q, BitVec.add_assoc]
     exact ⟨_, .extend (entry.userStep (stable 2) (.wrapper ⟨9, by decide⟩) rfl (live 2) eq .idle)
-      (.empty _ _), rfl⟩
+      (.empty _ _), rfl, rfl⟩
 
 theorem event_frame {api g table socket act s}
     (entry : ScopedEntry api g table socket act s) (n : Nat) (fit : n ≤ 3) :
@@ -100,7 +108,7 @@ theorem event_frame {api g table socket act s}
 theorem event_run {api g table socket act s}
     (entry : ScopedEntry api g table socket act s) (n : Nat) (fit : n < 3) :
     ∃ trace, Replay api g table socket s.rip (continuation s)
-      .idle (afterEvent s n) trace [] .idle (afterEvent s (n + 1)) ∧ trace.length = 1 := by
+      .idle (afterEvent s n) trace [] .idle (afterEvent s (n + 1)) ∧ trace.length = 1 ∧ trace = [eventTrace s n] := by
   let site : WrapperSite := ⟨10+n, by change 10+n < 44; omega⟩
   let insn : Instr := ⟨.mov .q (.mem {base := some .r12, disp := BitVec.ofNat 64 (8*n)})
       (.imm (eventWord n)), if n = 0 then 8 else 9⟩
@@ -118,23 +126,37 @@ theorem event_run {api g table socket act s}
       simp [insn, step, Cpu.stopped, entry.live, allocate, Linux.afterPush,
         Cpu.readOperand, Cpu.writeOperand, Cpu.writeMem, Cpu.setRip, wellFormed2, Operand.isMem,
         Ea.addr, Ea.offset, afterEvent, moveArgs, eventMemory, eventWord, Regs.get, BitVec.add_assoc, linuxOffsets]
-  exact ⟨_, .extend (entry.userStep (event_frame entry n (by omega)) (.wrapper site) pc live exec .idle)
-    (.empty _ _), rfl⟩
+  refine ⟨_, .extend (entry.userStep (event_frame entry n (by omega)) (.wrapper site) pc live exec .idle)
+    (.empty _ _), rfl, ?_⟩
+  change siteInstr site = insn at code
+  change [Observation.ordinary (observe (afterEvent s n) (siteInstr site))] = _
+  rw [code]
+  have r12 : (afterEvent s n).regs.get .r12 = s.regs.rdx := rfl
+  have address : (Ea.addr {base := some .r12, disp := BitVec.ofNat 64 (8*n)}
+      (afterEvent s n) ((afterEvent s n).rip + BitVec.ofNat 64 insn.len)) =
+      s.regs.rdx + BitVec.ofNat 64 (8*n) := by
+    simp [Ea.addr, Ea.offset, r12]
+  change [Observation.ordinary ⟨(afterEvent s n).rip, insn.len, none,
+    some (Ea.addr _ (afterEvent s n) _, 8)⟩] = _
+  rw [address, pc]
+  rfl
 
 theorem preamble {api g table socket act s} (entry : ScopedEntry api g table socket act s) :
     ∃ trace, Replay api g table socket s.rip (continuation s)
-      .idle s trace [] .idle (afterEvent s 3) ∧ trace.length = 13 := by
-  obtain ⟨_, pushes, np⟩ := push_run entry 6 (by decide)
-  obtain ⟨_, allocation, na⟩ := local_run entry
-  obtain ⟨_, move0, nm0⟩ := move_run entry 0 (by decide)
-  obtain ⟨_, move1, nm1⟩ := move_run entry 1 (by decide)
-  obtain ⟨_, move2, nm2⟩ := move_run entry 2 (by decide)
-  obtain ⟨_, event0, ne0⟩ := event_run entry 0 (by decide)
-  obtain ⟨_, event1, ne1⟩ := event_run entry 1 (by decide)
-  obtain ⟨_, event2, ne2⟩ := event_run entry 2 (by decide)
+      .idle s trace [] .idle (afterEvent s 3) ∧ trace.length = 13 ∧ trace = headTrace s := by
+  obtain ⟨_, pushes, np, at_np⟩ := push_run entry 6 (by decide)
+  obtain ⟨_, allocation, na, at_na⟩ := local_run entry
+  obtain ⟨_, move0, nm0, at_nm0⟩ := move_run entry 0 (by decide)
+  obtain ⟨_, move1, nm1, at_nm1⟩ := move_run entry 1 (by decide)
+  obtain ⟨_, move2, nm2, at_nm2⟩ := move_run entry 2 (by decide)
+  obtain ⟨_, event0, ne0, at_ne0⟩ := event_run entry 0 (by decide)
+  obtain ⟨_, event1, ne1, at_ne1⟩ := event_run entry 1 (by decide)
+  obtain ⟨_, event2, ne2, at_ne2⟩ := event_run entry 2 (by decide)
   refine ⟨_, pushes.append (allocation.append (move0.append (move1.append (move2.append
-    (event0.append (event1.append event2)))))), ?_⟩
-  simp [np, na, nm0, nm1, nm2, ne0, ne1, ne2]
+    (event0.append (event1.append event2)))))), ?_, ?_⟩
+  · simp [np, na, nm0, nm1, nm2, ne0, ne1, ne2]
+  · rw [at_np, at_na, at_nm0, at_nm1, at_nm2, at_ne0, at_ne1, at_ne2]
+    rfl
 
 theorem ScopedEntry.siteCanonical {api g table socket act s}
     (entry : ScopedEntry api g table socket act s) (site : Site) :
@@ -150,7 +172,7 @@ def startingBranch (s : Cpu) : Cpu :=
 theorem dispatch {api g table socket act s}
     (entry : ScopedEntry api g table socket act s) :
     ∃ trace, Replay api g table socket s.rip (continuation s)
-      .idle (afterEvent s 3) trace [] .idle (startingBranch s) ∧ trace.length = 3 := by
+      .idle (afterEvent s 3) trace [] .idle (startingBranch s) ∧ trace.length = 3 ∧ trace = dispatchTrace s := by
   have live0 : (afterEvent s 3).ms = none := entry.live
   have live1 : (afterErrorDefault s).ms = none := entry.live
   have live2 : (afterKindTest s).ms = none := entry.live
@@ -189,7 +211,15 @@ theorem dispatch {api g table socket act s}
   have x := entry.userStep startFrame (.wrapper ⟨13, by decide⟩) rfl live0 default .idle
   have y := entry.userStep defaultFrame (.wrapper ⟨14, by decide⟩) rfl live1 cmp .idle
   have z := entry.userStep compareFrame (.wrapper ⟨15, by decide⟩) rfl live2 branch .idle
-  exact ⟨_, .extend x (.extend y (.extend z (.empty _ _))), rfl⟩
+  refine ⟨_, .extend x (.extend y (.extend z (.empty _ _))), rfl, ?_⟩
+  change [Observation.ordinary ⟨(afterEvent s 3).rip, 6, none, none⟩,
+    .ordinary ⟨(afterErrorDefault s).rip, 5, some (ea.addr (afterErrorDefault s) ((afterErrorDefault s).rip + 5), 8), none⟩,
+    .ordinary ⟨(afterKindTest s).rip, 2, none, none⟩] = _
+  have rbp : (afterErrorDefault s).regs.get .rbp = s.regs.rsi := rfl
+  have address : ea.addr (afterErrorDefault s) ((afterErrorDefault s).rip + 5) = s.regs.rsi + 8 := by
+    simp [ea, Ea.addr, Ea.offset, rbp]
+  rw [address]
+  simp [dispatchTrace, ordinaryAt, afterKindTest, afterErrorDefault, afterEvent, linuxOffsets, BitVec.add_assoc]
 
 
 theorem stack_separate_event {api g table socket act s}

@@ -58,7 +58,7 @@ theorem child_frame {api g table socket act s} (entry : ScopedEntry api g table 
 theorem walkToChild {api g table socket endpoint payload s}
     (entry : ScopedEntry api g table socket (.send endpoint payload) s) :
     ∃ trace, Replay api g table socket s.rip (continuation s)
-      .idle (startingBranch s) trace [] .idle (childEntry s) ∧ trace.length = 4 := by
+      .idle (startingBranch s) trace [] .idle (childEntry s) ∧ trace.length = 4 ∧ trace = childSetupTrace s := by
   have live0 : (startingBranch s).ms = none := entry.live
   have live1 : (endpointArg s).ms = none := entry.live
   have live2 : (familyArg s).ms = none := entry.live
@@ -107,7 +107,27 @@ theorem walkToChild {api g table socket endpoint payload s}
   have b := entry.userStep stable1 (.wrapper ⟨17, by decide⟩) rfl live1 familyExec .idle
   have c := entry.userStep stable2 (.wrapper ⟨18, by decide⟩) rfl live2 sockaddrExec .idle
   have d := entry.userStep stable3 (.wrapper ⟨19, by decide⟩) rfl live3 callExec .idle
-  exact ⟨_, .extend a (.extend b (.extend c (.extend d (.empty _ _)))), rfl⟩
+  refine ⟨_, .extend a (.extend b (.extend c (.extend d (.empty _ _)))), rfl, ?_⟩
+  have branchPC : (startingBranch s).rip = s.rip + 65 := startPC
+  have sp : (sockaddrArgs s).regs.rsp - 8 = s.regs.rsp - 192 := by
+    change s.regs.rsp - 184#64 - 8#64 = s.regs.rsp - 192#64
+    rw [BitVec.sub_sub]
+    rfl
+  change [Observation.ordinary (observe (startingBranch s) (siteInstr ⟨16, by decide⟩)),
+    Observation.ordinary (observe (endpointArg s) (siteInstr ⟨17, by decide⟩)),
+    Observation.ordinary (observe (familyArg s) (siteInstr ⟨18, by decide⟩)),
+    Observation.ordinary (observe (sockaddrArgs s) (siteInstr ⟨19, by decide⟩))] = _
+  unfold childSetupTrace
+  rw [show observe (startingBranch s) (siteInstr ⟨16, by decide⟩) =
+    ⟨s.rip + 65, 4, none, none⟩ by rw [← branchPC]; rfl]
+  have familyAddress : familyEA.addr (endpointArg s) ((endpointArg s).rip + 4#64) =
+      s.regs.rdi + 8#64 := by
+    simp [familyEA, Ea.addr, Ea.offset, show (endpointArg s).regs.get .rbx = s.regs.rdi from rfl]
+  change [_, Observation.ordinary ⟨_, 4, some (familyEA.addr (endpointArg s)
+      ((endpointArg s).rip + 4#64), 8), none⟩, _,
+      Observation.ordinary ⟨_, 5, none, some ((sockaddrArgs s).regs.rsp - 8, 8)⟩] = _
+  rw [sp, familyAddress]
+  rfl
 
 theorem child_formation {api} {g : Grants} {table socket endpoint payload s}
     (entry : ScopedEntry api g table socket (.send endpoint payload) s) :

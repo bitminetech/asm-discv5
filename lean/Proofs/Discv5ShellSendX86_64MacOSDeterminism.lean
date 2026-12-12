@@ -112,24 +112,73 @@ theorem Edge.unique {api g table socket base stop p s a b x y q r t u}
         cases errAgain
         exact ⟨rfl, rfl, rfl, rfl⟩
 
+theorem Replay.unique_at {api g table socket base stop p s a b x y q r t u target}
+    (separate : DisjointPC base api) (reply : Completion)
+    (first : Replay api g table socket base stop p s a x q t)
+    (second : Replay api g table socket base stop p s b y r u)
+    (aReply : Compatible reply x) (bReply : Compatible reply y)
+    (ends : t.rip = target) (alsoEnds : u.rip = target)
+    (cut : ∀ {k l v w trace effects}, v.rip = target →
+      Edge api g table socket base stop k v trace effects l w → Compatible reply effects → False) :
+    a = b ∧ x = y ∧ q = r ∧ t = u := by
+  induction first generalizing b y r u with
+  | empty =>
+    cases second with
+    | empty => exact ⟨rfl, rfl, rfl, rfl⟩
+    | extend edge _ => exact (cut ends edge bReply.head).elim
+  | extend edge run ih =>
+    cases second with
+    | empty => exact (cut alsoEnds edge aReply.head).elim
+    | extend next suffix =>
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := edge.unique separate reply next aReply.head bReply.head
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := ih suffix aReply.tail bReply.tail ends alsoEnds
+      exact ⟨rfl, rfl, rfl, rfl⟩
+
 theorem Replay.unique {api g table socket base stop p s a b x y q r t u}
     (separate : DisjointPC base api) (reply : Completion)
     (first : Replay api g table socket base stop p s a x q t)
     (second : Replay api g table socket base stop p s b y r u)
     (aReply : Compatible reply x) (bReply : Compatible reply y)
     (ends : t.rip = stop) (alsoEnds : u.rip = stop) :
-    a = b ∧ x = y ∧ q = r ∧ t = u := by
-  induction first generalizing b y r u with
-  | empty =>
-    cases second with
-    | empty => exact ⟨rfl, rfl, rfl, rfl⟩
-    | extend edge _ => exact (edge.away ends).elim
-  | extend edge run ih =>
-    cases second with
-    | empty => exact (edge.away alsoEnds).elim
-    | extend next suffix =>
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := edge.unique separate reply next aReply.head bReply.head
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := ih suffix aReply.tail bReply.tail ends alsoEnds
-      exact ⟨rfl, rfl, rfl, rfl⟩
+    a = b ∧ x = y ∧ q = r ∧ t = u :=
+  first.unique_at separate reply second aReply bReply ends alsoEnds fun atStop edge _ => edge.away atStop
+
+private theorem invalid_reply_cut {api g table socket base stop p s trace effects q t}
+    (separate : DisjointPC base api) (native : s.rip = api.sendto)
+    (edge : Edge api g table socket base stop p s trace effects q t)
+    (compatible : Compatible (.rejected 0) effects) : False := by
+  cases edge with
+  | instruction site _ _ pc _ _ => exact separate.wrapperOS site .sendto (pc.symm.trans native)
+  | child _ pc _ => exact separate.childOS .sendto (pc.symm.trans native)
+  | errno _ error =>
+    cases error with
+    | returns atErrno => exact separate.imports (native.symm.trans atErrno)
+  | @send s t c _ sent =>
+    have fixed : c = .rejected 0 := compatible (asRequest s socket, c) (by simp)
+    cases sent with
+    | returns _ _ _ _ _ _ _ _ valid =>
+      rw [fixed] at valid
+      exact (by decide : ¬0 < (0 : UInt32).toNat) valid.1
+
+theorem Handoff.canonical {api g table socket s endpoint payload trace reason}
+    (entry : ScopedEntry api g table socket (.send endpoint payload) s)
+    (nonempty : (datagramLayout socket endpoint).length ≠ 0)
+    (terminal : Handoff api g table socket s trace reason) :
+    trace = observedSend api s socket endpoint payload.length ∧ trace.length ≤ 58 := by
+  cases terminal with
+  | atSend run away transfer =>
+    cases transfer with
+    | cancelled reason enabled pc =>
+      obtain ⟨_, t, expected, length, atSend, _, _, _, _, _, _, _, _, _, observed, args⟩ :=
+        native_reachable entry nonempty
+      have separate := disjointPC entry
+      obtain ⟨sameTrace, _, _, sameState⟩ := run.unique_at separate (.rejected 0) expected
+        (by simp [Compatible]) (by simp [Compatible]) pc atSend
+        (fun atSend edge allowed => invalid_reply_cut separate atSend edge allowed)
+      refine ⟨?_, ?_⟩
+      · rw [sameTrace, observed, sameState, atSend, args]
+        rfl
+      · simp only [sameTrace, List.length_append, List.length_singleton]
+        omega
 
 end Discv5.ShellSend.X86_64.MacOS

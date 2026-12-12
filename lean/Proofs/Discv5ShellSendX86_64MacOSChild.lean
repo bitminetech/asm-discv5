@@ -157,7 +157,8 @@ theorem checked_child {api g table socket endpoint payload s u}
       trace.length ≤ 26 ∧ Discv5.ShellSockaddr.X86_64.Result .macos u t endpoint ∧
       Discv5.ShellSockaddr.X86_64.Preserved u t ∧
       (∀ event ∈ trace, Discv5.ShellSockaddr.X86_64.EventGranted .macos g u event) ∧ Frame api s t ∧
-      (∀ a, ¬(Discv5.ShellSockaddr.X86_64.outputRegion u).Contains a → t.mem.read a = u.mem.read a) := by
+      (∀ a, ¬(Discv5.ShellSockaddr.X86_64.outputRegion u).Contains a → t.mem.read a = u.mem.read a) ∧
+      trace = Discv5.ShellSockaddr.X86_64.nativeTrace .macos u := by
   have checked := X86_64.MacOS.discv5_shell_sockaddr.equal
   have child := sockaddr_checks entry stable pc live sp src dst ret typed
   obtain ⟨t, trace, complete, cost, _⟩ := checked.termination g u child
@@ -174,7 +175,7 @@ theorem checked_child {api g table socket endpoint payload s u}
     simpa only [← same, pc, BitVec.add_zero] using byte
   have completed : Discv5.ShellSockaddr.X86_64.Completed .macos (childPC s.rip) (s.rip + 81) u trace t :=
     pc ▸ ret ▸ complete
-  refine ⟨t, trace, .child away pc completed, cost, result, abi, safety.1, ?_, safety.2⟩
+  refine ⟨t, trace, .child away pc completed, cost, result, abi, safety.1, ?_, safety.2, (Discv5.ShellSockaddr.X86_64.complete child complete).traceEq⟩
   intro a out
   obtain ⟨_, _, _, outIn, _⟩ := child_stack_geometry entry sp dst
   have unchanged : ¬ (Discv5.ShellSockaddr.X86_64.outputRegion u).Contains a :=

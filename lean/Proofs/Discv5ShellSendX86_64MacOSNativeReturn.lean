@@ -92,7 +92,7 @@ theorem event_store {api g table socket act s v}
     ∃ trace, Replay api g table socket s.rip (continuation s) phase v trace [] phase w ∧
       trace.length = 1 ∧ Frame api s w ∧ Linux.Saved s w ∧
       Linux.encodeEvent s w {error := UInt64.ofBitVec v.regs.r13} ∧
-      w.rip = s.rip + 136 := by
+      w.rip = s.rip + 136 ∧ trace = storeTrace s := by
   let ea : Ea := {base := some .r12, disp := 16}
   have addr : ea.addr v (v.rip + 5#64) = s.regs.rdx + 16#64 := by
     simp [ea, Ea.addr, Ea.offset, Regs.get, pointer]
@@ -104,7 +104,7 @@ theorem event_store {api g table socket act s v}
       (Linux.eventRegion s).Contains (s.regs.rdx + 16#64 + BitVec.ofNat 64 i) :=
     shift_span (entry.dataValid (Linux.eventRegion s) (by simp [writableRegions]))
       (off := 16) (width := 8) (by change 16 + 8 ≤ 24; decide) i fit
-  refine ⟨_, .extend write (.empty _ _), rfl, ?_, ?_, ?_, ?_⟩
+  refine ⟨_, .extend write (.empty _ _), rfl, ?_, ?_, ?_, ?_, ?_⟩
   · intro a outside
     change (v.mem.writeN (s.regs.rdx + 16) v.regs.r13 8).read a = _
     rw [writeN_outside, stable a outside]
@@ -143,6 +143,9 @@ theorem event_store {api g table socket act s v}
   · change v.rip + 5#64 = _
     rw [pc, BitVec.add_assoc]
     rfl
+  · change [Observation.ordinary ⟨v.rip, 5, none, some (ea.addr v (v.rip + 5#64), 8)⟩] = _
+    rw [addr, pc]
+    rfl
 
 theorem rejects_to_return {api g table socket act s v}
     (entry : ScopedEntry api g table socket act s) (phase : Phase)
@@ -151,20 +154,21 @@ theorem rejects_to_return {api g table socket act s v}
     (sp : v.regs.rsp = s.regs.rsp - 184) (pointer : v.regs.r12 = s.regs.rdx) :
     ∃ trace t, Replay api g table socket s.rip (continuation s) phase v trace [] phase t ∧
       trace.length = 10 ∧ Returned api s t ∧
-      Linux.encodeEvent s t {error := UInt64.ofBitVec v.regs.r13} := by
-  obtain ⟨store, writes, one, afterFrame, afterSaved, afterEvent, next⟩ :=
+      Linux.encodeEvent s t {error := UInt64.ofBitVec v.regs.r13} ∧ trace = storeTrace s ++ returnTailTrace s := by
+  obtain ⟨store, writes, one, afterFrame, afterSaved, afterEvent, next, storeEq⟩ :=
     event_store entry phase live stable saved event pc pointer
-  obtain ⟨tail, t, returns, length, sameMem, abi⟩ :=
+  obtain ⟨tail, t, returns, length, sameMem, abi, tailEq⟩ :=
     tail_replay (v := Linux.storeError s v) entry phase live afterFrame sp next afterSaved
-  refine ⟨store ++ tail, t, writes.append returns, by simp [one, length], abi, ?_⟩
+  refine ⟨store ++ tail, t, writes.append returns, by simp [one, length], abi, ?_, by rw [storeEq, tailEq]⟩
   exact Linux.event_copy _ sameMem afterEvent
 
 theorem rejects_action_kind {api g table socket s kind}
     (entry : ScopedEntry api g table socket (.other kind) s) :
     ∃ trace t, Finished api g table socket s t trace [] ∧ trace.length = 26 ∧
-      Returned api s t ∧ Linux.encodeEvent s t {error := 22} := by
-  obtain ⟨start, pre, startLength⟩ := preamble entry
-  obtain ⟨test, discriminate, testLength⟩ := dispatch entry
+      Returned api s t ∧ Linux.encodeEvent s t {error := 22} ∧
+      trace = headTrace s ++ dispatchTrace s ++ storeTrace s ++ returnTailTrace s := by
+  obtain ⟨start, pre, startLength, head⟩ := preamble entry
+  obtain ⟨test, discriminate, testLength, dispatchObserved⟩ := dispatch entry
   have actualKind : Linux.actionKind s = kind.toBitVec := entry.actionEncoded
   have notSend : Linux.actionKind s ≠ 1#64 := by
     rw [actualKind]
@@ -172,32 +176,36 @@ theorem rejects_action_kind {api g table socket s kind}
     exact entry.checkedAction (congrArg UInt64.ofBitVec equal)
   have pc : (startingBranch s).rip = s.rip + 131 := by
     simp [startingBranch, Cpu.setRip, notSend]
-  obtain ⟨tail, t, returns, tailLength, abi, event⟩ := rejects_to_return entry .idle
+  obtain ⟨tail, t, returns, tailLength, abi, event, tailObserved⟩ := rejects_to_return entry .idle
     (v := startingBranch s) entry.live (event_frame entry 3 (by decide)) (initialized_saved entry 3 (by decide))
     (Linux.event_initialized s) pc rfl rfl
   exact ⟨(start ++ test) ++ tail, t, ⟨.idle, (pre.append discriminate).append returns, abi.pc⟩,
-    by simp [startLength, testLength, tailLength], abi, event⟩
+    by simp [startLength, testLength, tailLength], abi, event, by
+      simp only [head, dispatchObserved, tailObserved, List.append_assoc]⟩
 
 theorem rejects_address_family {api g table socket s endpoint payload}
     (entry : ScopedEntry api g table socket (.send endpoint payload) s)
     (invalid : (datagramLayout socket endpoint).length = 0) :
     ∃ trace t, Finished api g table socket s t trace [] ∧ trace.length ≤ 59 ∧
-      Returned api s t ∧ Linux.encodeEvent s t {error := 47} := by
-  obtain ⟨_, start, startLen⟩ := preamble entry
-  obtain ⟨_, kind, kindLen⟩ := dispatch entry
-  obtain ⟨_, call, callLen⟩ := walkToChild entry
-  obtain ⟨child, _, childRun, childLen, prepared, atChildReturn, layout, _, childSaved, childEvent⟩ := child_outcome entry
-  obtain ⟨_, family, familyLen⟩ := destination_step entry prepared atChildReturn
+      Returned api s t ∧ Linux.encodeEvent s t {error := 47} ∧
+      trace = destinationTrace s ++ storeTrace s ++ returnTailTrace s := by
+  obtain ⟨_, start, startLen, startObserved⟩ := preamble entry
+  obtain ⟨_, kind, kindLen, kindObserved⟩ := dispatch entry
+  obtain ⟨_, call, callLen, callObserved⟩ := walkToChild entry
+  obtain ⟨child, _, childRun, childLen, prepared, atChildReturn, layout, _, childSaved, childEvent, childObserved⟩ := child_outcome entry
+  obtain ⟨_, family, familyLen, familyObserved⟩ := destination_step entry prepared atChildReturn
   have zero : child.regs.rax = 0#64 := by rw [layout, invalid]
   have pc : (routeDestination child).rip = s.rip + 131 := by
     simp [routeDestination, testDestination, setFamilyError, Cpu.setRip, zero, atChildReturn, BitVec.add_assoc]
-  obtain ⟨_, t, returns, tailLen, abi, event⟩ := rejects_to_return entry .idle
+  obtain ⟨_, t, returns, tailLen, abi, event, tailObserved⟩ := rejects_to_return entry .idle
     (v := routeDestination child) prepared.live prepared.frame childSaved childEvent pc prepared.stack prepared.event
   have full := start.append (kind.append (call.append ((Replay.extend childRun (.empty _ _)).append
     (family.append returns))))
-  refine ⟨_, t, ⟨.idle, full, abi.pc⟩, ?_, abi, event⟩
-  simp only [List.length_append, List.length_map, List.length_nil]
-  omega
+  refine ⟨_, t, ⟨.idle, full, abi.pc⟩, ?_, abi, event, ?_⟩
+  · simp only [List.length_append, List.length_map, List.length_nil]
+    omega
+  · simp only [destinationTrace, startObserved, kindObserved, callObserved, childObserved,
+      familyObserved, tailObserved, List.append_nil, List.append_assoc]
 
 def testReply (v : Cpu) : Cpu :=
   {v with flags := Flags.logic .q v.regs.rax (v.oracle.bits v.oracle.cursor) v.flags
@@ -210,7 +218,7 @@ def branchReply (v : Cpu) : Cpu :=
 theorem reply_replay {api g table socket act s v} (entry : ScopedEntry api g table socket act s)
     (phase : Phase) (stable : Frame api s v) (live : v.ms = none) (pc : v.rip = s.rip + 117) :
     ∃ trace, Replay api g table socket s.rip (continuation s) phase v trace [] phase (branchReply v) ∧
-      trace.length = 2 := by
+      trace.length = 2 ∧ trace = replyTestTrace s := by
   have execTest : step (siteInstr ⟨30, by decide⟩) v = testReply v := by
     change step ⟨.bin .test .q (.reg .rax) (.reg .rax), 3⟩ v = _
     rw [step_test_reg_reg .q .rax .rax live]
@@ -235,12 +243,19 @@ theorem reply_replay {api g table socket act s v} (entry : ScopedEntry api g tab
     rfl
   have test := entry.userStep stable (.wrapper ⟨30, by decide⟩) pc live execTest phase
   have branch := entry.userStep (t := testReply v) stable (.wrapper ⟨31, by decide⟩) nextPC live execBranch phase
-  exact ⟨_, .extend test (.extend branch (.empty _ _)), rfl⟩
+  refine ⟨_, .extend test (.extend branch (.empty _ _)), rfl, ?_⟩
+  change [Observation.ordinary ⟨v.rip, 3, none, none⟩, Observation.ordinary ⟨(testReply v).rip, 2, none, none⟩] = _
+  rw [pc, nextPC]
+  rfl
 
 theorem native_sp_back {s v : Cpu} (sp : v.regs.rsp = s.regs.rsp - 192) :
     v.regs.rsp + 8 = s.regs.rsp - 184 := by
   rw [sp, BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.add_assoc]
   rfl
+
+def observedSend (api : APIs) (s : Cpu) (socket : Socket) (endpoint : Discv5.ShellSockaddr.UDPEndpoint)
+    (payloadLength : Nat) : List Observation :=
+  sendPrefixTrace s ++ [.send api.sendto (issuedArguments s socket endpoint payloadLength)]
 
 theorem accepts_to_return {api g table socket s endpoint payload}
     (entry : ScopedEntry api g table socket (.send endpoint payload) s)
@@ -248,8 +263,9 @@ theorem accepts_to_return {api g table socket s endpoint payload}
     let request : Request := ⟨socket.descriptor, socket.identity,
       (List.range (datagramLayout socket endpoint).length).map (datagramLayout socket endpoint).byte, payload⟩
     ∃ trace t, Finished api g table socket s t trace [(request, .accepted count)] ∧ trace.length ≤ 69 ∧
-      Returned api s t ∧ Linux.encodeEvent s t {} := by
-  obtain ⟨_, native, before, len, atSend, live, sp, ret, args, stable, requested, saved, event, _⟩ :=
+      Returned api s t ∧ Linux.encodeEvent s t {} ∧
+      trace = observedSend api s socket endpoint payload.length ++ replyTestTrace s ++ returnTailTrace s := by
+  obtain ⟨_, native, before, len, atSend, live, sp, ret, args, stable, requested, saved, event, _, callsObserved, argsObserved⟩ :=
     native_reachable entry nonempty
   have desc : (asRequest native socket).descriptor = socket.descriptor := by rw [requested]
   have valid : (Completion.accepted count).Valid .macos (asRequest native socket) := requested.symm ▸ countFit
@@ -259,19 +275,21 @@ theorem accepts_to_return {api g table socket s endpoint payload}
   have sign : after.regs.rax.msb = false := reply_sign _ _ valid (by
     rw [requested]
     exact entry.checkedAction.2)
-  obtain ⟨_, branch, branchLen⟩ := reply_replay entry .accepted (v := after) stable live testPC
+  obtain ⟨_, branch, branchLen, branchObserved⟩ := reply_replay entry .accepted (v := after) stable live testPC
   have pc : (branchReply after).rip = s.rip + 136 := by
     change after.rip + (if after.regs.rax.msb then 5 else 19) = _
     rw [testPC, sign]
     change s.rip + 117#64 + 19#64 = s.rip + 136#64
     rw [BitVec.add_assoc]
     rfl
-  obtain ⟨_, t, back, backLen, same, abi⟩ :=
+  obtain ⟨_, t, back, backLen, same, abi, backObserved⟩ :=
     tail_replay (v := branchReply after) entry .accepted live stable (native_sp_back sp) pc saved
   have full := before.append (.extend send (branch.append back))
   rw [requested] at full
-  refine ⟨_, t, ⟨.accepted, full, abi.pc⟩, ?_, abi, Linux.event_copy {} same event⟩
-  simp only [List.length_append, List.length_cons, List.length_nil]
-  omega
+  refine ⟨_, t, ⟨.accepted, full, abi.pc⟩, ?_, abi, Linux.event_copy {} same event, ?_⟩
+  · simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
+  · simp only [observedSend, callsObserved, argsObserved, atSend, branchObserved, backObserved,
+      List.append_assoc, List.cons_append]
 
 end Discv5.ShellSend.X86_64.MacOS

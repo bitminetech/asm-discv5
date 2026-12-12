@@ -12,21 +12,35 @@ def Ready (socket : Socket) (act : Action) (reply : Completion) : Prop :=
   | .rejected _ => True
   | .issue request => reply.Valid .macos request
 
+def expectedTrace (api : APIs) (s : Cpu) (socket : Socket) (act : Action)
+    (reply : Completion) : List Observation :=
+  match act with
+  | .other _ => headTrace s ++ dispatchTrace s ++ storeTrace s ++ returnTailTrace s
+  | .send endpoint payload =>
+    if (datagramLayout socket endpoint).length = 0 then
+      destinationTrace s ++ storeTrace s ++ returnTailTrace s
+    else
+      match reply with
+      | .accepted _ => observedSend api s socket endpoint payload.length ++ replyTestTrace s ++ returnTailTrace s
+      | .rejected _ => observedSend api s socket endpoint payload.length ++ replyTestTrace s ++
+          errnoTrace api s ++ storeTrace s ++ returnTailTrace s
+
 theorem returns_canonical {api g table socket act s}
     (entry : ScopedEntry api g table socket act s) (reply : Completion) (ready : Ready socket act reply) :
     ∃ trace effects t event, Finished api g table socket s t trace effects ∧
       Compatible reply effects ∧ trace.length ≤ 73 ∧ Returned api s t ∧ Linux.encodeEvent s t event ∧
-      Result .macos socket act 0 event effects := by
+      Result .macos socket act 0 event effects ∧ trace = expectedTrace api s socket act reply := by
   cases act with
   | other kind =>
-    obtain ⟨trace, t, finished, length, abi, output⟩ := rejects_action_kind entry
-    exact ⟨trace, [], t, {error := 22}, finished, by simp [Compatible], by omega, abi, output, .rejected rfl⟩
+    obtain ⟨trace, t, finished, length, abi, output, observed⟩ := rejects_action_kind entry
+    exact ⟨trace, [], t, {error := 22}, finished, by simp [Compatible], by omega, abi, output, .rejected rfl, observed⟩
   | send endpoint payload =>
     have actual : Discv5.ShellSockaddr.sockaddr .macos socket.family endpoint = datagramLayout socket endpoint := rfl
     by_cases blocked : (datagramLayout socket endpoint).length = 0
-    · obtain ⟨trace, t, finished, length, abi, output⟩ := rejects_address_family entry blocked
+    · obtain ⟨trace, t, finished, length, abi, output, observed⟩ := rejects_address_family entry blocked
       exact ⟨trace, [], t, {error := 47}, finished, by simp [Compatible], by omega, abi, output,
-        .rejected (by simp [route, actual, blocked, unsupportedFamily])⟩
+        .rejected (by simp [route, actual, blocked, unsupportedFamily]),
+        by simpa only [expectedTrace, blocked, if_true] using observed⟩
     · let request : Request := ⟨socket.descriptor, socket.identity,
         (List.range (datagramLayout socket endpoint).length).map (datagramLayout socket endpoint).byte, payload⟩
       have decision : route .macos socket (.send endpoint payload) = .issue request := by
@@ -37,25 +51,28 @@ theorem returns_canonical {api g table socket act s}
         exact ready
       cases reply with
       | accepted count =>
-        obtain ⟨trace, t, finished, length, abi, output⟩ := accepts_to_return entry blocked count valid
+        obtain ⟨trace, t, finished, length, abi, output, observed⟩ := accepts_to_return entry blocked count valid
         exact ⟨trace, [(request, .accepted count)], t, {}, finished, by simp [Compatible], by omega,
-          abi, output, .os decision valid⟩
+          abi, output, .os decision valid,
+          by simpa only [expectedTrace, blocked, if_false] using observed⟩
       | rejected code =>
-        obtain ⟨trace, t, finished, length, abi, output⟩ := fails_to_return entry blocked code valid
+        obtain ⟨trace, t, finished, length, abi, output, observed⟩ := fails_to_return entry blocked code valid
         exact ⟨trace, [(request, .rejected code)], t, {error := UInt64.ofNat code.toNat}, finished,
-          by simp [Compatible], length, abi, output, .os decision valid⟩
+          by simp [Compatible], length, abi, output, .os decision valid,
+          by simpa only [expectedTrace, blocked, if_false] using observed⟩
 
 theorem returned_reference {api g table socket act s t trace effects reply}
     (entry : ScopedEntry api g table socket act s) (ready : Ready socket act reply)
     (finished : Finished api g table socket s t trace effects) (allowed : Compatible reply effects) :
     ∃ event, Returned api s t ∧ Linux.encodeEvent s t event ∧
-      Result .macos socket act (UInt64.ofBitVec t.regs.rax) event effects ∧ trace.length ≤ 73 := by
-  obtain ⟨canonical, operations, final, result, closure, fixed, length, abi, output, reference⟩ :=
+      Result .macos socket act (UInt64.ofBitVec t.regs.rax) event effects ∧ trace.length ≤ 73 ∧
+      trace = expectedTrace api s socket act reply := by
+  obtain ⟨canonical, operations, final, result, closure, fixed, length, abi, output, reference, expectedTraceEq⟩ :=
     returns_canonical entry reply ready
   obtain ⟨_, run, atReturn⟩ := finished
   obtain ⟨_, expected, returned⟩ := closure
   obtain ⟨rfl, rfl, _, rfl⟩ := run.unique (disjointPC entry) reply expected allowed fixed atReturn returned
-  refine ⟨result, abi, output, ?_, length⟩
+  refine ⟨result, abi, output, ?_, length, expectedTraceEq⟩
   rw [abi.result]
   exact reference
 

@@ -22,13 +22,13 @@ theorem pop_walk {api g table socket act initial u} (entry : ScopedEntry api g t
     (phase : Phase) (pc : u.rip = initial.rip + 145) (sp : u.regs.rsp = spillAddress initial 6)
     (live : u.ms = none) (stable : Frame api initial u) (n : Nat) (fit : n ≤ 6) :
     ∃ trace, Replay api g table socket initial.rip (continuation initial) phase u trace []
-      phase (popState u n) ∧ trace.length = n := by
+      phase (popState u n) ∧ trace.length = n ∧ trace = popTrace initial n := by
   let anchor := initial.setRip (initial.rip - 4#64)
   have anchored : u.rip = pcAt anchor.rip ⟨39, by decide⟩ := by
     rw [pc]
     exact (pop_offset 0 (by decide) initial.rip).symm
   induction n with
-  | zero => exact ⟨[], .empty _ _, rfl⟩
+  | zero => exact ⟨[], .empty _ _, rfl, rfl⟩
   | succ n ih =>
     have small : n < 6 := by omega
     have props := pop_properties anchor u anchored sp live n (by omega)
@@ -43,10 +43,16 @@ theorem pop_walk {api g table socket act initial u} (entry : ScopedEntry api g t
       change step (siteInstr i) (popState u n) = _
       rw [wrapper_pop_decoded ⟨n, small⟩]
       rfl
-    obtain ⟨_, earlier, length⟩ := ih (by omega)
+    obtain ⟨_, earlier, length, prior⟩ := ih (by omega)
     refine ⟨_, earlier.append (.extend (entry.userStep frame (.wrapper i) atSite props.1 execute phase)
-      (.empty _ _)), ?_⟩
-    simp [length]
+      (.empty _ _)), by simp [length], ?_⟩
+    rw [prior, popTrace]
+    change popTrace initial n ++ [Observation.ordinary (observe (popState u n) (siteInstr i))] = _
+    rw [wrapper_pop_decoded ⟨n, small⟩]
+    change _ ++ [Observation.ordinary ⟨(popState u n).rip, Linux.popLength n, some ((popState u n).regs.rsp, 8), none⟩] = _
+    have currentSP : (popState u n).regs.rsp = spillAddress initial (6 - n) := props.2.2.1
+    rw [currentSP, atSite]
+    rfl
 
 structure Returned (api : APIs) (initial final : Cpu) : Prop where
   live : final.ms = none
@@ -62,7 +68,7 @@ theorem tail_replay {api g table socket act initial v} (entry : ScopedEntry api 
     (saved : ∀ i < 6, v.mem.readSize .q (spillAddress initial (i + 1)) =
       initial.regs.get (spillRegister i)) :
     ∃ trace t, Replay api g table socket initial.rip (continuation initial) phase v trace []
-      phase t ∧ trace.length = 9 ∧ t.mem = v.mem ∧ Returned api initial t := by
+      phase t ∧ trace.length = 9 ∧ t.mem = v.mem ∧ Returned api initial t ∧ trace = returnTailTrace initial := by
   let zero := zeroStatus v
   let u := step (siteInstr ⟨36, by decide⟩) zero
   have xor : step (siteInstr ⟨35, by decide⟩) v = zero := by
@@ -94,7 +100,7 @@ theorem tail_replay {api g table socket act initial v} (entry : ScopedEntry api 
     exact stable a outside
   have x := entry.userStep stable (.wrapper ⟨35, by decide⟩) pc live xor phase
   have free := entry.userStep (t := zero) stable (.wrapper ⟨36, by decide⟩) zeroPC live rfl phase
-  obtain ⟨trace, pops, count⟩ := pop_walk entry phase uPC fixed.1 uLive uFrame 6 (by decide)
+  obtain ⟨trace, pops, count, popped⟩ := pop_walk entry phase uPC fixed.1 uLive uFrame 6 (by decide)
   have restored := pop_and_return initial u uPC uLive fixed.1 (fun i fit => by
     rw [uMem]
     exact saved i fit) (return_word entry uFrame) (entry.outsideReturns (continuation initial) (by simp)).1
@@ -110,7 +116,7 @@ theorem tail_replay {api g table socket act initial v} (entry : ScopedEntry api 
     exact uFrame a outside
   have ret := entry.userStep pFrame (.wrapper ⟨43, by decide⟩) restored.1 pLive rfl phase
   refine ⟨_, _, .extend x (.extend free (pops.append (.extend ret (.empty _ _)))), ?_,
-    restored.2.2.2.2.2.1.trans uMem, ?_⟩
+    restored.2.2.2.2.2.1.trans uMem, ?_, ?_⟩
   · simp [count]
   · refine ⟨restored.2.1, ?_, restored.2.2.2.2.1.trans uRax, restored.2.2.2.1,
       restored.2.2.1, restored.2.2.2.2.2.2⟩
@@ -118,5 +124,14 @@ theorem tail_replay {api g table socket act initial v} (entry : ScopedEntry api 
     change (step (siteInstr ⟨43, by decide⟩) (popState u 6)).mem.read a = _
     rw [restored.2.2.2.2.2.1]
     exact uFrame a outside
+  · have pSP := (pop_properties (initial.setRip (initial.rip - 4#64)) u
+      (uPC.trans (pop_offset 0 (by decide) initial.rip).symm) fixed.1 uLive 6 (by decide)).2.2.1
+    change [Observation.ordinary ⟨v.rip, 2, none, none⟩, Observation.ordinary ⟨zero.rip, 7, none, none⟩] ++
+      (trace ++ [Observation.ordinary ⟨p.rip, 1, some (p.regs.rsp, 8), none⟩]) = _
+    rw [pc, zeroPC, popped, restored.1, show p.regs.rsp = initial.regs.rsp from by
+      change (popState u 6).regs.rsp = initial.regs.rsp
+      exact pSP.trans (by change initial.regs.rsp - 0#64 = initial.regs.rsp; simp)]
+    simp only [returnTailTrace, List.append_assoc]
+    rfl
 
 end Discv5.ShellSend.X86_64.MacOS
