@@ -3,7 +3,7 @@ import Proofs.Discv5ShellReceiveX86_64WindowsWinsock
 namespace Discv5.ShellReceive.X86_64.Windows
 
 open X86 Discv5.Baseline Discv5.ShellReceive.WindowsBoundary
-open Discv5.Bucket.X86_64 (offset_in read_word_unchanged writeN_outside read_write_word)
+open Discv5.Bucket.X86_64 (offset_in read_word_unchanged writeN_outside read_write_word read_written_byte)
 
 set_option maxRecDepth 4096
 set_option maxHeartbeats 2500000
@@ -161,6 +161,31 @@ theorem poll_setup {g api table socket deadline owner s}
       (poll_setup_loan entry live sp contextPtr n (by omega))
     simpa [pollTrace, List.range_succ, pollState] using (ih (by omega)).append next
 
+private theorem poll_record_above_link {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) {off j : Nat} (fit : off + j < 248) :
+    ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains
+      (localBase owner + BitVec.ofNat 64 off + BitVec.ofNat 64 j) := by
+  have room := entry.stackRoom
+  have limit := owner.regs.rsp.isLt
+  have lo : (localBase owner).toNat = owner.regs.rsp.toNat - 248 := by
+    unfold localBase
+    exact BitVec.toNat_sub_of_le (by change 248 ≤ owner.regs.rsp.toNat; omega)
+  have link : (localBase owner - 8#64).toNat = owner.regs.rsp.toNat - 256 := by
+    rw [localBase, BitVec.sub_sub]
+    exact BitVec.toNat_sub_of_le (by change 256 ≤ owner.regs.rsp.toNat; omega)
+  have offNat : (BitVec.ofNat 64 off).toNat = off := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have jNat : (BitVec.ofNat 64 j).toNat = j := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  intro h
+  rcases h with ⟨_, top⟩
+  change (localBase owner + BitVec.ofNat 64 off + BitVec.ofNat 64 j).toNat <
+    (localBase owner - 8#64).toNat + 8 at top
+  rw [BitVec.toNat_add, BitVec.toNat_add, lo, link, offNat, jNat,
+    Nat.mod_eq_of_lt (by omega : owner.regs.rsp.toNat - 248 + off < 2^64),
+    Nat.mod_eq_of_lt (by omega : owner.regs.rsp.toNat - 248 + off + j < 2^64)] at top
+  omega
+
 /-- The setup and linker thunk preserve the Windows poll arguments and grant
 the native call access to the exact WSAPOLLFD fields and ABI home area. -/
 theorem poll_enter {g api table socket deadline owner s}
@@ -177,13 +202,15 @@ theorem poll_enter {g api table socket deadline owner s}
       out.regs.rsp = localBase owner - 8#64 ∧ resume out = owner.rip + Winsock.poll.returnOffset ∧
       Frame owner out ∧ pollLoan g owner out ∧
       (pollCall out).record = localBase owner + 184#64 ∧ (pollCall out).count = 1 ∧
-      (pollCall out).timeout = s.regs.r8.truncate 32 := by
-  obtain ⟨isLive, ips, _, regs⟩ := poll_layout s live 5 (by decide)
+      (pollCall out).timeout = s.regs.r8.truncate 32 ∧
+      (pollCall out).descriptor = s.mem.readSize .q (context owner).base ∧
+      (pollCall out).events = 0x0100 := by
+  obtain ⟨isLive, ips, recordMem, regs⟩ := poll_layout s live 5 (by decide)
   have stackEq : (pollState s 5).regs.rsp = localBase owner := by simp [regs, sp]
   have callPC : (pollState s 5).rip = (Site.wrapper Winsock.poll.callSlot).pc owner.rip := by
     rw [ips, pc, BitVec.add_assoc]
     rfl
-  obtain ⟨call, childLive, childPC, childSP, link, frame, home, _⟩ :=
+  obtain ⟨call, childLive, childPC, childSP, link, frame, home, callMem⟩ :=
     winsock_call (pending := none) entry (poll_frame entry stable live sp 5 (by decide))
       .poll isLive stackEq callPC
   let b := pollState s 5
@@ -204,7 +231,54 @@ theorem poll_enter {g api table socket deadline owner s}
       exact local_read entry 184 10 (by decide)
     · rw [record, BitVec.add_assoc]
       exact local_write entry 194 2 (by decide)
+  let loc := localBase owner
+  let descMem := s.mem.writeSize .q (loc + 184) (s.mem.readSize .q s.regs.rbx)
+  let readyMem := descMem.writeSize .d (loc + 192) 256
+  have beforeMem : b.mem = readyMem := by simpa [b, loc, descMem, readyMem, sp] using recordMem
+  have descriptor : (pollCall c).descriptor = s.mem.readSize .q (context owner).base := by
+    change c.mem.readSize .q (pollCall c).record = _
+    rw [record]
+    calc
+      _ = b.mem.readSize .q (loc + 184) := read_word_unchanged _ fun j jf =>
+        callMem _ (poll_record_above_link entry (off := 184) (by omega : 184 + j < 248))
+      _ = descMem.readSize .q (loc + 184) := by
+        rw [beforeMem]
+        apply read_word_unchanged
+        intro j jf
+        apply writeN_outside
+        intro k kf overlap
+        change k < 4 at kf
+        have same : BitVec.ofNat 64 (184 + j) = BitVec.ofNat 64 (192 + k) := by
+          simpa only [BitVec.add_assoc, BitVec.ofNat_add] using (BitVec.add_right_inj loc).mp (by
+            simpa only [BitVec.add_assoc] using overlap)
+        have n := congrArg BitVec.toNat same
+        simp only [BitVec.toNat_ofNat] at n
+        rw [Nat.mod_eq_of_lt (by omega : 184+j < 2^64), Nat.mod_eq_of_lt (by omega : 192+k < 2^64)] at n
+        omega
+      _ = _ := by
+        rw [← contextPtr]
+        exact read_write_word _ _ _
+  have events : (pollCall c).events = 0x0100 := by
+    change (c.mem.readSize .w ((pollCall c).record + 8)).truncate 16 = _
+    rw [record, BitVec.add_assoc]
+    change (c.mem.readN (loc + 192) 2).truncate 16 = _
+    have same : c.mem.readN (loc + 192) 2 = readyMem.readN (loc + 192) 2 := by
+      apply Mem.readN_congr
+      intro j jf
+      rw [← beforeMem]
+      exact callMem _ (poll_record_above_link entry (off := 192) (by omega : 192 + j < 248))
+    rw [same]
+    have lo : readyMem.read (loc + 192) = 0 := by
+      simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using
+        read_written_byte descMem (loc + 192) 256 4 0 (by decide) (by decide)
+    have hi : readyMem.read ((loc + 192) + 1) = 1 :=
+      read_written_byte descMem (loc + 192) 256 4 1 (by decide) (by decide)
+    simp [Mem.readN]
+    calc
+      _ = (1#8).setWidth 16 <<< 8 ||| (readyMem.read (loc + 192)).setWidth 16 :=
+        congrArg (fun h : BitVec 8 => h.setWidth 16 <<< 8 ||| (readyMem.read (loc + 192)).setWidth 16) hi
+      _ = _ := congrArg (fun l : BitVec 8 => (1#8).setWidth 16 <<< 8 ||| l.setWidth 16) lo
   exact ⟨(poll_setup entry stable live sp contextPtr pc 5 (by decide)).append call,
-    childLive, childPC, childSP, link, frame, grant, record, count, timeout⟩
+    childLive, childPC, childSP, link, frame, grant, record, count, timeout, descriptor, events⟩
 
 end Discv5.ShellReceive.X86_64.Windows
