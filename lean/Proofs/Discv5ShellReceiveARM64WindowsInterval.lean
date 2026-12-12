@@ -8,6 +8,7 @@ open Discv5.ShellSockaddr.ARM64 (observe)
 
 set_option maxRecDepth 4096
 set_option maxHeartbeats 2500000
+set_option linter.unusedSimpArgs false
 open Discv5.ShellReceive.WindowsWait (nonnegativeDelta pollIntervalWord)
 
 private abbrev r : BitVec 5 → Reg := .gpr
@@ -96,6 +97,63 @@ theorem interval_registers (base : Address) (s : State) :
     rw [delta]
     exact lowCap cap
   exact ⟨h, congrArg (fun v => BitVec.setWidth 64 (BitVec.setWidth 32 v)) h⟩
+
+private def intervalState (base : Address) (s : State) : Nat → State
+  | 0 => s
+  | i + 1 => (program base).evalInst intervalInstructions[i]! (intervalState base s i)
+
+private theorem interval_shape (base : Address) (s : State) (i : Nat) (fit : i ≤ 6) :
+    let t := intervalState base s i
+    t.pc = s.pc + BitVec.ofNat 64 (4 * i) ∧ t.status = s.status ∧ t.mem = s.mem ∧
+      t.sp = s.sp ∧ t.readReg64 (r 19) = s.readReg64 (r 19) ∧
+      t.readReg64 (r 20) = s.readReg64 (r 20) ∧ t.readReg64 (r 21) = s.readReg64 (r 21) := by
+  have which : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by omega
+  rcases which with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [intervalState, intervalInstructions, Program.evalInst, execInstWithSvc, execAddSubShift,
+      execCondSelect, execLogicalImm, execLogicalShift, evalAddSub, evalLogical, State.writeReg, State.writeReg64,
+      State.setPState, State.advancePC, State.readReg64, State.readReg, RegFile.write, RegFile.read, BitVec.add_assoc]
+
+private theorem interval_instruction (i : Fin 6) :
+    let slot : Slot := ⟨11 + i.val, by change 11 + i.val < 79; have := i.isLt; omega⟩
+    decode words[slot.val] = some intervalInstructions[i.val]! ∧
+      ∀ (s : State) (owner : State), AccessLoan owner s intervalInstructions[i.val]! := by
+  intro slot
+  have which : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4 ∨ i.val = 5 := by
+    have := i.isLt
+    omega
+  obtain ⟨i, hi⟩ := i
+  rcases which with rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact ⟨by dsimp [slot]; decide +kernel +revert, fun _ _ => by constructor <;> simp [intervalInstructions, observe]⟩
+
+theorem calculate_interval_replay {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s) (live : s.status = .Running)
+    (pc : s.pc = pcAt owner.pc ⟨11, by decide⟩) :
+    let next := calculateInterval owner.pc s
+    ∃ trace, Replay api owner socket s none trace [] next none ∧ trace.length = 6 ∧
+      next.pc = pcAt owner.pc ⟨17, by decide⟩ ∧ next.status = .Running ∧ next.mem = s.mem ∧
+      next.sp = s.sp ∧ next.readReg64 (r 19) = s.readReg64 (r 19) ∧
+      next.readReg64 (r 20) = s.readReg64 (r 20) ∧ next.readReg64 (r 21) = s.readReg64 (r 21) := by
+  have run (i : Nat) (fit : i ≤ 6) : ∃ trace,
+      Replay api owner socket s none trace [] (intervalState owner.pc s i) none ∧ trace.length = i := by
+    induction i with
+    | zero => exact ⟨[], .done _ _, rfl⟩
+    | succ n ih =>
+      let slot : Slot := ⟨11+n, by change 11+n < 79; omega⟩
+      obtain ⟨dec, loan⟩ := interval_instruction ⟨n, by omega⟩
+      obtain ⟨cur, running, mem, _⟩ := interval_shape owner.pc s n (by omega)
+      have nextPC : (intervalState owner.pc s n).pc = pcAt owner.pc slot := by
+        rw [cur, pc]
+        simp [slot, pcAt, Nat.mul_add, Nat.add_mul, BitVec.ofNat_add, BitVec.add_assoc, Nat.mul_comm]
+      obtain ⟨one, step, size⟩ := arithmetic_step entry (frame_same_memory mem.symm stable)
+        (running.trans live) slot nextPC dec (loan _ _) rfl
+      obtain ⟨earlier, replay, len⟩ := ih (by omega)
+      exact ⟨earlier ++ one, replay.append step, by simp [len, size]⟩
+  obtain ⟨trace, replay, length⟩ := run 6 (by decide)
+  obtain ⟨act, running, mem, sp, context, deadline, output⟩ := interval_shape owner.pc s 6 (by decide)
+  have lastPC : (intervalState owner.pc s 6).pc = pcAt owner.pc ⟨17, by decide⟩ := by
+    rw [act, pc]
+    simp [pcAt, BitVec.add_assoc]
+  exact ⟨trace, replay, length, lastPC, running.trans live, mem, sp, context, deadline, output⟩
 
 private def compareSample : Instr := .addSubShift .W64 .SUBS .xzr .x0 (r 9) .LSL 0
 private def skipRetry : Instr := .bCond .CS 20
