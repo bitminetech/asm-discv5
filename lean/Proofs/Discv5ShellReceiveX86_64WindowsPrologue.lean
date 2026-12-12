@@ -237,8 +237,10 @@ theorem reaches_first_clock_call {g api table socket deadline owner}
 
 def firstClockCall : Instr := ⟨.call (.rel (-863)), 5⟩
 
+def enterCallState (s : Cpu) (dest link : Val) : Cpu := (s.push .q link).setRip dest
+
 def enterClockState (owner s : Cpu) (link : Val) : Cpu :=
-  (s.push .q link).setRip (clockPC owner.rip)
+  enterCallState s (clockPC owner.rip) link
 
 def firstClockState (owner s : Cpu) : Cpu := enterClockState owner s (owner.rip + 0x1f)
 
@@ -258,29 +260,20 @@ theorem clock_return_word_in_stack {g api table socket deadline owner}
   rw [base, BitVec.add_assoc, show 48#64 = BitVec.ofNat 64 48 from rfl, ← BitVec.ofNat_add]
   exact stack_offset entry (by omega)
 
-theorem clock_call_replay {g api table socket deadline owner s}
+theorem relative_call_replay {g api table socket deadline owner s} {pending : Option UInt32}
     (entry : Entry g api table socket deadline owner) (frame : Frame owner s)
     (live : s.ms = none) (rsp : s.regs.rsp = localBase owner)
     (slot : Fin chunks.length) (pc : s.rip = (Site.wrapper slot).pc owner.rip)
-    (displacement link : Val) (decoded : decode (Site.wrapper slot).encoding = some ⟨.call (.rel displacement), 5⟩)
-    (target : s.rip + 5#64 + displacement = clockPC owner.rip)
+    (dest displacement link : Val) (canonicalDest : canonical dest = true) (decoded : decode (Site.wrapper slot).encoding = some ⟨.call (.rel displacement), 5⟩)
+    (target : s.rip + 5#64 + displacement = dest)
     (ret : s.rip + 5#64 = link) :
-    let child := enterClockState owner s link
-    Replay g api owner socket s none [.nativeInstruction (observe s ⟨.call (.rel displacement), 5⟩)] []
-      child none ∧ child.ms = none ∧ child.rip = clockPC owner.rip ∧
+    let child := enterCallState s dest link
+    Replay g api owner socket s pending [.nativeInstruction (observe s ⟨.call (.rel displacement), 5⟩)] []
+      child pending ∧ child.ms = none ∧ child.rip = dest ∧
       child.regs.rsp = localBase owner - 8#64 ∧ resume child = link ∧ Frame owner child ∧
       ∀ a, ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains a → child.mem.read a = s.mem.read a := by
-  let clockRegion := Discv5.ShellNow.X86_64.Windows.text (clockPC owner.rip)
-  have clockLinked : clockRegion ∈ linkedCode owner := by simp [clockRegion, linkedCode]
-  have valid := entry.regionsValid clockRegion (by simp [clockLinked])
-  have clockInside : clockRegion.Contains (clockPC owner.rip) := by
-    have start := offset_in valid (i := 0) (by
-      change 0 < Discv5.ShellNow.X86_64.Windows.image.length
-      decide)
-    change clockRegion.Contains (clockPC owner.rip + 0#64) at start
-    simpa only [BitVec.add_zero] using start
-  have executed : step ⟨.call (.rel displacement), 5⟩ s = enterClockState owner s link := by
-    rw [call_effect _ _ live (target ▸ (entry.execute clockRegion clockLinked _ clockInside).2), target, ret]
+  have executed : step ⟨.call (.rel displacement), 5⟩ s = enterCallState s dest link := by
+    rw [call_effect _ _ live (target ▸ canonicalDest), target, ret]
     rfl
   have region : (⟨owner.rip, body.length⟩ : Region) ∈ linkedCode owner := by simp [linkedCode, codeRegions]
   have loaded := stable_loaded entry frame region entry.wrapper
@@ -295,7 +288,7 @@ theorem clock_call_replay {g api table socket deadline owner s}
       rw [rsp]
       exact ⟨fun j fits => ⟨stack owner, by simp [ownerWrites], clock_return_word_in_stack entry fits⟩,
         fun j fits => entry.writes _ (by simp [ownerWrites]) _ (clock_return_word_in_stack entry fits)⟩
-  have replay := retire_wrapper (error := none) entry loaded slot live pc decoded granted
+  have replay := retire_wrapper (error := pending) entry loaded slot live pc decoded granted
   rw [executed] at replay
   refine ⟨replay, live, rfl, ?_, ?_, ?_, ?_⟩
   · change s.regs.rsp - 8#64 = _
@@ -325,6 +318,30 @@ theorem clock_call_replay {g api table socket deadline owner s}
       change owner.regs.rsp.toNat - 256 + 8 ≤ 2^64
       omega
     exact offset_in regValid fits
+
+theorem clock_call_replay {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (frame : Frame owner s)
+    (live : s.ms = none) (rsp : s.regs.rsp = localBase owner)
+    (slot : Fin chunks.length) (pc : s.rip = (Site.wrapper slot).pc owner.rip)
+    (displacement link : Val) (decoded : decode (Site.wrapper slot).encoding = some ⟨.call (.rel displacement), 5⟩)
+    (target : s.rip + 5#64 + displacement = clockPC owner.rip)
+    (ret : s.rip + 5#64 = link) :
+    let child := enterClockState owner s link
+    Replay g api owner socket s none [.nativeInstruction (observe s ⟨.call (.rel displacement), 5⟩)] []
+      child none ∧ child.ms = none ∧ child.rip = clockPC owner.rip ∧
+      child.regs.rsp = localBase owner - 8#64 ∧ resume child = link ∧ Frame owner child ∧
+      ∀ a, ¬(⟨localBase owner - 8#64, 8⟩ : Region).Contains a → child.mem.read a = s.mem.read a := by
+  let clockRegion := Discv5.ShellNow.X86_64.Windows.text (clockPC owner.rip)
+  have clockLinked : clockRegion ∈ linkedCode owner := by simp [clockRegion, linkedCode]
+  have valid := entry.regionsValid clockRegion (by simp [clockLinked])
+  have clockInside : clockRegion.Contains (clockPC owner.rip) := by
+    have start := offset_in valid (i := 0) (by
+      change 0 < Discv5.ShellNow.X86_64.Windows.image.length
+      decide)
+    change clockRegion.Contains (clockPC owner.rip + 0#64) at start
+    simpa only [BitVec.add_zero] using start
+  exact relative_call_replay entry frame live rsp slot pc (clockPC owner.rip) displacement link
+    (entry.execute clockRegion clockLinked _ clockInside).2 decoded target ret
 
 theorem first_clock_call_replay {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner) (frame : Frame owner s)
