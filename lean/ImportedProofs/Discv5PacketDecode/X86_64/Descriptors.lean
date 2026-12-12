@@ -10,14 +10,14 @@ attribute [local irreducible] Mem.readSize Mem.writeSize
 def wordAt (m : Mem) (base : Val) (off : Nat) : Val :=
   m.readSize .q (base + BitVec.ofNat 64 off)
 
-private def putAt (m : Mem) (base : Val) (off : Nat) (value : Val) : Mem :=
+def putAt (m : Mem) (base : Val) (off : Nat) (value : Val) : Mem :=
   m.writeSize .q (base + BitVec.ofNat 64 off) value
 
-private theorem wordAt_putAt_same (m : Mem) (base : Val) (off : Nat) (v : Val) :
+theorem wordAt_putAt_same (m : Mem) (base : Val) (off : Nat) (v : Val) :
     wordAt (putAt m base off v) base off = v :=
   Crypto.X86_64.read64_write64 _ _ _
 
-private theorem wordAt_putAt_other (m : Mem) (base : Val) (rd wr : Nat) (v : Val)
+theorem wordAt_putAt_other (m : Mem) (base : Val) (rd wr : Nat) (v : Val)
     (rdFits : rd + 8 ≤ 2544) (wrFits : wr + 8 ≤ 2544)
     (apart : rd + 8 ≤ wr ∨ wr + 8 ≤ rd) :
     wordAt (putAt m base wr v) base rd = wordAt m base rd :=

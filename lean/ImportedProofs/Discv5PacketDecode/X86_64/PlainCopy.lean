@@ -81,9 +81,59 @@ structure HeaderCopyResult (p : Program) (initial before out : Cpu) (c : Callee)
   stack : out.regs.get .rsp = privateStack initial
   kept : Discv5.Copy.X86_64.kept out = Discv5.Copy.X86_64.kept before
   images : Images p out
+  endPtr : out.regs.rax = initial.regs.rdx + BitVec.ofNat 64 (offset + bytes.length)
   data : Bytes out.mem (initial.regs.rdx + BitVec.ofNat 64 offset) bytes
   frame : ∀ x, ¬(headerSlice initial offset bytes.length).Contains x → ¬(childSlot initial).Contains x →
     out.mem.read x = before.mem.read x
+
+theorem Entry.header_copy_data {p : Program} {a : Authority} {initial before : Cpu} {packet : ByteList}
+    {node : NodeId} {bytes : List UInt8} (entry : Entry p a initial packet node)
+    (c : Callee) (pc : before.rip = c.pc p) (sp : before.regs.get .rsp = privateStack initial)
+    (loan : CopyLoan p initial (CallState before (c.target p)) packet.size)
+    {src : Region} {dst : Nat} (destinationFits : dst + bytes.length ≤ 1064)
+    (source : before.regs.rsi = src.base) (sourceValid : src.Valid) (sourceCount : src.bytes = bytes.length)
+    (sourceApart : (childSlot initial).Disjoint src)
+    (destination : before.regs.rdi = initial.regs.rdx + BitVec.ofNat 64 dst)
+    (count : before.regs.rdx.toNat = bytes.length)
+    (slice : Bytes before.mem src.base bytes) :
+    ∃ out events, Discv5.Copy.X86_64.Completed (CallState before (c.target p)) out events ∧
+      events.length = bytes.length + 4 ∧ HeaderCopyResult p initial before out c dst bytes := by
+  let child := CallState before (c.target p)
+  let dstRegion := headerSlice initial dst bytes.length
+  obtain ⟨out, trace, ran, ticks, running, lastSP, lastPC, kept, endPtr, copied, _, frame⟩ :=
+    entry.copy_returns loan
+  have sameSource : child.regs.rsi = src.base := source
+  have sameDest : child.regs.rdi = initial.regs.rdx + BitVec.ofNat 64 dst := destination
+  have sameCount : child.regs.rdx.toNat = bytes.length := count
+  have guarded (x : Val) (outside : ¬dstRegion.Contains x) : out.mem.read x = child.mem.read x := by
+    apply frame x
+    change ¬(⟨child.regs.rdi, child.regs.rdx.toNat⟩ : Region).Contains x
+    rw [sameDest, sameCount]
+    exact outside
+  have newImages : Images p out := entry.images_frame loan.images (fun x held =>
+    guarded x (fun hit => entry.apart x held (.inl
+      (regionSlice_inside _ _ _ entry.headerPlaced destinationFits x hit))))
+  have childBytes : Bytes child.mem src.base bytes := by
+    intro j fit
+    have atSource := caller_region_contains_offset src sourceValid j (sourceCount ▸ fit)
+    exact (call_write_frame sp entry.child_slot_valid (fun hit => sourceApart _ ⟨hit, atSource⟩)).trans (slice j fit)
+
+  rw [sameSource, sameDest, sameCount] at copied
+  have returnedPC : out.rip = p.wrapper + BitVec.ofNat 64 (c.site + 5) := by
+    rw [lastPC, call_return_slot, pc, Callee.pc, BitVec.add_assoc, ← BitVec.ofNat_add]
+  have returnedSP : out.regs.get .rsp = privateStack initial := by
+    change out.regs.rsp = _
+    rw [lastSP]
+    change before.regs.get .rsp - 8#64 + 8#64 = _
+    rw [BitVec.sub_add_cancel, sp]
+  have countBV : child.regs.rdx = BitVec.ofNat 64 bytes.length := by
+    rw [← sameCount]
+    simp
+  have pointer : out.regs.rax = initial.regs.rdx + BitVec.ofNat 64 (dst + bytes.length) := by
+    rw [endPtr, sameDest, countBV, BitVec.ofNat_add, BitVec.add_assoc]
+  exact ⟨out, trace, ran, ticks.trans (congrArg (· + 4) sameCount),
+    ⟨returnedPC, running, returnedSP, kept, newImages, pointer, childBytes.copy copied,
+      fun x outside noSlot => (guarded x outside).trans (call_write_frame sp entry.child_slot_valid noSlot)⟩⟩
 
 theorem Entry.plain_copy_data {p : Program} {a : Authority} {initial before : Cpu} {packet : ByteList}
     {node : NodeId} {bytes : List UInt8} (entry : Entry p a initial packet node)
@@ -97,44 +147,15 @@ theorem Entry.plain_copy_data {p : Program} {a : Authority} {initial before : Cp
     (slice : Bytes before.mem (plaintextBase initial + BitVec.ofNat 64 src) bytes) :
     ∃ out events, Discv5.Copy.X86_64.Completed (CallState before (c.target p)) out events ∧
       events.length = bytes.length + 4 ∧ HeaderCopyResult p initial before out c dst bytes := by
-  let child := CallState before (c.target p)
-  let dstRegion := headerSlice initial dst bytes.length
-  have loan := entry.plain_copy_loan c target pc sp live forward images
-    sourceFits destinationFits source destination count
-  obtain ⟨out, trace, ran, ticks, running, lastSP, lastPC, kept, _, copied, _, frame⟩ :=
-    entry.copy_returns loan
-  have sameSource : child.regs.rsi = plaintextBase initial + BitVec.ofNat 64 src := source
-  have sameDest : child.regs.rdi = initial.regs.rdx + BitVec.ofNat 64 dst := destination
-  have sameCount : child.regs.rdx.toNat = bytes.length := count
-  have guarded (x : Val) (outside : ¬dstRegion.Contains x) : out.mem.read x = child.mem.read x := by
-    apply frame x
-    change ¬(⟨child.regs.rdi, child.regs.rdx.toNat⟩ : Region).Contains x
-    rw [sameDest, sameCount]
-    exact outside
-  have newImages : Images p out := entry.images_frame loan.images (fun x held =>
-    guarded x (fun hit => entry.apart x held (.inl
-      (regionSlice_inside _ _ _ entry.headerPlaced destinationFits x hit))))
-  have childBytes : Bytes child.mem (plaintextBase initial + BitVec.ofNat 64 src) bytes := by
-    intro j fit
-    let r := clearSlice initial src bytes.length
-    have bound : 1976 + src + bytes.length ≤ (stackRegion initial).bytes := by
-      change 1976 + src + bytes.length ≤ 2544
-      omega
-    have valid := regionSlice_valid _ _ _ entry.stack_valid bound
-    have atSource : r.Contains (plaintextBase initial + BitVec.ofNat 64 src + BitVec.ofNat 64 j) := by
-      rw [← clear_slice_base initial src bytes.length]
-      exact caller_region_contains_offset r valid j fit
-    exact (entry.plain_copy_source_frame sp sourceFits atSource).trans (slice j fit)
-  rw [sameSource, sameDest, sameCount] at copied
-  have returnedPC : out.rip = p.wrapper + BitVec.ofNat 64 (c.site + 5) := by
-    rw [lastPC, call_return_slot, pc, Callee.pc, BitVec.add_assoc, ← BitVec.ofNat_add]
-  have returnedSP : out.regs.get .rsp = privateStack initial := by
-    change out.regs.rsp = _
-    rw [lastSP]
-    change before.regs.get .rsp - 8#64 + 8#64 = _
-    rw [BitVec.sub_add_cancel, sp]
-  exact ⟨out, trace, ran, ticks.trans (congrArg (· + 4) sameCount),
-    ⟨returnedPC, running, returnedSP, kept, newImages, childBytes.copy copied,
-      fun x outside noSlot => (guarded x outside).trans (call_write_frame sp entry.child_slot_valid noSlot)⟩⟩
+  let region := clearSlice initial src bytes.length
+  have fits : 1976 + src + bytes.length ≤ (stackRegion initial).bytes := by
+    change 1976 + src + bytes.length ≤ 2544
+    omega
+  have base := clear_slice_base initial src bytes.length
+  exact entry.header_copy_data c pc sp
+    (entry.plain_copy_loan c target pc sp live forward images sourceFits destinationFits source destination count)
+    destinationFits (source.trans base.symm) (regionSlice_valid _ _ _ entry.stack_valid fits) rfl
+    (regionSlices_disjoint _ 1424 8 (1976 + src) bytes.length entry.stack_valid (by omega) fits)
+    destination count (by simpa only [base] using slice)
 
 end Discv5.PacketDecode.X86_64

@@ -24,7 +24,7 @@ theorem static_fields_decoded :
     [291, 296, 301, 304, 306, 314].map (decode archiveTemplate) = authLengthPrefix.map some := by
   decide +kernel
 
-private theorem count_loaded (s : Cpu) (live : s.ms = none) (dst : GPR) (value : Val) :
+theorem count_loaded (s : Cpu) (live : s.ms = none) (dst : GPR) (value : Val) :
     step (setCount dst value) s = {s with
       regs := s.regs.set dst (Value.trunc .d value)
       rip := s.rip + 5#64} := by
