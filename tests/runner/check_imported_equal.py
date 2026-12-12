@@ -568,7 +568,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     allowed_overlap = {"Proofs.Baseline", "EthLib.Base.Bytes"}
     if has_rv_hash:
         allowed_overlap.update((KECCAK_REFERENCE_MODULE, "EthLib.Base.ByteOrder"))
-    if has_gcm:
+    if has_gcm or challenge_claims:
         allowed_overlap.add("EthLib.Base.ByteOrder")
     for artifact in sorted(imported_objects.rglob("*.olean")):
         relative = artifact.relative_to(imported_objects)
@@ -594,9 +594,9 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     if not has_gcm:
         shutil.copytree(imported_objects, mixed, dirs_exist_ok=True)
 
-    if has_rv_hash:
-        # Keep the local ENR byte-order provider. The original upstream Keccak
-        # closure is compared independently in this mixed environment.
+    if has_rv_hash or challenge_claims:
+        # Preserve the registered local ByteOrder provider. The exact upstream
+        # SHA, Keccak, and Packet closures are compared in this environment.
         byte_order = Path("EthLib/Base")
         for artifact in (local_objects / byte_order).glob("ByteOrder.olean*"):
             shutil.copy2(artifact, mixed / byte_order / artifact.name)
