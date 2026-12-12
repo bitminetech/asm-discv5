@@ -1,4 +1,4 @@
-import Models.Discv5ShellReceiveX86_64WindowsReplay
+import Proofs.Discv5ShellReceiveX86_64WindowsFetch
 import Proofs.Discv5ShellReceiveWindowsWords
 
 namespace Discv5.ShellReceive.X86_64.Windows
@@ -146,6 +146,180 @@ theorem interval_registers (s : Cpu) (live : s.ms = none)
     · simpa [borrow, underflow] using (interval_clear v ready).1
     · simpa [borrow, underflow, branch] using difference
   simpa [pollIntervalWord, maxPollInterval, deltaWord] using interval_cap delta deltaLive
+
+private theorem arithmetic_replay {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (slot : Fin chunks.length) (live : s.ms = none) (pc : s.rip = (Site.wrapper slot).pc owner.rip)
+    (instr : Instr) (decoded : decode (Site.wrapper slot).encoding = some instr)
+    (read : (observe s instr).read = none) (write : (observe s instr).write = none) :
+    Replay g api owner socket s none [.nativeInstruction (observe s instr)] [] (step instr s) none := by
+  have region : (⟨owner.rip, body.length⟩ : Region) ∈ linkedCode owner := by simp [linkedCode, codeRegions]
+  have loaded := stable_loaded entry stable region entry.wrapper
+  exact retire_wrapper entry loaded slot live pc decoded (by
+    constructor
+    · intro a n seen
+      rw [read] at seen
+      contradiction
+    · intro a n seen
+      rw [write] at seen
+      contradiction)
+
+private theorem subtract_state (s : Cpu) (live : s.ms = none) :
+    step subtract s = {s with
+      regs := {s.regs with r8 := s.regs.r8 - s.regs.rcx}
+      flags := Flags.sub .q s.regs.r8 s.regs.rcx s.flags
+      rip := s.rip + 3} := by
+  simp [subtract, step, wellFormed2, Operand.isMem, Cpu.stopped, live,
+    Cpu.getReg, Cpu.setReg, Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand,
+    Regs.get, Regs.set, Value.writeView, Flags.subResult, Value.trunc, Size.mask, full_mask]
+
+private theorem clear_state (s : Cpu) (live : s.ms = none) :
+    (step clear s).ms = none ∧ (step clear s).mem = s.mem ∧ (step clear s).rip = s.rip + 3#64 := by
+  simp [clear, step, wellFormed2, Operand.isMem, Cpu.stopped, live,
+    Cpu.getReg, Cpu.setReg, Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand,
+    Regs.get, Regs.set, Value.writeView, Value.trunc, Size.mask, Flags.logic, Flags.fromResult,
+    Cpu.undefBit]
+
+theorem calculate_interval_replay {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (pc : s.rip = (Site.wrapper ⟨13, by decide⟩).pc owner.rip) :
+    ∃ trace, Replay g api owner socket s none trace [] (calculateInterval s) none ∧
+      trace.length ≤ 7 ∧ (calculateInterval s).ms = none ∧
+      (calculateInterval s).rip = (Site.wrapper ⟨20, by decide⟩).pc owner.rip ∧
+      (calculateInterval s).mem = s.mem ∧
+      (calculateInterval s).regs.r8 = pollIntervalWord s.regs.r8 s.regs.rcx ∧
+      (calculateInterval s).regs.r14 = ((pollIntervalWord s.regs.r8 s.regs.rcx).truncate 32).zeroExtend 64 := by
+  let a := step subtract s
+  let b := step skipClear a
+  let c := if a.flags.cf then step clear b else b
+  have code : (⟨owner.rip, body.length⟩ : Region) ∈ linkedCode owner := by simp [linkedCode, codeRegions]
+  have valid := entry.regionsValid (⟨owner.rip, body.length⟩ : Region) (by simp [code])
+  have canon : canonical (s.rip + 3 + 2 + 3) = true := by
+    have start : (⟨owner.rip, body.length⟩ : Region).Contains
+        ((Site.wrapper ⟨16, by decide⟩).pc owner.rip) :=
+      Discv5.Bucket.X86_64.offset_in valid (by change 46 < body.length; decide)
+    rw [pc]
+    change canonical (owner.rip + 38#64 + 3#64 + 2#64 + 3#64) = true
+    rw [BitVec.add_assoc, BitVec.add_assoc, BitVec.add_assoc]
+    exact (entry.execute _ code _ start).2
+  have aState := subtract_state s live
+  have aLive : a.ms = none := by dsimp only [a]; rw [aState]; exact live
+  have aMem : a.mem = s.mem := by dsimp only [a]; rw [aState]
+  have aPC : a.rip = (Site.wrapper ⟨14, by decide⟩).pc owner.rip := by
+    dsimp only [a]
+    rw [aState]
+    change s.rip + 3#64 = owner.rip + 41#64
+    rw [pc]
+    change owner.rip + 38#64 + 3#64 = _
+    rw [BitVec.add_assoc]
+    rfl
+  have bState : b = {a with rip := if a.flags.cf then a.rip + 2 else a.rip + 2 + 3} := by
+    apply interval_branch a aLive
+    have apc : a.rip = s.rip + 3 := (interval_subtract s live).2.2.1
+    rw [apc]
+    exact canon
+  have bLive : b.ms = none := by rw [bState]; exact aLive
+  have bMem : b.mem = s.mem := by rw [bState]; exact aMem
+  have stableOf (t : Cpu) (memory : t.mem = s.mem) : Frame owner t := by
+    intro z outside
+    rw [memory]
+    exact stable z outside
+  have asStep := arithmetic_replay entry stable ⟨13, by decide⟩ live pc subtract (by decide +kernel) rfl rfl
+  have bsStep := arithmetic_replay entry (stableOf a aMem) ⟨14, by decide⟩ aLive aPC
+    skipClear (by decide +kernel) rfl rfl
+  have base := asStep.append bsStep
+  have cReady : ∃ trace, Replay g api owner socket s none trace [] c none ∧
+      trace.length ≤ 3 ∧ c.ms = none ∧ c.mem = s.mem ∧
+      c.rip = (Site.wrapper ⟨16, by decide⟩).pc owner.rip := by
+    cases cf : a.flags.cf
+    · have same : c = b := by simp only [c, cf, Bool.false_eq_true, if_false]
+      rw [same]
+      refine ⟨_, base, by change 2 ≤ 3; decide, bLive, bMem, ?_⟩
+      rw [bState, cf, aPC]
+      change owner.rip + 41#64 + 2#64 + 3#64 = owner.rip + 46#64
+      simp only [BitVec.add_assoc]
+      rfl
+    · have same : c = step clear b := by simp only [c, cf, if_true]
+      have pcB : b.rip = (Site.wrapper ⟨15, by decide⟩).pc owner.rip := by
+        rw [bState, cf, aPC]
+        change owner.rip + 41#64 + 2#64 = owner.rip + 43#64
+        rw [BitVec.add_assoc]
+        rfl
+      have cStep := arithmetic_replay entry (stableOf b bMem) ⟨15, by decide⟩ bLive pcB
+        clear (by decide +kernel) rfl rfl
+      rw [same]
+      refine ⟨_, base.append cStep, by change 3 ≤ 3; decide, ?_, ?_, ?_⟩
+      · exact (clear_state b bLive).1
+      · exact (clear_state b bLive).2.1.trans bMem
+      · rw [(clear_state b bLive).2.2]
+        rw [pcB]
+        change owner.rip + 43#64 + 3#64 = owner.rip + 46#64
+        rw [BitVec.add_assoc]
+        rfl
+  obtain ⟨trace, cStep, cSize, cLive, cMem, cPC⟩ := cReady
+  let d := step loadCap c
+  let e := step compareCap d
+  let f := step selectCap e
+  let result := step saveCap f
+  have dState := cap_load c cLive
+  have dLive : d.ms = none := by dsimp only [d]; rw [dState]; exact cLive
+  have dMem : d.mem = s.mem := by dsimp only [d]; rw [dState]; exact cMem
+  have dPC : d.rip = (Site.wrapper ⟨17, by decide⟩).pc owner.rip := by
+    dsimp only [d]; rw [dState]
+    change c.rip + 5#64 = _
+    rw [cPC]
+    change owner.rip + 46#64 + 5#64 = owner.rip + 51#64
+    rw [BitVec.add_assoc]
+    rfl
+  have eState := cap_compare d dLive
+  have eLive : e.ms = none := by dsimp only [e]; rw [eState]; exact dLive
+  have eMem : e.mem = s.mem := by dsimp only [e]; rw [eState]; exact dMem
+  have ePC : e.rip = (Site.wrapper ⟨18, by decide⟩).pc owner.rip := by
+    dsimp only [e]; rw [eState]
+    change d.rip + 3#64 = _
+    rw [dPC]
+    change owner.rip + 51#64 + 3#64 = owner.rip + 54#64
+    rw [BitVec.add_assoc]
+    rfl
+  have fState := cap_select e eLive
+  have fLive : f.ms = none := by dsimp only [f]; rw [fState]; exact eLive
+  have fMem : f.mem = s.mem := by dsimp only [f]; rw [fState]; exact eMem
+  have fPC : f.rip = (Site.wrapper ⟨19, by decide⟩).pc owner.rip := by
+    dsimp only [f]; rw [fState]
+    change e.rip + 4#64 = _
+    rw [ePC]
+    change owner.rip + 54#64 + 4#64 = owner.rip + 58#64
+    rw [BitVec.add_assoc]
+    rfl
+  have dStep := arithmetic_replay entry (stableOf c cMem) ⟨16, by decide⟩ cLive cPC
+    loadCap (by decide +kernel) rfl rfl
+  have eStep := arithmetic_replay entry (stableOf d dMem) ⟨17, by decide⟩ dLive dPC
+    compareCap (by decide +kernel) rfl rfl
+  have fStep := arithmetic_replay entry (stableOf e eMem) ⟨18, by decide⟩ eLive ePC
+    selectCap (by decide +kernel) rfl rfl
+  have last := arithmetic_replay entry (stableOf f fMem) ⟨19, by decide⟩ fLive fPC
+    saveCap (by decide +kernel) rfl rfl
+  have state := cap_save f fLive
+  refine ⟨_, (((cStep.append dStep).append eStep).append fStep).append last, ?_, ?_, ?_, ?_,
+    interval_registers s live canon⟩
+  · simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
+  · change result.ms = none
+    dsimp only [result]
+    rw [state]
+    exact fLive
+  · change result.rip = _
+    dsimp only [result]
+    rw [state]
+    change f.rip + 3#64 = _
+    rw [fPC]
+    change owner.rip + 58#64 + 3#64 = owner.rip + 61#64
+    rw [BitVec.add_assoc]
+    rfl
+  · change result.mem = s.mem
+    dsimp only [result]
+    rw [state]
+    exact fMem
 
 private def compareSample : Instr :=
   ⟨.bin .cmp .q (.reg .rax) (.mem {base := some .rbp}), 4⟩
