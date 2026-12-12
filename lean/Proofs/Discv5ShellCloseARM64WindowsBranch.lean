@@ -25,7 +25,9 @@ theorem statusBranch (base : Address) (s : State) (delta : Address) (result : Bi
   · have wide : result.zeroExtend 64 ≠ 0#64 := by
       intro h
       apply zero
-      bv_decide
+      apply BitVec.eq_of_toNat_eq
+      simpa [BitVec.zeroExtend, BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)] using
+        congrArg BitVec.toNat h
     rw [beq_eq_false_iff_ne.mpr wide]
     exact (if_neg (show ¬ result = (0 : BitVec 32) from zero)).symm
 
@@ -53,6 +55,7 @@ theorem socketSentinelCompare (handle : Address) :
   change (((0#65 + (1#65 + handle.zeroExtend 65)).truncate 64) == 0#64) = (handle == -1#64)
   apply Bool.eq_iff_iff.mpr
   simp only [beq_iff_eq]
-  bv_decide
+  simp [BitVec.truncate_eq_setWidth, BitVec.zeroExtend, BitVec.setWidth_add]
+  bv_omega
 
 end Discv5.ShellClose.ARM64.Windows

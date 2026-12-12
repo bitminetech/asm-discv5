@@ -229,8 +229,7 @@ theorem Replay.uniqueAtContinuation {entry : Cpu} {imports : ImportTargets}
 theorem native_result (c : ReturnState) (s : Cpu) :
     (c.finish s).regs.rax.truncate 32 = c.completion.result := by
   simp [ReturnState.finish]
-  generalize c.completion.result = nativeStatus
-  bv_decide
+  exact BitVec.setWidth_append_eq_right
 
 theorem native_rbx (c : ReturnState) (s : Cpu) : (c.finish s).regs.rbx = s.regs.rbx := rfl
 

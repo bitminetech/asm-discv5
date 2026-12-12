@@ -80,7 +80,7 @@ theorem Preserved.handleSelection (s : State) (c : Discv5.ShellClose.Windows.Con
 
 private theorem fullLow (upper : BitVec 64) (x : BitVec 128) :
     (upper ++ x.truncate 64).truncate 64 = x.truncate 64 := by
-  bv_decide
+  exact BitVec.setWidth_append_eq_right
 
 theorem Preserved.native {s u : State} (p : Preserved s u) (base : Address)
     (name : NativeImport) (targets : ImportTargets) (replies : Replies) :

@@ -190,8 +190,7 @@ theorem Replay.uniqueAtContinuation {entry : State} {imports : ImportTargets}
 theorem native_result (c : ReturnState) (s : State) :
     ((c.finish s).readReg64 .x0).truncate 32 = c.completion.result := by
   simp [ReturnState.finish, State.readReg64, RegFile.read]
-  generalize c.completion.result = nativeStatus
-  bv_decide
+  exact BitVec.setWidth_append_eq_right
 
 theorem native_context_unchanged (c : ReturnState) (s : State) (base : Address) (context : Context) :
     contextEncoded base (c.finish s) context ↔ contextEncoded base s context := Iff.rfl

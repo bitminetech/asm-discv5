@@ -36,7 +36,20 @@ private theorem testLowBits (rax : Val) :
     4294967295#64 == 0#64) = (rax.truncate 32 == 0#32)
   apply Bool.eq_iff_iff.mpr
   simp only [beq_iff_eq]
-  bv_decide
+  have mask : rax &&& 4294967295#64 = (rax.truncate 32).zeroExtend 64 := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_and, BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)]
+    exact Nat.and_two_pow_sub_one_eq_mod rax.toNat 32
+  rw [BitVec.and_self, BitVec.and_assoc, BitVec.and_self,
+    BitVec.and_assoc, BitVec.and_self, mask]
+  constructor
+  · intro h
+    apply BitVec.eq_of_toNat_eq
+    simpa [BitVec.zeroExtend, BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)] using
+      congrArg BitVec.toNat h
+  · intro h
+    rw [h]
+    rfl
 
 theorem tested_zf (s : Cpu) :
     (tested s).flags.zf = (s.regs.rax.truncate 32 == 0#32) := by
