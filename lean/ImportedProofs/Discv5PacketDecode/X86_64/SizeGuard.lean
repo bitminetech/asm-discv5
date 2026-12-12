@@ -23,13 +23,13 @@ def sizeGuard (s : Cpu) : Cpu :=
   let checked := step branchTooShort (step minimumLength s)
   if s.regs.r14.toNat < 63 then checked else step branchTooLong (step maximumLength checked)
 
-private theorem cmp_state (s : Cpu) (n : Val) (width : Nat) (live : s.ms = none) :
+theorem cmp_state (s : Cpu) (n : Val) (width : Nat) (live : s.ms = none) :
     step ⟨.bin .cmp .q (.reg .r14) (.imm n), width⟩ s =
       { s with flags := Flags.sub .q s.regs.r14 n s.flags, rip := s.rip + BitVec.ofNat 64 width } := by
   rw [step_cmp_reg_imm .q .r14 _ live]
   simp [Cpu.getReg, Value.trunc_q, Regs.get]
 
-private theorem carry64 (n k : Val) (prior : Flags) :
+theorem carry64 (n k : Val) (prior : Flags) :
     (Flags.sub .q n k prior).cf = decide (n.toNat < k.toNat) := by
   simp [Flags.sub, Flags.subCF, Value.uval, Value.trunc_q]
 
@@ -51,7 +51,7 @@ theorem above64 (n k : Val) (prior : Flags) :
       have hi : k.toNat < n.toNat := by omega
       simp [lo, eq, hi]
 
-private theorem branch_state (s : Cpu) (live : s.ms = none) (cc : Cc) (disp : Val)
+theorem branch_state (s : Cpu) (live : s.ms = none) (cc : Cc) (disp : Val)
     (allowed : canonical (s.rip + 6#64 + disp) = true) :
     step ⟨.jcc cc disp, 6⟩ s =
       { s with rip := if cc.eval s.flags then s.rip + 6#64 + disp else s.rip + 6#64 } :=
