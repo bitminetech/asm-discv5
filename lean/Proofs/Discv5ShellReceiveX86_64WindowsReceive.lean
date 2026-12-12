@@ -174,6 +174,16 @@ def receiveAPIState (api : APIs) (owner s : Cpu) : Cpu :=
   let child := enterCallState before (Winsock.receive.site.pc owner.rip) (owner.rip + Winsock.receive.returnOffset)
   child.setRip (Winsock.receive.address api)
 
+theorem receive_direction (api : APIs) (owner s : Cpu) (live : s.ms = none)
+    (registers : Completion) (status : BitVec 32) (m : Mem) :
+    (nativeReturn registers status m (receiveAPIState api owner s)).flags.df = s.flags.df := by
+  change (receiveState s 9).flags.df = s.flags.df
+  simp [receiveState, receiveInstructions, setCapacity, pointSender, saveSender, pointLength,
+    saveLength, readDescriptor, pointPayload, setPacketCapacity, clearFlags, stackOperand,
+    step, Cpu.stopped, live, wellFormed2, Operand.isMem, Cpu.getReg, Cpu.setReg, Cpu.setRip,
+    Cpu.readOperand, Cpu.writeOperand, Cpu.readMem, Cpu.writeMem, Regs.get, Regs.set, Value.writeView,
+    Value.trunc, Size.mask, Ea.addr, Ea.offset, Cpu.setFlags, Cpu.undefBit, Oracle.draw, Flags.logic, Flags.fromResult]
+
 theorem receive_enter {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
     (live : s.ms = none) (sp : s.regs.rsp = localBase owner)

@@ -21,7 +21,7 @@ theorem dispatch_receive {g api table socket deadline owner s}
       out.rip = (Site.wrapper (if c.status = -1 then ⟨68, by decide⟩ else ⟨44, by decide⟩)).pc owner.rip ∧
       trace.length = (if c.status = -1 then 2 else 3) ∧ out.ms = none ∧ out.mem = s.mem ∧
       out.regs.rsp = s.regs.rsp ∧ out.regs.r12 = s.regs.r12 ∧
-      (c.status ≠ -1 → out.regs.r14 = c.status.zeroExtend 64) := by
+      (c.status ≠ -1 → out.regs.r14 = c.status.zeroExtend 64) ∧ out.flags.df = s.flags.df := by
   let a := step compareFailure s
   let b := step jumpReceiveFailure a
   have aState : a = _ := cmp_failure s live
@@ -46,13 +46,14 @@ theorem dispatch_receive {g api table socket deadline owner s}
   have bLive : b.ms = none := by rw [bState]; exact aLive
   have bMem : b.mem = s.mem := by rw [bState]; exact aMem
   have bRegs : b.regs = s.regs := by rw [bState, aState]
+  have bDF : b.flags.df = s.flags.df := by rw [bState, aState]; rfl
   have first := poll_branch_step entry stable ⟨41, by decide⟩ live pc compareFailure
     (by decide +kernel) rfl rfl c.lastError
   have second := poll_branch_step entry (frame_with_same_mem stable aMem)
     ⟨42, by decide⟩ aLive aPC jumpReceiveFailure (by decide +kernel) rfl rfl c.lastError
   by_cases failed : c.status = -1
   · refine ⟨b, _, first.append second, ?_, by simp [failed], bLive, bMem,
-      congrArg Regs.rsp bRegs, congrArg Regs.r12 bRegs, fun h => False.elim (h failed)⟩
+      congrArg Regs.rsp bRegs, congrArg Regs.r12 bRegs, fun h => False.elim (h failed), bDF⟩
     rw [if_pos failed, bState, aPC]
     simp only [failed, beq_self_eq_true, if_true, Site.pc, BitVec.add_assoc]
     rfl
@@ -74,7 +75,7 @@ theorem dispatch_receive {g api table socket deadline owner s}
       simp [saveReceivedLength, step, wellFormed2, Operand.isMem, Cpu.stopped, bLive, Cpu.getReg,
         Cpu.setReg, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand, Regs.get, Regs.set, Value.writeView,
         Value.trunc, Size.mask, BitVec.and_assoc]
-    refine ⟨out, _, (first.append second).append third, ?_, by simp only [if_neg failed, List.length_append, List.length_cons, List.length_nil], ?_, ?_, ?_, ?_, fun _ => ?_⟩
+    refine ⟨out, _, (first.append second).append third, ?_, by simp only [if_neg failed, List.length_append, List.length_cons, List.length_nil], ?_, ?_, ?_, ?_, fun _ => ?_, ?_⟩
     · rw [if_neg failed, outState, bPC]
       simp only [Site.pc, BitVec.add_assoc]
       rfl
@@ -85,6 +86,7 @@ theorem dispatch_receive {g api table socket deadline owner s}
     · rw [outState]
       exact bRegs ▸ rfl
     · rw [outState]
+    · rw [outState]; exact bDF
 
 theorem reaches_receive {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (first pollRegisters : Completion)
@@ -132,7 +134,7 @@ theorem execute_receive_failure {g api table socket deadline owner}
   let next := nativeReturn receiveRegisters c.status (receiveMemory c call) call
   obtain ⟨_, recv, args, len, nextLive, nextPC, nextSP, status, nextFrame, nextSaved, nextOutput⟩ :=
     receive_native_return entry frame live sp src pc output saved receiveRegisters c (valid call)
-  obtain ⟨t, _, choose, tPC, chooseLen, tLive, tMem, tSP, tOutput, _⟩ :=
+  obtain ⟨t, _, choose, tPC, chooseLen, tLive, tMem, tSP, tOutput, _, _⟩ :=
     dispatch_receive (s := next) entry nextFrame nextLive nextPC c status
   have tSaved : SavedRegisters owner t := by simpa only [SavedRegisters, tMem] using nextSaved
   rw [if_pos failed] at tPC chooseLen

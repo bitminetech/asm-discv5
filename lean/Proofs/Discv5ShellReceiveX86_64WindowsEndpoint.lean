@@ -9,7 +9,7 @@ open Discv5.Bucket.X86_64 (offset_in read_word_unchanged spillAddress)
 set_option maxRecDepth 8192
 set_option maxHeartbeats 2500000
 
-private theorem input_region {g api table socket deadline owner}
+theorem input_region {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (offset size : Nat)
     (openSlot : offset < 304) (fits : offset + size ≤ 304) :
     let sub : Region := ⟨(stack owner).base + BitVec.ofNat 64 offset, size⟩
