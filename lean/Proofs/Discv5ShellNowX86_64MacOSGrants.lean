@@ -22,7 +22,7 @@ theorem quiet_main {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s)
   exact ⟨byte, e.codeGrant _ byte⟩
 
 theorem call_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
-    Granted g api s ⟨s.rip + 9, 6, some (s.rip + 0x8c38, 8), some (s.regs.rsp - 16, 8), false⟩ := by
+    Granted g api s ⟨s.rip + 9, 6, some (s.rip + 0x8c40, 8), some (s.regs.rsp - 16, 8), false⟩ := by
   refine ⟨by simp, ?_, ?_, ?_⟩
   · intro _ j within
     have byte := main_bytes e 9 6 j (by decide) within
@@ -30,7 +30,7 @@ theorem call_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
   · intro a n access j within
     simp only [Option.some.injEq, Prod.mk.injEq] at access
     obtain ⟨rfl, rfl⟩ := access
-    have byte : (importSlot s.rip).Contains (s.rip + 0x8c38 + BitVec.ofNat 64 j) :=
+    have byte : (importSlot s.rip).Contains (s.rip + 0x8c40 + BitVec.ofNat 64 j) :=
       region_offset _ e.slotValid j within
     have read : readableRegion s.rip s.regs.rsp _ := Or.inr (Or.inr byte)
     exact ⟨read, e.readGrant _ read⟩

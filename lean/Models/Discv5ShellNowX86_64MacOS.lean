@@ -6,7 +6,7 @@ namespace Discv5.ShellNow.X86_64.MacOS
 open X86 Discv5.Baseline
 
 def text (base : Val) : Region := ⟨base, image.length⟩
-def importSlot (base : Val) : Region := ⟨base + 0x8c38, 8⟩
+def importSlot (base : Val) : Region := ⟨base + 0x8c40, 8⟩
 def frame (sp : Val) : Region := ⟨sp - 16, 16⟩
 def returnSlot (sp : Val) : Region := ⟨sp, 8⟩
 def continuation (s : Cpu) : Val := s.mem.readSize .q s.regs.rsp

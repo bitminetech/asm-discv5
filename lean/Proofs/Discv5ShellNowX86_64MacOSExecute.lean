@@ -38,14 +38,14 @@ theorem arguments_mem (s : Cpu) : (arguments s).mem = s.mem := by exact reserved
 theorem arguments_clock (s : Cpu) : (arguments s).regs.rdi = 4 := by
   simp [arguments, Cpu.setRip, Cpu.setReg, Regs.set, Value.writeView, Value.trunc, Size.mask]
 
-def callInstruction : Instr := ⟨.call (.indirect (.mem {ripRel := true, disp := 35881})),6⟩
+def callInstruction : Instr := ⟨.call (.indirect (.mem {ripRel := true, disp := 35889})),6⟩
 
 def called (api : Val) (s : Cpu) : Cpu :=
   ((arguments s).push .q (s.rip + 15)).setRip api
 
 theorem indirect_effect (s : Cpu) (live : s.ms = none)
-    (canonicalTarget : canonical (s.mem.readSize .q (s.rip + 6 + 35881)) = true) :
-    step callInstruction s = (s.push .q (s.rip + 6)).setRip (s.mem.readSize .q (s.rip + 6 + 35881)) := by
+    (canonicalTarget : canonical (s.mem.readSize .q (s.rip + 6 + 35889)) = true) :
+    step callInstruction s = (s.push .q (s.rip + 6)).setRip (s.mem.readSize .q (s.rip + 6 + 35889)) := by
   simp [callInstruction, step, Cpu.stopped, live, Cpu.readOperand, Cpu.readMem,
     Ea.addr, Ea.offset]
   simp_all
@@ -53,10 +53,10 @@ theorem indirect_effect (s : Cpu) (live : s.ms = none)
 theorem call_effect {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
     step callInstruction (arguments s) = called api s := by
   have active : (arguments s).ms = none := by simpa [arguments_live] using e.live
-  have target : (arguments s).mem.readSize .q ((arguments s).rip + 6 + 35881) = api := by
+  have target : (arguments s).mem.readSize .q ((arguments s).rip + 6 + 35889) = api := by
     rw [arguments_pc, arguments_mem]
     simpa [importSlot, BitVec.add_assoc] using e.slotValue
-  have canon : canonical ((arguments s).mem.readSize .q ((arguments s).rip + 6 + 35881)) = true := by
+  have canon : canonical ((arguments s).mem.readSize .q ((arguments s).rip + 6 + 35889)) = true := by
     rw [target]; exact e.apiExecutable.1
   rw [indirect_effect _ active canon, target]
   simp [called, arguments_pc, BitVec.add_assoc]

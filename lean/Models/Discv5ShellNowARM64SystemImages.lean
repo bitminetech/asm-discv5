@@ -24,7 +24,7 @@ def words : Target → List (BitVec 32)
 
 def importWords : Target → List (BitVec 32)
   | .windows => [0xb0000010, 0xf945a610, 0xd61f0200]
-  | .macos => [0xd0000050, 0xf9400e10, 0xd61f0200]
+  | .macos => [0xd0000050, 0xf9401210, 0xd61f0200]
 
 def image (target : Target) : List UInt8 := arm64Image (words target)
 def importImage (target : Target) : List UInt8 := arm64Image (importWords target)
@@ -43,7 +43,7 @@ def slotPageDelta : Target → Address
 
 def slotInPage : Target → Address
   | .windows => 0xb48
-  | .macos => 0x18
+  | .macos => 0x20
 
 def sitePC (base : Address) (site : Nat) : Address := base + BitVec.ofNat 64 (4 * site)
 def importPC (target : Target) (base : Address) : Address :=

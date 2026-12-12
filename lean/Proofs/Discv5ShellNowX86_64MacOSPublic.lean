@@ -7,7 +7,7 @@ set_option maxRecDepth 4000
 def publicTrace (api : Val) (s : Cpu) : List Observation :=
   [⟨s.rip,4,none,none,false⟩,
    ⟨s.rip+4,5,none,none,false⟩,
-   ⟨s.rip+9,6,some (s.rip+0x8c38,8),some (s.regs.rsp-16,8),false⟩,
+   ⟨s.rip+9,6,some (s.rip+0x8c40,8),some (s.regs.rsp-16,8),false⟩,
    ⟨api,0,none,none,true⟩,
    ⟨s.rip+15,2,none,none,false⟩,
    ⟨s.rip+17,5,none,none,false⟩,
