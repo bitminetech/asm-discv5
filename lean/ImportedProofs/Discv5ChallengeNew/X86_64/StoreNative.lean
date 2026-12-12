@@ -121,7 +121,9 @@ theorem store_schedule {s v t : Cpu} {sha d a} {trace}
       exact effect.keeps same
     have allowed := (by decide +kernel : ∀ j ∈ StoreBE.X86_64.instructions,
       NodeAdd.X86_64.platformOrdinary j.op = true) i shape
-    have df := (NodeAdd.X86_64.step_platform v i allowed).2.2.1.trans forward
+    have unchanged : (X86.step i v).flags.df = v.flags.df :=
+      congrArg (fun state => state.2.2.1) (ordinary_platform v i allowed)
+    have df := unchanged.trans forward
     obtain ⟨last, replay, result⟩ := ih df (fun o present => grants o (List.mem_cons_of_mem _ present))
       (tick + 1) (effect.apply peer) keepAfter
     refine ⟨last, .step live retry ?_ next ?_ ?_ replay, result⟩
