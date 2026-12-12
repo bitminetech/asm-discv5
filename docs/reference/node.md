@@ -3292,7 +3292,7 @@ Event kind 8: `discv5_shell_receive` got no datagram.
 
 | Offset | Field | Type | Meaning |
 |---|---|---|---|
-| 16 | `error` | u64 | 0 when the time passed, else the OS error |
+| 16 | `error` | u64 | 0 after a confirmed deadline, an OS error, or Windows `ERROR_RETRY` (1237) when a finite poll expires before the deadline |
 
 ### Rules
 

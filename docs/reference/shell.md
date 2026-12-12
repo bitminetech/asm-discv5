@@ -250,7 +250,7 @@ discv5_shell_receive(context, until, event) -> status
 
 ### Returns
 
-- `DISCV5_OK`: `event` holds a datagram, or IDLE with 0 when the time passed, else the OS error.
+- `DISCV5_OK`: `event` holds a datagram or an IDLE event. IDLE holds 0 after a confirmed deadline, the Windows continuation code described below, or an OS error.
 
 ### Caller must
 
@@ -260,11 +260,15 @@ discv5_shell_receive(context, until, event) -> status
 - On Linux RISC-V, keep the UDP descriptor live and exclusively owned. Provide 8-byte-aligned context, deadline and event addresses, a readable 64-byte context, a writable 1336-byte event, and 240 readable and writable bytes below the 16-byte-aligned entry stack pointer. The stack allowance includes the clock helper’s 16-byte frame. Keep stack and event storage separate in both virtual addresses and backing RAM, with code and stable inputs outside their writable backing.
 - For the checked Linux x86-64, ARM64 and RISC-V environments, keep the wrapper and both linked helpers stable, with an executable return address outside their code. Use native Linux syscalls with a working `CLOCK_MONOTONIC`, a stable time namespace, and synchronous Linux `ppoll` and nonblocking `recvfrom` ownership and memory behavior.
 - On macOS, keep the socket descriptor live and exclusively owned through return or cancellation. Supply a readable, stable context and an exclusive writable 1336-byte event. On ARM64, align the context, deadline, and event to 8 bytes and the entry stack to 16 bytes. On x86-64, supply a readable return word at the ABI-aligned entry stack pointer. Keep the event and private stack disjoint from each other, the inputs, and code. Reserve native stack headroom for libSystem and pthread cleanup.
+- On Windows, serialize access to the live socket opened by `discv5_shell_open` and its context. Keep the context stable and provide exclusive writable storage for the event. Reserve 296 writable bytes below entry SP and a readable return word on x86-64, or 304 writable bytes below entry SP on ARM64, plus headroom for native calls. Keep the stack and event disjoint from each other, inputs and code.
 - Pass an `event` of `DISCV5_EVENT_MAX` bytes.
 
 ### Function does
 
 - Linux waits with `ppoll`. Windows waits with `WSAPoll`. macOS waits with `poll` and may use `select` in the case described below. Each target reads at most one datagram without blocking.
+- On Windows, issues one `WSAPoll` with the remaining milliseconds capped at `INT_MAX`. An initial clock sample at or beyond the deadline selects a zero-timeout poll.
+- On Windows, if a positive finite poll expires, samples `discv5_shell_now` again. IDLE holds 0 if the second sample reaches the deadline and `ERROR_RETRY` (1237) otherwise. The application can continue the wait by calling receive again with the same deadline. [WSAPoll](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-wsapoll) · [ERROR_RETRY](https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-)
+- A positive Windows poll result attempts one nonblocking `recvfrom`. Failed poll and receive calls report their Winsock error in IDLE, including `WSAEWOULDBLOCK` if no datagram can be read when receive is attempted. Windows can write a truncated packet prefix into the event buffer before reporting `WSAEMSGSIZE`. [recvfrom](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-recvfrom)
 - Gives an IPv4-mapped sender as IPv4.
 - On Linux x86-64, ARM64 and RISC-V, if a positive finite `ppoll` expires, samples the same clock again. If the original deadline is still ahead after native timer saturation, waits for readiness or a native error without arming a second timer.
 - On macOS, compares the deadline with sleep-inclusive `CLOCK_MONOTONIC_RAW` milliseconds. An already elapsed deadline performs a zero-timeout socket poll. A future deadline that can be represented in the originating clock epoch uses a one-shot absolute Mach continuous timer on a private kqueue. ARM64 converts the deadline with the Mach timebase and rounds up to a tick. An unrepresentable deadline waits for socket readiness or a native error with no timer armed.

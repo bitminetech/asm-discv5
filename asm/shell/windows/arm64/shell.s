@@ -347,11 +347,9 @@ FUNCTION discv5_shell_send
 END_FUNCTION discv5_shell_send
 
 /*
- * discv5_shell_receive(context, until, event) -> status 0: waits until a
- * datagram arrives or the time until (milliseconds, the clock of
- * discv5_shell_clock) passes. The event is a DATAGRAM, or IDLE holding 0
- * when the time passed, else the Winsock error. A datagram over 1280 bytes
- * gives IDLE with the error. x19 context, x20 until, x21 event, x22 count,
+ * discv5_shell_receive(context, until, event) -> status 0: polls once
+ * for a nonblocking UDP socket. IDLE holds 0 after a confirmed deadline,
+ * ERROR_RETRY after an early timeout, or the Winsock error. x19 context, x20 until, x21 event, x22 timeout then count,
  * x23 error. Locals at sp: the sockaddr, + 128 its length, + 136 the WSAPOLLFD.
  */
 FUNCTION discv5_shell_receive
@@ -366,6 +364,7 @@ FUNCTION discv5_shell_receive
     mov     x9, #0x7FFFFFFF
     cmp     x2, x9
     csel    x2, x2, x9, lo
+    mov     w22, w2
     ldr     x9, [x19, #DISCV5_SHELL_SOCKET]
     str     x9, [sp, #136]
     mov     w9, #OS_POLLRDNORM
@@ -376,7 +375,7 @@ FUNCTION discv5_shell_receive
     mov     x23, #0
     cmn     w0, #1
     b.eq    7f
-    cbz     w0, 8f
+    cbz     w0, .Lreceive_timeout
     mov     w9, #OS_SOCKADDR_SIZE
     str     w9, [sp, #128]
     ldr     x0, [x19, #DISCV5_SHELL_SOCKET]
@@ -407,6 +406,14 @@ FUNCTION discv5_shell_receive
     b.hs    9f
     strb    wzr, [x10], #1
     b       1b
+.Lreceive_timeout:
+    cbz     w22, 8f
+    bl      discv5_shell_now
+    ldr     x9, [x20]
+    cmp     x0, x9
+    b.hs    8f
+    mov     w23, #1237                      /* ERROR_RETRY, winerror.h */
+    b       8f
 7:  CALL_GLOBAL WSAGetLastError
     mov     w23, w0
 8:  mov     x10, #DISCV5_EV_ERROR_SIZE

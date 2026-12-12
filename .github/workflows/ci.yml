@@ -118,6 +118,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "build/windows-${{ matrix.isa }}/shell-open-winsock-test.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check Windows receive outcomes
+        shell: pwsh
+        run: |
+          & "build/windows-${{ matrix.isa }}/shell-receive-test.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check Windows close outcomes
         shell: pwsh
         run: |

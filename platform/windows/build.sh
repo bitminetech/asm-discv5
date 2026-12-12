@@ -48,3 +48,6 @@ deps="$deps $out/rlp.o"
 /opt/llvm-mingw/bin/$mingw-clang $march -std=c11 -O2 -Wall -Wextra -Werror -static \
     -DDISCV5_TEST_REAL_WINSOCK "$root/tests/runner/shell_open_windows.c" "$out/libasm-discv5.a" \
     -lws2_32 -lbcrypt -lmincore -o "$out/shell-open-winsock-test.exe"
+/opt/llvm-mingw/bin/$mingw-clang $march -std=c11 -O2 -Wall -Wextra -Werror -static \
+    "$root/tests/runner/shell_receive_windows.c" "$out/libasm-discv5.a" -lws2_32 -lbcrypt -lmincore \
+    -o "$out/shell-receive-test.exe"
