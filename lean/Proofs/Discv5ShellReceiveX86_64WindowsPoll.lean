@@ -1,0 +1,164 @@
+import Proofs.Discv5ShellReceiveX86_64WindowsWinsock
+
+namespace Discv5.ShellReceive.X86_64.Windows
+
+open X86 Discv5.Baseline Discv5.ShellReceive.WindowsBoundary
+open Discv5.Bucket.X86_64 (offset_in read_word_unchanged writeN_outside read_write_word)
+
+set_option maxRecDepth 4096
+set_option maxHeartbeats 2500000
+set_option linter.unusedSimpArgs false
+
+private def stackOperand (disp : Val) : Operand := .mem {base := some .rsp, disp := disp}
+private def readDescriptor : Instr := ⟨.mov .q (.reg .rax) (.mem {base := some .rbx}), 3⟩
+private def storeDescriptor : Instr := ⟨.mov .q (stackOperand 184) (.reg .rax), 8⟩
+private def storePollFlags : Instr := ⟨.mov .d (stackOperand 192) (.imm 256), 11⟩
+private def pointToPoll : Instr := ⟨.lea .q .rcx {base := some .rsp, disp := 184}, 8⟩
+private def loadPollCount : Instr := ⟨.mov .d (.reg .rdx) (.imm 1), 5⟩
+
+def pollInstructions : List Instr := [readDescriptor, storeDescriptor, storePollFlags, pointToPoll, loadPollCount]
+
+def pollState (s : Cpu) : Nat → Cpu
+  | 0 => s
+  | n + 1 => step pollInstructions[n]! (pollState s n)
+
+private def pollOffsets : List Nat := [61, 64, 72, 83, 91, 96]
+
+private theorem poll_layout (s : Cpu) (live : s.ms = none) (n : Nat) (fit : n ≤ 5) :
+    let t := pollState s n
+    let descriptor := s.mem.readSize .q s.regs.rbx
+    let descMemory := s.mem.writeSize .q (s.regs.rsp + 184) descriptor
+    let flagsMemory := descMemory.writeSize .d (s.regs.rsp + 192) 256
+    t.ms = none ∧ t.rip = s.rip + BitVec.ofNat 64 (pollOffsets[n]! - 61) ∧
+      t.mem = (if n < 2 then s.mem else if n < 3 then descMemory else flagsMemory) ∧
+      t.regs = {s.regs with
+        rax := if n = 0 then s.regs.rax else descriptor
+        rcx := if n < 4 then s.regs.rcx else s.regs.rsp + 184
+        rdx := if n < 5 then s.regs.rdx else 1} := by
+  have casesN : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 := by omega
+  have full (x : Val) : x &&& 0xffffffffffffffff#64 = x := BitVec.and_allOnes
+  rcases casesN with rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [pollState, pollInstructions, readDescriptor, storeDescriptor, storePollFlags, pointToPoll,
+      loadPollCount, stackOperand, step, Cpu.stopped, live, wellFormed2, Operand.isMem,
+      Cpu.getReg, Cpu.setReg, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand, Cpu.readMem, Cpu.writeMem,
+      Regs.get, Regs.set, Value.writeView, Value.trunc, Size.mask, full, Ea.addr, Ea.offset,
+      pollOffsets, BitVec.add_assoc]
+
+private theorem local_address (owner : Cpu) (off : Nat) :
+    localBase owner + BitVec.ofNat 64 off = (stack owner).base + BitVec.ofNat 64 (56+off) := by
+  rw [BitVec.ofNat_add]
+  change owner.regs.rsp - 248#64 + BitVec.ofNat 64 off =
+    owner.regs.rsp - 304#64 + (56#64 + BitVec.ofNat 64 off)
+  simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
+  rw [← BitVec.add_assoc (-304#64)]
+  rfl
+
+private theorem local_byte {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) {off width j : Nat}
+    (fits : off + width ≤ 248) (valid : j < width) :
+    (stack owner).Contains (localBase owner + BitVec.ofNat 64 off + BitVec.ofNat 64 j) := by
+  rw [local_address, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact stack_offset entry (by omega)
+
+theorem local_write {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) (off width : Nat) (fits : off + width ≤ 248) :
+    Writes g owner (localBase owner + BitVec.ofNat 64 off) width := by
+  have allowed : stack owner ∈ ownerWrites owner := by simp [ownerWrites]
+  exact ⟨fun j h => ⟨stack owner, allowed, local_byte entry fits h⟩,
+    fun j h => entry.writes _ allowed _ (local_byte entry fits h)⟩
+
+theorem local_read {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) (off width : Nat) (fits : off + width ≤ 248) :
+    Reads g owner (localBase owner + BitVec.ofNat 64 off) width := by
+  have allowed : stack owner ∈ ownerReads owner := by simp [ownerReads]
+  exact ⟨fun j h => ⟨stack owner, allowed, local_byte entry fits h⟩,
+    fun j h => entry.reads _ (by simp) _ (local_byte entry fits h)⟩
+
+private theorem poll_frame {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (sp : s.regs.rsp = localBase owner) (n : Nat) (fit : n ≤ 5) :
+    Frame owner (pollState s n) := by
+  intro a outside
+  obtain ⟨_, _, mem, _⟩ := poll_layout s live n fit
+  rw [mem]
+  let value := s.mem.readSize .q s.regs.rbx
+  let descriptor := (s.mem.writeSize .q (s.regs.rsp + 184) value)
+  have desc : descriptor.read a = s.mem.read a := by
+    change (s.mem.writeN (s.regs.rsp + 184#64) value 8).read a = _
+    apply writeN_outside
+    intro j hj same
+    rw [sp] at same
+    exact outside (stack owner) (by simp [ownerWrites])
+      (same ▸ local_byte entry (off := 184) (width := 8) (by decide) hj)
+  have flags : (descriptor.writeSize .d (s.regs.rsp + 192) 256).read a = descriptor.read a := by
+    change (descriptor.writeN (s.regs.rsp + 192#64) _ 4).read a = _
+    apply writeN_outside
+    intro j hj same
+    rw [sp] at same
+    exact outside (stack owner) (by simp [ownerWrites])
+      (same ▸ local_byte entry (off := 192) (width := 4) (by decide) hj)
+  split
+  · exact stable a outside
+  · split
+    · exact desc.trans (stable a outside)
+    · exact flags.trans (desc.trans (stable a outside))
+
+private theorem poll_site (n : Fin 5) :
+    let slot : Fin chunks.length := ⟨20 + n.val, by change 20 + n.val < 82; have := n.isLt; omega⟩
+    (∀ base, (Site.wrapper slot).pc base = base + BitVec.ofNat 64 pollOffsets[n.val]!) ∧
+      decode (Site.wrapper slot).encoding = some pollInstructions[n.val]! := by
+  intro slot
+  have casesN : n.val = 0 ∨ n.val = 1 ∨ n.val = 2 ∨ n.val = 3 ∨ n.val = 4 := by have := n.isLt; omega
+  obtain ⟨n, fit⟩ := n
+  rcases casesN with rfl | rfl | rfl | rfl | rfl <;> exact ⟨fun _ => rfl, rfl⟩
+
+private theorem poll_setup_loan {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (live : s.ms = none)
+    (sp : s.regs.rsp = localBase owner) (contextPtr : s.regs.rbx = (context owner).base)
+    (n : Nat) (fits : n < 5) : AccessLoan g owner (pollState s n) pollInstructions[n]! := by
+  obtain ⟨_, _, _, regs⟩ := poll_layout s live n (by omega)
+  have contextRead : Reads g owner (context owner).base 8 := by
+    have v := entry.regionsValid (context owner) (by simp [stableData])
+    refine ⟨fun j hj => ⟨context owner, by simp [ownerReads], ?_⟩,
+      fun j hj => entry.reads _ (by simp [stableData]) _
+        (offset_in v (i := j) (by change j < 64; omega))⟩
+    exact offset_in v (by change j < 64; omega)
+  have casesN : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 := by omega
+  rcases casesN with rfl | rfl | rfl | rfl | rfl <;>
+    simp [AccessLoan, observe, Discv5.ShellReceive.X86_64.Linux.observe, pollInstructions,
+      readDescriptor, storeDescriptor, storePollFlags, pointToPoll, loadPollCount, stackOperand,
+      Ea.addr, Ea.offset, Size.bytes, Regs.get, regs, sp, contextPtr]
+  · exact contextRead
+  · exact local_write entry 184 8 (by decide)
+  · exact local_write entry 192 4 (by decide)
+
+def pollTrace (s : Cpu) (n : Nat) : List Trace :=
+  (List.range n).map (fun i => .nativeInstruction (observe (pollState s i) pollInstructions[i]!))
+
+theorem poll_setup {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (sp : s.regs.rsp = localBase owner)
+    (contextPtr : s.regs.rbx = (context owner).base)
+    (pc : s.rip = owner.rip + 61#64) (n : Nat) (fit : n ≤ 5) :
+    Replay g api owner socket s none (pollTrace s n) [] (pollState s n) none := by
+  induction n with
+  | zero => exact .done _ _
+  | succ n ih =>
+    let slot : Fin chunks.length := ⟨20+n, by change 20+n < 82; omega⟩
+    have shape := poll_site ⟨n, by omega⟩
+    change (∀ base, (Site.wrapper slot).pc base = base + BitVec.ofNat 64 pollOffsets[n]!) ∧
+      decode (Site.wrapper slot).encoding = some pollInstructions[n]! at shape
+    obtain ⟨running, cur, _, _⟩ := poll_layout s live n (by omega)
+    have nextPC : (pollState s n).rip = (Site.wrapper slot).pc owner.rip := by
+      rw [cur, pc, shape.1, BitVec.add_assoc, show 61#64 = BitVec.ofNat 64 61 from rfl, ← BitVec.ofNat_add]
+      have lower : 61 ≤ pollOffsets[n]! := by
+        have which : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 := by omega
+        rcases which with rfl | rfl | rfl | rfl | rfl <;> decide
+      rw [Nat.add_sub_of_le lower]
+    have body : (⟨owner.rip, Windows.body.length⟩ : Region) ∈ linkedCode owner := by simp [linkedCode, codeRegions]
+    have loaded := stable_loaded entry (poll_frame entry stable live sp n (by omega)) body entry.wrapper
+    have next := retire_wrapper (error := none) entry loaded slot running nextPC shape.2
+      (poll_setup_loan entry live sp contextPtr n (by omega))
+    simpa [pollTrace, List.range_succ, pollState] using (ih (by omega)).append next
+
+end Discv5.ShellReceive.X86_64.Windows
