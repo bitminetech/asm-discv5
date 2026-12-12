@@ -1,4 +1,5 @@
 import Proofs.HMACSHA256.X86Program
+import Proofs.X86_64.PlatformFrame
 import ImportedProofs.Discv5PacketDecode.X86_64.MaskPrepare
 
 namespace Discv5.PacketDecode.X86_64
@@ -74,5 +75,23 @@ theorem DecoderForm.memory_effect {i : Instr} (form : DecoderForm i) (s : Cpu) (
   | word shape =>
     subst i
     exact word_effect s m accesses live seen reads
+
+theorem DecoderForm.platform {i : Instr} (form : DecoderForm i) (s : Cpu) (live : s.ms = none) :
+    platformState (step i s) = platformState s := by
+  cases form with
+  | scalar shape => exact scalar_platform_frame _ _ shape
+  | branchLink delta eq =>
+    subst i
+    by_cases canon : canonical (s.rip + 5#64 + delta) = true
+    · rw [step_call_rel (s := s) _ live canon]
+      rfl
+    · simp [step, Cpu.stopped, live, Cpu.halt, canon, platformState]
+  | select eq =>
+    subst i
+    simp [step, Cpu.stopped, live, Cpu.readOperand, Cpu.getReg, Cpu.setReg, Cpu.setRip, platformState]
+  | word eq =>
+    subst i
+    rw [wordLoad, step_movx_memsrc _ _ _ _ _ live rfl]
+    rfl
 
 end Discv5.PacketDecode.X86_64

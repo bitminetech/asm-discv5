@@ -1,4 +1,5 @@
 import ImportedProofs.Discv5PacketDecode.X86_64.Image
+import Proofs.Baseline
 
 namespace Discv5.PacketDecode.X86_64
 
@@ -60,5 +61,62 @@ theorem fetch_loaded {base : Val} {edges : CallWords} {s : Cpu} {offset : Nat} {
     some i) = some i
   simp only [fit, witness, guard_true, pure]
   rfl
+
+theorem fetch_agrees {base : Val} {edges : CallWords} {scope : Crypto.Baseline.BorrowScope}
+    {s : Cpu} {m : Mem} (code : ∀ j < extent, scope.protected (base + BitVec.ofNat 64 j))
+    (same : Crypto.Baseline.KeepsBorrowed scope s.mem.read m.read) :
+    fetch base edges {s with mem := m} = fetch base edges s := by
+  let offset := (s.rip - base).toNat
+  let bytes := decodedBytes edges offset
+  change (do
+    guard (offset ∈ offsets)
+    let i ← decode bytes offset
+    guard (offset + i.len ≤ extent)
+    guard ((List.range i.len).all fun j =>
+      m.read (s.rip + BitVec.ofNat 64 j) == bytes[offset + j]!.toBitVec)
+    some i) = _
+  have address : base + BitVec.ofNat 64 offset = s.rip := by
+    dsimp only [offset]
+    have bits : BitVec.ofNat 64 (s.rip - base).toNat = s.rip - base := by
+      rw [BitVec.ofNat_toNat]
+      rfl
+    rw [bits, BitVec.add_comm, BitVec.sub_add_cancel]
+  have test (i : Instr) (fit : offset + i.len ≤ extent) :
+      (List.range i.len).all (fun j =>
+        m.read (s.rip + BitVec.ofNat 64 j) == bytes[offset + j]!.toBitVec) =
+      (List.range i.len).all (fun j =>
+        s.mem.read (s.rip + BitVec.ofNat 64 j) == bytes[offset + j]!.toBitVec) := by
+    apply Bool.eq_iff_iff.mpr
+    rw [List.all_eq_true, List.all_eq_true]
+    exact forall_congr' (fun j => imp_congr_right (fun present => by
+      have inside := List.mem_range.mp present
+      have permission : scope.protected (s.rip + BitVec.ofNat 64 j) := by
+        rw [← address, BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact code _ (by omega)
+      rw [same _ permission]))
+  unfold fetch
+  change _ = (do
+    guard (offset ∈ offsets)
+    let i ← decode bytes offset
+    guard (offset + i.len ≤ extent)
+    guard ((List.range i.len).all fun j =>
+      s.mem.read (s.rip + BitVec.ofNat 64 j) == bytes[offset + j]!.toBitVec)
+    some i)
+  by_cases present : offset ∈ offsets
+  · simp only [present, guard_true, pure]
+    cases decode bytes offset with
+    | none => rfl
+    | some i =>
+      change (do
+        guard (offset + i.len ≤ extent)
+        guard ((List.range i.len).all fun j => m.read (s.rip + BitVec.ofNat 64 j) == bytes[offset + j]!.toBitVec)
+        some i) = (do
+        guard (offset + i.len ≤ extent)
+        guard ((List.range i.len).all fun j => s.mem.read (s.rip + BitVec.ofNat 64 j) == bytes[offset + j]!.toBitVec)
+        some i)
+      by_cases fit : offset + i.len ≤ extent
+      · rw [test i fit]
+      · simp [fit]
+  · simp [present]
 
 end Discv5.PacketDecode.X86_64
