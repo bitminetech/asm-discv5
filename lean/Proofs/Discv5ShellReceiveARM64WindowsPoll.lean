@@ -348,4 +348,177 @@ theorem poll_native_return {api table socket deadline owner s}
   exact ⟨out, _, pollCall call, (run1.append run2).append step, args, by simp [len1, len2],
     live2, link, callSP, status, retFrame⟩
 
+private def clearDiagnostic : Instr := .moveWide .W64 .MOVZ (r 23) 0 0
+private def compareFailure : Instr := .addSubImm .W32 .ADDS .xzr .x0 1 false
+private def jumpFailure : Instr := .bCond .EQ 156
+private def jumpTimeout : Instr := .cbz .W32 false .x0 124
+
+private theorem poll_branch_step {api table socket deadline owner s t}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (slot : Slot) (live : s.status = .Running) (pc : s.pc = pcAt owner.pc slot)
+    (i : Instr) (decoded : decode words[slot.val] = some i) (pending : Option UInt32)
+    (read : (observe i s).read = none) (write : (observe i s).write = none)
+    (computed : (program owner.pc).evalInst i s = t) :
+    Replay api owner socket s pending [.nativeInstruction (observe i s)] [] t pending := by
+  have step := retire_wrapper (error := pending) entry (loaded_wrapper entry stable)
+    slot live pc decoded (by
+      constructor <;> intro a n seen
+      · rw [read] at seen; contradiction
+      · rw [write] at seen; contradiction)
+  rwa [computed] at step
+
+private theorem compare_failure_effect (base : Address) (s : State) :
+    (program base).evalInst compareFailure s =
+      (s.setPState (AddWithCarry32 (s.readReg32 .x0) 1 false).2).advancePC := by
+  simp [compareFailure, Program.evalInst, execInstWithSvc, execAddSubImm, evalAddSub,
+    State.readReg, State.readReg32, State.writeReg, State.writeReg32, State.writeReg64]
+
+private theorem compare_failure_taken (v : BitVec 32) :
+    ConditionHolds .EQ (AddWithCarry32 v 1 false).2 = (v == -1) := by
+  unfold ConditionHolds AddWithCarry32
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq]
+  bv_decide
+
+private theorem cbz32_effect (base : Address) (s : State) (reg : Reg) (offset : Address) :
+    (program base).evalInst (.cbz .W32 false reg offset) s =
+      if (s.readReg64 reg).truncate 32 = 0 then s.setPC (s.pc + offset) else s.advancePC := by
+  change (if (((s.readReg64 reg).truncate 32).zeroExtend 64 == 0#64) then
+    s.setPC (s.pc + offset) else s.advancePC) = _
+  generalize (s.readReg64 reg).truncate 32 = value
+  by_cases zero : value = 0
+  · simp only [zero, if_pos (rfl : (0#32) = 0)]
+    rfl
+  · have wide : (value.zeroExtend 64) ≠ 0#64 := by
+      intro eq
+      apply zero
+      apply BitVec.eq_of_toNat_eq
+      simpa [BitVec.zeroExtend, BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)] using
+        congrArg BitVec.toNat eq
+    rw [beq_eq_false_iff_ne.mpr wide, if_neg zero]
+    rfl
+
+def pollContinuation : PollCompletion → Slot
+  | .failed .. => ⟨65, by decide⟩
+  | .timedOut => ⟨58, by decide⟩
+  | .signaled .. => ⟨28, by decide⟩
+
+theorem poll_dispatch {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (live : s.status = .Running) (pc : s.pc = pcAt owner.pc ⟨24, by decide⟩)
+    (c : PollCompletion) (status : (s.readReg64 .x0).truncate 32 = c.status) :
+    ∃ (out : State) (trace : List Trace),
+      Replay api owner socket s c.lastError trace [] out c.lastError ∧
+      out.pc = pcAt owner.pc (pollContinuation c) ∧ trace.length = (if c.status = -1 then 3 else 4) ∧
+      out.status = .Running ∧ out.regs = (s.writeReg64 (r 23) 0).regs ∧ out.sp = s.sp ∧ out.mem = s.mem := by
+  let a := (s.writeReg64 (r 23) 0).advancePC
+  let b := (a.setPState (AddWithCarry32 (a.readReg32 .x0) 1 false).2).advancePC
+  let d := if c.status = -1 then b.setPC (b.pc + 156) else b.advancePC
+  let e := if c.status = 0 then d.setPC (d.pc + 124) else d.advancePC
+  have aPC : a.pc = pcAt owner.pc ⟨25, by decide⟩ := by
+    change s.pc + 4#64 = _
+    rw [pc]
+    simp [pcAt, BitVec.add_assoc]
+  have bPC : b.pc = pcAt owner.pc ⟨26, by decide⟩ := by
+    change a.pc + 4#64 = _
+    rw [aPC]
+    simp [pcAt, BitVec.add_assoc]
+  have wide : a.readReg32 .x0 = c.status := status
+  have fail : ConditionHolds .EQ b.pstate = (c.status == -1) := by
+    change ConditionHolds .EQ (AddWithCarry32 (a.readReg32 .x0) 1 false).2 = _
+    rw [compare_failure_taken, wide]
+  have jump : (program owner.pc).evalInst jumpFailure b = d := by
+    change (if ConditionHolds .EQ b.pstate then b.setPC (b.pc + 156) else b.advancePC) = _
+    rw [fail]
+    simp [d]
+  have da := poll_branch_step entry stable ⟨24, by decide⟩ live pc clearDiagnostic
+    (by decide +kernel) c.lastError rfl rfl (show (program owner.pc).evalInst clearDiagnostic s = a from rfl)
+  have db := poll_branch_step (s := a) entry stable ⟨25, by decide⟩ live aPC compareFailure
+    (by decide +kernel) c.lastError rfl rfl (compare_failure_effect _ _)
+  have dd := poll_branch_step (s := b) entry stable ⟨26, by decide⟩ live bPC jumpFailure
+    (by decide +kernel) c.lastError rfl rfl jump
+  by_cases failed : c.status = -1
+  · have selected : pollContinuation c = ⟨65, by decide⟩ := by
+      cases c with
+      | failed => rfl
+      | timedOut => exact False.elim ((by decide : (0#32) ≠ -1) failed)
+      | signaled => exact False.elim ((by decide : (1#32) ≠ -1) failed)
+    have target : d.pc = pcAt owner.pc (pollContinuation c) := by
+      simp only [d, if_pos failed, State.setPC, bPC, selected, pcAt, BitVec.add_assoc]
+      rfl
+    exact ⟨d, _, (da.append db).append dd, target,
+      by simp only [List.length_append, List.length_cons, List.length_nil, if_pos failed],
+      by simpa [d, failed, State.setPC] using live,
+      by rw [show d = b.setPC (b.pc + 156) from if_pos failed]; rfl,
+      by simp [d, failed, State.setPC, b, State.setPState, State.advancePC, a, State.writeReg64, State.writeReg],
+      by simp [d, failed, State.setPC, b, State.setPState, State.advancePC, a, State.writeReg64, State.writeReg]⟩
+  · have dPC : d.pc = pcAt owner.pc ⟨27, by decide⟩ := by
+      simp only [d, if_neg failed, State.advancePC, bPC, pcAt, BitVec.add_assoc]
+      rfl
+    have dState : d = b.advancePC := if_neg failed
+    have dLive : d.status = .Running := by rw [dState]; exact live
+    have dFrame : Frame owner d := by rw [dState]; exact stable
+    have dStatus : d.readReg32 .x0 = c.status := by rw [dState]; exact wide
+    have branch : (program owner.pc).evalInst jumpTimeout d = e := by
+      change (program owner.pc).evalInst (.cbz .W32 false .x0 124) d = _
+      change (d.readReg64 .x0).truncate 32 = c.status at dStatus
+      rw [cbz32_effect, dStatus]
+    have de := poll_branch_step entry dFrame ⟨27, by decide⟩ dLive dPC jumpTimeout
+      (by decide +kernel) c.lastError rfl rfl branch
+    have target : e.pc = pcAt owner.pc (pollContinuation c) := by
+      unfold e
+      cases c with
+      | failed => exact False.elim (failed rfl)
+      | timedOut =>
+        simp only [PollCompletion.status, if_pos (rfl : 0#32 = 0), State.setPC, dPC, pollContinuation, pcAt, BitVec.add_assoc]
+        rfl
+      | signaled =>
+        simp only [PollCompletion.status, if_neg (by decide : 1#32 ≠ 0), State.advancePC, dPC, pollContinuation, pcAt, BitVec.add_assoc]
+        rfl
+    have eLive : e.status = .Running := by
+      unfold e
+      split <;> exact dLive
+    have eRegs : e.regs = (s.writeReg64 (r 23) 0).regs := by
+      unfold e
+      rw [dState]
+      split <;> rfl
+    have eSP : e.sp = s.sp := by
+      unfold e
+      rw [dState]
+      split <;> rfl
+    have eMem : e.mem = s.mem := by
+      unfold e
+      rw [dState]
+      split <;> rfl
+    exact ⟨e, _, ((da.append db).append dd).append de, target,
+      by simp only [List.length_append, List.length_cons, List.length_nil, if_neg failed], eLive, eRegs, eSP, eMem⟩
+
+theorem poll_timeout_dispatch {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (live : s.status = .Running) (pc : s.pc = pcAt owner.pc ⟨58, by decide⟩) :
+    ∃ (out : State) (trace : List Trace),
+      Replay api owner socket s none trace [] out none ∧ trace.length = 1 ∧
+      out.pc = pcAt owner.pc (if (s.readReg64 (r 22)).truncate 32 = 0 then ⟨67, by decide⟩ else ⟨59, by decide⟩) ∧
+      out.status = .Running ∧ out.regs = s.regs ∧ out.sp = s.sp ∧ out.mem = s.mem := by
+  let instr := Instr.cbz .W32 false (r 22) 36
+  let out := if (s.readReg64 (r 22)).truncate 32 = 0 then s.setPC (s.pc + 36) else s.advancePC
+  have computed : (program owner.pc).evalInst instr s = out := cbz32_effect _ _ _ _
+  have replay := poll_branch_step entry stable ⟨58, by decide⟩ live pc instr
+    (by decide +kernel) none rfl rfl computed
+  by_cases zero : (s.readReg64 (r 22)).truncate 32 = 0
+  · have state : out = s.setPC (s.pc + 36) := if_pos zero
+    have next : out.pc = pcAt owner.pc ⟨67, by decide⟩ := by
+      rw [state]
+      change s.pc + 36#64 = _
+      rw [pc]
+      simp [pcAt, BitVec.add_assoc]
+    exact ⟨out, _, replay, rfl, by rwa [if_pos zero], state ▸ live, state ▸ rfl, state ▸ rfl, state ▸ rfl⟩
+  · have state : out = s.advancePC := if_neg zero
+    have next : out.pc = pcAt owner.pc ⟨59, by decide⟩ := by
+      rw [state]
+      change s.pc + 4#64 = _
+      rw [pc]
+      simp [pcAt, BitVec.add_assoc]
+    exact ⟨out, _, replay, rfl, by rwa [if_neg zero], state ▸ live, state ▸ rfl, state ▸ rfl, state ▸ rfl⟩
+
 end Discv5.ShellReceive.ARM64.Windows
