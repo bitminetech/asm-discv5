@@ -12,7 +12,7 @@ def image : List UInt8 :=
    0x48,0x89,0xe8,0x48,0x83,0xc4,0x08,0x41,0x5f,0x41,0x5e,0x41,0x5d,
    0x41,0x5c,0x5d,0x5b,0xc3]
 
-def importImage : List UInt8 := [0xff,0x25,0xe1,0x85,0,0]
+def importImage : List UInt8 := [0xff,0x25,0xe9,0x85,0,0]
 
 def imm32 (a b c d : UInt8) : Val :=
   ((d.toBitVec ++ c.toBitVec ++ b.toBitVec ++ a.toBitVec).signExtend 64)
@@ -55,7 +55,7 @@ def decode : List UInt8 → Option Instr
   | _ => none
 
 def importInstruction : Instr :=
-  ⟨.jmp (.indirect (.mem {ripRel := true, disp := 34273})), 6⟩
+  ⟨.jmp (.indirect (.mem {ripRel := true, disp := 34281})), 6⟩
 
 theorem decode_import : decode importImage = some importInstruction := by decide +kernel
 

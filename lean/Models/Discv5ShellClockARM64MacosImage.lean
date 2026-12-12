@@ -9,7 +9,7 @@ def words : List (BitVec 32) :=
    0x91002260, 0xd2800401, 0x94000182, 0x35000040, 0xd2800014,
    0xaa1403e0, 0xa94363f7, 0xa9425bf5, 0xa94153f3, 0xa8c47bfd, 0xd65f03c0]
 
-def importWords : List (BitVec 32) := [0xd0000050, 0xf9401210, 0xd61f0200]
+def importWords : List (BitVec 32) := [0xd0000050, 0xf9401610, 0xd61f0200]
 def image : List UInt8 := arm64Image (words ++ importWords)
 private abbrev g : BitVec 5 → Reg := .gpr
 
@@ -37,7 +37,7 @@ def instructions : List Instr :=
    .ret .lr]
 
 def importInstructions : List Instr :=
-  [.adr true (g 16) 0xa000, .ldr .W64 .X64 false (g 16) (.Offset (g 16) 0x20), .br (g 16)]
+  [.adr true (g 16) 0xa000, .ldr .W64 .X64 false (g 16) (.Offset (g 16) 0x28), .br (g 16)]
 
 theorem image_decode : words.map decode = instructions.map some := by decide +kernel
 theorem import_decode : importWords.map decode = importInstructions.map some := by decide +kernel
