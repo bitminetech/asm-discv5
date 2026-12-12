@@ -44,6 +44,8 @@ MESSAGE_DECRYPT = runpy.run_path(str(Path(__file__).with_name("check_message_dec
 GCM_ARM64 = MESSAGE_DECRYPT["GCM_ARM64"]
 SEND_WHOAREYOU = runpy.run_path(str(Path(__file__).with_name("check_send_whoareyou_arm64_images.py")))
 CTR_ARM64 = SEND_WHOAREYOU["CTR_ARM64"]
+PACKET_DECODE = runpy.run_path(str(Path(__file__).with_name("check_packet_decode_arm64_images.py")))
+CTR_PACKET_ARM64 = PACKET_DECODE["CTR_PACKET_ARM64"]
 SEND_WHOAREYOU_X86 = runpy.run_path(str(Path(__file__).with_name("check_send_whoareyou_x86_images.py")))
 CTR_X86 = SEND_WHOAREYOU_X86["CTR_X86"]
 MESSAGE_DECRYPT_X86 = runpy.run_path(str(Path(__file__).with_name("check_message_decrypt_x86.py")))
@@ -53,7 +55,13 @@ GCM_RISCV64 = MESSAGE_DECRYPT_RISCV64["GCM_RISCV64"]
 
 
 def ctr_import(spec):
-    return spec in (CTR_ARM64, CTR_X86)
+    return spec in (CTR_ARM64, CTR_PACKET_ARM64, CTR_X86)
+
+
+def ctr_helper(spec):
+    if spec == CTR_PACKET_ARM64:
+        return PACKET_DECODE
+    return SEND_WHOAREYOU if spec == CTR_ARM64 else SEND_WHOAREYOU_X86
 
 
 def gcm_import(spec):
@@ -123,6 +131,13 @@ def imported_call(claim):
             or specification != CTR_ARM64 or claim.get("entryAlignment") != 4
             or claim.get("executableExtent") != 228):
             raise ValueError("ARM64 WHOAREYOU requires its exact Copy, SendPacket, and AES CTR bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_packet_decode", "arm64", None):
+        if (claim.get("localCalls") != PACKET_DECODE["LOCAL_CALLS"]
+            or claim.get("localData") != PACKET_DECODE["LOCAL_DATA"]
+            or specification != CTR_PACKET_ARM64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != PACKET_DECODE["EXTENT"]):
+            raise ValueError("ARM64 packet decoder requires its exact Copy, LoadBE, AES CTR, and protocol bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_send_whoareyou", "x86_64", None):
         if (claim.get("localCalls") != SEND_WHOAREYOU_X86["LOCAL_CALLS"] or claim.get("localData")
@@ -290,7 +305,7 @@ def check_receipt(target, record, spec):
             raise ValueError(f"{target}: unregistered imported call")
         return
     if ctr_import(spec):
-        helper = SEND_WHOAREYOU if spec == CTR_ARM64 else SEND_WHOAREYOU_X86
+        helper = ctr_helper(spec)
         helper["check_receipt"](target, record)
         return
     if gcm_import(spec):
@@ -403,6 +418,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5MessageDecrypt.ARM64.Code")
     if any(imported_call(claim) == CTR_ARM64 for claim in claims):
         examples.append("import Requirements.Discv5SendWhoareyouARM64")
+    if any(imported_call(claim) == CTR_PACKET_ARM64 for claim in claims):
+        examples.append("import Requirements.Discv5PacketDecodeARM64")
     if any(imported_call(claim) == CTR_X86 for claim in claims):
         examples.append("import Requirements.Discv5SendWhoareyouX86_64")
     if any(imported_call(claim) == GCM_X86 for claim in claims):
@@ -427,7 +444,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
             if ctr_import(spec):
-                helper = SEND_WHOAREYOU if spec == CTR_ARM64 else SEND_WHOAREYOU_X86
+                helper = ctr_helper(spec)
                 examples.extend(helper["lean_bindings"](record))
                 continue
             if gcm_import(spec):
@@ -788,11 +805,14 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
-    spec = imported_call(claims[0])
-    if not ctr_import(spec) or any(imported_call(claim) != spec for claim in claims):
-        raise ValueError("unexpected claim in the CTR proof environment")
-    native = SEND_WHOAREYOU if spec == CTR_ARM64 else SEND_WHOAREYOU_X86
     isa = claims[0]["isa"]
+    supported = {"arm64": (CTR_ARM64, CTR_PACKET_ARM64), "x86_64": (CTR_X86,)}[isa]
+    specifications = [imported_call(claim) for claim in claims]
+    if any(claim["isa"] != isa for claim in claims) or any(spec not in supported for spec in specifications):
+        raise ValueError("unexpected claim in the CTR proof environment")
+    spec = supported[0]
+    packet_decode = CTR_PACKET_ARM64 in specifications
+    native = ctr_helper(spec)
     root = Path(tempfile.mkdtemp(prefix="ctr-equal-", dir=trusted / ".lake"))
     crypto = root / "crypto"
     crypto.mkdir()
@@ -808,6 +828,14 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     if spec == CTR_ARM64:
         modules = (spec["module"], "Proofs.AES128CTR.ARM64PlatformFrame", SHA256_ARM64["module"],
                    "Proofs.ARM64.ImportedLinearFetch", "Proofs.HMACSHA256.ARM64FrameTrace")
+        if packet_decode:
+            MESSAGE_DECRYPT["check_crypto_source"](crypto)
+            modules += (
+                GCM_ARM64["module"], "Proofs.AES128CTR.ARM64Scheduling",
+                "Proofs.AES128CTR.ARM64TraceFrames", "Proofs.ARM64.ImportedLoadedWords",
+                "Proofs.ARM64.LinkedExecution", "Proofs.HMACSHA256.ARM64Return",
+                "Proofs.SHA512Blocks.ARM64PermissionReplay", "Proofs.Poly1305.ARM64Replay",
+            )
     else:
         modules = (spec["module"], SHA256_X86["module"], "Proofs.HMACSHA256.ARM64FrameTrace")
         for repo in (trusted, crypto):
@@ -879,22 +907,52 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                    str(generated)], check=True)
     built = set()
     parser = trusted / "tests/runner/lean/EqualImports.lean"
+    load_be_modules = {
+        "Reference.Discv5LoadBE", "Models.Discv5LoadBE", "Proofs.Discv5LoadBE",
+        "Requirements.Discv5LoadBEARM64", "Proofs.Discv5LoadBEARM64",
+        "Equal.Discv5LoadBEARM64",
+    } if packet_decode else set()
+    load_be_references = {
+        "Reference.Discv5LoadBE", "Proofs.Discv5LoadBE",
+        "ImportedProofs.Discv5PacketDecode.ARM64.AuthChallenge",
+    }
+    translated = root / "translated"
+    if packet_decode:
+        byte_order = "EthLib/Base/ByteOrder.lean"
+        imports = trusted / "lean/Imports"
+        ordinary_source = (imports / "ethlib" / byte_order).read_bytes()
+        packet_source = (imports / "ethlib-packet" / byte_order).read_bytes()
+        if ordinary_source != packet_source:
+            raise ValueError("Packet and ordinary LoadBE require the same pinned ByteOrder source")
+
+    def packet_reference(module):
+        return packet_decode and re.fullmatch(r"Reference\.Discv5PacketDecode(?:Auth|Bounds|Layout|Prefix|Upstream)?", module)
 
     def build_local(module):
         if module in built:
             return
-        if not re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module):
+        if (not re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module)
+            and not packet_reference(module) and module not in load_be_modules):
             raise ValueError(f"unsupported local imported-proof module {module}")
         relative = Path(*module.split(".")).with_suffix(".lean")
         source = trusted / "lean" / relative
         dependencies = subprocess.check_output([str(lean), "--run", str(parser), str(source)],
                                                cwd=trusted, text=True).splitlines()
         for dependency in dependencies:
-            if dependency.startswith(("ImportedProofs.", "Requirements.")):
+            if (dependency.startswith(("ImportedProofs.", "Requirements."))
+                or packet_reference(dependency) or dependency in load_be_modules):
                 build_local(dependency)
+        source_root = trusted / "lean"
+        if packet_decode and module in load_be_references:
+            source_root = translated
+            isolated = source_root / relative
+            isolated.parent.mkdir(parents=True, exist_ok=True)
+            isolated.write_text(source.read_text().replace(
+                "EthLib.Base.ByteOrder", "EthLibPacket.Base.ByteOrder"))
+            source = isolated
         output = (mixed / relative).with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(lean_command + ["-R", str(trusted / "lean"), "-o", str(output), str(source)], check=True)
+        subprocess.run(lean_command + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
         built.add(module)
 
     consumers = sorted(claim["expectedModule"] for claim in claims)
@@ -902,11 +960,13 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         build_local(claim["expectedModule"])
         for module in claim.get("supportModules", []):
             build_local(module)
+    if packet_decode:
+        build_local("Reference.Discv5PacketDecodeUpstream")
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
                                    "--namespaced", str(packet), path, *consumers], check=True)
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
                                    lean_path, upstream, path, spec["module"], spec["theorem"],
                                    spec["requirements"], *consumers], check=True)
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
-                                   lean_path, path, isa], check=True)
+                                   lean_path, path, isa, *(["--load-be"] if packet_decode else [])], check=True)
     return crypto, path

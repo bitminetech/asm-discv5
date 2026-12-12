@@ -85,6 +85,26 @@ discv5_packet_decode(packet, local_id, header) -> status
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `packet`, `local_id`, `header`.
 
+### Reference semantics
+
+The header decoder's Lean reference applies the pinned EthLib masking and authdata codecs under the rules above. It returns the IV, nonce, parsed authdata, and the IV followed by the unmasked static header and declared authdata. The CTR prefix theorem shows that processing the first 496 bytes after the IV gives those same header bytes as processing the full suffix. [EthLib Networking at the dependency pin](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Networking/Discv5/Packet.lean)
+
+`Discv5.PacketDecode.reference_matches_packet` proves correspondence with the pinned `Packet.decode` under its stated common envelope policy and projects away the sealed message. The following cases illustrate the differences. Lengths refer to the packet including its IV, and all other fields are well formed.
+
+| Packet | Header ABI | Pinned `Packet.decode` |
+|---|---|---|
+| Version 2, flag 0, 87 bytes, 32 bytes of authdata | Accepts | Rejects |
+| Flag 1, 64 bytes, 24 bytes of authdata and one trailing byte | Accepts | Rejects |
+| Flag 0, 71 bytes, 32 bytes of authdata and an empty sealed suffix | Rejects | Accepts |
+| Flag 2, 63-byte signature, 33-byte key, empty record | Rejects | Accepts |
+| Flag 2, 64-byte signature, 32-byte key, empty record | Rejects | Accepts |
+| Flag 2, 64-byte signature, 33-byte key, 301-byte record | Rejects | Accepts |
+| Flag 2, 64-byte signature, 33-byte key, 343-byte record (474 bytes of authdata) | Rejects | Accepts |
+
+### Proofs
+
+- ARM64 Linux, Windows, and macOS share the native AAPCS64 proof. [Requirements](../../lean/Requirements/Discv5PacketDecodeARM64.lean)
+
 ## Function `discv5_message_decrypt`
 
 Opens the AES-128-GCM message after the header of a packet.
@@ -265,7 +285,7 @@ A node ID: 32 bytes, Keccak-256 of the public key.
 | ISA | Linux | Windows | macOS | `equal` |
 |---|---|---|---|---|
 | x86-64 | ✅ | ✅ | ✅ |  |
-| ARM64 | ✅ | ✅ | ✅ |  |
+| ARM64 | ✅ | ✅ | ✅ | [Requirements](../../lean/Requirements/Discv5PacketDecodeARM64.lean) |
 | RISC-V | ✅ |  |  |  |
 
 ### `discv5_message_decrypt`

@@ -10,6 +10,31 @@ private def loadAt (path : String) (modules : List Name) : IO Environment := do
 private def origin (env : Environment) (name : Name) : Option Name :=
   (env.getModuleIdxFor? name).map fun idx => env.header.moduleNames[idx.toNat]!
 
+private def byteOrderName (name : Name) : Name :=
+  if (`EthLib.Base.ByteOrder).isPrefixOf name then translate name
+  else if (`_private.EthLib.Base.ByteOrder).isPrefixOf name then translate name
+  else name
+where
+  translate : Name → Name
+    | .anonymous => .anonymous
+    | .str parent segment => .str (translate parent)
+        (if segment == "EthLib" then "EthLibPacket" else segment)
+    | .num parent index => .num (translate parent) index
+
+private partial def byteOrderExpr (expression : Expr) : Expr :=
+  expression.replace fun part =>
+    match part with
+    | .const name levels =>
+      let target := byteOrderName name
+      if target == name then none else some (.const target levels)
+    | .proj name index term =>
+      let target := byteOrderName name
+      if target == name then none else some (.proj target index (byteOrderExpr term))
+    | .lit (.strVal message) =>
+      let target := message.replace "EthLib.Base.ByteOrder" "EthLibPacket.Base.ByteOrder"
+      if target == message then none else some (.lit (.strVal target))
+    | _ => none
+
 private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM Unit := do
   let mixed ← getEnv
   for root in theoremNames do
@@ -17,21 +42,28 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
     unless closure.visited.contains root do throwError "missing ordinary theorem {root}"
     unless closure.axioms.all (#[`propext, `Quot.sound, `Classical.choice].contains ·) do
       throwError "forbidden axioms in ordinary theorem {root}"
+    let byteOrder := root == `ARM64.discv5_load_be.equal
+    let translateName := if byteOrder then byteOrderName else id
+    let translateExpr := if byteOrder then byteOrderExpr else id
     for name in closure.visited.toList do
       let some before := ordinary.find? name | throwError "no ordinary declaration {name}"
-      let some after := mixed.find? name | throwError "no mixed declaration {name}"
-      unless origin ordinary name == origin mixed name do throwError "provider differs for {name}"
+      let translated := translateName name
+      let some after := mixed.find? translated | throwError "no mixed declaration {translated}"
+      unless (origin ordinary name).map translateName == origin mixed translated do
+        throwError "provider differs for {name}"
       unless before.levelParams == after.levelParams do throwError "levels differ for {name}"
-      unless before.type.eqv after.type do throwError "type differs for {name}"
+      unless (translateExpr before.type).eqv after.type do throwError "type differs for {name}"
       match before.value? true, after.value? true with
       | some old, some new =>
-        unless old.eqv new do throwError "value differs for {name}"
+        unless (translateExpr old).eqv new do throwError "value differs for {name}"
       | none, none => pure ()
       | _, _ => throwError "declaration kind differs for {name}"
     IO.println s!"EXACT CONSUMER CLOSURE PASS {root} {closure.visited.toList.length}"
 
 def main (args : List String) : IO Unit := do
-  let ordinary :: mixed :: isa :: [] := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  unless flags.isEmpty || (isa == "arm64" && flags == ["--load-be"]) do
+    throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")
     | "x86_64" => pure ("X86_64", "X86_64")
@@ -40,6 +72,8 @@ def main (args : List String) : IO Unit := do
     (fun name => s!"Equal.Discv5{name}{suffix}".toName)
   let roots := ["copy", "send_packet", "action", "zero"].map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
+  let modules := modules ++ (if flags.isEmpty then [] else [`Equal.Discv5LoadBEARM64])
+  let roots := roots ++ (if flags.isEmpty then [] else [`ARM64.discv5_load_be.equal])
   let a ← loadAt ordinary modules
   let b ← loadAt mixed modules
   let _ ← (verify a roots).toIO

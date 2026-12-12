@@ -472,6 +472,7 @@ def check_context(args, claims):
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
              "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
+             "tests/runner/check_packet_decode_arm64_images.py",
              "tests/runner/check_message_decrypt_riscv64.py",
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
              "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
@@ -566,7 +567,14 @@ def build_expected(trusted, claims):
         targets.add("Equal.Discv5CopyARM64")
     if has_arm_gcm or has_x86_gcm or has_rv_gcm:
         targets.update(("Models.Discv5MessageDecryptImage", "Reference.Discv5MessageDecrypt"))
-    if any(imported_call(claim) == IMPORTED["CTR_ARM64"] for claim in imported_claims):
+    if any(imported_call(claim) == IMPORTED["CTR_PACKET_ARM64"] for claim in imported_claims):
+        targets.update((
+            "Equal.Discv5LoadBEARM64", "Models.Discv5PacketDecodeARM64",
+            "Models.Discv5MessageDecryptImage", "Reference.Discv5MessageDecrypt",
+            "Proofs.Discv5ActionARM64Scalar", "Proofs.Discv5BucketARM64Memory",
+            "Proofs.Discv5CopyARM64Memory", "Proofs.Discv5NodeRemoveARM64Step",
+        ))
+    if any(imported_call(claim) in (IMPORTED["CTR_ARM64"], IMPORTED["CTR_PACKET_ARM64"]) for claim in imported_claims):
         targets.update(("Equal.Discv5CopyARM64", "Equal.Discv5SendPacketARM64",
                         "Proofs.Discv5SessionPutARM64CopyEntryTransfer"))
     if any(imported_call(claim) == IMPORTED["CTR_X86"] for claim in imported_claims):
@@ -599,7 +607,8 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
                     paths.extend((str(packet_path), "lean/Imports/ethlib-packet.lock.json",
                                   "tests/runner/build_ethlib_packet_provider.py",
                                   "tests/runner/lean/CheckEthLibPacketProvider.lean"))
-                elif (allowed_proofs & {"Equal.Discv5SendWhoareyouARM64", "Equal.Discv5SendWhoareyouX86_64"} and
+                elif (allowed_proofs & {"Equal.Discv5SendWhoareyouARM64", "Equal.Discv5SendWhoareyouX86_64",
+                                        "Equal.Discv5PacketDecodeARM64"} and
                       name == "EthLib.Base.ByteOrder"):
                     provider = imported_sources[-1]
                     if not (provider / path).is_file() or not git(provider, "ls-tree", "HEAD", "--", str(path)):
@@ -757,6 +766,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     ctr_providers = ctr_providers or {}
     split = len(sources) == 2
     audits = {}
+    decoder_audits = {}
     for index, (claim, dependencies) in enumerate(ordered):
         module = claim["proofModule"]
         specification = imported_call(claim)
@@ -775,8 +785,21 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             path, providers = lean_path, ()
         else:
             path, providers = overlay_path, sources
+        proof_audits = audits
+        if specification == IMPORTED["CTR_PACKET_ARM64"]:
+            # Recheck the candidate's LoadBE proof against the mechanically
+            # namespaced ordinary provider previously checked by the CTR overlay.
+            child = next(item for item in dependencies
+                         if claim_key(item) == ("discv5_load_be", "arm64", None))
+            child_module = child["proofModule"]
+            subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
+                            args.revision, args.commit,
+                            "--", f"lean/{module_path(child_module)}"], check=True)
+            decoder_audits[child_module] = check_theorem(
+                args, child, image, lean, path, work / "packet-decode-load-be", {}, (), providers)
+            proof_audits = {**audits, **decoder_audits}
         audits[module] = check_theorem(args, claim, image, lean, path, work / str(index),
-                                      audits, dependencies, providers)
+                                      proof_audits, dependencies, providers)
 
     if not split and riscv_path is None and gcm_path is None and not ctr_providers:
         replay_target(args, claims, image, lean, overlay_path, audits, work, ordered)
@@ -805,7 +828,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         if group:
             scope = work / label
             scope.mkdir()
-            replay_target(args, group, image, lean, path, audits, scope, ordered)
+            proof_audits = {**audits, **decoder_audits} if label == "ctr-arm64" else audits
+            replay_target(args, group, image, lean, path, proof_audits, scope, ordered)
             exports.append(export_images(args, group, image, lean, path, scope))
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"
     modeled.write_bytes(b"".join(images.read_bytes() for images, _ in exports))

@@ -3028,6 +3028,82 @@
       ]
     },
     {
+      "function": "discv5_packet_decode",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "macosSymbol": "_discv5_packet_decode",
+      "entryAlignment": 4,
+      "executableExtent": 644,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 152
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 256
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 352
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 364
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 428
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 464
+        },
+        {
+          "function": "discv5_load_be",
+          "offset": 476
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 556
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 572
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 588
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 604
+        }
+      ],
+      "localData": [
+        {
+          "name": "protocol",
+          "site": 184,
+          "view": "Discv5.PacketDecode.ARM64.protocolImage"
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "Proofs.AES128CTR.ARM64WrapperBaseline",
+        "theorem": "Crypto.AES128CTR.ARM64.aes128_ctr.equal",
+        "requirements": "Crypto.AES128CTR.ARM64.aes128_ctr.requirements",
+        "symbol": "crypto_aes128_ctr",
+        "abi": "aapcs64",
+        "offset": 172,
+        "referenceTheorem": "Discv5.PacketDecode.unmasked_agrees"
+      },
+      "document": "wire.md",
+      "expectedModule": "Requirements.Discv5PacketDecodeARM64",
+      "requirements": "Discv5.PacketDecode.ARM64.requirements",
+      "proofModule": "Equal.Discv5PacketDecodeARM64"
+    },
+    {
       "function": "discv5_message_decrypt",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",

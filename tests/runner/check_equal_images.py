@@ -196,7 +196,7 @@ def bind_local_calls(checked, expected, registry):
         imports = registry["IMPORTED"]
         imported_copy = registry["imported_call"](claim) in (
             imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
-            imports["GCM_RISCV64"], imports["CTR_ARM64"], imports["CTR_X86"],
+            imports["GCM_RISCV64"], imports["CTR_ARM64"], imports["CTR_PACKET_ARM64"], imports["CTR_X86"],
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"])
         if imported_copy:
             branches = None
@@ -243,7 +243,7 @@ def bind_local_calls(checked, expected, registry):
                             call_offset = imports["RANDOM_RV_HELPERS"]["ARCHIVE_COPY_OFFSET"]
                         instruction_pc = caller_pc + call_offset
                         if (linked["instruction"], linked["destination"]) != (hex(instruction_pc), hex(callee_pc)):
-                            raise ValueError(f"{target}/{kind}: imported caller's Copy edge differs")
+                            raise ValueError(f"{target}/{kind}: imported caller's {name} edge differs")
                     elif isa == "riscv64" and kind == "archive":
                         matching = [reloc for reloc in source["localRelocations"]
                                     if reloc["offset"] == offset and reloc.get("targetSymbol") == name
@@ -716,7 +716,12 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if support["ctr_import"](spec):
+            if spec == support["CTR_PACKET_ARM64"]:
+                artifacts = support["PACKET_DECODE"]["check"](
+                    build, provider, root=here.resolve().parents[1], expected_body=body,
+                    expected_copy=expected[isa, "discv5_copy"], expected_load_be=expected[isa, "discv5_load_be"],
+                    expected_protocol=expected_data[isa, fn, "protocol"])
+            elif support["ctr_import"](spec):
                 helper = support["SEND_WHOAREYOU"] if isa == "arm64" else support["SEND_WHOAREYOU_X86"]
                 artifacts = helper["check"](
                     build, provider, expected_body=body, expected_copy=expected[isa, "discv5_copy"])
