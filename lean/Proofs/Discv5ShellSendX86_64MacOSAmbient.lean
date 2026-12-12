@@ -80,7 +80,9 @@ theorem ambient_of_child {s t : Cpu} {base stop events}
     · cases fetched
 
 theorem native_ambient (v : Volatile) (s : Cpu) : Ambient s (v.finish s) := by
-  exact ⟨rfl, rfl, rfl, by change ((s.mxcsr &&& 0xffffffc0#32) ||| (v.mxcsr &&& 0x3f#32)) &&& 0xffffffc0#32 = _; bv_decide⟩
+  refine ⟨rfl, rfl, rfl, ?_⟩
+  change (((s.mxcsr &&& 0xffffffc0#32) ||| (v.mxcsr &&& 0x3f#32)) &&& 0xffffffc0#32) = _
+  simp [BitVec.and_or_distrib_right, BitVec.and_assoc]
 
 theorem Edge.ambient {api g table socket base stop p s trace effects q t}
     (run : Edge api g table socket base stop p s trace effects q t) : Ambient s t := by

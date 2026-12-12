@@ -56,7 +56,10 @@ def loadError (s : Cpu) : Cpu := step (siteInstr ⟨33, by decide⟩) s
 
 private theorem maskedErrno (bits : BitVec 32) :
     bits.zeroExtend 64 &&& 4294967295#64 = bits.zeroExtend 64 := by
-  bv_decide
+  change bits.setWidth 64 &&& (0xffffffff#32).setWidth 64 = bits.setWidth 64
+  rw [← BitVec.setWidth_and]
+  change (bits &&& BitVec.allOnes 32).setWidth 64 = bits.setWidth 64
+  rw [BitVec.and_allOnes]
 
 theorem errno_load (s : Cpu) (live : s.ms = none) (pointer : Val) (value : UInt32)
     (rax : s.regs.rax = pointer) (readableWord : s.mem.readSize .d pointer = value.toBitVec.zeroExtend 64) :
