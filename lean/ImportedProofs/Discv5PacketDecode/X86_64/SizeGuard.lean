@@ -39,7 +39,7 @@ private theorem zero64 (n k : Val) (prior : Flags) :
   apply Bool.eq_iff_iff.mpr
   simp [beq_iff_eq, BitVec.sub_eq_iff_eq_add]
 
-private theorem above64 (n k : Val) (prior : Flags) :
+theorem above64 (n k : Val) (prior : Flags) :
     Cc.a.eval (Flags.sub .q n k prior) = decide (k.toNat < n.toNat) := by
   rw [Cc.eval, carry64, zero64]
   by_cases lo : n.toNat < k.toNat
