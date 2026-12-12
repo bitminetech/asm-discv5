@@ -1,9 +1,12 @@
 import Proofs.Discv5ShellReceiveX86_64WindowsWinsock
+import Proofs.Discv5ShellReceiveX86_64WindowsClock
 
 namespace Discv5.ShellReceive.X86_64.Windows
 
 open X86 Discv5.Baseline Discv5.ShellReceive.WindowsBoundary
 open Discv5.Bucket.X86_64 (offset_in read_word_unchanged writeN_outside read_write_word read_written_byte)
+
+open Discv5.ShellNow.X86_64.Windows (Completion homeWrites_frame)
 
 set_option maxRecDepth 4096
 set_option maxHeartbeats 2500000
@@ -280,5 +283,74 @@ theorem poll_enter {g api table socket deadline owner s}
       _ = _ := congrArg (fun l : BitVec 8 => (1#8).setWidth 16 <<< 8 ||| l.setWidth 16) lo
   exact ⟨(poll_setup entry stable live sp contextPtr pc 5 (by decide)).append call,
     childLive, childPC, childSP, link, frame, grant, record, count, timeout, descriptor, events⟩
+
+theorem poll_native_return {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
+    (live : s.ms = none) (sp : s.regs.rsp = localBase owner)
+    (contextPtr : s.regs.rbx = (context owner).base) (pc : s.rip = owner.rip + 61#64)
+    (ms : Nat) (timeout : (s.regs.r8.truncate 32).toNat = ms) (bounded : ms ≤ maxPollInterval)
+    (registers : Completion) (completion : PollCompletion) :
+    ∃ (out : Cpu) (trace : List Trace) (args : PollCall),
+      Replay g api owner socket s none trace [.poll args completion registers] out completion.lastError ∧
+      args.arguments socket ms ∧ trace.length = 8 ∧ out.ms = none ∧
+      out.rip = (Site.wrapper ⟨26, by decide⟩).pc owner.rip ∧
+      out.regs.rsp = localBase owner ∧ out.regs.rax.truncate 32 = completion.status ∧
+      Frame owner out := by
+  let before := pollState s 5
+  let child := enterCallState before (Winsock.poll.site.pc owner.rip) (owner.rip + Winsock.poll.returnOffset)
+  let call := child.setRip (Winsock.poll.address api)
+  obtain ⟨steps, running, here, childSP, link, frame, grant, _, count, milliseconds, desc, events⟩ :=
+    poll_enter entry stable live sp contextPtr pc
+  have descWord : s.mem.readSize .q (context owner).base = socket.descriptor.toBitVec := by
+    rw [← entry.descriptor]
+    change s.mem.readSize .q (context owner).base = owner.mem.readSize .q (context owner).base
+    apply read_word_unchanged
+    intro j jf
+    apply stable
+    intro target wt
+    apply entry.immutable (context owner) (by simp [stableData]) target wt
+    have valid := entry.regionsValid (context owner) (by simp [stableData])
+    exact offset_in valid (by change j < 64; omega)
+  have args : (pollCall call).arguments socket ms := by
+    refine ⟨count, ?_, bounded, desc.trans descWord, events⟩
+    change (pollCall call).timeout = s.regs.r8.truncate 32 at milliseconds
+    rw [milliseconds, timeout]
+  let out := nativeReturn registers completion.status (pollMemory completion call) call
+  have apiStep : Replay g api owner socket call none
+      [.poll call.rip (pollCall call) (homeOffsets registers)]
+      [.poll (pollCall call) completion registers] out completion.lastError :=
+    .poll registers completion running here link childSP args grant (.done _ _)
+  have retSP : out.regs.rsp = localBase owner := by
+    change call.regs.rsp + 8#64 = _
+    rw [childSP]
+    exact BitVec.sub_add_cancel _ _
+  have retStatus : out.regs.rax.truncate 32 = completion.status := by
+    change (registers.rax.extractLsb' 32 32 ++ completion.status).truncate 32 = _
+    generalize registers.rax.extractLsb' 32 32 = hi
+    generalize completion.status = lo
+    bv_decide
+  have retFrame : Frame owner out := by
+    intro a outside
+    change (registers.writeHome call.regs.rsp (pollMemory completion call)).read a = _
+    rw [homeWrites_frame]
+    · cases flags : completion.revents with
+      | none =>
+          change Frame owner call at frame
+          simpa [pollMemory, flags] using frame a outside
+      | some bits =>
+          simp only [pollMemory, flags, Option.elim_some]
+          have unchanged : ((call.mem.writeSize .w ((pollCall call).record + 10)
+            (bits.zeroExtend 64)).read a) = call.mem.read a := by
+            apply writeN_outside
+            intro j jf same
+            obtain ⟨region, member, covers⟩ := grant.2.2.1 j jf
+            exact outside _ member (same ▸ covers)
+          rw [unchanged]
+          exact frame a outside
+    · intro j same
+      obtain ⟨region, member, covers⟩ := grant.1.2.1 j.val j.isLt
+      exact outside _ member (same ▸ covers)
+  refine ⟨out, _, pollCall call, steps.append apiStep, args, ?_, running, link, retSP, retStatus, retFrame⟩
+  simp [pollTrace]
 
 end Discv5.ShellReceive.X86_64.Windows
