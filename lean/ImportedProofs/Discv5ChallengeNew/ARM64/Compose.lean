@@ -1,6 +1,6 @@
 import ImportedProofs.Discv5ChallengeNew.ARM64.Children
 import ImportedProofs.Discv5ChallengeNew.ARM64.CopyCall
-import Proofs.Discv5NodeAddARM64Ambient
+import Proofs.Discv5NodeAddARM64X18
 
 namespace Discv5.ChallengeNew.ARM64
 
@@ -11,6 +11,31 @@ open Crypto.Poly1305.ARM64 (decodeAt)
 open Discv5.Reseed.ARM64 (frameMem)
 
 set_option maxRecDepth 12000
+
+private def ambient (s : State) : State :=
+  {s with pc := 0, sp := 0, regs := RegFile.empty, mem := Memory.empty, pstate := PState.zero, status := .Running}
+
+@[local simp] private theorem ambient_setPC (s : State) (pc : Word) : ambient (s.setPC pc) = ambient s := rfl
+@[local simp] private theorem ambient_advance (s : State) : ambient s.advancePC = ambient s := rfl
+@[local simp] private theorem ambient_pstate (s : State) (p : PState) : ambient (s.setPState p) = ambient s := rfl
+@[local simp] private theorem ambient_mem (s : State) (m : Memory) : ambient (s.setMem m) = ambient s := rfl
+@[local simp] private theorem ambient_status (s : State) (status : ExecStatus) : ambient (s.setStatus status) = ambient s := rfl
+@[local simp] private theorem ambient_reg64 (s : State) (r : Reg) (v : BitVec 64) : ambient (s.writeReg64 r v) = ambient s := by cases r <;> rfl
+@[local simp] private theorem ambient_reg (s : State) (w : Width) (r : Reg) (v : BitVec 64) : ambient (s.writeReg w r v) = ambient s := by simp [State.writeReg]
+
+set_option linter.unusedSimpArgs false in
+set_option maxHeartbeats 2000000 in
+private theorem supported_ambient (base : Word) (s : State) (i : Instr)
+    (supported : NodeAdd.ARM64.supportedInstruction i = true) : ambient ((NodeAdd.ARM64.program base).evalInst i s) = ambient s := by
+  have supported := (Bool.and_eq_true_iff.mp supported).1
+  cases i <;> simp only [NodeAdd.ARM64.supportedKind] at supported <;> try contradiction
+  all_goals simp only [Program.evalInst, execInstWithSvc]
+  all_goals try simp only [execAddSubImm, execMoveWide, execBitfield, execLogicalShift,
+    execAddSubShift, execCondSelect, execDataProc1, execDataProc2, execDataProc3, execLogicalImm,
+    execLdr, execStr, execLdp, execStp, ambient_reg, ambient_reg64, ambient_advance,
+    ambient_setPC, ambient_pstate, ambient_mem, ambient_status]
+  all_goals repeat' split <;> simp_all [ambient, State.writeReg, State.writeReg64,
+    State.advancePC, State.setPC, State.setPState, State.setMem, State.setStatus]
 
 structure PreservedCPU (s t : State) : Prop where
   x18 : t.readReg64 .x18 = s.readReg64 .x18
@@ -30,7 +55,7 @@ theorem decoded_preserved (code : List Instr) (v : State)
   | cons op tail ih =>
     simp only [List.all_cons, Bool.and_eq_true] at safe
     have x := NodeAdd.ARM64.supported_x18 0 v op safe.1
-    have ambient := NodeAdd.ARM64.supported_ambient 0 v op safe.1
+    have ambient := supported_ambient 0 v op safe.1
     let after := (NodeAdd.ARM64.program 0).evalInst op v
     have regs := congrArg State.vregs ambient
     have status := congrArg State.fpsr ambient

@@ -1,5 +1,9 @@
 import ImportedProofs.Discv5ChallengeNew.ARM64.Native
-import Proofs.Discv5NodeAddARM64LoanRetire
+import ImportedProofs.Discv5ARM64PeerMemory
+import Models.Discv5NodeAddARM64Contract
+import Proofs.Discv5NodeFindARM64
+import Proofs.Discv5ByteEqualARM64
+import Requirements.Discv5NodeFindARM64
 
 namespace Discv5.ChallengeNew.ARM64
 
@@ -161,13 +165,37 @@ theorem store_replay {base child : Word} {s t : State} {count : Nat}
     | extern _ atHook _ _ => rw [source] at atHook; contradiction
     | extern_fault _ atHook _ => rw [source] at atHook; contradiction
 
+theorem Operation.preserves_outside {op : Instr} (allowed : Operation op) (s : State) (p : Word)
+    (outside : ¬ (observedAccessEvent (instructionObservation op s)).writes p) :
+    (execute op s).mem.cells p = s.mem.cells p := by
+  cases allowed with
+  | localStep op =>
+    rcases Crypto.Poly1305.ARM64.local_cases op with ordinary | extra
+    · exact Discv5.ARM64.ordinary_keeps_other_cells _ (.inl ordinary) s p outside
+    · rename_i i
+      cases i <;> simp only [Crypto.Poly1305.ARM64.extraScalar, Bool.false_eq_true] at extra
+      all_goals simp only [execute, execInstWithSvc, execAddSubCarry, execDataProc3, execCondSelect]
+      all_goals repeat' split
+      all_goals simp [State.writeReg]
+  | branchLink => rfl
+  | testBit => simp only [execute, execInstWithSvc]; split <;> rfl
+  | binary w op dest lhs rhs => cases w <;> cases dest <;> rfl
+
 private theorem find_eval {base child : Word} {s : State} {op : Instr}
     (allowed : NodeFind.ARM64.hasLocalEffectsOnly op = true) :
     (program base).evalInst op s = (NodeFind.ARM64.program child).evalInst op s := by
   cases op <;> first | rfl | cases allowed
 
+private def findTraceInstruction (i : Instr) : Bool :=
+  (match i with
+   | .ldr .W32 .B8 false _ _ => true
+   | .ldr .W64 .X64 false _ _ => true
+   | .ldr .. => false
+   | .str .. => false
+   | _ => true) && Discv5.NodeFind.ARM64.hasLocalEffectsOnly i && NodeAdd.ARM64.supportedInstruction i
+
 private theorem find_operation {op : Instr}
-    (classed : NodeAdd.ARM64.byteWordTraceInstruction op = true) : Operation op := by
+    (classed : findTraceInstruction op = true) : Operation op := by
   have supported := (Bool.and_eq_true_iff.mp classed).2
   have kind := (Bool.and_eq_true_iff.mp supported).1
   cases op <;> simp only [NodeAdd.ARM64.supportedKind, Bool.false_eq_true] at kind
@@ -199,7 +227,7 @@ private theorem paired_bytes (a p : Word) :
         rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i-8) = i by omega]⟩
 
 theorem find_observed_access (s : State) (op : Instr)
-    (valid : NodeAdd.ARM64.byteWordTraceInstruction op = true) :
+    (valid : findTraceInstruction op = true) :
     observedAccessEvent (instructionObservation op s) = findAccess (NodeFind.ARM64.observe s op) := by
   have supported := (Bool.and_eq_true_iff.mp valid).2
   have kind := (Bool.and_eq_true_iff.mp supported).1
@@ -207,7 +235,7 @@ theorem find_observed_access (s : State) (op : Instr)
   case' ldr w sz signed reg mode => cases w <;> cases sz <;> cases signed
   case' ldp w signed first second mode => cases w <;> cases signed
   case' stp w first second mode => cases w
-  all_goals try { simp [NodeAdd.ARM64.byteWordTraceInstruction, NodeAdd.ARM64.supportedInstruction, NodeAdd.ARM64.supportedKind] at valid; done }
+  all_goals try { simp [findTraceInstruction, NodeAdd.ARM64.supportedInstruction, NodeAdd.ARM64.supportedKind] at valid; done }
   all_goals unfold observedAccessEvent findAccess
   all_goals congr 1
   all_goals funext p
@@ -215,28 +243,115 @@ theorem find_observed_access (s : State) (op : Instr)
     simp [instructionObservation, NodeFind.ARM64.observe, Bucket.ARM64.observe,
       dataAccesses, MemWidth.bytes, paired_bytes]
 
-theorem find_replay {base child ret : Word} {s t : State} {trace : List NodeFind.ARM64.Access}
-    (actual : NodeAdd.ARM64.NodeFindClassified child ret s trace t) :
+private theorem find_observe_pc (s : State) (op : Instr) :
+    (NodeFind.ARM64.observe s op).pc = s.pc := by
+  cases op <;> simp only [NodeFind.ARM64.observe, Bucket.ARM64.observe]
+  all_goals try (repeat' split <;> rfl)
+  case ldr w sz signed rt addr => cases w <;> cases sz <;> cases signed <;> rfl
+
+private theorem code_site {base p : Word} {n : Nat}
+    (placed : base.toNat ≤ p.toNat ∧ p.toNat < base.toNat + 4 * n)
+    (start : base.toNat % 4 = 0) (aligned : p.toNat % 4 = 0) :
+    ∃ i < n, p = base + BitVec.ofNat 64 (4 * i) := by
+  let i := (p.toNat - base.toNat) / 4
+  have sum : p.toNat = base.toNat + 4 * i := by dsimp [i]; omega
+  refine ⟨i, by omega, BitVec.eq_of_toNat_eq ?_⟩
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+  have fit : 4 * i < 2 ^ 64 := by have := p.isLt; omega
+  rw [Nat.mod_eq_of_lt fit, ← sum, Nat.mod_eq_of_lt p.isLt]
+
+private theorem find_image_instruction {initial s : State} {op : Instr}
+    (entry : NodeFind.ARM64.Entry initial)
+    (fetched : (NodeFind.ARM64.program initial.pc).fetchMem s.mem s.pc = some op)
+    (grant : NodeFind.ARM64.Granted initial (NodeFind.ARM64.observe s op))
+    (resident : ∀ p, NodeFind.ARM64.CodeRegion initial p → s.mem.cells p = initial.mem.cells p) :
+    findTraceInstruction op = true := by
+  have lanes := grant.1
+  have executable := grant.2.1
+  rw [find_observe_pc] at lanes executable
+  have word : s.mem.read32 s.pc = initial.mem.read32 s.pc := by
+    apply read32_of_cells
+    intro i
+    exact resident _ (lanes i.val i.isLt)
+  have noHook : (NodeFind.ARM64.program initial.pc).externAt? s.pc = none := rfl
+  have aligned : s.pc.toNat % 4 = 0 := by
+    by_contra bad
+    simp [Program.fetchMem, noHook, bad] at fetched
+  have original : (NodeFind.ARM64.program initial.pc).fetchMem initial.mem s.pc = some op := by
+    simpa only [Program.fetchMem, noHook, aligned, Option.isSome_none, Bool.false_eq_true,
+      ite_false, ne_self_iff_false, executable, Bool.not_true] using (show
+        decode (initial.mem.read32 s.pc) = some op from by
+          revert fetched
+          simp only [Program.fetchMem, noHook, aligned, word, Option.isSome_none,
+            Bool.false_eq_true, ite_false, ne_self_iff_false]
+          split <;> simp_all)
+  have inCode : NodeFind.ARM64.CodeRegion initial s.pc := by
+    simpa using lanes 0 (by decide)
+  rcases inCode with own | child
+  · have start : initial.pc.toNat % 4 = 0 := by
+      simpa [NodeFind.ARM64.sitePC] using (entry.callerImage ⟨0, by decide⟩).1
+    obtain ⟨i, bound, pc⟩ := code_site (n := 32) own start aligned
+    have expected := NodeFind.ARM64.fetch_image entry.callerImage ⟨i, bound⟩
+    rw [pc] at original
+    have eq : op = NodeFind.ARM64.instructions[i]! := Option.some.inj (original.symm.trans expected)
+    rw [eq]
+    have checked : NodeFind.ARM64.instructions.all findTraceInstruction = true := by decide +kernel
+    apply List.all_eq_true.mp checked
+    rw [getElem!_pos NodeFind.ARM64.instructions i (show i < NodeFind.ARM64.instructions.length from bound)]
+    exact List.getElem_mem _
+  · have start : (NodeFind.ARM64.target initial.pc).toNat % 4 = 0 := by
+      simpa using (entry.calleeImage 0 (by decide)).1
+    obtain ⟨i, bound, pc⟩ := code_site (n := 11) child start aligned
+    have expected := Discv5.Model.ByteEqual.ARM64.fetch_instruction entry.calleeImage i bound
+    have unhooked : (Discv5.Model.ByteEqual.ARM64.program (NodeFind.ARM64.target initial.pc)).externAt?
+        (NodeFind.ARM64.target initial.pc + BitVec.ofNat 64 (4 * i)) = none := rfl
+    rw [pc] at original
+    have eq : op = Discv5.Model.ByteEqual.ARM64.instructions[i]! := by
+      apply Option.some.inj
+      apply original.symm.trans
+      simpa only [Program.fetchMem, unhooked, noHook] using expected
+    rw [eq]
+    have checked : Discv5.Model.ByteEqual.ARM64.instructions.all findTraceInstruction = true := by decide +kernel
+    apply List.all_eq_true.mp checked
+    rw [getElem!_pos Discv5.Model.ByteEqual.ARM64.instructions i
+      (show i < Discv5.Model.ByteEqual.ARM64.instructions.length from bound)]
+    exact List.getElem_mem _
+
+theorem find_replay {base ret : Word} {initial s t : State} {trace : List NodeFind.ARM64.Access}
+    (entry : NodeFind.ARM64.Entry initial)
+    (actual : NodeFind.ARM64.Replay initial.pc ret s trace t)
+    (grants : ∀ e ∈ trace, NodeFind.ARM64.Granted initial e)
+    (resident : ∀ p, NodeFind.ARM64.CodeRegion initial p → s.mem.cells p = initial.mem.cells p) :
     ∃ events, Replay base s events t ∧ events.length = trace.length ∧
       events.map observedAccessEvent = trace.map findAccess ∧
       events.map InstructionObservation.pc = trace.map Bucket.ARM64.Access.pc := by
   induction actual with
   | done _ => exact ⟨[], .nil _, rfl, rfl, rfl⟩
-  | @next before finish op trail live inside fetched valid tail ih =>
-    obtain ⟨events, replay, count, observed, points⟩ := ih
-    have source : (NodeFind.ARM64.program child).externAt? before.pc = none := by
-      simp [NodeFind.ARM64.program, Program.ofWords, Program.externAt?, Program.hookAtOff?]
+  | @next before finish op trail live inside fetched tail ih =>
+    have head := grants _ List.mem_cons_self
+    have valid := find_image_instruction entry fetched head resident
+    have source : (NodeFind.ARM64.program initial.pc).externAt? before.pc = none := rfl
     have allowed : NodeFind.ARM64.hasLocalEffectsOnly op = true :=
       (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp valid).1).2
-    have moved := find_eval (base := base) (child := child) (s := before) allowed
+    have moved := find_eval (base := base) (child := initial.pc) (s := before) allowed
+    have operation := find_operation valid
+    have kept : ∀ p, NodeFind.ARM64.CodeRegion initial p →
+        ((NodeFind.ARM64.program initial.pc).evalInst op before).mem.cells p = initial.mem.cells p := by
+      intro p place
+      rw [← moved, wrapper_eval]
+      refine (operation.preserves_outside before p ?_).trans (resident p place)
+      rw [find_observed_access _ _ valid]
+      rintro ⟨a, w, write, i, bound, rfl⟩
+      have stack := (head.2.2.2 a w write).2 i bound
+      exact place.elim (fun own => entry.stackCaller _ own stack)
+        (fun child => entry.stackCallee _ child stack)
+    obtain ⟨events, replay, count, observed, points⟩ :=
+      ih (fun e member => grants e (List.mem_cons_of_mem _ member)) kept
     exact ⟨instructionObservation op before :: events,
-      .retire (find_operation valid) live (fetch_from_unhooked source fetched) (moved.symm ▸ replay), by simp [count],
+      .retire operation live (fetch_from_unhooked source fetched) (moved.symm ▸ replay), by simp [count],
       by simp only [List.map_cons, find_observed_access _ _ valid, observed], by
         simp only [List.map_cons, points]
         congr 1
-        change before.pc = _
-        cases op <;> simp only [NodeFind.ARM64.observe, Bucket.ARM64.observe]
-        all_goals try (repeat' split <;> rfl)
-        case ldr w sz signed rt addr => cases w <;> cases sz <;> cases signed <;> rfl⟩
+        exact (find_observe_pc before op).symm⟩
 
 end Discv5.ChallengeNew.ARM64

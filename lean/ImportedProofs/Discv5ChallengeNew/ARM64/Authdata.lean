@@ -101,9 +101,8 @@ theorem find_native {s v t : State} {sha calls} {trace : List NodeFind.ARM64.Acc
       events.map InstructionObservation.pc = trace.map Bucket.ARM64.Access.pc ∧
       events.map observedAccessEvent = trace.map findAccess := by
   have admitted := find_entry entry call
-  have classified := NodeFind.ARM64.classified_completed admitted actual
   have memory := (_root_.ARM64.discv5_node_find.equal.memorySafety _ _ _ admitted actual).1
-  obtain ⟨events, replay, count, observed, points⟩ := find_replay (base := s.pc) classified
+  obtain ⟨events, replay, count, observed, points⟩ := find_replay (base := s.pc) admitted actual.1 memory (fun _ _ => rfl)
   refine ⟨events, replay, count, ⟨?_, ?_⟩, points, observed⟩
   · intro e seen
     have present := List.mem_map_of_mem (f := observedAccessEvent) seen

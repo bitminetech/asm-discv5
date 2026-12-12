@@ -65,22 +65,6 @@ theorem Replay.platform {base : Word} {s t : State} {events}
       (fun _ _ => rfl) (fun _ _ _ _ => trivial) stepLive).2.2
     exact (ih live).trans ((congrArg GlobalTail (wrapper_eval base op s)).trans effect)
 
-theorem Operation.preserves_outside {op : Instr} (allowed : Operation op) (s : State) (p : Word)
-    (outside : ¬ (observedAccessEvent (instructionObservation op s)).writes p) :
-    (execute op s).mem.cells p = s.mem.cells p := by
-  cases allowed with
-  | localStep op =>
-    rcases Crypto.Poly1305.ARM64.local_cases op with ordinary | extra
-    · exact Discv5.ARM64.ordinary_keeps_other_cells _ (.inl ordinary) s p outside
-    · rename_i i
-      cases i <;> simp only [Crypto.Poly1305.ARM64.extraScalar, Bool.false_eq_true] at extra
-      all_goals simp only [execute, execInstWithSvc, execAddSubCarry, execDataProc3, execCondSelect]
-      all_goals repeat' split
-      all_goals simp [State.writeReg]
-  | branchLink => rfl
-  | testBit => simp only [execute, execInstWithSvc]; split <;> rfl
-  | binary w op dest lhs rhs => cases w <;> cases dest <;> rfl
-
 theorem Operation.hardware {p : Program} {s : State} {op : Instr} (allowed : Operation op)
     (fetched : p.fetchMem s.mem s.pc = some op)
     (running : (execute op s).status = .Running) :
