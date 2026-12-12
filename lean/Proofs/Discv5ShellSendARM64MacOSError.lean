@@ -155,6 +155,138 @@ private theorem errnoReturnPC (env : Environment) (loader : Loader) (api : State
     (base : Address) (lr : api.readReg64 .lr = importResume base .errno) :
     (env.errnoClobber.return loader.threadErrno api).pc = sitePC base 32 := lr
 
+private theorem errnoBranchABI (s t : State) (loader : Loader) (env : Environment) :
+    (errnoBranch s (sendReturn loader env t)).status = t.status ∧
+    (errnoBranch s (sendReturn loader env t)).sp = t.sp ∧
+    (errnoBranch s (sendReturn loader env t)).readReg64 (.gpr 21) = t.readReg64 (.gpr 21) := by
+  unfold sendReturn
+  split <;> exact ⟨rfl, rfl, rfl⟩
+
+private theorem errnoCallLink (s t : State) :
+    (atImport s .errno t).readReg64 .lr = importResume s.pc .errno := rfl
+
+private theorem errnoResultPointer (env : Environment) (loader : Loader) (api : State) :
+    (env.errnoClobber.return loader.threadErrno api).readReg64 .x0 = loader.threadErrno := rfl
+
+private theorem errnoPreservesEventRegister (env : Environment) (loader : Loader) (s branch : State)
+    (value : Address) :
+    let api := importState loader env s .errno (atImport s .errno branch)
+    let resume := env.errnoClobber.return loader.threadErrno api
+    (regAt s 34 9 value (regAt s 33 0 value resume)).readReg64 (.gpr 21) =
+      branch.readReg64 (.gpr 21) := rfl
+
+private theorem errnoInvocation {loader table socket act s branch}
+    (entry : Entry loader table socket act s) (env : Environment)
+    (stable : MemoryFrame loader s branch) (live : branch.status = .Running)
+    (sp : branch.sp = (frame s).base) (pc : branch.pc = sitePC s.pc 31)
+    (slot : branch.mem.read64 (gotSlot s.pc .errno) = importTarget loader s.pc .errno) :
+    let api := importState loader env s .errno (atImport s .errno branch)
+    let resume := env.errnoClobber.return loader.threadErrno api
+    Replay env loader s.pc (continuation s) .pending branch
+      ([.ordinary ⟨sitePC s.pc 31, none, none⟩] ++ importTrace loader s .errno ++
+        [.errno (loader.api .errno) loader.threadErrno]) [] .reported resume ∧
+      resume.status = .Running ∧ resume.pc = sitePC s.pc 32 ∧ resume.sp = (frame s).base := by
+  let stub := atImport s .errno branch
+  let api := importState loader env s .errno stub
+  have bl := callerBL entry env .pending .errno stable pc live
+  have lr := errnoCallLink s branch
+  have jump := executeImport entry env .pending .errno (u := stub) stable rfl live sp lr slot
+  have apiPC : api.pc = loader.api .errno := importPC _ _ _ _ _
+  have apiLR : api.readReg64 .lr = importResume s.pc .errno := (importLink _ _ _ _ _).trans lr
+  have apiLive : api.status = .Running := (importLive _ _ _ _ _).trans live
+  have away : api.pc ≠ continuation s := by
+    rw [apiPC]
+    intro same
+    have h := entry.distinctReturns
+    simp [same] at h
+  let resume := env.errnoClobber.return loader.threadErrno api
+  have called : Replay env loader s.pc (continuation s) .pending api [.errno api.pc loader.threadErrno]
+      [] .reported resume := .errno apiLive away apiPC apiLR (.done _ _)
+  rw [apiPC] at called
+  have walk := (bl.append jump).append called
+  rw [List.nil_append] at walk
+  exact ⟨by simpa only [List.nil_append] using walk, apiLive,
+    errnoReturnPC env loader api s.pc apiLR, importSP s stub env loader .errno sp⟩
+
+private theorem composeErrnoTail {env loader base cont s mid resume finish}
+    {seen invocation words : List Observation} {sent}
+    (headWalk : Replay env loader base cont .idle s seen sent .pending mid)
+    (call : Replay env loader base cont .pending mid invocation [] .reported resume)
+    (read : Replay env loader base cont .reported resume words [] .reported finish) :
+    Replay env loader base cont .idle s (seen ++ (invocation ++ words)) sent .reported finish := by
+  have run := headWalk.append (call.append read)
+  rw [List.nil_append, List.append_nil] at run
+  exact run
+
+private theorem finishErrnoTail {loader table socket act s resume trace sent}
+    (entry : Entry loader table socket act s) (env : Environment) (code : UInt32)
+    (walk : Replay env loader s.pc (continuation s) .idle s trace sent .reported
+      (regAt s 34 9 (code.toBitVec.zeroExtend 64) (regAt s 33 0 (code.toBitVec.zeroExtend 64) resume)))
+    (stable : MemoryFrame loader s resume) (live : resume.status = .Running)
+    (sp : resume.sp = (frame s).base)
+    (kept : Saved s resume) (output : encodeEvent s resume {})
+    (eventReg : resume.readReg64 (.gpr 21) = (eventStorage s).base) :
+    ∃ u, Returned env loader s u ((trace ++ eventWriteTrace s) ++ epilogueTrace s)
+      sent {error := UInt64.ofNat code.toNat} := by
+  have word : (regAt s 34 9 (code.toBitVec.zeroExtend 64) (regAt s 33 0 (code.toBitVec.zeroExtend 64) resume)).readReg64
+      (.gpr 9) = (UInt64.ofNat code.toNat).toBitVec := by
+    change code.toBitVec.zeroExtend 64 = _
+    apply BitVec.eq_of_toNat_eq
+    simp [BitVec.zeroExtend]
+  have finished := finishesError entry env .reported walk stable kept live sp rfl eventReg
+    (UInt64.ofNat code.toNat) word output
+  exact ⟨_, finished⟩
+
+private def errnoResume (env : Environment) (loader : Loader) (s branch : State) : State :=
+  env.errnoClobber.return loader.threadErrno (importState loader env s .errno (atImport s .errno branch))
+
+private theorem errnoResumeMem (env : Environment) (loader : Loader) (s branch : State) :
+    (errnoResume env loader s branch).mem = branch.mem := rfl
+
+private theorem errnoResumeFrame (env : Environment) {loader : Loader} {s branch : State}
+    (stable : MemoryFrame loader s branch) : MemoryFrame loader s (errnoResume env loader s branch) := stable
+
+private theorem errnoReadReplay {loader table socket act s branch} (entry : Entry loader table socket act s)
+    (env : Environment) (stable : MemoryFrame loader s branch) (code : UInt32)
+    (live : (errnoResume env loader s branch).status = .Running)
+    (pc : (errnoResume env loader s branch).pc = sitePC s.pc 32)
+    (value : branch.mem.read32 loader.threadErrno = code.toBitVec) :
+    Replay env loader s.pc (continuation s) .reported (errnoResume env loader s branch)
+      [.ordinary ⟨sitePC s.pc 32, some (loader.threadErrno, 4), none⟩,
+       .ordinary ⟨sitePC s.pc 33, none, none⟩] [] .reported
+      (regAt s 34 9 (code.toBitVec.zeroExtend 64)
+        (regAt s 33 0 (code.toBitVec.zeroExtend 64) (errnoResume env loader s branch))) :=
+  errnoWord entry env .reported (errnoResumeFrame env stable) live pc
+    (errnoResultPointer env loader (importState loader env s .errno (atImport s .errno branch)))
+    ((congrArg (fun m : Memory => m.read32 loader.threadErrno) (errnoResumeMem env loader s branch)).trans value)
+
+private theorem errnoTail {loader table socket act s branch trace sent}
+    (entry : Entry loader table socket act s) (env : Environment)
+    (headWalk : Replay env loader s.pc (continuation s) .idle s trace sent .pending branch)
+    (stable : MemoryFrame loader s branch) (saved : Saved s branch)
+    (event : encodeEvent s branch {}) (live : branch.status = .Running)
+    (sp : branch.sp = (frame s).base) (pc : branch.pc = sitePC s.pc 31)
+    (eventAddress : branch.readReg64 (.gpr 21) = (eventStorage s).base)
+    (slot : branch.mem.read64 (gotSlot s.pc .errno) = importTarget loader s.pc .errno)
+    {code : UInt32} (errnoSet : branch.mem.read32 loader.threadErrno = code.toBitVec) :
+    ∃ u, Returned env loader s u
+      ((trace ++ ([.ordinary ⟨sitePC s.pc 31, none, none⟩] ++ importTrace loader s .errno ++
+        [.errno (loader.api .errno) loader.threadErrno]) ++
+        [.ordinary ⟨sitePC s.pc 32, some (loader.threadErrno, 4), none⟩,
+          .ordinary ⟨sitePC s.pc 33, none, none⟩]) ++ eventWriteTrace s ++ epilogueTrace s)
+      sent {error := UInt64.ofNat code.toNat} := by
+  obtain ⟨invocation, readLive, readPC, apiSp⟩ := errnoInvocation entry env stable live sp pc slot
+  have words := errnoReadReplay entry env stable code readLive readPC errnoSet
+  let resume := errnoResume env loader s branch
+  have apiFrame : MemoryFrame loader s resume := errnoResumeFrame env stable
+  have run := composeErrnoTail headWalk invocation words
+  have kept : Saved s resume := importSaved entry env .errno (u := atImport s .errno branch) saved
+  have output : encodeEvent s resume {} := importEvent entry env .errno (u := atImport s .errno branch) event
+  have eventReg : resume.readReg64 (.gpr 21) = (eventStorage s).base :=
+    (errnoPreservesEventRegister env loader s branch 0).trans eventAddress
+  obtain ⟨u, finished⟩ := finishErrnoTail entry env code run apiFrame readLive apiSp kept output eventReg
+  exact ⟨u, by simpa only [List.append_assoc] using finished⟩
+
 theorem failure {loader table socket dest payload s t trace}
     (entry : Entry loader table socket (.send dest payload) s)
     (atSend : SendBoundary loader env socket dest payload s t trace) {code : UInt32}
@@ -174,10 +306,9 @@ theorem failure {loader table socket dest payload s t trace}
   have stable : MemoryFrame loader s branch := failureFrame entry atSend failed
   have tlsMem : branch.mem = failedErrno loader t.mem code.toBitVec :=
     failureMemory loader env t code failed
-  have live : branch.status = .Running := by
-    simpa [branch, errnoBranch, sendReturn, failed, Volatile.return, State.setMem, State.setPC] using atSend.live
-  have sp : branch.sp = (frame s).base := by
-    simpa [branch, errnoBranch, sendReturn, failed, Volatile.return, State.setMem, State.setPC] using atSend.stack
+  have branchABI := errnoBranchABI s t loader env
+  have live : branch.status = .Running := branchABI.1.trans atSend.live
+  have sp : branch.sp = (frame s).base := branchABI.2.1.trans atSend.stack
   have saved : Saved s branch := by
     intro p inside
     rw [show branch.mem.cells p = _ from congrArg (fun m : Memory => m.cells p) tlsMem]
@@ -212,61 +343,15 @@ theorem failure {loader table socket dest payload s t trace}
     exact errnoWritten entry code.toBitVec (absentAtErrnoSlot entry hi)
       (entry.legacyErrnoApart _ (List.mem_append_left _ inData) _
         (Discv5.Bucket.ARM64.offset_in valid hi))
-  let stub := atImport s .errno branch
-  let api := importState loader env s .errno stub
-  have bl := callerBL entry env .pending .errno stable rfl live
-  have lr : stub.readReg64 .lr = importResume s.pc .errno := by
-    simp [stub, atImport, State.setPC, State.writeReg64, State.readReg64, RegFile.read, RegFile.write]
-  have jump := executeImport entry env .pending .errno (u := stub) stable rfl live sp lr slot
-  have apiPC : api.pc = loader.api .errno := importPC _ _ _ _ _
-  have apiLR : api.readReg64 .lr = importResume s.pc .errno := (importLink _ _ _ _ _).trans lr
-  have apiLive : api.status = .Running := (importLive _ _ _ _ _).trans live
-  have away : api.pc ≠ continuation s := by
-    rw [apiPC]
-    intro same
-    have h := entry.distinctReturns
-    simp [same] at h
-  let resume := env.errnoClobber.return loader.threadErrno api
-  have called : Replay env loader s.pc (continuation s) .pending api [.errno api.pc loader.threadErrno]
-      [] .reported resume := .errno apiLive away apiPC apiLR (.done _ _)
-  have stored : resume.mem.read32 loader.threadErrno = code.toBitVec :=
-    (preserveErrno entry env (u := stub)).trans errnoSet
-  have apiFrame : MemoryFrame loader s resume := by
-    change MemoryFrame loader s branch
-    exact stable
-  have pointer : resume.readReg64 .x0 = loader.threadErrno := by
-    simp [resume, Volatile.return, State.readReg64, RegFile.read]
-  have readLive : resume.status = .Running := apiLive
-  have readPC := errnoReturnPC env loader api s.pc apiLR
-  have words := errnoWord (u := resume) entry env .reported apiFrame readLive readPC pointer stored
-  have run := (((((atSend.walk.append native).append (errnoBranchWalk entry atSend failed)).append bl).append jump).append
-    called).append words
-  have kept : Saved s (regAt s 34 9 (code.toBitVec.zeroExtend 64) (regAt s 33 0 (code.toBitVec.zeroExtend 64) resume)) :=
-    importSaved entry env .errno (u := stub) saved
-  have output : encodeEvent s (regAt s 34 9 (code.toBitVec.zeroExtend 64)
-      (regAt s 33 0 (code.toBitVec.zeroExtend 64) resume)) {} := importEvent entry env .errno (u := stub) event
-  have apiSp : api.sp = (frame s).base := importSP _ _ _ _ _ sp
-  have eventReg : (regAt s 34 9 (code.toBitVec.zeroExtend 64) (regAt s 33 0 (code.toBitVec.zeroExtend 64) resume)).readReg64
-      (.gpr 21) = (eventStorage s).base := by
-    have v : api.regs.read 21 = branch.regs.read 21 := (importRegs s stub env loader .errno 21 (.inr (by decide))).trans
-      (by simp [stub, atImport, State.writeReg64, State.setPC, RegFile.read, RegFile.write])
-    have pre : branch.regs.read 21 = t.regs.read 21 := by
-      simp [branch, errnoBranch, sendReturn, failed, Volatile.return, State.setMem, State.setPC, RegFile.read]
-    change api.regs.read 21 = _
-    exact v.trans (pre.trans atSend.eventReg)
-  have word : (regAt s 34 9 (code.toBitVec.zeroExtend 64) (regAt s 33 0 (code.toBitVec.zeroExtend 64) resume)).readReg64
-      (.gpr 9) = (UInt64.ofNat code.toNat).toBitVec := by
-    change code.toBitVec.zeroExtend 64 = _
-    apply BitVec.eq_of_toNat_eq
-    simp [BitVec.zeroExtend]
-  have finished := finishesError entry env .reported run apiFrame kept apiLive apiSp rfl eventReg
-    (UInt64.ofNat code.toNat) word output
+  have headWalk := (atSend.walk.append native).append (errnoBranchWalk entry atSend failed)
+  have address := branchABI.2.2.trans atSend.eventReg
+  obtain ⟨u, finished⟩ := errnoTail entry env headWalk stable saved event live sp rfl address slot errnoSet
   refine ⟨_, _, by simpa only [List.nil_append, List.append_nil] using finished, ?_, ?_⟩
   · have bound := atSend.bound
     simp [importTrace, stubTrace, epilogueTrace, eventWriteTrace]
     omega
   · unfold failedTrace
-    rw [atSend.target, apiPC]
-    rfl
+    rw [atSend.target]
+    simp only [List.append_assoc]
 
 end Discv5.ShellSend.ARM64.MacOS

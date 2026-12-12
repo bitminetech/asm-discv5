@@ -35,6 +35,18 @@ structure SendBoundary (loader : Loader) (env : Environment) (socket : Socket)
     (List.range layout.length).map layout.byte
   errnoSlot : t.mem.read64 (gotSlot s.pc .errno) = importTarget loader s.pc .errno
 
+private theorem boundaryEventRegister (loader : Loader) (env : Environment) (s child : State) :
+    (sendBoundary loader env s child).readReg64 (.gpr 21) = child.readReg64 (.gpr 21) := rfl
+
+private theorem boundaryMemory (loader : Loader) (env : Environment) (s child : State) :
+    (sendBoundary loader env s child).mem = child.mem := rfl
+
+private theorem boundaryLink (loader : Loader) (env : Environment) (s child : State) :
+    (sendBoundary loader env s child).readReg64 .lr = importResume s.pc .sendto := by
+  unfold sendBoundary
+  rw [importLink]
+  simp [atImport, State.setPC, State.writeReg64, State.readReg64, RegFile.read, RegFile.write]
+
 theorem boundary {loader table socket dest payload s}
     (entry : Entry loader table socket (.send dest payload) s) (env : Environment)
     (nonempty : (sockaddr .macos socket.family dest).length ≠ 0) :
@@ -57,17 +69,12 @@ theorem boundary {loader table socket dest payload s}
   have run := ((((setup entry env).append (preamble entry env)).append
     (walkToChild entry env)).append childRun).append callRun
   have args := (boundaryArguments loader env s child).trans (boundArguments entry childFrame len)
-  have eventReg : t.readReg64 (.gpr 21) = (eventStorage s).base := by
-    change t.regs.read 21 = _
-    rw [show t.regs.read 21 = (atImport s .sendto (b29 s child)).regs.read 21 from
-      importRegs s _ env loader .sendto 21 (.inr (by decide))]
-    simpa [atImport, b29, b28, b27, b26, b25, b24, bBranch, b22, regAt,
-      State.setPC, State.writeReg64, State.readReg64, RegFile.read, RegFile.write] using childRegs.event
+  have eventReg : t.readReg64 (.gpr 21) = (eventStorage s).base :=
+    (boundaryEventRegister loader env s child).trans childRegs.event
   have retained : Saved s (atImport s .sendto (b29 s child)) := afterChildSaved (t := child) entry childDone
   have preEvent : encodeEvent s (atImport s .sendto (b29 s child)) {} := childEvent (t := child) entry childDone
   refine ⟨t, boundaryTrace loader s childTrace, run, ?_, ?_, importPC _ _ _ _ _,
-    (importLink _ _ _ _ _).trans (by simp [atImport, State.setPC, State.writeReg64,
-      State.readReg64, RegFile.read, RegFile.write]),
+    boundaryLink loader env s child,
     sp, importSaved entry env .sendto retained, eventReg,
     (importLive _ _ _ _ _).trans childRegs.live, importEvent entry env .sendto preEvent,
     stable, args, boundaryPermissions entry env stable len childFrame, ?_, ?_, ?_⟩
@@ -86,16 +93,8 @@ theorem boundary {loader table socket dest payload s}
   · rw [args]
     change readBytes t.mem (sockaddrAddress s) (BitVec.ofNat 32 layout.length).toNat = _
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show layout.length < 2^32 by omega)]
-    refine Eq.trans ?_ (destinationBytes entry childDone)
-    apply List.map_congr_left
-    intro i hit
-    have inside := offset_span (entry.validData (frame s) (by simp)) (off := 64)
-      (width := layout.length) (by change 64 + layout.length ≤ 192; omega) i (List.mem_range.mp hit)
-    have eq := writableDuringImport entry env .sendto (.inl inside)
-      (u := atImport s .sendto (b29 s child))
-    simp only [Memory.read8]
-    rw [show t.mem.cells (sockaddrAddress s + BitVec.ofNat 64 i) =
-      child.mem.cells (sockaddrAddress s + BitVec.ofNat 64 i) from eq]
+    rw [boundaryMemory loader env s child]
+    exact destinationBytes entry childDone
   · exact initialSlot entry childDone .errno
 
 end Discv5.ShellSend.ARM64.MacOS
