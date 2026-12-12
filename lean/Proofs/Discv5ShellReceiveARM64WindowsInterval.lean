@@ -1,9 +1,13 @@
-import Models.Discv5ShellReceiveARM64WindowsReplay
+import Proofs.Discv5ShellReceiveARM64WindowsPacket
 import Proofs.Discv5ShellReceiveWindowsWords
 
 namespace Discv5.ShellReceive.ARM64.Windows
 
 open Arm64 Discv5.Baseline
+open Discv5.ShellSockaddr.ARM64 (observe)
+
+set_option maxRecDepth 4096
+set_option maxHeartbeats 2500000
 open Discv5.ShellReceive.WindowsWait (nonnegativeDelta pollIntervalWord)
 
 private abbrev r : BitVec 5 → Reg := .gpr
@@ -130,5 +134,94 @@ theorem confirm_deadline (base : Address) (s : State) (initial : s.readReg64 (r 
       State.readReg, State.readReg64, State.writeReg, State.writeReg64, RegFile.read,
       RegFile.write, State.setPState, State.advancePC, State.setPC, compare, due, initial,
       BitVec.add_assoc]
+
+theorem confirm_deadline_replay {api table socket deadline owner s}
+    (entry : Entry api table socket deadline owner) (stable : Frame owner s)
+    (live : s.status = .Running) (initial : s.readReg64 (r 23) = 0)
+    (pc : s.pc = pcAt owner.pc ⟨61, by decide⟩) :
+    let next := confirmDeadline owner.pc s
+    ∃ trace, Replay api owner socket s none trace [] next none ∧ trace.length ≤ 4 ∧
+      next.mem = s.mem ∧ next.status = .Running ∧ next.sp = s.sp ∧
+      next.readReg64 (r 21) = s.readReg64 (r 21) ∧
+      next.readReg64 (r 23) =
+        (if (s.readReg64 (r 9)).toNat ≤ (s.readReg64 .x0).toNat then 0 else 1237) ∧
+      next.pc = pcAt owner.pc ⟨67, by decide⟩ := by
+  let p := program owner.pc
+  let a := p.evalInst compareSample s
+  let b := p.evalInst skipRetry a
+  let c := p.evalInst setRetry b
+  let w := p.evalInst skipErrorCall c
+  have aPC : a.pc = pcAt owner.pc ⟨62, by decide⟩ := by
+    change s.pc + 4#64 = _
+    rw [pc]
+    simp [pcAt, BitVec.add_assoc]
+  have aLive : a.status = .Running := live
+  have aFrame : Frame owner a := frame_same_memory rfl stable
+  obtain ⟨_, stepA, sizeA⟩ := arithmetic_step entry stable live ⟨61, by decide⟩ pc
+    (instr := compareSample) (by decide +kernel) (by constructor <;> simp [compareSample, observe])
+    (show p.evalInst compareSample s = a from rfl)
+  obtain ⟨_, stepB, sizeB⟩ := arithmetic_step entry aFrame aLive ⟨62, by decide⟩ aPC
+    (instr := skipRetry) (by decide +kernel) (by constructor <;> simp [skipRetry, observe])
+    (show p.evalInst skipRetry a = b from rfl)
+  let next := confirmDeadline owner.pc s
+  have semantic := confirm_deadline owner.pc s initial
+  have endPC : next.pc = pcAt owner.pc ⟨67, by decide⟩ := by
+    change (confirmDeadline owner.pc s).pc = _
+    rw [semantic.2, pc]
+    simp [pcAt, BitVec.add_assoc]
+  have path : ∃ trace, Replay api owner socket s none trace [] next none ∧ trace.length ≤ 4 ∧
+      next.mem = s.mem ∧ next.status = .Running ∧ next.sp = s.sp ∧
+      next.readReg64 (r 21) = s.readReg64 (r 21) := by
+    cases due : ConditionHolds .CS a.pstate
+    · have bState : b = a.advancePC := by
+        change (if ConditionHolds .CS a.pstate then a.setPC (a.pc + 20) else a.advancePC) = _
+        rw [due]
+        rfl
+      have bPC : b.pc = pcAt owner.pc ⟨63, by decide⟩ := by
+        rw [bState]
+        change a.pc + 4#64 = _
+        rw [aPC]
+        simp [pcAt, BitVec.add_assoc]
+      have bFrame : Frame owner b := by rw [bState]; exact aFrame
+      have bLive : b.status = .Running := by rw [bState]; exact aLive
+      obtain ⟨_, stepC, sizeC⟩ := arithmetic_step entry bFrame bLive ⟨63, by decide⟩ bPC
+        (instr := setRetry) (by decide +kernel) (by constructor <;> simp [setRetry, observe])
+        (show p.evalInst setRetry b = c from rfl)
+      have cPC : c.pc = pcAt owner.pc ⟨64, by decide⟩ := by
+        change b.pc + 4#64 = _
+        rw [bPC]
+        simp [pcAt, BitVec.add_assoc]
+      have cFrame : Frame owner c := bFrame
+      have cLive : c.status = .Running := bLive
+      obtain ⟨_, stepW, sizeW⟩ := arithmetic_step entry cFrame cLive ⟨64, by decide⟩ cPC
+        (instr := skipErrorCall) (by decide +kernel) (by constructor <;> simp [skipErrorCall, observe])
+        (show p.evalInst skipErrorCall c = w from rfl)
+      have done : next = w := by
+        change (if ConditionHolds .CS a.pstate then b else w) = w
+        simp [due]
+      rw [done]
+      refine ⟨_, ((stepA.append stepB).append stepC).append stepW, by simp [sizeA, sizeB, sizeC, sizeW],
+        ?_, cLive, ?_, ?_⟩
+      · change b.mem = s.mem
+        rw [bState]
+        rfl
+      · change b.sp = s.sp
+        rw [bState]
+        rfl
+      · change b.readReg64 (r 21) = _
+        rw [bState]
+        rfl
+    · have bState : b = a.setPC (a.pc + 20) := by
+        change (if ConditionHolds .CS a.pstate then a.setPC (a.pc + 20) else a.advancePC) = _
+        rw [due]
+        rfl
+      have done : next = b := by
+        change (if ConditionHolds .CS a.pstate then b else w) = b
+        simp [due]
+      rw [done]
+      refine ⟨_, stepA.append stepB, by simp [sizeA, sizeB], ?_, ?_, ?_, ?_⟩ <;>
+        rw [bState] <;> first | rfl | exact live
+  obtain ⟨trace, replay, count, memory, running, sp, output⟩ := path
+  exact ⟨trace, replay, count, memory, running, sp, output, semantic.1, endPC⟩
 
 end Discv5.ShellReceive.ARM64.Windows
