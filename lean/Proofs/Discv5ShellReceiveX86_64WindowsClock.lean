@@ -1,5 +1,5 @@
 import Proofs.Discv5ShellReceiveX86_64WindowsPrologue
-import Proofs.Discv5ShellNowX86_64WindowsRun
+import Proofs.Discv5ShellNowX86_64WindowsPreserved
 
 namespace Discv5.ShellReceive.X86_64.Windows
 
@@ -190,6 +190,38 @@ theorem clock_entry {g api table socket deadline owner child}
   · rw [pc]
     exact retOutside
 
+theorem clock_child {g api table socket deadline owner child}
+    (entry : Entry g api table socket deadline owner) (stable : Frame owner child)
+    (live : child.ms = none) (pc : child.rip = clockPC owner.rip)
+    (rsp : child.regs.rsp = localBase owner - 8#64) (link : ClockReturn owner (resume child))
+    (completion : Discv5.ShellNow.X86_64.Windows.Completion) :
+    let next := Discv5.ShellNow.X86_64.Windows.finished api.clock completion child
+    let trace := (Discv5.ShellNow.X86_64.Windows.runTrace api.clock completion child).map Trace.clock
+    Replay g api owner socket child none trace [.clock completion] next none ∧
+      Discv5.ShellNow.X86_64.Windows.Preserved child next ∧
+      Frame owner next ∧ next.regs.rax = completion.value / 10000 := by
+  have checked := clock_entry entry stable live pc rsp link
+  obtain ⟨finish, _⟩ := Discv5.ShellNow.X86_64.Windows.run_finished checked completion
+  refine ⟨.clock completion pc link rsp checked finish (.done _ _),
+    Discv5.ShellNow.X86_64.Windows.canonical_preserved checked completion, ?_,
+    Discv5.ShellNow.X86_64.Windows.finished_value checked completion⟩
+  intro a outside
+  have stackWrite : stack owner ∈ ownerWrites owner := by simp [ownerWrites]
+  have base : (Discv5.ShellNow.X86_64.Windows.frame child.regs.rsp).base = (stack owner).base := by
+    change child.regs.rsp - 48#64 = owner.regs.rsp - 304#64
+    rw [rsp, localBase, BitVec.sub_sub, BitVec.sub_sub]
+    rfl
+  have childOutside : ¬(Discv5.ShellNow.X86_64.Windows.frame child.regs.rsp).Contains a := by
+    intro touched
+    apply outside _ stackWrite
+    change (Discv5.ShellNow.X86_64.Windows.frame child.regs.rsp).base.toNat ≤ a.toNat ∧
+      a.toNat < (Discv5.ShellNow.X86_64.Windows.frame child.regs.rsp).base.toNat + 48 at touched
+    rw [base] at touched
+    change (stack owner).base.toNat ≤ a.toNat ∧ a.toNat < (stack owner).base.toNat + 304
+    omega
+  rw [Discv5.ShellNow.X86_64.Windows.canonical_frame checked completion a childOutside]
+  exact stable a outside
+
 theorem first_clock {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner)
     (completion : Discv5.ShellNow.X86_64.Windows.Completion) :
@@ -200,17 +232,9 @@ theorem first_clock {g api table socket deadline owner}
   let child := firstClockState owner s
   obtain ⟨prologue, live, pc, rsp, _, _, _, stable, _⟩ := reaches_first_clock_call entry
   obtain ⟨call, childLive, childPC, childSP, link, childFrame⟩ := first_clock_call_replay entry stable live pc rsp
-  have childEntry := clock_entry entry childFrame childLive childPC childSP (.inl link)
-  obtain ⟨finish, _⟩ := Discv5.ShellNow.X86_64.Windows.run_finished childEntry completion
-  have returned := finish.2
-  have clock : Replay g api owner socket child none
-      ((Discv5.ShellNow.X86_64.Windows.runTrace api.clock completion child).map Trace.clock) [.clock completion]
-      (Discv5.ShellNow.X86_64.Windows.finished api.clock completion child) none := by
-    exact .clock completion childPC (.inl link) childSP childEntry finish (.done _ _)
-  refine ⟨_, _, (prologue.append call).append clock, ?_, ?_,
-    Discv5.ShellNow.X86_64.Windows.finished_value childEntry completion⟩
-  · exact returned.trans link
-  · rw [Discv5.ShellNow.X86_64.Windows.finished_stack, childSP]
-    exact BitVec.sub_add_cancel _ _
+  obtain ⟨clock, preserved, _, value⟩ := clock_child entry childFrame childLive childPC childSP (.inl link) completion
+  refine ⟨_, _, (prologue.append call).append clock, preserved.2.1.trans link, ?_, value⟩
+  rw [preserved.2.2.1, childSP]
+  exact BitVec.sub_add_cancel _ _
 
 end Discv5.ShellReceive.X86_64.Windows
