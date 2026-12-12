@@ -11,7 +11,9 @@ theorem nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls) (pha
     ∃ t events, Replay s.pc v events t ∧ Phase s t 152 ∧
       t.mem = (v.mem.writeBytes (challenge s + 94#64) [0, 1, 1]).writeBytes (challenge s + 97#64)
         (Copy.ARM64.readBytes (v.mem.writeBytes (challenge s + 94#64) [0, 1, 1]) (nonceAddress s) 12) ∧
-      t.readReg64 .x0 = challenge s + 109#64 ∧ TraceVerified s sha events := by
+      t.readReg64 .x0 = challenge s + 109#64 ∧ TraceVerified s sha events ∧
+      (∃ child, events = decodedEvents nonceCode v ++ child ∧
+        CopyObservation s (runDecoded nonceCode v) (nonceBytes s) 97 148 (-0x2734#64) child) := by
   have w0 : v.mem.canWrite (v.readReg64 .x0) 1 = true := by
     rw [pointer]
     exact slot_writable entry phase.mem (off := 94) (len := 1) (by decide)
@@ -27,7 +29,7 @@ theorem nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls) (pha
     exact phase.mem.writeBytes_slot (off := 94) entry [0, 1, 1] (by decide)
   obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (nonce_registers v w0 w1 w2) frame (.writeBytes _ _ _)
-  obtain ⟨t, trace, native, next, memory, advanced, _, _, granted⟩ :=
+  obtain ⟨t, trace, native, next, memory, advanced, _, _, granted, child⟩ :=
     copy_stage (off := 148) (offset := 97) (src := nonceBytes s) (delta := -0x2734#64)
       entry ready (by simp [dataRegions]) (by change 97 + 12 ≤ 135; decide)
       (by decide) (by decide) (by decide +kernel)
@@ -35,7 +37,7 @@ theorem nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls) (pha
       (by simpa [pointer, regionSlice, slotLoan, BitVec.add_assoc] using args.x0)
       (by simpa [phase.x22, nonceAddress, nonceBytes, BitVec.add_assoc] using args.x1)
       (by rw [args.x2]; rfl)
-  refine ⟨t, _, body.append native, next, ?_, ?_, ?_⟩
+  refine ⟨t, _, body.append native, next, ?_, ?_, ?_, ?_⟩
   · rw [memory, args.mem, pointer]
     rfl
   · rw [advanced]
@@ -43,6 +45,7 @@ theorem nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls) (pha
     bv_omega
   · exact TraceVerified.append (wrapper_fragment_verified entry (by decide +kernel) phase.pc
       ready.live (by decide) (nonce_data entry pointer w0 w1)) granted
+  · exact ⟨_, rfl, child⟩
 
 theorem id_nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     (phase : Phase s v 152) (pointer : v.readReg64 .x0 = challenge s + 109#64) :
@@ -52,7 +55,9 @@ theorem id_nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls)
       DrawResult s u.mem t.mem 111 ∧
       (∀ p, ¬(childStack s).Contains p → ¬(counterBytes s).Contains p →
         ¬(regionSlice (slotLoan s) 111 16).Contains p → t.mem.cells p = u.mem.cells p) ∧
-      t.readReg64 .x20 = challenge s + 111#64 ∧ TraceVerified s sha events := by
+      t.readReg64 .x20 = challenge s + 111#64 ∧ TraceVerified s sha events ∧
+      (∃ child, events = decodedEvents secondDrawCode v ++ child ∧
+        RandomObservation s (runDecoded secondDrawCode v) sha calls 111 184 (-0x2488#64) child) := by
   dsimp only
   have w0 : v.mem.canWrite (v.readReg64 .x0) 1 = true := by
     rw [pointer]
@@ -66,29 +71,40 @@ theorem id_nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     exact phase.mem.writeBytes_slot (off := 109) entry [0, 24] (by decide)
   obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (second_registers v w0 w1) frame (.writeBytes _ _ _)
-  obtain ⟨t, events, native, next, functional, footprint, owned, granted⟩ :=
+  obtain ⟨t, events, native, next, functional, footprint, owned, granted, child⟩ :=
     random_stage (off := 184) (offset := 111) (delta := -0x2488#64)
       entry ready (by decide) (by decide) (by decide +kernel)
       (relative_call_adds s.pc).2.2.2.2.2.1
       (args.x0.trans phase.x21)
       (by simpa [pointer, regionSlice, slotLoan, BitVec.add_assoc] using args.x1)
       args.x2
-  refine ⟨t, _, body.append native, next, ?_, functional, footprint, ?_, ?_⟩
+  refine ⟨t, _, body.append native, next, ?_, functional, footprint, ?_, ?_, ?_⟩
   · rw [args.mem, pointer]
   · rw [owned, x20, pointer, BitVec.add_assoc]
     rfl
   · exact TraceVerified.append (wrapper_fragment_verified entry (by decide +kernel) phase.pc
       ready.live (by decide) (second_draw_data entry pointer w0)) granted
+  · exact ⟨_, rfl, child⟩
+
+structure FindObservation (s before : State) (events : List InstructionObservation) : Prop where
+  witnessed : ∃ t child native typed,
+    child = linked before (nodeFindBase s.pc) ∧ FindCall s child ∧
+    NodeFind.ARM64.Entry child ∧ NodeFind.ARM64.Completed child t typed ∧
+    events = instructionObservation (.bl (-0x884#64)) before :: native ∧
+    native.map InstructionObservation.pc = typed.map Bucket.ARM64.Access.pc ∧
+    native.map observedAccessEvent = typed.map findAccess
 
 theorem find_native {s v t : State} {sha calls} {trace : List NodeFind.ARM64.Access}
     (entry : Entry s sha calls) (call : FindCall s v) (actual : NodeFind.ARM64.Completed v t trace) :
     ∃ events, Replay s.pc v events t ∧ events.length = trace.length ∧
-      TraceVerified s sha events := by
+      TraceVerified s sha events ∧
+      events.map InstructionObservation.pc = trace.map Bucket.ARM64.Access.pc ∧
+      events.map observedAccessEvent = trace.map findAccess := by
   have admitted := find_entry entry call
   have classified := NodeFind.ARM64.classified_completed admitted actual
   have memory := (_root_.ARM64.discv5_node_find.equal.memorySafety _ _ _ admitted actual).1
   obtain ⟨events, replay, count, observed, points⟩ := find_replay (base := s.pc) classified
-  refine ⟨events, replay, count, ?_, ?_⟩
+  refine ⟨events, replay, count, ⟨?_, ?_⟩, points, observed⟩
   · intro e seen
     have present := List.mem_map_of_mem (f := observedAccessEvent) seen
     rw [observed] at present
@@ -155,7 +171,9 @@ theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
       t.sp = s.sp - 96#64 ∧ Frame s t.mem ∧
       t.readReg64 .x0 = ((matchedSlot s).map (nodeAddress s)).getD 0#64 ∧
       t.readReg64 .x20 = challenge s + 111#64 ∧
-      (∀ p, ¬(findStack s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceVerified s sha events ∧ PreservedCPU s t := by
+      (∀ p, ¬(findStack s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceVerified s sha events ∧ PreservedCPU s t ∧
+      (∃ child, events = decodedEvents lookupCode v ++ child ∧
+        FindObservation s (runDecoded lookupCode v) child) := by
   have args := lookup_arguments v
   obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (lookup_registers v) phase.mem (.refl _)
@@ -172,10 +190,10 @@ theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     find_advance entry before
   have branch := linked_branch_at entry ready (by decide) (by decide +kernel)
     (relative_call_adds s.pc).2.2.2.2.2.2.1
-  obtain ⟨events, replay, _, granted⟩ := find_native entry before actual
+  obtain ⟨events, replay, _, granted, listedPC, listedData⟩ := find_native entry before actual
   have same : u.readReg64 .x20 = v.readReg64 .x20 := by rfl
   refine ⟨t, _, body.append (branch.append replay), pc, actual.2.2, sp.trans ready.sp, frame,
-    result, (regs 20 (by decide)).trans ((linked_regs _ _ 20 (by decide)).trans (same.trans pointer)), ?_, ?_, ?_⟩
+    result, (regs 20 (by decide)).trans ((linked_regs _ _ 20 (by decide)).trans (same.trans pointer)), ?_, ?_, ?_, ?_⟩
   · intro p away
     have kept := outside p away
     change t.mem.cells p = u.mem.cells p at kept
@@ -191,5 +209,8 @@ theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     have thread := congrArg State.tpidrEl0 keptCPU
     exact (ready.preserved.trans (linked_preserved _ _)).trans
       ⟨regs 18 (by decide), vectors, fpsr, thread⟩
+
+  · exact ⟨_, rfl, ⟨t, linkedState, events, trace, rfl, before, find_entry entry before,
+      actual, rfl, listedPC, listedData⟩⟩
 
 end Discv5.ChallengeNew.ARM64

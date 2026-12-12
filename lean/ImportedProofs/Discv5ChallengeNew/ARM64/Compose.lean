@@ -145,6 +145,16 @@ theorem copy_exact_memory {s v t : State} {sha calls src off ret}
   rw [call.destArg, call.sourceArg, Copy.ARM64.size, call.size] at memory
   exact (congrArg State.mem same).trans memory
 
+structure CopyObservation (s before : State) (src : Region) (offset siteOffset : Nat)
+    (delta : Word) (events : List InstructionObservation) : Prop where
+  witnessed : ∃ t child native typed,
+    child = linked before (copyBase s.pc) ∧
+    CopyCall s child src offset (siteOffset + 4) ∧
+    Copy.ARM64.Entry child ∧ Copy.ARM64.Completed child t typed ∧
+    events = instructionObservation (.bl delta) before :: native ∧
+    native.map InstructionObservation.pc = typed.map Copy.ARM64.Observation.pc ∧
+    native.map observedAccessEvent = typed.map copyAccess
+
 theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : Word}
     (entry : Entry s sha calls) (phase : Phase s v off)
     (source : src ∈ dataRegions s) (fits : offset + src.bytes ≤ 135)
@@ -159,7 +169,7 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
       t.readReg64 .x0 = (regionSlice (slotLoan s) offset src.bytes).base + BitVec.ofNat 64 src.bytes ∧
       (∀ r : BitVec 5, r ≠ 0#5 → r ≠ 1#5 → r ≠ 2#5 → r ≠ 3#5 → r ≠ 30#5 →
         t.readReg64 (.gpr r) = v.readReg64 (.gpr r)) ∧ events.length ≤ 5 * src.bytes + 5 ∧
-      TraceVerified s sha events := by
+      TraceVerified s sha events ∧ CopyObservation s v src offset off delta events := by
   let entered := linked v (copyBase s.pc)
   have before : CopyCall s entered src offset (off + 4) := {
     pc := rfl, link := linked_resume phase.pc, live := phase.live
@@ -178,7 +188,7 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
       t.readReg64 (.gpr r) = v.readReg64 (.gpr r) :=
     (copy_keep_reg kept r r0 r1 r2 r3).trans (linked_regs _ _ _ lr)
   have branch := linked_branch_at entry phase (by omega) decoded edge
-  refine ⟨t, _, branch.append native, ?_, mem, result, reg, ?_, ?_⟩
+  refine ⟨t, _, branch.append native, ?_, mem, result, reg, ?_, ?_, ?_⟩
   · refine ⟨ip, actual.2.2, (congrArg State.sp kept).trans phase.sp, frame, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [mem]
       exact phase.reads.trans (.writeBytes _ _ _)
@@ -226,6 +236,9 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
       refine ⟨copyCode s, member, ?_⟩
       exact within_region (entry.codeValid _ member) (by simpa using fact)
 
+  · exact ⟨t, entered, events, trace, rfl, before,
+      copy_entry entry before source fits retFit alignment, actual, rfl, points, accesses⟩
+
 theorem phase_setup {s : State} {sha calls} (entry : Entry s sha calls) :
     Phase s (runDecoded setupCode s) 56 := by
   have done := setup_effect entry
@@ -240,6 +253,15 @@ structure DrawResult (s : State) (before after : Memory) (off : Nat) : Prop wher
   bytes : ∀ i < 16, after.read8 (challenge s + BitVec.ofNat 64 (off + i)) =
     (Random.Reference.outputByte (input s).randomKey (before.read64 (counterAddress s)) i).toBitVec
 
+structure RandomObservation (s before : State) (sha : Word) (calls : Random.ARM64.BranchWords)
+    (offset siteOffset : Nat) (delta : Word) (events : List InstructionObservation) : Prop where
+  witnessed : ∃ t child native,
+    child = linked before (randomBase s.pc) ∧
+    RandomCall s child offset (siteOffset + 4) ∧
+    Random.ARM64.Entry (randomBase s.pc) sha (copyBase s.pc) calls child ∧
+    Random.ARM64.Completed (randomBase s.pc) sha (copyBase s.pc) calls child t native ∧
+    events = instructionObservation (.bl delta) before :: native
+
 theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
     (entry : Entry s sha calls) (phase : Phase s v off)
     (fits : offset + 16 ≤ 135) (near : off + 4 ≤ 252)
@@ -253,7 +275,7 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
       (∀ p, ¬(childStack s).Contains p → ¬(counterBytes s).Contains p →
         ¬(regionSlice (slotLoan s) offset 16).Contains p → t.mem.cells p = v.mem.cells p) ∧
       t.readReg64 .x20 = v.readReg64 .x20 ∧
-      TraceVerified s sha events := by
+      TraceVerified s sha events ∧ RandomObservation s v sha calls offset off delta events := by
   let entered := linked v (randomBase s.pc)
   have before : RandomCall s entered offset (off + 4) := {
     pc := rfl, link := linked_resume phase.pc, live := phase.live, sp := phase.sp,
@@ -273,7 +295,7 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
     simpa only [nonvolatile, same] using view
   refine ⟨t, _, (linked_branch_at entry phase (by omega) decoded edge).append (random_replay actual),
     ⟨pc, live, abi.stack.trans phase.sp, frame, phase.reads.trans reads, ?_, ?_, ?_, ?_, ?_⟩,
-    ?_, footprint, ?_, ?_⟩
+    ?_, footprint, ?_, ?_, ?_⟩
   · exact ((nonvol 19 (by decide) (by decide)).trans (linked_regs _ _ 19 (by decide))).trans phase.x19
   · exact ((nonvol 21 (by decide) (by decide)).trans (linked_regs _ _ 21 (by decide))).trans phase.x21
   · exact ((nonvol 22 (by decide) (by decide)).trans (linked_regs _ _ 22 (by decide))).trans phase.x22
@@ -306,5 +328,7 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
   · exact (nonvol 20 (by decide) (by decide)).trans (linked_regs _ _ 20 (by decide))
   · exact (bl_verified entry phase.pc near delta).append
       ⟨granted, random_call_sites entry before fits complete⟩
+
+  · exact ⟨t, entered, events, rfl, before, random_entry entry before fits, complete, rfl⟩
 
 end Discv5.ChallengeNew.ARM64

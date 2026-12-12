@@ -113,16 +113,27 @@ theorem store_granted {s v t : State} {sha calls seq} {steps : Nat}
     rw [entered.output] at within
     exact ⟨slotLoan s, by simp, regionSlice_inside _ 127 8 entry.slotValid (by change 127 + 8 ≤ 136; decide) _ within⟩
 
+structure StoreObservation (s before : State) (events : List InstructionObservation) : Prop where
+  witnessed : ∃ t child native typed steps,
+    child = linked before (storeBase s.pc) ∧ StoreCall s child (knownSequence (input s)) ∧
+    StoreBE.ARM64.Entry (storeBase s.pc) child ∧
+    StoreBE.ARM64.Call (storeBase s.pc) child t steps typed ∧
+    events = instructionObservation (.bl (-0x268c#64)) before :: native ∧
+    native.map InstructionObservation.pc = typed.map StoreBE.ARM64.Observation.fetch ∧
+    native.map observedAccessEvent = typed.map storeAccess
+
 theorem store_native {s v t : State} {sha calls seq steps}
     {trace : List StoreBE.ARM64.Observation} (entry : Entry s sha calls)
     (entered : StoreCall s v seq)
     (actual : StoreBE.ARM64.Call (storeBase s.pc) v t steps trace) :
     ∃ events, Replay s.pc v events t ∧ events.length = steps ∧
-      TraceVerified s sha events := by
+      TraceVerified s sha events ∧
+      events.map InstructionObservation.pc = trace.map StoreBE.ARM64.Observation.fetch ∧
+      events.map observedAccessEvent = trace.map storeAccess := by
   have allowed := (_root_.ARM64.discv5_store_be.equal.effects _ _ _ _ _ (store_entry entry entered) actual).1
   obtain ⟨events, replay, count, observed, points⟩ :=
     store_replay (base := s.pc) actual.retires allowed
-  refine ⟨events, replay, count, store_granted entry entered actual observed, ?_⟩
+  refine ⟨events, replay, count, ⟨store_granted entry entered actual observed, ?_⟩, points, observed⟩
   intro e hit
   have listed := List.mem_map_of_mem (f := InstructionObservation.pc) hit
   rw [points] at listed
@@ -141,7 +152,10 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     ∃ t events, Replay s.pc v events t ∧ t.pc = site s.pc 224 ∧
       t.status = .Running ∧ t.sp = v.sp ∧ Frame s t.mem ∧
       t.mem.readBytes (sequenceLoan s).base 8 = StoreBE.encode (knownSequence (input s)) 8 ∧
-      (∀ p, ¬(sequenceLoan s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceVerified s sha events ∧ PreservedCPU v t := by
+      (∀ p, ¬(sequenceLoan s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceVerified s sha events ∧ PreservedCPU v t ∧
+      (∃ child, events = decodedEvents (lookupChoice s) v ++
+        (decodedEvents sequenceCode (runDecoded (lookupChoice s) v) ++ child) ∧
+        StoreObservation s (runDecoded sequenceCode (runDecoded (lookupChoice s) v)) child) := by
   let mid := runDecoded (lookupChoice s) v
   obtain ⟨ip, memory, stack, running, sequence, x20⟩ := lookup_join entry frame start found
   have choice := lookup_native entry frame start live found
@@ -172,10 +186,10 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     postIP (by decide) (by rw [displacement]; decide +kernel) postLive
   obtain ⟨t, trace, actual, ret, returnedSp, kept, endFrame, result, footprint⟩ :=
     store_advance entry before
-  obtain ⟨events, replay, _, granted⟩ := store_native entry before actual
+  obtain ⟨events, replay, _, granted, listedPC, listedData⟩ := store_native entry before actual
   have endLive : t.status = .Running := (congrArg State.status kept).trans postLive
   refine ⟨t, _, choice.append (fragment.append (branch.append replay)), ret, endLive,
-    returnedSp.trans postStack, endFrame, result, ?_, ?_, ?_⟩
+    returnedSp.trans postStack, endFrame, result, ?_, ?_, ?_, ?_⟩
   · intro p away
     exact (footprint p away).trans (congrArg (fun m : Memory => m.cells p) unchanged)
   · apply TraceVerified.append (lookup_granted entry frame start live found)
@@ -196,6 +210,11 @@ theorem sequence_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     have restoredX18 : t.readReg64 .x18 = entered.readReg64 .x18 := by
       simpa (config := {decide := true}) [StoreBE.ARM64.keptState, State.readReg64, Reg.x18, RegFile.read] using leafX18
     exact (locally.trans (linked_preserved _ _)).trans ⟨restoredX18, leafVectors, leafFPSR, leafThread⟩
+
+  · refine ⟨_, ?_, ⟨t, entered, events, trace, _, rfl, before,
+      store_entry entry before, actual, rfl, listedPC, listedData⟩⟩
+    simp only [displacement, List.cons_append, List.nil_append]
+    rfl
 
 theorem leave_matches : leaveCode = restoreCode 96#64 ++ [.ret .lr] := by decide +kernel
 

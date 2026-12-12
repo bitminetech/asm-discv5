@@ -141,16 +141,44 @@ structure CallStages (s t : State) (events : List InstructionObservation) : Prop
     h.mem.readBytes (sequenceLoan s).base 8 = StoreBE.encode (knownSequence (input s)) 8 ∧ t.mem = h.mem ∧
     Frame s a.mem ∧ Frame s c.mem ∧ Frame s d.mem
 
-theorem serial_stages {s : State} {sha calls} (entry : Entry s sha calls) :
-    ∃ t trace, CallStages s t trace ∧ TraceVerified s sha trace := by
-  obtain ⟨a, p0, r0, aReady, am, g0⟩ := initial_sender entry
-  obtain ⟨b, p1, r1, bReady, bm, g1⟩ := endpoint_advance entry aReady
-  obtain ⟨c, p2, r2, cReady, cm, iv, keepC, g2⟩ := iv_advance entry bReady
-  obtain ⟨d, p3, r3, dReady, dm, pointerD, g3⟩ := protocol_advance entry cReady
-  obtain ⟨e, p4, r4, eReady, em, pointerE, g4⟩ := nonce_advance entry dReady pointerD
-  obtain ⟨f, p5, r5, fReady, fm, nonce, keepF, pointerF, g5⟩ := id_nonce_advance entry eReady pointerE
-  obtain ⟨g, p6, r6, gip, glive, gsp, gframe, found, pointerG, keepG, g6, ambientG⟩ := lookup_advance entry fReady pointerF
-  obtain ⟨h, p7, r7, hip, hlive, hsp, hframe, seq, keepH, g7, ambientH⟩ :=
+structure ObservationStages (s : State) (sha : Word) (calls : Random.ARM64.BranchWords)
+    (events : List InstructionObservation) : Prop where
+  pieces : ∃ (a b c d e f g h : State) (p0 p1 p2 p3 p4 p5 p6 p7 : List InstructionObservation),
+    Phase s a 60 ∧ Phase s b 76 ∧ Phase s c 104 ∧ Phase s d 120 ∧
+    Phase s e 152 ∧ Phase s f 188 ∧
+    g.pc = site s.pc 200 ∧ g.sp = s.sp - 96#64 ∧
+    g.readReg64 .x0 = ((matchedSlot s).map (nodeAddress s)).getD 0#64 ∧
+    h.pc = site s.pc 224 ∧ h.sp = s.sp - 96#64 ∧ h.mem.read64 (h.sp + 8#64) = s.readReg64 .lr ∧
+    d.readReg64 .x0 = challenge s + 94#64 ∧ e.readReg64 .x0 = challenge s + 109#64 ∧
+    CopyObservation s (runDecoded setupCode s) (senderBytes s) 0 56 (-0x26d8#64) p0 ∧
+    CopyObservation s (runDecoded endpointCode a) (endpointBytes s) 32 72 (-0x26e8#64) p1 ∧
+    RandomObservation s (runDecoded firstDrawCode b) sha calls 72 100 (-0x2434#64) p2 ∧
+    CopyObservation s (runDecoded protocolCode c) (protocolBytes s.pc) 88 116 (-0x2714#64) p3 ∧
+    CopyObservation s (runDecoded nonceCode d) (nonceBytes s) 97 148 (-0x2734#64) p4 ∧
+    RandomObservation s (runDecoded secondDrawCode e) sha calls 111 184 (-0x2488#64) p5 ∧
+    FindObservation s (runDecoded lookupCode f) p6 ∧
+    StoreObservation s (runDecoded sequenceCode (runDecoded (lookupChoice s) g)) p7 ∧
+    events = decodedEvents setupCode s ++ p0 ++
+      (decodedEvents endpointCode a ++ p1 ++
+      (decodedEvents firstDrawCode b ++ p2 ++
+      (decodedEvents protocolCode c ++ p3 ++
+      (decodedEvents nonceCode d ++ p4 ++
+      (decodedEvents secondDrawCode e ++ p5 ++
+      (decodedEvents lookupCode f ++ p6 ++
+      (decodedEvents (lookupChoice s) g ++
+        (decodedEvents sequenceCode (runDecoded (lookupChoice s) g) ++ p7) ++
+        decodedEvents leaveCode h)))))))
+
+theorem serial_observed_stages {s : State} {sha calls} (entry : Entry s sha calls) :
+    ∃ t trace, CallStages s t trace ∧ TraceVerified s sha trace ∧ ObservationStages s sha calls trace := by
+  obtain ⟨a, p0, r0, aReady, am, g0, wg0⟩ := initial_sender entry
+  obtain ⟨b, p1, r1, bReady, bm, g1, wg1⟩ := endpoint_advance entry aReady
+  obtain ⟨c, p2, r2, cReady, cm, iv, keepC, g2, wg2⟩ := iv_advance entry bReady
+  obtain ⟨d, p3, r3, dReady, dm, pointerD, g3, wg3⟩ := protocol_advance entry cReady
+  obtain ⟨e, p4, r4, eReady, em, pointerE, g4, wg4⟩ := nonce_advance entry dReady pointerD
+  obtain ⟨f, p5, r5, fReady, fm, nonce, keepF, pointerF, g5, wg5⟩ := id_nonce_advance entry eReady pointerE
+  obtain ⟨g, p6, r6, gip, glive, gsp, gframe, found, pointerG, keepG, g6, ambientG, wg6⟩ := lookup_advance entry fReady pointerF
+  obtain ⟨h, p7, r7, hip, hlive, hsp, hframe, seq, keepH, g7, ambientH, wg7⟩ :=
     sequence_advance entry gframe gip glive gsp found pointerG
   have original : SaveIntact s (frameMem s 96#64) := fun _ _ => rfl
   have aSaved : SaveIntact s a.mem := by
@@ -217,11 +245,28 @@ theorem serial_stages {s : State} {sha calls} (entry : Entry s sha calls) :
     · exact savedRegs 11
     · exact savedRegs 0
     · exact savedRegs 1
-  exact ⟨t, _, ⟨
+  obtain ⟨q0, eq0, obs0⟩ := wg0
+  obtain ⟨q1, eq1, obs1⟩ := wg1
+  obtain ⟨q2, eq2, obs2⟩ := wg2
+  obtain ⟨q3, eq3, obs3⟩ := wg3
+  obtain ⟨q4, eq4, obs4⟩ := wg4
+  obtain ⟨q5, eq5, obs5⟩ := wg5
+  obtain ⟨q6, eq6, obs6⟩ := wg6
+  obtain ⟨q7, eq7, obs7⟩ := wg7
+  refine ⟨t, _, ⟨
     r0.append (r1.append (r2.append (r3.append (r4.append (r5.append (r6.append (r7.append r8))))))),
     ret, done, sp, ⟨nonvol, sp, ambient.vectors, ambient.fpsr, ambient.thread⟩, memory ▸ hframe,
     savedRegs,
     ⟨a, b, c, d, e, f, g, h, am, bm, cm, iv, keepC, dm, em, fm, nonce, keepF, keepG, keepH, seq, memory, aReady.mem, cReady.mem, dReady.mem⟩⟩,
-    g0.append (g1.append (g2.append (g3.append (g4.append (g5.append (g6.append (g7.append g8)))))))⟩
+    g0.append (g1.append (g2.append (g3.append (g4.append (g5.append (g6.append (g7.append g8))))))), ?_⟩
+  refine ⟨a, b, c, d, e, f, g, h, q0, q1, q2, q3, q4, q5, q6, q7,
+    aReady, bReady, cReady, dReady, eReady, fReady, gip, gsp, found, hip, stack, linkSaved,
+    pointerD, pointerE, obs0, obs1, obs2, obs3, obs4, obs5, obs6, obs7, ?_⟩
+  rw [eq0, eq1, eq2, eq3, eq4, eq5, eq6, eq7]
+
+theorem serial_stages {s : State} {sha calls} (entry : Entry s sha calls) :
+    ∃ t trace, CallStages s t trace ∧ TraceVerified s sha trace := by
+  obtain ⟨t, trace, stage, verified, _⟩ := serial_observed_stages entry
+  exact ⟨t, trace, stage, verified⟩
 
 end Discv5.ChallengeNew.ARM64
