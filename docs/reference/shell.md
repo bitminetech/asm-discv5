@@ -59,12 +59,14 @@ discv5_shell_open(endpoint, context, event) -> status
 
 ### Returns
 
-- `DISCV5_OK` reports the setup outcome in `event`. On Windows, `event.error == 0` means setup succeeded and `context` owns a bound nonblocking socket.
+- `DISCV5_OK`: `event` holds 0 and the bound endpoint, or the OS error.
+- On Windows a successful open publishes a bound nonblocking socket in `context`.
 
 ### Caller must
 
-- Pass a readable 32-byte endpoint with an IPv4 or IPv6 address and a port in 0–65535. Port 0 requests an ephemeral port. Windows reports `WSAEAFNOSUPPORT` for other family values.
-- Provide a writable 64-byte context and a writable 56-byte event, both aligned to eight bytes. Keep the endpoint, context, event, code, import slots and private stack disjoint. Serialize all access to the context and socket.
+- Pass family 4 or 6. Port 0 binds any free port.
+- Call `discv5_shell_close` before reusing an opened context.
+- On Windows, provide a readable 32-byte endpoint, a writable 64-byte context and a writable 56-byte event, all aligned to eight bytes. Keep the endpoint, context, event, code, import slots and private stack disjoint. Serialize all access to the context and socket.
 - On Windows, use a fresh context or one whose lifecycle and socket fields confirm release. Call outside `DllMain`, provide an ABI-aligned readable and writable stack with 656 bytes available below entry on x86-64 and 624 on ARM64, and leave the direction flag clear and the eight-byte entry return slot readable on x86-64. The stack requirements of the native system libraries are additional.
 - Keep a successful Windows socket in nonblocking mode. Preserve the context-owned Winsock startup reference and socket ownership until teardown.
 - On Windows, check `event.error` before using the socket. When setup fails, inspect the lifecycle field before reusing the context. Preserve an unresolved ownership record under the same rules as close. Close a successful socket before reusing its context.
@@ -72,8 +74,11 @@ discv5_shell_open(endpoint, context, event) -> status
 ### Function does
 
 - Windows requests Winsock 2.2 first. It reports the startup error directly or `WSAVERNOTSUPPORTED` if Winsock negotiates a different version.
-- Makes a UDP socket of the requested family. Windows configures IPv6 sockets with `IPV6_V6ONLY=0` and enables nonblocking mode with `ioctlsocket(FIONBIO)` and a 32-bit value of 1 before binding. [Microsoft ioctlsocket](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-ioctlsocket)
-- Binds the socket, reads the bound address, and publishes the socket and endpoint after successful setup.
+- Makes a datagram socket of the family. An IPv6 socket also takes IPv4.
+- Windows reports `WSAEAFNOSUPPORT` for family values other than 4 or 6.
+- Windows configures IPv6 sockets with `IPV6_V6ONLY=0` and enables nonblocking mode with `ioctlsocket(FIONBIO)` and a 32-bit value of 1 before binding. [Microsoft ioctlsocket](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-ioctlsocket)
+- Binds the socket, then reads the bound address.
+- On Linux and macOS, on an error closes the socket and keeps the error.
 - On Windows setup failure, leaves the event endpoint zero and reports the original error. It attempts to close any acquired socket and releases an acquired Winsock reference after confirmed socket release or when socket acquisition failed.
 
 ### Function never
@@ -89,7 +94,7 @@ discv5_shell_open(endpoint, context, event) -> status
 
 ### Limits
 
-- Stack of its own: 208 bytes on Linux x86-64, 208 bytes on Linux ARM64, 208 bytes on Linux RISC-V, 208 bytes on macOS x86-64, 208 bytes on macOS ARM64, 656 bytes on Windows x86-64, 624 bytes on Windows ARM64. Native OS stack usage is additional.
+- Stack of its own: 208 bytes on Linux x86-64, 208 bytes on Linux ARM64, 208 bytes on Linux RISC-V, 208 bytes on macOS x86-64, 208 bytes on macOS ARM64, 656 bytes on Windows x86-64 including its entry return slot, and 624 bytes on Windows ARM64. Native OS stack usage is additional. On Windows x86-64, nested calls use another eight bytes for their return slot.
 - Windows performs at most nine Winsock calls, with at most one socket close and one Winsock cleanup attempt.
 
 ### ABI
