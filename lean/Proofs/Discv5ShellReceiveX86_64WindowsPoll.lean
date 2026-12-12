@@ -443,7 +443,7 @@ theorem poll_native_return {g api table socket deadline owner s}
   simp [pollTrace]
 
 private def clearResult : Instr := ⟨.bin .xor .d (.reg .r13) (.reg .r13), 3⟩
-private def compareFailure : Instr := ⟨.bin .cmp .d (.reg .rax) (.imm (-1)), 3⟩
+def compareFailure : Instr := ⟨.bin .cmp .d (.reg .rax) (.imm (-1)), 3⟩
 private def jumpFailure : Instr := ⟨.jcc .e 166, 6⟩
 private def testTimeout : Instr := ⟨.bin .test .d (.reg .rax) (.reg .rax), 2⟩
 private def jumpTimeout : Instr := ⟨.jcc .e 134, 6⟩
@@ -458,7 +458,7 @@ private theorem clear_result (s : Cpu) (live : s.ms = none) :
     Cpu.setReg, Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Cpu.writeOperand, Regs.get,
     Regs.set, Value.writeView, Value.trunc, Size.mask, Cpu.undefBit, Oracle.draw]
 
-private theorem cmp_failure (s : Cpu) (live : s.ms = none) :
+theorem cmp_failure (s : Cpu) (live : s.ms = none) :
     step compareFailure s = {s with
       flags := Flags.sub .d (s.getReg .d .rax) (Value.trunc .d (-1)) s.flags
       rip := s.rip + 3} := by
@@ -474,7 +474,7 @@ private theorem test_timeout (s : Cpu) (live : s.ms = none) :
   simp [testTimeout, step, wellFormed2, Operand.isMem, Cpu.stopped, live, Cpu.getReg,
     Cpu.setFlags, Cpu.setRip, Cpu.readOperand, Regs.get, Cpu.undefBit, Oracle.draw]
 
-private theorem failure_taken (word : Val) (flags : Flags) :
+theorem failure_taken (word : Val) (flags : Flags) :
     Cc.e.eval (Flags.sub .d (Value.trunc .d word) (Value.trunc .d (-1)) flags) = (word.truncate 32 == -1) := by
   simp [Cc.eval, Flags.sub, Flags.subResult, Flags.fromResult, Value.uval, Value.isZero,
     Value.trunc, Size.mask]
@@ -490,7 +490,7 @@ private theorem timeout_taken (word : Val) (af : Bool) (flags : Flags) :
   simp only [beq_iff_eq]
   bv_decide
 
-private theorem poll_branch_step {g api table socket deadline owner s}
+theorem poll_branch_step {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner) (stable : Frame owner s)
     (slot : Fin chunks.length) (live : s.ms = none) (pc : s.rip = (Site.wrapper slot).pc owner.rip)
     (i : Instr) (decoded : decode (Site.wrapper slot).encoding = some i)
@@ -503,7 +503,7 @@ private theorem poll_branch_step {g api table socket deadline owner s}
       · rw [read] at seen; contradiction
       · rw [write] at seen; contradiction)
 
-private theorem poll_target_canonical {g api table socket deadline owner}
+theorem poll_target_canonical {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (off : Nat) (fits : off < body.length) :
     canonical (owner.rip + BitVec.ofNat 64 off) = true := by
   let region : Region := ⟨owner.rip, body.length⟩
@@ -807,7 +807,7 @@ theorem reaches_poll_setup {g api table socket deadline owner}
   exact ⟨t, _, (clock.append load).append interval, by simp only [List.length_append, clockLen, loadLen]; omega,
     tFrame, tSaved, running, stackPtr, nextPC, contextPtr, deadlinePtr, eventPtr, count, savedCount⟩
 
-private theorem frame_with_same_mem {owner s t : Cpu}
+theorem frame_with_same_mem {owner s t : Cpu}
     (stable : Frame owner s) (mem : t.mem = s.mem) : Frame owner t := by
   intro p outside
   rw [mem]
