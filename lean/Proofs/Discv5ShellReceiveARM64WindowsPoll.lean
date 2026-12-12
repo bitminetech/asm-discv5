@@ -49,7 +49,7 @@ theorem local_aligned {api table socket deadline owner} {s : State}
   change (owner.sp.toNat - 224) % 16 = 0
   omega
 
-private theorem write32_frame {owner s : State} (stable : Frame owner s)
+theorem write32_frame {owner s : State} (stable : Frame owner s)
     (addr : Address) (value : BitVec 32) (owned : InLoan (ownerWrites owner) addr 4) :
     Frame owner (s.setMem (s.mem.write32 addr value)) := by
   refine ⟨?_, ?_, ?_⟩
@@ -273,7 +273,7 @@ private theorem descriptor_before_events (m : Memory) (p : Address) (fd : Addres
       omega
     _ = fd := read64_write64 m p fd
 
-private theorem saved_after_local (owner : State) {localOff i savedOff j : Nat}
+theorem saved_after_local (owner : State) {localOff i savedOff j : Nat}
     (lower : localOff + i < 160) (upper : savedOff + j < 64) :
     savedBase owner + BitVec.ofNat 64 savedOff + BitVec.ofNat 64 j ≠
       localBase owner + BitVec.ofNat 64 localOff + BitVec.ofNat 64 i := by
