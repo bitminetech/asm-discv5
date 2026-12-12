@@ -55,11 +55,12 @@ theorem copy_replay {base child ret : Word} {s t : State} {trace : List Copy.ARM
     (actual : Copy.ARM64.Replay child ret s trace t)
     (ops : ∀ e ∈ trace, e.instruction ∈ Copy.ARM64.instructions) :
     ∃ events, Replay base s events t ∧ events.length = trace.length ∧
-      events.map observedAccessEvent = trace.map copyAccess := by
+      events.map observedAccessEvent = trace.map copyAccess ∧
+      events.map InstructionObservation.pc = trace.map Copy.ARM64.Observation.pc := by
   induction actual with
-  | done _ => exact ⟨[], .nil _, rfl, rfl⟩
+  | done _ => exact ⟨[], .nil _, rfl, rfl, rfl⟩
   | @next u finish op trail live away fetched tail ih =>
-    obtain ⟨events, replay, count, accesses⟩ := ih (fun e seen => ops e (List.mem_cons_of_mem _ seen))
+    obtain ⟨events, replay, count, accesses, points⟩ := ih (fun e seen => ops e (List.mem_cons_of_mem _ seen))
     have source : (Copy.ARM64.program child).externAt? u.pc = none := by
       simp [Copy.ARM64.program, Program.ofWords, Program.externAt?, Program.hookAtOff?]
     have moved : (program base).evalInst op u = (Copy.ARM64.program child).evalInst op u := rfl
@@ -67,7 +68,11 @@ theorem copy_replay {base child ret : Word} {s t : State} {trace : List Copy.ARM
     rw [copy_observed_opcode] at member
     exact ⟨instructionObservation op u :: events,
       .retire (copy_operation member) live (fetch_from_unhooked source fetched) (moved.symm ▸ replay), by simp [count],
-      by simp only [List.map_cons, observed_access _ _ member, accesses]⟩
+      by simp only [List.map_cons, observed_access _ _ member, accesses], by
+        simp only [List.map_cons, points]
+        congr 1
+        unfold Copy.ARM64.observe
+        split <;> rfl⟩
 
 theorem copy_access_granted {u : State} {event : Observation} {grant : BorrowScope}
     (facts : Copy.ARM64.Granted u event)
@@ -133,20 +138,23 @@ theorem store_replay {base child : Word} {s t : State} {count : Nat}
     (actual : StoreBE.ARM64.Retires (StoreBE.ARM64.program child) count trace s t)
     (allowed : ∀ e ∈ trace, e.leaf = true) :
     ∃ events, Replay base s events t ∧ events.length = count ∧
-      events.map observedAccessEvent = trace.map storeAccess := by
+      events.map observedAccessEvent = trace.map storeAccess ∧
+      events.map InstructionObservation.pc = trace.map StoreBE.ARM64.Observation.fetch := by
   induction actual with
-  | refl _ => exact ⟨[], .nil _, rfl, rfl⟩
+  | refl _ => exact ⟨[], .nil _, rfl, rfl, rfl⟩
   | @step before after finish n trail current next ih =>
     have source (p : Word) : (StoreBE.ARM64.program child).externAt? p = none := by
       simp [StoreBE.ARM64.program, Program.ofWords, Program.externAt?, Program.hookAtOff?]
-    obtain ⟨events, replay, count, accesses⟩ := ih fun e seen => allowed e (List.mem_cons_of_mem _ seen)
+    obtain ⟨events, replay, count, accesses, points⟩ := ih fun e seen => allowed e (List.mem_cons_of_mem _ seen)
     cases current with
     | exec live fetch =>
       have adm := fetch_from_unhooked (base := base) (source before.pc) fetch
       have head := allowed _ List.mem_cons_self
       simp [StoreBE.ARM64.observation, fetch] at head
       exact ⟨_, .retire (store_operation head) live adm replay, by simp [count],
-        by simp only [List.map_cons, store_observed_access _ _ _ fetch head, accesses]⟩
+        by simp only [List.map_cons, store_observed_access _ _ _ fetch head, accesses], by
+          simp only [List.map_cons, points]
+          rfl⟩
     | halt_unmapped live missing _ =>
       have head := allowed _ List.mem_cons_self
       simp [StoreBE.ARM64.observation, missing] at head
@@ -210,11 +218,12 @@ theorem find_observed_access (s : State) (op : Instr)
 theorem find_replay {base child ret : Word} {s t : State} {trace : List NodeFind.ARM64.Access}
     (actual : NodeAdd.ARM64.NodeFindClassified child ret s trace t) :
     ∃ events, Replay base s events t ∧ events.length = trace.length ∧
-      events.map observedAccessEvent = trace.map findAccess := by
+      events.map observedAccessEvent = trace.map findAccess ∧
+      events.map InstructionObservation.pc = trace.map Bucket.ARM64.Access.pc := by
   induction actual with
-  | done _ => exact ⟨[], .nil _, rfl, rfl⟩
+  | done _ => exact ⟨[], .nil _, rfl, rfl, rfl⟩
   | @next before finish op trail live inside fetched valid tail ih =>
-    obtain ⟨events, replay, count, observed⟩ := ih
+    obtain ⟨events, replay, count, observed, points⟩ := ih
     have source : (NodeFind.ARM64.program child).externAt? before.pc = none := by
       simp [NodeFind.ARM64.program, Program.ofWords, Program.externAt?, Program.hookAtOff?]
     have allowed : NodeFind.ARM64.hasLocalEffectsOnly op = true :=
@@ -222,6 +231,12 @@ theorem find_replay {base child ret : Word} {s t : State} {trace : List NodeFind
     have moved := find_eval (base := base) (child := child) (s := before) allowed
     exact ⟨instructionObservation op before :: events,
       .retire (find_operation valid) live (fetch_from_unhooked source fetched) (moved.symm ▸ replay), by simp [count],
-      by simp only [List.map_cons, find_observed_access _ _ valid, observed]⟩
+      by simp only [List.map_cons, find_observed_access _ _ valid, observed], by
+        simp only [List.map_cons, points]
+        congr 1
+        change before.pc = _
+        cases op <;> simp only [NodeFind.ARM64.observe, Bucket.ARM64.observe]
+        all_goals try (repeat' split <;> rfl)
+        case ldr w sz signed rt addr => cases w <;> cases sz <;> cases signed <;> rfl⟩
 
 end Discv5.ChallengeNew.ARM64

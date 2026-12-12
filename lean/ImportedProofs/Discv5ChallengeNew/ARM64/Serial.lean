@@ -142,7 +142,7 @@ structure CallStages (s t : State) (events : List InstructionObservation) : Prop
     Frame s a.mem ∧ Frame s c.mem ∧ Frame s d.mem
 
 theorem serial_stages {s : State} {sha calls} (entry : Entry s sha calls) :
-    ∃ t trace, CallStages s t trace ∧ TraceGranted s sha trace := by
+    ∃ t trace, CallStages s t trace ∧ TraceVerified s sha trace := by
   obtain ⟨a, p0, r0, aReady, am, g0⟩ := initial_sender entry
   obtain ⟨b, p1, r1, bReady, bm, g1⟩ := endpoint_advance entry aReady
   obtain ⟨c, p2, r2, cReady, cm, iv, keepC, g2⟩ := iv_advance entry bReady

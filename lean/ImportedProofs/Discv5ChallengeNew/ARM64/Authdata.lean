@@ -11,7 +11,7 @@ theorem nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls) (pha
     ∃ t events, Replay s.pc v events t ∧ Phase s t 152 ∧
       t.mem = (v.mem.writeBytes (challenge s + 94#64) [0, 1, 1]).writeBytes (challenge s + 97#64)
         (Copy.ARM64.readBytes (v.mem.writeBytes (challenge s + 94#64) [0, 1, 1]) (nonceAddress s) 12) ∧
-      t.readReg64 .x0 = challenge s + 109#64 ∧ TraceGranted s sha events := by
+      t.readReg64 .x0 = challenge s + 109#64 ∧ TraceVerified s sha events := by
   have w0 : v.mem.canWrite (v.readReg64 .x0) 1 = true := by
     rw [pointer]
     exact slot_writable entry phase.mem (off := 94) (len := 1) (by decide)
@@ -41,7 +41,7 @@ theorem nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls) (pha
   · rw [advanced]
     change challenge s + 97#64 + 12#64 = _
     bv_omega
-  · exact TraceGranted.append (wrapper_fragment_granted entry (by decide +kernel) phase.pc
+  · exact TraceVerified.append (wrapper_fragment_verified entry (by decide +kernel) phase.pc
       ready.live (by decide) (nonce_data entry pointer w0 w1)) granted
 
 theorem id_nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls)
@@ -52,7 +52,7 @@ theorem id_nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls)
       DrawResult s u.mem t.mem 111 ∧
       (∀ p, ¬(childStack s).Contains p → ¬(counterBytes s).Contains p →
         ¬(regionSlice (slotLoan s) 111 16).Contains p → t.mem.cells p = u.mem.cells p) ∧
-      t.readReg64 .x20 = challenge s + 111#64 ∧ TraceGranted s sha events := by
+      t.readReg64 .x20 = challenge s + 111#64 ∧ TraceVerified s sha events := by
   dsimp only
   have w0 : v.mem.canWrite (v.readReg64 .x0) 1 = true := by
     rw [pointer]
@@ -77,60 +77,77 @@ theorem id_nonce_advance {s v : State} {sha calls} (entry : Entry s sha calls)
   · rw [args.mem, pointer]
   · rw [owned, x20, pointer, BitVec.add_assoc]
     rfl
-  · exact TraceGranted.append (wrapper_fragment_granted entry (by decide +kernel) phase.pc
+  · exact TraceVerified.append (wrapper_fragment_verified entry (by decide +kernel) phase.pc
       ready.live (by decide) (second_draw_data entry pointer w0)) granted
 
 theorem find_native {s v t : State} {sha calls} {trace : List NodeFind.ARM64.Access}
     (entry : Entry s sha calls) (call : FindCall s v) (actual : NodeFind.ARM64.Completed v t trace) :
     ∃ events, Replay s.pc v events t ∧ events.length = trace.length ∧
-      (∀ e ∈ events, Crypto.Baseline.CallAccess (scope s sha) (observedAccessEvent e)) := by
+      TraceVerified s sha events := by
   have admitted := find_entry entry call
   have classified := NodeFind.ARM64.classified_completed admitted actual
   have memory := (_root_.ARM64.discv5_node_find.equal.memorySafety _ _ _ admitted actual).1
-  obtain ⟨events, replay, count, observed⟩ := find_replay (base := s.pc) classified
-  refine ⟨events, replay, count, ?_⟩
-  intro e seen
-  have present := List.mem_map_of_mem (f := observedAccessEvent) seen
-  rw [observed] at present
-  obtain ⟨event, inTrace, eq⟩ := List.mem_map.mp present
-  rw [← eq]
-  have grant := memory event inTrace
-  have stackByte (a : Word) (inStack : (NodeFind.ARM64.stack v).Contains a) :
-      (scope s sha).exclusive a := by
-    have within : (findStack s).Contains a := call.stack ▸ inStack
-    exact ⟨stackBytes s, by simp, find_stack_inside entry within⟩
-  refine ⟨?_, ?_, fun _ h => h, fun _ h => h⟩
-  · rintro p (⟨j, fit, rfl⟩ | ⟨a, width, addr, j, fit, rfl⟩)
-    · rcases grant.1 j fit with own | child
-      · apply Or.inl
-        apply shared_code (region := findCode s) (by simp [codeRegions, findCode])
-        unfold NodeFind.ARM64.callerCode at own
-        rw [call.pc] at own
-        exact own
-      · apply Or.inl
-        apply shared_code (region := compareCode s) (by simp [codeRegions, compareCode])
-        unfold NodeFind.ARM64.calleeCode at child
-        rw [call.pc] at child
-        exact child
-    · rcases (grant.2.2.1 a width addr).2 j fit with context | sender | table | stack
-      · apply Or.inl
-        apply shared_data (region := rootBytes s) (by simp [dataRegions])
-        unfold NodeFind.ARM64.contextLoan at context
-        rw [call.context] at context
-        exact context
-      · apply Or.inl
-        apply shared_data (region := senderBytes s) (by simp [dataRegions])
-        unfold NodeFind.ARM64.needleLoan NodeFind.ARM64.needle at sender
-        rw [call.senderArg] at sender
-        exact sender
-      · apply Or.inl
-        apply shared_data (region := tableLoan s) (by simp [dataRegions])
-        unfold NodeFind.ARM64.tableLoan at table
-        rw [call.table entry] at table
-        exact table
-      · exact .inr (stackByte _ stack)
-  · rintro p ⟨a, width, write, j, fit, rfl⟩
-    exact stackByte _ ((grant.2.2.2 a width write).2 j fit)
+  obtain ⟨events, replay, count, observed, points⟩ := find_replay (base := s.pc) classified
+  refine ⟨events, replay, count, ?_, ?_⟩
+  · intro e seen
+    have present := List.mem_map_of_mem (f := observedAccessEvent) seen
+    rw [observed] at present
+    obtain ⟨event, inTrace, eq⟩ := List.mem_map.mp present
+    rw [← eq]
+    have grant := memory event inTrace
+    have stackByte (a : Word) (inStack : (NodeFind.ARM64.stack v).Contains a) :
+        (scope s sha).exclusive a := by
+      have within : (findStack s).Contains a := call.stack ▸ inStack
+      exact ⟨stackBytes s, by simp, find_stack_inside entry within⟩
+    refine ⟨?_, ?_, fun _ h => h, fun _ h => h⟩
+    · rintro p (⟨j, fit, rfl⟩ | ⟨a, width, addr, j, fit, rfl⟩)
+      · rcases grant.1 j fit with own | child
+        · apply Or.inl
+          apply shared_code (region := findCode s) (by simp [codeRegions, findCode])
+          unfold NodeFind.ARM64.callerCode at own
+          rw [call.pc] at own
+          exact own
+        · apply Or.inl
+          apply shared_code (region := compareCode s) (by simp [codeRegions, compareCode])
+          unfold NodeFind.ARM64.calleeCode at child
+          rw [call.pc] at child
+          exact child
+      · rcases (grant.2.2.1 a width addr).2 j fit with context | sender | table | stack
+        · apply Or.inl
+          apply shared_data (region := rootBytes s) (by simp [dataRegions])
+          unfold NodeFind.ARM64.contextLoan at context
+          rw [call.context] at context
+          exact context
+        · apply Or.inl
+          apply shared_data (region := senderBytes s) (by simp [dataRegions])
+          unfold NodeFind.ARM64.needleLoan NodeFind.ARM64.needle at sender
+          rw [call.senderArg] at sender
+          exact sender
+        · apply Or.inl
+          apply shared_data (region := tableLoan s) (by simp [dataRegions])
+          unfold NodeFind.ARM64.tableLoan at table
+          rw [call.table entry] at table
+          exact table
+        · exact .inr (stackByte _ stack)
+    · rintro p ⟨a, width, write, j, fit, rfl⟩
+      exact stackByte _ ((grant.2.2.2 a width write).2 j fit)
+  · intro e seen
+    have listed := List.mem_map_of_mem (f := InstructionObservation.pc) seen
+    rw [points] at listed
+    obtain ⟨event, present, exactPC⟩ := List.mem_map.mp listed
+    rw [← exactPC]
+    have located := (memory event present).1 0 (by decide)
+    change NodeFind.ARM64.CodeRegion v (event.pc + 0#64) at located
+    rw [BitVec.add_zero] at located
+    rcases located with own | child
+    · refine ⟨findCode s, by simp [codeRegions, findCode], ?_⟩
+      unfold NodeFind.ARM64.callerCode at own
+      rw [call.pc] at own
+      exact own
+    · refine ⟨compareCode s, by simp [codeRegions, compareCode], ?_⟩
+      unfold NodeFind.ARM64.calleeCode at child
+      rw [call.pc] at child
+      exact child
 
 theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     (phase : Phase s v 188) (pointer : v.readReg64 .x20 = challenge s + 111#64) :
@@ -138,7 +155,7 @@ theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
       t.sp = s.sp - 96#64 ∧ Frame s t.mem ∧
       t.readReg64 .x0 = ((matchedSlot s).map (nodeAddress s)).getD 0#64 ∧
       t.readReg64 .x20 = challenge s + 111#64 ∧
-      (∀ p, ¬(findStack s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceGranted s sha events ∧ PreservedCPU s t := by
+      (∀ p, ¬(findStack s).Contains p → t.mem.cells p = v.mem.cells p) ∧ TraceVerified s sha events ∧ PreservedCPU s t := by
   have args := lookup_arguments v
   obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (lookup_registers v) phase.mem (.refl _)
@@ -163,16 +180,12 @@ theorem lookup_advance {s v : State} {sha calls} (entry : Entry s sha calls)
     have kept := outside p away
     change t.mem.cells p = u.mem.cells p at kept
     exact kept.trans (congrArg (fun m : Memory => m.cells p) args.mem)
-  · apply TraceGranted.append
-    · apply wrapper_pure_granted entry (by decide +kernel) phase.pc ready.live (by decide)
+  · apply TraceVerified.append
+    · apply wrapper_pure_verified entry (by decide +kernel) phase.pc ready.live (by decide)
       intro op hit q
       simp only [lookupCode, List.mem_cons, List.not_mem_nil, or_false] at hit
       rcases hit with rfl | rfl <;> rfl
-    · intro event seen
-      simp only [List.cons_append, List.nil_append, List.mem_cons] at seen
-      rcases seen with rfl | inFind
-      · exact bl_granted entry ready.pc (by decide) _
-      · exact granted event inFind
+    · exact (bl_verified entry ready.pc (by decide) _).append granted
   · have vectors := congrArg State.vregs keptCPU
     have fpsr := congrArg State.fpsr keptCPU
     have thread := congrArg State.tpidrEl0 keptCPU

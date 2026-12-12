@@ -185,7 +185,7 @@ theorem challenge_schedule {s actual : State} {sha calls} (entry : Entry s sha c
       result.pc = s.readReg64 .lr ∧ ModeledCPUABI actual result ∧ Functional s result := by
   obtain ⟨serial, events, stage, grants⟩ := serial_stages entry
   obtain ⟨out, scheduled, registers, protectedCells⟩ :=
-    stage.path.schedule stage.running env grants tick actual cpu mem
+    stage.path.schedule stage.running env grants.access tick actual cpu mem
   exact ⟨serial, out, events, stage, scheduled, registers, protectedCells,
     (congrArg State.pc registers).symm.trans stage.ip,
     modeled_abi_of_projection actual s serial out cpu registers stage.abi,

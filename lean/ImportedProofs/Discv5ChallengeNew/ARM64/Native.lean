@@ -1,4 +1,5 @@
 import ImportedProofs.Discv5ChallengeNew.ARM64.Lookup
+import ImportedProofs.Discv5ChallengeNew.ARM64.RandomSites
 
 namespace Discv5.ChallengeNew.ARM64
 
@@ -176,6 +177,20 @@ theorem TraceGranted.append {s : State} {sha : Word} {left right : List Instruct
   · exact first e pre
   · exact last e post
 
+structure TraceVerified (s : State) (sha : Word) (events : List InstructionObservation) : Prop where
+  access : TraceGranted s sha events
+  sites : AccessSites (InRegions (codeRegions s sha)) events
+
+theorem TraceVerified.append {s : State} {sha : Word} {first last : List InstructionObservation}
+    (left : TraceVerified s sha first) (right : TraceVerified s sha last) :
+    TraceVerified s sha (first ++ last) :=
+  ⟨left.access.append right.access, left.sites.append right.sites⟩
+
+theorem wrapper_site {s : State} {sha calls off} (entry : Entry s sha calls) (fit : off < 252) :
+    InRegions (codeRegions s sha) (site s.pc off) := by
+  have own : ownCode s ∈ codeRegions s sha := by simp [ownCode, codeRegions]
+  exact ⟨ownCode s, own, caller_region_contains_offset _ (entry.codeValid _ own) off fit⟩
+
 def DataGranted (s : State) (sha : Word) (a : DataAccess) : Prop :=
   ∀ j < a.bytes, let p := a.address + BitVec.ofNat 64 j
     if a.write then (scope s sha).exclusive p else (scope s sha).protected p
@@ -221,5 +236,19 @@ theorem wrapper_pure_granted {s a : State} {sha calls off code} (entry : Entry s
   intro e seen x access
   rw [decodedEvents_no_data pure e seen] at access
   exact (List.not_mem_nil access).elim
+
+theorem wrapper_fragment_verified {s a : State} {sha calls off code} (entry : Entry s sha calls)
+    (checked : checkStraightLine program off code = true) (start : a.pc = site s.pc off)
+    (done : (runDecoded code a).status = .Running) (size : off + 4*code.length ≤ 252)
+    (data : ∀ e ∈ decodedEvents code a, ∀ x ∈ e.accesses, DataGranted s sha x) :
+    TraceVerified s sha (decodedEvents code a) :=
+  ⟨wrapper_fragment_granted entry checked start done size data, wrapper_sites entry checked start done size⟩
+
+theorem wrapper_pure_verified {s a : State} {sha calls off code} (entry : Entry s sha calls)
+    (checked : checkStraightLine program off code = true) (start : a.pc = site s.pc off)
+    (done : (runDecoded code a).status = .Running) (size : off + 4*code.length ≤ 252)
+    (pure : ∀ op ∈ code, ∀ q, dataAccesses op q = []) :
+    TraceVerified s sha (decodedEvents code a) :=
+  ⟨wrapper_pure_granted entry checked start done size pure, wrapper_sites entry checked start done size⟩
 
 end Discv5.ChallengeNew.ARM64

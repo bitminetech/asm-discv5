@@ -107,6 +107,21 @@ theorem bl_granted {s v : State} {sha calls off} (entry : Entry s sha calls)
     obtain ⟨a, impossible, _⟩ := wrote
     simp [instructionObservation, dataAccesses] at impossible
 
+theorem bl_verified {s v : State} {sha calls off} (entry : Entry s sha calls)
+    (pc : v.pc = site s.pc off) (fit : off + 4 ≤ 252) (delta : Word) :
+    TraceVerified s sha [instructionObservation (.bl delta) v] := by
+  constructor
+  · intro e seen
+    have point := List.mem_singleton.mp seen
+    subst e
+    exact bl_granted entry pc fit delta
+  · intro e seen
+    have point := List.mem_singleton.mp seen
+    subst e
+    change InRegions (codeRegions s sha) v.pc
+    rw [pc]
+    exact wrapper_site entry (by omega)
+
 private theorem copy_keep_reg {s t : State} (kept : Copy.ARM64.kept t = Copy.ARM64.kept s)
     (r : BitVec 5) (r0 : r ≠ 0#5) (r1 : r ≠ 1#5) (r2 : r ≠ 2#5) (r3 : r ≠ 3#5) :
     t.readReg64 (.gpr r) = s.readReg64 (.gpr r) := by
@@ -144,7 +159,7 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
       t.readReg64 .x0 = (regionSlice (slotLoan s) offset src.bytes).base + BitVec.ofNat 64 src.bytes ∧
       (∀ r : BitVec 5, r ≠ 0#5 → r ≠ 1#5 → r ≠ 2#5 → r ≠ 3#5 → r ≠ 30#5 →
         t.readReg64 (.gpr r) = v.readReg64 (.gpr r)) ∧ events.length ≤ 5 * src.bytes + 5 ∧
-      (∀ e ∈ events, CallAccess (scope s sha) (observedAccessEvent e)) := by
+      TraceVerified s sha events := by
   let entered := linked v (copyBase s.pc)
   have before : CopyCall s entered src offset (off + 4) := {
     pc := rfl, link := linked_resume phase.pc, live := phase.live
@@ -157,7 +172,7 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
     copy_advance entry before source fits retFit alignment
   have ops := (_root_.ARM64.discv5_copy.equal.effects _ _ _
     (copy_entry entry before source fits retFit alignment) actual).2
-  obtain ⟨events, native, len, accesses⟩ := copy_replay (base := s.pc) actual.1 ops
+  obtain ⟨events, native, len, accesses, points⟩ := copy_replay (base := s.pc) actual.1 ops
   have mem := copy_exact_memory entry before source fits retFit alignment actual
   have reg (r : BitVec 5) (r0 : r ≠ 0#5) (r1 : r ≠ 1#5) (r2 : r ≠ 2#5) (r3 : r ≠ 3#5) (lr : r ≠ 30#5) :
       t.readReg64 (.gpr r) = v.readReg64 (.gpr r) :=
@@ -178,29 +193,38 @@ theorem copy_stage {s v : State} {sha calls off offset} {src : Region} {delta : 
         regs, status, thread⟩
   · simp only [List.cons_append, List.nil_append, List.length_cons, len]
     omega
-  · intro e seen
-    simp only [List.cons_append, List.nil_append, List.mem_cons] at seen
-    rcases seen with rfl | hit
-    · exact bl_granted entry phase.pc (by omega) delta
-    have present := List.mem_map_of_mem (f := observedAccessEvent) hit
-    rw [accesses] at present
-    obtain ⟨event, inTrace, same⟩ := List.mem_map.mp present
-    rw [← same]
-    apply copy_access_granted (granted event inTrace)
-    · intro p within
+  · apply TraceVerified.append (bl_verified entry phase.pc (by omega) delta)
+    constructor
+    · intro e hit
+      have present := List.mem_map_of_mem (f := observedAccessEvent) hit
+      rw [accesses] at present
+      obtain ⟨event, inTrace, same⟩ := List.mem_map.mp present
+      rw [← same]
+      apply copy_access_granted (granted event inTrace)
+      · intro p within
+        have member : copyCode s ∈ codeRegions s sha := by simp [codeRegions, copyCode]
+        rw [before.pc] at within
+        exact .inl (shared_code member (within_region (entry.codeValid _ member) within))
+      · intro p within
+        unfold Copy.ARM64.source Copy.ARM64.size at within
+        rw [before.sourceArg, before.size] at within
+        exact .inl (shared_data source (within_region (entry.readValid _ source) within))
+      · intro p within
+        unfold Copy.ARM64.destination Copy.ARM64.size at within
+        rw [before.destArg, before.size] at within
+        have fit : offset + src.bytes ≤ 136 := by omega
+        exact ⟨slotLoan s, by simp, regionSlice_inside (slotLoan s) offset src.bytes
+          entry.slotValid fit p (within_region (regionSlice_valid _ _ _ entry.slotValid fit) within)⟩
+    · intro e seen
+      have present := List.mem_map_of_mem (f := InstructionObservation.pc) seen
+      rw [points] at present
+      obtain ⟨event, inTrace, same⟩ := List.mem_map.mp present
+      rw [← same]
       have member : copyCode s ∈ codeRegions s sha := by simp [codeRegions, copyCode]
-      rw [before.pc] at within
-      exact .inl (shared_code member (within_region (entry.codeValid _ member) within))
-    · intro p within
-      unfold Copy.ARM64.source Copy.ARM64.size at within
-      rw [before.sourceArg, before.size] at within
-      exact .inl (shared_data source (within_region (entry.readValid _ source) within))
-    · intro p within
-      unfold Copy.ARM64.destination Copy.ARM64.size at within
-      rw [before.destArg, before.size] at within
-      have fit : offset + src.bytes ≤ 136 := by omega
-      exact ⟨slotLoan s, by simp, regionSlice_inside (slotLoan s) offset src.bytes
-        entry.slotValid fit p (within_region (regionSlice_valid _ _ _ entry.slotValid fit) within)⟩
+      have fact := ((granted event inTrace).2.1 0 (by decide)).1
+      rw [before.pc] at fact
+      refine ⟨copyCode s, member, ?_⟩
+      exact within_region (entry.codeValid _ member) (by simpa using fact)
 
 theorem phase_setup {s : State} {sha calls} (entry : Entry s sha calls) :
     Phase s (runDecoded setupCode s) 56 := by
@@ -229,7 +253,7 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
       (∀ p, ¬(childStack s).Contains p → ¬(counterBytes s).Contains p →
         ¬(regionSlice (slotLoan s) offset 16).Contains p → t.mem.cells p = v.mem.cells p) ∧
       t.readReg64 .x20 = v.readReg64 .x20 ∧
-      (∀ e ∈ events, CallAccess (scope s sha) (observedAccessEvent e)) := by
+      TraceVerified s sha events := by
   let entered := linked v (randomBase s.pc)
   have before : RandomCall s entered offset (off + 4) := {
     pc := rfl, link := linked_resume phase.pc, live := phase.live, sp := phase.sp,
@@ -238,7 +262,7 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
     outputArg := (linked_regs _ _ 1 (by decide)).trans x1
     sizeArg := (linked_regs _ _ 2 (by decide)).trans x2
   }
-  obtain ⟨t, events, _, actual, pc, live, abi, functional, frame, reads, _, granted, footprint⟩ :=
+  obtain ⟨t, events, complete, actual, pc, live, abi, functional, frame, reads, _, granted, footprint⟩ :=
     random_advance entry before fits
   have nonvol (r : BitVec 5) (lo : 19 ≤ r.toNat) (hi : r.toNat ≤ 29) :
       t.readReg64 (.gpr r) = entered.readReg64 (.gpr r) := by
@@ -280,10 +304,7 @@ theorem random_stage {s v : State} {sha calls off offset} {delta : Word}
       change t.mem.read8 (challenge s + BitVec.ofNat 64 offset + BitVec.ofNat 64 i) = _ at value
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at value
   · exact (nonvol 20 (by decide) (by decide)).trans (linked_regs _ _ 20 (by decide))
-  · intro e seen
-    simp only [List.cons_append, List.nil_append, List.mem_cons] at seen
-    rcases seen with rfl | hit
-    · exact bl_granted entry phase.pc near delta
-    · exact granted e hit
+  · exact (bl_verified entry phase.pc near delta).append
+      ⟨granted, random_call_sites entry before fits complete⟩
 
 end Discv5.ChallengeNew.ARM64

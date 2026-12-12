@@ -75,4 +75,39 @@ theorem Replay.schedule_cut {base : Word} {s t actual : State} {events : List In
     (fun e present => access e (List.mem_of_mem_drop present)) (tick + n) next nextCPU nextMem
   exact ⟨mid, next, out, head, tail, before, nextCPU, nextMem, after, outCPU, outMem⟩
 
+theorem TraceVerified.no_early_return {s : State} {sha calls} {events}
+    (entry : Entry s sha calls) (verified : TraceVerified s sha events) :
+    ∀ e ∈ events, e.pc ≠ s.readReg64 .lr := by
+  intro e seen atReturn
+  exact entry.linkOutside (atReturn ▸ verified.sites e seen)
+
+theorem first_return {s : State} {sha calls} (entry : Entry s sha calls) :
+    ∃ t events, CallStages s t events ∧ TraceVerified s sha events ∧
+      StepsUntil (program s.pc) (fun v => v.pc = s.readReg64 .lr) s t := by
+  obtain ⟨t, trace, stage, verified⟩ := serial_stages entry
+  exact ⟨t, trace, stage, verified, stage.path.until (verified.no_early_return entry)⟩
+
+theorem Replay.first_return_state {base stop : Word} {s t u : State} {events : List InstructionObservation}
+    (path : Replay base s events t) (final : t.pc = stop)
+    (evident : ∀ e ∈ events, e.pc ≠ stop)
+    (actual : StepsUntil (program base) (fun v => v.pc = stop) s u)
+    (returned : u.pc = stop) : u = t := by
+  induction path generalizing u with
+  | nil current =>
+    cases actual with
+    | refl => rfl
+    | step before _ _ => exact (before final).elim
+  | @retire current finish op trail admitted running fetched suffix ih =>
+    have noStop : current.pc ≠ stop := evident _ List.mem_cons_self
+    cases actual with
+    | refl => exact (noStop returned).elim
+    | step _ transition tail =>
+      cases transition with
+      | exec _ fetched' =>
+        cases Option.some.inj (fetched.symm.trans fetched')
+        exact ih final (fun e member => evident e (List.mem_cons_of_mem _ member)) tail returned
+      | halt_unmapped _ missing _ => simp [fetched] at missing
+      | extern _ hooked _ _ => simp [wrapper_unhooked] at hooked
+      | extern_fault _ hooked _ => simp [wrapper_unhooked] at hooked
+
 end Discv5.ChallengeNew.ARM64

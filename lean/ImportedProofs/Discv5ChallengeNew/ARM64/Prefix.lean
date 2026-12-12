@@ -29,7 +29,7 @@ theorem initial_sender {s : State} {sha calls} (entry : Entry s sha calls) :
     ∃ t events, Replay s.pc s events t ∧ Phase s t 60 ∧
       t.mem = (Discv5.Reseed.ARM64.frameMem s 96#64).writeBytes (challenge s)
         (Copy.ARM64.readBytes (Discv5.Reseed.ARM64.frameMem s 96#64) (senderAddress s) 32) ∧
-      TraceGranted s sha events := by
+      TraceVerified s sha events := by
   let v := runDecoded setupCode s
   have init := setup_effect entry
   have ready := phase_setup entry
@@ -42,12 +42,12 @@ theorem initial_sender {s : State} {sha calls} (entry : Entry s sha calls) :
   refine ⟨t, _, (initial_setup entry).append run, next, ?_, ?_⟩
   · rw [memory, init.mem]
     simp [regionSlice, slotLoan, senderBytes]
-  · exact TraceGranted.append (wrapper_fragment_granted entry setup_verify (by simp [site])
+  · exact TraceVerified.append (wrapper_fragment_verified entry setup_verify (by simp [site])
       init.live (by decide) (setup_data entry)) grant
 
 theorem endpoint_advance {s v : State} {sha calls} (entry : Entry s sha calls) (phase : Phase s v 60) :
     ∃ t events, Replay s.pc v events t ∧ Phase s t 76 ∧
-      t.mem = v.mem.writeBytes (challenge s + 32#64) (Copy.ARM64.readBytes v.mem (endpointAddress s) 32) ∧ TraceGranted s sha events := by
+      t.mem = v.mem.writeBytes (challenge s + 32#64) (Copy.ARM64.readBytes v.mem (endpointAddress s) 32) ∧ TraceVerified s sha events := by
   let u := runDecoded endpointCode v
   have args := endpoint_arguments v
   obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
@@ -63,8 +63,8 @@ theorem endpoint_advance {s v : State} {sha calls} (entry : Entry s sha calls) (
   refine ⟨t, _, body.append native, next, ?_, ?_⟩
   · rw [memory, args.mem]
     rfl
-  · apply TraceGranted.append _ grant
-    apply wrapper_pure_granted entry (by decide +kernel) phase.pc ready.live (by decide)
+  · apply TraceVerified.append _ grant
+    apply wrapper_pure_verified entry (by decide +kernel) phase.pc ready.live (by decide)
     intro op hit q
     simp only [endpointCode, List.mem_cons, List.not_mem_nil, or_false] at hit
     rcases hit with rfl | rfl | rfl <;> rfl
@@ -75,7 +75,7 @@ theorem iv_advance {s v : State} {sha calls} (entry : Entry s sha calls) (phase 
       u.mem = v.mem.write64 (sentAddress s) ((input s).clock + 1#64) ∧
       DrawResult s u.mem t.mem 72 ∧
       (∀ p, ¬(childStack s).Contains p → ¬(counterBytes s).Contains p →
-        ¬(regionSlice (slotLoan s) 72 16).Contains p → t.mem.cells p = u.mem.cells p) ∧ TraceGranted s sha events := by
+        ¬(regionSlice (slotLoan s) 72 16).Contains p → t.mem.cells p = u.mem.cells p) ∧ TraceVerified s sha events := by
   dsimp only
   have read : v.mem.canRead (v.readReg64 .x28 + 24#64) 8 = true := by
     rw [phase.x28]
@@ -106,13 +106,13 @@ theorem iv_advance {s v : State} {sha calls} (entry : Entry s sha calls) (phase 
       (by simpa [phase.x19, regionSlice, slotLoan] using args.x1)
       args.x2
   exact ⟨t, _, body.append native, next, memory, functional, footprint,
-    TraceGranted.append (wrapper_fragment_granted entry (by decide +kernel) phase.pc ready.live
+    TraceVerified.append (wrapper_fragment_verified entry (by decide +kernel) phase.pc ready.live
       (by decide) (first_draw_data entry phase)) grant⟩
 
 theorem protocol_advance {s v : State} {sha calls} (entry : Entry s sha calls) (phase : Phase s v 104) :
     ∃ t events, Replay s.pc v events t ∧ Phase s t 120 ∧
       t.mem = v.mem.writeBytes (challenge s + 88#64) (Copy.ARM64.readBytes v.mem (protocolAddress s.pc) 6) ∧
-      t.readReg64 .x0 = challenge s + 94#64 ∧ TraceGranted s sha events := by
+      t.readReg64 .x0 = challenge s + 94#64 ∧ TraceVerified s sha events := by
   have args := protocol_arguments v
   obtain ⟨body, ready⟩ := after_linear entry phase (by decide +kernel) (by decide +kernel)
     args (protocol_registers v _) phase.mem (.refl _)
@@ -133,8 +133,8 @@ theorem protocol_advance {s v : State} {sha calls} (entry : Entry s sha calls) (
   · rw [advanced]
     change challenge s + 88#64 + 6#64 = _
     bv_omega
-  · apply TraceGranted.append _ grant
-    apply wrapper_pure_granted entry (by decide +kernel) phase.pc ready.live (by decide)
+  · apply TraceVerified.append _ grant
+    apply wrapper_pure_verified entry (by decide +kernel) phase.pc ready.live (by decide)
     intro op hit q
     simp only [protocolCode, protocolSetup, List.mem_cons, List.not_mem_nil, or_false] at hit
     rcases hit with rfl | rfl | rfl <;> rfl
