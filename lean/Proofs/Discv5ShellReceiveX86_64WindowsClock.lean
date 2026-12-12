@@ -1,10 +1,12 @@
 import Proofs.Discv5ShellReceiveX86_64WindowsPrologue
 import Proofs.Discv5ShellNowX86_64WindowsPreserved
+import Proofs.Discv5ShellReceiveX86_64WindowsInterval
+import Proofs.Discv5ShellReceiveX86_64WindowsIdle
 
 namespace Discv5.ShellReceive.X86_64.Windows
 
 open X86 Discv5.Baseline
-open Discv5.Bucket.X86_64 (offset_in read_word_unchanged)
+open Discv5.Bucket.X86_64 (offset_in read_word_unchanged spillAddress)
 
 set_option maxRecDepth 4096
 
@@ -236,5 +238,119 @@ theorem first_clock {g api table socket deadline owner}
   refine ⟨_, _, (prologue.append call).append clock, preserved.2.1.trans link, ?_, value⟩
   rw [preserved.2.2.1, childSP]
   exact BitVec.sub_add_cancel _ _
+
+private theorem saved_above_clock {g api table socket deadline owner} {child : Cpu}
+    (entry : Entry g api table socket deadline owner)
+    (sp : child.regs.rsp = localBase owner - 8#64) {k j : Nat} (kf : k < 6) (jf : j < 8) :
+    child.regs.rsp.toNat + 8 ≤ (spillAddress owner (k + 1) + BitVec.ofNat 64 j).toNat := by
+  have room := entry.stackRoom
+  have limit := owner.regs.rsp.isLt
+  have addr : (BitVec.ofNat 64 (8 * (k + 1))).toNat = 8 * (k + 1) := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have bounded : (BitVec.ofNat 64 (8 * (k + 1))).toNat ≤ owner.regs.rsp.toNat := by rw [addr]; omega
+  have jNat : (BitVec.ofNat 64 j).toNat = j := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have spNat : child.regs.rsp.toNat = owner.regs.rsp.toNat - 256 := by
+    rw [sp, localBase, BitVec.sub_sub]
+    change (owner.regs.rsp - 256#64).toNat = _
+    exact BitVec.toNat_sub_of_le (by change 256 ≤ owner.regs.rsp.toNat; omega)
+  rw [spNat, spillAddress, BitVec.toNat_add, BitVec.toNat_sub_of_le bounded, addr, jNat, Nat.mod_eq_of_lt (by omega)]
+  omega
+
+theorem confirm_clock_and_return {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner)
+    (stable : Frame owner s) (live : s.ms = none) (sp : s.regs.rsp = localBase owner)
+    (pc : s.rip = (Site.wrapper ⟨63, by decide⟩).pc owner.rip)
+    (output : s.regs.r12 = (event owner).base) (deadlinePtr : s.regs.rbp = owner.regs.rsi)
+    (initial : s.regs.r13 = 0) (saved : SavedRegisters owner s)
+    (completion : Discv5.ShellNow.X86_64.Windows.Completion) :
+    ∃ out trace, Replay g api owner socket s none trace [.clock completion] out none ∧
+      trace.length ≤ 28 ∧ Returned owner out ∧
+      out.mem.readSize .q (event owner).base = 24 ∧
+      out.mem.readSize .q ((event owner).base + 8) = 8 ∧
+      out.mem.readSize .q ((event owner).base + 16) =
+        (if deadline.toNat ≤ (completion.value / 10000).toNat then 0 else 1237) := by
+  have dest : s.rip + 5#64 + (-1097#64) = clockPC owner.rip := by
+    rw [pc]
+    change owner.rip + 0x104#64 + 5#64 + (-1097#64) = owner.rip - 0x340#64
+    simp only [BitVec.add_assoc, BitVec.sub_eq_add_neg]
+    rfl
+  have ret : s.rip + 5#64 = owner.rip + 0x109 := by
+    rw [pc]
+    change owner.rip + 0x104#64 + 5#64 = owner.rip + 0x109#64
+    rw [BitVec.add_assoc]
+    rfl
+  let child := enterClockState owner s (owner.rip + 0x109)
+  obtain ⟨call, childLive, childPC, childSP, childRet, childFrame, callMemory⟩ :=
+    clock_call_replay entry stable live sp ⟨63, by decide⟩ pc (-1097#64) (owner.rip + 0x109)
+      (by decide +kernel) dest ret
+  have checked := clock_entry entry childFrame childLive childPC childSP (.inr childRet)
+  let sample := Discv5.ShellNow.X86_64.Windows.finished api.clock completion child
+  obtain ⟨clock, abi, sampleFrame, value⟩ :=
+    clock_child entry childFrame childLive childPC childSP (.inr childRet) completion
+  have samplePC : sample.rip = (Site.wrapper ⟨64, by decide⟩).pc owner.rip := abi.2.1.trans childRet
+  have sampleSP : sample.regs.rsp = localBase owner := by
+    change sample.regs.rsp = _
+    rw [abi.2.2.1, childSP]
+    exact BitVec.sub_add_cancel _ _
+  have sampleOut : sample.regs.r12 = (event owner).base :=
+    (abi.2.2.2.1 .r12 (by simp)).trans output
+  have sampleDeadline : sample.regs.rbp = owner.regs.rsi :=
+    (abi.2.2.2.1 .rbp (by simp)).trans deadlinePtr
+  have sampleError : sample.regs.r13 = 0 := (abi.2.2.2.1 .r13 (by simp)).trans initial
+  have sampleSaved : SavedRegisters owner sample := by
+    intro k kf
+    apply Eq.trans _ (saved k kf)
+    apply read_word_unchanged
+    intro j jf
+    let a := spillAddress owner (k + 1) + BitVec.ofNat 64 j
+    have higher := saved_above_clock entry childSP kf jf
+    rw [Discv5.ShellNow.X86_64.Windows.canonical_frame checked completion a (by
+      intro inFrame
+      have lt := inFrame.2
+      change a.toNat < (child.regs.rsp - 48#64).toNat + 48 at lt
+      rw [BitVec.toNat_sub_of_le (by change 48 ≤ child.regs.rsp.toNat; exact checked.stackLower)] at lt
+      change a.toNat < child.regs.rsp.toNat - 48 + 48 at lt
+      have enough := checked.stackLower
+      change 48 ≤ child.regs.rsp.toNat at enough
+      change child.regs.rsp.toNat + 8 ≤ a.toNat at higher
+      omega)]
+    exact callMemory a (by
+      intro picked
+      have lt := picked.2
+      change a.toNat < (localBase owner - 8#64).toNat + 8 at lt
+      rw [← childSP] at lt
+      change a.toNat < child.regs.rsp.toNat + 8 at lt
+      change child.regs.rsp.toNat + 8 ≤ a.toNat at higher
+      omega)
+  have deadlineSample : sample.mem.readSize .q sample.regs.rbp = deadline.toBitVec := by
+    rw [sampleDeadline, ← entry.deadline]
+    apply read_word_unchanged
+    intro j jf
+    let region := deadlineWord owner
+    have valid := entry.regionsValid region (by simp [region, stableData])
+    exact sampleFrame _ (fun out allowed =>
+      entry.immutable region (by simp [region, stableData]) out allowed _
+        (Discv5.Bucket.X86_64.offset_in valid jf))
+  obtain ⟨checkedTrace, confirm, cLength, mem, running, ptr, outPtr, diagnostic, nextPC⟩ :=
+    confirm_deadline_replay entry sampleFrame abi.1 sampleError samplePC sampleDeadline
+  have checkedFrame : Frame owner (confirmDeadline sample) := by
+    intro a outside
+    rw [mem]
+    exact sampleFrame a outside
+  have checkedSaved : SavedRegisters owner (confirmDeadline sample) := by
+    intro k kf
+    rw [mem]
+    exact sampleSaved k kf
+  obtain ⟨out, closeTrace, close, closeLength, returned, _, size, kind, valueWord⟩ :=
+    publish_idle_and_return entry checkedFrame running (outPtr.trans sampleOut)
+      nextPC checkedSaved (ptr.trans sampleSP)
+  rw [outPtr, sampleOut] at size kind valueWord
+  rw [diagnostic, deadlineSample, value] at valueWord
+  refine ⟨out, _, (((call.append clock).append confirm).append close), ?_, returned,
+    size, kind, valueWord⟩
+  simp only [List.length_append, List.length_cons, List.length_nil, List.length_map]
+  have childCount : (Discv5.ShellNow.X86_64.Windows.runTrace api.clock completion child).length = 11 := rfl
+  rw [childCount, closeLength]
+  omega
 
 end Discv5.ShellReceive.X86_64.Windows
