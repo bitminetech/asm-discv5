@@ -8,6 +8,13 @@ open Crypto.HMACSHA256 (regionSlice regionSlice_inside regionSlices_disjoint)
 open EthLibPacket.Networking.Discv5 (Authdata NodeId)
 open EthLibPacket.Cryptography.Aes (Block)
 
+def nonceSetupEvents (p : Program) (initial : Cpu) : List Event :=
+  nonceEvents p initial ++ [callEvent p .copyNonce (privateStack initial)]
+
+def nonceCopyEvents (p : Program) (initial : Cpu) : List Discv5.Copy.X86_64.Observation :=
+  Discv5.Copy.X86_64.callTrace p.copy (initial.regs.rdx + 16#64)
+    (plaintextBase initial + 9#64) (privateStack initial - 8#64) 12
+
 theorem Entry.nonce_stage {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
     (ready : VersionChecked p initial s packet node iv)
@@ -20,9 +27,10 @@ theorem Entry.nonce_stage {p : Program} {a : Authority} {initial s : Cpu} {packe
       Discv5.Copy.X86_64.Completed (CallState before p.copy) out events ∧
       events.length = 16 ∧ out.rip = p.wrapper + 291#64 ∧ ClearPrefix p initial out packet node iv ∧
       Bytes out.mem (initial.regs.rdx + 16#64) nonce.toList ∧
-      FlagWords initial out.mem (clearFlag packet node iv) := by
+      FlagWords initial out.mem (clearFlag packet node iv) ∧
+      setup = nonceSetupEvents p initial ∧ events = nonceCopyEvents p initial := by
   have pc : s.rip = p.wrapper + 254#64 := ready.pc.trans (if_neg passed)
-  obtain ⟨trace, ran⟩ := entry.nonce_replay ready.toClearPrefix pc
+  obtain ⟨trace, ran, setupEvents⟩ := entry.nonce_replay ready.toClearPrefix pc
   let before := runLinear setNonceArguments s
   obtain ⟨nextPC, running, memory, dst, src, length, header, r14, plain, stack⟩ := nonce_args s ready.live
   have atCall : before.rip = Callee.copyNonce.pc p := by rw [nextPC, pc, BitVec.add_assoc]; rfl
@@ -120,11 +128,18 @@ theorem Entry.nonce_stage {p : Program} {a : Authority} {initial s : Cpu} {packe
       noHeader (regionSlice_inside _ _ _ entry.headerPlaced fitsTarget x h)
     exact (result.frame x noDst (entry.spill_disjoint_slot held)).trans
       ((congrArg (fun m : Mem => m.read x) memory).trans (saved.trans (ready.spills x held)))
-  exact ⟨nonce, _, before, out, copy, selected, ran.append entered, loan, copied,
+  refine ⟨nonce, _, before, out, copy, selected, ran.append entered, loan, copied,
     ticks.trans (congrArg (· + 4) bytesCount), result.pc,
     ⟨result.live, dirOut, result.stack, headerOut, lengthOut, plainOut, result.images, sharedOut, ivOut, plainData, spillOut⟩,
     value.symm ▸ result.data, entry.flag_words_copy_frame result bytesCount
-      (memory.symm ▸ entry.saved_flag_words ready.toClearPrefix size)⟩
+      (memory.symm ▸ entry.saved_flag_words ready.toClearPrefix size), ?_, ?_⟩
+  · rw [nonceSetupEvents, setupEvents, callEvent, atCall, sp]
+  · have actual := copy_events_of_completed (entry.copy_entry loan) copied
+    rw [actual, nonceCopyEvents]
+    change Discv5.Copy.X86_64.callTrace p.copy before.regs.rdi before.regs.rsi
+      (before.regs.rsp - 8#64) before.regs.rdx.toNat = _
+    have rsp : before.regs.rsp = privateStack initial := sp
+    rw [srcAddr, dstAddr, rsp, count, bytesCount]
 
 
 theorem Entry.nonce_scheduled {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
@@ -139,8 +154,9 @@ theorem Entry.nonce_scheduled {p : Program} {a : Authority} {initial s : Cpu} {p
       CopySchedule.Scheduled p.copy (p.wrapper + 291#64) peer (tick + setup.length) child events out ∧
       events.length = 16 ∧ out.rip = p.wrapper + 291#64 ∧ ClearPrefix p initial out packet node iv ∧
       Bytes out.mem (initial.regs.rdx + 16#64) nonce.toList ∧
-      FlagWords initial out.mem (clearFlag packet node iv) := by
-  obtain ⟨nonce, setup, before, out, copied, decoded, entered, loan, ran, ticks, pc, clear, data, flag⟩ :=
+      FlagWords initial out.mem (clearFlag packet node iv) ∧
+      setup = nonceSetupEvents p initial ∧ events = nonceCopyEvents p initial := by
+  obtain ⟨nonce, setup, before, out, copied, decoded, entered, loan, ran, ticks, pc, clear, data, flag, exactSetup, exactCopy⟩ :=
     entry.nonce_stage ready passed size
   have code (i : Nat) (fit : i < extent) :
       (p.scope initial packet.size).protected (p.wrapper + BitVec.ofNat 64 i) :=
@@ -162,6 +178,7 @@ theorem Entry.nonce_scheduled {p : Program} {a : Authority} {initial s : Cpu} {p
     ticks, pc, ⟨clear.live, clear.direction, clear.stack, clear.header, clear.length, clear.source,
       images, fun x h => (outHeld x (.inl h)).trans (clear.shared x h),
       entry.header_iv_borrowed clear.ivBytes outHeld, bytes,
-      fun x h => (outHeld x (entry.spill_protected h)).trans (clear.spills x h)⟩, nonceOut, entry.flag_words_borrowed flag outHeld⟩
+      fun x h => (outHeld x (entry.spill_protected h)).trans (clear.spills x h)⟩, nonceOut, entry.flag_words_borrowed flag outHeld,
+    exactSetup, exactCopy⟩
 
 end Discv5.PacketDecode.X86_64

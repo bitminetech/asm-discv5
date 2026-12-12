@@ -96,4 +96,31 @@ theorem Entry.copy_returns {p : Program} {a : Authority} {initial child : Cpu} {
   obtain ⟨access, frame⟩ := verified.memorySafety _ _ _ _ ready ran
   exact ⟨out, events, ran, budget, live, sp, pc, save, result, bytes, access, frame⟩
 
+private theorem copy_contains_offset (r : Discv5.Baseline.Region) (valid : r.Valid)
+    (i : Nat) (bound : i < r.size) : r.Contains (r.base + BitVec.ofNat 64 i) := by
+  change r.base.toNat + r.size ≤ 2 ^ 64 at valid
+  simp only [Discv5.Baseline.Region.Contains, BitVec.toNat_add, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (by omega : i < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega : r.base.toNat + i < 2 ^ 64)]
+  omega
+
+theorem copy_events_of_completed {g : Discv5.Copy.X86_64.Grants} {s out : Cpu}
+    {events : List Discv5.Copy.X86_64.Observation} (entry : Discv5.Copy.X86_64.Entry g s)
+    (completed : Discv5.Copy.X86_64.Completed s out events) :
+    events = Discv5.Copy.X86_64.callTrace s.rip s.regs.rdi s.regs.rsi s.regs.rsp s.regs.rdx.toNat := by
+  open Discv5.Copy.X86_64 in
+  have witness := replay s entry.live entry.dfClear entry.loaded entry.canonicalReturn
+    (fun off member hit => by
+      have sites : ∀ o ∈ Discv5.Copy.X86_64.offsets, o < Discv5.Copy.Image.x86_64.length := by decide +kernel
+      change continuation s = (code s).base + BitVec.ofNat 64 off at hit
+      exact entry.externalReturn (hit ▸ copy_contains_offset
+        (code s) entry.codeValid off (sites off member)))
+    (fun i hi j hj same => entry.separateCode _ (copy_contains_offset (code s) entry.codeValid j hj)
+      (same.symm ▸ copy_contains_offset (destination s) entry.destinationValid i hi))
+    (fun i hi j hj same => entry.separateStack _ (copy_contains_offset (stack s) entry.stackValid j hj)
+      (same.symm ▸ copy_contains_offset (destination s) entry.destinationValid i hi))
+    (fun i hi j hj same => entry.separate _ (copy_contains_offset (source s) entry.sourceValid j hj)
+      (same.symm ▸ copy_contains_offset (destination s) entry.destinationValid i hi))
+  exact (completed.1.unique witness completed.2 rfl).2
+
 end Discv5.PacketDecode.X86_64

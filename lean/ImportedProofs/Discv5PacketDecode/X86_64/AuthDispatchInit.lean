@@ -4,6 +4,7 @@ namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline
 open Crypto.X86_64 (Event DataByte)
+open Crypto.HMACSHA256.X86_64 (localAccesses)
 open EthLibPacket.Networking.Discv5 (NodeId)
 
 def initAuthRecord : List Instr :=
@@ -29,12 +30,22 @@ theorem init_auth_record_state (s : Cpu) (live : s.ms = none) :
 private def initRecordPath : List (Nat × Instr) :=
   [436, 444, 452, 459, 467, 471, 479].zip initAuthRecord
 
+def authRecordEvents (p : Program) (initial : Cpu) : List Event :=
+  [(p.wrapper + 436#64, pointer .rdx .r12 200 8, []),
+   (p.wrapper + 444#64, putWord .rdx 16 (.imm 0) 8, [⟨true, initial.regs.rdx + 216#64, 8⟩]),
+   (p.wrapper + 452#64, putWord .rdx 0 (.imm 324) 7, [⟨true, initial.regs.rdx + 200#64, 8⟩]),
+   (p.wrapper + 459#64, putWord .rdx 8 (.imm 24) 8, [⟨true, initial.regs.rdx + 208#64, 8⟩]),
+   (p.wrapper + 467#64, addImmediate .r15 23 4, []),
+   (p.wrapper + 471#64, loadWord .rax .rsp 1040 8, [⟨false, privateStack initial + 1040#64, 8⟩]),
+   (p.wrapper + 479#64, loadWord .rcx .rsp 1048 8, [⟨false, privateStack initial + 1048#64, 8⟩])]
+
 set_option maxRecDepth 16000 in
 theorem Entry.init_auth_record_replay {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (pc : s.rip = p.wrapper + 436#64)
     (live : s.ms = none) (sp : s.regs.get .rsp = privateStack initial)
     (header : s.regs.get .r12 = initial.regs.rdx) (images : Images p s) :
-    ∃ trace : List Event, Replay p.wrapper p.calls a s trace (runLinear initAuthRecord s) := by
+    ∃ trace : List Event, Replay p.wrapper p.calls a s trace (runLinear initAuthRecord s) ∧
+      trace = authRecordEvents p initial := by
   let desc := step (pointer .rdx .r12 200 8) s
   let zero := step (putWord .rdx 16 (.imm 0) 8) desc
   let cap := step (putWord .rdx 0 (.imm 324) 7) zero
@@ -90,7 +101,36 @@ theorem Entry.init_auth_record_replay {p : Program} {a : Authority} {initial s :
       rw [fSP, privateStack_base initial 1048] at hit
       exact .inr (entry.region_stack (offset := 2480) (by decide) hit)
   obtain ⟨trace, ran⟩ := entry.execute_path images path
-  exact ⟨trace, ran.replay⟩
+  refine ⟨trace, ran.replay, ?_⟩
+  have pointerSeen : localAccesses s (pointer .rdx .r12 200 8) = some [] := rfl
+  have zeroSeen : localAccesses desc (putWord .rdx 16 (.imm 0) 8) =
+      some [⟨true, initial.regs.rdx + 216#64, 8⟩] := by
+    simp [localAccesses, putWord, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, dst, BitVec.add_assoc]
+  have capSeen : localAccesses zero (putWord .rdx 0 (.imm 324) 7) =
+      some [⟨true, initial.regs.rdx + 200#64, 8⟩] := by
+    simp [localAccesses, putWord, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, zDst]
+  have offSeen : localAccesses cap (putWord .rdx 8 (.imm 24) 8) =
+      some [⟨true, initial.regs.rdx + 208#64, 8⟩] := by
+    simp [localAccesses, putWord, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, cDst, BitVec.add_assoc]
+  have authSeen : localAccesses off (addImmediate .r15 23 4) = some [] := rfl
+  have flagSeen : localAccesses auth (loadWord .rax .rsp 1040 8) =
+      some [⟨false, privateStack initial + 1040#64, 8⟩] := by
+    simp [localAccesses, loadWord, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, aSP]
+  have countSeen : localAccesses flag (loadWord .rcx .rsp 1048 8) =
+      some [⟨false, privateStack initial + 1048#64, 8⟩] := by
+    simp [localAccesses, loadWord, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, fSP]
+  rw [ran.events_eq]
+  change [(s.rip, _, (localAccesses s _).getD []), (desc.rip, _, (localAccesses desc _).getD []),
+    (zero.rip, _, (localAccesses zero _).getD []), (cap.rip, _, (localAccesses cap _).getD []),
+    (off.rip, _, (localAccesses off _).getD []), (auth.rip, _, (localAccesses auth _).getD []),
+    (flag.rip, loadWord .rcx .rsp 1048 8, (localAccesses flag (loadWord .rcx .rsp 1048 8)).getD [])] = _
+  rw [pc, dPC, zPC, cPC, oPC, aPC, fPC, pointerSeen, zeroSeen, capSeen, offSeen, authSeen, flagSeen, countSeen]
+  rfl
 
 attribute [local irreducible] Mem.readSize Mem.writeSize
 

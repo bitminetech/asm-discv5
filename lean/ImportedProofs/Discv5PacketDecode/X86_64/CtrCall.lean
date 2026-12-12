@@ -41,7 +41,8 @@ theorem Entry.ctr_invocation {p : Program} {a : Authority} {initial child : Cpu}
     (ready : CtrReady p initial child packet.bytes node iv) :
     ∃ call : WrapperInvocation p.ctr, call.cpu = child ∧
       call.authority = ctrAuthority p.ctr child a ∧ call.scope = wrapperScope p.ctr child 520 520 ∧
-      call.reference = (0, some (maskOutput packet.bytes node iv)) := by
+      call.reference = (0, some (maskOutput packet.bytes node iv)) ∧
+      aes128CtrRequired call.input ≤ call.capacity := by
   have countFit : (maskInput packet.bytes).bytes.size ≤ 496 := (mask_input_wf packet.bytes).2.2.2
   have countSmall : (maskInput packet.bytes).bytes.size < 2^64 := by
     omega
@@ -67,7 +68,12 @@ theorem Entry.ctr_invocation {p : Program} {a : Authority} {initial child : Cpu}
     simp only [WrapperInvocation.counter, call, Vector.getElem_ofFn]
     rw [ready.counter ⟨i, hi⟩]
     rfl
-  refine ⟨call, rfl, rfl, rfl, ?_⟩
+  refine ⟨call, rfl, rfl, rfl, ?_, ?_⟩
+  swap
+  · change 24 + (maskInput packet.bytes).bytes.size ≤ (wrapperOutputCapacity child).toNat
+    rw [ready.capacity]
+    change 24 + (maskInput packet.bytes).bytes.size ≤ 520
+    omega
   change aes128Ctr (maskingKey node) call.counter (maskInput packet.bytes) call.capacity = _
   have capacity : call.capacity = 520 := by
     change (wrapperOutputCapacity child).toNat = 520
@@ -78,6 +84,21 @@ theorem Entry.ctr_invocation {p : Program} {a : Authority} {initial child : Cpu}
     change ¬ 520 < 24 + (maskInput packet.bytes).bytes.size
     omega
   simp [aes128Ctr, fits, maskOutput, unmasked]
+
+theorem ctr_success_scheduled {base : Val} (c : WrapperInvocation base) (env : c.Environment)
+    (room : aes128CtrRequired c.input ≤ c.capacity) :
+    ∃ out, CtrScheduledRun base c.authority env 0 c.cpu (wrapperSuccessEvents c.cpu) out ∧
+      (wrapperSuccessEvents c.cpu).length ≤ c.bound ∧ WrapperResult c out ∧
+      ∀ e ∈ wrapperSuccessEvents c.cpu, CallAccess c.scope (ReportedAccess e.1 e.2.1 e.2.2) := by
+  obtain ⟨out, run, ticks, result, grants⟩ := wrapper_scheduled c env
+  let events := if c.capacity < aes128CtrRequired c.input then wrapperRejectEvents c.cpu
+    else wrapperSuccessEvents c.cpu
+  change CtrScheduledRun base c.authority env 0 c.cpu events out at run
+  change events.length ≤ c.bound at ticks
+  change ∀ e ∈ events, CallAccess c.scope (ReportedAccess e.1 e.2.1 e.2.2) at grants
+  have exactEvents : events = wrapperSuccessEvents c.cpu := if_neg (Nat.not_lt.mpr room)
+  rw [exactEvents] at run ticks grants
+  exact ⟨out, run, ticks, result, grants⟩
 
 theorem ctr_returns {base : Val} (call : WrapperInvocation base) (env : call.Environment) :
     ∃ out trace, CtrScheduledRun base call.authority env 0 call.cpu trace out ∧

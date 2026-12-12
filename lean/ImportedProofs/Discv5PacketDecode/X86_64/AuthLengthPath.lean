@@ -4,17 +4,27 @@ namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline
 open Crypto.X86_64 (Event DataByte)
+open Crypto.HMACSHA256.X86_64 (localAccesses)
 open EthLibPacket.Networking.Discv5 (NodeId)
 open EthLibPacket.Cryptography.Aes (Block)
 
 private def authLengthPath : List (Nat × Instr) :=
   [291, 296, 301, 304, 306, 314].zip authLengthPrefix
 
+def authLengthEvents (p : Program) (initial : Cpu) : List Event :=
+  [(p.wrapper + 291#64, loadHeaderByte .rax 21, [⟨false, plaintextBase initial + 21#64, 1⟩]),
+   (p.wrapper + 296#64, loadHeaderByte .rcx 22, [⟨false, plaintextBase initial + 22#64, 1⟩]),
+   (p.wrapper + 301#64, loadAuthHigh, []),
+   (p.wrapper + 304#64, combineAuth, []),
+   (p.wrapper + 306#64, putWord .rsp 1048 (.reg .rax) 8, [⟨true, privateStack initial + 1048#64, 8⟩]),
+   (p.wrapper + 314#64, pointer .rcx .r14 (-39) 4, [])]
+
 set_option maxRecDepth 12000 in
 theorem Entry.auth_length_replay {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
     (ready : ClearPrefix p initial s packet node iv) (pc : s.rip = p.wrapper + 291#64) :
-    ∃ trace : List Event, Replay p.wrapper p.calls a s trace (runLinear authLengthPrefix s) := by
+    ∃ trace : List Event, Replay p.wrapper p.calls a s trace (runLinear authLengthPrefix s) ∧
+      trace = authLengthEvents p initial := by
   have live := ready.live
   let high := step (loadHeaderByte .rax 21) s
   let low := step (loadHeaderByte .rcx 22) high
@@ -63,6 +73,32 @@ theorem Entry.auth_length_replay {p : Program} {a : Authority} {initial s : Cpu}
       apply ReadyStep.empty <;> first | decide +kernel | rfl |
         simp [step_putRegister combined joinedRunning, joinedRunning, joinedIP, BitVec.add_assoc]
   obtain ⟨trace, ran⟩ := entry.execute_path ready.images path
-  exact ⟨trace, ran.replay⟩
+  refine ⟨trace, ran.replay, ?_⟩
+  let written := step (putWord .rsp 1048 (.reg .rax) 8) combined
+  have writtenIP : written.rip = p.wrapper + 314#64 := by
+    simp [written, step_putRegister combined joinedRunning, joinedIP, BitVec.add_assoc]
+  have firstSeen : localAccesses s (loadHeaderByte .rax 21) =
+      some [⟨false, plaintextBase initial + 21#64, 1⟩] := by
+    simp [localAccesses, loadHeaderByte, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, ready.source]
+  have secondSeen : localAccesses high (loadHeaderByte .rcx 22) =
+      some [⟨false, plaintextBase initial + 22#64, 1⟩] := by
+    simp [localAccesses, loadHeaderByte, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, highPlain]
+  have shiftSeen : localAccesses low loadAuthHigh = some [] := rfl
+  have combineSeen : localAccesses shifted combineAuth = some [] := rfl
+  have writeSeen : localAccesses combined (putWord .rsp 1048 (.reg .rax) 8) =
+      some [⟨true, privateStack initial + 1048#64, 8⟩] := by
+    simp [localAccesses, putWord, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, joinedStack]
+  have nextSeen : localAccesses written (pointer .rcx .r14 (-39) 4) = some [] := rfl
+  rw [ran.events_eq]
+  change [(s.rip, _, (localAccesses s _).getD []), (high.rip, _, (localAccesses high _).getD []),
+    (low.rip, _, (localAccesses low _).getD []), (shifted.rip, _, (localAccesses shifted _).getD []),
+    (combined.rip, _, (localAccesses combined _).getD []),
+    (written.rip, _, (localAccesses written _).getD [])] = _
+  rw [pc, highIP, lowIP, shiftedIP, joinedIP, writtenIP,
+    firstSeen, secondSeen, shiftSeen, combineSeen, writeSeen, nextSeen]
+  rfl
 
 end Discv5.PacketDecode.X86_64

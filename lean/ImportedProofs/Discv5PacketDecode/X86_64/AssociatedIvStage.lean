@@ -30,6 +30,13 @@ structure AssociatedIvReady (p : Program) (initial out : Cpu) (packet : ByteList
   words : AssociatedWords out.mem initial.regs.rdx (BitVec.ofNat 64 (39 + authSize (clearBytes packet node iv)))
   ivData : Bytes out.mem (initial.regs.rdx + 552#64) iv.toList
 
+def associatedIvSetupEvents (p : Program) (initial : Cpu) : List Event :=
+  associatedIvEvents p initial.regs.rdx ++ [callEvent p .copyIv (privateStack initial)]
+
+def associatedIvCopyEvents (p : Program) (initial : Cpu) : List Discv5.Copy.X86_64.Observation :=
+  Discv5.Copy.X86_64.callTrace p.copy (initial.regs.rdx + 552#64) initial.regs.rdx
+    (privateStack initial - 8#64) 16
+
 theorem Entry.associated_iv_stage {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
     (ready : EnvelopeChecked p initial s packet node iv)
@@ -39,10 +46,11 @@ theorem Entry.associated_iv_stage {p : Program} {a : Authority} {initial s : Cpu
       CopyLoan p initial (CallState before p.copy) packet.size ∧
       Discv5.Copy.X86_64.Completed (CallState before p.copy) out events ∧ events.length = 20 ∧
       AssociatedIvReady p initial out packet node iv ∧
-      ∀ x, ¬(headerSlice initial 528 40).Contains x → ¬(childSlot initial).Contains x →
-        out.mem.read x = s.mem.read x := by
+      (∀ x, ¬(headerSlice initial 528 40).Contains x → ¬(childSlot initial).Contains x →
+        out.mem.read x = s.mem.read x) ∧
+      trace = associatedIvSetupEvents p initial ∧ events = associatedIvCopyEvents p initial := by
   have pc : s.rip = p.wrapper + 360#64 := ready.pc.trans (if_neg passed)
-  obtain ⟨trace, setup⟩ := entry.associated_iv_replay ready.toClearPrefix pc
+  obtain ⟨trace, setup, exactSetup⟩ := entry.associated_iv_replay ready.toClearPrefix pc
   let before := runLinear setAssociatedIv s
   obtain ⟨callPC, live, mem, dst, src, count, sp, header, r14, r15⟩ := associated_iv_state s ready.live
   have atCall : before.rip = Callee.copyIv.pc p := by rw [callPC, pc, BitVec.add_assoc]; rfl
@@ -138,11 +146,18 @@ theorem Entry.associated_iv_stage {p : Program} {a : Authority} {initial s : Cpu
     exact (result.frame x (by rw [ivLen]; exact narrow 552 16 (by decide) (by decide)) slot).trans
       ((congrArg (fun m : Mem => m.read x) mem).trans (entry.associated_words_frame ready.header x
         (narrow 528 24 (by decide) (by decide))))
-  exact ⟨_, before, out, events, setup.append entered, loan, copied, steps,
+  refine ⟨_, before, out, events, setup.append entered, loan, copied, steps,
     ⟨result.pc, result.live, (congrArg (fun t : Cpu => t.flags.df) result.kept).trans direction, result.stack,
       (congrArg (fun t : Cpu => t.regs.get .r12) result.kept).trans (header.trans ready.header),
       (congrArg (fun t : Cpu => t.regs.get .r15) result.kept).trans (r15.trans ready.source),
       (congrArg (fun t : Cpu => t.regs.get .r14) result.kept).trans (r14.trans ready.length),
-      result.images, endPtr, countOut, wordsOut, result.data⟩, preserve⟩
+      result.images, endPtr, countOut, wordsOut, result.data⟩, preserve, ?_, ?_⟩
+  · rw [associatedIvSetupEvents, exactSetup, callEvent, atCall, callerSP]
+  · rw [copy_events_of_completed (entry.copy_entry loan) copied, associatedIvCopyEvents]
+    change Discv5.Copy.X86_64.callTrace p.copy before.regs.rdi before.regs.rsi
+      (before.regs.rsp - 8#64) before.regs.rdx.toNat = _
+    have rsp : before.regs.rsp = privateStack initial := callerSP
+    rw [dstAddr, srcAddr, rsp, countReg]
+    rfl
 
 end Discv5.PacketDecode.X86_64

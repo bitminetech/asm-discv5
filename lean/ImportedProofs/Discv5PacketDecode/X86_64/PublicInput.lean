@@ -3,7 +3,7 @@ import ImportedProofs.Discv5PacketDecode.X86_64.DecodeEffect
 namespace Discv5.PacketDecode.X86_64
 
 open X86 Crypto.Baseline Crypto.AES128CTR.X86_64
-open Crypto.X86_64 (Event ReportedAccess byteView_read64)
+open Crypto.X86_64 (Environment Event ReportedAccess byteView_read64)
 open Crypto.Reference (aes128CtrRequired)
 open EthLibPacket.Networking.Discv5 (NodeId)
 open EthLibPacket.Cryptography.Aes (Block)
@@ -25,44 +25,30 @@ theorem prologue_public {s t : Cpu} (same : SameInput s t) (pc : s.rip = t.rip)
     reserve, move, loadWord, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
     Ea.addr, Ea.offset, Size.bytes]
 
-private theorem pops_public (pops : List (GPR × Nat))
-    (nonStack : ∀ q ∈ pops, GPR.rsp ≠ q.1)
-    {s t : Cpu} (pc : s.rip = t.rip) (sp : s.regs.get .rsp = t.regs.get .rsp)
-    (liveS : s.ms = none) (liveT : t.ms = none) :
-    linearEvents (pops.map (fun q => restoreReg q.1 q.2) ++ [returnInst]) s =
-      linearEvents (pops.map (fun q => restoreReg q.1 q.2) ++ [returnInst]) t := by
-  induction pops generalizing s t with
-  | nil =>
-    simp only [List.map_nil, List.nil_append, linearEvents, pc]
-    have observe (state : Cpu) : Crypto.HMACSHA256.X86_64.localAccesses state returnInst =
-        some [⟨false, state.regs.get .rsp, 8⟩] := rfl
-    rw [observe, observe, sp]
-  | cons head tail ih =>
-    have nonStackHead := nonStack head (List.mem_cons_self ..)
-    have observe (state : Cpu) : Crypto.HMACSHA256.X86_64.localAccesses state (restoreReg head.1 head.2) =
-        some [⟨false, state.regs.get .rsp, 8⟩] := rfl
-    simp only [List.map_cons, List.cons_append, linearEvents, observe, pc, sp, true_and, List.cons.injEq]
-    apply ih (fun q h => nonStack q (.tail _ h))
-    · rw [step_restore _ liveS _ _ nonStackHead, step_restore _ liveT _ _ nonStackHead, pc]
-    · rw [step_restore _ liveS _ _ nonStackHead, step_restore _ liveT _ _ nonStackHead]
-      simp [Regs.get_set_ne, Ne.symm nonStackHead, sp]
-    · rw [step_restore _ liveS _ _ nonStackHead]; exact liveS
-    · rw [step_restore _ liveT _ _ nonStackHead]; exact liveT
+set_option maxRecDepth 12000 in
+theorem exit_events_public (base : Val) {s t : Cpu} (stack : s.regs.rsp = t.regs.rsp)
+    (accepted : Bool) : exitEvents base s accepted = exitEvents base t accepted := by
+  unfold exitEvents
+  congr 1
+  refine restore_public ?_ ?_ ?_ ?_ <;> try rfl
+  change (s.regs.set .rsp (privateStack s)).get .rsp = (t.regs.set .rsp (privateStack t)).get .rsp
+  simp [privateStack, Regs.get, Regs.set, stack]
 
-theorem restore_public {s t : Cpu} (pc : s.rip = t.rip) (sp : s.regs.get .rsp = t.regs.get .rsp)
-    (liveS : s.ms = none) (liveT : t.ms = none) :
-    linearEvents (restore ++ [returnInst]) s = linearEvents (restore ++ [returnInst]) t := by
-  let pops : List (GPR × Nat) := [(.r15, 2), (.r14, 2), (.r13, 2), (.r12, 2), (.rbp, 1), (.rbx, 1)]
-  change linearEvents (release :: (pops.map (fun q => restoreReg q.1 q.2) ++ [returnInst])) s =
-    linearEvents (release :: (pops.map (fun q => restoreReg q.1 q.2) ++ [returnInst])) t
-  have noAccess (state : Cpu) : Crypto.HMACSHA256.X86_64.localAccesses state release = some [] := rfl
-  simp only [linearEvents, pc, noAccess, List.cons.injEq, true_and]
-  apply pops_public pops (by decide)
-  · rw [step_release _ liveS, step_release _ liveT, pc]
-  · rw [step_release _ liveS, step_release _ liveT]
-    simp [sp]
-  · rw [step_release _ liveS]; exact liveS
-  · rw [step_release _ liveT]; exact liveT
+theorem reject_size_public {p : Program} {a b : Authority} {s t : Cpu}
+    {packet : ByteList} {node : NodeId} (entryS : Entry p a s packet node)
+    (entryT : Entry p b t packet node) (same : SameInput s t)
+    (peerS : Environment (p.scope s packet.size)) (peerT : Environment (p.scope t packet.size))
+    (tickS tickT : Nat) (bad : ¬WellSized packet) :
+    ∃ outS outT events, NativeSchedule p a peerS tickS s events outS ∧
+      NativeSchedule p b peerT tickT t events outT ∧
+      DecodeResult p s outS packet (reference node packet.bytes) ∧
+      DecodeResult p t outT packet (reference node packet.bytes) := by
+  obtain ⟨outS, evS, runS, resultS, eventsS⟩ := entryS.reject_size_events peerS tickS bad
+  obtain ⟨outT, evT, runT, resultT, eventsT⟩ := entryT.reject_size_events peerT tickT bad
+  have sameEvents : evS = evT := by
+    rw [eventsS, eventsT, prologue_public same (entryS.pc.trans entryT.pc.symm) entryS.live entryT.live,
+      exit_events_public p.wrapper same.stack false]
+  exact ⟨outS, outT, evS, runS, sameEvents.symm ▸ runT, resultS, resultT⟩
 
 theorem CtrReady.public {p : Program} {a b s t : Cpu} {packet : ByteArray} {node : NodeId}
     {ivA ivB : Block} (left : CtrReady p a s packet node ivA) (right : CtrReady p b t packet node ivB)
@@ -132,19 +118,24 @@ theorem ctr_success_events {base : Val} (a b : WrapperInvocation base)
   exact wrapper_success_public_trace base same a.pc a.live b.live roomA a.key b.key a.input.bytes b.input.bytes
     (count a) (count b) a.keyEncoding b.keyEncoding (bytes a) (bytes b) accessA accessB
 
-theorem ctr_success_scheduled {base : Val} (c : WrapperInvocation base) (env : c.Environment)
-    (room : aes128CtrRequired c.input ≤ c.capacity) :
-    ∃ out, CtrScheduledRun base c.authority env 0 c.cpu (wrapperSuccessEvents c.cpu) out ∧
-      (wrapperSuccessEvents c.cpu).length ≤ c.bound ∧ WrapperResult c out ∧
-      ∀ e ∈ wrapperSuccessEvents c.cpu, CallAccess c.scope (ReportedAccess e.1 e.2.1 e.2.2) := by
-  obtain ⟨out, run, ticks, result, grants⟩ := wrapper_scheduled c env
-  let events := if c.capacity < aes128CtrRequired c.input then wrapperRejectEvents c.cpu
-    else wrapperSuccessEvents c.cpu
-  change CtrScheduledRun base c.authority env 0 c.cpu events out at run
-  change events.length ≤ c.bound at ticks
-  change ∀ e ∈ events, CallAccess c.scope (ReportedAccess e.1 e.2.1 e.2.2) at grants
-  have exactEvents : events = wrapperSuccessEvents c.cpu := if_neg (Nat.not_lt.mpr room)
-  rw [exactEvents] at run ticks grants
-  exact ⟨out, run, ticks, result, grants⟩
+set_option maxRecDepth 12000 in
+theorem unmask_events_public {p : Program} {a b : Authority} {s t childS childT : Cpu}
+    {packet : ByteList} {node : NodeId} {ivS ivT : Block} (entryS : Entry p a s packet node)
+    (entryT : Entry p b t packet node) (same : SameInput s t)
+    (readyS : CtrReady p s childS packet.bytes node ivS) (readyT : CtrReady p t childT packet.bytes node ivT) :
+    unmaskEvents p s packet childS = unmaskEvents p t packet childT := by
+  obtain ⟨callS, cpuS, _, _, _, fit⟩ := entryS.ctr_invocation readyS
+  obtain ⟨callT, cpuT, _, _, _, _⟩ := entryT.ctr_invocation readyT
+  have crypto : wrapperSuccessEvents childS = wrapperSuccessEvents childT := by
+    have paired : WrapperPublic callS.cpu callT.cpu := by
+      rw [cpuS, cpuT]
+      exact readyS.public readyT same
+    have common := ctr_success_events callS callT paired fit
+    rwa [cpuS, cpuT] at common
+  have prologue := prologue_public same (entryS.pc.trans entryT.pc.symm) entryS.live entryT.live
+  have packetPtr : s.regs.get .rdi = t.regs.get .rdi := same.packet
+  have sp : privateStack s = privateStack t := congrArg (· - 1112#64) same.stack
+  simp only [unmaskEvents, maskOpeningEvents, prologue, sp, maskedCopyEvents, packetData, packetPtr, crypto,
+    ivEvents, same.packet, same.header]
 
 end Discv5.PacketDecode.X86_64

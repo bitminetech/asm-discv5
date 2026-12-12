@@ -6,7 +6,7 @@ namespace Discv5.PacketDecode.X86_64
 open X86 Crypto.Baseline
 open Crypto.HMACSHA256 (EncodedByteList)
 open Crypto.HMACSHA256.X86_64 (localAccesses)
-open Crypto.X86_64 (DataByte byteView byteView_read64)
+open Crypto.X86_64 (Event DataByte byteView byteView_read64)
 
 abbrev WellSized (packet : ByteList) := 63 ≤ packet.bytes.size ∧ packet.bytes.size ≤ 1280
 
@@ -150,6 +150,31 @@ private theorem Entry.iv_path {p : Program} {a : Authority} {initial current : C
       simpa [step_loadWord, step_addWord, step_putRegister, live, ready.header, Regs.get_set_ne] using hit
     exact writes 8 (by decide) x placed
   · exact True.intro
+
+def ivEvents (base : Val) (initial : Cpu) (packet : ByteList) : List Event :=
+  [(base + 53#64, loadWord .r13 .rbx 8 4, [⟨false, initial.regs.rdi + 8#64, 8⟩]),
+   (base + 57#64, add .r13 .rbx, []),
+   (base + 60#64, loadWord .rax .r13 0 4, [⟨false, packetData initial packet, 8⟩]),
+   (base + 64#64, putWord .r12 0 (.reg .rax) 4, [⟨true, initial.regs.rdx, 8⟩]),
+   (base + 68#64, loadWord .rax .r13 8 4, [⟨false, packetData initial packet + 8#64, 8⟩]),
+   (base + 72#64, putWord .r12 8 (.reg .rax) 5, [⟨true, initial.regs.rdx + 8#64, 8⟩])]
+
+set_option maxRecDepth 16000 in
+theorem IvStart.events {initial current : Cpu} {packet : ByteList}
+    (ready : IvStart initial current packet) {base : Val} (pc : current.rip = base + 53#64) :
+    linearEvents setIV current = ivEvents base initial packet := by
+  have live := ready.live
+  have addr : current.mem.readSize .q (initial.regs.rdi + 8#64) + initial.regs.rdi = packetData initial packet := by
+    rw [← ready.payload]
+    unfold packetAddress
+    rw [ready.packetBase]
+    rfl
+  have src : current.regs.rbx = initial.regs.rdi := ready.packetBase
+  have dst : current.regs.r12 = initial.regs.rdx := ready.header
+  simp only [linearEvents, setIV, step_loadWord, step_addWord, step_putRegister, live]
+  simp [ivEvents, pc, BitVec.add_assoc, localAccesses, loadWord, putWord, add, adr,
+    Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess, Ea.addr, Ea.offset,
+    Size.bytes, Regs.set, Regs.get, src, dst, addr]
 
 theorem Entry.iv_runs {p : Program} {a : Authority} {initial current : Cpu} {packet : ByteList}
     {node : EthLibPacket.Networking.Discv5.NodeId} (entry : Entry p a initial packet node)

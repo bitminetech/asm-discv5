@@ -88,18 +88,20 @@ theorem Unmasked.clear_bytes {p : Program} {initial out : Cpu} {packet : ByteLis
   rw [Array.getElem_toList]
   exact actual
 
-theorem Entry.protocol_policy {p : Program} {a : Authority} {initial unmasked s : Cpu}
+private theorem Entry.protocol_prefix_policy {p : Program} {a : Authority} {initial unmasked s : Cpu}
     {packet : ByteList} {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
     (ready : Unmasked p initial unmasked packet node iv)
-    (size : WellSized packet) (memory : s.mem = unmasked.mem)
+    {width : Nat} (widthFit : width ≤ 6) (size : WellSized packet) (memory : s.mem = unmasked.mem)
     (plain : s.regs.get .r15 = plaintextBase initial) (name : s.regs.get .rax = p.protocol.base) :
-    protocolRejected s = false ↔ (clearBytes packet node iv).take 6 = PROTOCOL_ID := by
-  have fit : 6 ≤ (clearBytes packet node iv).length := by
+    (∀ j < width, s.mem.read (s.regs.get .r15 + BitVec.ofNat 64 j) =
+      s.mem.read (s.regs.get .rax + BitVec.ofNat 64 j)) ↔
+      (clearBytes packet node iv).take width = PROTOCOL_ID.take width := by
+  have fit : width ≤ (clearBytes packet node iv).length := by
     rw [clear_bytes_length, Nat.le_min]
-    exact ⟨by decide, by have := size.1; omega⟩
+    exact ⟨by omega, by have := size.1; omega⟩
   have nameSize : PROTOCOL_ID.length = 6 := by decide +kernel
   have protocol : Discv5.PacketDecode.X86_64.protocolBytes = PROTOCOL_ID := by decide +kernel
-  rw [protocol_bytes_test, plain, name, memory]
+  rw [plain, name, memory]
   have constant : Bytes unmasked.mem p.protocol.base PROTOCOL_ID := by
     intro i valid
     have position : (p.scope initial packet.size).shared (p.protocol.base + BitVec.ofNat 64 i) :=
@@ -108,22 +110,55 @@ theorem Entry.protocol_policy {p : Program} {a : Authority} {initial unmasked s 
     have loaded := entry.protocolBytes
     rw [protocol] at loaded
     exact (ready.shared _ position).trans (loaded i valid)
-  have takeSize : ((clearBytes packet node iv).take 6).length = 6 := by
+  have takeSize : ((clearBytes packet node iv).take width).length = width := by
     rw [List.length_take, Nat.min_eq_left fit]
-  have readPlain (i : Nat) (valid : i < 6) :
+  have nameTakeSize : (PROTOCOL_ID.take width).length = width := by
+    rw [List.length_take, nameSize, Nat.min_eq_left widthFit]
+  have readPlain (i : Nat) (valid : i < width) :
       unmasked.mem.read (plaintextBase initial + BitVec.ofNat 64 i) =
-        (((clearBytes packet node iv).take 6)[i]'(by omega)).toBitVec := by
+        (((clearBytes packet node iv).take width)[i]'(by omega)).toBitVec := by
     rw [List.getElem_take]
     exact ready.clear_bytes i (by omega)
   constructor
   · intro same
-    apply List.ext_getElem (takeSize.trans nameSize.symm)
+    apply List.ext_getElem (takeSize.trans nameTakeSize.symm)
     intro i ih jh
-    have valid : i < 6 := takeSize ▸ ih
-    exact UInt8.toBitVec_inj.mp <|
-      (readPlain i valid).symm.trans ((same i valid).trans (constant i jh))
+    have valid : i < width := takeSize ▸ ih
+    have byteEqual := (readPlain i valid).symm.trans ((same i valid).trans (constant i (by omega)))
+    simpa only [List.getElem_take] using UInt8.toBitVec_inj.mp byteEqual
   · intro same i valid
     rw [readPlain i valid, constant i (by omega)]
-    exact congrArg UInt8.toBitVec (List.getElem_of_eq same (i := i) (by omega))
+    have atIndex := List.getElem_of_eq same (i := i) (by omega)
+    simpa only [List.getElem_take] using congrArg UInt8.toBitVec atIndex
+
+theorem Entry.protocol_policy {p : Program} {a : Authority} {initial unmasked s : Cpu}
+    {packet : ByteList} {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
+    (ready : Unmasked p initial unmasked packet node iv)
+    (size : WellSized packet) (memory : s.mem = unmasked.mem)
+    (plain : s.regs.get .r15 = plaintextBase initial) (name : s.regs.get .rax = p.protocol.base) :
+    protocolRejected s = false ↔ (clearBytes packet node iv).take 6 = PROTOCOL_ID := by
+  rw [protocol_bytes_test]
+  exact entry.protocol_prefix_policy (width := 6) ready (by decide) size memory plain name
+
+theorem Entry.protocol_low_policy {p : Program} {a : Authority} {initial unmasked s : Cpu}
+    {packet : ByteList} {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
+    (ready : Unmasked p initial unmasked packet node iv)
+    (size : WellSized packet) (memory : s.mem = unmasked.mem)
+    (plain : s.regs.get .r15 = plaintextBase initial) (name : s.regs.get .rax = p.protocol.base) :
+    Cc.ne.eval (protocolLow s) = decide ((clearBytes packet node iv).take 4 ≠ PROTOCOL_ID.take 4) := by
+  have accepts : Cc.ne.eval (protocolLow s) = false ↔
+      (clearBytes packet node iv).take 4 = PROTOCOL_ID.take 4 := by
+    have word : Cc.ne.eval (protocolLow s) = decide (Value.trunc .d (s.mem.readSize .d (s.regs.get .r15)) ≠
+        Value.trunc .d (s.mem.readSize .d (s.regs.get .rax))) := by
+      simp [protocolLow, compare_rejects, Value.writeView, Value.trunc, BitVec.and_assoc]
+    rw [word, decide_eq_false_iff_not, not_not, word_bytes_iff]
+    exact entry.protocol_prefix_policy (width := 4) ready (by decide) size memory plain name
+  by_cases same : (clearBytes packet node iv).take 4 = PROTOCOL_ID.take 4
+  · simp [same, accepts.mpr same]
+  · have rejects : Cc.ne.eval (protocolLow s) = true := by
+      cases status : Cc.ne.eval (protocolLow s)
+      · exact (same (accepts.mp status)).elim
+      · rfl
+    simp [same, rejects]
 
 end Discv5.PacketDecode.X86_64

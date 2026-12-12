@@ -79,6 +79,29 @@ private theorem Entry.lists_path {p : Program} {a : Authority} {initial current 
       simp [step_putRegister, step_putImmediate, step_pointer, live, pc, BitVec.add_assoc]
   · exact True.intro
 
+def countEvents (base : Val) : List Crypto.X86_64.Event :=
+  countPath.map fun (off, op) => (base + BitVec.ofNat 64 off, op, [])
+
+def maskListEvents (base stack : Val) : List Crypto.X86_64.Event :=
+  let writes := [16#64, 0#64, 8#64, 536#64, 520#64, 528#64].map
+    fun off => [⟨true, stack + off, 8⟩]
+  (listsPath.zip (writes ++ [[], [], []])).map fun ((off, op), data) =>
+    (base + BitVec.ofNat 64 off, op, data)
+
+theorem mask_count_events {base : Val} {s : Cpu} (pc : s.rip = base + 77#64) (live : s.ms = none) :
+    linearEvents maskCount s = countEvents base := by
+  simp only [linearEvents, maskCount, exec_lea, exec_mov, exec_cmp, live]
+  simp [countEvents, countPath, maskCount, pc, BitVec.add_assoc,
+    Crypto.HMACSHA256.X86_64.localAccesses, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess]
+
+theorem mask_list_events {base stack : Val} {s : Cpu} (pc : s.rip = base + 93#64)
+    (live : s.ms = none) (sp : s.regs.get .rsp = stack) :
+    linearEvents setMaskLists s = maskListEvents base stack := by
+  simp only [linearEvents, setMaskLists, step_putRegister, step_putImmediate, step_pointer, live]
+  simp [maskListEvents, listsPath, setMaskLists, pc, BitVec.add_assoc, sp,
+    Crypto.HMACSHA256.X86_64.localAccesses, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+    putWord, pointer, move, adr, Ea.addr, Ea.offset, Size.bytes]
+
 structure MaskPrepared (initial before : Cpu) (packet : ByteList) : Prop where
   live : before.ms = none
   sp : before.regs.get .rsp = privateStack initial
@@ -98,7 +121,9 @@ theorem Entry.mask_prefix {p : Program} {a : Authority} {initial current : Cpu} 
     ∃ trace before, Replay p.wrapper p.calls a current trace before ∧
       Images p before ∧ before.rip = Callee.copyMasked.pc p ∧ MaskPrepared initial before packet ∧
       before.mem = maskDescriptors (runLinear maskCount (runLinear setIV current)) ∧
-      ∀ x, (spillRegion initial).Contains x → before.mem.read x = current.mem.read x := by
+      (∀ x, (spillRegion initial).Contains x → before.mem.read x = current.mem.read x) ∧
+      trace = ivEvents p.wrapper initial packet ++ countEvents p.wrapper ++
+        maskListEvents p.wrapper (privateStack initial) := by
   obtain ⟨ivTrace, ivRun⟩ := entry.iv_runs start atIv images sized
   let ivDone := runLinear setIV current
   obtain ⟨ivPC, ivLive, _, ivPtr, ivMem, ivKey, ivHdr, ivLen, ivSp⟩ := iv_state current start.live
@@ -123,7 +148,7 @@ theorem Entry.mask_prefix {p : Program} {a : Authority} {initial current : Cpu} 
     rw [cr, Regs.get_set_same, ivLen, mask_input_count]
     change BitVec.ofNat 64 (min (current.regs.r14.toNat - 16) 496) = _
     rw [start.length, Nat.min_comm]
-  refine ⟨_, _, whole, entry.replay_images images whole, ?_, ⟨rl, rs.trans csp, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rm, ?_⟩
+  refine ⟨_, _, whole, entry.replay_images images whole, ?_, ⟨rl, rs.trans csp, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rm, ?_, ?_⟩
   · rw [rp, countAt, BitVec.add_assoc]; rfl
   · rw [rk, cr]; exact ivKey.trans start.key
   · rw [rh, cr]; exact ivHdr.trans start.header
@@ -164,5 +189,7 @@ theorem Entry.mask_prefix {p : Program} {a : Authority} {initial current : Cpu} 
           (current.mem.readSize .q (packetAddress current))).readSize .q (packetAddress current + 8#64))
     have second := writesHeader current.mem 0 (by decide) (current.mem.readSize .q (packetAddress current))
     exact first.trans (by simpa only [BitVec.ofNat_eq_ofNat, BitVec.add_zero] using second)
+  · rw [ivRun.events_eq, countRun.events_eq, listRun.events_eq, start.events atIv,
+      mask_count_events ivAt ivLive, mask_list_events countAt cl csp]
 
 end Discv5.PacketDecode.X86_64

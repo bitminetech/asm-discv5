@@ -65,14 +65,17 @@ theorem Entry.associated_scheduled {p : Program} {a : Authority} {initial s : Cp
       CopySchedule.Scheduled p.copy (p.wrapper + 436#64) peer
         (tick + localIv.length + ivEvents.length + localData.length) childData dataEvents out ∧
       AssociatedReady p initial out packet node iv ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 528 40).Contains x →
+      (∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 528 40).Contains x →
         ¬(headerSlice initial 568 body.length).Contains x → ¬(childSlot initial).Contains x →
-        out.mem.read x = s.mem.read x := by
+        out.mem.read x = s.mem.read x) ∧
+      localIv = associatedIvSetupEvents p initial ∧ ivEvents = associatedIvCopyEvents p initial ∧
+      localData = associatedDataSetupEvents p initial ∧
+      dataEvents = associatedDataCopyEvents p initial (authSize (clearBytes packet node iv)) := by
   let body := (clearBytes packet node iv).take (23 + authSize (clearBytes packet node iv))
-  obtain ⟨ivTrace, ivBefore, clearIv, ivEvents, enterIv, ivLoan, copyIv, _, haveIv, frameIv⟩ :=
+  obtain ⟨ivTrace, ivBefore, clearIv, ivEvents, enterIv, ivLoan, copyIv, _, haveIv, frameIv, exactIvSetup, exactIvCopy⟩ :=
     entry.associated_iv_stage ready passed
   have plainIv := entry.clear_frame_header_copy (by decide : 528 + 40 ≤ 1064) ready.plaintext frameIv
-  obtain ⟨before, clearOut, dataTrace, dataEvents, enterData, dataLoan, copyData, _, result, constructed⟩ :=
+  obtain ⟨before, clearOut, dataTrace, dataEvents, enterData, dataLoan, copyData, _, result, constructed, exactDataSetup, exactDataCopy⟩ :=
     entry.associated_data_copy haveIv passed plainIv
   have args := associated_data_state clearIv haveIv.live
   obtain ⟨_, _, memArgs, _, _, _, _, head, r14, src⟩ := args
@@ -180,6 +183,7 @@ theorem Entry.associated_scheduled {p : Program} {a : Authority} {initial s : Cp
           (fun off => entry.spill_disjoint_header h
             (regionSlice_inside _ _ _ entry.headerPlaced (by change 568 ≤ 1064; decide) x off))
           (fun off => entry.spill_disjoint_header h (regionSlice_inside _ _ _ entry.headerPlaced bodyFits x off))
-          (entry.spill_disjoint_slot h)).trans (ready.spills x h))⟩, pc, countOut, flagOut, encodedOut⟩, frameOut⟩
+          (entry.spill_disjoint_slot h)).trans (ready.spills x h))⟩, pc, countOut, flagOut, encodedOut⟩, frameOut,
+    exactIvSetup, exactIvCopy, exactDataSetup, exactDataCopy⟩
 
 end Discv5.PacketDecode.X86_64

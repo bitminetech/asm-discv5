@@ -18,7 +18,9 @@ structure UntilCtr (p : Program) (a : Authority) (initial : Cpu) (packet : ByteL
       Schedule p.wrapper p.calls a peer start initial first entered ∧
       CopySchedule.Scheduled p.copy returnAddr peer (start + first.length) entered copy resumed ∧
       Schedule p.wrapper p.calls a peer (start + first.length + copy.length) resumed last child ∧
-      ticks = start + first.length + copy.length + last.length
+      ticks = start + first.length + copy.length + last.length ∧
+      first = maskOpeningEvents p initial packet ∧ copy = maskedCopyEvents p initial packet ∧
+      last = ctrArgumentEvents p (privateStack initial)
 
 
 theorem Entry.mask_shared_frame {p : Program} {a : Authority} {initial child : Cpu}
@@ -39,7 +41,7 @@ theorem Entry.mask_scheduled {p : Program} {a : Authority} {initial : Cpu} {pack
       child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size ∧ child.flags.df = false ∧
       ∀ x, (spillRegion initial).Contains x → child.mem.read x = (savedMemory initial).read x := by
   obtain ⟨iv, value, first, before, copy, resumed, last, child, setup, loan, copied, _, arguments, ready,
-    resume, header, length, direction, savedSpill⟩ := entry.mask_stage size
+    resume, header, length, direction, savedSpill, exactOpening, exactCopy, exactArgs⟩ := entry.mask_stage size
   have code (i : Nat) (fit : i < extent) :
       (p.scope initial packet.size).protected (p.wrapper + BitVec.ofNat 64 i) :=
     .inl (Program.executable_shared (.inl (caller_region_contains_offset p.code entry.wrapperPlaced i fit)))
@@ -55,7 +57,7 @@ theorem Entry.mask_scheduled {p : Program} {a : Authority} {initial : Cpu} {pack
   have scheduledReady := entry.ctr_ready_frame ready agree
   have scheduledReturn := (entry.ctr_continuation_frame ready.ptr agree).trans resume
   exact ⟨iv, {child with mem := childMemory}, _, value,
-    ⟨first, last, copy, _, _, _, duringSetup, loan.pc ▸ duringCopy, duringArgs, rfl⟩,
+    ⟨first, last, copy, _, _, _, duringSetup, loan.pc ▸ duringCopy, duringArgs, rfl, exactOpening, exactCopy, exactArgs⟩,
     scheduledReady, scheduledReturn, header, length, direction,
     fun x held => (childHeld x (entry.spill_protected held)).trans (savedSpill x held)⟩
 

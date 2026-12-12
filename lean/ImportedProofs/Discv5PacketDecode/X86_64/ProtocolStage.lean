@@ -71,10 +71,12 @@ theorem Entry.protocol_stage {p : Program} {a : Authority} {initial s : Cpu} {pa
     (saved : ∀ x, (spillRegion initial).Contains x → s.mem.read x = (savedMemory initial).read x)
     (peer : Environment (p.scope initial packet.size)) (tick : Nat) :
     ∃ (events : List Event) (out : Cpu), Schedule p.wrapper p.calls a peer tick s events out ∧
-      ProtocolChecked p initial out packet node iv := by
-  obtain ⟨first, compared, locate, images, pc, live, memory, source, name, stack, header, length⟩ :=
+      ProtocolChecked p initial out packet node iv ∧
+      events = protocolEvents p (plaintextBase initial)
+        (decide ((clearBytes packet node iv).take 4 ≠ PROTOCOL_ID.take 4)) := by
+  obtain ⟨first, compared, locate, images, pc, live, memory, source, name, stack, header, length, firstEvents⟩ :=
     entry.locate_protocol ready
-  obtain ⟨last, tested⟩ := entry.protocol_replay pc live images source name
+  obtain ⟨last, tested, lastEvents⟩ := entry.protocol_replay pc live images source name
   let result := protocolGuard compared
   have all := locate.append tested
   have code (i : Nat) (fit : i < extent) :
@@ -105,10 +107,12 @@ theorem Entry.protocol_stage {p : Program} {a : Authority} {initial s : Cpu} {pa
     (fun x h => (protectedMem x h).trans (by rw [resultMem, memory]))
   have ivCopy := entry.header_iv_borrowed ready.ivBytes
     (fun x h => (protectedMem x h).trans (by rw [resultMem, memory]))
+  have low := entry.protocol_low_policy ready size memory source name
   exact ⟨first ++ last, {result with mem := scheduledMem}, scheduledRun,
     ⟨⟨resultLive, (congrArg (·.2.2.2.2.2) all.platform).trans ready.direction, resultStack.trans stack, resultHeader.trans header,
       resultLength.trans length, resultSource.trans source, stillImages,
       fun x h => (shared x h).trans (ready.shared x h), ivCopy, bytes,
-      fun x h => (protectedMem x (entry.spill_protected h)).trans (by rw [resultMem, memory]; exact saved x h)⟩, target⟩⟩
+      fun x h => (protectedMem x (entry.spill_protected h)).trans (by rw [resultMem, memory]; exact saved x h)⟩, target⟩,
+    by rw [firstEvents, lastEvents, low, protocolEvents, List.append_assoc]⟩
 
 end Discv5.PacketDecode.X86_64

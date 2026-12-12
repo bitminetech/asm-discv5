@@ -35,9 +35,11 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
       CtrScheduledRun p.ctr call.authority inner 0 call.cpu events out ∧ events.length ≤ call.bound ∧
       (∀ e ∈ events, CallAccess (p.scope initial packet.size) (ReportedAccess e.1 e.2.1 e.2.2)) ∧
       platformState out = platformState child ∧ Unmasked p initial out packet node iv ∧
-      ∀ x, (spillRegion initial).Contains x → out.mem.read x = (savedMemory initial).read x := by
+      (∀ x, (spillRegion initial).Contains x → out.mem.read x = (savedMemory initial).read x) ∧
+      events = Crypto.AES128CTR.X86_64.wrapperSuccessEvents child ∧
+      CtrReady p initial child packet.bytes node iv := by
   obtain ⟨iv, child, tick, decoded, setup, ready, nextPC, header, length, direction, savedSpill⟩ := entry.mask_scheduled size peer start
-  obtain ⟨out, events, call, inner, cpu, authority, memory, event, ran, ticks, returned, scope, platform, bytes, grants, frame⟩ :=
+  obtain ⟨out, events, call, inner, cpu, authority, memory, event, ran, ticks, returned, scope, platform, bytes, grants, frame, exactEvents⟩ :=
     entry.unmask_call ready peer tick
   have pc : out.rip = p.wrapper + 192#64 := returned.returns.trans (by rw [cpu]; exact nextPC)
   have stack : out.regs.get .rsp = privateStack initial := by
@@ -73,7 +75,7 @@ theorem Entry.mask_unmasked {p : Program} {a : Authority} {initial : Cpu} {packe
   rw [ready.ptr.output] at bytes
   have df := (congrArg (·.2.2.2.2.2) platform).trans direction
   refine ⟨iv, child, out, tick, call, inner, events, decoded, setup, cpu, authority, memory, event, ran, ticks,
-    grants, platform, ⟨pc, returned.live, df, stack, keepHeader.trans header, keepLength.trans length, images, initialShared, ivBytes, bytes⟩, ?_⟩
+    grants, platform, ⟨pc, returned.live, df, stack, keepHeader.trans header, keepLength.trans length, images, initialShared, ivBytes, bytes⟩, ?_, exactEvents, ready⟩
   intro x held
   refine (frame x (entry.spill_protected held) ?_).trans (savedSpill x held)
   rw [scope]

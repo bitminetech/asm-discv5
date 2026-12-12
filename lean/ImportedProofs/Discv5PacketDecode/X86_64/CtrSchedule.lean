@@ -118,21 +118,22 @@ theorem Entry.unmask_call {p : Program} {a : Authority} {initial child : Cpu} {p
       WrapperResult call out ∧ call.scope = wrapperScope p.ctr child 520 520 ∧ platformState out = platformState child ∧
       EncodedByteList (byteView out.mem) (child.regs.get .rcx) (maskOutput packet.bytes node iv) ∧
       (∀ e ∈ events, CallAccess (p.scope initial packet.size) (ReportedAccess e.1 e.2.1 e.2.2)) ∧
-      ∀ x, (p.scope initial packet.size).protected x →
-        ¬call.scope.exclusive x → out.mem.read x = child.mem.read x := by
-  obtain ⟨call, cpu, auth, scope, referenceEq⟩ := entry.ctr_invocation ready
+      (∀ x, (p.scope initial packet.size).protected x →
+        ¬call.scope.exclusive x → out.mem.read x = child.mem.read x) ∧
+      events = wrapperSuccessEvents child := by
+  obtain ⟨call, cpu, auth, scope, referenceEq, room⟩ := entry.ctr_invocation ready
   have inside : CtrScopeInside (p.scope initial packet.size) call.scope := scope.symm ▸
     entry.ctr_scope_inside ready.ptr
   let inner : call.Environment := inside.environment peer tick
-  obtain ⟨out, events, ran, bound, result, grants⟩ := ctr_returns call inner
+  obtain ⟨out, ran, bound, result, grants⟩ := ctr_success_scheduled call inner room
   have output := (result.output (maskOutput packet.bytes node iv)
     (congrArg Prod.snd referenceEq)).2.2
   have platform := ctr_keeps_platform ran
   rw [cpu] at platform output
   have frame := ctr_scope_frame ran grants
     (held := (p.scope initial packet.size).protected) (fun i s x h => peer.keeps (tick + i) s x h)
-  refine ⟨out, events, call, inner, cpu, auth, fun _ _ => rfl, fun _ _ => rfl, ran, bound, result, scope,
-    platform, output, ?_, ?_⟩
+  refine ⟨out, wrapperSuccessEvents call.cpu, call, inner, cpu, auth, fun _ _ => rfl, fun _ _ => rfl, ran, bound, result, scope,
+    platform, output, ?_, ?_, congrArg wrapperSuccessEvents cpu⟩
   · intro e present
     obtain ⟨r, w, release, protect⟩ := grants e present
     exact ⟨fun x h => inside.read x (r x h), fun x h => inside.write x (w x h), release, protect⟩

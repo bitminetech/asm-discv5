@@ -23,12 +23,20 @@ private def versionPath : List (Nat × Instr) :=
   [(233, loadHeaderByte .rcx 6), (238, loadHeaderByte .rdx 7),
     (243, shiftVersionHigh), (246, combineVersion), (248, rejectVersion)]
 
+def versionEvents (p : Program) (plain : Val) : List Event :=
+  [(p.wrapper + 233#64, loadHeaderByte .rcx 6, [⟨false, plain + 6#64, 1⟩]),
+   (p.wrapper + 238#64, loadHeaderByte .rdx 7, [⟨false, plain + 7#64, 1⟩]),
+   (p.wrapper + 243#64, shiftVersionHigh, []),
+   (p.wrapper + 246#64, combineVersion, []),
+   (p.wrapper + 248#64, rejectVersion, [])]
+
 set_option maxRecDepth 12000 in
 theorem Entry.version_replay {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node)
     (pc : s.rip = p.wrapper + 233#64) (live : s.ms = none)
     (plain : s.regs.get .r15 = plaintextBase initial) (images : Images p s) :
-    ∃ trace : List Event, Replay p.wrapper p.calls a s trace (versionGuard s) := by
+    ∃ trace : List Event, Replay p.wrapper p.calls a s trace (versionGuard s) ∧
+      trace = versionEvents p (plaintextBase initial) := by
   let high := step (loadHeaderByte .rcx 6) s
   let low := step (loadHeaderByte .rdx 7) high
   let shifted := step shiftVersionHigh low
@@ -65,6 +73,23 @@ theorem Entry.version_replay {p : Program} {a : Authority} {initial s : Cpu} {pa
       rw [highPlain] at hit
       exact entry.plaintext_read (offset := 7) (by decide) hit
   obtain ⟨trace, ran⟩ := entry.execute_path images path
-  exact ⟨trace, ran.replay⟩
+  refine ⟨trace, ran.replay, ?_⟩
+  have firstSeen : localAccesses s (loadHeaderByte .rcx 6) =
+      some [⟨false, plaintextBase initial + 6#64, 1⟩] := by
+    simp [localAccesses, loadHeaderByte, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, plain]
+  have secondSeen : localAccesses high (loadHeaderByte .rdx 7) =
+      some [⟨false, plaintextBase initial + 7#64, 1⟩] := by
+    simp [localAccesses, loadHeaderByte, adr, Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess,
+      Ea.addr, Ea.offset, Size.bytes, highPlain]
+  have shiftSeen : localAccesses low shiftVersionHigh = some [] := rfl
+  have combineSeen : localAccesses shifted combineVersion = some [] := rfl
+  have rejectSeen : localAccesses combined rejectVersion = some [] := rfl
+  rw [ran.events_eq]
+  change [(s.rip, _, (localAccesses s _).getD []), (high.rip, _, (localAccesses high _).getD []),
+    (low.rip, _, (localAccesses low _).getD []), (shifted.rip, _, (localAccesses shifted _).getD []),
+    (combined.rip, _, (localAccesses combined _).getD [])] = _
+  rw [pc, highIP, lowIP, shiftedIP, combinedIP, firstSeen, secondSeen, shiftSeen, combineSeen, rejectSeen]
+  rfl
 
 end Discv5.PacketDecode.X86_64

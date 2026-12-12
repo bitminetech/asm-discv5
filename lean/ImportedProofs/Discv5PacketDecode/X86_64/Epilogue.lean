@@ -20,7 +20,8 @@ set_option maxRecDepth 16000 in
 theorem Entry.epilogue_replay {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (pc : s.rip = p.wrapper + 741#64)
     (live : s.ms = none) (stack : s.regs.get .rsp = privateStack initial) (images : Images p s) :
-    ∃ trace, Replay p.wrapper p.calls a s trace (step returnInst (runLinear restore s)) := by
+    ∃ trace, Replay p.wrapper p.calls a s trace (step returnInst (runLinear restore s)) ∧
+      trace = linearEvents (restore ++ [returnInst]) s := by
   let s0 := step release s
   have s0Step := step_release s live
   have s0PC : s0.rip = p.wrapper + 748#64 := by simp [s0, s0Step, pc, BitVec.add_assoc]
@@ -142,6 +143,45 @@ theorem Entry.epilogue_replay {p : Program} {a : Authority} {initial s : Cpu} {p
         (by simpa [returnRegion] using hit)
     exact .inl (.inr (.inr (.inl held)))
   obtain ⟨trace, ran⟩ := entry.execute_path images path
-  exact ⟨trace, ran.replay⟩
+  exact ⟨trace, ran.replay, ran.events_eq⟩
+
+private theorem pops_public (pops : List (GPR × Nat))
+    (nonStack : ∀ q ∈ pops, GPR.rsp ≠ q.1)
+    {s t : Cpu} (pc : s.rip = t.rip) (sp : s.regs.get .rsp = t.regs.get .rsp)
+    (liveS : s.ms = none) (liveT : t.ms = none) :
+    linearEvents (pops.map (fun q => restoreReg q.1 q.2) ++ [returnInst]) s =
+      linearEvents (pops.map (fun q => restoreReg q.1 q.2) ++ [returnInst]) t := by
+  induction pops generalizing s t with
+  | nil =>
+    simp only [List.map_nil, List.nil_append, linearEvents, pc]
+    have observe (state : Cpu) : Crypto.HMACSHA256.X86_64.localAccesses state returnInst =
+        some [⟨false, state.regs.get .rsp, 8⟩] := rfl
+    rw [observe, observe, sp]
+  | cons head tail ih =>
+    have nonStackHead := nonStack head (List.mem_cons_self ..)
+    have observe (state : Cpu) : Crypto.HMACSHA256.X86_64.localAccesses state (restoreReg head.1 head.2) =
+        some [⟨false, state.regs.get .rsp, 8⟩] := rfl
+    simp only [List.map_cons, List.cons_append, linearEvents, observe, pc, sp, true_and, List.cons.injEq]
+    apply ih (fun q h => nonStack q (.tail _ h))
+    · rw [step_restore _ liveS _ _ nonStackHead, step_restore _ liveT _ _ nonStackHead, pc]
+    · rw [step_restore _ liveS _ _ nonStackHead, step_restore _ liveT _ _ nonStackHead]
+      simp [Regs.get_set_ne, Ne.symm nonStackHead, sp]
+    · rw [step_restore _ liveS _ _ nonStackHead]; exact liveS
+    · rw [step_restore _ liveT _ _ nonStackHead]; exact liveT
+
+theorem restore_public {s t : Cpu} (pc : s.rip = t.rip) (sp : s.regs.get .rsp = t.regs.get .rsp)
+    (liveS : s.ms = none) (liveT : t.ms = none) :
+    linearEvents (restore ++ [returnInst]) s = linearEvents (restore ++ [returnInst]) t := by
+  let pops : List (GPR × Nat) := [(.r15, 2), (.r14, 2), (.r13, 2), (.r12, 2), (.rbp, 1), (.rbx, 1)]
+  change linearEvents (release :: (pops.map (fun q => restoreReg q.1 q.2) ++ [returnInst])) s =
+    linearEvents (release :: (pops.map (fun q => restoreReg q.1 q.2) ++ [returnInst])) t
+  have noAccess (state : Cpu) : Crypto.HMACSHA256.X86_64.localAccesses state release = some [] := rfl
+  simp only [linearEvents, pc, noAccess, List.cons.injEq, true_and]
+  apply pops_public pops (by decide)
+  · rw [step_release _ liveS, step_release _ liveT, pc]
+  · rw [step_release _ liveS, step_release _ liveT]
+    simp [sp]
+  · rw [step_release _ liveS]; exact liveS
+  · rw [step_release _ liveT]; exact liveT
 
 end Discv5.PacketDecode.X86_64

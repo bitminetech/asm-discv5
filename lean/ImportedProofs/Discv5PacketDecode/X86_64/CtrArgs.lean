@@ -47,6 +47,18 @@ theorem Entry.node_key {p : Program} {a : Authority} {initial : Cpu} {packet : B
 
 private def ctrPath : List (Nat × Instr) := [168, 171, 175, 179].zip setCtrArguments
 
+def callEvent (p : Program) (callee : Callee) (stack : Val) : Crypto.X86_64.Event :=
+  (callee.pc p, callee.op p, [⟨true, stack - 8#64, 8⟩])
+
+def ctrArgumentEvents (p : Program) (stack : Val) : List Crypto.X86_64.Event :=
+  (ctrPath.map fun (off, op) => (p.wrapper + BitVec.ofNat 64 off, op, [])) ++ [callEvent p .ctr stack]
+
+theorem ctr_argument_events {p : Program} {s : Cpu} (pc : s.rip = p.wrapper + 168#64) (live : s.ms = none) :
+    linearEvents setCtrArguments s = ctrPath.map (fun (off, op) => (p.wrapper + BitVec.ofNat 64 off, op, [])) := by
+  simp only [linearEvents, setCtrArguments, step_move, step_pointer, live]
+  simp [ctrPath, setCtrArguments, pc, BitVec.add_assoc, Crypto.HMACSHA256.X86_64.localAccesses,
+    Crypto.X86_64.dataAccesses, Crypto.X86_64.operandAccess, move, pointer]
+
 private theorem Entry.ctr_args_path {p : Program} {a : Authority} {initial current : Cpu} {packet : ByteList}
     {node : NodeId} (entry : Entry p a initial packet node) (images : Images p current)
     (pc : current.rip = p.wrapper + 168#64) (live : current.ms = none) :
@@ -78,7 +90,8 @@ theorem Entry.ctr_args {p : Program} {a : Authority} {initial current : Cpu} {pa
       CtrReady p initial child packet.bytes node iv ∧
       Discv5.Copy.X86_64.continuation child = p.wrapper + 192#64 ∧
       child.regs.get .r12 = initial.regs.get .rdx ∧ child.regs.r14 = BitVec.ofNat 64 packet.bytes.size ∧
-      ∀ x, ¬(childSlot initial).Contains x → child.mem.read x = current.mem.read x := by
+      (∀ x, ¬(childSlot initial).Contains x → child.mem.read x = current.mem.read x) ∧
+      trace = ctrArgumentEvents p (privateStack initial) := by
   obtain ⟨setupEvents, ran⟩ := entry.ctr_args_path images pc live
   let before := runLinear setCtrArguments current
   let child := CallState before p.ctr
@@ -126,7 +139,7 @@ theorem Entry.ctr_args {p : Program} {a : Authority} {initial current : Cpu} {pa
     exact fun h => regionSlices_disjoint _ 1424 8 1952 8 entry.stack_valid (by decide)
       (by change 1960 ≤ 2544; decide) _ ⟨h, held⟩
   refine ⟨_, child, all, ⟨ptr, callLive, rfl, entry.called_images loaded beforeSP _, ?_, ?_, childInput,
-    childCap, ?_⟩, ?_, keptHeader.trans ivPtr, keptLength.trans length, childHold⟩
+    childCap, ?_⟩, ?_, keptHeader.trans ivPtr, keptLength.trans length, childHold, ?_⟩
   · intro i
     rw [ptr.key]
     change child.mem.read (Crypto.ChaCha20.atByte initial.regs.rsi i.val) = _
@@ -148,5 +161,6 @@ theorem Entry.ctr_args {p : Program} {a : Authority} {initial current : Cpu} {pa
     exact (entry.continuation_site .ctr atCall).2
   · rw [call_return_slot, atCall, Callee.pc, BitVec.add_assoc]
     rfl
+  · rw [ran.events_eq, ctr_argument_events pc live, atCall, beforeSP, ctrArgumentEvents, callEvent]
 
 end Discv5.PacketDecode.X86_64

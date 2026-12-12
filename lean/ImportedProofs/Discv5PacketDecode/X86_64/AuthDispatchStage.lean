@@ -25,19 +25,23 @@ structure AuthReady (p : Program) (initial out : Cpu) (packet : ByteList)
 
 attribute [local irreducible] Mem.readSize
 
+def authStartEvents (p : Program) (initial : Cpu) (flag : UInt8) : List Event :=
+  authRecordEvents p initial ++ authDispatchEvents p (flag.toBitVec.zeroExtend 64)
+
 set_option maxRecDepth 14000 in
 theorem Entry.auth_dispatch_stage {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
     (ready : AssociatedReady p initial s packet node iv)
     (peer : Environment (p.scope initial packet.size)) (tick : Nat) :
     ∃ trace out, Schedule p.wrapper p.calls a peer tick s trace out ∧ AuthReady p initial out packet node iv ∧
-      ∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 200 24).Contains x →
-        out.mem.read x = s.mem.read x := by
+      (∀ x, (p.scope initial packet.size).protected x → ¬(headerSlice initial 200 24).Contains x →
+        out.mem.read x = s.mem.read x) ∧
+      trace = authStartEvents p initial (clearFlag packet node iv) := by
   let start := runLinear initAuthRecord s
-  obtain ⟨steps, init⟩ := entry.init_auth_record_replay ready.pc ready.live ready.stack ready.header ready.images
+  obtain ⟨steps, init, initEvents⟩ := entry.init_auth_record_replay ready.pc ready.live ready.stack ready.header ready.images
   obtain ⟨pc, live, initMem, head, sp, ptr, flag, count⟩ := init_auth_record_state s ready.live
   have go : start.rip = p.wrapper + 487#64 := by rw [pc, ready.pc, BitVec.add_assoc]; rfl
-  obtain ⟨decisions, out, tested, next, resultMem, regs, running⟩ :=
+  obtain ⟨decisions, out, tested, testedEvents, next, resultMem, regs, running⟩ :=
     entry.auth_dispatch go live (entry.replay_images ready.images init)
   have replay := init.append tested
   obtain ⟨memory, schedule, held⟩ := entry.schedule_replay replay peer tick
@@ -82,7 +86,7 @@ theorem Entry.auth_dispatch_stage {p : Program} {a : Authority} {initial s : Cpu
     exact (entry.initialized_record_frame ready.header x (outsideStack x sits)).trans (ready.plaintext i hi)
   refine ⟨steps ++ decisions, _, schedule, ⟨target, running, ?_, ?_, ?_, ?_,
     entry.images_frame (entry.replay_images ready.images replay) (fun x h => held x (.inl h)), ?_,
-    entry.clear_bytes_frame clear held, recOut⟩, ?_⟩
+    entry.clear_bytes_frame clear held, recOut⟩, ?_, ?_⟩
   · exact (congrArg (·.2.2.2.2.2) replay.platform).trans ready.direction
   · rw [regs, sp, ready.stack]
   · rw [regs, head, ready.header]
@@ -92,5 +96,6 @@ theorem Entry.auth_dispatch_stage {p : Program} {a : Authority} {initial s : Cpu
   · intro x owned outside
     exact (held x owned).trans ((congrArg (fun m : Mem => m.read x) (resultMem.trans initMem)).trans
       (entry.initialized_record_frame ready.header x outside))
+  · rw [initEvents, testedEvents, flagValue, authStartEvents]
 
 end Discv5.PacketDecode.X86_64

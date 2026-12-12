@@ -18,9 +18,9 @@ theorem Entry.version_stage {p : Program} {a : Authority} {initial s : Cpu} {pac
     (passed : (clearBytes packet node iv).take 6 = PROTOCOL_ID) (size : WellSized packet)
     (peer : Environment (p.scope initial packet.size)) (tick : Nat) :
     ∃ (events : List Event) (out : Cpu), Schedule p.wrapper p.calls a peer tick s events out ∧
-      VersionChecked p initial out packet node iv := by
+      VersionChecked p initial out packet node iv ∧ events = versionEvents p (plaintextBase initial) := by
   have pc : s.rip = p.wrapper + 233#64 := ready.pc.trans (if_pos passed)
-  obtain ⟨events, ran⟩ := entry.version_replay pc ready.live ready.source ready.images
+  obtain ⟨events, ran, exactEvents⟩ := entry.version_replay pc ready.live ready.source ready.images
   let result := versionGuard s
   have code (i : Nat) (fit : i < extent) :
       (p.scope initial packet.size).protected (p.wrapper + BitVec.ofNat 64 i) :=
@@ -48,6 +48,6 @@ theorem Entry.version_stage {p : Program} {a : Authority} {initial s : Cpu} {pac
     ⟨⟨live, (congrArg (·.2.2.2.2.2) ran.platform).trans ready.direction, sp.trans ready.stack, header.trans ready.header, length.trans ready.length,
       source.trans ready.source, images, fun x h => (stable x (.inl h)).trans (ready.shared x h),
       entry.header_iv_borrowed ready.ivBytes stable, entry.clear_bytes_frame ready.plaintext stable,
-      fun x h => (stable x (entry.spill_protected h)).trans (ready.spills x h)⟩, target⟩⟩
+      fun x h => (stable x (entry.spill_protected h)).trans (ready.spills x h)⟩, target⟩, exactEvents⟩
 
 end Discv5.PacketDecode.X86_64

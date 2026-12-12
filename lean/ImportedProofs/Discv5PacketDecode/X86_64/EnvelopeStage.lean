@@ -35,6 +35,10 @@ structure EnvelopeChecked (p : Program) (initial out : Cpu) (packet : ByteList)
   count : (out.regs.get .rax).toNat = authSize (clearBytes packet node iv)
   savedCount : out.mem.readSize .q (privateStack initial + 1048#64) = out.regs.get .rax
 
+def envelopeEvents (p : Program) (initial : Cpu) (flag : UInt8) (size count : Nat) : List Event :=
+  authLengthEvents p initial ++ envelopeGuardEvents p (privateStack initial)
+    (flag.toBitVec.zeroExtend 64) (size - 39) count
+
 theorem Entry.envelope_stage {p : Program} {a : Authority} {initial s : Cpu} {packet : ByteList}
     {node : NodeId} {iv : Block} (entry : Entry p a initial packet node)
     (ready : ClearPrefix p initial s packet node iv) (pc : s.rip = p.wrapper + 291#64)
@@ -42,14 +46,16 @@ theorem Entry.envelope_stage {p : Program} {a : Authority} {initial s : Cpu} {pa
     (peer : Environment (p.scope initial packet.size)) (tick : Nat) :
     ∃ (events : List Event) (out : Cpu), Schedule p.wrapper p.calls a peer tick s events out ∧
       EnvelopeChecked p initial out packet node iv ∧
-      ∀ x, (headerRegion initial).Contains x → out.mem.read x = s.mem.read x := by
-  obtain ⟨lengthTrace, lengthRun⟩ := entry.auth_length_replay ready pc
+      (∀ x, (headerRegion initial).Contains x → out.mem.read x = s.mem.read x) ∧
+      events = envelopeEvents p initial (clearFlag packet node iv) packet.bytes.size
+        (authSize (clearBytes packet node iv)) := by
+  obtain ⟨lengthTrace, lengthRun, lengthEvents⟩ := entry.auth_length_replay ready pc
   let prepared := runLinear authLengthPrefix s
   obtain ⟨lengthPC, live, count, available, memory, header, r14, source, sp⟩ := auth_length_state s ready.live
   have atGuard : prepared.rip = p.wrapper + 318#64 := by rw [lengthPC, pc, BitVec.add_assoc]; rfl
   have preparedSP : prepared.regs.get .rsp = privateStack initial := sp.trans ready.stack
   have preparedImages := entry.replay_images ready.images lengthRun
-  obtain ⟨guardTrace, guardRun⟩ := entry.envelope_replay atGuard live preparedSP preparedImages
+  obtain ⟨guardTrace, guardRun, guardEvents⟩ := entry.envelope_replay atGuard live preparedSP preparedImages
   let result := envelopeGuard prepared
   have all := lengthRun.append guardRun
   obtain ⟨branch, regs, guardMemory, guardLive⟩ := envelope_state p.wrapper prepared live atGuard
@@ -139,6 +145,7 @@ theorem Entry.envelope_stage {p : Program} {a : Authority} {initial s : Cpu} {pa
     rw [regs, countValue]
   exact ⟨lengthTrace ++ guardTrace, {result with mem := outMem}, scheduled,
     ⟨finalPrefix, target, entry.flag_words_borrowed preparedFlags memoryHeld, outCount, stackWord⟩,
-    headerHeld⟩
+    headerHeld, by rw [lengthEvents, guardEvents, preparedSP, preparedFlags.stack,
+      availableSize, countValue, envelopeEvents]⟩
 
 end Discv5.PacketDecode.X86_64

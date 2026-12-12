@@ -20,9 +20,9 @@ private theorem Entry.decode_auth {p : Program} {a : Authority} {initial s : Cpu
         (decodedHeader packet node iv nonce)) := by
   let t := tick + first.length
   obtain ⟨aSteps, aChild, aOut, bSteps, bChild, associated, aCopy, bCopy, aRun, acRun,
-    bRun, bcRun, fields, associatedFrame⟩ := entry.associated_scheduled envelope passed peer t
+    bRun, bcRun, fields, associatedFrame, _, _, _, _⟩ := entry.associated_scheduled envelope passed peer t
   let tAuth := t + aSteps.length + aCopy.length + bSteps.length + bCopy.length
-  obtain ⟨dispatchSteps, dispatched, dispatchRun, ready, dispatchFrame⟩ :=
+  obtain ⟨dispatchSteps, dispatched, dispatchRun, ready, dispatchFrame, _⟩ :=
     entry.auth_dispatch_stage fields peer tAuth
   obtain ⟨authSteps, authenticated, authRun, result, authFrame⟩ :=
     entry.auth_stage ready passed peer (tAuth + dispatchSteps.length)
@@ -80,7 +80,7 @@ theorem Entry.decode_call {p : Program} {a : Authority} {initial : Cpu} {packet 
   by_cases size : WellSized packet
   swap
   · exact entry.reject_size peer tick size
-  obtain ⟨iv, clear, first, ivValue, maskRun, ready, saved⟩ := entry.decode_start size peer tick
+  obtain ⟨iv, clear, first, ivValue, maskRun, ready, saved, _⟩ := entry.decode_start size peer tick
   have allowed : ¬(packet.bytes.size < MIN_PACKET_SIZE ∨ MAX_PACKET_SIZE < packet.bytes.size) := by
     change ¬(packet.bytes.size < 63 ∨ 1280 < packet.bytes.size)
     omega
@@ -91,7 +91,7 @@ theorem Entry.decode_call {p : Program} {a : Authority} {initial : Cpu} {packet 
     rw [unmasked_agrees]
     rfl
   rw [ref]
-  obtain ⟨protocolSteps, afterProtocol, protocolRun, protocol⟩ :=
+  obtain ⟨protocolSteps, afterProtocol, protocolRun, protocol, _⟩ :=
     entry.protocol_stage size ready saved peer (tick + first.length)
   have testedProtocol := maskRun.append (.scalar protocolRun (.finish _ _))
   by_cases name : (clearBytes packet node iv).take 6 = PROTOCOL_ID
@@ -102,7 +102,7 @@ theorem Entry.decode_call {p : Program} {a : Authority} {initial : Cpu} {packet 
     rw [no]
     exact entry.finish_rejection peer testedProtocol (protocol.pc.trans (if_neg name))
       protocol.live protocol.stack protocol.images protocol.spills protocol.shared
-  obtain ⟨versionSteps, afterVersion, versionRun, version⟩ :=
+  obtain ⟨versionSteps, afterVersion, versionRun, version, _⟩ :=
     entry.version_stage protocol name size peer _
   have testedVersion := testedProtocol.append (.scalar versionRun (.finish _ _))
   by_cases old : ((clearBytes packet node iv).drop 6).take 2 = [0, 0]
@@ -113,9 +113,9 @@ theorem Entry.decode_call {p : Program} {a : Authority} {initial : Cpu} {packet 
     exact entry.finish_rejection peer testedVersion (version.pc.trans (if_pos old))
       version.live version.stack version.images version.spills version.shared
   obtain ⟨nonce, nonceSteps, nonceChild, afterNonce, nonceCopy, nonceValue, nonceRun, copiedNonce, _,
-    noncePC, nonceReady, nonceBytes, flags⟩ := entry.nonce_scheduled version old size peer _
+    noncePC, nonceReady, nonceBytes, flags, _, _⟩ := entry.nonce_scheduled version old size peer _
   have ranNonce := testedVersion.append (.scalar nonceRun (.copy copiedNonce (.finish _ _)))
-  obtain ⟨envelopeSteps, afterEnvelope, envelopeRun, envelope, headerHeld⟩ :=
+  obtain ⟨envelopeSteps, afterEnvelope, envelopeRun, envelope, headerHeld, _⟩ :=
     entry.envelope_stage nonceReady noncePC flags size peer _
   have ranEnvelope := ranNonce.append (.scalar envelopeRun (.finish _ _))
   have policy := decodeClear_after_static packet.bytes.size iv (clearBytes packet node iv)
