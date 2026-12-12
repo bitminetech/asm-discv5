@@ -4,7 +4,7 @@ namespace Discv5.ShellReceive.X86_64.Windows
 
 open X86 Discv5.Baseline
 open Discv5.Bucket.X86_64 (spillAddress spillRegister spill_one_less spills push_effect writeN_outside offset_in
-  read_write_word read_word_unchanged)
+  read_write_word read_word_unchanged call_effect)
 
 set_option maxRecDepth 4096
 
@@ -254,5 +254,80 @@ theorem reaches_first_clock_call {g api table socket deadline owner}
   · intro k fit
     rw [mem]
     exact saved_registers entry k fit
+
+def firstClockCall : Instr := ⟨.call (.rel (-863)), 5⟩
+
+def firstClockState (owner s : Cpu) : Cpu :=
+  (s.push .q (owner.rip + 0x1f)).setRip (clockPC owner.rip)
+
+theorem stack_offset {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) {off : Nat} (fits : off < 296) :
+    (stack owner).Contains ((stack owner).base + BitVec.ofNat 64 off) :=
+  offset_in (entry.regionsValid _ (by simp [ownerWrites])) fits
+
+theorem clock_return_word_in_stack {g api table socket deadline owner}
+    (entry : Entry g api table socket deadline owner) {j : Nat} (fits : j < 8) :
+    (stack owner).Contains (localBase owner - 8#64 + BitVec.ofNat 64 j) := by
+  have base : localBase owner - 8#64 = (stack owner).base + 40#64 := by
+    change owner.regs.rsp - 248#64 - 8#64 = owner.regs.rsp - 296#64 + 40#64
+    rw [BitVec.sub_sub]
+    simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    rfl
+  rw [base, BitVec.add_assoc, show 40#64 = BitVec.ofNat 64 40 from rfl, ← BitVec.ofNat_add]
+  exact stack_offset entry (by omega)
+
+theorem first_clock_call_replay {g api table socket deadline owner s}
+    (entry : Entry g api table socket deadline owner) (frame : Frame owner s)
+    (live : s.ms = none) (pc : s.rip = owner.rip + 26) (rsp : s.regs.rsp = localBase owner) :
+    Replay g api owner socket s none [.nativeInstruction (observe s firstClockCall)] []
+      (firstClockState owner s) none ∧
+    (firstClockState owner s).ms = none ∧
+    (firstClockState owner s).rip = clockPC owner.rip ∧
+    (firstClockState owner s).regs.rsp = localBase owner - 8#64 ∧
+    resume (firstClockState owner s) = owner.rip + 0x1f ∧ Frame owner (firstClockState owner s) := by
+  let clockRegion := Discv5.ShellNow.X86_64.Windows.text (clockPC owner.rip)
+  have clockLinked : clockRegion ∈ linkedCode owner := by simp [clockRegion, linkedCode]
+  have valid := entry.regionsValid clockRegion (by simp [clockLinked])
+  have clockInside : clockRegion.Contains (clockPC owner.rip) := by
+    have start := offset_in valid (i := 0) (by
+      change 0 < Discv5.ShellNow.X86_64.Windows.image.length
+      decide)
+    change clockRegion.Contains (clockPC owner.rip + 0#64) at start
+    simpa only [BitVec.add_zero] using start
+  have target : s.rip + 5#64 + (-863#64) = clockPC owner.rip := by
+    rw [pc]
+    simp only [BitVec.add_assoc, clockPC, BitVec.sub_eq_add_neg]
+    rfl
+  have link : s.rip + 5#64 = owner.rip + 0x1f := by rw [pc, BitVec.add_assoc]; rfl
+  have executed : step firstClockCall s = firstClockState owner s := by
+    rw [firstClockCall, call_effect _ _ live (target ▸ (entry.execute clockRegion clockLinked _ clockInside).2)]
+    change (s.push .q (s.rip + 5#64)).setRip (s.rip + 5#64 + (-863#64)) = _
+    rw [target, link]
+    rfl
+  have region : (⟨owner.rip, body.length⟩ : Region) ∈ linkedCode owner := by simp [linkedCode, codeRegions]
+  have loaded := stable_loaded entry frame region entry.wrapper
+  have granted : AccessLoan g owner s firstClockCall := by
+    constructor
+    · intro p n seen
+      contradiction
+    · intro p n seen
+      change some (s.regs.rsp - 8#64, 8) = some (p, n) at seen
+      rw [Option.some.injEq, Prod.mk.injEq] at seen
+      obtain ⟨rfl, rfl⟩ := seen
+      rw [rsp]
+      exact ⟨fun j fits => ⟨stack owner, by simp [ownerWrites], clock_return_word_in_stack entry fits⟩,
+        fun j fits => entry.writes _ (by simp [ownerWrites]) _ (clock_return_word_in_stack entry fits)⟩
+  have replay := retire_wrapper (error := none) entry loaded ⟨10, by decide⟩ live pc (by decide +kernel) granted
+  rw [executed] at replay
+  refine ⟨replay, live, rfl, ?_, ?_, ?_⟩
+  · change s.regs.rsp - 8#64 = _
+    rw [rsp]
+  · exact read_write_word _ _ _
+  · intro a outside
+    change (s.mem.writeN (s.regs.rsp - 8#64) (owner.rip + 0x1f) 8).read a = owner.mem.read a
+    rw [writeN_outside, frame a outside]
+    intro j fits same
+    rw [rsp] at same
+    exact outside _ (by simp [ownerWrites]) (same ▸ clock_return_word_in_stack entry fits)
 
 end Discv5.ShellReceive.X86_64.Windows
