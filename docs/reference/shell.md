@@ -316,7 +316,8 @@ discv5_shell_close(context) -> status
 - On macOS, provide a valid, 8-byte-aligned, readable and writable 64-byte context containing a live owned unguarded blocking UDP descriptor or the closed sentinel. Supply an ABI-aligned stack with 80 readable and writable bytes below the entry stack pointer. On x86-64, also provide a readable 8-byte return slot and clear the direction flag.
 - For the checked macOS builds, use the linked dyld stub and `libSystem` binding for `close$NOCANCEL`. Keep the wrapper and loader code, loader data, context, and stack in disjoint regions. Keep the checked instructions, address mappings, return address, and loader data stable except for authorized dyld binding of the import slot. Serialize access to the same context and keep peer operations outside the caller’s context, stack, and live descriptor authority.
 
-- On Windows, use a context initialized by open or previous close. Call outside `DllMain`. Keep independent Winsock users from consuming the context’s startup reference or closing or operating on its socket during teardown.
+- On Windows, use a context initialized by open or previous close with an aligned, readable and writable 64-byte context. Provide a private readable and writable stack region below the ABI-aligned entry stack pointer. Use 64 bytes on ARM64 or 96 bytes on x86-64, with a separate readable eight-byte caller return slot and the direction flag clear on x86-64. Keep the code, named Winsock import slots, return address, stack, and context separate as required by the ABI. Use synchronous `closesocket` and `WSACleanup` imports and call outside `DllMain`.
+- On Windows, keep independent Winsock users from consuming the context’s startup reference or closing or operating on its socket during teardown. Each live peer must hold its own reference.
 - After Windows close, inspect the lifecycle field at offset 16. An unresolved outcome makes the context unavailable for open, send, receive, disposal or reinitialization until external reconciliation establishes both releases. Retain its ownership record while unresolved.
 
 ### Returns
@@ -326,9 +327,10 @@ discv5_shell_close(context) -> status
 
 ### Function does
 
-- Closes an open socket and marks the context closed.
+- On Linux and macOS, closes an open socket and marks the context closed.
 - macOS uses `close$NOCANCEL` so a pending deferred pthread cancellation cannot interrupt descriptor release at the close call.
-- Windows: then stops Winsock when `discv5_shell_open` started it.
+- On Windows, calls `closesocket` for a live socket. After socket release succeeds, or if the socket was already closed, calls `WSACleanup` for the context’s retained startup reference. Records either uncertain teardown outcome without discarding the corresponding ownership record. A later close of an unresolved context republishes that state without invoking either import.
+- On Windows, the wrapper address, import target addresses, context and stack addresses, continuation, socket field, lifecycle field, and native success tests are public. The x86-64 observation also includes the addresses written in the native home area. Native calls can set the thread’s Winsock last error. Timing inside Winsock is outside the wrapper’s timing model.
 
 ### Function never
 
@@ -353,6 +355,8 @@ discv5_shell_close(context) -> status
 - The trusted Linux environment dispatches `close` using syscall 3 on x86-64 and 57 on ARM64 and RISC-V. It eventually completes the operation and preserves the declared userspace state with the result in the ABI result register. A late error can follow descriptor detachment. [Linux close reference](../../lean/Reference/Discv5ShellCloseLinux.lean)
 - macOS ARM64 and x86-64. Each `equal` proof checks the linked wrapper, dyld stub and lazy binding helper, the 8-byte socket field, native ABI preservation, and permitted peer activity. It covers closed, already-bound, and lazy binding paths in at most 31 modeled steps. The wrapper and loader addresses, binding state, context address, stack pointer, continuation, and descriptor are public. [ARM64 requirements](../../lean/Requirements/Discv5ShellCloseARM64MacOS.lean) [x86-64 requirements](../../lean/Requirements/Discv5ShellCloseX86_64MacOS.lean)
 - The trusted macOS environment resolves the `libSystem` import with dyld, detaches the owned descriptor, and completes the call without retaining caller memory. A late `errno` can follow detachment. The descriptor number can be reused by another owner after detachment. [macOS close reference](../../lean/Reference/Discv5ShellCloseMacOS.lean)
+- Windows ARM64 and x86-64. Each `equal` proof checks the linked wrapper and both Winsock import thunks, native ABI preservation, frame and context grants, and permitted peer writes at any instruction prefix. Each wrapper returns within 37 modeled observations and issues at most two Winsock calls. The public trace depends on the entry and import addresses, stack and continuation, context address and teardown state, and the low 32-bit Winsock results. On x86-64 the offsets of permitted import home-area writes are also public. [ARM64 requirements](../../lean/Requirements/Discv5ShellCloseARM64Windows.lean) [x86-64 requirements](../../lean/Requirements/Discv5ShellCloseX86_64Windows.lean)
+- The trusted Winsock environment reports socket and startup-reference effects independently. An error can leave the corresponding release unresolved. The wrapper publishes the lifecycle outcome in the context and avoids further teardown calls on unresolved contexts. The resource model preserves other owners' references and unrelated descriptors. [Windows close reference](../../lean/Reference/Discv5ShellCloseWindows.lean)
 
 ## Function `discv5_shell_sockaddr`
 

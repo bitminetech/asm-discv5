@@ -493,6 +493,31 @@ def linked_windows_arm64_send(binary, tools, evidence, body, stubs, environment,
     return records
 
 
+def linked_windows_close(binary, tools, evidence, body, stubs, environment, imports, isa):
+    """Bind both executable thunks to their named read-only Winsock IAT entries."""
+    start = int(evidence["address"], 16)
+    records = []
+    for stub_image, operation, binding in zip(stubs, environment["operations"], imports, strict=True):
+        site = binding["offset"]
+        expected_stub = start + site + operation["stubDelta"]
+        if isa == "x86_64":
+            record = linked_x86_import(binary, tools, evidence, body, stub_image, binding, environment)
+            expected_slot = expected_stub + operation["iatDelta"]
+            width = 5
+        else:
+            record = linked_clock_import(binary, "windows", tools, evidence, body, stub_image, binding,
+                                         environment, [other for other in imports if other != binding])
+            expected_slot = (expected_stub & ~0xFFF) + operation["iatPageDelta"] + operation["iatOffset"]
+            width = 4
+        if record["stub"] != hex(expected_stub) or record["slot"] != hex(expected_slot):
+            raise ValueError(f"{binary}: {operation['operation']} uses a different reviewed thunk or IAT slot")
+        record.update({"apiAbi": environment["apiAbi"], "artifactSha256": evidence["sha256"],
+                       "stubEncoding": stub_image.hex(), "callEncoding": body[site:site + width].hex()})
+        records.append(record)
+    windows_send_slot_permissions(binary, (int(record["slot"], 16) for record in records))
+    return records
+
+
 def _slice(path, tools, section, address, length):
     base, data = tools["text_bytes"](path, section)
     start = address - base
@@ -743,6 +768,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         direct_got = claim["profile"] == registry["SHELL_MACOS_X86_CLOCK"]
         close_import = registry["system_macos_close_import"](claim)
         send_imports = registry["system_windows_send_imports"](claim)
+        windows_close = registry["system_windows_close_imports"](claim)
+        close_stubs = ()
         macos_send_imports = registry["system_macos_send_imports"](claim)
         macos_send_thunks = ()
         send_stubs = ()
@@ -755,9 +782,17 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             if clock_import is not None and rng_import is None:
                 clock_arguments(body, isa, claim["os"], environment)
             shell_calls = registry["shell_calls"](claim)
-            if environment is not None and clock_import is None and close_import is None and not (send_imports or macos_send_imports):
+            if environment is not None and clock_import is None and close_import is None and not (send_imports or macos_send_imports or windows_close):
                 syscall = environment.get("offset")
-            if send_imports:
+            if windows_close:
+                extent = claim["executableExtent"]
+                stub_len = 6 if isa == "x86_64" else 12
+                if len(body) != extent + 2 * stub_len:
+                    raise ValueError(f"{fn}: expected the exact caller and two PE import thunk images")
+                close_stubs = (body[extent:extent + stub_len], body[extent + stub_len:])
+                body = body[:extent]
+                (x86_calls if isa == "x86_64" else arm64_calls)(body, windows_close)
+            elif send_imports:
                 extent = claim["executableExtent"]
                 if len(body) != extent + 24:
                     raise ValueError(f"{fn}: expected the exact caller and two PE import thunk images")
@@ -838,7 +873,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                                              data_bindings={symbol: local_data},
                                              member="shell.o" if shell else "discv5.o",
                                              system_clock_import=close_import or (clock_import if os_name == "windows" or direct_got else None),
-                                             arm64_pe_imports=send_imports,
+                                             arm64_pe_imports=send_imports or (windows_close if isa == "arm64" else ()),
+                                             x86_pe_imports=windows_close if isa == "x86_64" else (),
                                              x86_macho_imports=macos_send_imports if isa == "x86_64" else ())
             if macos_send_thunks:
                 archive[symbol]["machoImportRelocations"] = [
@@ -891,7 +927,11 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     x86_import_call=(clock_import or close_import)["offset"]
                     if isa == "x86_64" and (clock_import or close_import) is not None else None,
                     x86_import_got=direct_got, x86_additional_syscalls=additional_syscalls,
-                    x86_macho_imports=macos_send_imports if isa == "x86_64" else ())[symbol]
+                    x86_macho_imports=macos_send_imports if isa == "x86_64" else (),
+                    x86_additional_imports=tuple(call["offset"] for call in windows_close) if isa == "x86_64" else ())[symbol]
+                if windows_close:
+                    record[name]["winsockCloseImports"] = linked_windows_close(
+                        binary, tools, record[name], body, close_stubs, environment, windows_close, isa)
                 if send_imports:
                     record[name]["winsockImports"] = linked_windows_arm64_send(
                         binary, tools, record[name], body, send_stubs, environment, shell_calls, send_imports)

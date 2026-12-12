@@ -323,7 +323,7 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
 
 
 def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=None, import_got=False,
-                    additional_syscalls=(), extra_got_calls=()):
+                    additional_syscalls=(), extra_got_calls=(), additional_imports=()):
     """Confirm instruction boundaries, direct calls and the approved Linux syscall."""
     end = start + len(body)
     disassembly = subprocess.check_output(
@@ -356,7 +356,10 @@ def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=Non
             if mnemonic != "syscall" or encoded != b"\x0f\x05":
                 raise ValueError(f"{binary}: unsupported x86-64 system transfer at {ip:#x}")
             syscalls.add(offset)
-    if next_ip != end or calls != set(bindings) | got_calls | (set() if import_call is None else {import_call}):
+    expected_calls = set(bindings) | got_calls | set(additional_imports)
+    if import_call is not None:
+        expected_calls.add(import_call)
+    if next_ip != end or calls != expected_calls:
         raise ValueError(f"{binary}: x86-64 decode or call offsets differ from the reviewed range")
     expected_syscalls = set(additional_syscalls)
     if syscall is not None:
@@ -412,7 +415,8 @@ def check_linked_mapping(binary, os_name, address, size):
 def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False,
                 system_clock_import=None, x86_syscall=None, x86_import_call=None, x86_import_got=False,
-                arm64_pe_imports=(), x86_additional_syscalls=(), arm64_macho_imports=(), x86_macho_imports=()):
+                arm64_pe_imports=(), x86_additional_syscalls=(), arm64_macho_imports=(),
+                x86_macho_imports=(), x86_pe_imports=(), x86_additional_imports=()):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -475,21 +479,29 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                     remaining = [reloc for reloc in remaining if reloc != binding]
                     actual[site + 2:site + 6] = expected[site + 2:site + 6]
                     import_relocations.append({"instruction": hex(address + site), "type": binding[1], "symbol": import_symbol})
-            if arm64_pe_imports or arm64_macho_imports:
-                import_os = "windows" if arm64_pe_imports else "macos"
-                if not archive or os_name != import_os or isa != "arm64" or (arm64_pe_imports and arm64_macho_imports):
-                    raise ValueError(f"{artifact}: import relocations require the reviewed ARM64 archive format")
+            if arm64_pe_imports or arm64_macho_imports or x86_pe_imports:
+                import_os = "windows" if arm64_pe_imports or x86_pe_imports else "macos"
+                import_isa = "x86_64" if x86_pe_imports else "arm64"
+                if not archive or os_name != import_os or isa != import_isa or sum(
+                    bool(group) for group in (arm64_pe_imports, arm64_macho_imports, x86_pe_imports)
+                ) != 1:
+                    raise ValueError(f"{artifact}: import relocations require the reviewed archive format")
                 undefined = subprocess.check_output(
                     ["llvm-nm", "--undefined-only", "--format=just-symbols", binary], text=True).splitlines()
-                for spec in arm64_pe_imports or arm64_macho_imports:
+                for spec in arm64_pe_imports or arm64_macho_imports or x86_pe_imports:
                     site = spec["offset"]
-                    binding = (address + site, spec["type"], spec["symbol"])
-                    if (remaining.count(binding) != 1 or actual[site:site + 4] != b"\x00\x00\x00\x94"
+                    reloc_site = site + (1 if x86_pe_imports else 0)
+                    binding = (address + reloc_site, spec["type"], spec["symbol"])
+                    encoding = b"\xe8\x00\x00\x00\x00" if x86_pe_imports else b"\x00\x00\x00\x94"
+                    if (remaining.count(binding) != 1 or actual[site:site + len(encoding)] != encoding
                         or undefined.count(spec["symbol"]) != 1):
                         raise ValueError(f"{artifact}: missing the reviewed import relocation at {site:#x} to {spec['symbol']}")
                     remaining = [reloc for reloc in remaining if reloc != binding]
-                    actual[site:site + 4] = expected[site:site + 4]
-                    import_relocations.append({"instruction": hex(binding[0]), "type": binding[1], "symbol": binding[2]})
+                    actual[reloc_site:reloc_site + 4] = expected[reloc_site:reloc_site + 4]
+                    entry = {"instruction": hex(address + site), "type": binding[1], "symbol": binding[2]}
+                    if x86_pe_imports:
+                        entry["relocation"] = hex(binding[0])
+                    import_relocations.append(entry)
             if archive and isa == "x86_64" and bindings:
                 applied, remaining = relocate_x86_data(actual, address, symbols, relocations, bindings, os_name)
             applied.extend(relocate_text(actual, address, isa, symbols, remaining, calls))
@@ -497,13 +509,13 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         if isa == "x86_64" and (calls or verify_leaf) and not archive:
             check_x86_calls(binary, address, actual, calls, x86_syscall, x86_import_call, x86_import_got,
-                            x86_additional_syscalls, [spec["offset"] for spec in x86_macho_imports])
+                            x86_additional_syscalls, [spec["offset"] for spec in x86_macho_imports], x86_additional_imports)
         record = {"sha256": digest, "address": hex(address), "offset": offset,
                   "length": len(expected), "localRelocations": applied}
         if clock_relocation is not None:
             record["clockImportRelocation"] = clock_relocation
         if import_relocations:
-            record["peImportRelocations" if arm64_pe_imports else "machoImportRelocations"] = import_relocations
+            record["peImportRelocations" if arm64_pe_imports or x86_pe_imports else "machoImportRelocations"] = import_relocations
         if bindings:
             record["localData"] = bind_data_bytes(binary, os_name, base, data, address, actual, isa, bindings,
                                                   archive_targets, relocations, archive)
@@ -524,7 +536,8 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
 
 
 def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindings=None, data_bindings=None,
-                  member="discv5.o", system_clock_import=None, arm64_pe_imports=(), arm64_macho_imports=(), x86_macho_imports=()):
+                  member="discv5.o", system_clock_import=None, arm64_pe_imports=(), arm64_macho_imports=(),
+                  x86_macho_imports=(), x86_pe_imports=()):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     if members.count(member) != 1:
         raise ValueError(f"{archive}: expected one {member} member")
@@ -534,7 +547,8 @@ def check_archive(archive, os_name, isa, images, verify_loader=False, call_bindi
         return check_image(obj, os_name, isa, images, archive=archive, verify_loader=verify_loader,
                            call_bindings=call_bindings, data_bindings=data_bindings,
                            system_clock_import=system_clock_import, arm64_pe_imports=arm64_pe_imports,
-                           arm64_macho_imports=arm64_macho_imports, x86_macho_imports=x86_macho_imports)
+                           arm64_macho_imports=arm64_macho_imports, x86_macho_imports=x86_macho_imports,
+                           x86_pe_imports=x86_pe_imports)
 
 
 def main():

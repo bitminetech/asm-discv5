@@ -89,6 +89,24 @@ WINDOWS_ARM64_SEND = {
     "error": {"operation": "WSAGetLastError", "offset": 132, "stubDelta": 3156,
               "iatPageDelta": 4096, "iatOffset": 2928},
 }
+SHELL_WINDOWS_ARM64_CLOSE = "linked-shell-windows-arm64-close"
+SHELL_WINDOWS_X86_CLOSE = "linked-shell-windows-x86-64-close"
+WINDOWS_ARM64_CLOSE = {
+    "operations": [
+        {"operation": "closesocket", "offset": 48, "stubDelta": 2656,
+         "iatPageDelta": 4096, "iatOffset": 2960},
+        {"operation": "WSACleanup", "offset": 72, "stubDelta": 2680,
+         "iatPageDelta": 4096, "iatOffset": 2920},
+    ],
+    "library": "WS2_32.dll", "apiAbi": "windows-arm64",
+}
+WINDOWS_X86_CLOSE = {
+    "operations": [
+        {"operation": "closesocket", "offset": 33, "stubDelta": 2959, "iatDelta": 5264},
+        {"operation": "WSACleanup", "offset": 56, "stubDelta": 3000, "iatDelta": 5160},
+    ],
+    "library": "WS2_32.dll", "apiAbi": "win64",
+}
 SHELL_MACOS_ARM64_SEND = "linked-shell-macos-arm64-eager-send"
 SHELL_MACOS_X86_SEND = "linked-shell-macos-x86-64-eager-send"
 
@@ -109,6 +127,8 @@ def macos_send_boundary(abi, send, error):
 MACOS_ARM64_SEND = macos_send_boundary("aapcs64", 116, 124)
 MACOS_X86_SEND = macos_send_boundary("sysv-x86-64", 111, 122)
 SHELL_ENVIRONMENT_TARGETS = {
+    SHELL_WINDOWS_ARM64_CLOSE: (("discv5_shell_close", "arm64", "windows"), WINDOWS_ARM64_CLOSE),
+    SHELL_WINDOWS_X86_CLOSE: (("discv5_shell_close", "x86_64", "windows"), WINDOWS_X86_CLOSE),
     SHELL_MACOS_ARM64_SEND: (("discv5_shell_send", "arm64", "macos"), MACOS_ARM64_SEND),
     SHELL_MACOS_X86_SEND: (("discv5_shell_send", "x86_64", "macos"), MACOS_X86_SEND),
     SHELL_WINDOWS_ARM64_SEND: (("discv5_shell_send", "arm64", "windows"), WINDOWS_ARM64_SEND),
@@ -233,6 +253,17 @@ def system_rng_import(claim):
                SHELL_WINDOWS_ARM64_RNG: {"symbol": "BCryptGenRandom", "type": "IMAGE_REL_ARM64_BRANCH26"},
                SHELL_WINDOWS_X86_RNG: {"symbol": "BCryptGenRandom", "type": "IMAGE_REL_AMD64_REL32"}}.get(claim["profile"])
     return None if binding is None else {**binding, "offset": environment_boundary(claim)["offset"]}
+
+
+def system_windows_close_imports(claim):
+    typ = {
+        SHELL_WINDOWS_ARM64_CLOSE: "IMAGE_REL_ARM64_BRANCH26",
+        SHELL_WINDOWS_X86_CLOSE: "IMAGE_REL_AMD64_REL32",
+    }.get(claim["profile"])
+    if typ is None:
+        return []
+    return [{"symbol": call["operation"], "type": typ, "offset": call["offset"]}
+            for call in environment_boundary(claim)["operations"]]
 
 
 def system_windows_send_imports(claim):

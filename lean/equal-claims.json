@@ -439,6 +439,68 @@
       "proofModule": "Equal.Discv5ShellCloseX86_64MacOS"
     },
     {
+      "function": "discv5_shell_close",
+      "isa": "arm64",
+      "os": "windows",
+      "profile": "linked-shell-windows-arm64-close",
+      "environment": {
+        "operations": [
+          {
+            "operation": "closesocket",
+            "offset": 48,
+            "stubDelta": 2656,
+            "iatPageDelta": 4096,
+            "iatOffset": 2960
+          },
+          {
+            "operation": "WSACleanup",
+            "offset": 72,
+            "stubDelta": 2680,
+            "iatPageDelta": 4096,
+            "iatOffset": 2920
+          }
+        ],
+        "library": "WS2_32.dll",
+        "apiAbi": "windows-arm64"
+      },
+      "entryAlignment": 4,
+      "executableExtent": 132,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellCloseARM64Windows",
+      "requirements": "Discv5.ShellClose.ARM64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellCloseARM64Windows"
+    },
+    {
+      "function": "discv5_shell_close",
+      "isa": "x86_64",
+      "os": "windows",
+      "profile": "linked-shell-windows-x86-64-close",
+      "environment": {
+        "operations": [
+          {
+            "operation": "closesocket",
+            "offset": 33,
+            "stubDelta": 2959,
+            "iatDelta": 5264
+          },
+          {
+            "operation": "WSACleanup",
+            "offset": 56,
+            "stubDelta": 3000,
+            "iatDelta": 5160
+          }
+        ],
+        "library": "WS2_32.dll",
+        "apiAbi": "win64"
+      },
+      "entryAlignment": 1,
+      "executableExtent": 110,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellCloseX86_64Windows",
+      "requirements": "Discv5.ShellClose.X86_64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellCloseX86_64Windows"
+    },
+    {
       "function": "discv5_shell_endpoint",
       "isa": "arm64",
       "os": "linux",

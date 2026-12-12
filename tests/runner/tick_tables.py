@@ -103,6 +103,52 @@ def tick(function, role, os_name, isa, results_dir, graph, roles):
     return bool(tested_by) and tested_by <= ok
 
 
+def validate_windows_close_evidence(claim, record, kinds, imports, environment):
+    isa = claim["isa"]
+    arm = isa == "arm64"
+    archive = record["archive"]
+    archive_base = int(archive["address"], 16)
+    expected_relocations = []
+    for binding in imports:
+        instruction = archive_base + binding["offset"]
+        relocation = {**{k: binding[k] for k in ("symbol", "type")}, "instruction": hex(instruction)}
+        if not arm:
+            relocation["relocation"] = hex(instruction + 1)
+        expected_relocations.append(relocation)
+    if archive.get("peImportRelocations") != expected_relocations:
+        raise ValueError(f"missing {isa} Winsock close relocations")
+    for kind in kinds - {"archive"}:
+        linked = record[kind]
+        base = int(linked["address"], 16)
+        evidence = linked.get("winsockCloseImports", [])
+        if len(evidence) != 2:
+            raise ValueError(f"missing {isa} Winsock close import bindings")
+        for operation, entry in zip(environment["operations"], evidence, strict=True):
+            site = base + operation["offset"]
+            stub = site + operation["stubDelta"]
+            if arm:
+                slot = (stub & ~0xFFF) + operation["iatPageDelta"] + operation["iatOffset"]
+                imm = operation["stubDelta"] // 4
+                call = (0x94000000 | imm).to_bytes(4, "little")
+                pages = operation["iatPageDelta"] // 4096
+                page = 0x90000010 | ((pages & 3) << 29) | ((pages >> 2) << 5)
+                load = 0xF9400210 | ((operation["iatOffset"] // 8) << 10)
+                thunk = b"".join(word.to_bytes(4, "little") for word in (page, load, 0xD61F0200))
+            else:
+                slot = stub + operation["iatDelta"]
+                call = b"\xe8" + (operation["stubDelta"] - 5).to_bytes(4, "little", signed=True)
+                thunk = b"\xff\x25" + (operation["iatDelta"] - 6).to_bytes(4, "little", signed=True)
+            expected = {
+                "instruction": hex(site), "stub": hex(stub), "slot": hex(slot),
+                "symbol": operation["operation"], "library": environment["library"],
+                "apiAbi": environment["apiAbi"], "artifactSha256": linked["sha256"],
+                "callEncoding": call.hex(), "stubEncoding": thunk.hex(),
+                "stubSha256": hashlib.sha256(thunk).hexdigest(),
+            }
+            if entry != expected:
+                raise ValueError(f"incorrect {isa} {operation['operation']} binding")
+
+
 def checked_proofs(receipt_path, roles):
     if receipt_path is None:
         return set()
@@ -152,6 +198,9 @@ def checked_proofs(receipt_path, roles):
                     raise ValueError(f"incorrect environment binding for {target}.{function}")
             elif "environment" in record:
                 raise ValueError(f"unregistered environment binding for {target}.{function}")
+            windows_close = registry["system_windows_close_imports"](claim)
+            if windows_close:
+                validate_windows_close_evidence(claim, record, kinds, windows_close, environment)
             imports["check_receipt"](target, record, imported_call)
             rng_import = registry["system_rng_import"](claim)
             if rng_import is not None:
