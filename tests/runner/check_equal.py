@@ -35,6 +35,7 @@ PINNED_SOURCE_ROOTS["EthLib"] = Path("lean/Imports/ethlib")
 PINNED_SOURCE_ROOTS["EthLibPacket"] = Path("lean/Imports/ethlib-packet")
 PINNED_SOURCE_ROOTS["EthLibIdentity"] = Path("lean/Imports/ethlib-identity")
 STACK = "--tstack=400000"
+IDENTITY_REPLAY_STACK_BYTES = 512 * 1024 * 1024
 LEAF = "position-independent-core-leaf"
 DIRECT_CALL = "position-independent-core-direct-call"
 SHELL_LEAF = "position-independent-shell-leaf"
@@ -581,10 +582,12 @@ def check_context(args, claims):
             raise ValueError(f"{fn}: the documented requirements must match the reviewed statement")
 
 
-def docker(image, directory, mounts):
+def docker(image, directory, mounts, *, stack_bytes=None):
     command = ["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp:mode=1777",
                "--user", f"{os.getuid()}:{os.getgid()}", "--cap-drop", "ALL",
                "--security-opt", "no-new-privileges", "--workdir", str(directory)]
+    if stack_bytes is not None:
+        command += ["--ulimit", f"stack={stack_bytes}:{stack_bytes}"]
     for path, mode in mounts:
         command += ["-v", f"{path}:{path}:{mode}"]
     return command + [image]
@@ -806,8 +809,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                    if claim["proofModule"] in members for child in dependencies}
         for module in sorted(members | support):
             shutil.copytree(audits[module], directory, dirs_exist_ok=True)
+        # Kernel replay uses the process stack as well as Lean's worker stack.
         command = docker(image, directory, ((args.trusted, "ro"), (lean.parent.parent, "ro"),
-                                            (directory, "ro")))
+                                            (directory, "ro")),
+                         stack_bytes=IDENTITY_REPLAY_STACK_BYTES if supporting else None)
         checker = args.trusted / "tests/runner/lean/ReplayEqual.lean"
         # The checker invokes Lean to resolve the pinned toolchain's sysroot.
         targets = [part for claim in target_claims for part in (claim["proofModule"], theorem_name(claim))]
