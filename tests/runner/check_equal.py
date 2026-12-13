@@ -871,14 +871,14 @@ def identity_support(args, lean_path):
     return sorted(modules)
 
 
-def check_identity_vectors(args, image, lean, lean_path, work):
+def check_identity_vectors(args, image, lean, lean_path):
     fixture = args.id_verify_vectors
     if fixture is None:
         return
     if lean_path is None or not fixture.is_file() or fixture.stat().st_size == 0:
         raise ValueError("identity vectors require the pinned proof overlay and a nonempty fixture")
     runner = args.trusted / "tests/runner/lean/IDVerifyVectors.lean"
-    command = docker(image, work, ((args.trusted, "ro"), (lean.parent.parent, "ro"), (fixture.parent, "ro")))
+    command = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro"), (fixture.parent, "ro")))
     subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
                               str(lean), "-DwarningAsError=true", STACK, "--run", str(runner), str(fixture)],
                    check=True)
@@ -1050,7 +1050,7 @@ def issue(args):
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)
         identity_path = (IMPORTED["build_id_verify_overlay"](
             args.trusted, lean, overlay_path, image, docker, imported_source, keccak_source) if identity else None)
-        check_identity_vectors(args, image, lean, identity_path, work)
+        check_identity_vectors(args, image, lean, identity_path)
         modeled_images, modeled_data = check_proof_groups(
             args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source,
             gcm_path, gcm_source, ctr_providers, identity_path)
