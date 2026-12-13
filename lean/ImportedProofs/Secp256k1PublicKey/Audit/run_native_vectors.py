@@ -102,7 +102,7 @@ def executable_text(code, target, entry_offset, linked_address):
 
 
 def load_vectors():
-    source = (PROOF / "public-key-vectors.json").read_bytes()
+    source = (PROOF / "public-key-vectors.json").read_text(encoding="utf-8").encode("utf-8")
     assert hashlib.sha256(source).hexdigest() == VECTORS_SHA256
     vectors = json.loads(source)
     assert sorted(row["status"] for row in vectors) == [0] * 210 + [4] * 4
