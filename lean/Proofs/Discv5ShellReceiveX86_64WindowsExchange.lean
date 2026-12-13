@@ -1,5 +1,6 @@
 import Proofs.Discv5ShellReceiveX86_64WindowsEvent
 import Proofs.Discv5ShellReceiveWindowsReceipts
+import Proofs.Discv5ShellReceiveX86_64WindowsDeterminism
 
 namespace Discv5.ShellReceive.X86_64.Windows
 
@@ -198,5 +199,40 @@ theorem refines_receive_error {g api table socket deadline owner}
     apply BitVec.eq_of_toNat_eq
     simp
   exact ⟨size, tag, diagnostic.trans encoded.symm⟩
+
+
+theorem Exchange.nativeBound {socket deadline effects receipts} (exchange : Exchange socket deadline effects receipts) :
+    effects.length ≤ 4 := by
+  cases exchange with
+  | timeout =>
+      simp only [List.length_cons]
+      split <;> simp
+  | pollError | receiveSuccess | receiveError => simp
+
+theorem Refines.finished {g api table owner socket deadline result effects out trace actual final}
+    (entry : Entry g api table socket deadline owner)
+    (spec : Refines g api owner socket deadline result effects)
+    (run : Replay g api owner socket owner none trace actual out final)
+    (atReturn : out.rip = resume owner)
+    (inputs : actual.map Effect.input = effects.map Effect.input) :
+    ∃ receipts, Exchange socket deadline actual receipts ∧
+      Execution socket deadline .firstClock receipts (.returned result) ∧
+      Returned owner out ∧ EventImage owner out result ∧ final = none ∧
+      Owns table socket ∧ actual.length ≤ 4 ∧
+      (result = .idle 0 → SamplesDeadline deadline receipts) := by
+  obtain ⟨target, expectedTrace, receipts, replay, exchange, execution, bound, ret, image⟩ := spec
+  obtain ⟨rfl, _, rfl, cleared⟩ := replay.finished_unique entry ret.pc run atReturn inputs
+  refine ⟨receipts, exchange, execution, ret, image, cleared, entry.owns, exchange.nativeBound, ?_⟩
+  intro zero
+  subst result
+  exact idleZeroConfirmed execution
+
+theorem Entry.other_descriptor {g api table owner socket deadline}
+    (entry : Entry g api table socket deadline owner) (fd : UInt64) (identity : Option Nat)
+    (apart : fd ≠ socket.descriptor) :
+    Entry g api (fun k => if k = fd then identity else table k) socket deadline owner := by
+  have owns := entry.owns
+  refine { entry with owns := ?_ }
+  simpa only [Owns, if_neg (Ne.symm apart)] using owns
 
 end Discv5.ShellReceive.X86_64.Windows
