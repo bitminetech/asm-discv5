@@ -184,6 +184,8 @@ theorem execute_receive_event {api table socket deadline owner}
     (entry : Entry api table socket deadline owner) (first pollRegisters : Completion)
     (flags : BitVec 16) (nonzero : flags ≠ 0) :
     ∃ pollArgs call, pollArgs.arguments socket (firstInterval deadline first) ∧
+      (∃ pre, Replay api owner socket owner none pre
+      [.clock first, .poll pollArgs (.signaled flags nonzero) pollRegisters] call none ∧ call.pc = api.receive) ∧
       ∀ (registers : Completion) (c : ReceiveCompletion socket) (d : Datagram),
         c.reply = .transferred d → receiveSenderValid call c →
         ∃ out trace,
@@ -192,8 +194,8 @@ theorem execute_receive_event {api table socket deadline owner}
               .receive (receiveCall call) c registers] out none ∧
           (receiveCall call).arguments socket ∧ trace.length ≤ 146 ∧ Returned owner out ∧
           EventImage owner out (received .windows ⟨socket, packetCapacity, senderCapacity⟩ c.reply) := by
-  obtain ⟨pollArgs, call, args, run⟩ := execute_receive_success entry first pollRegisters flags nonzero
-  refine ⟨pollArgs, call, args, ?_⟩
+  obtain ⟨pollArgs, call, args, prefixProof, run⟩ := execute_receive_success entry first pollRegisters flags nonzero
+  refine ⟨pollArgs, call, args, prefixProof, ?_⟩
   intro registers c d transferred sender
   obtain ⟨out, trace, endpoint, replay, recvArgs, bound, returned, peer, _, data, eventResult⟩ :=
     run registers c d transferred sender

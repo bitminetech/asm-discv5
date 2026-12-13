@@ -81,6 +81,33 @@ def Finished {g : Grants} {api : APIs} {owner : Cpu} {socket : Socket} (out : Cp
     (effects : List (Effect socket)) : Prop :=
   ∃ final, Replay g api owner socket owner none trace effects out final ∧ out.rip = resume owner
 
+theorem Schedule.valid_of_return {g api table owner socket deadline out trace effects}
+    (entry : Entry g api table socket deadline owner) (schedule : Schedule socket)
+    (inputs : schedule.Accepts deadline effects)
+    (run : Finished (g := g) (api := api) (owner := owner) out trace effects) :
+    schedule.Valid (g := g) (api := api) (owner := owner) := by
+  cases schedule <;> try trivial
+  rename_i first pollRegs receiveRegs flags nonzero completion datagram success
+  intro call pre poll front whereAt
+  obtain ⟨final, replay, returned⟩ := run
+  have same : effects.map Effect.input =
+      ([.clock first, .poll poll (.signaled flags nonzero) pollRegs] : List (Effect socket)).map Effect.input ++
+        [.receive completion receiveRegs] := inputs
+  obtain ⟨_, _, _, _, remaining, tail⟩ := front.extend entry replay same returned
+  cases tail with
+  | done => cases remaining
+  | instruction site _ _ _ loc =>
+    exact False.elim (instruction_api entry site (by rw [← loc, whereAt]; simp))
+  | clock _ atClock =>
+    exact False.elim (child_not_api entry (child_start owner).1 (by rw [← atClock, whereAt]; simp))
+  | endpoint atEndpoint =>
+    exact False.elim (child_not_api entry (child_start owner).2 (by rw [← atEndpoint, whereAt]; simp))
+  | poll => simp [Effect.input] at remaining
+  | receive _ _ _ _ _ _ _ _ sender =>
+    simp only [List.map_cons, List.cons.injEq, Effect.input, Input.receive.injEq] at remaining
+    obtain ⟨⟨rfl, _⟩, _⟩ := remaining
+    exact sender
+
 theorem Schedule.correct {g api table owner socket deadline out trace effects}
     (entry : Entry g api table socket deadline owner) (schedule : Schedule socket)
     (valid : schedule.Valid (g := g) (api := api) (owner := owner))

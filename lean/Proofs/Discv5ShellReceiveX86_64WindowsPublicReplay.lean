@@ -36,12 +36,12 @@ private theorem view_resume {h : Val → Bool} {s t : Cpu} (same : erase h s = e
   rw [erase_eq_nonmemory same]
   exact eraseMemory_readN _ _ _ mem _ 8 visible
 
-theorem Replay.public {g api table socket deadline owner owner₂ s t u v old final trace effects trace₂ effects₂}
+theorem Replay.public {g api table socket deadline owner owner₂ s t u v old final final₂ trace effects trace₂ effects₂}
     (entry : Entry g api table socket deadline owner)
     (entry₂ : Entry g api table socket deadline owner₂)
     (ownerSame : erase (hidden owner) owner = erase (hidden owner) owner₂)
     (left : Replay g api owner socket s old trace effects t final)
-    (right : Replay g api owner₂ socket u old trace₂ effects₂ v final)
+    (right : Replay g api owner₂ socket u old trace₂ effects₂ v final₂)
     (same : erase (hidden owner) s = erase (hidden owner) u) (effectsSame : PublicEffects effects effects₂)
     (payload : ReceiveInto owner effects)
     (returnedLeft : t.rip = resume owner) (returnedRight : v.rip = resume owner₂) :
@@ -177,11 +177,11 @@ theorem Replay.public {g api table socket deadline owner owner₂ s t u v old fi
           (fun a c r mem => payload a c r (List.mem_cons_of_mem _ mem)) returnedLeft returnedRight
         exact ⟨by rw [view_rip same, rest], finalView⟩
 
-private theorem receive_payload_address {g api table socket deadline owner out other poll recv c first pollRegs recvRegs flags positive extra}
+private theorem receive_payload_address {g api table socket deadline owner out other poll recv c first pollRegs recvRegs flags positive extra final}
     (entry : Entry g api table socket deadline owner)
     (run : Replay g api owner socket owner none other
       (.clock first :: .poll poll (.signaled flags positive) pollRegs :: .receive recv c recvRegs :: extra)
-      out none)
+      out final)
     (returned : out.rip = resume owner) : recv.payload = (event owner).base + 56 := by
   obtain ⟨last, _, _, trace, _, _, frame, _, live, sp, pc, context, dest, _⟩ :=
     reaches_receive entry first pollRegs flags positive
@@ -204,9 +204,9 @@ private theorem receive_payload_address {g api table socket deadline owner out o
     exact False.elim (child_not_api entry (child_start owner).2 (by rw [← atEndpoint, whereAt]; simp))
   | receive => exact payload
 
-theorem Exchange.receiveInto {g api table socket deadline owner out trace effects receipts}
+theorem Exchange.receiveInto {g api table socket deadline owner out trace effects receipts final}
     (entry : Entry g api table socket deadline owner)
-    (run : Replay g api owner socket owner none trace effects out none) (returned : out.rip = resume owner)
+    (run : Replay g api owner socket owner none trace effects out final) (returned : out.rip = resume owner)
     (exchange : Exchange socket deadline effects receipts) : ReceiveInto owner effects := by
   have eventValid := entry.regionsValid (event owner) (by simp [ownerWrites])
   have inside (p : Val) (same : p = (event owner).base + 56) :

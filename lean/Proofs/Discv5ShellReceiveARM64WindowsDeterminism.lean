@@ -57,7 +57,7 @@ private theorem code_offset {base a : Address} (inCode : InCode base a) :
     change base + 0xbd0#64 + BitVec.ofNat 64 k = _
     rw [BitVec.ofNat_add, BitVec.add_assoc]
 
-private theorem instruction_child {base a : Address} (inside : InCode base a)
+theorem instruction_child {base a : Address} (inside : InCode base a)
     {off : Nat} (gap : 0 < off ∧ off < 4096) : a ≠ base - BitVec.ofNat 64 off := by
   intro hit
   obtain ⟨n, fit, eq⟩ := code_offset inside
@@ -67,13 +67,13 @@ private theorem instruction_child {base a : Address} (inside : InCode base a)
     Nat.mod_eq_of_lt (by omega : n < 2^64), Nat.mod_eq_of_lt (by omega : off < 2^64)] at same
   omega
 
-private theorem instruction_api {api table socket deadline owner a}
+theorem instruction_api {api table socket deadline owner a}
     (entry : Entry api table socket deadline owner) (inCode : InCode owner.pc a)
     (binding : a ∈ [api.clock, api.poll, api.receive, api.error]) : False := by
   obtain ⟨r, listed, inside⟩ := inCode
   exact entry.apiApart a binding |>.2 r (by simp [linkedCode, listed]) inside
 
-private theorem child_start (owner : State) :
+theorem child_start (owner : State) :
     (∃ r ∈ linkedCode owner, r.Contains (clockPC owner.pc)) ∧
     (∃ r ∈ linkedCode owner, r.Contains (endpointPC owner.pc)) := by
   let clock := Discv5.ShellNow.ARM64.System.mainRegion .windows (clockState owner)
@@ -86,21 +86,21 @@ private theorem child_start (owner : State) :
   exact ⟨⟨clock, clockLinked, start clock (by change 0 < (Discv5.ShellNow.ARM64.System.image .windows).length; decide)⟩,
     ⟨endpoint, endpointLinked, start endpoint (by change 0 < (Discv5.ShellEndpoint.ARM64.image .windows).length; decide)⟩⟩
 
-private theorem child_not_return {api table socket deadline owner a}
+theorem child_not_return {api table socket deadline owner a}
     (entry : Entry api table socket deadline owner)
     (child : ∃ r ∈ linkedCode owner, r.Contains a) : a ≠ resume owner := by
   obtain ⟨r, linked, inside⟩ := child
   intro eq
   exact entry.resumeOutside r linked (eq ▸ inside)
 
-private theorem child_not_api {api table socket deadline owner a}
+theorem child_not_api {api table socket deadline owner a}
     (entry : Entry api table socket deadline owner)
     (child : ∃ r ∈ linkedCode owner, r.Contains a)
     (binding : a ∈ [api.clock, api.poll, api.receive, api.error]) : False := by
   obtain ⟨r, linked, inside⟩ := child
   exact entry.apiApart a binding |>.2 r (by simp [linked]) inside
 
-private theorem clock_not_endpoint (base : Address) : clockPC base ≠ endpointPC base := by
+theorem clock_not_endpoint (base : Address) : clockPC base ≠ endpointPC base := by
   intro eq
   change base - 0x330#64 = base - 0x3c0#64 at eq
   rw [BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg] at eq
