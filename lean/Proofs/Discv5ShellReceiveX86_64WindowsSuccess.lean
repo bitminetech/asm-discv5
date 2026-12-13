@@ -1,4 +1,5 @@
 import Proofs.Discv5ShellReceiveX86_64WindowsFinish
+import Proofs.Discv5ShellReceiveX86_64WindowsPayload
 
 namespace Discv5.ShellReceive.X86_64.Windows
 
@@ -29,6 +30,8 @@ theorem execute_transfer {g api table socket deadline owner s}
       (∀ i < packetCapacity,
         endpoint.read ((event owner).base + 56 + BitVec.ofNat 64 i) =
           transport.mem.read ((event owner).base + 56 + BitVec.ofNat 64 i)) ∧
+      (∀ (i : Nat) (hi : i < d.bytes.length),
+        endpoint.read ((event owner).base + 56 + BitVec.ofNat 64 i) = (d.bytes[i]'hi).toBitVec) ∧
       (if expected.1 = 0 then
         out.mem = idleMemory endpoint (event owner).base 10047 ∧
         out.mem.readSize .q (event owner).base = 24 ∧ out.mem.readSize .q ((event owner).base + 8) = 8 ∧
@@ -64,7 +67,7 @@ theorem execute_transfer {g api table socket deadline owner s}
     (receive_direction api owner s live registers c.status (receiveMemory c call)).trans direction
   obtain ⟨_, _, _, _, _, callSP, _, _, home, _, _, _, _, _, _, _, _, _⟩ :=
     receive_enter entry stable live sp contextPtr pc
-  obtain ⟨_, _, _, senderAddr, _⟩ := receive_arguments entry stable live sp contextPtr pc eventPtr
+  obtain ⟨_, _, payloadAddr, senderAddr, lengthAddr⟩ := receive_arguments entry stable live sp contextPtr pc eventPtr
   let child := endpointChild owner t
   obtain ⟨normalized, _, normalize, normalizeLen, normalFrame, normalSaved, normalLive, normalSP,
     normalPC, normalOutput, sameSize, normalDF, result, inputPtr, target, callKept, childKept⟩ :=
@@ -153,10 +156,14 @@ theorem execute_transfer {g api table socket deadline owner s}
       rw [stackSpan] at hit
       exact entry.separate _ ((input_region entry 48 8 (by decide) (by decide)).2 _ hit) inside
     exact (childKept p away).trans ((callKept p linkAway).trans (congrArg (fun m : Mem => m.read p) tMem))
+  have payload (i : Nat) (hi : i < d.bytes.length) :
+      normalized.mem.read ((event owner).base + 56 + BitVec.ofNat 64 i) = d.bytes[i].toBitVec :=
+    (payloadKept i (Nat.lt_of_lt_of_le hi cap)).trans
+      (received_payload entry c d transferred registers callSP payloadAddr senderAddr lengthAddr i hi)
   have ready := recv.append dispatch
   rw [success] at ready
   exact ⟨out, _, normalized.mem, (ready.append normalize).append finish, args,
-    by simp only [List.length_append, recvLen, dispatchLen]; omega, returned, result.2, payloadKept, eventResult⟩
+    by simp only [List.length_append, recvLen, dispatchLen]; omega, returned, result.2, payloadKept, payload, eventResult⟩
 
 theorem execute_receive_success {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (first pollRegisters : Completion)
@@ -176,6 +183,8 @@ theorem execute_receive_success {g api table socket deadline owner}
         (∀ i < packetCapacity,
           endpoint.read ((event owner).base + 56 + BitVec.ofNat 64 i) =
             transport.mem.read ((event owner).base + 56 + BitVec.ofNat 64 i)) ∧
+        (∀ (i : Nat) (hi : i < d.bytes.length),
+          endpoint.read ((event owner).base + 56 + BitVec.ofNat 64 i) = (d.bytes[i]'hi).toBitVec) ∧
         (if expected.1 = 0 then
           out.mem = idleMemory endpoint (event owner).base 10047 ∧
           out.mem.readSize .q (event owner).base = 24 ∧ out.mem.readSize .q ((event owner).base + 8) = 8 ∧
@@ -187,9 +196,9 @@ theorem execute_receive_success {g api table socket deadline owner}
     reaches_receive entry first pollRegisters flags nonzero
   refine ⟨pollArgs, receiveAPIState api owner s, polls, ?_⟩
   intro registers c d transferred sender
-  obtain ⟨out, _, endpoint, delivery, arguments, deliveryLen, returned, decoded, kept, eventResult⟩ :=
+  obtain ⟨out, _, endpoint, delivery, arguments, deliveryLen, returned, decoded, kept, payload, eventResult⟩ :=
     execute_transfer entry frame saved live sp pc src eventPtr direction registers c d transferred sender
   exact ⟨out, _, endpoint, arrived.append delivery, arguments, by simp only [List.length_append]; omega,
-    returned, decoded, kept, eventResult⟩
+    returned, decoded, kept, payload, eventResult⟩
 
 end Discv5.ShellReceive.X86_64.Windows

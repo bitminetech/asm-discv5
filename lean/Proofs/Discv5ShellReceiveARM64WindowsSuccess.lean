@@ -1,4 +1,5 @@
 import Proofs.Discv5ShellReceiveARM64WindowsFinish
+import Proofs.Discv5ShellReceiveARM64WindowsPayload
 
 namespace Discv5.ShellReceive.ARM64.Windows
 
@@ -27,6 +28,8 @@ theorem execute_transfer {api table socket deadline owner s}
       readEndpoint endpoint ((event owner).base + 16) = expected.2 ∧
       (∀ a, ¬Discv5.ShellSockaddr.ARM64.Within ((event owner).base + 16) 32 a →
         endpoint.cells a = (receiveMemory c call).cells a) ∧
+      (∀ i : Fin d.bytes.length,
+        endpoint.read8 ((event owner).base + 56 + BitVec.ofNat 64 i.val) = d.bytes[i].toBitVec) ∧
       (if expected.1 = 0 then
         out.mem = idleMemory endpoint (event owner).base 10047 ∧
         out.mem.read64 (event owner).base = 24 ∧ out.mem.read64 ((event owner).base + 8) = 8 ∧
@@ -59,7 +62,7 @@ theorem execute_transfer {api table socket deadline owner s}
   rw [if_neg notFailed] at tPC dispatchLen
   have tFrame := frame_same_memory tMem.symm nextFrame
   have tSaved : SavedRegisters owner t := by simpa only [SavedRegisters, tMem] using nextSaved
-  obtain ⟨_, _, _, _, _, _, _, _, args, _, _, senderAddr, _, _⟩ :=
+  obtain ⟨_, _, _, _, _, _, _, _, args, _, payloadAddr, senderAddr, lengthAddr, _⟩ :=
     receive_enter entry stable live sp src pc eventPtr
   let start := endpointChild owner t
   let normalized := Discv5.ShellEndpoint.ARM64.nativeState .windows start
@@ -96,12 +99,31 @@ theorem execute_transfer {api table socket deadline owner s}
     finish_endpoint entry normalFrame normalLive normalSP normalSaved normalPC normalOutput normalCap
   rw [result.1, actualSize] at eventResult
   simp only [length64] at eventResult
+  have payload (i : Fin d.bytes.length) :
+      normalized.mem.read8 ((event owner).base + 56 + BitVec.ofNat 64 i.val) = d.bytes[i].toBitVec := by
+    let a := (event owner).base + 56 + BitVec.ofNat 64 i.val
+    have apart : ¬Discv5.ShellSockaddr.ARM64.Within ((event owner).base + 16) 32 a := by
+      rintro ⟨j, fit, eq⟩
+      change (event owner).base + BitVec.ofNat 64 56 + BitVec.ofNat 64 i.val =
+        (event owner).base + BitVec.ofNat 64 16 + BitVec.ofNat 64 j at eq
+      rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add] at eq
+      have indices := congrArg BitVec.toNat ((BitVec.add_right_inj (event owner).base).mp eq)
+      have iFit : i.val < d.bytes.length := i.isLt
+      change d.bytes.length ≤ 1280 at cap
+      rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 56+i.val < 2^64),
+        Nat.mod_eq_of_lt (by omega : 16+j < 2^64)] at indices
+      omega
+    have bytes : normalized.mem.cells a = (receiveMemory c call).cells a :=
+      (preserved a apart).trans (congrArg (fun m : Memory => m.cells a) tMem)
+    change normalized.mem.read8 a = _
+    rw [show normalized.mem.read8 a = (receiveMemory c call).read8 a from by unfold Memory.read8; rw [bytes]]
+    exact received_payload entry c d transferred payloadAddr senderAddr lengthAddr i
   have ready := recv.append dispatch
   rw [success] at ready
   exact ⟨out, _, normalized.mem, (ready.append normalize).append finish, args,
     by simp only [List.length_append, recvLen, dispatchLen]; omega, returned,
     result.2, fun a apart => (preserved a apart).trans (congrArg (fun m : Memory => m.cells a) tMem),
-    eventResult⟩
+    payload, eventResult⟩
 
 theorem execute_receive_success {api table socket deadline owner}
     (entry : Entry api table socket deadline owner) (first pollRegisters : Completion)
@@ -119,6 +141,8 @@ theorem execute_receive_success {api table socket deadline owner}
         readEndpoint endpoint ((event owner).base + 16) = expected.2 ∧
         (∀ a, ¬Discv5.ShellSockaddr.ARM64.Within ((event owner).base + 16) 32 a →
           endpoint.cells a = (receiveMemory c call).cells a) ∧
+        (∀ i : Fin d.bytes.length,
+          endpoint.read8 ((event owner).base + 56 + BitVec.ofNat 64 i.val) = d.bytes[i].toBitVec) ∧
         (if expected.1 = 0 then
           out.mem = idleMemory endpoint (event owner).base 10047 ∧
           out.mem.read64 (event owner).base = 24 ∧ out.mem.read64 ((event owner).base + 8) = 8 ∧
@@ -130,9 +154,9 @@ theorem execute_receive_success {api table socket deadline owner}
     reaches_receive entry first pollRegisters flags nonzero
   refine ⟨pollArgs, receiveAPIState api socket owner s, polls, ?_⟩
   intro registers c d transferred sender
-  obtain ⟨out, _, endpoint, delivery, arguments, deliveryLen, returned, decoded, kept, eventResult⟩ :=
+  obtain ⟨out, _, endpoint, delivery, arguments, deliveryLen, returned, decoded, kept, payload, eventResult⟩ :=
     execute_transfer entry frame saved live sp pc src eventPtr registers c d transferred sender
   exact ⟨out, _, endpoint, arrived.append delivery, arguments, by simp only [List.length_append]; omega,
-    returned, decoded, kept, eventResult⟩
+    returned, decoded, kept, payload, eventResult⟩
 
 end Discv5.ShellReceive.ARM64.Windows
