@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import hmac
+from pathlib import Path
 
 P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F
 N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
@@ -74,12 +75,92 @@ def array(data):
     return "{" + ",".join(f"0x{byte:02x}" for byte in data) + "}"
 
 
+def corpus_records(path):
+    """Read kind 9 records from the pinned CRYPTOV2 secp256k1 or devp2p corpus."""
+    fixed_lengths = {6: 73, 7: 105, 8: 106, 9: 136, 10: 145}
+    with path.open("rb") as file:
+        def take(count):
+            data = file.read(count)
+            if len(data) != count:
+                raise ValueError(f"Truncated vector file: {path}")
+            return data
+
+        def uint():
+            return int.from_bytes(take(8), "little")
+
+        def blob():
+            return take(uint())
+
+        if take(8) != b"CRYPTOV2":
+            raise ValueError(f"Unrecognized vector file: {path}")
+        for _ in range(uint()):
+            kind, label = uint(), blob().decode()
+            if kind in fixed_lengths:
+                body = take(fixed_lengths[kind])
+                if kind == 9:
+                    yield label, body
+            elif kind == 1:
+                blob()
+                take(32)
+            elif kind == 3:
+                for _ in range(3):
+                    blob()
+                take(48)
+                blob()
+            elif kind == 5:
+                take(28)
+                for _ in range(3):
+                    blob()
+                take(8)
+            else:
+                raise ValueError(f"Unexpected vector kind {kind} in {path}")
+        if file.read(1):
+            raise ValueError(f"Trailing vector data in {path}")
+
+
+def corpus_signatures(path):
+    for label, body in corpus_records(path):
+        status = int.from_bytes(body[64:72], "little")
+        if status not in (0, 4):
+            raise ValueError(f"Unexpected signing status in {label}: {status}")
+        expected = body[72:] if status == 0 else bytes([165]) * 64
+        yield label, (int.from_bytes(body[:32], "big"),
+                      int.from_bytes(body[32:64], "big"), expected, status)
+
+
+def pack_corpus(paths, output):
+    def uint(value):
+        return value.to_bytes(8, "little")
+
+    entries = []
+    for path in paths:
+        for label, body in corpus_records(path):
+            name = label.encode()
+            entries.append(uint(9) + uint(len(name)) + name + body)
+    output.write_bytes(b"CRYPTOV2" + uint(len(entries)) + b"".join(entries))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("real", "exhausted", "retry"), default="real")
+    parser.add_argument("--corpus", action="append", type=Path, default=[])
+    parser.add_argument("--pack-corpus", type=Path)
     args = parser.parse_args()
+    if args.corpus and args.mode != "real":
+        parser.error("--corpus requires real mode")
+    if args.pack_corpus is not None:
+        if not args.corpus:
+            parser.error("--pack-corpus requires --corpus")
+        pack_corpus(args.corpus, args.pack_corpus)
+        return
     vectors = []
-    if args.mode == "real":
+    if args.corpus:
+        for corpus in args.corpus:
+            for label, vector in corpus_signatures(corpus):
+                if vector[3] == 0 and signature(*vector[:2])[0][0] != vector[2]:
+                    raise ValueError(f"Independent reference disagrees with {label}")
+                vectors.append(vector)
+    elif args.mode == "real":
         for i, (key, digest) in enumerate(zip(
                 [1, 2, 3, N - 1, N - 2], [0, 2**256 - 1, N, N - 1, N + 5])):
             (sig, high), index = signature(key, digest)

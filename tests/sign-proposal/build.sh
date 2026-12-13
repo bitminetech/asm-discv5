@@ -18,12 +18,23 @@ python3 -I "$harness/make-proposal.py" "$isa" "$crypto" "$out/sign.s"
 asm=("$out/sign.s")
 headers=(-Wa,-I,"$crypto/include",-I,"$crypto/platform/$os")
 core="$crypto/asm/core/$isa"
+corpus="$harness/public-corpus.bin"
+python3 -I -c '
+from hashlib import sha256
+from pathlib import Path
+from sys import argv
+if sha256(Path(argv[1]).read_bytes()).hexdigest() != "34cb7eeb46c9b68b757eca792df13bd11286341a36eef2a2866f93b37e0fe136":
+    raise SystemExit("Unexpected public signing corpus")
+' "$corpus"
+
 for mode in real retry exhausted; do
-  python3 -I "$harness/public-vectors.py" --mode "$mode" > "$out/$mode.c"
+  vector_args=(--mode "$mode")
   sources=("${asm[@]}")
   if [[ $mode == real ]]; then
+    vector_args+=(--corpus "$corpus")
     sources=("$core/sha256.s" "$core/keccak.s" "$core/hmac.s" "$core/aes.s" "${asm[@]}")
   fi
+  python3 -I "$harness/public-vectors.py" "${vector_args[@]}" > "$out/$mode.c"
   if [[ $os == macos ]]; then
     clang -arch "$isa" -O1 "${headers[@]}" "$out/$mode.c" "${sources[@]}" -o "$out/$mode"
   else
