@@ -558,7 +558,8 @@ def check_context(args, claims):
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
              "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
              "tests/runner/lean/CheckImportedOverlay.lean",
-             "tests/runner/lean/CheckEqual.lean",
+             "tests/runner/lean/CheckEqual.lean", "tests/runner/lean/ReplayEqual.lean",
+             "tests/runner/lean/IDVerifyVectors.lean", ":(glob)lean/Proofs/Discv5IDVerify*.lean",
              "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
              "tests/runner/merge_equal_receipts.py",
              "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
@@ -790,7 +791,7 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     return audit_dir
 
 
-def replay_target(args, claims, image, lean, lean_path, audits, work, ordered):
+def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, supporting=()):
     # Compilation saw only pinned definitions and already audited callee proofs.
     # The replay checks the union of the named proofs and their transitive declarations.
     for isa in TARGETS:
@@ -812,7 +813,8 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered):
         targets = [part for claim in target_claims for part in (claim["proofModule"], theorem_name(claim))]
         subprocess.run(command + ["env", f"LEAN_PATH={directory}:{lean_path}",
                                   f"PATH={lean.parent}:/usr/bin:/bin", str(lean), STACK,
-                                  "--run", str(checker), *targets], check=True)
+                                  "--run", str(checker), *targets,
+                                  *(f"!{module}" for module in supporting)], check=True)
 
 
 def export_images(args, claims, image, lean, lean_path, work):
@@ -850,6 +852,36 @@ def export_images(args, claims, image, lean, lean_path, work):
     path.write_bytes(b"".join(row for row in rows if not row.startswith(b"DATA ")))
     data_path.write_bytes(b"".join(row.removeprefix(b"DATA ") for row in rows if row.startswith(b"DATA ")))
     return path, data_path
+
+
+def identity_support(args, lean_path):
+    """Require every identity proof delegated by the ordinary Lake job."""
+    root = Path(lean_path.split(":", 1)[0])
+    prefix = "lean/Proofs/Discv5IDVerify"
+    tracked = git(args.trusted, "ls-files", "-z", "--", f":(glob){prefix}*.lean").decode()
+    sources = tracked.rstrip("\0").split("\0") if tracked else []
+    if not sources:
+        raise ValueError("identity support requires tracked Lean sources")
+    modules = []
+    for path in sources:
+        module = ".".join(Path(path).with_suffix("").parts[1:])
+        if not path.startswith(prefix) or not (root / module_path(module, ".olean")).is_file():
+            raise ValueError(f"identity support module is missing from the pinned overlay: {module}")
+        modules.append(module)
+    return sorted(modules)
+
+
+def check_identity_vectors(args, image, lean, lean_path, work):
+    fixture = args.id_verify_vectors
+    if fixture is None:
+        return
+    if lean_path is None or not fixture.is_file() or fixture.stat().st_size == 0:
+        raise ValueError("identity vectors require the pinned proof overlay and a nonempty fixture")
+    runner = args.trusted / "tests/runner/lean/IDVerifyVectors.lean"
+    command = docker(image, work, ((args.trusted, "ro"), (lean.parent.parent, "ro"), (fixture.parent, "ro")))
+    subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
+                              str(lean), "-DwarningAsError=true", STACK, "--run", str(runner), str(fixture)],
+                   check=True)
 
 
 def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sources, work,
@@ -930,7 +962,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             local_audits = {name: audit for name, audit in decoder_audits.items()
                             if name.endswith(TARGETS[group[0]["isa"]][0])}
             proof_audits = {**audits, **local_audits} if label.startswith("ctr-") else audits
-            replay_target(args, group, image, lean, path, proof_audits, scope, ordered)
+            supporting = identity_support(args, path) if label == "identity" else ()
+            replay_target(args, group, image, lean, path, proof_audits, scope, ordered, supporting)
             exports.append(export_images(args, group, image, lean, path, scope))
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"
     modeled.write_bytes(b"".join(images.read_bytes() for images, _ in exports))
@@ -971,6 +1004,11 @@ def issue(args):
     if not registered:
         raise ValueError("the externally selected revision registers no equal claims")
     claims = scoped_claims(registered, args.scope)
+    has_identity = any(imported_call(claim) == IMPORTED["VERIFY_ARM64"] for claim in claims)
+    if args.scope == "id-verify" and not has_identity:
+        raise ValueError("the ID Verify scope requires a registered identity claim")
+    if args.id_verify_vectors is not None and not has_identity:
+        raise ValueError("identity vectors require a scope with a registered identity claim")
     owned = {claim_key(claim) for claim in owned_claims(registered, args.scope)}
     lean = Path(shutil.which("lean")).resolve()
     version = subprocess.check_output([str(lean), "--version"], text=True)
@@ -1012,6 +1050,7 @@ def issue(args):
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)
         identity_path = (IMPORTED["build_id_verify_overlay"](
             args.trusted, lean, overlay_path, image, docker, imported_source, keccak_source) if identity else None)
+        check_identity_vectors(args, image, lean, identity_path, work)
         modeled_images, modeled_data = check_proof_groups(
             args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source,
             gcm_path, gcm_source, ctr_providers, identity_path)
@@ -1061,6 +1100,7 @@ if __name__ == "__main__":
         parser.add_argument("--" + key, type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument("--scope", choices=("all", *EQUAL_SCOPES), default="all")
     parser.add_argument("--verifier-image")
+    parser.add_argument("--id-verify-vectors", type=lambda value: Path(value).resolve())
     parser.add_argument("--imported-source", type=lambda value: Path(value).resolve())
     parser.add_argument("--keccak-source", type=lambda value: Path(value).resolve())
     parser.add_argument("--riscv-source", type=lambda value: Path(value).resolve())
