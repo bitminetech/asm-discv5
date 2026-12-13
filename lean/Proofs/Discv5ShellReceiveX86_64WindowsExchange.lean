@@ -137,12 +137,14 @@ theorem refines_timeout {g api table socket deadline owner}
 theorem refines_receive_success {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (first pollRegs : Completion)
     (flags : BitVec 16) (nonzero : flags ≠ 0) :
-    ∃ poll call, ∀ (recvRegs : Completion) (c : ReceiveCompletion socket) (dg : Datagram),
+    ∃ poll call, (∃ pre, Replay g api owner socket owner none pre
+      [.clock first, .poll poll (.signaled flags nonzero) pollRegs] call none ∧ call.rip = api.receive) ∧
+      ∀ (recvRegs : Completion) (c : ReceiveCompletion socket) (dg : Datagram),
       c.reply = .transferred dg → receiveSenderValid call c →
       Refines g api owner socket deadline (received .windows (receiveRequest socket) c.reply)
         [.clock first, .poll poll (.signaled flags nonzero) pollRegs, .receive (receiveCall call) c recvRegs] := by
-  obtain ⟨poll, call, pollArgs, run⟩ := execute_receive_event entry first pollRegs flags nonzero
-  refine ⟨poll, call, ?_⟩
+  obtain ⟨poll, call, pollArgs, prefixProof, run⟩ := execute_receive_event entry first pollRegs flags nonzero
+  refine ⟨poll, call, prefixProof, ?_⟩
   intro recvRegs c dg success sender
   obtain ⟨out, trace, native, recvArgs, bound, returned, image⟩ := run recvRegs c dg success sender
   have noError : c.lastError = none := by simp only [ReceiveCompletion.lastError, success]

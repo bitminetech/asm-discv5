@@ -169,6 +169,8 @@ theorem execute_receive_success {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (first pollRegisters : Completion)
     (flags : BitVec 16) (nonzero : flags ≠ 0) :
     ∃ pollArgs call, pollArgs.arguments socket (firstInterval deadline first) ∧
+      (∃ pre, Replay g api owner socket owner none pre
+      [.clock first, .poll pollArgs (.signaled flags nonzero) pollRegisters] call none ∧ call.rip = api.receive) ∧
       ∀ (registers : Completion) (c : ReceiveCompletion socket) (d : Datagram),
       c.reply = .transferred d → receiveSenderValid call c →
       let expected := Discv5.ShellEndpoint.reference d.sender
@@ -194,7 +196,8 @@ theorem execute_receive_success {g api table socket deadline owner}
             ((event owner).base + BitVec.ofNat 64 (56 + d.bytes.length)) (tailPadding d.bytes.length)) := by
   obtain ⟨s, _, pollArgs, arrived, polls, arriveLen, frame, saved, live, sp, pc, src, eventPtr, direction⟩ :=
     reaches_receive entry first pollRegisters flags nonzero
-  refine ⟨pollArgs, receiveAPIState api owner s, polls, ?_⟩
+  obtain ⟨_, enter, _, _, atAPI, _⟩ := receive_enter entry frame live sp src pc
+  refine ⟨pollArgs, receiveAPIState api owner s, polls, ⟨_, arrived.append enter, atAPI⟩, ?_⟩
   intro registers c d transferred sender
   obtain ⟨out, _, endpoint, delivery, arguments, deliveryLen, returned, decoded, kept, payload, eventResult⟩ :=
     execute_transfer entry frame saved live sp pc src eventPtr direction registers c d transferred sender

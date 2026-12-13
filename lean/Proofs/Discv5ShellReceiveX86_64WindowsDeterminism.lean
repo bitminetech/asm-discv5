@@ -36,7 +36,7 @@ private theorem wrapper_offset_injective :
     ∀ i j : Fin chunks.length, (Site.wrapper i).offset = (Site.wrapper j).offset → i = j := by
   decide +kernel
 
-private theorem site_unique {i j : Site} {base : Val} (eq : i.pc base = j.pc base) : i = j := by
+theorem site_unique {i j : Site} {base : Val} (eq : i.pc base = j.pc base) : i = j := by
   rw [site_pc, site_pc] at eq
   have same := (BitVec.add_right_inj base).mp eq
   cases i <;> cases j <;> try rfl
@@ -62,7 +62,7 @@ private theorem site_unique {i j : Site} {base : Val} (eq : i.pc base = j.pc bas
       | change 0xd50 = _ at n; omega
       | change 0xd00 = _ at n; omega
 
-private theorem instruction_child (site : Site) (base : Val)
+theorem instruction_child (site : Site) (base : Val)
     {off : Nat} (gap : 0 < off ∧ off < 4096) : site.pc base ≠ base - BitVec.ofNat 64 off := by
   have small : ∀ i : Fin chunks.length, (Site.wrapper i).offset.toNat < 4096 := by decide +kernel
   have bound : site.offset.toNat < 4096 := by
@@ -75,7 +75,7 @@ private theorem instruction_child (site : Site) (base : Val)
   rw [BitVec.toNat_neg, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : off < 2^64)] at same
   omega
 
-private theorem instruction_api {g api table socket deadline owner}
+theorem instruction_api {g api table socket deadline owner}
     (entry : Entry g api table socket deadline owner) (site : Site)
     (binding : site.pc owner.rip ∈ [api.clock, api.poll, api.receive, api.error]) : False := by
   have region (r : Region) (linked : r ∈ linkedCode owner) (address : r.Contains (site.pc owner.rip)) :
@@ -97,7 +97,7 @@ private theorem instruction_api {g api table socket deadline owner}
       change (errorPC owner.rip).toNat ≤ _ ∧ (errorPC owner.rip).toNat < (errorPC owner.rip).toNat + 6
       exact ⟨Nat.le_refl _, by omega⟩)
 
-private theorem child_start (owner : Cpu) :
+theorem child_start (owner : Cpu) :
     (∃ r ∈ linkedCode owner, r.Contains (clockPC owner.rip)) ∧
     (∃ r ∈ linkedCode owner, r.Contains (endpointPC owner.rip)) := by
   let clock := Discv5.ShellNow.X86_64.Windows.text (clockPC owner.rip)
@@ -110,21 +110,21 @@ private theorem child_start (owner : Cpu) :
   exact ⟨⟨clock, clockLinked, start clock (by change 0 < (Discv5.ShellNow.X86_64.Windows.image).length; decide)⟩,
     ⟨endpoint, endpointLinked, start endpoint (by change 0 < (Discv5.ShellEndpoint.X86_64.image .windows).length; decide)⟩⟩
 
-private theorem child_not_return {g api table socket deadline owner a}
+theorem child_not_return {g api table socket deadline owner a}
     (entry : Entry g api table socket deadline owner)
     (child : ∃ r ∈ linkedCode owner, r.Contains a) : a ≠ resume owner := by
   obtain ⟨r, linked, inside⟩ := child
   intro eq
   exact entry.resumeOutside r linked (eq ▸ inside)
 
-private theorem child_not_api {g api table socket deadline owner a}
+theorem child_not_api {g api table socket deadline owner a}
     (entry : Entry g api table socket deadline owner)
     (child : ∃ r ∈ linkedCode owner, r.Contains a)
     (binding : a ∈ [api.clock, api.poll, api.receive, api.error]) : False := by
   obtain ⟨r, linked, inside⟩ := child
   exact entry.apiApart a binding |>.2 r (by simp [linked]) inside
 
-private theorem clock_not_endpoint (base : Val) : clockPC base ≠ endpointPC base := by
+theorem clock_not_endpoint (base : Val) : clockPC base ≠ endpointPC base := by
   intro eq
   change base - 0x340#64 = base - 0x3c0#64 at eq
   rw [BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg] at eq

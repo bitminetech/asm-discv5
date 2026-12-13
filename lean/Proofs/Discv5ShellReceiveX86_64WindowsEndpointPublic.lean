@@ -71,6 +71,22 @@ private theorem endpoint_mirror {h : Val → Bool} {g start s t u base stop trac
       exact .next (by rw [replace]; exact live) (by rw [replace]; exact away) found next
     · cases fetched
 
+theorem child_return_read {g api table socket deadline owner} {s : Cpu}
+    (entry : Entry g api table socket deadline owner) (sp : s.regs.rsp = localBase owner - 8) :
+    Reads g owner s.regs.rsp 8 := by
+  obtain ⟨valid, subset⟩ := input_region entry 48 8 (by decide) (by decide)
+  have base : s.regs.rsp = (stack owner).base + BitVec.ofNat 64 48 := by
+    rw [sp]
+    change owner.regs.rsp - 248 - 8 = owner.regs.rsp - 304 + 48
+    simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    rfl
+  have stackByte : ∀ i < 8, (stack owner).Contains (s.regs.rsp + BitVec.ofNat 64 i) := by
+    intro i fit
+    rw [base]
+    exact subset _ (Discv5.Bucket.X86_64.offset_in valid fit)
+  exact ⟨fun i fit => ⟨stack owner, by simp [ownerReads], stackByte i fit⟩,
+    fun i fit => entry.reads _ (by simp) _ (stackByte i fit)⟩
+
 theorem endpoint_public {g api table socket deadline owner s t u v trace other}
     (entry : Entry g api table socket deadline owner) (pc : s.rip = endpointPC owner.rip)
     (sp : s.regs.rsp = localBase owner - 8)
@@ -88,19 +104,7 @@ theorem endpoint_public {g api table socket deadline owner s t u v trace other}
     intro privateByte
     exact entry.immutable code (by simp [listed]) _ (by simp [ownerWrites]) _
       (Discv5.Bucket.X86_64.offset_in leftEntry.codeValid fit) privateByte
-  have returnRead : Reads g owner s.regs.rsp 8 := by
-    obtain ⟨valid, subset⟩ := input_region entry 48 8 (by decide) (by decide)
-    have base : s.regs.rsp = (stack owner).base + BitVec.ofNat 64 48 := by
-      rw [sp]
-      change owner.regs.rsp - 248 - 8 = owner.regs.rsp - 304 + 48
-      simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
-      rfl
-    have stackByte : ∀ i < 8, (stack owner).Contains (s.regs.rsp + BitVec.ofNat 64 i) := by
-      intro i fit
-      rw [base]
-      exact subset _ (Discv5.Bucket.X86_64.offset_in valid fit)
-    exact ⟨fun i fit => ⟨stack owner, by simp [ownerReads], stackByte i fit⟩,
-      fun i fit => entry.reads _ (by simp) _ (stackByte i fit)⟩
+  have returnRead := child_return_read entry sp
   have grant := ((Discv5.ShellEndpoint.X86_64.prove .windows).memorySafety _ _ _ _ leftEntry left).1
   have visibleReturn := read_visible entry returnRead
   have pubRet : resume s = resume u := by
