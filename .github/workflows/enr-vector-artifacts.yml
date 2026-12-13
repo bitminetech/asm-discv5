@@ -1,0 +1,60 @@
+name: ENR vectors against exact staged Windows artifacts
+
+on:
+  push:
+    branches:
+      - 'verify/discv5-enr-vectors-artifacts-*'
+
+permissions:
+  actions: read
+
+jobs:
+  vectors:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x86_64
+            os: windows-2025
+            node: 4c2758bdbcbb08bbad390cf30ca43c8518c80166205fa595dc8a6f1489613afa
+            runner: 8598feb08f770bcea739f4be72504b6b4f5682553c83edc6815a1b2d99809b5b
+          - target: windows-arm64
+            os: windows-11-arm
+            node: 91ace6b6bc11f5200f5ee8de4f0b7e09dbd25a79847a4bc62282484a00c759d2
+            runner: 290ee1d7b43849472b91b39b2f2b34fd319ecb34f3528b4a19bd454e8ca5382d
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+      NODE_SHA: ${{ matrix.node }}
+      RUNNER_SHA: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49069540671'
+          name: build
+          path: exact
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49127568460'
+          name: enr-vectors
+          path: vectors
+      - name: Verify archive identities and run the exact Windows runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p receipt
+          {
+            printf 'production-run 49069540671\nvector-run 49127568460\ntarget %s\n' "$TARGET"
+            printf '%s  exact/%s/node.exe\n%s  exact/%s/runner.exe\n%s  vectors/enr.bin\n' \
+              "$NODE_SHA" "$TARGET" "$RUNNER_SHA" "$TARGET" \
+              257f0de416486c5678959531b21f2db5e4caa1c9a75963233d7cfd2287f73022 | sha256sum -c
+            "exact/$TARGET/runner.exe" vectors enr.bin
+          } | tee receipt/result.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: enr-exact-receipt-${{ matrix.target }}
+          path: receipt/result.txt
+          if-no-files-found: error
