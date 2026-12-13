@@ -160,7 +160,8 @@ discv5_id_verify(public_key, challenge, header, dest_id, valid) -> status
 ### Caller must
 
 - Pass the five argument pointers at 8-byte alignment. Provide the full input and output extents and the stack space listed below in ordinary RAM.
-- Keep the output and borrowed stack disjoint from the inputs, each other, and the linked code and tables. Keep the ABI return address outside these borrowed and shared extents.
+- Keep the output and borrowed stack disjoint from the inputs, each other, and the linked code and tables.
+- Use an executable ABI continuation in the caller's code, outside the wrapper, linked callees, tables, inputs, output, and borrowed stack. The direct call in `discv5_on_handshake` continues at its own status check with the data arguments in caller-owned buffers. [ARM64 caller](../../asm/core/arm64/discv5.s#L4008)
 - Keep the linked code, tables, and inputs readable and unchanged throughout the call. Give the function exclusive access to its output and borrowed stack until it returns.
 
 ### Function does
@@ -184,6 +185,11 @@ discv5_id_verify(public_key, challenge, header, dest_id, valid) -> status
 - Symbol: `discv5_id_verify` (`_discv5_id_verify` on macOS).
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `public_key`, `challenge`, `header`, `dest_id`, `valid`.
+
+### Reference
+
+- The Lean reference uses pinned EthLib for static public-key decoding and identity signature verification. It reports a decoding error first and applies the linked verifier's low-S rule after a key decodes. For a decoded key and low S, the Boolean result is exactly EthLib's. [Local definition](../../lean/Reference/Discv5IDVerify.lean) · [EthLib Identity at `83312b82`](https://github.com/ethereum/EthLib/blob/83312b82c61142a352f4d29a936ed34a136d7c4d/EthLib/Networking/Discv5/Identity.lean) · [Linked verifier contract at `6df4597f`](https://github.com/bitminetech/asm-crypto/blob/6df4597fa0c3584d5eef4f89cbc647797316853d/docs/reference/secp256k1.md#function-crypto_secp256k1_verify)
+- The build checks each upstream file against its source hash before moving the closure to the separate `EthLibIdentity` namespace. Upstream sources stay intact. The import relies on the renaming script preserving source meaning when it rewrites module and namespace identifiers. Lean checks that the renamed SHA-256 specification agrees for every byte array with the SHA-256 specification used by the checked native Hash callee. [Source lock](../../lean/Imports/ethlib-identity.lock.json) · [Namespace builder](../../tests/runner/build_ethlib_identity_provider.py) · [SHA-256 correspondence](../../lean/Proofs/Discv5IDVerifySHA256.lean)
 
 ### Proofs
 
@@ -216,6 +222,8 @@ The keys HKDF-Expand gives.
   - File: [enr.md](https://github.com/ethereum/devp2p/blob/88f1c80800d622cc3a542a2125bbe33cc18c9f9c/enr.md), SHA-256 29260bceb96e289140dc08c1336e1f26e070613664a7ec6db72fffbfb85cc58d
 - go-ethereum v1.17.10 (commit 1df30b18): records, packets, handshakes and keys built with its `enr`, `enode` and `v5wire` packages
   - Files: written by [tests/generator/](../../tests/generator/) and run by [tests/runner/](../../tests/runner/)
+
+- ID verification uses the `handshake.bin` kind-6 cases. The generator checks the public devp2p identity fixture and uses pinned go-ethereum for the other expected results. The same binary cases are read by the native and Lean runners. [Generator and pins](../../tests/generator/README.md) · [Lean vector runner](../../tests/runner/lean/IDVerifyVectors.lean)
 
 ## Results
 
