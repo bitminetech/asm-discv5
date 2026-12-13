@@ -1,5 +1,6 @@
 """Prepare and audit the exact external assembly proof used by a local claim."""
 
+import filecmp
 import hashlib
 import json
 from pathlib import Path
@@ -930,11 +931,22 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     for artifact in sorted(supplier_objects.rglob("*.olean")):
         relative = artifact.relative_to(supplier_objects)
         target = mixed / relative
+        ir = artifact.with_suffix(".ir")
         if target.is_file():
+            # IR is needed by kernel-derived decision procedures. Its provider
+            # must agree with each already present object fragment.
+            fragments = [p for p in artifact.parent.glob(artifact.name + "*") if not p.name.endswith(".hash")]
+            if ir.is_file() and not target.with_suffix(".ir").exists() and all(
+                (target.parent / p.name).is_file() and filecmp.cmp(p, target.parent / p.name, shallow=False)
+                for p in fragments
+            ):
+                shutil.copy2(ir, target.with_suffix(".ir"))
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         for companion in artifact.parent.glob(artifact.name + "*"):
             shutil.copy2(companion, target.parent / companion.name)
+        if ir.is_file():
+            shutil.copy2(ir, target.with_suffix(".ir"))
 
     paths = (str(mixed), *inherited_path.split(":"), *supplier_path.split(":"))
     combined = ":".join(dict.fromkeys(paths))
