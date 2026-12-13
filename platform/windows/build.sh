@@ -25,11 +25,16 @@ clang --target=$target $march -I"$root/include" -I"$root/platform/windows" \
 rm -f "$out/libasm-discv5.a"
 llvm-ar rcs "$out/libasm-discv5.a" "$out/discv5.o" "$out/shell.o"
 deps=""
-for name in sha256 keccak hmac aes secp256k1; do
+for name in sha256 keccak hmac aes; do
     clang --target=$target $march -I"$crypto/include" -I"$crypto/platform/windows" \
         -c "$crypto/asm/core/$isa/$name.s" -o "$out/crypto-$name.o"
     deps="$deps $out/crypto-$name.o"
 done
+awk -f "$root/platform/secp256k1-public-key.awk" "$crypto/asm/core/$isa/secp256k1.s" \
+    > "$out/crypto-secp256k1.s"
+clang --target=$target $march -I"$crypto/include" -I"$crypto/platform/windows" -I"$root/asm/core/$isa" \
+    -c "$out/crypto-secp256k1.s" -o "$out/crypto-secp256k1.o"
+deps="$deps $out/crypto-secp256k1.o"
 clang --target=$target $march -I"$rlp/include" -I"$rlp/platform/windows" \
     -c "$rlp/asm/core/$isa/rlp.s" -o "$out/rlp.o"
 deps="$deps $out/rlp.o"
