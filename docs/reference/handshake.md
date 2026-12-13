@@ -154,17 +154,19 @@ discv5_id_verify(public_key, challenge, header, dest_id, valid) -> status
 
 ### Returns
 
-- `DISCV5_OK`: `valid` holds 1 for a good signature, else 0.
-- `DISCV5_INVALID_KEY`: The public key is not valid.
+- `DISCV5_OK`: `valid` holds 1 for a good signature with a low S scalar, else 0.
+- `DISCV5_INVALID_KEY`: The compressed static public key fails decoding. The function leaves `valid` unchanged, regardless of the signature.
 
 ### Caller must
 
-- Keep every output and scratch buffer apart from the inputs and from each other.
-- Pass buffers that start at a multiple of 8.
+- Pass the five argument pointers at 8-byte alignment. Provide the full input and output extents and the stack space listed below in ordinary RAM.
+- Keep the output and borrowed stack disjoint from the inputs, each other, and the linked code and tables. Keep the ABI return address outside these borrowed and shared extents.
+- Keep the linked code, tables, and inputs readable and unchanged throughout the call. Give the function exclusive access to its output and borrowed stack until it returns.
 
 ### Function does
 
-- Checks the signature and ephemeral key of `header` over SHA-256("discovery v5 identity proof" || challenge || ephemeral key || dest_id) with `crypto_secp256k1_verify`.
+- Computes SHA-256 over the identity proof domain, the 63 challenge bytes, the header's 33 ephemeral key bytes, and the 32 destination ID bytes, in that order.
+- Passes the compressed static public key, digest, and 64 header signature bytes to `crypto_secp256k1_verify`. The signature authenticates the ephemeral key bytes. Point validation of the ephemeral key is outside this function's scope.
 
 ### Function never
 

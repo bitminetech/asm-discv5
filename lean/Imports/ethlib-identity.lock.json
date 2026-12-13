@@ -1,0 +1,20 @@
+{
+  "repository": "https://github.com/ethereum/EthLib",
+  "commit": "83312b82c61142a352f4d29a936ed34a136d7c4d",
+  "sha256": {
+    "EthLib/Base/BigEndian.lean": "cd8989025bef853d3a7ac4288dccbdd4bfe4840223345fb6162d8915a1d309f3",
+    "EthLib/Cryptography/Hash/Hkdf.lean": "451e7c36c924aa28f6af71eeeedbda7fa92ac30e9d7cfbc7b4045cf74cd9a9f7",
+    "EthLib/Cryptography/Hash/Hmac.lean": "800cb9d700968b1a968b91c979a7c033efb9816a9da285a03b2c72d0d9a23b6f",
+    "EthLib/Cryptography/Hash/Sha256.lean": "c02c33d14cc1ff95b973899d111c352e2898faefaa54e4ad2b6019b9642bdc94",
+    "EthLib/Cryptography/Proofs/Hash/Sha256.lean": "377e0b188065bbcd5b34f3a514b948209b12a2852a88427c701af8364eb48034",
+    "EthLib/Cryptography/Secp256k1/Curve.lean": "17d01202e0b195c8ee25530c032621d2ce97f7b9dac5335375269dd3df84c766",
+    "EthLib/Cryptography/Secp256k1/Ecdsa.lean": "8de685c874daba0bfce0842d5f9a9a4c516d4a95e0bc5abdd97da03aae9ad7ba",
+    "EthLib/Cryptography/Secp256k1/Encoding.lean": "75d325f3f71be44afad75cf2e39a090a59c220579c3f1d69db16731be2dd1681",
+    "EthLib/Cryptography/Secp256k1/Errors.lean": "97f64eeffcb7d26c48c21c8cfebe32c32bee9d2ab2ac0ec4eea07b0248370ba4",
+    "EthLib/Cryptography/Secp256k1/Field.lean": "9d0b2732bdaf2e80f64cdc5058948873a81beab072c342a67f65b6394c442b4c",
+    "EthLib/Cryptography/Secp256k1/Sign.lean": "772e97f77daeb9752c2f1aa044887829c91aa6a535747e35537fa36e647b270e",
+    "EthLib/Networking/Discv5/Distance.lean": "3c35f90840df7ae6d5bf275c5a011871eb44c3ce8127ecb73a4150f159efa146",
+    "EthLib/Networking/Discv5/Identity.lean": "11b4e1b5643d72da05b08852190e916fb1239bcbeeabbf0d79b190cfeeddf284",
+    "LICENSE": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673"
+  }
+}
