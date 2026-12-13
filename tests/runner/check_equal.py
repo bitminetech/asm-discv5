@@ -33,6 +33,7 @@ LOCAL_ROOTS = {"Reference", "Models", "Proofs", "Requirements", "ImportedProofs"
 PINNED_SOURCE_ROOTS = {root: Path("lean") for root in LOCAL_ROOTS}
 PINNED_SOURCE_ROOTS["EthLib"] = Path("lean/Imports/ethlib")
 PINNED_SOURCE_ROOTS["EthLibPacket"] = Path("lean/Imports/ethlib-packet")
+PINNED_SOURCE_ROOTS["EthLibIdentity"] = Path("lean/Imports/ethlib-identity")
 STACK = "--tstack=400000"
 LEAF = "position-independent-core-leaf"
 DIRECT_CALL = "position-independent-core-direct-call"
@@ -523,6 +524,8 @@ def check_context(args, claims):
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
              "docs/models/byte-helpers.md", "tests/runner/check_ethlib.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
+             "tests/runner/check_id_verify_arm64.py", "tests/runner/build_ethlib_identity_provider.py",
+             "tests/runner/check_secp256k1_verify_native.py",
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
              "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
@@ -657,7 +660,14 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
                     raise ValueError(f"invalid Lean dependency {name!r}")
                 path = PINNED_SOURCE_ROOTS[root] / module_path(name)
                 new_keccak = len(imported_sources) == 2 or "Equal.Discv5HashRISCV64" in allowed_proofs
-                if root == "EthLibPacket":
+                if root == "EthLibIdentity":
+                    upstream = name.replace("EthLibIdentity.", "EthLib.", 1)
+                    identity_path = PINNED_SOURCE_ROOTS[root] / module_path(upstream)
+                    if not (args.trusted / identity_path).is_file():
+                        raise ValueError(f"missing reviewed Identity source for {name}")
+                    paths.extend((str(identity_path), "lean/Imports/ethlib-identity.lock.json",
+                                  "tests/runner/build_ethlib_identity_provider.py"))
+                elif root == "EthLibPacket":
                     packet_path = PINNED_SOURCE_ROOTS[root] / module_path(name.replace("EthLibPacket.", "EthLib.", 1))
                     if not (args.trusted / packet_path).is_file():
                         raise ValueError(f"missing reviewed Packet source for {name}")
@@ -818,7 +828,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sources, work,
                        riscv_path=None, riscv_source=None, gcm_path=None, gcm_source=None,
-                       ctr_providers=None):
+                       ctr_providers=None, identity_path=None):
     ordered = proof_order(claims)
     ctr_providers = ctr_providers or {}
     split = len(sources) == 2
@@ -827,7 +837,9 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     for index, (claim, dependencies) in enumerate(ordered):
         module = claim["proofModule"]
         specification = imported_call(claim)
-        if IMPORTED["riscv_import"](specification):
+        if specification == IMPORTED["VERIFY_ARM64"]:
+            path, providers = identity_path, sources
+        elif IMPORTED["riscv_import"](specification):
             path, providers = riscv_path, (riscv_source,)
         elif IMPORTED["gcm_import"](specification):
             path, providers = gcm_path, (gcm_source,)
@@ -858,7 +870,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         audits[module] = check_theorem(args, claim, image, lean, path, work / str(index),
                                       proof_audits, dependencies, providers)
 
-    if not split and riscv_path is None and gcm_path is None and not ctr_providers:
+    if not split and riscv_path is None and gcm_path is None and not ctr_providers and identity_path is None:
         replay_target(args, claims, image, lean, overlay_path, audits, work, ordered)
         return export_images(args, claims, image, lean, overlay_path, work)
 
@@ -869,7 +881,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
                 if challenge_new(claim) or
                 (imported_call(claim) and not IMPORTED["gcm_import"](imported_call(claim))
                  and not IMPORTED["ctr_import"](imported_call(claim))
-                 and not IMPORTED["riscv_import"](imported_call(claim)))]
+                 and not IMPORTED["riscv_import"](imported_call(claim))
+                 and imported_call(claim) != IMPORTED["VERIFY_ARM64"])]
     gcm = [claim for claim in claims if IMPORTED["gcm_import"](imported_call(claim))]
     riscv = [claim for claim in claims if IMPORTED["riscv_import"](imported_call(claim))]
     if not split and sources:
@@ -878,6 +891,9 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     exports = []
     groups = [(ordinary, lean_path, "ordinary"), (imported, overlay_path, "imported"),
               (riscv, riscv_path, "riscv"), (gcm, gcm_path, "gcm")]
+    identity = [claim for claim in claims if imported_call(claim) == IMPORTED["VERIFY_ARM64"]]
+    if identity:
+        groups.append((identity, identity_path, "identity"))
     for isa, (_, path) in ctr_providers.items():
         group = [claim for claim in claims if claim["isa"] == isa and IMPORTED["ctr_import"](imported_call(claim))]
         groups.append((group, path, f"ctr-{isa}"))
@@ -918,7 +934,9 @@ def issue(args):
         riscv = [claim for claim in imports if IMPORTED["riscv_import"](imported_call(claim))]
         gcm = [claim for claim in imports if IMPORTED["gcm_import"](imported_call(claim))]
         ctr = [claim for claim in imports if IMPORTED["ctr_import"](imported_call(claim))]
-        other_imports = [claim for claim in imports if claim not in riscv and claim not in gcm and claim not in ctr]
+        identity = [claim for claim in imports if imported_call(claim) == IMPORTED["VERIFY_ARM64"]]
+        other_imports = [claim for claim in imports if claim not in riscv and claim not in gcm
+                         and claim not in ctr and claim not in identity]
         gcm_source = gcm_path = None
         ctr_providers = {}
         if other_imports:
@@ -937,9 +955,11 @@ def issue(args):
             ctr_providers[isa] = IMPORTED["build_ctr_overlay"](
                 args.trusted, selected, lean, lean_path, image, docker, args.keccak_source)
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)
+        identity_path = (IMPORTED["build_id_verify_overlay"](
+            args.trusted, lean, overlay_path, image, docker, imported_source, keccak_source) if identity else None)
         modeled_images, modeled_data = check_proof_groups(
             args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source,
-            gcm_path, gcm_source, ctr_providers)
+            gcm_path, gcm_source, ctr_providers, identity_path)
         command = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
         image_arguments = ["python3", "-I", "tests/runner/check_equal_images.py",
                            REGISTRY, str(modeled_images), str(args.build), "--modeled-data", str(modeled_data)]
@@ -960,7 +980,12 @@ def issue(args):
                                                [claim for claim in checked
                                                 if not IMPORTED["gcm_import"](imported_call(claim))
                                                 and not IMPORTED["ctr_import"](imported_call(claim))
-                                                and not IMPORTED["riscv_import"](imported_call(claim))])
+                                                and not IMPORTED["riscv_import"](imported_call(claim))
+                                                and imported_call(claim) != IMPORTED["VERIFY_ARM64"]])
+        if identity_path is not None:
+            IMPORTED["check_linked_branches"](args.trusted, work, image, lean, identity_path, docker,
+                                               [claim for claim in checked
+                                                if imported_call(claim) == IMPORTED["VERIFY_ARM64"]])
         if riscv_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, riscv_path, docker,
                                                [claim for claim in checked if IMPORTED["riscv_import"](imported_call(claim))])

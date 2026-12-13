@@ -54,6 +54,9 @@ MESSAGE_DECRYPT_X86 = runpy.run_path(str(Path(__file__).with_name("check_message
 GCM_X86 = MESSAGE_DECRYPT_X86["GCM_X86"]
 MESSAGE_DECRYPT_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_message_decrypt_riscv64.py")))
 GCM_RISCV64 = MESSAGE_DECRYPT_RISCV64["GCM_RISCV64"]
+ID_VERIFY_ARM64_CHECK = runpy.run_path(str(Path(__file__).with_name("check_id_verify_arm64.py")))
+VERIFY_ARM64 = ID_VERIFY_ARM64_CHECK["VERIFY_ARM64"]
+
 
 
 def ctr_import(spec):
@@ -173,6 +176,12 @@ def imported_call(claim):
             or specification != GCM_ARM64 or claim.get("entryAlignment") != 4
             or claim.get("executableExtent") != 200):
             raise ValueError("ARM64 message decryption requires the exact Copy and AES-GCM OPEN bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_id_verify", "arm64", None):
+        if (claim.get("localCalls") != ID_VERIFY_ARM64_CHECK["LOCAL_CALLS"] or claim.get("localData")
+            or specification != VERIFY_ARM64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != 188):
+            raise ValueError("ARM64 identity verification requires the four Copy sites, Hash and exact Verify")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_hash", "arm64", None):
         if (claim.get("localCalls") != [HASH["COPY_CALL"]] or claim.get("localData")
@@ -315,6 +324,27 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec == VERIFY_ARM64:
+        imported = record.get("importedCall", {})
+        if (keys != {"importedCall"} or imported.get("textSHA256") != spec["textSHA256"]
+            or set(imported) != {"textSHA256", "archive", "runner", "node"}):
+            raise ValueError(f"{target}: missing exact Verify evidence")
+        archive = imported["archive"]
+        os_name = target.split("-", 1)[0]
+        symbol = "_" + spec["symbol"] if os_name == "macos" else spec["symbol"]
+        if archive != {"offset": spec["offset"], "type": ARM64_RELOCATIONS[os_name], "symbol": symbol}:
+            raise ValueError(f"{target}: Verify archive relocation differs")
+        for kind in ("runner", "node"):
+            binding = imported[kind]
+            check_linked_receipt(target, record, kind, {k: v for k, v in binding.items() if k != "provider"},
+                                 spec["offset"])
+            provider = binding["provider"]
+            linked = record[kind]
+            if (provider["sha256"] != linked["sha256"] or provider["mapped_text"] != linked["mapped_text"]
+                or provider["file_offset"] != linked["file_offset"]
+                or int(binding["destination"], 16) != provider["mapped_text"][0] + provider["entry_offset"]):
+                raise ValueError(f"{target}/{kind}: nested verifier evidence refers to a different image")
+        return
     if ctr_import(spec):
         helper = ctr_helper(spec)
         helper["check_receipt"](target, record)
@@ -425,6 +455,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5RandomARM64.Image")
     if any(imported_call(claim) == HASH_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
+    if any(imported_call(claim) == VERIFY_ARM64 for claim in claims):
+        examples.append("import Models.Discv5IDVerifyARM64")
     if any(imported_call(claim) == GCM_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5MessageDecrypt.ARM64.Code")
     if any(imported_call(claim) == CTR_ARM64 for claim in claims):
@@ -456,6 +488,23 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
+            if spec == VERIFY_ARM64:
+                for kind in ("runner", "node"):
+                    layout = ID_VERIFY_ARM64_CHECK["target_layout"](target, kind)
+                    caller = int(record[kind]["address"], 16)
+                    verification = record["importedCall"][kind]
+                    calls = {**record[kind]["localBindings"], spec["offset"]: verification}
+                    for site, row in sorted((int(site), row) for site, row in calls.items()):
+                        site_word = int.from_bytes(bytes.fromhex(row["callEncoding"]), "little")
+                        destination = int(row["destination"], 16)
+                        examples.extend((
+                            f"example : (Discv5.IDVerify.ARM64.words .{layout})[{site // 4}]! = "
+                            f"{site_word:#x}#32 := by decide +kernel",
+                            f"example : Arm64.decode {site_word:#x}#32 = "
+                            f"some (.bl ({destination:#x}#64 - ({caller:#x}#64 + {site}#64))) "
+                            ":= by decide +kernel",
+                        ))
+                continue
             if ctr_import(spec):
                 helper = ctr_helper(spec)
                 examples.extend(helper["lean_bindings"](record))
@@ -814,6 +863,91 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                                               leaf["module"], leaf["theorem"], leaf["requirements"],
                                               *consumers], check=True)
     return source, keccak, combined_path
+
+
+def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier):
+    """Add Identity's pinned declarations without altering the already built Hash environment."""
+    if native is None or supplier is None or git(supplier, "rev-parse", "HEAD") != VERIFY_ARM64["revision"]:
+        raise ValueError("Identity requires the checked native SHA and verifier supplier revisions")
+    native_revision = SHA256_ARM64["revision"]
+    if git(native, "rev-parse", "HEAD") != native_revision:
+        raise ValueError("Identity Hash requires the exact native SHA revision")
+    git(supplier, "fetch", "--quiet", "--depth", "1", str(native), native_revision)
+    for arch in ("arm64", "x86_64", "riscv64"):
+        asm = f"asm/core/{arch}/secp256k1.s"
+        if git(native, "rev-parse", f"HEAD:{asm}") != git(supplier, "rev-parse", f"HEAD:{asm}"):
+            raise ValueError(f"native and checked verifier assembly differ for {arch}")
+
+    modules = {}
+    upstream = set()
+    parser = trusted / "tests/runner/lean/EqualImports.lean"
+    supplier_objects = supplier / ".lake/build/lib/lean"
+    inherited = Path(inherited_path.split(":", 1)[0])
+    root = Path(tempfile.mkdtemp(prefix="id-verify-equal-", dir=trusted / ".lake"))
+    mixed = root / "lib"
+    shutil.copytree(inherited, mixed)
+    builder = trusted / "tests/runner/build_ethlib_identity_provider.py"
+    relocated = root / "identity"
+    subprocess.run([sys.executable, str(builder), "--lean", str(lean), "--out", str(relocated),
+                    "--namespaced"], check=True)
+    shutil.copytree(relocated / "EthLibIdentity", mixed / "EthLibIdentity")
+
+    def visit(name):
+        if name in modules or name in upstream:
+            return
+        relative = Path(*name.split(".")).with_suffix(".lean")
+        source = trusted / "lean" / relative
+        if not source.is_file():
+            if ((supplier / "lean" / relative).is_file() or name.startswith("Mathlib.")):
+                upstream.add(name)
+            elif not any((Path(path) / relative.with_suffix(".olean")).is_file()
+                         for path in (str(mixed), *inherited_path.split(":"))) and not name.startswith(("Init", "Std.")):
+                raise ValueError(f"missing pinned Identity dependency {name}")
+            return
+        if name == "Proofs.Baseline":
+            return
+        dependencies = subprocess.check_output(
+            [str(lean), "--run", str(parser), str(source)], cwd=trusted, text=True).splitlines()
+        for dependency in dependencies:
+            visit(dependency)
+        modules[name] = source, relative
+
+    visit("Requirements.Discv5IDVerifyARM64")
+    subprocess.run(["lake", "build", *(f"+{module}:olean" for module in sorted(upstream))],
+                   cwd=supplier, check=True)
+    supplier_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=supplier,
+                                           text=True).strip()
+    mathlib_revision = "5e932f97dd25535344f80f9dd8da3aab83df0fe6"
+    manifest = json.loads((supplier / "lake-manifest.json").read_text())["packages"]
+    mathlib = [row for row in manifest if row["name"] == "mathlib"]
+    package = supplier / ".lake/packages/mathlib"
+    if (len(mathlib) != 1 or mathlib[0]["url"] != "https://github.com/leanprover-community/mathlib4"
+        or mathlib[0]["rev"] != mathlib_revision or git(package, "rev-parse", "HEAD") != mathlib_revision
+        or git(package, "status", "--porcelain", "--untracked-files=all")):
+        raise ValueError("Identity requires mathlib at the exact supplier package pin")
+    # Keep every earlier provider, including SHA, Keccak and the original EthLib
+    # Bytes/ByteOrder declarations. Graft only missing supplier objects.
+    for artifact in sorted(supplier_objects.rglob("*.olean")):
+        relative = artifact.relative_to(supplier_objects)
+        target = mixed / relative
+        if target.is_file():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        for companion in artifact.parent.glob(artifact.name + "*"):
+            shutil.copy2(companion, target.parent / companion.name)
+
+    paths = (str(mixed), *inherited_path.split(":"), *supplier_path.split(":"))
+    combined = ":".join(dict.fromkeys(paths))
+    command = docker(image, mixed, ((trusted, "ro"), (lean.parent.parent, "ro"), (mixed, "rw")))
+    command += ["env", f"LEAN_PATH={combined}", f"PATH={lean.parent}:/usr/bin:/bin",
+                str(lean), "-DwarningAsError=true", "--tstack=400000"]
+    for name, (source, relative) in modules.items():
+        output = (mixed / relative).with_suffix(".olean")
+        if output.is_file():
+            continue
+        output.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(command + ["-R", str(trusted / "lean"), "-o", str(output), str(source)], check=True)
+    return combined
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None):
