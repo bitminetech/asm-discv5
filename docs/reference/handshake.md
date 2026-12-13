@@ -185,6 +185,10 @@ discv5_id_verify(public_key, challenge, header, dest_id, valid) -> status
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `public_key`, `challenge`, `header`, `dest_id`, `valid`.
 
+### Proofs
+
+- `equal` covers ARM64 on Linux, Windows, and macOS. It verifies first return, the calling convention, access rights, and the trace under permitted peer activity. The pinned EthLib Identity reference is composed with the verifier's low-S policy and invalid-key priority. [Expected Lean statement](../../lean/Requirements/Discv5IDVerifyARM64.lean)
+
 ## Type `Challenge`
 
 The unmasked WHOAREYOU packet: its IV, static header and authdata.
