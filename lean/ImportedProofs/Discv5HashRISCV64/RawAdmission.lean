@@ -178,6 +178,7 @@ open Crypto.RISCV64 Crypto.RISCV64.SailPort
 open Crypto.Baseline (Region Authority)
 open Crypto.ARM64.Imported (caller_region_contains_offset)
 open Discv5.Reseed.RISCV64
+open Discv5.RISCV64.LinuxRAM (RAMFrame)
 set_option maxHeartbeats 2600000
 set_option maxRecDepth 1000000
 
@@ -237,8 +238,10 @@ theorem keccak_footprint_matches {linked : LinkedImage} {initial child : CPU}
   have out : child.reg 11#5 = (loanBefore linked .keccak initial).reg 11#5 := agree.2.2.1
   simp only [keccakFootprintFor,Crypto.Keccak256.RISCV64.callMemory,Crypto.Keccak256.RISCV64.frameBase,sp,out]
 
+/-- The Keccak platform loan uses the inherited system registers and
+metadata at the digest call, with permissions masked by the callee scope. -/
 structure RawDigestLoans (layout : TranslatedMemory) (ordinary : Addr → Prop)
-    (linked : LinkedImage) (initial : CPU) : Prop where
+    (linked : LinkedImage) (initial : CPU) (hashNativeEntry : RegisterMachine) : Prop where
   slotAccess : ∀ u ∈ saveLocations, initial.mem.canRead (wrapperFrame initial + BitVec.ofNat 64 u.2) 8 = true
   sha : initial.reg 13 = 0 →
     SHAAccess (destination linked .sha) (loanBefore linked .sha initial) ∧
@@ -251,22 +254,24 @@ structure RawDigestLoans (layout : TranslatedMemory) (ordinary : Addr → Prop)
       (∀ j < 0x620, ¬(wrapperStack initial).Contains (destination linked .keccak + BitVec.ofNat 64 j)) ∧
       ∀ child native, ∀ ready : DigestReady linked initial child,
         VirtualState layout native child →
+        SystemRegistersAgree hashNativeEntry native → RAMFrame ordinary hashNativeEntry native →
         ∀ actual : KeccakAccess (destination linked .keccak) initial child authority,
           PeerPlatform layout ordinary native (actual.caller ready.message).view
 
 theorem RawDigestLoans.admit {layout : TranslatedMemory} {ordinary : Addr → Prop}
-    {linked : LinkedImage} {initial : CPU} (raw : RawDigestLoans layout ordinary linked initial)
-    (geometry : PrefixGeometry initial) : DigestLoans layout ordinary linked initial where
+    {linked : LinkedImage} {initial : CPU} {hashNativeEntry : RegisterMachine}
+    (raw : RawDigestLoans layout ordinary linked initial hashNativeEntry)
+    (geometry : PrefixGeometry initial) : DigestLoans layout ordinary linked initial hashNativeEntry where
   sha selected child ready := by
     obtain ⟨loan,outer,imageApart⟩ := raw.sha selected
     exact ⟨sha_loan selected ready loan imageApart,
       ((sha_footprint_matches selected ready).symm ▸ outer).to_live geometry ready raw.slotAccess⟩
-  keccak selected child native ready view := by
+  keccak selected child native ready view sys frame := by
     obtain ⟨authority,loan,outer,imageApart,physical⟩ := raw.keccak selected
     let access := keccak_loan selected ready loan imageApart
     have atChild : OuterRaw linked initial (keccakFootprintFor (destination linked .keccak) child) :=
       (keccak_footprint_matches selected ready).symm ▸ outer
     have live := atChild.to_live geometry ready raw.slotAccess
-    exact ⟨authority,access,physical child native ready view access,live⟩
+    exact ⟨authority,access,physical child native ready view sys frame access,live⟩
 
 end Discv5.Hash.RISCV64

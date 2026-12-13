@@ -22,15 +22,19 @@ structure SetupSchedule (layout : TranslatedMemory) (ordinary : Addr → Prop) (
   selector : Option (PeerWrite layout ordinary)
   enterDigest : Option (PeerWrite layout ordinary)
 
+/-- The Copy call inherits the Hash entry system registers and metadata
+through the wrapper prefix and any permitted peer writes. -/
 structure PlatformCopy (layout : TranslatedMemory) (ordinary : Addr → Prop) (p : Placement)
-    (linked : LinkedImage) (initial : CPU) : Prop where
+    (linked : LinkedImage) (initial : CPU) (hashNativeEntry : RegisterMachine) : Prop where
   atCall : ∀ m, VirtualState layout m (copyEntered linked initial) →
+    SystemRegistersAgree hashNativeEntry m → RAMFrame ordinary hashNativeEntry m →
     Entry p (destination linked .copy) m ∧
     CopyProjection layout p linked initial m ∧
     (∀ a, outputBacking p m a.toNat → ordinary a) ∧
     (∀ peer : PeerWrite layout ordinary, CopyPeerAuthority p (destination linked .copy) m peer)
 
   outputWithin : ∀ m, VirtualState layout m (copyEntered linked initial) →
+    SystemRegistersAgree hashNativeEntry m → RAMFrame ordinary hashNativeEntry m →
     ∀ a, outputBacking p m (layout.backing a).toNat → (wrapperStack initial).Contains a
 
 inductive SetupTrace (layout : TranslatedMemory) (ordinary : Addr → Prop) (linked : LinkedImage)
@@ -72,14 +76,14 @@ theorem hash_setup {linked : LinkedImage} {layout : TranslatedMemory} {ordinary 
     (executable : initial.mem.canExec (wrappedAddress linked) 104 = true)
     (pc : initial.pc = wrappedAddress linked)
     (platform : PeerPlatform layout ordinary m initial) (view : VirtualState layout m initial)
-    (copyPlatform : PlatformCopy layout ordinary p linked initial)
+    (copyPlatform : PlatformCopy layout ordinary p linked initial m)
     (schedule : SetupSchedule layout ordinary linked initial) :
     ∃ native child, SetupTrace layout ordinary linked initial schedule m native ∧
       VirtualState layout native child ∧ SystemRegistersAgree m native ∧ RAMFrame ordinary m native ∧
       DigestReady linked initial child := by
   obtain ⟨prologue,copyInput,setup,copyLink,copyLinkEffects,nativeEntry,sys,frame,prefixCode⟩ :=
     prefix_peer_run geometry code executable pc platform view schedule.prologue schedule.prefixLength schedule.enterCopy
-  obtain ⟨entry,projection,owned,permits⟩ := copyPlatform.atCall copyInput nativeEntry
+  obtain ⟨entry,projection,owned,permits⟩ := copyPlatform.atCall copyInput nativeEntry sys frame
   obtain ⟨copyReturn,copied,events,copyTrace,accepted,copiedView,encoding,resume,sp,out,selector,codeAfter,
     perms,slots,protectedRead,eager,afterSys,afterFrame,_⟩ :=
     copy_stage entry nativeEntry projection prefixCode owned permits schedule.copy schedule.copyLength
@@ -98,7 +102,8 @@ theorem hash_setup {linked : LinkedImage} {layout : TranslatedMemory} {ordinary 
   refine ⟨mem.symm ▸ codeAfter,access,childMessage,mem.symm ▸ slots,
     stack.trans sp,input.trans (congrArg (· + 112#64) sp),output.trans out,link,pos,mem.symm ▸ eager,?_⟩
   intro a outside
-  rw [mem,protectedRead a (fun hit => outside (copyPlatform.outputWithin copyInput nativeEntry a hit))]
+  have within := copyPlatform.outputWithin copyInput nativeEntry sys frame
+  rw [mem,protectedRead a (fun hit => outside (within a hit))]
   exact setup_headers_outside (linked := linked) geometry outside
 
 end Discv5.Hash.RISCV64

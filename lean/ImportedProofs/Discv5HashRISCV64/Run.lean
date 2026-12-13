@@ -18,11 +18,12 @@ structure HashSchedule (layout : TranslatedMemory) (ordinary : Addr → Prop)
   finish : TailSchedule layout ordinary linked
 
 structure DigestLoans (layout : TranslatedMemory) (ordinary : Addr → Prop)
-    (linked : LinkedImage) (initial : CPU) : Prop where
+    (linked : LinkedImage) (initial : CPU) (hashNativeEntry : RegisterMachine) : Prop where
   sha : initial.reg 13 = 0 → ∀ child, DigestReady linked initial child →
     SHAAccess (destination linked .sha) child ∧ OuterLive linked initial child (shaFootprint child)
   keccak : initial.reg 13 ≠ 0 → ∀ child native, ∀ ready : DigestReady linked initial child,
     VirtualState layout native child →
+    SystemRegistersAgree hashNativeEntry native → RAMFrame ordinary hashNativeEntry native →
     ∃ authority, ∃ access : KeccakAccess (destination linked .keccak) initial child authority,
       let k := access.caller ready.message
       PeerPlatform layout ordinary native k.view ∧ OuterLive linked initial child (keccakFootprint k)
@@ -52,7 +53,7 @@ inductive DigestTrace (layout : TranslatedMemory) (ordinary : Addr → Prop)
 theorem digest_run {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {linked : LinkedImage} {initial child : CPU} {entered native : RegisterMachine}
     (platform : PeerPlatform layout ordinary entered initial)
-    (loans : DigestLoans layout ordinary linked initial) (count : (initial.reg 11).toNat ≤ 304)
+    (loans : DigestLoans layout ordinary linked initial entered) (count : (initial.reg 11).toNat ≤ 304)
     (ready : DigestReady linked initial child) (view : VirtualState layout native child)
     (sys : SystemRegistersAgree entered native) (frame : RAMFrame ordinary entered native)
     (schedule : HashSchedule layout ordinary linked initial) :
@@ -67,7 +68,7 @@ theorem digest_run {layout : TranslatedMemory} {ordinary : Addr → Prop}
         ready.permissions frame view schedule.sha schedule.shaLength
     refine ⟨final,raw,shaFootprint child,_,.sha sha entry trace cost,mapped,?_,live,stable,framed⟩
     simpa only [hashReference,if_pos sha] using answer
-  · obtain ⟨authority,access,platform,live⟩ := loans.keccak sha child native ready view
+  · obtain ⟨authority,access,platform,live⟩ := loans.keccak sha child native ready view sys frame
     let k := access.caller ready.message
     obtain ⟨final,raw,events,trace,cost,observed,allowed,mapped,answer,stable,framed⟩ :=
       keccak_child_run k platform schedule.keccak view
@@ -82,8 +83,8 @@ theorem complete_hash_run {linked : LinkedImage} {layout : TranslatedMemory} {or
     (pc : initial.pc = wrappedAddress linked) (count : (initial.reg 11).toNat ≤ 304)
     (returnEven : (initial.reg 1).toNat % 2 = 0)
     (platform : PeerPlatform layout ordinary m initial) (view : VirtualState layout m initial)
-    (copyPlatform : PlatformCopy layout ordinary p linked initial)
-    (loans : DigestLoans layout ordinary linked initial)
+    (copyPlatform : PlatformCopy layout ordinary p linked initial m)
+    (loans : DigestLoans layout ordinary linked initial m)
     (schedule : HashSchedule layout ordinary linked initial) :
     let kind := digestKind (initial.reg 13)
     ∃ beforeDigest afterDigest final child raw footprint events,

@@ -27,8 +27,8 @@ structure NativeEntry (layout : TranslatedMemory) (ordinary : Addr → Prop) (pl
   executable : s.mem.canExec (wrappedAddress linked) 104 = true
   platform : PeerPlatform layout ordinary native s
   view : VirtualState layout native s
-  copy : PlatformCopy layout ordinary placement linked s
-  digest : RawDigestLoans layout ordinary linked s
+  copy : PlatformCopy layout ordinary placement linked s native
+  digest : RawDigestLoans layout ordinary linked s native
   outputObserved : ∀ i : Fin 32, layout.observed (s.reg 12 + BitVec.ofNat 64 i.val)
   owned : ∀ p, layout.owned p → physicalWritable layout s p
 
