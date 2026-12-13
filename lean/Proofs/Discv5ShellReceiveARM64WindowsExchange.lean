@@ -234,4 +234,20 @@ theorem Entry.other_descriptor {api table owner socket deadline}
   refine { entry with owns := ?_ }
   simpa only [Owns, if_neg (Ne.symm apart)] using owns
 
+
+theorem Refines.prefix_bound {api table owner socket deadline result effects mid pre used remaining pending}
+    (entry : Entry api table socket deadline owner)
+    (spec : Refines api owner socket deadline result effects)
+    (run : Replay api owner socket owner none pre used mid pending)
+    (inputs : effects.map Effect.input = used.map Effect.input ++ remaining) :
+    pre.length ≤ 146 ∧ used.length ≤ 4 := by
+  obtain ⟨target, trace, receipts, replay, exchange, execution, count, ret, image⟩ := spec
+  obtain ⟨suffix, rest, observationSplit, effectSplit, _, _⟩ :=
+    run.extend entry replay inputs ret.pc
+  have effectBound := exchange.nativeBound
+  rw [observationSplit] at count
+  rw [effectSplit] at effectBound
+  simp only [List.length_append] at count effectBound
+  omega
+
 end Discv5.ShellReceive.ARM64.Windows
