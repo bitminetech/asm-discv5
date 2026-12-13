@@ -103,6 +103,15 @@ def codeRegions (base : Address) : List Region :=
 
 def InCode (base pc : Address) : Prop := ∃ region ∈ codeRegions base, region.Contains pc
 
+/-- The fetched instruction is attributed to its exact word in the loaded
+wrapper or a named Winsock thunk. -/
+def ImageInstruction (base pc : Address) (instr : Instr) : Prop :=
+  ∃ (start : Address) (text : List (BitVec 32)),
+    (start, text) ∈ [(base, words), (pollPC base, pollThunk),
+      (receivePC base, receiveThunk), (errorPC base, errorThunk)] ∧
+    ∃ slot : Fin text.length, pc = start + BitVec.ofNat 64 (4 * slot.val) ∧
+      decode text[slot.val] = some instr
+
 def nativeReturn (registers : Completion) (status : BitVec 32) (m : Memory) (s : State) : State :=
   let value := (registers.scratch 0).extractLsb' 32 32 ++ status
   ((registers.state s).writeReg64 .x0 value).setMem m
@@ -130,6 +139,7 @@ inductive Replay (api : APIs) (owner : State) (socket : Socket) :
   | instruction {s t : State} {old final : Option UInt32} {trace effects} (instr : Instr)
       (running : s.status = .Running) (inside : s.pc ≠ resume owner) (site : InCode owner.pc s.pc)
       (fetched : (program owner.pc).fetchMem s.mem s.pc = some instr)
+      (encoded : ImageInstruction owner.pc s.pc instr)
       (loan : AccessLoan owner s instr)
       (tail : Replay api owner socket ((program owner.pc).evalInst instr s) old trace effects t final) :
       Replay api owner socket s old (.nativeInstruction (observe instr s) :: trace) effects t final
@@ -185,8 +195,8 @@ theorem Replay.append {s t u old middle final trace later effects rest}
     Replay api owner socket s old (trace ++ later) (effects ++ rest) u final := by
   induction first with
   | done => exact second
-  | instruction instr running inside site fetched loan tail ih =>
-      exact .instruction instr running inside site fetched loan (ih second)
+  | instruction instr running inside site fetched encoded loan tail ih =>
+      exact .instruction instr running inside site fetched encoded loan (ih second)
   | clock completion atClock link frame entry run tail ih =>
       simpa only [List.append_assoc, List.cons_append] using
         Replay.clock completion atClock link frame entry run (ih second)

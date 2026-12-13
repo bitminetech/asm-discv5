@@ -74,6 +74,7 @@ theorem retire_wrapper {api table socket deadline owner s} (entry : Entry api ta
   have fetched : (program owner.pc).fetchMem s.mem s.pc = some instr := by
     rw [pc]
     simpa only [pcAt, sitePC] using (fetch_loaded (base := owner.pc) loaded slot).trans decoded
-  exact .instruction instr running notReturn ⟨region, code, inside⟩ fetched loan (.done _ _)
+  exact .instruction instr running notReturn ⟨region, code, inside⟩ fetched
+    ⟨owner.pc, words, by simp, slot, pc, decoded⟩ loan (.done _ _)
 
 end Discv5.ShellReceive.ARM64.Windows

@@ -22,9 +22,9 @@ theorem Replay.before_poll {api owner socket s out old final trace args completi
   generalize receipts : Effect.poll args completion registers :: rest = effects at run
   induction run with
   | done => cases receipts
-  | instruction instr running inside site fetched loan tail ih =>
+  | instruction instr running inside site fetched encoded loan tail ih =>
       obtain ⟨pending, before, ms, replay, bound, same, waiting⟩ := ih receipts
-      exact ⟨pending, _, ms, .instruction instr running inside site fetched loan replay,
+      exact ⟨pending, _, ms, .instruction instr running inside site fetched encoded loan replay,
         by simp only [List.length_cons]; omega, same, waiting⟩
   | endpoint atEndpoint link entry source target child tail ih =>
       obtain ⟨pending, before, ms, replay, bound, same, waiting⟩ := ih receipts

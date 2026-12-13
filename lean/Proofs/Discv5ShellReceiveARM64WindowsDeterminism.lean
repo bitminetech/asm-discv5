@@ -122,10 +122,10 @@ theorem Replay.extend {api table socket deadline owner s t u old middle final tr
     exact fun eq => h.2.1 (.inl eq)
   induction left generalizing u other actual with
   | done => exact ⟨other, actual, rfl, rfl, inputs, right⟩
-  | instruction instr running inside location fetched loan tail ih =>
+  | instruction instr running inside location fetched encoded loan tail ih =>
     cases right with
     | done => exact False.elim (inside returned)
-    | instruction _ _ _ location₂ fetched₂ _ tail₂ =>
+    | instruction _ _ _ location₂ fetched₂ _ _ tail₂ =>
       rw [fetched] at fetched₂
       cases Option.some.inj fetched₂
       obtain ⟨suffix, remaining, restTrace, restEffects, restInputs, replay⟩ := ih tail₂ inputs returned

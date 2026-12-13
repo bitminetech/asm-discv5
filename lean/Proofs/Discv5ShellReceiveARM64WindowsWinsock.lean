@@ -110,8 +110,11 @@ private theorem retire_thunk {api table socket deadline owner s} {pending : Opti
   have opcode : (program owner.pc).fetchMem s.mem s.pc = some instr := by
     rw [pc]
     exact (fetch_loaded (base := owner.pc) (stable_loaded entry stable linked (thunk_body entry c)) slot).trans decoded
+  have found : (c.thunkPC owner.pc, c.words) ∈ [(owner.pc, words), (pollPC owner.pc, pollThunk),
+      (receivePC owner.pc, receiveThunk), (errorPC owner.pc, errorThunk)] := by
+    cases c <;> simp [Winsock.thunkPC, Winsock.words]
   exact .instruction instr live (fun same => entry.resumeOutside region linked (same ▸ inside))
-    ⟨region, inCode, inside⟩ opcode loan (.done _ _)
+    ⟨region, inCode, inside⟩ opcode ⟨_, _, found, slot, pc, decoded⟩ loan (.done _ _)
 
 def Winsock.page (c : Winsock) (base : Address) : Address :=
   (c.thunkPC base &&& 0xfffffffffffff000#64) + 0x1000#64
