@@ -38,7 +38,7 @@ theorem stable_loaded {g api table socket deadline owner s}
     exact entry.immutable region (by simp [region, linked]) output writes _
       (Discv5.Bucket.X86_64.offset_in valid fits)
 
-private theorem wrapperShape : ∀ slot : Fin chunks.length,
+theorem wrapperShape : ∀ slot : Fin chunks.length,
     let off := offsets[slot.val]!
     let bytes := chunks[slot.val]!
     0 < bytes.length ∧ off + bytes.length ≤ body.length ∧
