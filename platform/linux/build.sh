@@ -46,4 +46,7 @@ clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-l
     "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/linux" "$root/tests/runner/abi_$isa.s" \
     "$out/libasm-discv5.a" $deps -o "$out/runner"
 clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
+    "$root/tests/runner/enr_layout.c" "$root/tests/runner/step.c" -I"$root/platform/linux" "$root/tests/runner/abi_$isa.s" \
+    "$out/libasm-discv5.a" $deps -o "$out/enr-layout-test"
+clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
     "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -o "$out/node"
