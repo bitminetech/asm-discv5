@@ -883,6 +883,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     upstream = set()
     parser = trusted / "tests/runner/lean/EqualImports.lean"
     supplier_objects = supplier / ".lake/build/lib/lean"
+    supplier_source_roots = (supplier / "lean", supplier / "lean/Imports/ethlib")
     inherited = Path(inherited_path.split(":", 1)[0])
     root = Path(tempfile.mkdtemp(prefix="id-verify-equal-", dir=trusted / ".lake"))
     mixed = root / "lib"
@@ -899,7 +900,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         relative = Path(*name.split(".")).with_suffix(".lean")
         source = trusted / "lean" / relative
         if not source.is_file():
-            if ((supplier / "lean" / relative).is_file() or name.startswith("Mathlib.")):
+            if (any((root / relative).is_file() for root in supplier_source_roots)
+                    or name.startswith("Mathlib.")):
                 upstream.add(name)
             elif not any((Path(path) / relative.with_suffix(".olean")).is_file()
                          for path in (str(mixed), *inherited_path.split(":"))) and not name.startswith(("Init", "Std.")):
