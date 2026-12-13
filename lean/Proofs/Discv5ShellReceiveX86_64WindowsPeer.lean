@@ -49,4 +49,54 @@ theorem loaded_patch {s : Cpu} {start address : Val} {text : List UInt8}
   rw [patch_outside _ _ _ _ (apart i fit).symm]
   exact loaded i fit
 
+theorem Entry.peer {g api table socket deadline owner address}
+    (entry : Entry g api table socket deadline owner) (peer : Peer api owner address)
+    (byte : BitVec 8) : Entry g api table socket deadline (patch owner address byte) := by
+  have region (r : Region) (member : r ∈ linkedCode owner ++ stableData owner ++ ownerWrites owner) :=
+    peer_region peer member (entry.regionsValid r member)
+  have readQ (p : Val) (member : (⟨p, 8⟩ : Region) ∈ stableData owner) :
+      (patch owner address byte).mem.readSize .q p = owner.mem.readSize .q p :=
+    patch_readN _ _ _ _ _ (region ⟨p, 8⟩ (by simp [member]))
+  have sameResume : resume (patch owner address byte) = resume owner :=
+    readQ _ (by simp [patch, stableData, returnWord])
+  have endpoint : Discv5.ShellEndpoint.X86_64.ImageLoaded .windows (endpointPC owner.rip)
+      (patch owner address byte).mem := by
+    rw [Discv5.ShellEndpoint.X86_64.ImageLoaded, ← entry.endpointLoaded]
+    unfold Discv5.ShellEndpoint.X86_64.memoryImage
+    apply List.map_congr_left
+    intro i member
+    have fit := List.mem_range.mp member
+    have apart := region ⟨endpointPC owner.rip, (Discv5.ShellEndpoint.X86_64.image .windows).length⟩
+      (by simp [linkedCode]) i fit
+    exact congrArg UInt8.ofBitVec (patch_outside _ _ _ _ apart.symm)
+  refine { entry with
+    wrapper := loaded_patch entry.wrapper (region ⟨owner.rip, body.length⟩
+      (by simp [linkedCode, codeRegions])) byte
+    pollThunkLoaded := loaded_patch entry.pollThunkLoaded (region ⟨pollPC owner.rip, 6⟩
+      (by simp [linkedCode, codeRegions])) byte
+    receiveThunkLoaded := loaded_patch entry.receiveThunkLoaded (region ⟨receivePC owner.rip, 6⟩
+      (by simp [linkedCode, codeRegions])) byte
+    errorThunkLoaded := loaded_patch entry.errorThunkLoaded (region ⟨errorPC owner.rip, 6⟩
+      (by simp [linkedCode, codeRegions])) byte
+    clockLoaded := loaded_patch entry.clockLoaded (region (Discv5.ShellNow.X86_64.Windows.text
+      (clockPC owner.rip)) (by simp [linkedCode])) byte
+    clockThunkLoaded := loaded_patch entry.clockThunkLoaded
+      (region (Discv5.ShellNow.X86_64.Windows.importCode (clockPC owner.rip)) (by simp [linkedCode])) byte
+    endpointLoaded := endpoint
+    clockIAT := (readQ _ (by simp [patch, stableData, Discv5.ShellNow.X86_64.Windows.importSlot])).trans entry.clockIAT
+    pollIAT := (readQ _ (by simp [patch, stableData, iatRegions])).trans entry.pollIAT
+    receiveIAT := (readQ _ (by simp [patch, stableData, iatRegions])).trans entry.receiveIAT
+    errorIAT := (readQ _ (by simp [patch, stableData, iatRegions])).trans entry.errorIAT
+    apiCode := by simpa only [sameResume] using entry.apiCode
+    apiApart := by simpa only [sameResume] using entry.apiApart
+    resumeOutside := by simpa only [sameResume] using entry.resumeOutside
+    executableStable := by simpa only [sameResume] using entry.executableStable
+    descriptor := ?_
+    deadline := (readQ _ (by simp [patch, stableData, deadlineWord])).trans entry.deadline }
+  have sameContext : (patchMemory owner.mem address byte).readN owner.regs.rdi 8 =
+      owner.mem.readN owner.regs.rdi 8 :=
+    patch_readN _ _ _ _ 8 (fun i fit => region (context owner)
+      (by simp [stableData]) i (by change i < 64; omega))
+  exact sameContext.trans entry.descriptor
+
 end Discv5.ShellReceive.X86_64.Windows
