@@ -1,0 +1,78 @@
+import Reference.Discv5IDVerify
+
+open Discv5.IDVerify
+
+private structure Cursor where
+  bytes : ByteArray
+  offset : Nat := 0
+
+private def take (cursor : Cursor) (n : Nat) : Except String (Vector UInt8 n × Cursor) :=
+  let stop := cursor.offset + n
+  if fit : stop ≤ cursor.bytes.size then
+    let field := cursor.bytes.extract cursor.offset stop
+    have size : field.size = n := by
+      rw [ByteArray.size_extract, Nat.min_eq_left fit]
+      exact Nat.add_sub_cancel_left _ _
+    .ok (⟨field.data, size⟩, {cursor with offset := stop})
+  else
+    .error s!"truncated vector field at byte {cursor.offset}"
+
+private def number (cursor : Cursor) : Except String (Nat × Cursor) := do
+  let (field, next) ← take cursor 8
+  let value := field.toList.foldr (fun byte rest => byte.toNat + 256 * rest) 0
+  return (value, next)
+
+private def name (cursor : Cursor) : Except String (String × Cursor) := do
+  let (length, cursor) ← number cursor
+  let (bytes, cursor) ← take cursor length
+  let some name := String.fromUTF8? ⟨bytes.toArray⟩ | throw "invalid UTF-8 case name"
+  return (name, cursor)
+
+private def verify (label : String) (cursor : Cursor) : Except String Cursor := do
+  let (key, cursor) ← take cursor 40
+  let (challenge, cursor) ← take cursor 64
+  let (ephemeral, cursor) ← take cursor 40
+  let (destination, cursor) ← take cursor 32
+  let (signature, cursor) ← take cursor 64
+  let (wantStatus, cursor) ← number cursor
+  let (wantValid, cursor) ← number cursor
+  let header := Vector.replicate 96 (0 : UInt8) ++ signature ++ ephemeral.take 33 ++ Vector.replicate 871 (0 : UInt8)
+  let result := reference ⟨key.take 33, challenge.take 63, header, destination⟩
+  unless status result == wantStatus do
+    throw s!"{label}: status {status result}, expected {wantStatus}"
+  match result with
+  | .invalidKey => pure ()
+  | .checked valid =>
+    let actual := if valid then 1 else 0
+    unless actual == wantValid do
+      throw s!"{label}: valid {actual}, expected {wantValid}"
+  return cursor
+
+private def runCases (bytes : ByteArray) : Except String Nat := do
+  let (magic, cursor) ← take ⟨bytes, 0⟩ 8
+  unless (⟨magic.toArray⟩ : ByteArray) == "DISCV5V1".toUTF8 do
+    throw "invalid handshake vector header"
+  let (count, cursor) ← number cursor
+  let mut cursor := cursor
+  let mut checked := 0
+  for _ in [:count] do
+    let (kind, next) ← number cursor
+    let (label, body) ← name next
+    match kind with
+    | 4 => cursor := (← take body 240).2
+    | 5 => cursor := (← take body 240).2
+    | 6 =>
+      cursor ← verify label body
+      checked := checked + 1
+    | _ => throw s!"{label}: unexpected handshake case kind {kind}"
+  unless cursor.offset == bytes.size do
+    throw "bytes remain after the last handshake vector"
+  unless checked > 0 do
+    throw "no identity verification vectors"
+  return checked
+
+def main (args : List String) : IO UInt32 := do
+  let [path] := args | throw (IO.userError "usage: lean --run IDVerifyVectors.lean HANDSHAKE_BIN")
+  match runCases (← IO.FS.readBinFile path) with
+  | .ok count => IO.println s!"PASS Lean discv5_id_verify: {count} vectors"; return 0
+  | .error message => throw (IO.userError message)
