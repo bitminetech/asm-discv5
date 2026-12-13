@@ -103,7 +103,7 @@ def tick(function, role, os_name, isa, results_dir, graph, roles):
     return bool(tested_by) and tested_by <= ok
 
 
-def validate_windows_close_evidence(claim, record, kinds, imports, environment):
+def validate_windows_winsock_evidence(claim, record, kinds, imports, environment, key):
     isa = claim["isa"]
     arm = isa == "arm64"
     archive = record["archive"]
@@ -116,13 +116,13 @@ def validate_windows_close_evidence(claim, record, kinds, imports, environment):
             relocation["relocation"] = hex(instruction + 1)
         expected_relocations.append(relocation)
     if archive.get("peImportRelocations") != expected_relocations:
-        raise ValueError(f"missing {isa} Winsock close relocations")
+        raise ValueError(f"missing {isa} Winsock relocations for {claim['function']}")
     for kind in kinds - {"archive"}:
         linked = record[kind]
         base = int(linked["address"], 16)
-        evidence = linked.get("winsockCloseImports", [])
-        if len(evidence) != 2:
-            raise ValueError(f"missing {isa} Winsock close import bindings")
+        evidence = linked.get(key, [])
+        if len(evidence) != len(imports):
+            raise ValueError(f"missing {isa} Winsock import bindings for {claim['function']}")
         for operation, entry in zip(environment["operations"], evidence, strict=True):
             site = base + operation["offset"]
             stub = site + operation["stubDelta"]
@@ -200,7 +200,12 @@ def checked_proofs(receipt_path, roles):
                 raise ValueError(f"unregistered environment binding for {target}.{function}")
             windows_close = registry["system_windows_close_imports"](claim)
             if windows_close:
-                validate_windows_close_evidence(claim, record, kinds, windows_close, environment)
+                validate_windows_winsock_evidence(claim, record, kinds, windows_close, environment,
+                                                  "winsockCloseImports")
+            windows_receive = registry["system_windows_receive_imports"](claim)
+            if windows_receive:
+                validate_windows_winsock_evidence(claim, record, kinds, windows_receive, environment,
+                                                  "winsockReceiveImports")
             imports["check_receipt"](target, record, imported_call)
             rng_import = registry["system_rng_import"](claim)
             if rng_import is not None:

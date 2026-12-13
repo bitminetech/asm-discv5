@@ -16,7 +16,7 @@ def PairPublic {api : APIs} {owner alternate out other : State}
     Finished (api := api) (owner := alternate) other more actual
 
 def requirements : Requirements where
-  image := body
+  image := image
   reference := ∀ api table socket deadline owner out trace effects (plan : Schedule socket),
     Entry api table socket deadline owner →
     plan.Accepts deadline effects →

@@ -107,6 +107,24 @@ WINDOWS_X86_CLOSE = {
     ],
     "library": "WS2_32.dll", "apiAbi": "win64",
 }
+SHELL_WINDOWS_ARM64_RECEIVE = "linked-shell-windows-arm64-receive"
+WINDOWS_ARM64_RECEIVE = {
+    "operations": [
+        {"operation": "WSAPoll", "offset": 92, "stubDelta": 2980, "iatPageDelta": 4096, "iatOffset": 2944},
+        {"operation": "recvfrom", "offset": 144, "stubDelta": 2940, "iatPageDelta": 4096, "iatOffset": 2992},
+        {"operation": "WSAGetLastError", "offset": 260, "stubDelta": 2764, "iatPageDelta": 4096, "iatOffset": 2936},
+    ],
+    "library": "WS2_32.dll", "apiAbi": "windows-arm64",
+}
+SHELL_WINDOWS_X86_RECEIVE = "linked-shell-windows-x86-64-receive"
+WINDOWS_X86_RECEIVE = {
+    "operations": [
+        {"operation": "WSAPoll", "offset": 96, "stubDelta": 3296, "iatDelta": 5056},
+        {"operation": "recvfrom", "offset": 172, "stubDelta": 3236, "iatDelta": 5088},
+        {"operation": "WSAGetLastError", "offset": 279, "stubDelta": 3049, "iatDelta": 5112},
+    ],
+    "library": "WS2_32.dll", "apiAbi": "win64",
+}
 SHELL_MACOS_ARM64_SEND = "linked-shell-macos-arm64-eager-send"
 SHELL_MACOS_X86_SEND = "linked-shell-macos-x86-64-eager-send"
 
@@ -127,6 +145,8 @@ def macos_send_boundary(abi, send, error):
 MACOS_ARM64_SEND = macos_send_boundary("aapcs64", 116, 124)
 MACOS_X86_SEND = macos_send_boundary("sysv-x86-64", 111, 122)
 SHELL_ENVIRONMENT_TARGETS = {
+    SHELL_WINDOWS_ARM64_RECEIVE: (("discv5_shell_receive", "arm64", "windows"), WINDOWS_ARM64_RECEIVE),
+    SHELL_WINDOWS_X86_RECEIVE: (("discv5_shell_receive", "x86_64", "windows"), WINDOWS_X86_RECEIVE),
     SHELL_WINDOWS_ARM64_CLOSE: (("discv5_shell_close", "arm64", "windows"), WINDOWS_ARM64_CLOSE),
     SHELL_WINDOWS_X86_CLOSE: (("discv5_shell_close", "x86_64", "windows"), WINDOWS_X86_CLOSE),
     SHELL_MACOS_ARM64_SEND: (("discv5_shell_send", "arm64", "macos"), MACOS_ARM64_SEND),
@@ -271,6 +291,17 @@ def system_windows_close_imports(claim):
             for call in environment_boundary(claim)["operations"]]
 
 
+def system_windows_receive_imports(claim):
+    typ = {
+        SHELL_WINDOWS_ARM64_RECEIVE: "IMAGE_REL_ARM64_BRANCH26",
+        SHELL_WINDOWS_X86_RECEIVE: "IMAGE_REL_AMD64_REL32",
+    }.get(claim["profile"])
+    if typ is None:
+        return []
+    return [{"symbol": call["operation"], "type": typ, "offset": call["offset"]}
+            for call in environment_boundary(claim)["operations"]]
+
+
 def system_windows_send_imports(claim):
     if claim["profile"] != SHELL_WINDOWS_ARM64_SEND:
         return []
@@ -314,6 +345,14 @@ def shell_calls(claim):
             {"offset": 168, "function": "discv5_shell_now"},
             {"offset": 257, "function": "discv5_shell_endpoint"},
         ]
+    windows_receive_offsets = {
+        SHELL_WINDOWS_ARM64_RECEIVE: (36, 168, 236),
+        SHELL_WINDOWS_X86_RECEIVE: (26, 195, 260),
+    }.get(claim["profile"])
+    if windows_receive_offsets is not None:
+        expected = [{"offset": offset, "function": name}
+                    for offset, name in zip(windows_receive_offsets,
+                        ("discv5_shell_now", "discv5_shell_endpoint", "discv5_shell_now"), strict=True)]
     if claim.get("localCalls", []) != expected:
         raise ValueError("invalid local calls for the shell boundary profile")
     return expected

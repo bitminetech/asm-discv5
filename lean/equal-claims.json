@@ -698,6 +698,109 @@
       "proofModule": "Equal.Discv5ShellReceiveRISCV64Linux"
     },
     {
+      "function": "discv5_shell_receive",
+      "isa": "arm64",
+      "os": "windows",
+      "profile": "linked-shell-windows-arm64-receive",
+      "environment": {
+        "operations": [
+          {
+            "operation": "WSAPoll",
+            "offset": 92,
+            "stubDelta": 2980,
+            "iatPageDelta": 4096,
+            "iatOffset": 2944
+          },
+          {
+            "operation": "recvfrom",
+            "offset": 144,
+            "stubDelta": 2940,
+            "iatPageDelta": 4096,
+            "iatOffset": 2992
+          },
+          {
+            "operation": "WSAGetLastError",
+            "offset": 260,
+            "stubDelta": 2764,
+            "iatPageDelta": 4096,
+            "iatOffset": 2936
+          }
+        ],
+        "library": "WS2_32.dll",
+        "apiAbi": "windows-arm64"
+      },
+      "localCalls": [
+        {
+          "offset": 36,
+          "function": "discv5_shell_now"
+        },
+        {
+          "offset": 168,
+          "function": "discv5_shell_endpoint"
+        },
+        {
+          "offset": 236,
+          "function": "discv5_shell_now"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 316,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellReceiveARM64Windows",
+      "requirements": "Discv5.ShellReceive.ARM64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellReceiveARM64Windows"
+    },
+    {
+      "function": "discv5_shell_receive",
+      "isa": "x86_64",
+      "os": "windows",
+      "profile": "linked-shell-windows-x86-64-receive",
+      "environment": {
+        "operations": [
+          {
+            "operation": "WSAPoll",
+            "offset": 96,
+            "stubDelta": 3296,
+            "iatDelta": 5056
+          },
+          {
+            "operation": "recvfrom",
+            "offset": 172,
+            "stubDelta": 3236,
+            "iatDelta": 5088
+          },
+          {
+            "operation": "WSAGetLastError",
+            "offset": 279,
+            "stubDelta": 3049,
+            "iatDelta": 5112
+          }
+        ],
+        "library": "WS2_32.dll",
+        "apiAbi": "win64"
+      },
+      "localCalls": [
+        {
+          "offset": 26,
+          "function": "discv5_shell_now"
+        },
+        {
+          "offset": 195,
+          "function": "discv5_shell_endpoint"
+        },
+        {
+          "offset": 260,
+          "function": "discv5_shell_now"
+        }
+      ],
+      "entryAlignment": 1,
+      "executableExtent": 329,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellReceiveX86_64Windows",
+      "requirements": "Discv5.ShellReceive.X86_64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellReceiveX86_64Windows"
+    },
+    {
       "function": "discv5_shell_send",
       "isa": "x86_64",
       "os": "linux",
