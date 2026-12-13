@@ -920,18 +920,39 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                    cwd=supplier, check=True)
     supplier_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=supplier,
                                            text=True).strip()
+    def manifest_packages(provider):
+        rows = json.loads((provider / "lake-manifest.json").read_text())["packages"]
+        packages = {row["name"]: row for row in rows}
+        if len(packages) != len(rows):
+            raise ValueError("duplicate pinned supplier package names")
+        return packages
+
+    original_packages = manifest_packages(native)
+    extended_packages = manifest_packages(supplier)
+    shared = set(original_packages) & set(extended_packages)
     mathlib_revision = "5e932f97dd25535344f80f9dd8da3aab83df0fe6"
-    for provider in (native, supplier):
-        manifest = json.loads((provider / "lake-manifest.json").read_text())["packages"]
-        mathlib = [row for row in manifest if row["name"] == "mathlib"]
-        package = provider / ".lake/packages/mathlib"
-        if (len(mathlib) != 1 or mathlib[0]["url"] != "https://github.com/leanprover-community/mathlib4"
-            or mathlib[0]["rev"] != mathlib_revision or git(package, "rev-parse", "HEAD") != mathlib_revision
-            or git(package, "status", "--porcelain", "--untracked-files=all")):
-            raise ValueError("Identity requires both mathlib providers at the exact shared package pin")
-    mathlib_objects = str(supplier / ".lake/packages/mathlib/.lake/build/lib/lean")
-    if mathlib_objects not in supplier_path.split(":"):
-        raise ValueError("missing the built pinned mathlib package")
+    if ("mathlib" not in shared or extended_packages["mathlib"]["rev"] != mathlib_revision
+        or extended_packages["mathlib"]["url"] != "https://github.com/leanprover-community/mathlib4"):
+        raise ValueError("Identity requires the exact shared mathlib source pin")
+    extended_objects = set()
+    for name in sorted(shared):
+        original, extended = original_packages[name], extended_packages[name]
+        if (original["url"], original["rev"], original.get("subDir")) != (
+            extended["url"], extended["rev"], extended.get("subDir")
+        ):
+            raise ValueError(f"shared Identity package pin differs for {name}")
+        for provider in (native, supplier):
+            package = provider / ".lake/packages" / name
+            if (git(package, "rev-parse", "HEAD") != extended["rev"]
+                or git(package, "status", "--porcelain", "--untracked-files=all")):
+                raise ValueError(f"reviewed Identity package source differs for {name}")
+        build_path = supplier / ".lake/packages" / name
+        if extended.get("subDir"):
+            build_path /= extended["subDir"]
+        objects = str(build_path / ".lake/build/lib/lean")
+        if objects not in supplier_path.split(":"):
+            raise ValueError(f"missing built Identity package {name}")
+        extended_objects.add(objects)
     # Keep every earlier provider, including SHA, Keccak and the original EthLib
     # Bytes/ByteOrder declarations. Graft only missing supplier objects.
     for artifact in sorted(supplier_objects.rglob("*.olean")):
@@ -954,9 +975,10 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         if ir.is_file():
             shutil.copy2(ir, target.with_suffix(".ir"))
 
-    # Lean resolves the Mathlib namespace to one search root. The supplier built
-    # the extended closure at the same source pin as the earlier SHA provider.
-    paths = (str(mixed), mathlib_objects, *inherited_path.split(":"), *supplier_path.split(":"))
+    # Lean resolves a package namespace to one root. The supplier built a
+    # larger closure at the same source pins as the earlier Hash providers.
+    shared_paths = [path for path in supplier_path.split(":") if path in extended_objects]
+    paths = (str(mixed), *shared_paths, *inherited_path.split(":"), *supplier_path.split(":"))
     combined = ":".join(dict.fromkeys(paths))
     command = docker(image, mixed, ((trusted, "ro"), (lean.parent.parent, "ro"), (mixed, "rw")))
     command += ["env", f"LEAN_PATH={combined}", f"PATH={lean.parent}:/usr/bin:/bin",
