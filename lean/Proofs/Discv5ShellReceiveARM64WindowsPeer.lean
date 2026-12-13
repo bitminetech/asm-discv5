@@ -31,7 +31,7 @@ private theorem InLoan.apart {regions : List Region} {peer address size}
   obtain ⟨r, member, inside⟩ := loan i fit
   exact away r member (equal ▸ inside)
 
-private theorem Peer.read {api owner s a p n} (away : Peer api owner a)
+theorem Peer.read {api owner s a p n} (away : Peer api owner a)
     (loan : Reads owner s p n) : Apart a p n := by
   apply loan.1.apart
   intro r member
@@ -44,15 +44,15 @@ private theorem Peer.read {api owner s a p n} (away : Peer api owner a)
   · simp only [List.nil_append] at iat
     simp [stableData, iat]
 
-private theorem Peer.write {api owner s a p n} (away : Peer api owner a)
+theorem Peer.write {api owner s a p n} (away : Peer api owner a)
     (loan : Writes owner s p n) : Apart a p n :=
   loan.1.apart (fun r member => away.1 r (by simp [member]))
 
-private theorem reads_patch {api owner s a p n} (away : Peer api owner a)
+theorem reads_patch {api owner s a p n} (away : Peer api owner a)
     (loan : Reads owner s p n) (byte : BitVec 8) : Reads (patch owner a byte) (patch s a byte) p n :=
   ⟨loan.1, (patch_readable _ _ _ _ _ (away.read loan)).trans loan.2⟩
 
-private theorem writes_patch {owner s p n} (loan : Writes owner s p n) (a : Address)
+theorem writes_patch {owner s p n} (loan : Writes owner s p n) (a : Address)
     (byte : BitVec 8) : Writes (patch owner a byte) (patch s a byte) p n :=
   ⟨loan.1, (patch_allPerm _ _ _ _ _ _).trans loan.2⟩
 
