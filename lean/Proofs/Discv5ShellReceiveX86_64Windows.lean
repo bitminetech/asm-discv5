@@ -79,9 +79,11 @@ theorem timing_proof : requirements.timing := by
   rw [(public_pair entry entry₂ plan inputs pair).1]
 
 theorem effects_proof : requirements.effects := by
-  intro g api table socket deadline owner out trace effects plan entry inputs run
-  obtain ⟨receipts, exchange, execution, _, _, owns, bounded, _⟩ := plan.correct entry (plan.valid_of_return entry inputs run) inputs run
-  exact ⟨owns, bounded, receipts, exchange, execution⟩
+  intro g api table socket deadline owner out trace effects entry run
+  obtain ⟨plan, inputs⟩ := Replay.scheduleTotal entry run
+  have valid := plan.valid_of_return entry inputs run
+  obtain ⟨receipts, exchange, execution, _, _, owns, bound, _⟩ := plan.correct entry valid inputs run
+  exact ⟨owns, bound, plan, receipts, inputs, exchange, execution⟩
 
 theorem equal : Equal requirements where
   reference := reference_proof

@@ -114,4 +114,50 @@ theorem step_decreases {socket deadline before op result after}
     (step : Step socket deadline before op result after) : after.rank < before.rank := by
   cases step <;> simp [Phase.rank]
 
+section Vectors
+
+private def vectorSocket : Socket := ⟨7, 1⟩
+private def vectorReceive : ReceiveRequest := ⟨vectorSocket, packetCapacity, senderCapacity⟩
+
+example :
+    Step vectorSocket 10 .confirmClock .clock (.clock 99999) (.returned (.idle 1237)) :=
+  Step.confirm 99999
+
+example :
+    Step vectorSocket 10 .confirmClock .clock (.clock 100000) (.returned (.idle 0)) :=
+  Step.confirm 100000
+
+example :
+    Step vectorSocket 10 (.waiting 10) (.poll ⟨vectorSocket, .finite 0⟩)
+      (.timedOut _) (.returned (.idle 0)) :=
+  Step.due (by decide)
+
+example :
+    Step vectorSocket 10 (.waiting 9) (.poll ⟨vectorSocket, .finite 1⟩)
+      (.timedOut _) .confirmClock :=
+  Step.timeout (by decide)
+
+example :
+    Step vectorSocket 10 .receiving (.receive vectorReceive)
+      (.receiveFailed _ (.failed 10035 []) (by trivial) ⟨by unfold validError; decide, by simp⟩)
+      (.receiveError (.failed 10035 [])) :=
+  Step.receiveFailed (.failed 10035 []) (by trivial) ⟨by unfold validError; decide, by simp⟩
+
+example :
+    Step vectorSocket 10 (.receiveError (.failed 10035 [])) .lastError
+      (.lastError 10035 (by unfold validError; decide)) (.returned (.idle 10035)) :=
+  Step.lastReceiveError _ _ (by unfold validError; decide) rfl
+
+example :
+    Step vectorSocket 10 .pollError .lastError
+      (.lastError 10038 (by unfold validError; decide)) (.returned (.idle 10038)) :=
+  Step.lastPollError _ (by unfold validError; decide)
+
+example (datagram : Datagram) :
+    Step vectorSocket 10 (.receiveError (.oversized datagram)) .lastError
+      (.lastError 10040 (by unfold validError; decide)) (.returned (.idle 10040)) :=
+  Step.lastReceiveError _ _ (by unfold validError; decide) rfl
+
+end Vectors
+
 end Discv5.ShellReceive.WindowsWait

@@ -1,4 +1,4 @@
-import Proofs.Discv5ShellReceiveARM64WindowsSchedule
+import Proofs.Discv5ShellReceiveARM64WindowsEffectHead
 
 namespace Discv5.ShellReceive.ARM64.Windows
 
@@ -78,12 +78,12 @@ def requirements : Requirements where
     PairPublic (api := api) (owner := owner) (alternate := alternate) (socket := socket)
       (out := out) (other := other) (trace := trace) (more := more) (effects := effects) (actual := actual) →
     (trace.map cost).sum = (more.map cost).sum
-  effects := ∀ api table socket deadline owner out trace effects (plan : Schedule socket),
+  effects := ∀ api table socket deadline owner out trace effects,
     Entry api table socket deadline owner →
-    plan.Accepts deadline effects →
     Finished (api := api) (owner := owner) out trace effects →
     Owns table socket ∧ effects.length ≤ 4 ∧
-      ∃ receipts, Exchange socket deadline effects receipts ∧
+      ∃ (plan : Schedule socket) (receipts : List Receipt), plan.Accepts deadline effects ∧
+        Exchange socket deadline effects receipts ∧
         Execution socket deadline .firstClock receipts (.returned (plan.event deadline))
 
 end Discv5.ShellReceive.ARM64.Windows
