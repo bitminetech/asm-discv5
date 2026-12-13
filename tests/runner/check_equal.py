@@ -619,6 +619,8 @@ def build_expected(trusted, claims):
                         "Proofs.Discv5StoreBEEthLib"))
     if has_imported_calls:
         targets.update(("Proofs.Baseline", "EthLib.Base.Bytes"))
+    if any(imported_call(claim) == IMPORTED["VERIFY_ARM64"] for claim in imported_claims):
+        targets.add("EthLib.Networking.Discv5.Message")
     if has_riscv:
         targets.update((
             "Equal.Discv5CopyRISCV64", "Models.Discv5LoadBERISCV64",
