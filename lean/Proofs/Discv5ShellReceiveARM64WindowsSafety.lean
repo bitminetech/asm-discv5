@@ -1,5 +1,7 @@
 import Proofs.Discv5ShellReceiveARM64WindowsAmbient
 import Proofs.Discv5ShellReceiveARM64WindowsPending
+import Equal.Discv5ShellNowARM64Windows
+import Equal.Discv5ShellEndpointARM64Windows
 
 namespace Discv5.ShellReceive.ARM64.Windows
 
@@ -53,14 +55,14 @@ theorem Replay.traceWithin {api owner socket s out old final trace effects}
       · exact ⟨_, instr, rfl, encoded, fetch_exec fetched, loan⟩
       · exact ih _ later
   | clock c pc _ frame entry child _ ih =>
-      have safe := ((Discv5.ShellNow.ARM64.System.prove .windows).memorySafety _ c _ _ _ entry child).1
+      have safe := (ARM64.Windows.discv5_shell_now.equal.memorySafety _ c _ _ _ entry child).1
       intro access member
       rcases List.mem_append.mp member with first | later
       · obtain ⟨actual, found, rfl⟩ := List.mem_map.mp first
         exact ⟨_, pc, frame, safe actual found⟩
       · exact ih _ later
   | endpoint pc _ entry source target child _ ih =>
-      have safe := ((Discv5.ShellEndpoint.ARM64.prove .windows).memorySafety _ _ _ entry child).1
+      have safe := (ARM64.Windows.discv5_shell_endpoint.equal.memorySafety _ _ _ entry child).1
       intro access member
       rcases List.mem_append.mp member with first | later
       · obtain ⟨actual, found, rfl⟩ := List.mem_map.mp first

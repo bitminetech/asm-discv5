@@ -50,8 +50,12 @@ theorem concurrency_proof : requirements.concurrency := by
   · intro g api table socket deadline owner s out old pending trace effects address byte
       entry peer _ _ run
     exact ⟨entry.peer peer byte, run.commute entry peer byte⟩
-  · intro g api table socket deadline owner fd identity entry apart
-    exact entry.other_descriptor fd identity apart
+  · constructor
+    · intro g api table socket deadline owner s out old pending trace effects address byte n
+        entry peer _ _ run fits
+      exact run.commutePrefixes entry peer byte n fits
+    · intro g api table socket deadline owner fd identity entry apart
+      exact entry.other_descriptor fd identity apart
 
 private theorem public_pair {g api table socket deadline owner alternate out other trace more effects actual}
     (entry : Entry g api table socket deadline owner)

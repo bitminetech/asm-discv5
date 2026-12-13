@@ -1,4 +1,4 @@
-import Proofs.Discv5ShellReceiveARM64WindowsEffectHead
+import Proofs.Discv5ShellReceiveARM64WindowsPrefix
 
 namespace Discv5.ShellReceive.ARM64.Windows
 
@@ -58,6 +58,16 @@ def requirements : Requirements where
       Entry api table socket deadline (patch owner address byte) ∧
       Replay api (patch owner address byte) socket (patch s address byte) old trace effects
         (patch out address byte) pending)) ∧
+    (∀ api table socket deadline owner s out old pending trace effects address byte n,
+      Entry api table socket deadline owner → Peer api owner address →
+      owner.mem.canWrite address 1 = true →
+      Replay api owner socket s old trace effects out pending → n ≤ trace.length →
+      ∃ mid other, Prefix api owner socket s old (trace.take n) mid ∧
+        Prefix api (patch owner address byte) socket (patch s address byte) old (trace.take n) other ∧
+        TraceWithin api owner (trace.take n) ∧
+        TraceWithin api (patch owner address byte) (trace.take n) ∧
+        Replay api (patch owner address byte) socket (patch s address byte) old trace effects
+          (patch out address byte) pending) ∧
     (∀ api table socket deadline owner fd identity, Entry api table socket deadline owner →
       fd ≠ socket.descriptor → Entry api (fun k => if k = fd then identity else table k) socket deadline owner)
   publicTrace := ∀ api table socket deadline owner alternate out other trace more effects actual (plan : Schedule socket),
