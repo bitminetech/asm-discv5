@@ -26,7 +26,7 @@ theorem Ambient.trans {s t u : State} (a : Ambient s t) (b : Ambient t u) : Ambi
   ⟨b.1.trans a.1, fun r low high => (b.2.1 r low high).trans (a.2.1 r low high),
     fun r kept => (b.2.2 r kept).trans (a.2.2 r kept)⟩
 
-private def classified (instr : Instr) : Bool :=
+def classified (instr : Instr) : Bool :=
   (supportedKind instr || (match instr with | .br _ => true | _ => false)) &&
     registerSafe 18 instr && registerSafe 25 instr && registerSafe 26 instr &&
     registerSafe 27 instr && registerSafe 28 instr
@@ -43,7 +43,7 @@ private theorem receive_classified : ∀ slot : Fin receiveThunk.length,
 private theorem error_classified : ∀ slot : Fin errorThunk.length,
     ((decode errorThunk[slot.val]).map classified).getD false = true := by decide +kernel
 
-private theorem ImageInstruction.classified {base pc instr} (op : ImageInstruction base pc instr) :
+theorem ImageInstruction.classified {base pc instr} (op : ImageInstruction base pc instr) :
     classified instr = true := by
   obtain ⟨start, text, member, slot, _, decoded⟩ := op
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
