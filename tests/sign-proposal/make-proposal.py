@@ -107,13 +107,19 @@ def x86_64(body):
     test    %eax, %eax
     .irp i, 0, 8, 16, 24
     mov     S_SELECTED_R+\\i(%rsp), %rdx
-    cmovnz  S_RR+\\i(%rsp), %rdx
+    mov     S_RR+\\i(%rsp), %rcx
+    cmovnz  %rcx, %rdx
     mov     %rdx, S_SELECTED_R+\\i(%rsp)
     .endr
-    cmovz   S_SELECTED_S(%rsp), %r8
-    cmovz   S_SELECTED_S+8(%rsp), %r9
-    cmovz   S_SELECTED_S+16(%rsp), %r10
-    cmovz   S_SELECTED_S+24(%rsp), %r11
+    /* RCX is dead here. Keep every source load unconditional. */
+    mov     S_SELECTED_S(%rsp), %rcx
+    cmovz   %rcx, %r8
+    mov     S_SELECTED_S+8(%rsp), %rcx
+    cmovz   %rcx, %r9
+    mov     S_SELECTED_S+16(%rsp), %rcx
+    cmovz   %rcx, %r10
+    mov     S_SELECTED_S+24(%rsp), %rcx
+    cmovz   %rcx, %r11
     STORE_LIMBS %rsp, S_SELECTED_S
 
     /* Generate the next RFC rejection state unconditionally. */
