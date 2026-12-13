@@ -19,4 +19,7 @@ clang -arch $arch -mmacosx-version-min=11.0 -std=c11 -O2 -Wall -Wextra -Werror \
     "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/macos" "$root/tests/runner/abi_$isa.s" \
     "$out/libasm-discv5.a" $deps -o "$out/runner"
 clang -arch $arch -mmacosx-version-min=11.0 -std=c11 -O2 -Wall -Wextra -Werror \
+    "$root/tests/runner/enr_layout.c" "$root/tests/runner/step.c" -I"$root/platform/macos" "$root/tests/runner/abi_$isa.s" \
+    "$out/libasm-discv5.a" $deps -o "$out/enr-layout-test"
+clang -arch $arch -mmacosx-version-min=11.0 -std=c11 -O2 -Wall -Wextra -Werror \
     "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -o "$out/node"

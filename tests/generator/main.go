@@ -179,8 +179,24 @@ func canonicalUint(b []byte, max int) bool {
 	return len(b) <= max && (len(b) == 0 || b[0] != 0)
 }
 
+// canonicalRLP checks nested raw values, which go-ethereum's ENR reader
+// preserves without decoding. Its Split checks the encoding of each item.
+func canonicalRLP(raw []byte) bool {
+	for len(raw) != 0 {
+		kind, payload, rest, err := rlp.Split(raw)
+		if err != nil || (kind == rlp.List && !canonicalRLP(payload)) {
+			return false
+		}
+		raw = rest
+	}
+	return true
+}
+
 // enrExpect gives the status and fields that discv5_enr_decode must write.
 func enrExpect(raw []byte) []byte {
+	if len(raw) > 300 || !canonicalRLP(raw) {
+		return u64(InvalidRecord)
+	}
 	var r enr.Record
 	if err := rlp.DecodeBytes(raw, &r); err != nil {
 		return u64(InvalidRecord)
@@ -324,16 +340,21 @@ func records(dir string, enrText string, enrKey []byte) [][]byte {
 	pub := crypto.CompressPubkey(&key.PublicKey)
 	base := []interface{}{uint64(7), "id", "v4", "ip", []byte{127, 0, 0, 1}, "secp256k1", pub, "udp", uint16(30303)}
 	broken := map[string][]byte{
-		"empty":         {},
-		"not-a-list":    {0x83, 1, 2, 3},
-		"no-seq":        mustEnc([]interface{}{make([]byte, 64)}),
-		"odd-pairs":     signContent(key, []interface{}{uint64(1), "id", "v4", "secp256k1"}),
-		"unsorted":      signContent(key, []interface{}{uint64(1), "secp256k1", pub, "id", "v4"}),
-		"duplicate":     signContent(key, []interface{}{uint64(1), "id", "v4", "id", "v4", "secp256k1", pub}),
-		"no-key":        signContent(key, []interface{}{uint64(1), "id", "v4", "ip", []byte{1, 2, 3, 4}}),
-		"no-id":         signContent(key, []interface{}{uint64(1), "ip", []byte{1, 2, 3, 4}, "secp256k1", pub}),
-		"id-v5":         signContent(key, []interface{}{uint64(1), "id", "v5", "secp256k1", pub}),
-		"key-32":        signContent(key, []interface{}{uint64(1), "id", "v4", "secp256k1", pub[1:]}),
+		"empty":        {},
+		"not-a-list":   {0x83, 1, 2, 3},
+		"no-seq":       mustEnc([]interface{}{make([]byte, 64)}),
+		"odd-pairs":    signContent(key, []interface{}{uint64(1), "id", "v4", "secp256k1"}),
+		"unsorted":     signContent(key, []interface{}{uint64(1), "secp256k1", pub, "id", "v4"}),
+		"duplicate":    signContent(key, []interface{}{uint64(1), "id", "v4", "id", "v4", "secp256k1", pub}),
+		"no-key":       signContent(key, []interface{}{uint64(1), "id", "v4", "ip", []byte{1, 2, 3, 4}}),
+		"no-id":        signContent(key, []interface{}{uint64(1), "ip", []byte{1, 2, 3, 4}, "secp256k1", pub}),
+		"id-v5":        signContent(key, []interface{}{uint64(1), "id", "v5", "secp256k1", pub}),
+		"key-32":       signContent(key, []interface{}{uint64(1), "id", "v4", "secp256k1", pub[1:]}),
+		"list-id":      signContent(key, []interface{}{uint64(1), "id", []interface{}{"v4"}, "secp256k1", pub}),
+		"list-key":     signContent(key, []interface{}{uint64(1), "id", "v4", "secp256k1", pub, []interface{}{"z"}, "value"}),
+		"prefix-order": signContent(key, []interface{}{uint64(1), "id", "v4", "secp256k1", pub, "zz", "", "z", ""}),
+		"noncanonical-nested": signContent(key, append(append([]interface{}{}, base...), "zz",
+			rlp.RawValue{0xc2, 0x81, 0x01})),
 		"key-list":      signContent(key, []interface{}{uint64(1), "id", "v4", "secp256k1", []interface{}{pub}}),
 		"key-off-curve": signContent(key, []interface{}{uint64(1), "id", "v4", "secp256k1", append([]byte{2}, bytes.Repeat([]byte{0xff}, 32)...)}),
 		"too-big":       signContent(key, append(append([]interface{}{}, base...), "zz", make([]byte, 200))),
@@ -355,6 +376,32 @@ func records(dir string, enrText string, enrKey []byte) [][]byte {
 	broken["trailing-byte"] = append(append([]byte{}, good...), 0)
 	addRecord(f, "valid/manual", good)
 	valid = append(valid, good)
+
+	addRecord(f, "valid/empty-key-and-prefix", signContent(key, []interface{}{
+		uint64(0), "", []interface{}{}, "i", "", "id", "v4", "secp256k1", pub,
+		"z", []interface{}{[]interface{}{"value"}}, "zz", "",
+	}))
+	addRecord(f, "valid/project-optional-fields", signContent(key, []interface{}{
+		^uint64(0), "id", "v4", "ip", []byte{1, 2, 3}, "ip6", []interface{}{},
+		"secp256k1", pub, "udp", []byte{0, 1}, "udp6", uint16(0),
+	}))
+	for _, payload := range []int{55, 56} {
+		list := []interface{}{bytes.Repeat([]byte{0x7f}, payload-1)}
+		addRecord(f, fmt.Sprintf("valid/list-payload-%d", payload), signContent(key,
+			append(append([]interface{}{}, base...), "zz", list)))
+	}
+	for _, size := range []int{299, 300, 301} {
+		for padding := range 300 {
+			raw := signContent(key, append(append([]interface{}{}, base...), "zz", make([]byte, padding)))
+			if len(raw) == size {
+				addRecord(f, fmt.Sprintf("record-size/%d", size), raw)
+				break
+			}
+			if len(raw) > size {
+				fail("cannot construct ENR of size %d", size)
+			}
+		}
+	}
 
 	// High s: the signature with s replaced by n - s still verifies by plain ECDSA.
 	n := crypto.S256().Params().N
