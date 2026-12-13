@@ -1,0 +1,33 @@
+{
+  "vectors_sha256": "d9ee426d3a85cb89776cd0457ce9ee5d1c8130fb3771a9a8d2904b8c386fcf2c",
+  "results": [
+    {
+      "target": "linux-arm64",
+      "artifact": "node",
+      "sha256": "44be904f370789b64d4781fdf149b6610112c4613620e668d1afd1acf6c319fd",
+      "emulator": "qemu-aarch64 version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+      "passed": 904
+    },
+    {
+      "target": "linux-arm64",
+      "artifact": "runner",
+      "sha256": "f2aa6be9e35b76053f6775fe2f554cd2ad58e670ec350424ac0b523b00f7a9db",
+      "emulator": "qemu-aarch64 version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+      "passed": 904
+    },
+    {
+      "target": "linux-riscv64",
+      "artifact": "node",
+      "sha256": "7fea6da05cdb1f1faba4d1841cf305ccca4baf0dc28e8091f8191693fd063bcc",
+      "emulator": "qemu-riscv64 version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+      "passed": 904
+    },
+    {
+      "target": "linux-riscv64",
+      "artifact": "runner",
+      "sha256": "2b72278e20c8989696ff7ee00dd859f75e2e40477efbaecb920765dfed875d5c",
+      "emulator": "qemu-riscv64 version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+      "passed": 904
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+PINNED TYPE PASS RISCV64.crypto_secp256k1_verify.equal, 14786 semantic declarations
+AXIOMS PASS RISCV64.crypto_secp256k1_verify.equal, #[propext, Quot.sound, Classical.choice]

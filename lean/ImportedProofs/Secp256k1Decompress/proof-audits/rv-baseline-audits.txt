@@ -1,0 +1,3 @@
+PINNED TYPE PASS RISCV64.crypto_secp256k1_decompress.equal, 10359 semantic declarations
+AXIOMS PASS RISCV64.crypto_secp256k1_decompress.equal, #[propext, Quot.sound, Classical.choice]
+KERNEL PASS RISCV64.crypto_secp256k1_decompress.equal

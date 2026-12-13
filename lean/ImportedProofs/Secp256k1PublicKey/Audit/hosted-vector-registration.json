@@ -1,0 +1,29 @@
+{
+  "nativeCommit": "f036e6ffd869a7c23c5a3fc59d39775316763f2b",
+  "nativeRun": 49069540671,
+  "nativeExecutableManifestSha256": "8317602530533021972dbd895b178d53c76d192c399343bafc30e2fa00de9030",
+  "directHostedCommit": "eb69acc9f5f5a9f5fca9ee37aebbf8d78cf23880",
+  "directHostedRun": 49104180489,
+  "directHostedReceiptsSha256": "3de8bcfaad1e82c9000707e4f21a4e4e17c9b88217228ef8eaeb18f3bf8ab578",
+  "directHostedReceiptManifestSha256": "ae36a0286ccf163761f6c189b4ff10d8333b96881b38483fa240e3081717b4ee",
+  "directHostedTargets": [
+    "linux-arm64",
+    "linux-x86_64",
+    "macos-arm64",
+    "macos-x86_64",
+    "windows-arm64",
+    "windows-x86_64"
+  ],
+  "supplierVectorSources": {
+    "asmCryptoCommit": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+    "libsecp256k1Commit": "6e2c8bc4ecdc6e71dbe7a368f360d8d453ce435d",
+    "secp256k1GeneratedSha256": "3ca0cca9a545721678ede335fb7228960c406827283faa753bbdcb4946553228",
+    "devp2pSha256": "59fe1513e63b26fa43b3205babbb5f1fb66843502385aca55d07fc6e74bea8ac",
+    "selectedPublicKeyCasesSha256": "bddc401e808d2d99b24a2c1f25b37c25af782d97bbfdf79f42dec839b49b25e8"
+  },
+  "directCasesPerExecutable": 214,
+  "validCases": 210,
+  "invalidCases": 4,
+  "targetedEmulationAllSevenTargetsLogSha256": "785f77b76fd783b7077aabd13aad5809f07d3555e652299142c7163f6a07b813",
+  "targetedEmulationHarnessSha256": "5f0010249b3e71d9dcce37d94ea1c2e36c923fcba6960170f2cf3fa5dd5d170c"
+}

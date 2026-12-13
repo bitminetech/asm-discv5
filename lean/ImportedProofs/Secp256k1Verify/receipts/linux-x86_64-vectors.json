@@ -1,0 +1,17 @@
+{
+  "vectors_sha256": "d9ee426d3a85cb89776cd0457ce9ee5d1c8130fb3771a9a8d2904b8c386fcf2c",
+  "results": [
+    {
+      "target": "linux-x86_64",
+      "artifact": "node",
+      "sha256": "7cfa678a104f93ad6781c32ca35b7c68f47c501f021ac781b1f65566a36467f2",
+      "passed": 904
+    },
+    {
+      "target": "linux-x86_64",
+      "artifact": "runner",
+      "sha256": "0bb6534eb088338e7d44cf292eb72510008f17e7d9b2d1453fe49cac129bbc63",
+      "passed": 904
+    }
+  ]
+}

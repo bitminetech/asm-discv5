@@ -1,0 +1,69 @@
+STRICT SOURCE PASS Reference
+STRICT SOURCE PASS Vectors
+STRICT SOURCE PASS ARM64/Code
+STRICT SOURCE PASS X86_64/Code
+STRICT SOURCE PASS RISCV64/Code
+STRICT SOURCE PASS ARM64/Entry
+STRICT SOURCE PASS X86_64/Replay
+STRICT SOURCE PASS ARM64/Replay
+STRICT SOURCE PASS X86_64/Entry
+STRICT SOURCE PASS ARM64/Admission
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper00
+STRICT SOURCE PASS ARM64/LiftEntry
+STRICT SOURCE PASS ARM64/Frame
+STRICT SOURCE PASS ARM64/LiftReturn
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper01
+STRICT SOURCE PASS ARM64/Input
+STRICT SOURCE PASS ARM64/Dispatch
+STRICT SOURCE PASS ARM64/AffineCall
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper02
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper03
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper04
+STRICT SOURCE PASS ARM64/Publish
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper05
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper06
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper07
+STRICT SOURCE PASS ARM64/Exit
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper08
+STRICT SOURCE PASS ARM64/Reject
+STRICT SOURCE PASS ARM64/AffineEntry
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper09
+STRICT SOURCE PASS ARM64/AffineReturn
+STRICT SOURCE PASS ARM64/PublishedBytes
+STRICT SOURCE PASS RISCV64/UserDecode/Wrapper10
+STRICT SOURCE PASS ARM64/PublishPath
+STRICT SOURCE PASS RISCV64/UserDecode
+STRICT SOURCE PASS ARM64/Accept
+STRICT SOURCE PASS ARM64/Serial
+STRICT SOURCE PASS RISCV64/UserStep
+STRICT SOURCE PASS ARM64/Platform
+STRICT SOURCE PASS ARM64/View
+STRICT SOURCE PASS ARM64/RejectAccess
+STRICT SOURCE PASS ARM64/Scheduled
+STRICT SOURCE PASS ARM64/Public
+STRICT SOURCE PASS ARM64/PublicTrace
+STRICT SOURCE PASS ARM64/Requirements
+STRICT SOURCE PASS ARM64/Baseline
+'ARM64.crypto_secp256k1_decompress.equal' depends on axioms: [propext, Classical.choice, Quot.sound]
+STRICT SOURCE PASS ARM64/Audit
+'Discv5.Imported.Secp256k1Decompress.affine_normalizes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.reference_from_children' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.vectors' depends on axioms: [propext, Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.ARM64.Entry.liftReturn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.RISCV64.wrapper_user_step' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.X86_64.linked_layout' depends on axioms: [propext, Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.ARM64.Entry.reject' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.ARM64.replay_affine_call' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.ARM64.serial_readable' depends on axioms: [propext, Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.ARM64.Entry.serial_first_return' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+AuditCheckpoint.lean:22:14: error(lean.unknownIdentifier): Unknown constant `Discv5.Imported.Secp256k1Decompress.ARM64.Entry.peer_independent_first_return`
+'Discv5.Imported.Secp256k1Decompress.ARM64.WrapperPublic.lift_entry_events' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Discv5.Imported.Secp256k1Decompress.X86_64.lift_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]

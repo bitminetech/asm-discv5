@@ -1,0 +1,2 @@
+PINNED TYPE PASS ARM64.crypto_secp256k1_decompress.equal, 3131 semantic declarations
+AXIOMS PASS ARM64.crypto_secp256k1_decompress.equal, #[propext, Quot.sound, Classical.choice]

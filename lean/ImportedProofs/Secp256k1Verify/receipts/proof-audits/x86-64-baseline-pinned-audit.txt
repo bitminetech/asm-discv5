@@ -1,0 +1,2 @@
+PINNED TYPE PASS X86_64.crypto_secp256k1_verify.equal, 11492 semantic declarations
+AXIOMS PASS X86_64.crypto_secp256k1_verify.equal, #[propext, Quot.sound, Classical.choice]

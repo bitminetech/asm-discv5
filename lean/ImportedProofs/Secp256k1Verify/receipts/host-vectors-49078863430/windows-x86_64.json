@@ -1,0 +1,17 @@
+{
+  "vectors_sha256": "d9ee426d3a85cb89776cd0457ce9ee5d1c8130fb3771a9a8d2904b8c386fcf2c",
+  "results": [
+    {
+      "target": "windows-x86_64",
+      "artifact": "node.exe",
+      "sha256": "4c2758bdbcbb08bbad390cf30ca43c8518c80166205fa595dc8a6f1489613afa",
+      "passed": 904
+    },
+    {
+      "target": "windows-x86_64",
+      "artifact": "runner.exe",
+      "sha256": "8598feb08f770bcea739f4be72504b6b4f5682553c83edc6815a1b2d99809b5b",
+      "passed": 904
+    }
+  ]
+}

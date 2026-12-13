@@ -1,0 +1,29 @@
+{
+  "nativeCommit": "f036e6ffd869a7c23c5a3fc59d39775316763f2b",
+  "nativeRun": 49069540671,
+  "nativeExecutableManifestSha256": "8317602530533021972dbd895b178d53c76d192c399343bafc30e2fa00de9030",
+  "requirementsSourceCommit": "42cca09e5c6bf9678beaebb77bce6fba1e2ad8c8",
+  "requirementsSourceManifestSha256": "6b0ea349ad57b41fe5867d380f4e200bc81efa829851e7999772ff2e38635004",
+  "requirementsModule": "ImportedProofs.Secp256k1PublicKey.ARM64.Specification",
+  "proofModule": "ImportedProofs.Secp256k1PublicKey.ARM64.Equal",
+  "targets": {
+    "linux-arm64": {
+      "requirements": "ARM64.crypto_secp256k1_public_key.linuxRequirements",
+      "theorem": "ARM64.crypto_secp256k1_public_key.equal_linux"
+    },
+    "windows-arm64": {
+      "requirements": "ARM64.crypto_secp256k1_public_key.windowsRequirements",
+      "theorem": "ARM64.crypto_secp256k1_public_key.equal_windows"
+    },
+    "macos-arm64": {
+      "requirements": "ARM64.crypto_secp256k1_public_key.macosRequirements",
+      "theorem": "ARM64.crypto_secp256k1_public_key.equal_macos"
+    }
+  },
+  "callees": [
+    "Discv5.Imported.Secp256k1PointMul.ARM64.execute_serial",
+    "Discv5.Imported.Secp256k1PointAffine.ARM64.whole_replay"
+  ],
+  "freshKernelReceiptSha256": "29f3a68cf988fc330aef317478c24eec7de81c9a54c147d958adec91c77c7547",
+  "independentTypeReceiptSha256": "2ea622c9197b55a57fbf19753f239b64b50d0a368e38cef48fcad32a7c16edf2"
+}

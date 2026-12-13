@@ -1,0 +1,17 @@
+{
+  "vectors_sha256": "d9ee426d3a85cb89776cd0457ce9ee5d1c8130fb3771a9a8d2904b8c386fcf2c",
+  "results": [
+    {
+      "target": "macos-arm64",
+      "artifact": "node",
+      "sha256": "144ee6884c49650f6a51d3d70c86144d76a4931f3ee75f09e3a1fe6eb70f4c03",
+      "passed": 904
+    },
+    {
+      "target": "macos-arm64",
+      "artifact": "runner",
+      "sha256": "f99f0609ddc193a0d796b3273bb06ff137fdd7372e7c6fa79349d455886f3b42",
+      "passed": 904
+    }
+  ]
+}

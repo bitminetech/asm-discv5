@@ -1,0 +1,24 @@
+{
+  "nativeCommit": "f036e6ffd869a7c23c5a3fc59d39775316763f2b",
+  "nativeRun": 49069540671,
+  "nativeExecutableManifestSha256": "8317602530533021972dbd895b178d53c76d192c399343bafc30e2fa00de9030",
+  "requirementsSourceCommit": "8f77ac1266f3d16abc56d926f57617a4c77abc09",
+  "requirementsSourceManifestSha256": "26f2ad806b6707da14748138aa49ba2c74b14e36ab559482c67718e7196aa86c",
+  "requirementsModule": "ImportedProofs.Secp256k1PublicKey.RISCV64.Specification",
+  "proofSourceCommit": "3a32186abe559697d9da4a922af8a3d353f983f3",
+  "proofModule": "ImportedProofs.Secp256k1PublicKey.RISCV64.Equal",
+  "targets": {
+    "linux-riscv64": {
+      "requirements": "RISCV64.crypto_secp256k1_public_key.linuxRequirements",
+      "theorem": "RISCV64.crypto_secp256k1_public_key.equal_linux"
+    }
+  },
+  "callees": [
+    "Discv5.Imported.Secp256k1PointMul.RISCV64.callable",
+    "Discv5.Imported.Secp256k1PointMul.RISCV64.restore_replay",
+    "Discv5.Imported.Secp256k1PointAffine.RISCV64.serial_actual"
+  ],
+  "unchangedExternalSourceClosureSha256": "01a09abffdadcab583dd92685548b51ff1b03deb6b22bce792ca8fd53b7b37f0",
+  "freshKernelReceiptSha256": "999f0f64bc72072f72bb6b7eebeecf0f1eef661340d6b63533f1fecb00f0611c",
+  "independentTypeReceiptSha256": "999f0f64bc72072f72bb6b7eebeecf0f1eef661340d6b63533f1fecb00f0611c"
+}

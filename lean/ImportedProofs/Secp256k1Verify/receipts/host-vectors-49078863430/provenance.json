@@ -1,0 +1,42 @@
+{
+  "workflow_run": 49078863430,
+  "head": "dfee9d9409bf81808854ab74250f41722d6aba9d",
+  "candidate_run": 49069540671,
+  "jobs": {
+    "linux-arm64": {
+      "artifact": 16661058474,
+      "archive_digest": "sha256:75e1bb0b7be28773c834a9d4cfa8c67ca0b6f79fb04041bd24bb3ebe8e9553d5",
+      "downloaded_receipt_sha256": "328adacc8debc22278f0f65827dd1bb206e6d253504a87fc44cd59d5e99b5bfb",
+      "job": 150969415044,
+      "conclusion": "success"
+    },
+    "macos-arm64": {
+      "artifact": 16661825979,
+      "archive_digest": "sha256:e37dab996c9d4b7fc57564a9b9e6ae6f72300d89010ca7442509f9e2c043d5a5",
+      "downloaded_receipt_sha256": "b1c0a941572207354abe308d3be6fd9d32b6c36787fd62b6d85dfd52c654225e",
+      "job": 150969415022,
+      "conclusion": "success"
+    },
+    "macos-x86_64": {
+      "artifact": 16660718893,
+      "archive_digest": "sha256:1aae0d01d84ccd3e6be078e90c6714e17c7ab1c7419a582e9d614d9160f7e178",
+      "downloaded_receipt_sha256": "93828bc6befb1a940cafb7d25c797b5a0cbcd2aa41a843874d36ff1344ca0a96",
+      "job": 150969415075,
+      "conclusion": "success"
+    },
+    "windows-arm64": {
+      "artifact": 16661865203,
+      "archive_digest": "sha256:8a087163a3097239a29d8ce71028c4c563edd714db8478b5c162076539c859ca",
+      "downloaded_receipt_sha256": "b1014a96f3be15e9bf4372717bc9870258ef48d9107ffc01bb52492f7de64471",
+      "job": 150969415051,
+      "conclusion": "success"
+    },
+    "windows-x86_64": {
+      "artifact": 16661592088,
+      "archive_digest": "sha256:44308a1b2b39cb7e451cf881b2df0093f6f912ee438c73d23ac3ed054b4c9327",
+      "downloaded_receipt_sha256": "249ca7513acdece4a15e96a6c4ba2a8927bb0354548590ab1291f495d28bbc32",
+      "job": 150969415055,
+      "conclusion": "success"
+    }
+  }
+}
