@@ -503,6 +503,29 @@ def proof_order(claims):
     return [(claim, [by_key[key] for key in sorted(deps)]) for claim, deps in ordered.values()]
 
 
+EQUAL_SCOPES = ("arm64", "x86_64", "riscv64", "id-verify")
+
+
+def owned_claims(claims, scope):
+    if scope == "all":
+        return claims
+    if scope == "id-verify":
+        return [claim for claim in claims if claim["function"] == "discv5_id_verify"]
+    if scope not in EQUAL_SCOPES:
+        raise ValueError(f"unknown equal scope {scope}")
+    return [claim for claim in claims if claim["isa"] == scope and claim["function"] != "discv5_id_verify"]
+
+
+def scoped_claims(claims, scope):
+    """Check all owned claims and their complete dependency closure."""
+    own = {claim_key(claim) for claim in owned_claims(claims, scope)}
+    required = set(own)
+    for claim, dependencies in proof_order(claims):
+        if claim_key(claim) in own:
+            required.update(claim_key(child) for child in dependencies)
+    return [claim for claim in claims if claim_key(claim) in required]
+
+
 def function_section(contents, name):
     match = re.search(rf"^## Function `{re.escape(name)}`\n(.*?)(?=^## |\Z)", contents, re.M | re.S)
     if not match:
@@ -537,6 +560,7 @@ def check_context(args, claims):
              "tests/runner/lean/CheckImportedOverlay.lean",
              "tests/runner/lean/CheckEqual.lean",
              "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
+             "tests/runner/merge_equal_receipts.py",
              "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
                     args.revision, args.commit, "--", *fixed], check=True)
@@ -912,20 +936,49 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     return modeled, data
 
 
+def write_receipt(args, image, owned, checked):
+    receipt = {"candidate": args.commit, "expectedCommit": args.revision, "toolchain": TOOLCHAIN,
+               "ciRun": os.environ["GITHUB_RUN_ID"], "ciAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
+               "permittedAxioms": AXIOMS, "verifierImage": image,
+               "workflowSHA256": hashlib.sha256((args.trusted / WORKFLOW).read_bytes()).hexdigest(),
+               "checked": [claim for claim in checked if claim_key(claim) in owned]}
+    if args.scope != "all":
+        receipt.update(scope=args.scope, corroborated=[claim for claim in checked if claim_key(claim) not in owned])
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
+    print(f"Checked {len(checked)} equal claims for {args.commit}")
+
+
+def verifier_image(args):
+    if args.verifier_image is None:
+        value = subprocess.check_output(["docker", "build", "--quiet", str(args.trusted / "platform/linux")],
+                                        text=True).strip().splitlines()[-1]
+    else:
+        value = args.verifier_image
+        found = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", value],
+                                        text=True).strip()
+        if found != value:
+            raise ValueError("loaded equality verifier image differs from the workflow image")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
+        raise ValueError(f"unexpected verifier container identity {value!r}")
+    return value
+
+
 def issue(args):
-    claims = read_claims(args.trusted)
-    check_context(args, claims)
-    if not claims:
+    registered = read_claims(args.trusted)
+    check_context(args, registered)
+    if not registered:
         raise ValueError("the externally selected revision registers no equal claims")
+    claims = scoped_claims(registered, args.scope)
+    owned = {claim_key(claim) for claim in owned_claims(registered, args.scope)}
     lean = Path(shutil.which("lean")).resolve()
     version = subprocess.check_output([str(lean), "--version"], text=True)
     if not version.startswith("Lean (version 4.29.1,"):
         raise ValueError(f"unexpected Lean version: {version}")
+    image = verifier_image(args)
+    if not claims:
+        write_receipt(args, image, owned, [])
+        return
     lean_path = build_expected(args.trusted, claims)
-    image = subprocess.check_output(["docker", "build", "--quiet", str(args.trusted / "platform/linux")],
-                                    text=True).strip().splitlines()[-1]
-    if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
-        raise ValueError(f"unexpected verifier container identity {image!r}")
     with tempfile.TemporaryDirectory(prefix="discv5-equal-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         work = Path(directory).resolve()
         imported_source = keccak_source = riscv_source = riscv_path = None
@@ -962,7 +1015,8 @@ def issue(args):
             gcm_path, gcm_source, ctr_providers, identity_path)
         command = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
         image_arguments = ["python3", "-I", "tests/runner/check_equal_images.py",
-                           REGISTRY, str(modeled_images), str(args.build), "--modeled-data", str(modeled_data)]
+                           REGISTRY, str(modeled_images), str(args.build), "--modeled-data", str(modeled_data),
+                           "--scope", args.scope]
         if imported_source is not None:
             image_arguments += ["--imported-source", str(imported_source)]
         if keccak_source is not None:
@@ -996,19 +1050,15 @@ def issue(args):
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, path, docker,
                                                [claim for claim in checked if claim["isa"] == isa
                                                 and IMPORTED["ctr_import"](imported_call(claim))])
-    receipt = {"candidate": args.commit, "expectedCommit": args.revision, "toolchain": TOOLCHAIN,
-               "ciRun": os.environ["GITHUB_RUN_ID"], "ciAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
-               "permittedAxioms": AXIOMS, "verifierImage": image,
-               "workflowSHA256": hashlib.sha256((args.trusted / WORKFLOW).read_bytes()).hexdigest(),
-               "checked": checked}
-    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
-    print(f"Checked {len(checked)} equal claims for {args.commit}")
+    write_receipt(args, image, owned, checked)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("candidate", "trusted", "build", "output"):
         parser.add_argument("--" + key, type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument("--scope", choices=("all", *EQUAL_SCOPES), default="all")
+    parser.add_argument("--verifier-image")
     parser.add_argument("--imported-source", type=lambda value: Path(value).resolve())
     parser.add_argument("--keccak-source", type=lambda value: Path(value).resolve())
     parser.add_argument("--riscv-source", type=lambda value: Path(value).resolve())

@@ -1009,8 +1009,10 @@ if __name__ == "__main__":
     parser.add_argument("--riscv-source", type=Path)
     parser.add_argument("--gcm-source", type=Path)
     parser.add_argument("--ctr-source", nargs=2, action="append", metavar=("ISA", "PATH"), default=[])
+    registry = runpy.run_path(str(Path(__file__).with_name("check_equal.py")))
+    parser.add_argument("--scope", choices=("all", *registry["EQUAL_SCOPES"]), default="all")
     args = parser.parse_args()
-    claims = json.loads(args.registry.read_text())["claims"]
+    claims = registry["scoped_claims"](json.loads(args.registry.read_text())["claims"], args.scope)
     with redirect_stdout(sys.stderr):
         records = verify(args.build, claims, args.modeled, args.modeled_data,
                          args.imported_source, args.keccak_source, args.riscv_source, args.gcm_source, {isa: Path(path) for isa, path in args.ctr_source})
