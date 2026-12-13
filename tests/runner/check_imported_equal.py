@@ -921,13 +921,17 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     supplier_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=supplier,
                                            text=True).strip()
     mathlib_revision = "5e932f97dd25535344f80f9dd8da3aab83df0fe6"
-    manifest = json.loads((supplier / "lake-manifest.json").read_text())["packages"]
-    mathlib = [row for row in manifest if row["name"] == "mathlib"]
-    package = supplier / ".lake/packages/mathlib"
-    if (len(mathlib) != 1 or mathlib[0]["url"] != "https://github.com/leanprover-community/mathlib4"
-        or mathlib[0]["rev"] != mathlib_revision or git(package, "rev-parse", "HEAD") != mathlib_revision
-        or git(package, "status", "--porcelain", "--untracked-files=all")):
-        raise ValueError("Identity requires mathlib at the exact supplier package pin")
+    for provider in (native, supplier):
+        manifest = json.loads((provider / "lake-manifest.json").read_text())["packages"]
+        mathlib = [row for row in manifest if row["name"] == "mathlib"]
+        package = provider / ".lake/packages/mathlib"
+        if (len(mathlib) != 1 or mathlib[0]["url"] != "https://github.com/leanprover-community/mathlib4"
+            or mathlib[0]["rev"] != mathlib_revision or git(package, "rev-parse", "HEAD") != mathlib_revision
+            or git(package, "status", "--porcelain", "--untracked-files=all")):
+            raise ValueError("Identity requires both mathlib providers at the exact shared package pin")
+    mathlib_objects = str(supplier / ".lake/packages/mathlib/.lake/build/lib/lean")
+    if mathlib_objects not in supplier_path.split(":"):
+        raise ValueError("missing the built pinned mathlib package")
     # Keep every earlier provider, including SHA, Keccak and the original EthLib
     # Bytes/ByteOrder declarations. Graft only missing supplier objects.
     for artifact in sorted(supplier_objects.rglob("*.olean")):
@@ -950,7 +954,9 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         if ir.is_file():
             shutil.copy2(ir, target.with_suffix(".ir"))
 
-    paths = (str(mixed), *inherited_path.split(":"), *supplier_path.split(":"))
+    # Lean resolves the Mathlib namespace to one search root. The supplier built
+    # the extended closure at the same source pin as the earlier SHA provider.
+    paths = (str(mixed), mathlib_objects, *inherited_path.split(":"), *supplier_path.split(":"))
     combined = ":".join(dict.fromkeys(paths))
     command = docker(image, mixed, ((trusted, "ro"), (lean.parent.parent, "ro"), (mixed, "rw")))
     command += ["env", f"LEAN_PATH={combined}", f"PATH={lean.parent}:/usr/bin:/bin",
