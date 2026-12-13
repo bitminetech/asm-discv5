@@ -72,10 +72,16 @@ private theorem cap_condition (x : Val) :
       exact (by decide : ¬ 2147483647 < (2147483647#64).toNat) h
     simp [h, Nat.not_lt.mpr (Nat.le_of_lt h), diff]
 
+theorem lowWord_mask (x : Val) :
+    x &&& 4294967295#64 = (x.truncate 32).zeroExtend 64 := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_and, BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)]
+  exact Nat.and_two_pow_sub_one_eq_mod x.toNat 32
+
 private theorem cap_mask (x : Val) :
     x &&& 4294967295#64 &&& 4294967295#64 =
       (x.truncate 32).zeroExtend 64 := by
-  bv_decide
+  rw [BitVec.and_assoc, BitVec.and_self, lowWord_mask]
 
 private theorem cap_load (s : Cpu) (live : s.ms = none) :
     step loadCap s = { s with regs := { s.regs with rax := 0x7fffffff }, rip := s.rip + 5 } := by

@@ -43,9 +43,7 @@ theorem pad_test {api table socket deadline owner s}
     simp [pcAt, BitVec.add_assoc]
   have condition (a b : Address) :
       ConditionHolds .CS (compareFlags a b) = decide (b.toNat ≤ a.toNat) := by
-    change _ = decide (b ≤ a)
-    dsimp only [ConditionHolds, compareFlags, AddWithCarry64]
-    bv_decide
+    exact Discv5.Model.Closer.ARM64.compare_carry a b
   have jump : (program owner.pc).evalInst skipPadding (padCompared s) = padTest owner.pc s := by
     change (if ConditionHolds .CS (compareFlags (s.readReg64 (r 10)) (s.readReg64 (r 11)))
       then (padCompared s).setPC ((padCompared s).pc + 68) else (padCompared s).advancePC) = _

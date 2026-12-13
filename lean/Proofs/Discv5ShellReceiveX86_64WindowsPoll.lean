@@ -486,7 +486,24 @@ theorem failure_taken (word : Val) (flags : Flags) :
     Value.trunc, Size.mask]
   apply Bool.eq_iff_iff.mpr
   simp only [beq_iff_eq, BitVec.sub_eq_add_neg]
-  bv_decide
+  rw [BitVec.and_assoc, BitVec.and_self, lowWord_mask ((word &&& 4294967295#64) + -4294967295#64)]
+  change (BitVec.setWidth 32 ((word &&& 4294967295#64) + -4294967295#64)).zeroExtend 64 = 0#64 ↔
+    word.truncate 32 = 4294967295#32
+  rw [BitVec.setWidth_add _ _ (by decide), lowWord_mask word]
+  simp only [BitVec.zeroExtend, BitVec.setWidth_setWidth_of_le _ (by decide : 32 ≤ 64), BitVec.setWidth_eq]
+  change ((word.truncate 32) + 1#32).zeroExtend 64 = 0#64 ↔ word.truncate 32 = 4294967295#32
+  constructor
+  · intro eq
+    have eq32 := congrArg (BitVec.setWidth 32) eq
+    simp only [BitVec.zeroExtend, BitVec.setWidth_setWidth_of_le _ (by decide : 32 ≤ 64),
+      BitVec.setWidth_eq] at eq32
+    have shifted := congrArg (· - 1#32) eq32
+    change word.truncate 32 + 1#32 - 1#32 = 4294967295#32 at shifted
+    rw [BitVec.add_sub_cancel] at shifted
+    exact shifted
+  · intro eq
+    rw [eq]
+    rfl
 
 private theorem timeout_taken (word : Val) (af : Bool) (flags : Flags) :
     Cc.e.eval (Flags.logic .d word af flags) = (word.truncate 32 == 0) := by
@@ -494,7 +511,16 @@ private theorem timeout_taken (word : Val) (af : Bool) (flags : Flags) :
     Value.trunc, Size.mask]
   apply Bool.eq_iff_iff.mpr
   simp only [beq_iff_eq]
-  bv_decide
+  rw [lowWord_mask]
+  constructor
+  · intro h
+    apply BitVec.eq_of_toNat_eq
+    simpa [BitVec.zeroExtend, BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)] using
+      congrArg BitVec.toNat h
+  · intro h
+    change (word.truncate 32).zeroExtend 64 = _
+    rw [show word.truncate 32 = 0 from h]
+    rfl
 
 theorem poll_branch_step {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner) (stable : Frame owner s)

@@ -18,8 +18,7 @@ private theorem save_error (s : Cpu) (live : s.ms = none) :
   simp [saveError, step, Cpu.stopped, live, wellFormed2, Operand.isMem, Cpu.getReg,
     Cpu.readOperand, Cpu.writeOperand, Cpu.setReg, Cpu.setRip, Regs.get, Regs.set,
     Value.writeView, Value.trunc, Size.mask]
-  generalize s.regs.rax = a
-  bv_decide
+  rw [BitVec.and_assoc, BitVec.and_self, lowWord_mask]
 
 theorem publish_native_error {g api table socket deadline owner s}
     (entry : Entry g api table socket deadline owner) (stable : Frame owner s)

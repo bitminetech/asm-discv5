@@ -1,5 +1,6 @@
 import Proofs.Discv5ShellReceiveARM64WindowsPacket
 import Proofs.Discv5ShellReceiveWindowsWords
+import Proofs.Discv5CloserARM64
 
 namespace Discv5.ShellReceive.ARM64.Windows
 
@@ -27,21 +28,41 @@ theorem intervalDecode :
 
 private theorem subtract_result (a b : Address) :
     (AddWithCarry64 a (~~~b) true).1 = a - b := by
-  rw [BitVec.sub_eq_add_neg, BitVec.neg_eq_not_add]
-  dsimp only [AddWithCarry64]
-  bv_decide
+  change (1#65 + ((~~~b).setWidth 65 + a.setWidth 65)).setWidth 64 = _
+  rw [BitVec.setWidth_add _ _ (by decide), BitVec.setWidth_add _ _ (by decide)]
+  simp only [BitVec.setWidth_setWidth_of_le _ (by decide : 64 ≤ 65), BitVec.setWidth_eq]
+  change 1#64 + (~~~b + a) = _
+  rw [← BitVec.add_assoc, BitVec.add_comm (1#64) (~~~b), ← BitVec.neg_eq_not_add,
+    BitVec.add_comm, ← BitVec.sub_eq_add_neg]
 
 private theorem subtract_high (a b : Address) :
     ConditionHolds .HI (AddWithCarry64 a (~~~b) true).2 = decide (b.toNat < a.toNat) := by
-  change _ = decide (b < a)
-  dsimp only [AddWithCarry64, ConditionHolds]
-  bv_decide
+  let flags := Discv5.Model.Closer.ARM64.compareFlags a b
+  change (flags.c && !flags.z) = _
+  have carry : flags.c = decide (b.toNat ≤ a.toNat) :=
+    Discv5.Model.Closer.ARM64.compare_carry a b
+  have zero : flags.z = decide (a = b) :=
+    Discv5.Model.Closer.ARM64.compare_zero a b
+  rw [carry, zero]
+  by_cases same : a = b
+  · subst b
+    simp
+  · have different : a.toNat ≠ b.toNat := fun eq => same (BitVec.eq_of_toNat_eq eq)
+    simp only [same, decide_false, Bool.not_false, Bool.and_true]
+    congr 1
+    exact propext (by omega)
+
+theorem subtract_carry (a b : Address) :
+    ConditionHolds .CS (AddWithCarry64 a (~~~b) true).2 = decide (b.toNat ≤ a.toNat) :=
+  Discv5.Model.Closer.ARM64.compare_carry a b
 
 private theorem subtract_low (a b : Address) :
     ConditionHolds .CC (AddWithCarry64 a (~~~b) true).2 = decide (a.toNat < b.toNat) := by
-  change _ = decide (a < b)
-  dsimp only [AddWithCarry64, ConditionHolds]
-  bv_decide
+  change (!ConditionHolds .CS (AddWithCarry64 a (~~~b) true).2) = _
+  rw [subtract_carry]
+  by_cases earlier : a.toNat < b.toNat
+  · simp [earlier, Nat.not_le.mpr earlier]
+  · simp [earlier, Nat.le_of_not_gt earlier]
 
 private theorem subtract_cap (a : Address) :
     ConditionHolds .CC (AddWithCarry64 a 18446744071562067968#64 true).2 =
@@ -182,9 +203,7 @@ theorem confirm_deadline (base : Address) (s : State) (initial : s.readReg64 (r 
     result.pc = s.pc + 24 := by
   have compare (a b : Address) :
       ConditionHolds .CS (AddWithCarry64 a (~~~b) true).2 = decide (b.toNat ≤ a.toNat) := by
-    change _ = decide (b ≤ a)
-    dsimp only [ConditionHolds, AddWithCarry64]
-    bv_decide
+    exact subtract_carry a b
   change s.regs.regs 23#5 = 0#64 at initial
   by_cases due : (s.regs.regs 9#5).toNat ≤ (s.regs.regs 0#5).toNat <;>
     simp [confirmDeadline, compareSample, skipRetry, setRetry, skipErrorCall, Program.evalInst,

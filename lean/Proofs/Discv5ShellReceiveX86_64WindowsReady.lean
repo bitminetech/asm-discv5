@@ -65,8 +65,7 @@ theorem dispatch_receive {g api table socket deadline owner s}
       ⟨43, by decide⟩ bLive bPC saveReceivedLength (by decide +kernel) rfl rfl c.lastError
     let out := step saveReceivedLength b
     have low (word : Val) : Value.trunc .d word = (word.truncate 32).zeroExtend 64 := by
-      simp only [Value.trunc, Size.mask]
-      bv_decide
+      exact lowWord_mask word
     have size : Value.trunc .d b.regs.rax = c.status.zeroExtend 64 := by
       rw [low, bRegs, status]
     have outState : out = {b with regs := {b.regs with r14 := c.status.zeroExtend 64}, rip := b.rip + 3} := by

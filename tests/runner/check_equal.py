@@ -234,6 +234,21 @@ def load_only_proofs(claim):
     if (claim_key(claim) == ("discv5_shell_send", "x86_64", "macos")
         and claim["proofModule"] == "Equal.Discv5ShellSendX86_64MacOS"):
         return {("discv5_shell_sockaddr", "x86_64", "linux"): "Equal.Discv5ShellSockaddrX86_64Linux"}
+    # Receive reuses instruction and memory lemmas from the Linux proof modules.
+    # Its physical calls still have to use the registered Windows child theorems.
+    if (claim_key(claim) == ("discv5_shell_receive", "arm64", "windows")
+        and claim["proofModule"] == "Equal.Discv5ShellReceiveARM64Windows"):
+        return {
+            ("discv5_shell_now", "arm64", "linux"): "Equal.Discv5ShellNowARM64Linux",
+            ("discv5_shell_endpoint", "arm64", "linux"): "Equal.Discv5ShellEndpointARM64Linux",
+        }
+    if (claim_key(claim) == ("discv5_shell_receive", "x86_64", "windows")
+        and claim["proofModule"] == "Equal.Discv5ShellReceiveX86_64Windows"):
+        return {
+            ("discv5_shell_sockaddr", "x86_64", "linux"): "Equal.Discv5ShellSockaddrX86_64Linux",
+            ("discv5_shell_now", "x86_64", "linux"): "Equal.Discv5ShellNowX86_64Linux",
+            ("discv5_shell_endpoint", "x86_64", "linux"): "Equal.Discv5ShellEndpointX86_64Linux",
+        }
     return {}
 
 
