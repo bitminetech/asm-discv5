@@ -1,0 +1,121 @@
+name: Signature verification vectors on checked release artifacts
+
+on:
+  push:
+    branches:
+      - 'verify/discv5-verify-vectors-artifacts-*'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate the pinned supplier vectors
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/signature-verification"
+          mkdir -p "$work/vectors/sources"
+          supplier=6df4597fa0c3584d5eef4f89cbc647797316853d
+          libsecp=6e2c8bc4ecdc6e71dbe7a368f360d8d453ce435d
+          git init -q "$work/asm-crypto"
+          git -C "$work/asm-crypto" fetch -q --depth 1 https://github.com/bitminetech/asm-crypto "$supplier"
+          git -C "$work/asm-crypto" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$work/asm-crypto" rev-parse HEAD)" = "$supplier"
+          git init -q "$work/vectors/sources/secp256k1"
+          git -C "$work/vectors/sources/secp256k1" fetch -q --depth 1 https://github.com/bitcoin-core/secp256k1 "$libsecp"
+          git -C "$work/vectors/sources/secp256k1" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$work/vectors/sources/secp256k1" rev-parse HEAD)" = "$libsecp"
+          docker run --rm -v "$work:/work" -w /work \
+            debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 \
+            sh -eu -c '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends ca-certificates cmake gcc libc6-dev make python3-venv
+              cmake -S vectors/sources/secp256k1 -B secp-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+                -DSECP256K1_ENABLE_MODULE_ECDH=ON -DSECP256K1_BUILD_TESTS=OFF \
+                -DSECP256K1_BUILD_EXHAUSTIVE_TESTS=OFF -DSECP256K1_BUILD_BENCHMARK=OFF
+              cmake --build secp-build -j 2
+              python3 -m venv .venv
+              .venv/bin/pip install --require-hashes -r asm-crypto/tests/generator/requirements.txt
+              SECP256K1_LIBRARY=/work/secp-build/lib/libsecp256k1.so \
+                .venv/bin/python -I asm-crypto/tests/generator/primitives.py /work/vectors
+            '
+          proof=lean/ImportedProofs/Secp256k1Verify
+          python3 "$proof/vectors.py" "$work/vectors" > "$work/verify.json"
+          printf '%s  %s\n' d9ee426d3a85cb89776cd0457ce9ee5d1c8130fb3771a9a8d2904b8c386fcf2c "$work/verify.json" | sha256sum -c -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pinned-signature-verification-vectors
+          path: ${{ runner.temp }}/signature-verification/verify.json
+          if-no-files-found: error
+
+  vectors:
+    needs: prepare
+    name: Vectors (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+            artifact: build
+            destination: release
+          - target: windows-x86_64
+            runner: windows-2025
+            artifact: build
+            destination: release
+          - target: windows-arm64
+            runner: windows-11-arm
+            artifact: build
+            destination: release
+          - target: macos-x86_64
+            runner: macos-15-intel
+            artifact: linked-macos-x86_64
+            destination: release/macos-x86_64
+          - target: macos-arm64
+            runner: macos-15
+            artifact: linked-macos-arm64
+            destination: release/macos-arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49069540671'
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.destination }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pinned-signature-verification-vectors
+          path: checked-vectors
+      - name: Run the pinned vectors from the hashed binaries
+        shell: bash
+        env:
+          VECTOR_TARGET: ${{ matrix.target }}
+          VECTOR_SHA256: d9ee426d3a85cb89776cd0457ce9ee5d1c8130fb3771a9a8d2904b8c386fcf2c
+        run: |
+          set -euo pipefail
+          if [[ "$VECTOR_TARGET" == windows-* ]]; then
+            runner_python=python
+          else
+            runner_python=python3
+          fi
+          proof=lean/ImportedProofs/Secp256k1Verify
+          "$runner_python" "$proof/run_native_vectors.py" release \
+            "$proof/receipts/native-49069540671.json" checked-vectors/verify.json \
+            --target "$VECTOR_TARGET" --vectors-sha256 "$VECTOR_SHA256" \
+            | tee "verify-vectors-$VECTOR_TARGET.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-vectors-${{ matrix.target }}
+          path: verify-vectors-${{ matrix.target }}.json
+          if-no-files-found: error
