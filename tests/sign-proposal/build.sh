@@ -22,7 +22,7 @@ for mode in real retry exhausted; do
   python3 -I "$harness/public-vectors.py" --mode "$mode" > "$out/$mode.c"
   sources=("${asm[@]}")
   if [[ $mode == real ]]; then
-    sources+=("$core/hmac.s" "$core/sha256.s")
+    sources=("$core/sha256.s" "$core/keccak.s" "$core/hmac.s" "$core/aes.s" "${asm[@]}")
   fi
   if [[ $os == macos ]]; then
     clang -arch "$isa" -O1 "${headers[@]}" "$out/$mode.c" "${sources[@]}" -o "$out/$mode"
