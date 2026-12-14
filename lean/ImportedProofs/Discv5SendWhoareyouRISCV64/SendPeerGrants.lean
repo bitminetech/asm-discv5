@@ -20,7 +20,7 @@ theorem queue_patch_stable {p : Placement} {enter s : Machine}
     Stable p enter (patchRAM s peer byte) :=
   ⟨stable.1.trans ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩, stable.2.trans (RAMFrame.insert ordinary byte)⟩
 
-private theorem byte_outside {p : Placement} {s : Machine} {a peer : Address} {byte : BitVec 8}
+theorem byte_outside {p : Placement} {s : Machine} {a peer : Address} {byte : BitVec 8}
     (away : p.physical a ≠ peer) :
     (view p (patchRAM s peer byte)).byteAt a = (view p s).byteAt a := by
   change ((s.mem.insert peer.toNat byte)[(p.physical a).toNat]?).getD 0 =
@@ -122,6 +122,66 @@ theorem queue_fetch_loaded_peer {p : Placement} {s : Machine} {base peer : Addre
   have inCode : (callerCode base).Contains (base + BitVec.ofNat 64 i) := by simpa using hit
   exact (byte_outside (outside _ inCode)).trans (loaded i fit)
 
+theorem scalar_peer_effect {p : Placement} {initial s : Machine} {actual : Nat}
+    {base code peer : Address} {site : Site}
+    (entry : Entry p actual initial base) (safety : Stable p initial s)
+    (inside : QueueScalar site.scalar)
+    (atPC : s.regs.get? .PC = some (code + BitVec.ofNat 64 site.offset))
+    (data : QueueSiteGrant p initial s code site)
+    (ordinary : p.ordinary peer)
+    (outside : ∀ a, Protected p initial base a → p.physical a ≠ peer) (byte : BitVec 8)
+    (exec : Machine) (effect : (executeScalar site.scalar).run (put s .nextPC
+      (code + BitVec.ofNat 64 site.offset + BitVec.ofNat 64 site.encoding.width)) =
+      .ok (.Retire_Success ()) exec) :
+    (executeScalar site.scalar).run (patchRAM (put s .nextPC
+      (code + BitVec.ofNat 64 site.offset + BitVec.ofNat 64 site.encoding.width)) peer byte) =
+      .ok (.Retire_Success ()) (patchRAM exec peer byte) := by
+  let pc := code + BitVec.ofNat 64 site.offset
+  let prep := put s .nextPC (pc + BitVec.ofNat 64 site.encoding.width)
+  have stable : Stable p initial prep :=
+    ⟨safety.1.trans ⟨fun other fixed =>
+      read_put_other _ _ _ _ (fun eq => by subst other; contradiction),
+      rfl, rfl, rfl, rfl⟩, safety.2⟩
+  have patched := queue_patch_stable stable ordinary byte
+  obtain ⟨zca, elp⟩ := entry.platform.profile prep stable.1
+  obtain ⟨zca', elp'⟩ := entry.platform.profile _ patched.1
+  have here : prep.regs.get? .PC = some pc := (read_put_other _ _ _ _ (by decide)).trans atPC
+  have next : prep.regs.get? .nextPC = some (pc + BitVec.ofNat 64 site.encoding.width) :=
+    read_put _ _ _
+  apply queue_scalar_peer inside byte here next zca zca' elp elp'
+    data.jump data.branch ?_ ?_ effect
+  · intro imm src dst eq
+    obtain ⟨origin, register, align, loan⟩ := data.load imm src dst eq
+    have before : decodeGPR prep src = some origin := by
+      rw [Discv5.SetEndpoint.RISCV64.decodeGPR_put_pc _ _ _]
+      exact register
+    have after := (Discv5.SetEndpoint.RISCV64.decodeGPR_patch prep src peer byte).trans before
+    let addr := origin + imm.signExtend 64
+    have first := queue_load_word entry stable src origin imm before loan align
+    have second := queue_load_word entry patched src origin imm after loan align
+    have same := Discv5.CandidateInsert.RISCV64.mappedBytes_congr_at
+      (m := view p (patchRAM prep peer byte)) (n := view p prep) addr 8
+      (fun i hi => byte_outside (outside _ (.inr (loan i hi))))
+    simp only [addr] at same
+    dsimp only at second
+    rw [same] at second
+    exact ⟨addr, p, first, second⟩
+  · intro imm src dst eq
+    obtain ⟨origin, value, source, target, aligned, loan⟩ := data.store imm src dst eq
+    have srcReg : decodeGPR prep src = some value := by
+      rw [Discv5.SetEndpoint.RISCV64.decodeGPR_put_pc _ _ _]
+      exact source
+    have dstReg : decodeGPR prep dst = some origin := by
+      rw [Discv5.SetEndpoint.RISCV64.decodeGPR_put_pc _ _ _]
+      exact target
+    let addr := origin + imm.signExtend 64
+    refine ⟨origin, p.physical addr, value, srcReg, dstReg, aligned,
+      entry.platform.writeWord _ stable addr loan aligned,
+      entry.platform.writeWord _ patched addr loan aligned, ?_⟩
+    intro i fit
+    rw [← entry.platform.contiguous addr loan aligned i fit]
+    exact outside _ (.inr (.inr (loan i fit)))
+
 set_option maxHeartbeats 5200000 in
 theorem queue_body_retire_peer {p : Placement} {initial s t : Machine} {actual : Nat}
     {base peer : Address} {site : Site}
@@ -139,58 +199,8 @@ theorem queue_body_retire_peer {p : Placement} {initial s t : Machine} {actual :
       .ok site.instr (patchRAM s peer byte) ∧
     (retireDecoded site.encoding.width site.instr).run (patchRAM s peer byte) =
       .ok true (patchRAM t peer byte) := by
-  let pc := base + BitVec.ofNat 64 site.offset
   let shifted := patchRAM s peer byte
-  have nextAt (exec : Machine)
-      (effect : (executeScalar site.scalar).run (put s .nextPC
-        (pc + BitVec.ofNat 64 site.encoding.width)) = .ok (.Retire_Success ()) exec) :
-      (executeScalar site.scalar).run (patchRAM (put s .nextPC
-        (pc + BitVec.ofNat 64 site.encoding.width)) peer byte) =
-          .ok (.Retire_Success ()) (patchRAM exec peer byte) := by
-    let prep := put s .nextPC (pc + BitVec.ofNat 64 site.encoding.width)
-    have stable : Stable p initial prep :=
-      ⟨safety.1.trans ⟨fun other fixed =>
-        read_put_other _ _ _ _ (fun eq => by subst other; contradiction),
-        rfl, rfl, rfl, rfl⟩, safety.2⟩
-    have patched := queue_patch_stable stable ordinary byte
-    obtain ⟨zca, elp⟩ := entry.platform.profile prep stable.1
-    obtain ⟨zca', elp'⟩ := entry.platform.profile _ patched.1
-    have here : prep.regs.get? .PC = some pc := (read_put_other _ _ _ _ (by decide)).trans atPC
-    have next : prep.regs.get? .nextPC = some (pc + BitVec.ofNat 64 site.encoding.width) :=
-      read_put _ _ _
-    apply queue_scalar_peer (queue_scalar_supported inside) byte here next zca zca' elp elp'
-      data.jump data.branch ?_ ?_ effect
-    · intro imm src dst eq
-      obtain ⟨origin, register, align, loan⟩ := data.load imm src dst eq
-      have before : decodeGPR prep src = some origin := by
-        rw [Discv5.SetEndpoint.RISCV64.decodeGPR_put_pc _ _ _]
-        exact register
-      have after := (Discv5.SetEndpoint.RISCV64.decodeGPR_patch prep src peer byte).trans before
-      let addr := origin + imm.signExtend 64
-      have first := queue_load_word entry stable src origin imm before loan align
-      have second := queue_load_word entry patched src origin imm after loan align
-      have same := Discv5.CandidateInsert.RISCV64.mappedBytes_congr_at
-        (m := view p (patchRAM prep peer byte)) (n := view p prep) addr 8
-        (fun i hi => byte_outside (outside _ (.inr (loan i hi))))
-      simp only [addr] at same
-      dsimp only at second
-      rw [same] at second
-      exact ⟨addr, p, first, second⟩
-    · intro imm src dst eq
-      obtain ⟨origin, value, source, target, aligned, loan⟩ := data.store imm src dst eq
-      have srcReg : decodeGPR prep src = some value := by
-        rw [Discv5.SetEndpoint.RISCV64.decodeGPR_put_pc _ _ _]
-        exact source
-      have dstReg : decodeGPR prep dst = some origin := by
-        rw [Discv5.SetEndpoint.RISCV64.decodeGPR_put_pc _ _ _]
-        exact target
-      let addr := origin + imm.signExtend 64
-      refine ⟨origin, p.physical addr, value, srcReg, dstReg, aligned,
-        entry.platform.writeWord _ stable addr loan aligned,
-        entry.platform.writeWord _ patched addr loan aligned, ?_⟩
-      intro i fit
-      rw [← entry.platform.contiguous addr loan aligned i fit]
-      exact outside _ (.inr (.inr (loan i fit)))
+  have nextAt := scalar_peer_effect entry safety (queue_scalar_supported inside) atPC data ordinary outside byte
   have patchRetire := body_peer_retirement inside atPC retired byte nextAt
   have stable := queue_patch_stable safety ordinary byte
   obtain ⟨zca, elp⟩ := entry.platform.profile shifted stable.1
