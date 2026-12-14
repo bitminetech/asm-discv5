@@ -72,14 +72,14 @@ theorem linked_packet_from_mask {binary : Binary} {base : Addr} {original curren
     (sendSetupPeers : List (Option (PeerWrite layout ordinary))) (sendTicks : sendSetupPeers.length = 2) :
     ∃ ivSetup ivOps ivEnter ivLink ivFinal ivOut ivTrace maskSetup maskOps maskEnter maskLink
       maskFinal maskOut maskTrace final sendOps,
-      PeerLocalPath layout ordinary m ivSetupPeers ivOps ivSetup ∧
-      PeerLocalPath layout ordinary ivSetup [ivLinkPeer] [ivLink] ivEnter ∧
+      ObservedPath layout ordinary m ivSetupPeers ivOps ivSetup (Fragment.iv.events current) ∧
+      ObservedJump layout ordinary base .copyIV ivSetup ivLinkPeer ivLink ivEnter ∧
       CopyRun binary base .iv original (Fragment.iv.run current) ivEnter ivFinal ivOut ivPeers ivTrace ∧
-      PeerLocalPath layout ordinary ivFinal maskSetupPeers maskOps maskSetup ∧
-      PeerLocalPath layout ordinary maskSetup [maskLinkPeer] [maskLink] maskEnter ∧
+      ObservedPath layout ordinary ivFinal maskSetupPeers maskOps maskSetup (Fragment.masked.events ivOut) ∧
+      ObservedJump layout ordinary base .copyMasked maskSetup maskLinkPeer maskLink maskEnter ∧
       CopyRun binary base .masked original (Fragment.masked.run ivOut)
         maskEnter maskFinal maskOut maskPeers maskTrace ∧
-      PeerLocalPath layout ordinary maskFinal sendSetupPeers sendOps final ∧
+      ObservedPath layout ordinary maskFinal sendSetupPeers sendOps final (Fragment.send.events maskOut) ∧
       VirtualState layout final (Fragment.send.run maskOut) ∧
       SystemRegistersAgree entered final ∧ RAMFrame ordinary entered final ∧
       SamePermission original (Fragment.send.run maskOut) ∧
@@ -216,7 +216,7 @@ theorem linked_send_from_ready {binary : Binary} {base : Addr} {original current
     (observeScratch : ∀ a, (scratch original).Contains a → layout.observed a)
     (peer : Option (PeerWrite layout ordinary)) :
     ∃ child ast out events,
-      PeerLocalPath layout ordinary m [peer] [ast] child ∧
+      ObservedJump layout ordinary base .sendPacket m peer ast child ∧
       VirtualState layout child (Callee.sendPacket.enter binary base current) ∧
       SystemRegistersAgree entered child ∧ RAMFrame ordinary entered child ∧
       Discv5.SendPacket.RISCV64.Inputs p child challenge.destination challenge.padding challenge.wireBytes ∧

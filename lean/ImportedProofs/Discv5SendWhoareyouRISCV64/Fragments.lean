@@ -745,7 +745,7 @@ theorem Fragment.retire_with_peers (fragment : Fragment) (binary : Binary) (base
     (data : ∀ a ∈ fragment.data s, a.permitted s.mem = true)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = (fragment.events s).length) :
     ∃ final asts,
-      PeerLocalPath layout ordinary m peers asts final ∧ VirtualState layout final (fragment.run s) ∧
+      ObservedPath layout ordinary m peers asts final (fragment.events s) ∧ VirtualState layout final (fragment.run s) ∧
       SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ SamePermission initial (fragment.run s) := by
   have executable {pc : Addr} {op : LocalOp} (decoded : binary.decode (pc - base).toNat = some op) :=
     Binary.fetch_permission (s := initial) exec decoded

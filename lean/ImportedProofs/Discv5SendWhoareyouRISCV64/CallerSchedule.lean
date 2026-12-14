@@ -90,7 +90,7 @@ theorem CallerScheduled.physical {binary : Binary} {P : Addr → Prop} {schedule
     (view : VirtualState layout m s) (system : SystemRegistersAgree entered m)
     (rights : SamePermission initial s) (metadata : RAMFrame ordinary entered m)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
-    ∃ final asts, PeerLocalPath layout ordinary m peers asts final ∧ VirtualState layout final out ∧
+    ∃ final asts, ObservedPath layout ordinary m peers asts final events ∧ VirtualState layout final out ∧
       SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ SamePermission initial out := by
   induction path generalizing m peers with
   | nil =>
@@ -127,7 +127,7 @@ theorem CallerScheduled.physical {binary : Binary} {P : Addr → Prop} {schedule
         (ctr_same_exec cRights _ _).trans (executable s.pc op decoded)
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
-      obtain ⟨ast, next, ran, _, nextState, nextSystem, nextFrame, _⟩ :=
+      obtain ⟨ast, next, ran, decodedAst, nextState, nextSystem, nextFrame, effects⟩ :=
         Binary.retire updated (platform.native resumed (system.trans stable))
           (platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
           fetch (data _) cCode decoded aligned exec
@@ -149,7 +149,7 @@ theorem CallerScheduled.physical {binary : Binary} {P : Addr → Prop} {schedule
       obtain ⟨final, asts, run, agreement, endSystem, endFrame, endRights⟩ :=
         ih nextCode nextReadOnly nextState ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryWrites) remaining remainingTicks
-      exact ⟨final, ast :: asts, .cons ran nextFrame run, agreement,
+      exact ⟨final, ast :: asts, .cons updated ran decodedAst grants nextState nextFrame effects run, agreement,
         (stable.trans nextSystem).trans endSystem, (kept.trans ordinaryWrites).trans endFrame, endRights⟩
 
 theorem CallerNative.retire_with_peers {binary : Binary} {base : Addr} {s out initial : CPU}
@@ -162,7 +162,7 @@ theorem CallerNative.retire_with_peers {binary : Binary} {base : Addr} {s out in
     (view : VirtualState layout m s) (system : SystemRegistersAgree entered m)
     (rights : SamePermission initial s) (metadata : RAMFrame ordinary entered m)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
-    ∃ final asts, PeerLocalPath layout ordinary m peers asts final ∧ VirtualState layout final out ∧
+    ∃ final asts, ObservedPath layout ordinary m peers asts final events ∧ VirtualState layout final out ∧
       SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ SamePermission initial out :=
   (path.physicalOnly 0).physical code (fun _ _ => True.intro) readOnly
     (fun _ _ _ => rfl) executable (fun _ _ => True.intro) platform view system rights metadata peers ticks

@@ -138,7 +138,8 @@ theorem afterSend_return {binary : Binary} {base : Addr} {layout : TranslatedMem
       e.permitted (afterSend layout out current).mem = true)
     (peers : List (Option (PeerWrite layout ordinary)))
     (ticks : peers.length = (Fragment.leave.events (afterSend layout out current)).length) :
-    ∃ final asts, PeerLocalPath layout ordinary resumed peers asts final ∧
+    ∃ final asts, ObservedPath layout ordinary resumed peers asts final
+      (Fragment.leave.events (afterSend layout out current)) ∧
       VirtualState layout final (Fragment.leave.run (afterSend layout out current)) ∧
       SystemRegistersAgree entered final ∧ RAMFrame ordinary entered final ∧
       let returned := Fragment.leave.run (afterSend layout out current)

@@ -43,9 +43,10 @@ theorem linked_mask_from_header {binary : Binary} {base : Addr} {original curren
     (nativeTicks : nativePeers.length = (wrapperSuccessEvents
       (Callee.ctr.enter binary base (Fragment.mask.run current))).length) :
     ∃ before args child link final ops out,
-      PeerLocalPath layout ordinary m argsPeers args before ∧
-      PeerLocalPath layout ordinary before [linkPeer] [link] child ∧
-      PeerLocalPath layout ordinary child nativePeers ops final ∧
+      ObservedPath layout ordinary m argsPeers args before (Fragment.mask.events current) ∧
+      ObservedJump layout ordinary base .ctr before linkPeer link child ∧
+      ObservedPath layout ordinary child nativePeers ops final
+        (wrapperSuccessEvents (Callee.ctr.enter binary base (Fragment.mask.run current))) ∧
       VirtualState layout final out ∧ SystemRegistersAgree entered final ∧
       RAMFrame ordinary entered final ∧ SamePermission original out ∧
       out.pc = Callee.ctr.resume base ∧ out.reg 2#5 = current.reg 2#5 ∧

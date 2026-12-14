@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5SendWhoareyouRISCV64.Observed
 import ImportedProofs.Discv5SendWhoareyouRISCV64.UserFetch
 import ImportedProofs.Discv5ReseedRISCV64.Peer
 import Proofs.AES128CTR.RISCV64Schedule
@@ -52,7 +53,7 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
     (view : VirtualState layout m s) (system : SystemRegistersAgree entered m)
     (rights : SamePermission initial s) (metadata : RAMFrame ordinary entered m)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
-    ∃ final asts, PeerLocalPath layout ordinary m peers asts final ∧
+    ∃ final asts, ObservedPath layout ordinary m peers asts final events ∧
       VirtualState layout final out ∧ SystemRegistersAgree m final ∧
       RAMFrame ordinary m final ∧ SamePermission initial out := by
   induction path generalizing m peers with
@@ -98,7 +99,7 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
         (ctr_same_exec cRights _ _).trans (executable r c.pc op parse)
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
-      obtain ⟨ast, next, ran, _, nextState, nextSystem, nextFrame, _⟩ :=
+      obtain ⟨ast, next, ran, decodedAst, nextState, nextSystem, nextFrame, effects⟩ :=
         ctr_fetched_in_user_mode updated (platform.native resumed (system.trans stable))
           (platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
           fetch (data _) cCode parse aligned exec grants
@@ -109,7 +110,7 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
       obtain ⟨final, asts, run, agreement, endSystem, endFrame, endRights⟩ :=
         ih (cCode.after_step grants) nextState ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryWrites) remaining remainingTicks
-      exact ⟨final, ast :: asts, .cons ran nextFrame run, agreement,
+      exact ⟨final, ast :: asts, .cons updated ran decodedAst grants nextState nextFrame effects run, agreement,
         (stable.trans nextSystem).trans endSystem, (kept.trans ordinaryWrites).trans endFrame, endRights⟩
 
 end Discv5.SendWhoareyou.RISCV64

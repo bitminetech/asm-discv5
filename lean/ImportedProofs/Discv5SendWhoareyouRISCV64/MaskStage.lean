@@ -132,7 +132,7 @@ theorem linked_mask_stage {binary : Binary} {base : Addr} {s initial : CPU}
       CtrUserFetchGrants target cpu ∧ peers.length = (wrapperSuccessEvents cpu).length) :
     ∃ final asts out,
       let cpu := Callee.ctr.enter binary base s
-      PeerLocalPath layout ordinary child peers asts final ∧
+      ObservedPath layout ordinary child peers asts final (wrapperSuccessEvents cpu) ∧
       VirtualState layout final out ∧ SystemRegistersAgree child final ∧
       RAMFrame ordinary child final ∧ SamePermission initial out ∧
       out.pc = Callee.ctr.resume base ∧

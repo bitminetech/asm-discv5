@@ -100,7 +100,8 @@ theorem queue_return {binary : Binary} {base : Addr} {layout : TranslatedMemory}
     (ticks : peers.length = (Fragment.leave.events (afterSend layout out current)).length) :
     ScheduledQueue layout p.ordinary (Callee.sendPacket.target binary base) child queuePeers trace
       (applyHistory queuePeers.reverse out) ∧
-    ∃ final asts, PeerLocalPath layout p.ordinary (applyHistory queuePeers.reverse out) peers asts final ∧
+    ∃ final asts, ObservedPath layout p.ordinary (applyHistory queuePeers.reverse out) peers asts final
+      (Fragment.leave.events (afterSend layout out current)) ∧
       VirtualState layout final (Fragment.leave.run (afterSend layout out current)) ∧
       SystemRegistersAgree entered final ∧ RAMFrame p.ordinary entered final ∧
       let returned := Fragment.leave.run (afterSend layout out current)

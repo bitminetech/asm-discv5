@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5SendWhoareyouRISCV64.CallerCalls
+import ImportedProofs.Discv5SendWhoareyouRISCV64.Observed
 import Equal.Discv5SendPacketRISCV64
 import ImportedProofs.Discv5ReseedRISCV64.Peer
 
@@ -46,7 +46,7 @@ theorem Callee.scheduled_link {binary : Binary} {layout : TranslatedMemory} {bas
     (peer : Option (PeerWrite layout ordinary)) :
     ∃ child ast,
       LinkedCall binary base call s layout (applyPeer m peer) child ∧
-      PeerLocalPath layout ordinary m [peer] [ast] child ∧
+      ObservedJump layout ordinary base call m peer ast child ∧
       SystemRegistersAgree entered child ∧ RAMFrame ordinary entered child := by
   let advanced := applyPeer m peer
   have stable := system.trans (applyPeer_sys m peer)
@@ -56,8 +56,17 @@ theorem Callee.scheduled_link {binary : Binary} {layout : TranslatedMemory} {bas
   obtain ⟨child, linked⟩ := call.linked projected (platform.native advanced stable)
     (platform.native _ (stable.trans (SystemRegistersAgree.setNextPC advanced _))) fetch (data 4)
     loaded pc even executable grant
-  obtain ⟨ast, retired, _⟩ := linked.retired
-  exact ⟨child, ast, linked, .cons retired linked.frame (.nil _),
+  obtain ⟨ast, retired, parsed⟩ := linked.retired
+  have path : ObservedJump layout ordinary base call m peer ast child := by
+    unfold ObservedJump
+    rw [← pc]
+    have allowed : ((call.operation binary).accesses s).all (Access.permitted s.mem) = true := by
+      change [Access.fetch s.pc 4].all (Access.permitted s.mem) = true
+      simp [grant]
+    exact ObservedPath.cons (op := call.operation binary) projected retired parsed allowed
+      (by rw [call.enter_state binary base s pc]; exact linked.afterView)
+      linked.frame linked.effects (.nil _)
+  exact ⟨child, ast, linked, path,
     stable.trans linked.unchangedSystem, frames.trans (frame_widen linked.frame platform.ownsOrdinary)⟩
 
 theorem linked_copy {binary : Binary} {base : Addr} {call : Callee} {s : CPU}

@@ -26,15 +26,15 @@ structure TailPeers (layout : TranslatedMemory) (ordinary : Addr → Prop) where
 
 def TailPath (binary : Binary) (base : Addr) (layout : TranslatedMemory) (ordinary : Addr → Prop)
     (peers : TailPeers layout ordinary) (start : RegisterMachine) (jump : instruction)
-    (trace : Transcript) (epilogue : List instruction) (final : RegisterMachine) : Prop :=
+    (trace : Transcript) (epilogue : List instruction) (restores : List (List Access)) (final : RegisterMachine) : Prop :=
   ∃ child resumed,
-    PeerLocalPath layout ordinary start [peers.branch] [jump] child ∧
+    ObservedJump layout ordinary base .sendPacket start peers.branch jump child ∧
     child.regs.get? .PC = some (Callee.sendPacket.target binary base) ∧
     link child = Callee.sendPacket.resume base ∧
     ScheduledQueue layout ordinary (Callee.sendPacket.target binary base) child
       ((List.range trace.length).map peers.queue) trace resumed ∧
     resumed.regs.get? .PC = some (Callee.sendPacket.resume base) ∧
-    PeerLocalPath layout ordinary resumed peers.leave epilogue final
+    ObservedPath layout ordinary resumed peers.leave epilogue final restores
 
 structure ReadyTail (binary : Binary) (base : Addr) (s current : CPU) (actual : Nat) : Prop where
   image : CallerText binary base s current
@@ -57,8 +57,8 @@ theorem linked_tail {binary : Binary} {base : Addr} {s current : CPU} {p : Place
     (pre : ReadyTail binary base s current actual)
     (ready : PacketReady current (s.reg 10#5) (s.reg 11#5) challenge)
     (peers : TailPeers layout p.ordinary) :
-    ∃ final returned jump trace epilogue,
-      TailPath binary base layout p.ordinary peers m jump trace epilogue final ∧
+    ∃ final returned jump trace epilogue restores,
+      TailPath binary base layout p.ordinary peers m jump trace epilogue restores final ∧
       trace.length ≤ 18000 ∧ VirtualState layout final returned ∧
       SystemRegistersAgree entered final ∧ RAMFrame p.ordinary entered final ∧
       returned.pc = s.reg 1 ∧ returned.reg 2 = s.reg 2 ∧
@@ -98,7 +98,7 @@ theorem linked_tail {binary : Binary} {base : Addr} {s current : CPU} {p : Place
   have observed (a : Addr) (h : (bufferLoan p child).Contains a) : layout.observed a :=
     space.seeQueue a (q.region ▸ h)
   have published := returned_publication entry inputs space.mapping observed sent returnedView mem
-  refine ⟨final, _, jump, trace, epilogue, ⟨child, _, jal, entry.pc, ?_, queue, ?_, restore⟩,
+  refine ⟨final, _, jump, trace, epilogue, _, ⟨child, _, jal, entry.pc, ?_, queue, ?_, restore⟩,
     bound, returnedView, stable, metadata, pc, sp, saved, queue_result entry inputs q published⟩
   · simp [link, linked_register .sendPacket childView]
   · rw [applyHistory_regs]; exact resume
