@@ -37,8 +37,7 @@ variable {iv : Block} {t : CPU}
 
 open EthLibPacket.Networking.Discv5 (Authdata PROTOCOL_ID mask)
 variable {plain : List UInt8} {flag : UInt8} {nonce : Vector UInt8 12}
-variable {m1 m2 m3 : RegisterMachine} {site : Site} {peer : Option (PeerWrite layout ordinary)}
-  {peers : List (Option (PeerWrite layout ordinary))}
+
 
 theorem associated_data_keep (s : CPU) (r : Reg) (other : r ≠ 11) (other' : r ≠ 12) :
     (associatedDataArgs s).reg r = s.reg r := by
@@ -53,8 +52,8 @@ theorem associated_data_setup (entry : Entry linked initial packet node)
     (ok : ¬ badSize packet.bytes.size flag (authSize plain))
     (len : (s.reg 24).toNat = authSize plain)
     (desc : Descriptor s.mem (initial.reg 12 + 528#64) 536#64 (BitVec.ofNat 64 (39 + authSize plain)))
-    (copy : HeaderAction layout ordinary linked initial packet 314 552 (initial.reg 12) iv.toList
-      s t m1 m2 m3 site peer peers) :
+    (copy : HeaderCopied linked initial packet s t 314 552 iv.toList)
+    (advanced : t.reg 10 = initial.reg 12 + BitVec.ofNat 64 (552 + iv.toList.length)) :
     let out := associatedDataArgs t
     LogicalLocalPath linked (linkedAddress linked) t associatedDataSites out ∧
     StaticReady linked initial packet iv plain flag nonce out ∧
@@ -62,13 +61,13 @@ theorem associated_data_setup (entry : Entry linked initial packet node)
     HeaderArgs linked initial out 324 568 (clearBase initial) (plain.take (23 + authSize plain)) ∧
     Descriptor out.mem (initial.reg 12 + 528#64) 536#64 (BitVec.ofNat 64 (39 + authSize plain)) ∧
     Bytes out.mem (initial.reg 12 + 552#64) iv.toList := by
-  have writes := copy.frame.writes
+  have writes := copy.writes
   rw [Vector.length_toList] at writes
-  have before := state.written entry fields writes (by decide) (by decide) copy.frame.live
-    (copy.frame.keep 22 (by decide)) (copy.frame.keep 23 (by decide))
-  have size := (congrArg BitVec.toNat (copy.frame.keep 24 (by decide))).trans len
+  have before := state.written entry fields writes (by decide) (by decide) copy.live
+    (copy.keep 22 (by decide)) (copy.keep 23 (by decide))
+  have size := (congrArg BitVec.toNat (copy.keep 24 (by decide))).trans len
   have pc : t.pc = linkedAddress linked + 318#64 := by
-    rw [copy.frame.returned, resumePC, callPC, BitVec.add_assoc]; rfl
+    rw [copy.returned, resumePC, callPC, BitVec.add_assoc]; rfl
   obtain ⟨path, called⟩ := associated_data_executed pc (before.live.loaded entry)
     ((sameExec before.live.rights _ _).trans entry.wrapperExec)
   obtain ⟨dst, src, n, mem⟩ := associated_data_shape t
@@ -80,7 +79,7 @@ theorem associated_data_setup (entry : Entry linked initial packet node)
     intro r h
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> apply keep <;> decide
-  rw [copy.advanced, Vector.length_toList] at dst
+  rw [advanced, Vector.length_toList] at dst
   rw [before.clear] at src
   obtain ⟨fit, small⟩ := fields.accepted ok
   refine ⟨path, next, (congrArg BitVec.toNat (keep 24 (by decide) (by decide))).trans size,
@@ -93,6 +92,6 @@ theorem associated_data_setup (entry : Entry linked initial packet node)
   · rw [List.length_take]; omega
   · rw [mem]
     exact writes.descriptor (by decide) 528 (by decide) (by decide) desc
-  · rw [mem]; exact copy.frame.copied
+  · rw [mem]; exact copy.copied
 
 end Discv5.PacketDecode.RISCV64
