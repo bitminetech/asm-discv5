@@ -8,6 +8,7 @@ import runpy
 import shutil
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -134,6 +135,22 @@ class Reporting(unittest.TestCase):
         os.chdir(ROOT)
         needs = panels["needs_of"]()
         self.assertEqual(set(needs["results"]), set(needs) - {"results"})
+
+    def test_ci_panel_without_api(self):
+        os.chdir(ROOT)
+        needs = {name: {"result": "success"} for name in panels["needs_of"]() if name != "results"}
+        env = {"CI_JOB_RESULTS": json.dumps(needs), "GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "42",
+               "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "org/example"}
+        with patch.dict(os.environ, env):
+            run, jobs = panels["from_needs"]()
+            self.assertTrue(run["html_url"].endswith("/actions/runs/42"))
+            for theme in panels["THEMES"].values():
+                for flag, verdict in (("true", "failed"), ("", "passed")):
+                    os.environ["CI_INVALID_RECEIPT"] = flag
+                    svg, alt = panels["ci"]("example", run, jobs, theme)
+                    ET.fromstring(svg)
+                    self.assertIn("grouped jobs without timings", svg)
+                    self.assertIn(verdict, alt)
 
     def test_ci_panel_keeps_each_proof_job(self):
         os.chdir(ROOT)
