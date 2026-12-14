@@ -781,8 +781,10 @@ discv5_challenge_new(scratch, challenge) -> nothing
 
 ### Caller must
 
-- Provide the 136-byte slot, the random counter, and a 704-byte stack borrow on ARM64 or a 728-byte stack borrow on x86-64, including the deepest child frame.
+- Provide the 136-byte slot, the random counter, and a stack borrow covering the deepest child frame. Reserve 704 bytes on ARM64, 728 on x86-64 and 800 on RISC-V.
 - Keep the code and shared read regions stable through first return. Treat node-table occupancy and the first matching index as public and keep volatile registers and private stack contents private. Each target timing model holds the public context fixed. [ARM64 entry and borrow conditions](../../lean/ImportedProofs/Discv5ChallengeNew/ARM64/Entry.lean) [x86-64 entry and borrow conditions](../../lean/ImportedProofs/Discv5ChallengeNew/X86_64/Entry.lean)
+- On Linux RV64GC, satisfy the [entry and deployment conditions](../../lean/ImportedProofs/Discv5ChallengeNew/RISCV64/FirstDraw.lean) for the linked runner or node. Keep the stack 16-byte aligned and the scratch, slot and state pointers 8-byte aligned. Hold the slot, counter and stack exclusively. Keep the code, mappings and shared inputs stable. Other threads may write unrelated ordinary memory.
+- Keep preparation and invocation timing independent of secrets. Expose only the declared output fields and counter update. Keep private stack data, volatile registers and the unchanged slot padding private.
 
 ### Function does
 
@@ -805,7 +807,7 @@ discv5_challenge_new(scratch, challenge) -> nothing
 
 ### Proofs
 
-- The ARM64 and x86-64 `equal` proofs cover the local entry on Linux, Windows, and macOS. Each checks the exact eight linked calls and the six protocol bytes in the linked image. The two 16-byte draws each advance the random counter once. The final slot byte is preserved. [ARM64 statement](../../lean/Requirements/Discv5ChallengeNewARM64.lean) [x86-64 statement](../../lean/Requirements/Discv5ChallengeNewX86_64.lean)
+- The [RISC-V statement](../../lean/Requirements/Discv5ChallengeNewRISCV64.lean) covers Linux. The ARM64 and x86-64 `equal` proofs cover the local entry on Linux, Windows, and macOS. Each checks the exact eight linked calls and the six protocol bytes in the linked image. The two 16-byte draws each advance the random counter once. The final slot byte is preserved. [ARM64 statement](../../lean/Requirements/Discv5ChallengeNewARM64.lean) [x86-64 statement](../../lean/Requirements/Discv5ChallengeNewX86_64.lean)
 
 ## Function `discv5_send_whoareyou`
 

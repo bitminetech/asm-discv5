@@ -165,6 +165,25 @@ class Reporting(unittest.TestCase):
             if isa == "x86_64":
                 self.assertIn("+X86.Effects:olean", targets)
 
+    def test_riscv_challenge_checks_all_callees_in_random_environment(self):
+        claims = check["scoped_claims"](check["read_claims"](ROOT), "riscv64")
+        (caller, deps), = [(c, deps) for c, deps in check["proof_order"](claims) if check["challenge_new"](c)]
+        self.assertTrue(check["IMPORTED"]["riscv_overlay"](caller))
+        self.assertEqual(len(caller["localCalls"]), 8)
+        self.assertEqual({edge["function"] for edge in caller["localCalls"]},
+                         {"discv5_copy", "discv5_random", "discv5_node_find", "discv5_store_be"})
+        self.assertEqual(caller["localData"], [{"name": "protocol", "site": 96,
+                                              "view": "Discv5.ChallengeNew.RISCV64.expectedProtocol"}])
+        (draw,) = [child for child in deps if child["function"] == "discv5_random"]
+        self.assertTrue(check["IMPORTED"]["riscv_overlay"](draw))
+        with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+            check["build_expected"](ROOT, claims)
+        targets = run.call_args.args[0]
+        for name in ("Equal.Discv5NodeFindRISCV64", "Equal.Discv5StoreBERISCV64",
+                     "Proofs.Discv5SetEndpointRISCV64SitePeer", "Proofs.Discv5StoreBEEthLib"):
+            self.assertIn(f"+{name}:olean", targets)
+        self.assertNotIn("+Requirements.Discv5ChallengeNewRISCV64:olean", targets)
+
     def test_results_depends_on_every_job(self):
         os.chdir(ROOT)
         needs = panels["needs_of"]()

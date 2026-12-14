@@ -677,6 +677,12 @@ def build_expected(trusted, claims):
         targets.update(("Equal.Discv5CopyARM64", "Equal.Discv5NodeFindARM64", "Equal.Discv5StoreBEARM64",
                         "Proofs.Discv5CloserARM64", "Proofs.Discv5NodeAddARM64LoanRetire",
                         "Proofs.Discv5NodeAddARM64Ambient", "Proofs.Discv5NodeFindReference"))
+    if "riscv64" in challenge_isas:
+        targets.update(("Equal.Discv5CopyRISCV64", "Equal.Discv5NodeFindRISCV64", "Equal.Discv5StoreBERISCV64",
+                        "Proofs.Discv5ByteEqualRISCV64Fetch", "Proofs.Discv5NodeAddRISCV64PeerRAM",
+                        "Proofs.Discv5NodeAddRISCV64PeerRegister", "Proofs.Discv5NodeAddRISCV64ScalarRetirement",
+                        "Proofs.Discv5NodeFindRISCV64Run", "Proofs.Discv5SetEndpointRISCV64DataStep",
+                        "Proofs.Discv5SetEndpointRISCV64SitePeer", "Proofs.Discv5StoreBEEthLib"))
     if "x86_64" in challenge_isas:
         targets.update(("Equal.Discv5CopyX86_64", "Equal.Discv5NodeFindX86_64", "Equal.Discv5StoreBEX86_64",
                         "Proofs.Discv5NodeAddX86_64Platform", "Proofs.Discv5NodeFindReference",
@@ -855,6 +861,8 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     if load_only:
         subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet", args.revision,
                         args.commit, "--", *(f"lean/{module_path(module)}" for module in load_only)], check=True)
+    if challenge_new(claim) and claim["isa"] == "riscv64":
+        callee_theorems.append("Discv5.ChallengeNew.packet_agrees")
     if spec := imported_call(claim):
         if spec == IMPORTED["CTR_RISCV64"]:
             callee_theorems.extend(("Crypto.AES128CTR.RISCV64.wrapper_success_access_of_regions",
@@ -1020,7 +1028,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         identity = IMPORTED["identity_import"](specification)
         if identity:
             path, providers = identity_providers[claim["isa"]]
-        elif IMPORTED["riscv_import"](specification):
+        elif IMPORTED["riscv_overlay"](claim):
             path, providers = riscv_path, (riscv_source,)
         elif IMPORTED["gcm_import"](specification):
             path, providers = gcm_path, (gcm_source,)
@@ -1071,13 +1079,13 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     # Replay and export each named closure with its exact provider.
     ordinary = [claim for claim in claims if not imported_call(claim) and not challenge_new(claim)]
     imported = [claim for claim in claims
-                if challenge_new(claim) or
+                if (challenge_new(claim) and not IMPORTED["riscv_overlay"](claim)) or
                 (imported_call(claim) and not IMPORTED["gcm_import"](imported_call(claim))
                  and not IMPORTED["ctr_import"](imported_call(claim))
                  and not IMPORTED["riscv_import"](imported_call(claim))
                  and not IMPORTED["identity_import"](imported_call(claim)))]
     gcm = [claim for claim in claims if IMPORTED["gcm_import"](imported_call(claim))]
-    riscv = [claim for claim in claims if IMPORTED["riscv_import"](imported_call(claim))]
+    riscv = [claim for claim in claims if IMPORTED["riscv_overlay"](claim)]
     if not split and sources:
         imported = ordinary + imported
         ordinary = []
@@ -1170,13 +1178,14 @@ def issue(args):
         gcm_source = gcm_path = None
         ctr_providers = {}
         if other_imports:
-            inherited = [claim for claim in claims if challenge_new(claim)]
+            inherited = [claim for claim in claims if challenge_new(claim) and not IMPORTED["riscv_overlay"](claim)]
             imported_source, keccak_source, overlay_path = IMPORTED["build_overlay"](
                 args.trusted, other_imports + inherited, lean, lean_path, image, docker,
                 args.imported_source, args.keccak_source)
         if riscv:
             riscv_source, _, riscv_path = IMPORTED["build_overlay"](
-                args.trusted, riscv, lean, lean_path, image, docker, args.riscv_source)
+                args.trusted, [claim for claim in claims if IMPORTED["riscv_overlay"](claim)],
+                lean, lean_path, image, docker, args.riscv_source)
         if gcm:
             _, gcm_source, gcm_path = IMPORTED["build_overlay"](
                 args.trusted, gcm, lean, lean_path, image, docker, args.imported_source, args.keccak_source)

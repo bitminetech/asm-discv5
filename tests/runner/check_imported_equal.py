@@ -631,7 +631,11 @@ KECCAK_REFERENCE_MODULE = "EthLib.Cryptography.Hash.Keccak"
 
 
 def challenge_new(claim):
-    return claim["function"] == "discv5_challenge_new" and claim["isa"] in {"arm64", "x86_64"}
+    return claim["function"] == "discv5_challenge_new" and claim["isa"] in {"arm64", "x86_64", "riscv64"}
+
+
+def riscv_overlay(claim):
+    return riscv_import(imported_call(claim)) or (challenge_new(claim) and claim["isa"] == "riscv64")
 
 
 def build_overlay(trusted, claims, lean, lean_path, image, docker,
@@ -769,7 +773,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         for artifact in (local_objects / byte_order).glob("ByteOrder.olean*"):
             shutil.copy2(artifact, mixed / byte_order / artifact.name)
 
-    if has_x86_hash or has_x86_gcm or challenge_claims:
+    if has_x86_hash or has_x86_gcm or (challenge_claims and not has_riscv):
         # Lean resolves a library prefix before its files. The different proof
         # builds can populate different modules from the same pinned package.
         built_sources = (keccak,) if has_gcm else (source, keccak)
@@ -814,7 +818,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                                       str(generated)], check=True)
     if challenge_claims:
         for claim in challenge_claims:
-            present = has_arm_hash if claim["isa"] == "arm64" else has_x86_hash
+            present = {"arm64": has_arm_hash, "x86_64": has_x86_hash,
+                       "riscv64": any(imported_call(c) == RANDOM_RISCV64 for c in claims)}[claim["isa"]]
             if has_gcm or not present:
                 raise ValueError(f"{claim['isa']} ChallengeNew requires the inherited Random SHA environment")
     if challenge_claims or has_rv_ctr:
@@ -859,7 +864,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     if challenge_claims:
         # The trusted support closure needs the pinned Random proof while building.
         # The candidate audit uses independently checked callee objects.
-        random_modules = {"arm64": "Equal/Discv5RandomARM64.lean", "x86_64": "Equal/Discv5RandomX86_64.lean"}
+        random_modules = {"arm64": "Equal/Discv5RandomARM64.lean", "x86_64": "Equal/Discv5RandomX86_64.lean",
+                          "riscv64": "Equal/Discv5RandomRISCV64.lean"}
         for claim in challenge_claims:
             module = Path(random_modules[claim["isa"]])
             out = (mixed / module).with_suffix(".olean")
@@ -878,7 +884,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     if has_riscv:
         subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                           spec["module"], spec["checkedRoot"], spec["requirements"],
-                                          *(c["expectedModule"] for c in claims if riscv_import(imported_call(c)))],
+                                          *(c["expectedModule"] for c in claims if riscv_overlay(c))],
                        check=True)
     if has_rv_ctr:
         consumer = "Requirements.Discv5SendWhoareyouRISCV64"

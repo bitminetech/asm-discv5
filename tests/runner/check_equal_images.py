@@ -971,6 +971,11 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     x86_import_got=direct_got, x86_additional_syscalls=additional_syscalls,
                     x86_macho_imports=macos_send_imports if isa == "x86_64" else (),
                     x86_additional_imports=tuple(call["offset"] for call in winsock_imports) if isa == "x86_64" else ())[symbol]
+                if isa == "riscv64" and registry["challenge_new"](claim):
+                    base = {"runner": 0x47530, "node": 0x432F0}[name]
+                    if int(record[name]["address"], 16) != base:
+                        raise ValueError(f"{target}/{name}: unexpected linked ChallengeNew address")
+                    record["loadMapping"] = "pc = fixed linked executable symbol address + byte offset"
                 if winsock_imports:
                     key = ("winsockCloseImports" if windows_close else
                            "winsockReceiveImports" if receive_imports else "winsockSendImports")
