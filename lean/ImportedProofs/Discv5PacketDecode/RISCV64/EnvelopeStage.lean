@@ -116,7 +116,8 @@ theorem envelope_check (entry : Entry linked initial packet node)
     (pc : s.pc = linkedAddress linked + 236#64) :
     ∃ out, LogicalLocalPath linked (linkedAddress linked) s
       (envelopeSites packet.bytes.size flag (authSize plain)) out ∧
-      ((Returned initial s out 6#64 ∧ reference node packet.bytes = none) ∨
+      ((Returned initial s out 6#64 ∧ reference node packet.bytes = none ∧
+        badSize packet.bytes.size flag (authSize plain)) ∨
        (StaticReady linked initial packet iv plain flag nonce out ∧
         (out.reg 24).toNat = authSize plain ∧ out.pc = linkedAddress linked + 280#64 ∧
         ¬ badSize packet.bytes.size flag (authSize plain))) := by
@@ -130,7 +131,7 @@ theorem envelope_check (entry : Entry linked initial packet node)
     rw [if_pos bad]
     exact ⟨out, (load.append body).append endPath,
       .inl ⟨⟨result.pc, result.stack, result.result, result.saved, result.memory.trans eq⟩,
-        by rw [fields.decode, if_pos bad]⟩⟩
+        by rw [fields.decode, if_pos bad], bad⟩⟩
   next good =>
     unfold envelopeSites
     rw [if_neg good]

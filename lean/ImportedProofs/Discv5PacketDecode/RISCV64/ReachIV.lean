@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -45,7 +46,7 @@ theorem reach_iv (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
     (size : 63 ≤ packet.bytes.size ∧ packet.bytes.size ≤ 1280)
     (large : 16 ≤ packet.bytes.size) (plan : Timeline layout ordinary) :
-    ∃ out, Reached plan linked initial packet start out ∧
+    ∃ out, Reached plan linked initial packet start out (ivScript linked (places initial) packet) ∧
       Live linked initial packet out ∧ out.pc = resumePC linked 68 ∧
       EncodedByteList out.mem (initial.reg 10) packet ∧
       Bytes out.mem (initial.reg 12) (packetIV packet.bytes large).toList := by
@@ -71,7 +72,10 @@ theorem reach_iv (entry : Entry linked initial packet node)
   have cursor : Cursor layout ordinary start start initial :=
     ⟨env.view, fun _ _ => rfl, RAMFrame.refl _ _⟩
   obtain ⟨_, ran, next⟩ := Run.wrapper entry env cursor (fun _ => rfl) localPath plan 0
-  have before : Reached plan linked initial packet start q := ⟨_, _, _, ran, next⟩
+  have before : Reached plan linked initial packet start q
+      [wrapper linked (places initial) .entry (initialIVSites linked packet.bytes.size)] := by
+    rw [wrapper_eq (phase := .entry) (loc := places initial) ⟨rfl,rfl⟩ localPath (checked_iv _ _).1]
+    exact ⟨_, _, ran, next⟩
   obtain ⟨_, _, out, path, copy, raw, pc, _⟩ := before.copy entry env (iv_space entry large)
     (offset := 68) (by decide) shared stack src dst (by rw [length]; rfl)
     localPath.permissions called loaded

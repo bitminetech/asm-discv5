@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -49,15 +50,15 @@ open Discv5.LoadBE.RISCV64 (LinuxBoundary LoadedImage textRegion byteLoan)
 theorem reach_load (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
     (platform : LoadPlatform layout ordinary linked initial start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (state : AuthState linked initial packet iv 1 nonce data assoc s)
     (size : data.length = 24)
     (pc : s.pc = callPC linked loadBESite)
     (src : s.reg 10#5 = authBase initial + 16#64) (count : s.reg 11#5 = 8#64) :
-    ∃ out, Reached plan linked initial packet start out ∧ AuthState linked initial packet iv 1 nonce data assoc out ∧
+    ∃ out, Reached plan linked initial packet start out (log ++ [.load (authBase initial + 16#64)]) ∧ AuthState linked initial packet iv 1 nonce data assoc out ∧
       out.mem = s.mem ∧ out.pc = linkedAddress linked + 414#64 ∧
       out.reg 10 = (whoSequence data).toBitVec := by
-  obtain ⟨_, tick, m, previous, cursor⟩ := before.execution
+  obtain ⟨tick, m, previous, cursor⟩ := before.execution
   obtain ⟨ready, hop, view, sys, frame, effects, fetch⟩ := load_be_enter env.platform pc
     (state.live.loaded entry) ((sameExec state.live.rights _ _).trans entry.wrapperExec)
     cursor.view cursor.system state.live.rights cursor.physical (plan tick)
@@ -89,7 +90,10 @@ theorem reach_load (entry : Entry linked initial packet node)
       _, jal.append (load_segment entry.back body), ?_⟩
     rw [List.length_append, List.length_map, load_be_plan_count]; rfl
   obtain ⟨next, pos, number⟩ := sequence_return (layout := layout) state size src rfl mem back value
-  exact ⟨out, ⟨_, _, _, previous.join call, after, system.trans stable, physical.trans ram⟩,
+  have reached := previous.join call
+  have addr : s.reg 10 = authBase initial + 16#64 := src
+  rw [addr] at reached
+  exact ⟨out, ⟨_, _, reached, after, system.trans stable, physical.trans ram⟩,
     next, mem, pos, number⟩
 
 end Discv5.PacketDecode.RISCV64

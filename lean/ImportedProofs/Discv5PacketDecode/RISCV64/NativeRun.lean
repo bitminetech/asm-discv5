@@ -63,15 +63,16 @@ structure FullRun (plan : Timeline layout ordinary) (linked : LinkedImage) (init
   segment : Segment plan (initial.reg 1) 0 start ops final
   length : ops.length = cost trace
   kept : Fixed initial t
+  expected : trace = script linked (places initial) packet node
 
 theorem full_run (ctx : Context layout ordinary placement linked initial packet node start)
     (plan : Timeline layout ordinary) :
     ∃ ops final trace t, FullRun plan linked initial packet node start ops final trace t := by
-  obtain ⟨t, ⟨trace, finish, final, ran, cursor⟩, result⟩ :=
+  obtain ⟨t, ⟨finish, final, ran, cursor⟩, result⟩ :=
     complete ctx.entry ctx.env ctx.load plan
   obtain ⟨_, _, kept, pos, ops, segment, len⟩ := ran.summary
   rw [pos, Nat.zero_add, ← len] at ran
-  exact ⟨_, _, _, _, ran, cursor, result, segment, len, kept⟩
+  exact ⟨_, _, _, _, ran, cursor, result, segment, len, kept, rfl⟩
 
 theorem FullRun.completed (full : FullRun plan linked initial packet node start ops final trace t) :
     CompletedCall plan initial start ops final :=

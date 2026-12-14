@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -49,41 +50,42 @@ def Outcome (initial out : CPU) (spec : Option Header) : Prop :=
   | some value => out.reg 10 = 0#64 ∧ HeaderEncoding out.mem (initial.reg 12) value
 
 def Finished (plan : Timeline layout ordinary) (linked : LinkedImage) (initial : CPU)
-    (packet : ByteList) (start : RegisterMachine) (spec : Option Header) : Prop :=
-  ∃ out, Reached plan linked initial packet start out ∧ Outcome initial out spec
+    (packet : ByteList) (start : RegisterMachine) (spec : Option Header) (trace : Script) : Prop :=
+  ∃ out, Reached plan linked initial packet start out trace ∧ Outcome initial out spec
 
 variable {spec : Option Header}
 
 theorem Reached.invalid {prev : CPU}
-    (run : Reached plan linked initial packet start t) (ret : Returned initial prev t 6#64)
-    (bad : spec = none) : Finished plan linked initial packet start spec := by
+    (run : Reached plan linked initial packet start t log) (ret : Returned initial prev t 6#64)
+    (bad : spec = none) : Finished plan linked initial packet start spec log := by
   rw [bad]
   exact ⟨t, run, ret.pc, ret.stack, ret.saved, ret.result⟩
 
 theorem Reached.success {prev : CPU}
-    (run : Reached plan linked initial packet start t) (ok : Success initial prev t spec) :
-    Finished plan linked initial packet start spec := by
+    (run : Reached plan linked initial packet start t log) (ok : Success initial prev t spec) :
+    Finished plan linked initial packet start spec log := by
   obtain ⟨ret, value, eq, output⟩ := ok
   rw [eq]
   exact ⟨t, run, ret.pc, ret.stack, ret.saved, ret.result, output⟩
 
 theorem Reached.reject (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
-    (before : Reached plan linked initial packet start s) (live : Live linked initial packet s)
+    (before : Reached plan linked initial packet start s log) (live : Live linked initial packet s)
     (pc : s.pc = linkedAddress linked + 540#64) (bad : spec = none) :
-    Finished plan linked initial packet start spec := by
+    Finished plan linked initial packet start spec (rejected linked (places initial) log) := by
   obtain ⟨_, path, ret⟩ := reject_return entry live pc
-  exact (before.block entry env live.rights path).invalid ret bad
+  exact (before.block entry env live.rights path live.atFrame checked_reject).invalid ret bad
 
 theorem invalid_size (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
     (bad : ¬(63 ≤ packet.bytes.size ∧ packet.bytes.size ≤ 1280)) (plan : Timeline layout ordinary) :
-    Finished plan linked initial packet start (reference node packet.bytes) := by
+    Finished plan linked initial packet start (reference node packet.bytes) (badScript linked (places initial) packet) := by
   obtain ⟨body, pc, sp, result, saved, _, invalid⟩ := invalid_length entry bad
   have cursor : Cursor layout ordinary start start initial :=
     ⟨env.view, fun _ _ => rfl, RAMFrame.refl _ _⟩
   obtain ⟨_, path, next⟩ := Run.wrapper entry env cursor (fun _ => rfl) body plan 0
-  rw [invalid]
-  exact ⟨_, ⟨_, _, _, path, next⟩, pc, sp, saved, result⟩
+  rw [invalid, badScript, wrapper_eq (phase := .entry) (loc := places initial) ⟨rfl,rfl⟩ body
+    (checked_invalid _ _).1]
+  exact ⟨_, ⟨_, _, path, next⟩, pc, sp, saved, result⟩
 
 end Discv5.PacketDecode.RISCV64

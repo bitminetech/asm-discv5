@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -45,11 +46,11 @@ variable {iv' : Block} {flag : UInt8} {nonce : Vector UInt8 12} {data assoc : Li
   {count : Nat}
 theorem reach_handshake_fields (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (state : AuthState linked initial packet iv 2 nonce data assoc s) (fit : handshakeFits data)
     (desc : RecordDescriptor initial s (data.length - 131))
     (pc : s.pc = linkedAddress linked + 474#64) :
-    ∃ out, Reached plan linked initial packet start out ∧ AuthState linked initial packet iv 2 nonce data assoc out ∧
+    ∃ out, Reached plan linked initial packet start out (fieldsScript linked (places initial) log data) ∧ AuthState linked initial packet iv 2 nonce data assoc out ∧
       HandshakeFields initial out data ∧ out.pc = linkedAddress linked + 520#64 := by
   obtain ⟨id, sig, key⟩ := handshake_moves fit
   obtain ⟨idLength, sigLength, keyLength, _⟩ := handshake_field_lengths fit
@@ -62,26 +63,37 @@ theorem reach_handshake_fields (entry : Entry linked initial packet node)
 
 theorem reach_handshake (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (state : AuthState linked initial packet iv 2 nonce data assoc s) (record : RecordDescriptor initial s 0)
     (pc : s.pc = linkedAddress linked + 426#64) :
-    Finished plan linked initial packet start (authReference iv 2 nonce data assoc) := by
+    Finished plan linked initial packet start (authReference iv 2 nonce data assoc)
+      (handshakeScript linked (places initial) log data) := by
   obtain ⟨q, body, good | bad⟩ := handshake_stage entry state pc
   · obtain ⟨fit, checked, mem, pos, count⟩ := good
-    have startPath := before.block entry env state.live.rights body
+    have startPath := before.block entry env state.live.rights body (state.live.atAuth state.src) (checked_handshake _)
     have still : RecordDescriptor initial q 0 := by unfold RecordDescriptor; rw [mem]; exact record
     obtain ⟨store, ready, updated, p⟩ := record_length entry checked pos count still
-    have first := startPath.block entry env checked.live.rights store
+    have first := startPath.block entry env checked.live.rights store checked.live.atFrame checked_record_length
     obtain ⟨u, path, later, fields, p'⟩ := reach_handshake_fields entry env first ready fit updated p
     obtain ⟨setup, args, values, call⟩ := handshake_record_args entry later fit p' fields
-    have loaded := path.block entry env later.live.rights setup
+    have loaded := path.block entry env later.live.rights setup later.live.atFrame checked_record_args
     generalize recordCopyArgs u = v at loaded args values call
     have bound := fit.2.2.2
     have space := auth_space (n := (data.drop 131).length) entry 131 224
       (by rw [List.length_drop]; omega) (by rw [List.length_drop]; omega)
     obtain ⟨_, done, copy, _⟩ := loaded.header entry env args.live call space (by decide)
     obtain ⟨_, finish, result⟩ := handshake_result entry args fit values copy
-    exact (done.block entry env copy.live.rights finish).success result
-  · exact (before.block entry env state.live.rights body).invalid bad.1 bad.2
+    unfold handshakeScript
+    rw [if_pos fit]
+    exact (done.block entry env copy.live.rights finish copy.live.atFrame checked_accept).success result
+  · have failed : ¬ handshakeFits data := by
+      intro ok
+      have result := bad.2
+      rw [authReference, v4_handshake_fields, if_pos ok] at result
+      obtain ⟨_, valid, _⟩ := vectorOf_exists (handshake_field_lengths ok).1
+      simp [valid] at result
+    unfold handshakeScript
+    rw [if_neg failed]
+    exact (before.block entry env state.live.rights body (state.live.atAuth state.src) (checked_handshake _)).invalid bad.1 bad.2
 
 end Discv5.PacketDecode.RISCV64

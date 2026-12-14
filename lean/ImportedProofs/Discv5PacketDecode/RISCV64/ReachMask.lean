@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -43,11 +44,11 @@ variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
 
 theorem reach_mask (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
-    (large : 16 ≤ packet.bytes.size) (before : Reached plan linked initial packet start s)
+    (large : 16 ≤ packet.bytes.size) (before : Reached plan linked initial packet start s log)
     (live : Live linked initial packet s) (pc : s.pc = resumePC linked 68)
     (encoded : EncodedByteList s.mem (initial.reg 10) packet)
     (vector : Bytes s.mem (initial.reg 12) (packetIV packet.bytes large).toList) :
-    ∃ out, Reached plan linked initial packet start out ∧
+    ∃ out, Reached plan linked initial packet start out (maskScript linked (places initial) packet log) ∧
       Live linked initial packet out ∧ out.pc = resumePC linked 138 ∧
       EncodedByteList out.mem (frameBase initial + 112#64) (maskInputValue packet.bytes) ∧
       out.mem.read64 (frameBase initial + 632#64) = 520#64 ∧
@@ -69,7 +70,7 @@ theorem reach_mask (entry : Entry linked initial packet node)
     exact ⟨next, input, capacity, iv⟩
   dsimp only [maskChild] at finish
   generalize maskPreCopy s packet.bytes.size = q at localPath called dst src n setup finish
-  have args := before.block entry env live.rights localPath
+  have args := before.block entry env live.rights localPath live.atFrame (checked_mask _ _)
   obtain ⟨_, _, out, path, copy, raw, back, _⟩ := args.copy entry env (mask_space entry large)
     (offset := 138) (by decide) setup.shared setup.stack src dst n setup.rights called (setup.loaded entry)
   have result := finish copy raw

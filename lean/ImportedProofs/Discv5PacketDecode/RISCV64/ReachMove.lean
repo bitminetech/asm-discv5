@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -49,19 +50,19 @@ theorem auth_site (stage : AuthCopyStage) : stage.stop ∈ copySites := by cases
 
 theorem reach_move (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (state : AuthState linked initial packet iv flag nonce data assoc s)
     (record : RecordDescriptor initial s count)
     (move : AuthMove stage data chunk dst off)
     (fits : off + chunk.length ≤ 473)
     (pc : s.pc = linkedAddress linked + BitVec.ofNat 64 stage.start) :
-    ∃ out, Reached plan linked initial packet start out ∧ AuthState linked initial packet iv flag nonce data assoc out ∧
+    ∃ out, Reached plan linked initial packet start out (moveScript linked (places initial) log stage dst off chunk.length) ∧ AuthState linked initial packet iv flag nonce data assoc out ∧
       RecordDescriptor initial out count ∧
       HeaderWrites initial s out dst (dst + chunk.length) ∧
       Bytes out.mem (initial.reg 12 + BitVec.ofNat 64 dst) chunk ∧
       out.pc = linkedAddress linked + BitVec.ofNat 64 (stage.stop + 4) := by
   obtain ⟨path, next, args, mem⟩ := move.prepare entry state pc
-  have prepared := before.block entry env state.live.rights path
+  have prepared := before.block entry env state.live.rights path state.live.atFrame (checked_move stage)
   generalize stage.args s = q at prepared next args mem
   have space := auth_space entry off dst fits (move.upper.trans (by decide))
   obtain ⟨out, copied, copy, _⟩ := prepared.header entry env next.live args space (auth_site stage)
@@ -73,19 +74,20 @@ theorem reach_move (entry : Entry linked initial packet node)
 
 theorem reach_message (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (state : AuthState linked initial packet iv 0 nonce data assoc s)
     (record : RecordDescriptor initial s 0)
     (size : data.length = 32) (pc : s.pc = linkedAddress linked + 364#64) :
-    Finished plan linked initial packet start (authReference iv 0 nonce data assoc) := by
+    Finished plan linked initial packet start (authReference iv 0 nonce data assoc)
+      (messageScript linked (places initial) log data) := by
   have move := message_move size
   obtain ⟨path, args, call, mem⟩ := move.prepare entry state pc
-  have prepared := before.block entry env state.live.rights path
+  have prepared := before.block entry env state.live.rights path state.live.atFrame (checked_move .message)
   generalize AuthCopyStage.message.args s = q at prepared args call mem
   obtain ⟨_, done, copy, _⟩ := prepared.header entry env args.live call
     (auth_space entry 0 40 (by omega) (by omega)) (by decide)
   have desc : RecordDescriptor initial q 0 := by unfold RecordDescriptor; rw [mem]; exact record
   obtain ⟨_, tail, result⟩ := message_result entry args desc size copy
-  exact (done.block entry env copy.live.rights tail).success result
+  exact (done.block entry env copy.live.rights tail copy.live.atFrame checked_message).success result
 
 end Discv5.PacketDecode.RISCV64

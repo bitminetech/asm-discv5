@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -45,22 +46,23 @@ variable {plain : List UInt8} {flag : UInt8} {nonce : Vector UInt8 12}
 
 theorem reach_auth (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (fixed : AfterStatic linked initial packet node iv plain flag nonce s) :
-    ∃ out, Reached plan linked initial packet start out ∧
+    ∃ out, Reached plan linked initial packet start out (authScript linked (places initial) plain flag log) ∧
       AuthState linked initial packet iv flag nonce (authBytes plain) (associatedBytes iv plain) out ∧
       RecordDescriptor initial out 0 ∧
       out.pc = linkedAddress linked + BitVec.ofNat 64 (authTarget flag (authBytes plain).length) := by
   obtain ⟨fields, state, len, pc, good⟩ := fixed
   obtain ⟨prep, args, size, call, desc⟩ := associated_setup entry fields state pc len
-  have prepared := before.block entry env state.live.rights prep
+  have prepared := before.block entry env state.live.rights prep state.live.atFrame checked_assoc_iv
   generalize associatedIvArgs s = q at prepared args size call desc
   have firstSpace : CopySpace linked initial packet (initial.reg 12) (initial.reg 12 + 552#64) iv.toList.length := by
     rw [Vector.length_toList]; exact associated_iv_space entry
   obtain ⟨u, copied, result, advanced⟩ := prepared.header entry env args.live call firstSpace (by decide)
+  rw [Vector.length_toList] at copied
   obtain ⟨loadData, ready, count, second, descriptor, head⟩ :=
     associated_data_setup entry fields args good size desc result advanced
-  have readyPath := copied.block entry env result.live.rights loadData
+  have readyPath := copied.block entry env result.live.rights loadData result.live.atFrame checked_assoc_data
   generalize associatedDataArgs u = v at readyPath ready count second descriptor head
   have enough := (fields.accepted good).2
   have space := clear_to_header (n := (plain.take (23 + authSize plain)).length) entry 0 568
@@ -69,9 +71,9 @@ theorem reach_auth (entry : Entry linked initial packet node)
   obtain ⟨w, path, body, _⟩ := readyPath.header entry env ready.live second space (by decide)
   obtain ⟨valid, width, pos, assoc⟩ := associated_result entry fields ready good count descriptor head body
   obtain ⟨init, auth, record, branch⟩ := record_setup entry fields valid good width pos assoc
-  have initialized := path.block entry env valid.live.rights init
+  have initialized := path.block entry env valid.live.rights init valid.live.atFrame checked_record_init
   generalize recordInit w = x at initialized auth record branch
   obtain ⟨out, steps, after, kept, atTarget⟩ := auth_branch entry auth record branch
-  exact ⟨out, initialized.block entry env auth.live.rights steps, after, kept, atTarget⟩
+  exact ⟨out, initialized.block entry env auth.live.rights steps auth.live.atFrame (checked_dispatch _ _), after, kept, atTarget⟩
 
 end Discv5.PacketDecode.RISCV64

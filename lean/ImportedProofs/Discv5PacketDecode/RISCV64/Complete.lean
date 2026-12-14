@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -47,27 +48,32 @@ variable {iv' : Block} {flag : UInt8} {nonce : Vector UInt8 12} {data assoc : Li
 theorem reach_dispatch (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
     (platform : LoadPlatform layout ordinary linked initial start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (state : AuthState linked initial packet iv flag nonce data assoc s)
     (record : RecordDescriptor initial s 0)
     (pc : s.pc = linkedAddress linked + BitVec.ofNat 64 (authTarget flag data.length)) :
-    Finished plan linked initial packet start (authReference iv flag nonce data assoc) := by
+    Finished plan linked initial packet start (authReference iv flag nonce data assoc)
+      (tailScript linked (places initial) log flag data) := by
   by_cases message : flag = 0 ∧ data.length = 32
-  · obtain ⟨rfl, h⟩ := message
+  · rw [tailScript, if_pos message]
+    obtain ⟨rfl, h⟩ := message
     rw [show authTarget 0 data.length = 364 by simp [authTarget,h]] at pc
     exact reach_message entry env before state record h pc
   by_cases who : flag = 1 ∧ data.length = 24
-  · obtain ⟨rfl, h⟩ := who
+  · rw [tailScript, if_neg message, if_pos who]
+    obtain ⟨rfl, h⟩ := who
     rw [show authTarget 1 data.length = 392 by simp [authTarget,h]] at pc
     exact reach_who entry env platform before state record h pc
   by_cases handshake : flag = 2
-  · subst flag
+  · rw [tailScript, if_neg message, if_neg who, if_pos handshake]
+    subst flag
     rw [show authTarget 2 data.length = 426 by simp [authTarget]] at pc
     exact reach_handshake entry env before state record pc
   have bad : authTarget flag data.length = 540 := by
     unfold authTarget
     split_ifs <;> first | rfl | solve_by_elim
   rw [bad] at pc
+  rw [tailScript, if_neg message, if_neg who, if_neg handshake]
   apply before.reject entry env state.live pc
   rw [authReference, bad_target bad]; rfl
 
@@ -75,11 +81,11 @@ theorem complete (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
     (platform : LoadPlatform layout ordinary linked initial start)
     (plan : Timeline layout ordinary) :
-    Finished plan linked initial packet start (reference node packet.bytes) := by
-  rcases reach_front entry env plan with done | ⟨_, _, _, _, _, before, fixed⟩
+    Finished plan linked initial packet start (reference node packet.bytes) (script linked (places initial) packet node) := by
+  rcases reach_front entry env plan with done | ⟨_, _, _, _, _, _, before, fixed, expected⟩
   · exact done
   obtain ⟨_, reached, state, desc, pc⟩ := reach_auth entry env before fixed
-  rw [fixed.fields.auth fixed.size]
+  rw [fixed.fields.auth fixed.size, expected]
   exact reach_dispatch entry env platform reached state desc pc
 
 end Discv5.PacketDecode.RISCV64

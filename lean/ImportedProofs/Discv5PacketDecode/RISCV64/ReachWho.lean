@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -47,22 +48,23 @@ variable {iv' : Block} {flag : UInt8} {nonce : Vector UInt8 12} {data assoc : Li
 theorem reach_who (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
     (platform : LoadPlatform layout ordinary linked initial start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (state : AuthState linked initial packet iv 1 nonce data assoc s)
     (record : RecordDescriptor initial s 0)
     (size : data.length = 24) (pc : s.pc = linkedAddress linked + 392#64) :
-    Finished plan linked initial packet start (authReference iv 1 nonce data assoc) := by
+    Finished plan linked initial packet start (authReference iv 1 nonce data assoc)
+      (whoScript linked (places initial) log data) := by
   obtain ⟨q, copied, next, desc, _, id, pos⟩ :=
     reach_move entry env before state record (who_move size)
       (by rw [List.length_take, size]; decide) pc
   obtain ⟨path, args, mem, call, src, count⟩ := sequence_setup entry next pos
-  have prepared := copied.block entry env next.live.rights path
+  have prepared := copied.block entry env next.live.rights path next.live.atFrame checked_seq
   obtain ⟨out, done, loaded, same, returned, number⟩ :=
     reach_load entry env platform prepared args size call src count
   have back := same.trans mem
   have kept : RecordDescriptor initial out 0 := by unfold RecordDescriptor; rw [back]; exact desc
   obtain ⟨_, tail, result⟩ := who_result entry loaded kept size (by rw [back]; exact id)
     returned number
-  exact (done.block entry env loaded.live.rights tail).success result
+  exact (done.block entry env loaded.live.rights tail loaded.live.atFrame checked_who).success result
 
 end Discv5.PacketDecode.RISCV64

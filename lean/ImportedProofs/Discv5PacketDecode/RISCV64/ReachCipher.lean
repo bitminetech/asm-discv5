@@ -36,6 +36,7 @@ variable {iv : Block} {t : CPU}
 
 open Discv5.ChallengeNew.RISCV64 (NativePrefix ScopedPrefix peer_native_effects history_footprint)
 
+variable {log : Script}
 variable {plan : Timeline layout ordinary} {tick : Nat} {stop : Addr}
   {last final : RegisterMachine} {peer : Option (PeerWrite layout ordinary)}
   {peers : List (Option (PeerWrite layout ordinary))} {ops : List instruction} {sites' : List Site}
@@ -57,13 +58,13 @@ theorem replay_view (entry : Entry linked initial packet node) (env : Deployment
 
 theorem reach_cipher (entry : Entry linked initial packet node)
     (env : Deployment layout ordinary placement linked initial packet start)
-    (before : Reached plan linked initial packet start s)
+    (before : Reached plan linked initial packet start s log)
     (live : Live linked initial packet s)
     (args : CtrSetup linked initial packet node iv s t) :
-    ∃ out, Reached plan linked initial packet start out ∧ Live linked initial packet out ∧
+    ∃ out, Reached plan linked initial packet start out (cipherScript linked (places initial) packet node log) ∧ Live linked initial packet out ∧
       out.pc = resumePC linked ctrSite ∧ Bytes out.mem (initial.reg 12) iv.toList ∧
       Bytes out.mem (clearBase initial) (mask node iv (masked packet.bytes)) := by
-  obtain ⟨_, tick, m, previous, cursor⟩ := before.execution
+  obtain ⟨tick, m, previous, cursor⟩ := before.execution
   let cut := tick + (ctrArgsSites linked).length
   obtain ⟨mid, ready, final, ops, out, ran⟩ :=
     mask_cipher entry live args (fun p => (env.observed p).mp) env.platform cursor.view
@@ -87,7 +88,9 @@ theorem reach_cipher (entry : Entry linked initial packet node)
     refine .single ⟨midView, ran.view, kept, .cipher (ctr_entered_regs args.registers) edge
       ran.native ran.call ran.access, _, jal.append body, ?_⟩
     rw [List.length_append, ran.native.length.2]; rfl
-  exact ⟨restored, ⟨_, _, _, (previous.join setup).join cipher, ran.view, ran.system, ran.physical⟩,
+  unfold cipherScript
+  rw [wrapper_eq live.atFrame args.path (checked_cipher linked).1, (args.visible entry).groups]
+  exact ⟨restored, ⟨_, _, (previous.join setup).join cipher, ran.view, ran.system, ran.physical⟩,
     ran.live entry args, ran.returned, ran.header entry args, clear_window (s := restored) (ran.decoded args)⟩
 
 end Discv5.PacketDecode.RISCV64
