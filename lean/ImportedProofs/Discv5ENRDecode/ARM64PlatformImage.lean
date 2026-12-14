@@ -20,7 +20,8 @@ private def special (op : Instr) : Bool :=
     decide (op = .dataProc2 .W64 .LSRV .x10 .x10 .x22) ||
     decide (op = .dataProc2 .W64 .LSRV .x7 .x4 .x6) ||
     decide (op = .dataProc2 .W64 .LSRV .x7 .x6 .x7) ||
-    decide (op = .dataProc2 .W64 .LSRV .x2 .x6 .x7)
+    decide (op = .dataProc2 .W64 .LSRV .x2 .x6 .x7) ||
+    decide (op = .dataProc2 .W64 .LSRV .x6 .x1 .x5)
 
 def scalarOpcode (op : Instr) : Bool :=
   (localInstruction op && preservesRegisters keepPlatformRegister op) || special op
@@ -69,7 +70,7 @@ private theorem branchSafe {op : Instr} (h : extraBranch op = true) :
 private theorem extras {op : Instr} (h : special op = true) :
     Operation op ∧ ∀ s, SystemFrame s (replayExec op s) := by
   simp only [special, Bool.or_eq_true, decide_eq_true_eq] at h
-  rcases h with ((((branch | rfl) | rfl) | rfl) | rfl) | rfl
+  rcases h with (((((branch | rfl) | rfl) | rfl) | rfl) | rfl) | rfl
   · exact branchSafe branch
   all_goals exact ⟨.pure (.variableShiftRight64 _ _ _), fun s => by apply keepFields <;> rfl⟩
 

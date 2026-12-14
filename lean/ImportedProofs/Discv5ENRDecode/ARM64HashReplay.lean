@@ -16,6 +16,37 @@ open Crypto.Keccak256.ARM64 (decoded_call_matches payloadStart)
 set_option maxRecDepth 32000
 set_option maxHeartbeats 4000000
 
+/-- Both decoder hash calls explicitly select Keccak. Keep the actual
+    relocated SHA branch in the image, without granting execution of the
+    unused SHA constant table to the decoder's logical memory view. -/
+structure KeccakWrapperEntry (base copy sha keccak : BitVec 64) (calls : CallWords)
+    (initial : State) : Prop where
+  raw : RawCopyEntry base copy calls initial
+  keccakResources : KeccakResources keccak initial
+  relocations : DigestRelocations base sha keccak calls
+  wrapperKeccak : (keccakImage keccak).Disjoint ⟨base, 132⟩
+  wrapperSeparate : (⟨base, 132⟩ : Crypto.Baseline.Region).Disjoint (stackOwned initial)
+  wrapperDigest : (digestRegion initial).Disjoint ⟨base, 132⟩
+
+private theorem tracedKeccak {base copy sha keccak : BitVec 64} {calls : CallWords} {s : State}
+    (entry : KeccakWrapperEntry base copy sha keccak calls s) (chosen : selector s ≠ 0#64) (fpcr : BitVec 32) :
+    ∃ out seen, TracedResult base copy sha keccak calls s out fpcr seen := by
+  have enter : ObservedSteps (Discv5.Hash.ARM64.program base calls) s
+      (enterTrace base copy s) (copyState s copy) := by
+    simpa only [enterTrace, entry.raw.atBase] using observed_copy_entry entry.raw
+  obtain ⟨copied, copyEvents, after, events, out, done, imported, returned, ran, pc, _, live,
+      abi, status, digest, outside⟩ :=
+    keccak_branch_result entry.raw entry.keccakResources entry.relocations entry.wrapperSeparate
+      entry.wrapperDigest entry.wrapperKeccak chosen
+  have resume := copy_resume_at entry.raw done
+  have dispatch := observed_digest_entry (copy_return_registers entry.raw done) resume
+    (wrapper_after_copy entry.raw done entry.wrapperSeparate) done.2.2 entry.relocations
+  refine ⟨out, ⟨enterTrace base copy s, copyEvents, dispatchTrace base sha keccak s, events, exitTrace base s⟩,
+    ⟨ran, pc, live, status, abi, digest, outside⟩, rfl, rfl, rfl,
+    copied, after, enter, done, ?_, .keccak256 chosen imported, ?_⟩
+  · simpa only [dispatchTrace, resume] using dispatch
+  · simpa only [exitTrace, if_neg chosen] using returned
+
 def hashObservationAccesses (seen : CallTrace) : List Rlp.Baseline.Event :=
   seen.entered.map observationAccesses ++
     (seen.copied.map copyObservationAccesses ++
@@ -45,7 +76,7 @@ private theorem hashDispatch_ready (base sha keccak : BitVec 64) (s : State) (pa
 
 private theorem hashCopy_ready {base copy sha keccak : BitVec 64} {calls : CallWords} {s copied : State}
     {events : List Discv5.Copy.ARM64.Observation}
-    (entry : Entry base copy sha keccak calls s)
+    (entry : KeccakWrapperEntry base copy sha keccak calls s)
     (done : Discv5.Copy.ARM64.Completed (copyState s copy) copied events)
     (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop)
     (source : ∀ a, (sourceRegion s).Contains a → paint a = true → known a) :
@@ -93,7 +124,7 @@ private theorem hashReturn_written (base copy : BitVec 64) (s : State) (chosen :
   · exact False.elim (List.not_mem_nil read)
 
 theorem hashReadyFromDigest {base copy sha keccak : BitVec 64} {calls : CallWords} {s final : State}
-    {fpcr : BitVec 32} {trace : CallTrace} (entry : Entry base copy sha keccak calls s)
+    {fpcr : BitVec 32} {trace : CallTrace} (entry : KeccakWrapperEntry base copy sha keccak calls s)
     (run : TracedResult base copy sha keccak calls s final fpcr trace) (selected : selector s ≠ 0#64)
     (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop)
     (source : ∀ a, (sourceRegion s).Contains a → paint a = true → known a)
@@ -144,7 +175,7 @@ private theorem hashHeaderPublished (base copy : BitVec 64) (s : State) (k : Nat
     omega
 
 theorem hashDigestReady {base copy sha keccak : BitVec 64} {calls : CallWords} {s out : State}
-    {fpcr : BitVec 32} {trace : CallTrace} (entry : Entry base copy sha keccak calls s)
+    {fpcr : BitVec 32} {trace : CallTrace} (entry : KeccakWrapperEntry base copy sha keccak calls s)
     (run : TracedResult base copy sha keccak calls s out fpcr trace) (chosen : selector s ≠ 0#64)
     (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop)
     (paintOwned : ∀ a, ¬ (stackOwned s).Contains a → ¬ (digestRegion s).Contains a → paint a = false) :
@@ -233,12 +264,12 @@ theorem replayHashCall {base copy sha keccak : BitVec 64} {calls : CallWords} {s
     (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop)
     (clean : ∀ a, known a → s.mem.isLazyFree a = false)
     (unpainted : ∀ a, ¬ (stackOwned s).Contains a → ¬ (digestRegion s).Contains a → paint a = false)
-    (entry : Entry base copy sha keccak calls (s.setMem (eagerOn paint s.mem)))
+    (entry : KeccakWrapperEntry base copy sha keccak calls (s.setMem (eagerOn paint s.mem)))
     (chosen : selector s ≠ 0#64) (fpcr : BitVec 32)
     (source : ∀ a, (sourceRegion s).Contains a → paint a = true → known a) :
     ∃ out trace, ReplayedHash base copy sha keccak calls s out trace := by
   let ghost := s.setMem (eagerOn paint s.mem)
-  obtain ⟨finish, trace, original⟩ := traced entry fpcr
+  obtain ⟨finish, trace, original⟩ := tracedKeccak entry chosen fpcr
   have ghostPaint : ∀ a, ¬ (stackOwned ghost).Contains a → ¬ (digestRegion ghost).Contains a →
       paint a = false := unpainted
   obtain ⟨digestReady, published⟩ := hashDigestReady entry original chosen paint known ghostPaint
@@ -311,7 +342,7 @@ structure HashCallGrants (base copy sha keccak : BitVec 64) (calls : CallWords) 
   resources : ∃ (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop),
     (∀ a, known a → s.mem.isLazyFree a = false) ∧
     (∀ a, ¬ (stackOwned s).Contains a → ¬ (digestRegion s).Contains a → paint a = false) ∧
-    Entry base copy sha keccak calls (s.setMem (eagerOn paint s.mem)) ∧
+    KeccakWrapperEntry base copy sha keccak calls (s.setMem (eagerOn paint s.mem)) ∧
     (∀ a, (sourceRegion s).Contains a → paint a = true → known a)
 
 end Discv5.ENRDecode.ARM64
