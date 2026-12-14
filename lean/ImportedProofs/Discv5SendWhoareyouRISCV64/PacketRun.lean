@@ -208,6 +208,7 @@ theorem linked_send_from_ready {binary : Binary} {base : Addr} {original current
     (ready : PacketReady current (original.reg 10#5) (original.reg 11#5) challenge)
     (makeEntry : ∀ child, VirtualState layout child (Callee.sendPacket.enter binary base current) →
       SystemRegistersAgree entered child → RAMFrame ordinary entered child →
+      Discv5.SendPacket.RISCV64.Inputs p child challenge.destination challenge.padding challenge.wireBytes →
       Discv5.SendPacket.RISCV64.Entry p actual child (Callee.sendPacket.target binary base))
     (mapping : ∀ a, p.physical a = layout.backing a)
     (recordFit : (challengeSlot original).Valid) (ctxFit : (scratch original).Valid)
@@ -227,7 +228,6 @@ theorem linked_send_from_ready {binary : Binary} {base : Addr} {original current
       RAMFrame p.ordinary child out ∧ publication p child out challenge := by
   obtain ⟨child, ast, linked, jal, enteredSys, enteredFrame⟩ :=
     image.link .sendPacket platform view system rights metadata atCall peer
-  have entry := makeEntry child linked.afterView enteredSys enteredFrame
   have recordBytes := slice_within recordFit (offset := 32) (bytes := 32)
     (by change _ ≤ 136; decide) (by decide)
   have countBytes := slice_within ctxFit (offset := 6792) (bytes := 8)
@@ -251,9 +251,11 @@ theorem linked_send_from_ready {binary : Binary} {base : Addr} {original current
     rw [offset]
     rw [wire_size] at fit
     exact observeScratch _ (payloadSpace.2 _ (region_byte payloadSpace.1 fit))
+  have inputs := send_inputs linked.afterView mapping ready.after_link endpoint count payload
+  have entry := makeEntry child linked.afterView enteredSys enteredFrame inputs
   obtain ⟨out, events, done, bound, pc, sp, kept, frame, result⟩ :=
     send_matches_reference linked entry mapping ready.after_link endpoint count payload
   exact ⟨child, ast, out, events, jal, linked.afterView, enteredSys, enteredFrame,
-    send_inputs linked.afterView mapping ready.after_link endpoint count payload, entry, done, bound, pc, sp, kept, frame, result⟩
+    inputs, entry, done, bound, pc, sp, kept, frame, result⟩
 
 end Discv5.SendWhoareyou.RISCV64

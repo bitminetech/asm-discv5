@@ -86,11 +86,13 @@ theorem queue_return {binary : Binary} {base : Addr} {layout : TranslatedMemory}
     (code : ∀ i < Crypto.Keccak256.byteLength binary.chunks,
       let phys := layout.backing (base + BitVec.ofNat 64 i)
       ¬Discv5.SendPacket.RISCV64.privatePhysical p child phys ∧
-      ¬Discv5.SendPacket.RISCV64.outputPhysical p child phys)
+      (120 ≤ Discv5.Action.RISCV64.available p child →
+      ¬Discv5.SendPacket.RISCV64.outputPhysical p child phys))
     (slots : ∀ u ∈ saveLocations, ∀ i < 8,
       let phys := layout.backing (current.reg 2 + BitVec.ofNat 64 u.2 + BitVec.ofNat 64 i)
       ¬Discv5.SendPacket.RISCV64.privatePhysical p child phys ∧
-      ¬Discv5.SendPacket.RISCV64.outputPhysical p child phys)
+      (120 ≤ Discv5.Action.RISCV64.available p child →
+      ¬Discv5.SendPacket.RISCV64.outputPhysical p child phys))
     (loan : QueuePeerLoan p child (Callee.sendPacket.target binary base) layout p.ordinary)
     (queuePeers : List (Option (PeerWrite layout p.ordinary)))
     (count : queuePeers.length = trace.length)

@@ -76,12 +76,15 @@ theorem afterSend_preserves_word {layout : TranslatedMemory} {before out : Regis
 theorem publication_preserves {p : Discv5.Bucket.RISCV64.Placement} {before out : RegisterMachine}
     {a : Addr} {challenge : Challenge} (sent : publication p before out challenge)
     (outsideStack : ¬Discv5.SendPacket.RISCV64.privatePhysical p before a)
-    (outsideOutput : ¬Discv5.SendPacket.RISCV64.outputPhysical p before a) :
+    (outsideOutput : 120 ≤ Discv5.Action.RISCV64.available p before →
+      ¬Discv5.SendPacket.RISCV64.outputPhysical p before a) :
     out.mem[a.toNat]? = before.mem[a.toNat]? := by
   dsimp only [publication] at sent
-  split at sent
-  · exact sent a outsideStack
-  · exact sent.2 a outsideStack outsideOutput
+  by_cases fits : 120 ≤ Discv5.Action.RISCV64.available p before
+  · rw [reference_fits _ _ _ fits] at sent
+    exact sent.2 a outsideStack (outsideOutput fits)
+  · rw [reference_short _ _ _ (Nat.lt_of_not_ge fits)] at sent
+    exact sent a outsideStack
 
 theorem afterSend_text {binary : Binary} {base : Addr} {layout : TranslatedMemory}
     {before out : RegisterMachine} {original current : CPU}
@@ -91,7 +94,8 @@ theorem afterSend_text {binary : Binary} {base : Addr} {layout : TranslatedMemor
     (outside : ∀ i < Crypto.Keccak256.byteLength binary.chunks,
       let phys := layout.backing (base + BitVec.ofNat 64 i)
       ¬Discv5.SendPacket.RISCV64.privatePhysical p before phys ∧
-      ¬Discv5.SendPacket.RISCV64.outputPhysical p before phys) :
+      (120 ≤ Discv5.Action.RISCV64.available p before →
+      ¬Discv5.SendPacket.RISCV64.outputPhysical p before phys)) :
     CallerText binary base original (afterSend layout out current) :=
   text.after afterSend_permissions (fun i hi =>
     afterSend_preserves view (publication_preserves sent (outside i hi).1 (outside i hi).2))
@@ -105,7 +109,8 @@ theorem afterSend_spills {layout : TranslatedMemory} {before out : RegisterMachi
     (outside : ∀ u ∈ saveLocations, ∀ i < 8,
       let phys := layout.backing (current.reg 2 + BitVec.ofNat 64 u.2 + BitVec.ofNat 64 i)
       ¬Discv5.SendPacket.RISCV64.privatePhysical p before phys ∧
-      ¬Discv5.SendPacket.RISCV64.outputPhysical p before phys) :
+      (120 ≤ Discv5.Action.RISCV64.available p before →
+      ¬Discv5.SendPacket.RISCV64.outputPhysical p before phys)) :
     ∀ u ∈ saveLocations,
       (afterSend layout out current).mem.read64
         ((afterSend layout out current).reg 2 + BitVec.ofNat 64 u.2) = original.reg u.1 := by
