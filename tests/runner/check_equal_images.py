@@ -732,7 +732,13 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec == support["ENR_ARM64"]:
+            if spec == support["ENR_X86"]:
+                if imported_source is None or keccak_source is None or identity_supplier is None:
+                    raise ValueError("missing the pinned x86 ENR providers")
+                artifacts = support["ENR_X86_CHECK"]["check_registered"](
+                    build, body, tools, Path(shutil.which("llvm-objdump")).parent,
+                    imported_source, keccak_source, identity_supplier)
+            elif spec == support["ENR_ARM64"]:
                 if keccak_source is None:
                     raise ValueError("missing the pinned ENR native provider")
                 artifacts = support["ENR_CHECK"]["check_registered"](

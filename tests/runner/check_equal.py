@@ -526,21 +526,22 @@ def proof_order(claims):
 
 
 IDENTITY_SCOPES = {"id-verify": "arm64", "id-verify-x86_64": "x86_64", "id-verify-riscv64": "riscv64"}
-EQUAL_SCOPES = ("arm64", "x86_64", "riscv64", *IDENTITY_SCOPES, "enr-decode")
+ENR_SCOPES = {"enr-decode": "arm64", "enr-decode-x86_64": "x86_64"}
+EQUAL_SCOPES = ("arm64", "x86_64", "riscv64", *IDENTITY_SCOPES, *ENR_SCOPES)
 
 
 def owned_claims(claims, scope):
     if scope == "all":
         return claims
-    if scope == "enr-decode":
-        return [claim for claim in claims if claim_key(claim) == ("discv5_enr_decode", "arm64", None)]
+    if scope in ENR_SCOPES:
+        return [claim for claim in claims if claim_key(claim) == ("discv5_enr_decode", ENR_SCOPES[scope], None)]
     if scope in IDENTITY_SCOPES:
         return [claim for claim in claims if claim["function"] == "discv5_id_verify"
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
     return [claim for claim in claims if claim["isa"] == scope and claim["function"] != "discv5_id_verify"
-            and claim_key(claim) != ("discv5_enr_decode", "arm64", None)]
+            and claim["function"] != "discv5_enr_decode"]
 
 
 def scoped_claims(claims, scope):
@@ -612,7 +613,8 @@ def check_context(args, claims):
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
              "include", "docs/models", "tests/runner/heatmap.py", "tests/runner/panels.py",
              "tests/runner/check_ethlib.py",
-             "tests/runner/check_enr_decode_arm64_image.py", "lean/ImportedProofs/Discv5RLPDecode/validation/loader.py",
+             "tests/runner/check_enr_decode_arm64_image.py", "tests/runner/check_enr_decode_x86_image.py",
+             "lean/ImportedProofs/Discv5RLPDecode/validation/loader.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
              "tests/runner/check_id_verify_arm64.py", "tests/runner/check_id_verify_nonarm.py",
              "tests/runner/build_ethlib_identity_provider.py", "tests/runner/lean/CheckIdentityProvider.lean",
@@ -698,7 +700,7 @@ def build_expected(trusted, claims):
     if has_imported_calls:
         targets.update(("Proofs.Baseline", "EthLib.Base.Bytes"))
     identity_isas = {c["isa"] for c in imported_claims if IMPORTED["identity_import"](imported_call(c))}
-    if any(imported_call(c) == IMPORTED["ENR_ARM64"] for c in imported_claims):
+    if any(imported_call(c) in IMPORTED["ENR"].values() for c in imported_claims):
         targets.update(("EthLib.Networking.Enr.Record", "EthLib.Networking.Enr.Address"))
     if identity_isas:
         targets.add("EthLib.Networking.Discv5.Message")
@@ -1082,9 +1084,9 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             # scope. Repeat their source audit in the verified decoder overlay
             # to use that environment's matching objects for the nested calls.
             for child, children in ordered:
-                if child not in dependencies:
-                    continue
                 child_module = child["proofModule"]
+                if child not in dependencies or child_module in identity_audits:
+                    continue
                 directory = work / f"identity-x86-dependency-{child_module}"
                 identity_audits[child_module] = check_theorem(
                     args, child, image, lean, path, directory, identity_audits, children, providers)
@@ -1132,8 +1134,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             if label.startswith("identity-"):
                 if any(c["function"] == "discv5_id_verify" for c in group):
                     supporting = identity_support(args, group[0]["isa"], path)
-                if any(imported_call(c) == IMPORTED["ENR_ARM64"] for c in group):
-                    supporting = [*supporting, "ImportedProofs.Discv5ENRDecode.ARM64ProjectedRun"]
+                if any(imported_call(c) in IMPORTED["ENR"].values() for c in group):
+                    supporting = [*supporting, IMPORTED["ENR_SUPPORT"][group[0]["isa"]]]
             replay_target(args, group, image, lean, path, proof_audits, scope, ordered, supporting)
             exports.append(export_images(args, group, image, lean, path, scope))
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"
@@ -1224,7 +1226,7 @@ def issue(args):
             imported_source, keccak_source, overlay_path = IMPORTED["build_overlay"](
                 args.trusted, other_imports + inherited, lean, lean_path, image, docker,
                 args.imported_source, args.keccak_source,
-                enr=any(imported_call(c) == IMPORTED["ENR_ARM64"] for c in identity))
+                enr=any(imported_call(c) in IMPORTED["ENR"].values() for c in identity))
         if riscv:
             riscv_source, _, riscv_path = IMPORTED["build_overlay"](
                 args.trusted, [claim for claim in claims if IMPORTED["riscv_overlay"](claim)],
@@ -1243,9 +1245,11 @@ def issue(args):
             support_plan = identity_support_plan(args.trusted, registered)
             for isa in sorted({claim["isa"] for claim in identity}):
                 group = [claim for claim in identity if claim["isa"] == isa]
-                enr = any(imported_call(c) == IMPORTED["ENR_ARM64"] for c in group)
+                enr = any(imported_call(c) in IMPORTED["ENR"].values() for c in group)
                 verify_id = any(c["function"] == "discv5_id_verify" for c in group)
-                support = support_plan[isa] if verify_id else ["ImportedProofs.Discv5ENRDecode.ARM64ProjectedRun"]
+                support = list(support_plan[isa]) if verify_id else []
+                if enr:
+                    support.append(IMPORTED["ENR_SUPPORT"][isa])
                 inherited, native, provider, provider_sources = (
                     (riscv_path, riscv_source, riscv_source, (riscv_source,)) if isa == "riscv64"
                     else (overlay_path, imported_source, keccak_source, sources))

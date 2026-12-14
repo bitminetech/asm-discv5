@@ -312,7 +312,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [arm64, x86_64, riscv64, id-verify, id-verify-x86_64, enr-decode]
+        scope: [arm64, x86_64, riscv64, id-verify, id-verify-x86_64, enr-decode, enr-decode-x86_64]
     env:
       # Keep concurrent Lake compilations within the runner memory budget.
       LEAN_NUM_THREADS: "2"

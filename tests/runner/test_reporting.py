@@ -273,6 +273,29 @@ class Reporting(unittest.TestCase):
         for name in ("EthLib.Networking.Enr.Address", "EthLib.Networking.Enr.Record"):
             self.assertIn(f"+{name}:olean", run.call_args.args[0])
 
+    def test_enr_x86_exact_scope_and_imports(self):
+        registered = check["read_claims"](ROOT)
+        claim, = check["owned_claims"](registered, "enr-decode-x86_64")
+        self.assertEqual(check["claim_key"](claim), ("discv5_enr_decode", "x86_64", None))
+        self.assertNotIn(claim, check["owned_claims"](registered, "x86_64"))
+        scoped = check["scoped_claims"](registered, "enr-decode-x86_64")
+        self.assertTrue(all(c["isa"] == "x86_64" for c in scoped))
+        self.assertEqual({c["function"] for c in scoped},
+                         {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_rlp_header", "discv5_hash"})
+        spec = check["imported_call"](claim)
+        leaves = check["IMPORTED"]["import_leaves"](spec)
+        self.assertEqual([item["offset"] for item in leaves], [104, 954, 1134])
+        for bad in ({"localCalls": claim["localCalls"][:-1]}, {"executableExtent": 1184},
+                    {"importedCall": dict(spec, calls=leaves[:-1])},
+                    {"importedCall": dict(spec, calls=[dict(leaves[0], offset=105), *leaves[1:]])}):
+            with self.assertRaises(ValueError):
+                check["imported_call"]({**claim, **bad})
+        with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+            check["build_expected"](ROOT, scoped)
+        for name in ("X86.Effects", "EthLib.Networking.Enr.Address", "EthLib.Networking.Enr.Record"):
+            self.assertIn(f"+{name}:olean", run.call_args.args[0])
+
     def test_results_depends_on_every_job(self):
         os.chdir(ROOT)
         needs = panels["needs_of"]()
