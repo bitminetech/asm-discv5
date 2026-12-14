@@ -1,5 +1,6 @@
 import Requirements.Discv5IDVerifyX86_64
 import Proofs.Discv5IDVerifyX86TraceFrames
+import Proofs.Discv5IDVerifyX86InvalidOutput
 
 namespace Discv5.IDVerify.X86_64
 
