@@ -1,3 +1,5 @@
+import ImportedProofs.Discv5ReseedRISCV64.WholeSchedule
+import ImportedProofs.Discv5SendWhoareyouRISCV64.SendQueueComplete
 import ImportedProofs.Discv5SendWhoareyouRISCV64.SendQueueRun
 import ImportedProofs.Discv5SendWhoareyouRISCV64.SendReturn
 
@@ -89,9 +91,14 @@ theorem queue_return {binary : Binary} {base : Addr} {layout : TranslatedMemory}
       let phys := layout.backing (current.reg 2 + BitVec.ofNat 64 u.2 + BitVec.ofNat 64 i)
       ¬Discv5.SendPacket.RISCV64.privatePhysical p child phys ∧
       ¬Discv5.SendPacket.RISCV64.outputPhysical p child phys)
+    (loan : QueuePeerLoan p child (Callee.sendPacket.target binary base) layout p.ordinary)
+    (queuePeers : List (Option (PeerWrite layout p.ordinary)))
+    (count : queuePeers.length = trace.length)
     (peers : List (Option (PeerWrite layout p.ordinary)))
     (ticks : peers.length = (Fragment.leave.events (afterSend layout out current)).length) :
-    ∃ final asts, PeerLocalPath layout p.ordinary out peers asts final ∧
+    ScheduledQueue layout p.ordinary (Callee.sendPacket.target binary base) child queuePeers trace
+      (applyHistory queuePeers.reverse out) ∧
+    ∃ final asts, PeerLocalPath layout p.ordinary (applyHistory queuePeers.reverse out) peers asts final ∧
       VirtualState layout final (Fragment.leave.run (afterSend layout out current)) ∧
       SystemRegistersAgree entered final ∧ RAMFrame p.ordinary entered final ∧
       let returned := Fragment.leave.run (afterSend layout out current)
@@ -105,8 +112,10 @@ theorem queue_return {binary : Binary} {base : Addr} {layout : TranslatedMemory}
   have same : (afterSend layout out current).reg 2 = current.reg 2 :=
     afterSend_stack view sp rfl
   have saved := afterSend_spills view result same spills slots
-  refine afterSend_return platform live resume (system.trans (queue_system entry done))
-    (metadata.trans frame) (afterSend_text view text result code) rights
+  refine ⟨schedule_queue entry done (present_of_view view.regs) loan queuePeers count, ?_⟩
+  refine afterSend_return platform (applyHistory_view queuePeers.reverse (afterSend_view resume live))
+    resume ((system.trans (queue_system entry done)).trans (applyHistory_system queuePeers.reverse out))
+    ((metadata.trans frame).trans (applyHistory_frame queuePeers.reverse out)) (afterSend_text view text result code) rights
     (same.trans stack) even saved (leave_grants ?_ ?_) peers ticks
   · rw [same]
     exact aligned

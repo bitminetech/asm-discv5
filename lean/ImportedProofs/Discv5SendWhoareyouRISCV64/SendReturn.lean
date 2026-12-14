@@ -117,10 +117,11 @@ theorem afterSend_spills {layout : TranslatedMemory} {before out : RegisterMachi
 
 set_option maxHeartbeats 3200000 in
 theorem afterSend_return {binary : Binary} {base : Addr} {layout : TranslatedMemory}
-    {ordinary : Addr → Prop} {out entered : RegisterMachine} {original current : CPU}
+    {ordinary : Addr → Prop} {out entered resumed : RegisterMachine} {original current : CPU}
     (platform : PeerPlatform layout ordinary entered original)
-    (present : Populated out) (resume : out.regs.get? .PC = some (Callee.sendPacket.resume base))
-    (system : SystemRegistersAgree entered out) (metadata : RAMFrame ordinary entered out)
+    (projected : VirtualState layout resumed (afterSend layout out current))
+    (resume : out.regs.get? .PC = some (Callee.sendPacket.resume base))
+    (system : SystemRegistersAgree entered resumed) (metadata : RAMFrame ordinary entered resumed)
     (caller : CallerText binary base original (afterSend layout out current))
     (rights : SamePermission original current)
     (stack : (afterSend layout out current).reg 2 = original.reg 2 - 112#64)
@@ -132,7 +133,7 @@ theorem afterSend_return {binary : Binary} {base : Addr} {layout : TranslatedMem
       e.permitted (afterSend layout out current).mem = true)
     (peers : List (Option (PeerWrite layout ordinary)))
     (ticks : peers.length = (Fragment.leave.events (afterSend layout out current)).length) :
-    ∃ final asts, PeerLocalPath layout ordinary out peers asts final ∧
+    ∃ final asts, PeerLocalPath layout ordinary resumed peers asts final ∧
       VirtualState layout final (Fragment.leave.run (afterSend layout out current)) ∧
       SystemRegistersAgree entered final ∧ RAMFrame ordinary entered final ∧
       let returned := Fragment.leave.run (afterSend layout out current)
@@ -147,7 +148,7 @@ theorem afterSend_return {binary : Binary} {base : Addr} {layout : TranslatedMem
   have same : SamePermission original (afterSend layout out current) :=
     fun a => (rights a).trans (afterSend_permissions a)
   obtain ⟨final, asts, run, view, stable, frame, _⟩ := Fragment.leave.retire_with_peers
-    binary base platform (afterSend_view resume present) system same metadata baseEven pc
+    binary base platform projected system same metadata baseEven pc
     caller.loaded caller.readonly caller.executable loads peers ticks
   exact ⟨final, asts, run, view, system.trans stable, metadata.trans frame,
     return_words stack even spill⟩
