@@ -42,14 +42,16 @@ theorem copy_scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop}
       ScheduledCopyPath layout ordinary base m peers events peerFinal ∧
       VirtualState layout peerFinal (copyResult layout s out) ∧
       CopyEffect s (copyResult layout s out) ∧ Kept m out ∧ out.regs = peerFinal.regs ∧
-      SystemRegistersAgree m peerFinal ∧ RAMFrame ordinary m peerFinal := by
+      SystemRegistersAgree m peerFinal ∧ RAMFrame ordinary m peerFinal ∧
+      peerFinal = applyHistory peers.reverse out ∧
+      events = Discv5.Copy.RISCV64.publicTrace base (output m).size (pointer m) (sourcePointer m) := by
   obtain ⟨dst, src, count, resume⟩ := Discv5.Random.RISCV64.native_copy_registers view
   rw [← count] at length
-  obtain ⟨out, final, events, call, scheduled, _, kept, pc, peerOut, regs, cursor, _, frame⟩ :=
+  obtain ⟨out, final, events, call, scheduled, publicEvents, kept, pc, peerOut, regs, cursor, _, frame⟩ :=
     Discv5.Random.RISCV64.scheduled_output_copy grant.entry grant.owned peerPermits peers length
   have serial := copy_virtual_state grant.entry call view
   refine ⟨out, final, events, call, scheduled, peerOut.symm ▸ applyHistory_view _ serial,
-    ⟨?_, ?_, ?_, ?_, ?_⟩, kept, regs.symm, ?_, ?_⟩
+    ⟨?_, ?_, ?_, ?_, ?_⟩, kept, regs.symm, ?_, ?_, peerOut, publicEvents⟩
   · change (out.regs.get? .PC).getD 0 = _
     rw [pc, resume]
     rfl
