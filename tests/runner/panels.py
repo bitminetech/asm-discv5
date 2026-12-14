@@ -61,9 +61,11 @@ LABELS = {
     "sync": "Sync from lantern", "differential": "Differential reads",
     "validator": "Validator clients", "results": "Results", "interop-results": "Interop results",
     "lean-support": "Lean support", "equal-verifier-image": "Verifier image",
+    "riscv-provider": "RISC-V supplier", "riscv-identity": "ID Verify · RISC-V",
     "equal": "Merge proof receipts", "byte-helper-images": "Byte helper images",
 }
 GROUPS = {"interop": "Interop", "interop-tcp": "Interop", "interop-quic": "Interop",
+          "riscv-provider": "Proofs", "riscv-identity": "Proofs",
           "equal": "Proofs", "equal-check": "Proofs", "byte-helper-images": "Proofs",
           "gossipsub": "Interop", "supporting-proofs": "Proofs", "devnet": "Devnets",
           "restart": "Devnets", "fork": "Devnets", "checkpoint": "Devnets",

@@ -1169,7 +1169,23 @@ def verifier_image(args):
     return value
 
 
+def supplier_handoff(args):
+    if args.stage_supplier is None and args.restore_supplier is None:
+        return None, None
+    if args.scope != "id-verify-riscv64" or args.riscv_source is not None:
+        raise ValueError("supplier transfer requires the pinned RISC-V identity scope")
+    if args.stage_supplier is not None:
+        if args.restore_supplier is not None:
+            raise ValueError("cannot stage and restore in the same job")
+        return (args.stage_supplier, args.revision), None
+    archive, digest = args.restore_supplier
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("missing trusted supplier digest")
+    return None, (Path(archive).resolve(), args.revision, digest)
+
+
 def issue(args):
+    stage, restore = supplier_handoff(args)
     registered = read_claims(args.trusted)
     check_context(args, registered)
     if not registered:
@@ -1234,7 +1250,12 @@ def issue(args):
                     (riscv_path, riscv_source, riscv_source, (riscv_source,)) if isa == "riscv64"
                     else (overlay_path, imported_source, keccak_source, sources))
                 path = IMPORTED["build_id_verify_overlay"](
-                    args.trusted, lean, inherited, image, docker, native, provider, support, isa, enr=enr, identity=verify_id)
+                    args.trusted, lean, inherited, image, docker, native, provider, support, isa,
+                    enr=enr, identity=verify_id, stage=stage, restore=restore)
+                if stage is not None:
+                    # Only the build digest leaves this step. It cannot publish a fragment.
+                    args.output.write_text(path + "\n")
+                    return
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
                 supplier = provider
@@ -1287,6 +1308,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("candidate", "trusted", "build", "output"):
         parser.add_argument("--" + key, type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument("--stage-supplier", type=lambda value: Path(value).resolve())
+    parser.add_argument("--restore-supplier", nargs=2, metavar=("ARCHIVE", "DIGEST"))
     parser.add_argument("--scope", choices=("all", *EQUAL_SCOPES), default="all")
     parser.add_argument("--verifier-image")
     parser.add_argument("--id-verify-vectors", type=lambda value: Path(value).resolve())
