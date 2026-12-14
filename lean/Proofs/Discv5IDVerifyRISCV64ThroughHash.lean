@@ -2,6 +2,7 @@ import Proofs.Discv5IDVerifyRISCV64CallerImage
 import Proofs.Discv5IDVerifyRISCV64Compose
 import Proofs.Discv5IDVerifyRISCV64HashCopyLoader
 import Proofs.Discv5IDVerifyRISCV64HashSafety
+import Equal.Discv5HashRISCV64
 
 namespace Discv5.IDVerify.RISCV64
 
@@ -306,7 +307,8 @@ private theorem hash_stage_after_copies {layout : TranslatedMemory} {ordinary : 
     · exact branchSeen a jump
     · exact hashSeen a body
   exact ⟨final, after, ⟨⟨ready, child, events, args, branch, run, seen⟩,
-    (args.nativeEffects.trans branchEffects).trans run.nativeEffects, ⟨projection, system, rights, ram⟩,
+    (args.nativeEffects.trans branchEffects).trans
+      (_root_.RISCV64.discv5_hash.equal.effects.2 _ _ _ _ _ _ _ _ run), ⟨projection, system, rights, ram⟩,
     pc, returned, gp, tp, digest, frame, eager⟩⟩
 
 set_option maxRecDepth 25000 in
