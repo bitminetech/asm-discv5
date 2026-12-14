@@ -57,6 +57,7 @@ SHELL_WINDOWS_ARM64_RNG = "linked-shell-windows-arm64-rng"
 SHELL_WINDOWS_X86_RNG = "linked-shell-windows-x86-64-rng"
 SHELL_WINDOWS_X86_CLOCK = "linked-shell-windows-x86-64-clock"
 SHELL_WINDOWS_ARM64_SEND = "linked-shell-windows-arm64-send"
+SHELL_WINDOWS_X86_SEND = "linked-shell-windows-x86-64-send"
 SHELL_WINDOWS_ARM64_CLOCK = "linked-shell-windows-arm64-clock"
 MACOS_X86_RNG = {"operation": "getentropy", "library": "libSystem", "apiAbi": "sysv", "length": 32, "offset": 44}
 MACOS_ARM64_RNG = {"operation": "getentropy", "library": "libSystem", "apiAbi": "aapcs64", "length": 32, "offset": 48}
@@ -84,6 +85,13 @@ SHELL_MACOS_X86_CLOSE = "linked-shell-macos-x86-64-lazy-close"
 SYSTEM_MACOS_CLOSE_IMPORTS = {
     SHELL_MACOS_ARM64_CLOSE: {"symbol": "_close$NOCANCEL", "type": "ARM64_RELOC_BRANCH26"},
     SHELL_MACOS_X86_CLOSE: {"symbol": "_close$NOCANCEL", "type": "X86_64_RELOC_BRANCH"},
+}
+WINDOWS_X86_SEND = {
+    "operations": [
+        {"operation": "sendto", "offset": 123, "stubDelta": 3429, "iatDelta": 5128},
+        {"operation": "WSAGetLastError", "offset": 133, "stubDelta": 3371, "iatDelta": 5112},
+    ],
+    "library": "WS2_32.dll", "apiAbi": "win64", "flags": 0,
 }
 WINDOWS_ARM64_SEND = {
     "operation": "sendto", "library": "WS2_32.dll", "apiAbi": "windows-arm64", "flags": 0,
@@ -154,6 +162,7 @@ SHELL_ENVIRONMENT_TARGETS = {
     SHELL_MACOS_ARM64_SEND: (("discv5_shell_send", "arm64", "macos"), MACOS_ARM64_SEND),
     SHELL_MACOS_X86_SEND: (("discv5_shell_send", "x86_64", "macos"), MACOS_X86_SEND),
     SHELL_WINDOWS_ARM64_SEND: (("discv5_shell_send", "arm64", "windows"), WINDOWS_ARM64_SEND),
+    SHELL_WINDOWS_X86_SEND: (("discv5_shell_send", "x86_64", "windows"), WINDOWS_X86_SEND),
     SHELL_LINUX_RV64_SEND: (("discv5_shell_send", "riscv64", "linux"),
         {"operation": "sendto", "number": 206, "flags": 0, "offset": 88, "archiveOffset": 92}),
     SHELL_LINUX_ARM64_SEND: (("discv5_shell_send", "arm64", "linux"),
@@ -235,6 +244,11 @@ def load_only_proofs(claim):
     # must use the macOS Sockaddr theorem for its actual child call.
     if (claim_key(claim) == ("discv5_shell_send", "x86_64", "macos")
         and claim["proofModule"] == "Equal.Discv5ShellSendX86_64MacOS"):
+        return {("discv5_shell_sockaddr", "x86_64", "linux"): "Equal.Discv5ShellSockaddrX86_64Linux"}
+    # Windows reuses Linux ambient and memory lemmas. The closure check
+    # forbids any dependency on the Linux child theorem.
+    if (claim_key(claim) == ("discv5_shell_send", "x86_64", "windows")
+        and claim["proofModule"] == "Equal.Discv5ShellSendX86_64Windows"):
         return {("discv5_shell_sockaddr", "x86_64", "linux"): "Equal.Discv5ShellSockaddrX86_64Linux"}
     # Receive reuses instruction and memory lemmas from the Linux proof modules.
     # Its physical calls still have to use the registered Windows child theorems.
@@ -320,6 +334,9 @@ def system_windows_receive_imports(claim):
 
 
 def system_windows_send_imports(claim):
+    if claim["profile"] == SHELL_WINDOWS_X86_SEND:
+        return [{"symbol": call["operation"], "type": "IMAGE_REL_AMD64_REL32", "offset": call["offset"]}
+                for call in environment_boundary(claim)["operations"]]
     if claim["profile"] != SHELL_WINDOWS_ARM64_SEND:
         return []
     boundary = environment_boundary(claim)
@@ -341,7 +358,7 @@ def shell_calls(claim):
     expected = [] if offset is None else [{"offset": offset, "function": "discv5_shell_now"}]
     send_offset = {SHELL_LINUX_X86_SEND: 76, SHELL_LINUX_ARM64_SEND: 80,
                    SHELL_LINUX_RV64_SEND: 58, SHELL_WINDOWS_ARM64_SEND: 84, SHELL_MACOS_ARM64_SEND: 80,
-                   SHELL_MACOS_X86_SEND: 76}.get(claim["profile"])
+                   SHELL_MACOS_X86_SEND: 76, SHELL_WINDOWS_X86_SEND: 78}.get(claim["profile"])
     if send_offset is not None:
         expected = [{"offset": send_offset, "function": "discv5_shell_sockaddr"}]
     if claim["profile"] == SHELL_LINUX_RV64_RECEIVE:

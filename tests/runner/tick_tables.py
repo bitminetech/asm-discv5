@@ -201,6 +201,11 @@ def checked_proofs(receipt_path, roles):
             if windows_receive:
                 validate_windows_winsock_evidence(claim, record, kinds, windows_receive, environment,
                                                   "winsockReceiveImports")
+            if isa == "x86_64":
+                windows_send = registry["system_windows_send_imports"](claim)
+                if windows_send:
+                    validate_windows_winsock_evidence(claim, record, kinds, windows_send, environment,
+                                                      "winsockSendImports")
             imports["check_receipt"](target, record, imported_call)
             rng_import = registry["system_rng_import"](claim)
             if rng_import is not None:

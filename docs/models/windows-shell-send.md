@@ -1,0 +1,15 @@
+# Windows x86-64 ShellSend
+
+The model follows a nonblocking datagram send from the core x86-64 entry through the linked Winsock calls and back to the caller.
+
+## Source
+
+- Model: [Entry and memory regions](https://github.com/bitminetech/asm-discv5/blob/5852c77907ea3ea16931586b4ad6cb70f177ebc9/lean/Models/Discv5ShellSendX86_64WindowsEntry.lean) · [PE image](https://github.com/bitminetech/asm-discv5/blob/5852c77907ea3ea16931586b4ad6cb70f177ebc9/lean/Models/Discv5ShellSendX86_64WindowsImage.lean) · [Instruction replay](https://github.com/bitminetech/asm-discv5/blob/5852c77907ea3ea16931586b4ad6cb70f177ebc9/lean/Models/Discv5ShellSendX86_64WindowsReplay.lean) · [Native arguments and results](https://github.com/bitminetech/asm-discv5/blob/5852c77907ea3ea16931586b4ad6cb70f177ebc9/lean/Models/Discv5ShellSendX86_64WindowsNative.lean) · [Observations](https://github.com/bitminetech/asm-discv5/blob/5852c77907ea3ea16931586b4ad6cb70f177ebc9/lean/Models/Discv5ShellSendX86_64WindowsTrace.lean) · [Interaction reference](https://github.com/bitminetech/asm-discv5/blob/5852c77907ea3ea16931586b4ad6cb70f177ebc9/lean/Reference/Discv5ShellSend.lean).
+- Used by: [`discv5_shell_send`](../reference/shell.md#function-discv5_shell_send) on Windows x86-64. [Requirements](../../lean/Requirements/Discv5ShellSendX86_64Windows.lean) · [Claim](../../lean/Equal/Discv5ShellSendX86_64Windows.lean).
+
+## Assumptions
+
+- Code and imports: The [artifact verifier](../../tests/runner/check_equal_images.py) checks the COFF relocations, wrapper, linked `discv5_shell_sockaddr`, two call destinations, and the executable thunks and read-only import slots for `WS2_32.dll`. LLVM extraction, the PE parser, the pinned x86 semantics and the loader are trusted. A single loader slide preserves the modeled relative addresses. The deployment keeps the checked bytes and bindings stable and provides distinct executable return and API addresses outside the modeled code.
+- Socket and memory: The caller keeps the nonblocking socket open, serializes access to its context, and maintains the [documented memory grants](../reference/shell.md#function-discv5_shell_send). Winsock borrows the datagram and destination synchronously. It may overwrite the 32-byte home area. The wrapper supplies separate slots for the return address and the last two arguments. Native stack headroom is additional.
+- Winsock completion: The platform is trusted to complete both operations synchronously under the Win64 ABI, report a count up to the requested size or `SOCKET_ERROR`, and preserve the calling thread’s positive 31-bit error until `WSAGetLastError` reads it. The wrapper returns after publishing that error, including 10035, without retrying. The OS owns scheduling and network delivery.
+- Observations: Compared runs share code, stack and argument addresses, descriptor, socket family, action shape, published error, native entry addresses and the offsets written in the two native home areas. Payload contents and home-area byte values may differ. The cost bound counts modeled observations, including instructions inside the child. It excludes work internal to Winsock.

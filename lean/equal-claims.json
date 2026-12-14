@@ -911,6 +911,43 @@
     {
       "function": "discv5_shell_send",
       "isa": "x86_64",
+      "os": "windows",
+      "profile": "linked-shell-windows-x86-64-send",
+      "environment": {
+        "operations": [
+          {
+            "operation": "sendto",
+            "offset": 123,
+            "stubDelta": 3429,
+            "iatDelta": 5128
+          },
+          {
+            "operation": "WSAGetLastError",
+            "offset": 133,
+            "stubDelta": 3371,
+            "iatDelta": 5112
+          }
+        ],
+        "library": "WS2_32.dll",
+        "apiAbi": "win64",
+        "flags": 0
+      },
+      "localCalls": [
+        {
+          "offset": 78,
+          "function": "discv5_shell_sockaddr"
+        }
+      ],
+      "entryAlignment": 1,
+      "executableExtent": 166,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellSendX86_64Windows",
+      "requirements": "Discv5.ShellSend.X86_64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellSendX86_64Windows"
+    },
+    {
+      "function": "discv5_shell_send",
+      "isa": "x86_64",
       "os": "macos",
       "profile": "linked-shell-macos-x86-64-eager-send",
       "environment": {

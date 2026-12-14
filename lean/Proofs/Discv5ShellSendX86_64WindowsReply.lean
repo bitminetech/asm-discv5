@@ -1,10 +1,9 @@
 import Proofs.Discv5ShellSendX86_64WindowsImport
-import Proofs.Discv5ShellReceiveX86_64WindowsPoll
+import Proofs.Discv5ShellSendX86_64WindowsWords
 
 namespace Discv5.ShellSend.X86_64.Windows
 
 open X86
-open Discv5.ShellReceive.X86_64.Windows (cmp_failure failure_taken)
 
 def testReply (v : Cpu) : Cpu :=
   {v with flags := Flags.sub .d (v.getReg .d .rax) (Value.trunc .d (-1)) v.flags

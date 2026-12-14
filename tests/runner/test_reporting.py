@@ -131,6 +131,27 @@ class Reporting(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate({**receipt, **change}, check, ROOT)
 
+    def test_win64_send_binds_exact_calls_and_imports(self):
+        claims = check["read_claims"](ROOT)
+        claim = next(c for c in claims if c["profile"] == check["SHELL_WINDOWS_X86_SEND"])
+        self.assertEqual(check["shell_calls"](claim), [{"offset": 78, "function": "discv5_shell_sockaddr"}])
+        self.assertEqual(check["system_windows_send_imports"](claim), [
+            {"offset": 123, "symbol": "sendto", "type": "IMAGE_REL_AMD64_REL32"},
+            {"offset": 133, "symbol": "WSAGetLastError", "type": "IMAGE_REL_AMD64_REL32"},
+        ])
+        self.assertEqual(claim["executableExtent"], 166)
+        for field in ("offset", "stubDelta", "iatDelta"):
+            for index in range(2):
+                changed = json.loads(json.dumps(claim))
+                changed["environment"]["operations"][index][field] += 1
+                with self.subTest(index=index, field=field), self.assertRaises(ValueError):
+                    check["system_windows_send_imports"](changed)
+        with self.assertRaises(ValueError):
+            check["shell_calls"]({**claim, "localCalls": []})
+        with self.assertRaises(ValueError):
+            check["proof_order"]([c for c in claims if check["claim_key"](c) !=
+                                  ("discv5_shell_sockaddr", "x86_64", "windows")])
+
     def test_identity_builds_pinned_imports_on_a_clean_runner(self):
         for scope, isa in check["IDENTITY_SCOPES"].items():
             claims = check["scoped_claims"](check["read_claims"](ROOT), scope)

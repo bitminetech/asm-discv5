@@ -205,7 +205,7 @@ def bind_local_calls(checked, expected, registry):
         if imported_copy:
             branches = None
         elif send_imports or macos_send_imports:
-            extra = (send_imports or macos_send_imports) if isa == "arm64" else ()
+            extra = send_imports or (macos_send_imports if isa == "arm64" else ())
             branches = decode(body[:claim["executableExtent"]], [*bindings, *extra])
         elif receive_imports:
             branches = decode(body[:claim["executableExtent"]], [*bindings, *receive_imports])
@@ -801,7 +801,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         send_imports = registry["system_windows_send_imports"](claim)
         windows_close = registry["system_windows_close_imports"](claim)
         receive_imports = registry["system_windows_receive_imports"](claim)
-        winsock_imports = windows_close or receive_imports
+        winsock_imports = windows_close or receive_imports or (send_imports if isa == "x86_64" else ())
         winsock_stubs = ()
         macos_send_imports = registry["system_macos_send_imports"](claim)
         macos_send_thunks = ()
@@ -825,6 +825,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 winsock_stubs = tuple(body[i:i + stub_len] for i in range(extent, len(body), stub_len))
                 body = body[:extent]
                 (x86_calls if isa == "x86_64" else arm64_calls)(body, [*shell_calls, *winsock_imports])
+                if send_imports and (extent != 166 or body[120:123] != bytes.fromhex("4531c9")):
+                    raise ValueError(f"{fn}: expected the Win64 send wrapper with zero flags in R9D")
             elif send_imports:
                 extent = claim["executableExtent"]
                 if len(body) != extent + 24:
@@ -906,7 +908,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                                              data_bindings={symbol: local_data},
                                              member="shell.o" if shell else "discv5.o",
                                              system_clock_import=close_import or (clock_import if os_name == "windows" or direct_got else None),
-                                             arm64_pe_imports=send_imports or (winsock_imports if isa == "arm64" else ()),
+                                             arm64_pe_imports=(send_imports or winsock_imports) if isa == "arm64" else (),
                                              x86_pe_imports=winsock_imports if isa == "x86_64" else (),
                                              x86_macho_imports=macos_send_imports if isa == "x86_64" else ())
             if macos_send_thunks:
@@ -963,11 +965,12 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     x86_macho_imports=macos_send_imports if isa == "x86_64" else (),
                     x86_additional_imports=tuple(call["offset"] for call in winsock_imports) if isa == "x86_64" else ())[symbol]
                 if winsock_imports:
-                    key = "winsockCloseImports" if windows_close else "winsockReceiveImports"
+                    key = ("winsockCloseImports" if windows_close else
+                           "winsockReceiveImports" if receive_imports else "winsockSendImports")
                     record[name][key] = linked_windows_winsock(
                         binary, tools, record[name], body, winsock_stubs, environment, winsock_imports,
                         isa, shell_calls)
-                if send_imports:
+                elif send_imports:
                     record[name]["winsockImports"] = linked_windows_arm64_send(
                         binary, tools, record[name], body, send_stubs, environment, shell_calls, send_imports)
                 if close_import is not None:

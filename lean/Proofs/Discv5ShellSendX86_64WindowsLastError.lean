@@ -34,7 +34,7 @@ theorem save_error_effect (v : Cpu) (live : v.ms = none) :
   change step ⟨.mov .d (.reg .r13) (.reg .rax), 3⟩ v = _
   rw [step_mov_reg_reg .d .r13 .rax live]
   simp [saveError, Regs.get, Regs.set, Value.writeView, Cpu.getReg, Value.trunc, Size.mask]
-  rw [BitVec.and_assoc, BitVec.and_self, Discv5.ShellReceive.X86_64.Windows.lowWord_mask]
+  rw [BitVec.and_assoc, BitVec.and_self, lowWord_mask]
 
 theorem last_error_replay {api g table socket act s u}
     (entry : ScopedEntry api g table socket act s) (code : UInt32)
