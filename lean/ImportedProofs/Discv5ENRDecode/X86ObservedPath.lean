@@ -63,50 +63,104 @@ variable {outer : BorrowScope} {e : Edge}
 open Discv5.Hash.X86_64 (allEvents)
 variable {left right : List Observation}
 
-theorem ScanPath.observe (p : ScanPath base layout a t u) :
-    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u := by
+variable {fuel : Nat}
+
+theorem ScanPath.observe (p : ScanPath base layout a t u fuel) :
+    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ fuel := by
   induction p with
-  | idle => exact ⟨_, .parent (.nil _)⟩
-  | parent run => exact ⟨_, .parent run⟩
-  | load site run => exact ⟨_, .load site run⟩
-  | copy run => exact ⟨_, .copy run⟩
+  | idle => exact ⟨_, .parent (.nil _), Nat.zero_le _⟩
+  | parent run => exact ⟨_, .parent run.1, by rw [List.length_map]; exact run.2⟩
+  | load site run =>
+    refine ⟨_, .load site run, ?_⟩
+    have size := run.entry.size
+    rw [List.length_append, List.length_map, List.length_map, run.length]
+    simp only [edgeTrace, List.length_cons, List.length_nil]
+    omega
+  | copy run =>
+    refine ⟨_, .copy run, ?_⟩
+    rw [List.length_append, List.length_map, List.length_map, run.length]
+    exact le_rfl
   | trans _ _ first last =>
-    obtain ⟨_, l⟩ := first
-    obtain ⟨_, r⟩ := last
-    exact ⟨_, .trans l r⟩
+    obtain ⟨_, l, hl⟩ := first
+    obtain ⟨_, r, hr⟩ := last
+    exact ⟨_, .trans l r, by rw [List.length_append]; exact Nat.add_le_add hl hr⟩
+  | relax _ bound ih =>
+    obtain ⟨seen, path, le⟩ := ih
+    exact ⟨seen, path, le.trans bound⟩
+
+theorem HashRun.ceiling {p : Val}
+    (r : HashRun p sha keccak sw kw a t u n ops) :
+    (allEvents p sha keccak t n ops).length ≤ 60333 := by
+  apply r.bound.trans
+  unfold Discv5.Hash.X86_64.instructionBound
+  split <;> decide
 
 theorem SignedPath.observe (p : SignedPath base layout a sha keccak sw kw s off wire rows t u) :
-    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u := by
+    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ 61000 := by
   cases p with
   | run sig content digest =>
-    exact ⟨_, .trans (.trans (.parent sig.setup) (.copy sig.call))
+    refine ⟨_, .trans (.trans (.parent sig.setup) (.copy sig.call))
       (.trans (.trans (.parent content.setup) (.header content.header))
         (.trans (.trans (.parent content.suffix.setup) (.copy content.suffix.call))
-          (.trans (.parent digest.setup) (.hash digest.call))))⟩
+          (.trans (.parent digest.setup) (.hash digest.call)))), ?_⟩
+    have bound := digest.call.run.ceiling
+    have size := digest.call.run.entry.countBound
+    unfold signedSize at size
+    have header := content.header.bound
+    have first := sig.call.length
+    have last := content.suffix.call.length
+    simp only [List.length_append, List.length_map, Crypto.P256.PointLoad.X86_64.parent_trace_length,
+      Block.ops, edgeTrace, List.length_cons, List.length_nil]
+    omega
 
 theorem AuthPath.observe (p : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u) :
-    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u := by
+    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ authenticationBudget := by
   cases p with
-  | invalid point => exact ⟨_, .trans (.point point.call) (.parent point.branch)⟩
+  | invalid point =>
+    refine ⟨_, .trans (.point point.call) (.parent point.branch), ?_⟩
+    have bound := point.call.execution.bound
+    simp only [authenticationBudget, List.length_append, List.length_map,
+      Crypto.P256.PointLoad.X86_64.parent_trace_length, Block.ops, edgeTrace, List.length_cons, List.length_nil]
+    omega
   | checked point node verdict =>
     cases verdict with
     | run signed check last =>
-      obtain ⟨_, path⟩ := signed.observe (extent := extent) (pointAuth := pointAuth) (verifyAuth := verifyAuth)
-      exact ⟨_, .trans (.trans (.point point.call) (.parent point.branch))
+      obtain ⟨_, path, bound⟩ := signed.observe (extent := extent) (pointAuth := pointAuth) (verifyAuth := verifyAuth)
+      refine ⟨_, .trans (.trans (.point point.call) (.parent point.branch))
         (.trans (.trans (.parent node.setup) (.hash node.call))
-          (.trans path (.trans (.verify check) (.parent last))))⟩
+          (.trans path (.trans (.verify check) (.parent last.1)))), ?_⟩
+      have decompress := point.call.execution.bound
+      have hash := node.call.run.ceiling
+      have verify := check.run.bound
+      have tail := last.2
+      simp only [authenticationBudget, List.length_append, List.length_map,
+        Crypto.P256.PointLoad.X86_64.parent_trace_length, Block.ops, edgeTrace, List.length_cons, List.length_nil]
+      omega
 
-theorem DecoderPath.observe (p : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u) :
-    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u := by
+theorem DecoderPath.observe (p : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u fuel) :
+    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ fuel := by
   induction p with
-  | parent run => exact ⟨_, .parent run⟩
-  | clear run => exact ⟨_, .clear run⟩
-  | parse run => exact ⟨_, .parse run⟩
+  | parent run => exact ⟨_, .parent run.1, by rw [List.length_map]; exact run.2⟩
+  | clear run =>
+    refine ⟨_, .clear run, ?_⟩
+    rw [List.length_append, List.length_map, List.length_map, run.length]
+    simp only [clearPrefixTrace, checkedTrace, List.length_append, Crypto.P256.PointLoad.X86_64.parent_trace_length,
+      List.length_cons, List.length_nil]
+    decide
+  | @parse t u len trace run =>
+    refine ⟨_, .parse run, ?_⟩
+    have small := len.2
+    have bound := run.length
+    simp only [List.length_append, List.length_map, parseTrace, lengthTrace]
+    split <;> count_steps
   | scan run => exact run.observe
   | auth run => exact run.observe
   | trans _ _ first last =>
-    obtain ⟨_, l⟩ := first
-    obtain ⟨_, r⟩ := last
-    exact ⟨_, .trans l r⟩
+    obtain ⟨_, l, hl⟩ := first
+    obtain ⟨_, r, hr⟩ := last
+    exact ⟨_, .trans l r, by rw [List.length_append]; exact Nat.add_le_add hl hr⟩
+  | relax _ bound ih =>
+    obtain ⟨seen, path, le⟩ := ih
+    exact ⟨seen, path, le.trans bound⟩
 
 end Discv5.ENRDecode.X86_64

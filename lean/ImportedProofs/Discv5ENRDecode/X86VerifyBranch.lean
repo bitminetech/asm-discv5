@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86VerifyTest
 
 namespace Discv5.ENRDecode.X86_64
@@ -54,7 +55,7 @@ theorem VerifyStep.branch (c : VerifyStep base layout a child s t u trace)
     (img : ScanImages base layout t) (pc : t.rip = base + 1111#64)
     (w : WorkBuffer base a s off wire) (vals : VerifyBytes s t record key data)
     (h : VerifyContext base layout a child s off wire) :
-    ∃ v events, LinkedReplay (family base layout) a u events v ∧
+    ∃ v events, Limited 16 (family base layout) a u events v ∧
       Frame s v ∧ Unchanged t.mem v.mem (outputBase s) 3208 ∧
       ((v.rip = base + 1154#64 ∧ validSignature key data record = true) ∨
        (v.rip = base + 1158#64 ∧ validSignature key data record = false)) := by
@@ -76,13 +77,13 @@ theorem VerifyStep.branch (c : VerifyStep base layout a child s t u trace)
     obtain ⟨check, next⟩ := run_checkVerdict regs branch h.read target
     have seen := first.keeps_code ⟨ctx.mapping.code.code, ctx.mapping.code.separate⟩ current.parent
     have last := check.replay (b := .at1144) branch seen ctx.mapping.code
-    refine ⟨_, _, first.append last, ⟨f.live, f.stack, f.link, f.saved⟩, out, ?_⟩
+    refine ⟨_, _, ⟨first.append last, by count_steps⟩, ⟨f.live, f.stack, f.link, f.saved⟩, out, ?_⟩
     by_cases no : u.mem.readSize .q (verdictPtr s) = 0#64
     · refine .inr ⟨next.trans (if_pos no), ?_⟩
       exact Bool.eq_false_iff.mpr fun yes => (valid.mp yes).2 no
     · exact .inl ⟨next.trans (if_neg no), valid.mpr ⟨zero, no⟩⟩
   · rw [if_neg zero] at branch
-    exact ⟨_, _, first, ⟨f.live, f.stack, f.link, f.saved⟩, out,
+    exact ⟨_, _, ⟨first, by count_steps⟩, ⟨f.live, f.stack, f.link, f.saved⟩, out,
       .inr ⟨branch, Bool.eq_false_iff.mpr fun yes => zero (valid.mp yes).1⟩⟩
 
 end Discv5.ENRDecode.X86_64

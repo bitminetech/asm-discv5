@@ -86,7 +86,7 @@ theorem VerdictPath.platform (run : VerdictPath base layout a verifyAuth sha kec
   cases run with
   | run body check last =>
     have crypto := (parent_platform check.run.path).trans (parent_platform (check.setup.append check.call))
-    exact (parent_platform last).trans (crypto.trans body.platform)
+    exact (parent_platform last.1).trans (crypto.trans body.platform)
 
 theorem AuthPath.platform (run : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u) :
     platformState u = platformState t := by
@@ -95,10 +95,11 @@ theorem AuthPath.platform (run : AuthPath base layout a pointAuth verifyAuth sha
   | checked start middle final =>
     exact final.platform.trans ((middle.call.platform.trans (parent_platform middle.setup)).trans start.platform)
 
-theorem DecoderPath.platform (run : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u)
+theorem DecoderPath.platform {fuel : Nat} (run : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u fuel)
     (df : t.flags.df = false) : platformState u = platformState t := by
   induction run with
-  | parent path => exact parent_platform path
+  | relax _ _ ih => exact ih df
+  | parent path => exact parent_platform path.1
   | clear path => exact path.platform
   | parse path => exact path.platform df
   | scan path => exact path.platform

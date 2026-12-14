@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86NextOps
 
 namespace Discv5.ENRDecode.X86_64
@@ -60,7 +61,7 @@ theorem ScanState.bump_index (r : ScanState s t a off wire rows)
     (w : WireRights s a base layout off wire) (o : OutputRights s a off wire)
     (pc : t.rip = base + 886#64) (image : loaded (chunks layout) base t)
     (i : Nat) (pos : t.regs.get .r15 = BitVec.ofNat 64 i) :
-    ∃ seen, LinkedReplay (family base layout) a t seen (valueIndex t) ∧
+    ∃ seen, Limited 16 (family base layout) a t seen (valueIndex t) ∧
       ScanState s (valueIndex t) a off wire rows ∧ (valueIndex t).rip = base + 902#64 ∧
       (valueIndex t).regs.get .rcx = BitVec.ofNat 64 (i+1) ∧
       (valueIndex t).regs.get .rax = BitVec.ofNat 64 (32 * (i+1)) ∧
@@ -78,7 +79,7 @@ theorem ScanState.bump_index (r : ScanState s t a off wire rows)
   rw [show step Special.keyPointer.operation.instr (afterCount t) = valueIndex t from
     stride_step _ .rax run.live] at last
   have index : t.regs.get .r15 + 1 = BitVec.ofNat 64 (i+1) := by rw [pos, BitVec.ofNat_add]; rfl
-  refine ⟨_, first.append last, ⟨⟨⟨state.regs.live, state.regs.forward, state.regs.stack, state.regs.input, state.regs.scratch, state.regs.output⟩,
+  refine ⟨_, ⟨first.append last, by count_steps⟩, ⟨⟨⟨state.regs.live, state.regs.forward, state.regs.stack, state.regs.input, state.regs.scratch, state.regs.output⟩,
     ⟨state.frame.live, state.frame.stack, state.frame.link, state.frame.saved⟩, state.table, state.root, state.count⟩,
     state.payload, state.bytes, state.signature, state.seq⟩, ?_, index, stride_value _ .rax _ index, mem, out⟩
   change (afterCount t).rip + 4#64 = _

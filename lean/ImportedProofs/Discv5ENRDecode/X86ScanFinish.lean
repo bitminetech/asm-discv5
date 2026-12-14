@@ -60,7 +60,7 @@ theorem DecoderContext.finish (d : DecoderContext base layout a pointAuth verify
     (img : AuthImages base layout sha keccak sw kw t)
     (pc : t.rip = base + 929#64)
     (empty : Blank s m) (res : ScanResult s t off wire rows m record point) :
-    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t out ∧ Finished s out wire := by
+    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t out (authenticationBudget + 16) ∧ Finished s out wire := by
   obtain ⟨u, auth, stable, frame, result⟩ :=
     res.authenticate state d.scan img pc d.auth parsed shape enough
   have image := (stable.scan d.scan img.caller).parent
@@ -85,7 +85,7 @@ theorem DecoderContext.from_sequence (d : DecoderContext base layout a pointAuth
     (shape : Portable.acceptedPrefix wire rows)
     (ready : SequenceReady s t a off wire rows) (pc : t.rip = base + 256#64)
     (fixed : Stable a s t) (empty : Blank s (scanMemory s t.mem t.regs.rax)) :
-    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t out ∧ Finished s out wire := by
+    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t out scanBudget ∧ Finished s out wire := by
   have img := fixed.images d.scan d.auth d.images
   obtain ⟨u, scan, state, branch⟩ := ready.result d.scan img.caller pc parsed shape enough
   have holds : Stable a t u := scan.keeps_unwritable
@@ -93,7 +93,7 @@ theorem DecoderContext.from_sequence (d : DecoderContext base layout a pointAuth
   rcases branch with ⟨bad, dest⟩ | ⟨dest, record, point, result⟩
   · obtain ⟨_, out, tail, returned, status, _⟩ :=
       d.scan.mapping.toEntryRights.reject dest state.frame next.caller.parent
-    exact ⟨out, .trans (.scan scan) (.parent tail), .invalid returned status enough bad⟩
+    exact ⟨out, .trans (.scan scan) (.relax (.parent tail) (by omega)), .invalid returned status enough bad⟩
   · obtain ⟨out, tail, done⟩ := d.finish enough parsed shape state next dest empty result
     exact ⟨out, .trans (.scan scan) tail, done⟩
 

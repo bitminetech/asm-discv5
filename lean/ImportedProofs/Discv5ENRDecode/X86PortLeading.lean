@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86PortTest
 
 namespace Discv5.ENRDecode.X86_64
@@ -46,7 +47,7 @@ theorem port_leading_iff {wire : ByteArray} {row : Record} (fit : row.offset + r
 theorem udp_leading (r : ScanState s t a off wire rows) (pc : t.rip = base + 685#64)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a)
     (read : t.regs.get .r9 ≠ 0 → DataPermitted a ⟨false, t.regs.get .r8, 1⟩) :
-    ∃ trace u, LinkedReplay (family base layout) a t trace u ∧ ScanState s u a off wire rows ∧
+    ∃ trace u, Limited 16 (family base layout) a t trace u ∧ ScanState s u a off wire rows ∧
       u.regs = t.regs ∧ u.mem = t.mem ∧
       u.rip = if t.regs.get .r9 = 0 ∨ t.mem.read (t.regs.get .r8) ≠ 0
         then base + 700#64 else base + 886#64 := by
@@ -54,7 +55,7 @@ theorem udp_leading (r : ScanState s t a off wire rows) (pc : t.rip = base + 685
   have test := run_udpEmpty a t r.regs.live (by rw [pc, BitVec.add_assoc]; exact target)
   have first := Run.replay (b := .at685) test pc image code
   by_cases empty : t.regs.get .r9 = 0
-  · refine ⟨_, _, first, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  · refine ⟨_, _, ⟨first, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, rfl, rfl, ?_⟩
     simp only [udpEmpty, if_pos empty, if_pos (Or.inl empty), pc, BitVec.add_assoc]
@@ -66,7 +67,7 @@ theorem udp_leading (r : ScanState s t a off wire rows) (pc : t.rip = base + 685
     (by rw [next, BitVec.add_assoc]; exact bad)
   have second := first.append (Run.replay (b := .at690) check next
     (first.keeps_code ⟨code.code, code.separate⟩ image) code)
-  refine ⟨_, _, second, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  refine ⟨_, _, ⟨second, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, rfl, rfl, ?_⟩
   simp only [udpByte, next, empty, false_or, ne_eq, ite_not, BitVec.add_assoc]
@@ -75,7 +76,7 @@ theorem udp_leading (r : ScanState s t a off wire rows) (pc : t.rip = base + 685
 theorem udp6_leading (r : ScanState s t a off wire rows) (pc : t.rip = base + 792#64)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a)
     (read : t.regs.get .r9 ≠ 0 → DataPermitted a ⟨false, t.regs.get .r8, 1⟩) :
-    ∃ trace u, LinkedReplay (family base layout) a t trace u ∧ ScanState s u a off wire rows ∧
+    ∃ trace u, Limited 16 (family base layout) a t trace u ∧ ScanState s u a off wire rows ∧
       u.regs = t.regs ∧ u.mem = t.mem ∧
       u.rip = if t.regs.get .r9 = 0 ∨ t.mem.read (t.regs.get .r8) ≠ 0
         then base + 803#64 else base + 886#64 := by
@@ -83,7 +84,7 @@ theorem udp6_leading (r : ScanState s t a off wire rows) (pc : t.rip = base + 79
   have test := run_udp6Empty a t r.regs.live (by rw [pc, BitVec.add_assoc]; exact target)
   have first := Run.replay (b := .at792) test pc image code
   by_cases empty : t.regs.get .r9 = 0
-  · refine ⟨_, _, first, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  · refine ⟨_, _, ⟨first, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, rfl, rfl, ?_⟩
     simp only [udp6Empty, if_pos empty, if_pos (Or.inl empty), pc, BitVec.add_assoc]
@@ -95,7 +96,7 @@ theorem udp6_leading (r : ScanState s t a off wire rows) (pc : t.rip = base + 79
     (by rw [next, BitVec.add_assoc]; exact bad)
   have second := first.append (Run.replay (b := .at797) check next
     (first.keeps_code ⟨code.code, code.separate⟩ image) code)
-  refine ⟨_, _, second, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  refine ⟨_, _, ⟨second, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, rfl, rfl, ?_⟩
   simp only [udp6Byte, next, empty, false_or, ne_eq, ite_not, BitVec.add_assoc]

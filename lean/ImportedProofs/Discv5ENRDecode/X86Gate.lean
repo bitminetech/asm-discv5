@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86Guard
 
 namespace Discv5.ENRDecode.X86_64
@@ -73,11 +74,13 @@ theorem EntryRights.finish (h : EntryRights base layout a s) {trace}
 
 theorem EntryRights.small (h : EntryRights base layout a s)
     (short : (s.mem.readSize .q (s.regs.get .rsi)).toNat < 10240) :
-    ∃ trace out, LinkedReplay (family base layout) a s trace out ∧
+    ∃ trace out, Limited 48 (family base layout) a s trace out ∧
       Returned s (checkedState s) out ∧ out.regs.get .rax = 1 ∧
       ∀ p, 48 ≤ (p - savedBase s).toNat → out.mem.read p = s.mem.read p := by
   obtain ⟨replay, returned⟩ := h.finish h.check h.frame (by rw [h.branch, if_pos short])
-  refine ⟨_, _, replay, returned, returned.status.trans (entry_effect s h.live).status, ?_⟩
+  refine ⟨_, _, ⟨replay, by
+    simp only [checkedTrace, List.length_append, Crypto.P256.PointLoad.X86_64.parent_trace_length]
+    decide⟩, returned, returned.status.trans (entry_effect s h.live).status, ?_⟩
   intro p outside
   rw [returned.memory]
   exact entered_frame_keeps s h.live p outside

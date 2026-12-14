@@ -82,16 +82,19 @@ theorem CountRights.reject_length (h : CountRights base layout a s wire)
     (length : wire.size = 0 ∨ 300 < wire.size) :
     reference (s.mem.readSize .q (s.regs.get .rsi)).toNat wire = .invalidRecord ∧
     ∃ cleared trace seen out, Cleared base layout a s cleared trace ∧
-      LinkedReplay (family base layout) a cleared seen out ∧
+      Limited 40 (family base layout) a cleared seen out ∧
       Returned s (badRecord (lengthState cleared)) out ∧ out.regs.get .rax = 4 ∧
       out.mem = cleared.mem := by
   obtain ⟨t, trace, run⟩ := h.toClearRights.clear fits
   obtain ⟨checked, frame, pc⟩ := h.checked run
   rw [if_pos length] at pc
   have image := checked.keeps_code ⟨h.code.code, h.code.separate⟩ (run.image h.toClearRights)
-  obtain ⟨seen, out, replay, returned, status, same⟩ := h.toEntryRights.reject pc frame image
+  obtain ⟨seen, out, ⟨replay, tailBound⟩, returned, status, same⟩ := h.toEntryRights.reject pc frame image
   have memory : (lengthState t).mem = t.mem := by unfold lengthState; split <;> rfl
-  exact ⟨reference_length fits length, t, trace, _, out, run, checked.append replay, returned, status,
+  exact ⟨reference_length fits length, t, trace, _, out, run, ⟨checked.append replay, by
+    unfold lengthTrace
+    dsimp only
+    split <;> count_steps⟩, returned, status,
     same.trans memory⟩
 
 end Discv5.ENRDecode.X86_64

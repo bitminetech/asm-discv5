@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86DispatchTest
 
 namespace Discv5.ENRDecode.X86_64
@@ -31,7 +32,7 @@ theorem ScanState.two_byte (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 566#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + 2 ≤ wire.size) :
-    ∃ seen, LinkedReplay (family base layout) a t seen (identifierTest t) ∧
+    ∃ seen, Limited 8 (family base layout) a t seen (identifierTest t) ∧
       ScanState s (identifierTest t) a off wire rows ∧
       Dispatch base s (identifierTest t) off key value ∧
       (identifierTest t).regs.get .rax = halfValue (wireHalf wire key.offset) ∧
@@ -58,7 +59,7 @@ theorem ScanState.two_byte (r : ScanState s t a off wire rows)
     (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code
   have bytes : (firstHalf t).regs.get .rax = halfValue (wireHalf wire key.offset) :=
     half_read r.bytes .rax .rsi 3 _ args.keyArgs.ptr fit
-  refine ⟨_, first.append second, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  refine ⟨_, ⟨first.append second, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩,
     ⟨⟨args.keyArgs.ptr, args.keyArgs.width⟩, args.payload, args.size, args.names⟩, bytes, ?_⟩

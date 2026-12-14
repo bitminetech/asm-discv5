@@ -73,7 +73,7 @@ theorem ScanState.verify_call (r : ScanState s t a off wire rows)
     (image : VerifierResident (verifyBase base layout) t.mem) :
     ∃ u trace, VerifyStep base layout a child s t u trace := by
   obtain ⟨setup, state, here⟩ := r.verify_setup ctx img pc
-  have current := (img.after ctx (.parent setup)).parent
+  have current := (img.after ctx (.parent (limit := 16) ⟨setup, by count_steps⟩)).parent
   have call := Edge.verify.replay here state.regs.live current ctx.mapping.code (by
     rw [state.regs.push]
     rintro _ ⟨i, hi, rfl⟩

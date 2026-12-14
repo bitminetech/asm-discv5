@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86ListHeader
 
 namespace Discv5.ENRDecode.X86_64
@@ -26,7 +27,7 @@ set_option maxRecDepth 14000
 
 theorem list_header (live : t.ms = none) (pc : t.rip = base + 497#64)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ ListHeader t u ∧ u.rip = base + 523#64 := by
+    ∃ seen u, Limited 24 (family base layout) a t seen u ∧ ListHeader t u ∧ u.rip = base + 523#64 := by
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨code.code, code.separate⟩
   have gate := run_list_gate a t live (by
     rw [pc, BitVec.add_assoc]; exact (code.code 523 (by rw [size_eq]; decide)).1)
@@ -37,7 +38,7 @@ theorem list_header (live : t.ms = none) (pc : t.rip = base + 497#64)
     rfl
   split at branch
   next short =>
-    refine ⟨_, _, first, ⟨⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, ?_⟩, branch⟩
+    refine ⟨_, _, ⟨first, by count_steps⟩, ⟨⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, ?_⟩, branch⟩
     rw [headerBytes, if_pos short]; rfl
   next long =>
     have ne : (listGate t).regs.get .r9 ≠ 0#64 := by
@@ -51,7 +52,7 @@ theorem list_header (live : t.ms = none) (pc : t.rip = base + 497#64)
       rw [branch, BitVec.add_assoc]; rfl
     have last := (run_long_header a (highBit (listGate t)) gate.live).replay (b := .at512)
       addr ((first.append second).keeps_code keep image) code
-    refine ⟨_, _, (first.append second).append last,
+    refine ⟨_, _, ⟨(first.append second).append last, by count_steps⟩,
       ⟨⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, header_long (Nat.lt_of_not_ge long)⟩, ?_⟩
     simp only [longHeader, incrementWidth, shiftThree, addEight, addr, BitVec.add_assoc]
     rfl

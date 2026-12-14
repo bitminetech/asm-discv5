@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86TripleMatch
 
 namespace Discv5.ENRDecode.X86_64
@@ -28,7 +29,7 @@ theorem ScanState.three_read (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 657#64) (image : loaded (chunks layout) base t)
     (code : CodeAuthority (chunks layout) base a) (args : Dispatch base s t off key value)
     (fit : key.offset + 3 ≤ wire.size) :
-    ∃ trace, LinkedReplay (family base layout) a t trace (thirdReady t) ∧
+    ∃ trace, Limited 16 (family base layout) a t trace (thirdReady t) ∧
       ScanState s (thirdReady t) a off wire rows ∧ Dispatch base s (thirdReady t) off key value ∧
       (thirdReady t).rip = base + 667#64 ∧
       (mergeThird (thirdReady t)).regs.get .rax = thirdWord wire key.offset := by
@@ -59,7 +60,7 @@ theorem ScanState.three_read (r : ScanState s t a off wire rows)
     change (thirdLoad t).rip + 3#64 = _
     rw [mid, BitVec.add_assoc]; rfl
   have low := half_read r.bytes .rax .rsi 3 _ args.keyArgs.ptr (by omega)
-  exact ⟨_, both.append last, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  exact ⟨_, ⟨both.append last, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, ⟨⟨args.keyArgs.ptr, args.keyArgs.width⟩, args.payload, args.size, args.names⟩, after,
     third_data t _ low high⟩

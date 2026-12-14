@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86Advance
 
 namespace Discv5.ENRDecode.X86_64
@@ -51,7 +52,7 @@ theorem ScanState.publish (r : ScanState s t a off wire rows)
     (image : loaded (chunks layout) base t) (table : loaded nameImage (namePtr base) t)
     (setup : PairSetup s v t off wire rows i)
     (fit : (recordAt rows i).offset + (recordAt rows i).length ≤ wire.size) (small : wire.size ≤ 300) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 160 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
       Published base s t u off wire (pairCount s v.mem) (recordAt rows i) (recordAt rows (i+1)) := by
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨h.code.code, h.code.separate⟩
   obtain ⟨first, state, regs, args, frame, head, jump⟩ := r.pair_branch h o g pc image setup
@@ -60,16 +61,16 @@ theorem ScanState.publish (r : ScanState s t a off wire rows)
     obtain ⟨mid, ready, dispatch, saved, written, here⟩ := state.byte_branch h o jump
       (first.keeps_code keep image) regs setup.room args (by omega)
     have both := first.append mid
-    obtain ⟨_, u, last, done, final, cursor, mem, atPC⟩ := ready.select_name h names here
+    obtain ⟨_, u, ⟨last, lastBound⟩, done, final, cursor, mem, atPC⟩ := ready.select_name h names here
       (both.keeps_code keep image) (both.keeps_code names.code table) dispatch fit small
-    refine ⟨_, u, both.append last, done, ⟨?_, ?_, cursor, ?_, fun _ => final⟩⟩
+    refine ⟨_, u, ⟨both.append last, by count_steps⟩, done, ⟨?_, ?_, cursor, ?_, fun _ => final⟩⟩
     · rw [mem]; exact frame.trans saved
     · rw [mem, written, head, pairMemory, if_pos bytes]
     · rw [fieldDest, if_pos bytes]; exact atPC
   next list =>
-    obtain ⟨_, u, last, done, here, cursor, saved, written⟩ := state.publish_list h o jump
+    obtain ⟨_, u, ⟨last, lastBound⟩, done, here, cursor, saved, written⟩ := state.publish_list h o jump
       (first.keeps_code keep image) regs setup.room
-    refine ⟨_, u, first.append last, done, ⟨frame.trans saved, ?_, cursor, ?_, fun h => False.elim (list h)⟩⟩
+    refine ⟨_, u, ⟨first.append last, by count_steps⟩, done, ⟨frame.trans saved, ?_, cursor, ?_, fun h => False.elim (list h)⟩⟩
     · rw [written, head, pairMemory, if_neg list]
     · rw [fieldDest, if_neg list]; exact here
 

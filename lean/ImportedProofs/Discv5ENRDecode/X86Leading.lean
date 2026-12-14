@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86SequenceTest
 
 namespace Discv5.ENRDecode.X86_64
@@ -28,7 +29,7 @@ theorem AtRoot.byte_test (r : AtRoot s t rows) : AtRoot s (byteTest t) rows :=
 theorem leading_check (r : AtRoot s t rows) (pc : t.rip = base + 237#64)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a)
     (read : t.regs.get .rsi ≠ 0 → DataPermitted a ⟨false, t.regs.get .rdi, 1⟩) :
-    ∃ trace u, LinkedReplay (family base layout) a t trace u ∧ AtRoot s u rows ∧
+    ∃ trace u, Limited 24 (family base layout) a t trace u ∧ AtRoot s u rows ∧
       u.regs = t.regs ∧ u.mem = t.mem ∧
       u.rip = if t.regs.get .rsi = 0 ∨ t.mem.read (t.regs.get .rdi) ≠ 0
         then base + 251#64 else base + 1158#64 := by
@@ -36,7 +37,7 @@ theorem leading_check (r : AtRoot s t rows) (pc : t.rip = base + 237#64)
   have test := run_emptyTest a t r.regs.live (by rw [pc, BitVec.add_assoc]; exact target)
   have first := Run.replay (b := .at237) test pc image code
   by_cases empty : t.regs.get .rsi = 0
-  · refine ⟨_, _, first, r.empty_test, rfl, rfl, ?_⟩
+  · refine ⟨_, _, ⟨first, by count_steps⟩, r.empty_test, rfl, rfl, ?_⟩
     simp only [emptyTest, if_pos empty, if_pos (Or.inl empty), pc, BitVec.add_assoc]
     rfl
   have next : (emptyTest t).rip = base + 242#64 := by
@@ -46,7 +47,7 @@ theorem leading_check (r : AtRoot s t rows) (pc : t.rip = base + 237#64)
     (by rw [next, BitVec.add_assoc]; exact bad)
   have second := first.append (Run.replay (b := .at242) check next
     (first.keeps_code ⟨code.code, code.separate⟩ image) code)
-  refine ⟨_, _, second, r.empty_test.byte_test, rfl, rfl, ?_⟩
+  refine ⟨_, _, ⟨second, by count_steps⟩, r.empty_test.byte_test, rfl, rfl, ?_⟩
   simp only [byteTest, next, empty, false_or, ne_eq, ite_not, BitVec.add_assoc]
   rfl
 

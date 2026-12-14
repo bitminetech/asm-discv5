@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86PortWidth
 
 namespace Discv5.ENRDecode.X86_64
@@ -28,7 +29,7 @@ theorem ScanState.udp_check (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 675#64) (image : loaded (chunks layout) base t)
     (code : CodeAuthority (chunks layout) base a) (args : Dispatch base s t off key value)
     (fit : value.offset + value.length ≤ wire.size) (small : wire.size ≤ 300) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 48 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
       u.regs.get .r15 = t.regs.get .r15 ∧ u.mem = t.mem ∧
       ((canonicalPort wire value ∧ u.rip = base + 706#64 ∧
         u.regs.get .rdi = keyAddress s off value ∧ u.regs.get .rsi = BitVec.ofNat 64 value.length) ∨
@@ -44,10 +45,10 @@ theorem ScanState.udp_check (r : ScanState s t a off wire rows)
     r.payload, r.bytes, r.signature, r.seq⟩
   split at cmp
   next large =>
-    exact ⟨_, _, first, ready, rfl, rfl, .inr ⟨fun yes => Nat.not_le.mpr large yes.1, cmp⟩⟩
+    exact ⟨_, _, ⟨first, by count_steps⟩, ready, rfl, rfl, .inr ⟨fun yes => Nat.not_le.mpr large yes.1, cmp⟩⟩
   next ok =>
     have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨code.code, code.separate⟩
-    obtain ⟨_, v, mid, state, regs, mem, dest⟩ := udp_leading ready (base := base) cmp
+    obtain ⟨_, v, ⟨mid, midBound⟩, state, regs, mem, dest⟩ := udp_leading ready (base := base) cmp
       (first.keeps_code keep image) code (by
         change t.regs.get .r9 ≠ 0 → DataPermitted a ⟨false, t.regs.get .r8, 1⟩
         intro nonzero
@@ -70,17 +71,17 @@ theorem ScanState.udp_check (r : ScanState s t a off wire rows)
         simp only [portArgs, copyReg, dest, BitVec.add_assoc]; rfl
       have src : v.regs.get .r8 = keyAddress s off value := by rw [regs, args.payload]
       have len : v.regs.get .r9 = BitVec.ofNat 64 value.length := by rw [regs, args.size]
-      exact ⟨_, _, both.append taken, last, (show v.regs.get .r15 = t.regs.get .r15 by rw [regs]), mem,
+      exact ⟨_, _, ⟨both.append taken, by count_steps⟩, last, (show v.regs.get .r15 = t.regs.get .r15 by rw [regs]), mem,
         .inl ⟨⟨Nat.le_of_not_gt ok, valid.mp good⟩, entry, src, len⟩⟩
     next bad =>
-      exact ⟨_, _, both, state, congrArg (fun z : Regs => z.get .r15) regs, mem,
+      exact ⟨_, _, ⟨both, by count_steps⟩, state, congrArg (fun z : Regs => z.get .r15) regs, mem,
         .inr ⟨fun yes => bad (valid.mpr yes.2), dest⟩⟩
 
 theorem ScanState.udp6_check (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 786#64) (image : loaded (chunks layout) base t)
     (code : CodeAuthority (chunks layout) base a) (args : Dispatch base s t off key value)
     (fit : value.offset + value.length ≤ wire.size) (small : wire.size ≤ 300) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 48 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
       u.regs.get .r15 = t.regs.get .r15 ∧ u.mem = t.mem ∧
       ((canonicalPort wire value ∧ u.rip = base + 809#64 ∧
         u.regs.get .rdi = keyAddress s off value ∧ u.regs.get .rsi = BitVec.ofNat 64 value.length) ∨
@@ -96,10 +97,10 @@ theorem ScanState.udp6_check (r : ScanState s t a off wire rows)
     r.payload, r.bytes, r.signature, r.seq⟩
   split at cmp
   next large =>
-    exact ⟨_, _, first, ready, rfl, rfl, .inr ⟨fun yes => Nat.not_le.mpr large yes.1, cmp⟩⟩
+    exact ⟨_, _, ⟨first, by count_steps⟩, ready, rfl, rfl, .inr ⟨fun yes => Nat.not_le.mpr large yes.1, cmp⟩⟩
   next ok =>
     have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨code.code, code.separate⟩
-    obtain ⟨_, v, mid, state, regs, mem, dest⟩ := udp6_leading ready (base := base) cmp
+    obtain ⟨_, v, ⟨mid, midBound⟩, state, regs, mem, dest⟩ := udp6_leading ready (base := base) cmp
       (first.keeps_code keep image) code (by
         change t.regs.get .r9 ≠ 0 → DataPermitted a ⟨false, t.regs.get .r8, 1⟩
         intro nonzero
@@ -122,10 +123,10 @@ theorem ScanState.udp6_check (r : ScanState s t a off wire rows)
         simp only [portArgs, copyReg, dest, BitVec.add_assoc]; rfl
       have src : v.regs.get .r8 = keyAddress s off value := by rw [regs, args.payload]
       have len : v.regs.get .r9 = BitVec.ofNat 64 value.length := by rw [regs, args.size]
-      exact ⟨_, _, both.append taken, last, (show v.regs.get .r15 = t.regs.get .r15 by rw [regs]), mem,
+      exact ⟨_, _, ⟨both.append taken, by count_steps⟩, last, (show v.regs.get .r15 = t.regs.get .r15 by rw [regs]), mem,
         .inl ⟨⟨Nat.le_of_not_gt ok, valid.mp good⟩, entry, src, len⟩⟩
     next bad =>
-      exact ⟨_, _, both, state, congrArg (fun z : Regs => z.get .r15) regs, mem,
+      exact ⟨_, _, ⟨both, by count_steps⟩, state, congrArg (fun z : Regs => z.get .r15) regs, mem,
         .inr ⟨fun yes => bad (valid.mpr yes.2), dest⟩⟩
 
 end Discv5.ENRDecode.X86_64

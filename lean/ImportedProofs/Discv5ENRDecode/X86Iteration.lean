@@ -60,7 +60,7 @@ theorem ScanState.iterate (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 455#64) (setup : PairSetup s v t off wire rows i)
     (index : (v.regs.get .r15).toNat = i)
     (fit : (recordAt rows i).offset + (recordAt rows i).length ≤ wire.size) :
-    ∃ u, ScanPath base layout a t u ∧ ScanState s u a off wire rows ∧
+    ∃ u, ScanPath base layout a t u 322 ∧ ScanState s u a off wire rows ∧
       ((pairAction wire rows i = .reject ∧ u.rip = base + 1158#64) ∨
        (pairAction wire rows i ≠ .reject ∧
          Cursor base s u off wire (nextIndex rows i) (pairCount s v.mem + 1)
@@ -68,7 +68,7 @@ theorem ScanState.iterate (r : ScanState s t a off wire rows)
          Iteration s off wire rows i (pairCount s v.mem) v.mem u.mem)) := by
   obtain ⟨z, y, path, state, p, cursor, effect, here⟩ := r.apply_pair ctx img wf pc setup fit
   split at here
-  next reject => exact ⟨y, path, state, .inl ⟨reject, here⟩⟩
+  next reject => exact ⟨y, path.relax (by decide), state, .inl ⟨reject, here⟩⟩
   next good =>
     have locals := field_locals ctx.mapping.toCountRights ctx.output effect (action_bounds _ _ _)
     have held := p.frame.previous setup.prior

@@ -82,7 +82,7 @@ theorem ScanState.point_call (r : ScanState s t a off wire rows)
     (bytes : publishedKey s t.mem = key.data.toList) :
     ∃ u events, PointCall base layout a child s t u key events := by
   obtain ⟨setup, state, here, src, out, mem, data⟩ := r.point_setup ctx img pc
-  have current := (img.after ctx (.parent setup)).parent
+  have current := (img.after ctx (.parent (limit := 16) ⟨setup, by count_steps⟩)).parent
   have call := Edge.decompress.replay here state.regs.live current ctx.mapping.code (by
     rw [state.regs.push]
     rintro _ ⟨i, hi, rfl⟩
@@ -98,7 +98,7 @@ theorem ScanState.point_call (r : ScanState s t a off wire rows)
   have aligned : (callSlot s).toNat % 16 = 8 := by
     rw [callSlot, BitVec.toNat_sub, Nat.mod_mod_of_dvd _ (by decide), Nat.add_mod, ctx.mapping.alignment]
     decide
-  have live := resident.after rights (.parent (setup.append call))
+  have live := resident.after rights (.parent (limit := 16) ⟨setup.append call, by count_steps⟩)
   obtain ⟨u, events, run⟩ := b.invoke place live aligned target external
   have keep := Edge.decompress.output state.regs ctx.mapping.toClearRights
   exact ⟨u, events, setup, call, b, run, mem,

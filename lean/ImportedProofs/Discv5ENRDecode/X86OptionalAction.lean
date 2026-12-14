@@ -39,10 +39,10 @@ theorem ScanState.do_ipv4 (r : ScanState s t a off wire rows)
     obtain ⟨last, final, _, done, mem⟩ := state.ip_finish ctx.mapping.toCountRights ctx.output dest
       (first.keeps_code ⟨ctx.mapping.code.code, ctx.mapping.code.separate⟩ img.parent) ready (by omega)
     rw [if_pos yes]
-    exact ⟨_, .parent (first.append last), final, rfl, mem, done⟩
+    exact ⟨_, .parent ⟨first.append last, by count_steps⟩, final, rfl, mem, done⟩
   next no =>
     rw [if_neg no]
-    exact ⟨_, .parent first, state, rfl, rfl, dest⟩
+    exact ⟨_, .parent ⟨first, by count_steps⟩, state, rfl, rfl, dest⟩
 
 theorem ScanState.do_ipv6 (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
@@ -56,10 +56,10 @@ theorem ScanState.do_ipv6 (r : ScanState s t a off wire rows)
     obtain ⟨last, final, _, done, mem⟩ := state.ip6_finish ctx.mapping.toCountRights ctx.output dest
       (first.keeps_code ⟨ctx.mapping.code.code, ctx.mapping.code.separate⟩ img.parent) ready (by omega)
     rw [if_pos yes]
-    exact ⟨_, .parent (first.append last), final, rfl, mem, done⟩
+    exact ⟨_, .parent ⟨first.append last, by count_steps⟩, final, rfl, mem, done⟩
   next no =>
     rw [if_neg no]
-    exact ⟨_, .parent first, state, rfl, rfl, dest⟩
+    exact ⟨_, .parent ⟨first, by count_steps⟩, state, rfl, rfl, dest⟩
 
 theorem ScanState.do_udp (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
@@ -70,7 +70,7 @@ theorem ScanState.do_udp (r : ScanState s t a off wire rows)
   obtain ⟨u, state, cursor, done, branch⟩ := r.udp_branch ctx.mapping ctx.load ctx.table ctx.output
     ctx.input ctx.valid pc img.parent img.load args fit ctx.small
   rcases branch with ⟨no, mem, _, run⟩ | ⟨yes, v, z, _, _, _, first, _, call, last, frame, out, number, result⟩
-  · rw [if_neg no]; exact ⟨u, .parent run, state, cursor, mem, done⟩
+  · rw [if_neg no]; exact ⟨u, .relax (.parent run) (by decide), state, cursor, mem, done⟩
   · rw [if_pos yes]
     exact ⟨u, .trans (.parent first) (.trans (.load .udp call) (.parent last)), state, cursor,
       ⟨z.mem, z.regs.rax, frame, out, number, result⟩, done⟩
@@ -84,7 +84,7 @@ theorem ScanState.do_udp6 (r : ScanState s t a off wire rows)
   obtain ⟨u, state, cursor, done, branch⟩ := r.udp6_branch ctx.mapping ctx.load ctx.table ctx.output
     ctx.input ctx.valid pc img.parent img.load args fit ctx.small
   rcases branch with ⟨no, mem, _, run⟩ | ⟨yes, v, z, _, _, _, first, _, call, last, frame, out, number, result⟩
-  · rw [if_neg no]; exact ⟨u, .parent run, state, cursor, mem, done⟩
+  · rw [if_neg no]; exact ⟨u, .relax (.parent run) (by decide), state, cursor, mem, done⟩
   · rw [if_pos yes]
     exact ⟨u, .trans (.parent first) (.trans (.load .udp6 call) (.parent last)), state, cursor,
       ⟨z.mem, z.regs.rax, frame, out, number, result⟩, done⟩

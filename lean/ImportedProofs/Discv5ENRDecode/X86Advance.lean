@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86NextRow
 
 namespace Discv5.ENRDecode.X86_64
@@ -32,12 +33,12 @@ theorem ScanState.advance (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 886#64) (image : loaded (chunks layout) base t)
     (i : Nat) (pos : t.regs.get .r15 = BitVec.ofNat 64 i) (inside : i + 1 < rows.size)
     (room : pairCount s t.mem < 128) (prev : PreviousKey s t.mem off wire key) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧
+    ∃ seen u, Limited 32 (family base layout) a t seen u ∧
       ScanState s u a off wire rows ∧ u.rip = base + 295#64 ∧
       u.regs.get .r15 = BitVec.ofNat 64 (i+1 + (recordAt rows (i+1)).items) ∧
       PreviousKey s u.mem off wire key ∧ pairCount s u.mem = pairCount s t.mem + 1 ∧
       localRead s u.mem 24 = localRead s t.mem 24 ∧ Unchanged t.mem u.mem (outputBase s) 3208 := by
-  obtain ⟨_, first, state, next, index, offset, mem, out⟩ := r.bump_index h g w o pc image i pos
+  obtain ⟨_, ⟨first, bound⟩, state, next, index, offset, mem, out⟩ := r.bump_index h g w o pc image i pos
   obtain ⟨last, final, done, atRow⟩ := state.next_row g next
     (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code (i+1) inside index offset
   have previous : PreviousKey s (valueIndex t).mem off wire key := by
@@ -49,7 +50,7 @@ theorem ScanState.advance (r : ScanState s t a off wire rows)
     rw [mem, local_self, BitVec.toNat_add, show (1 : Val).toNat = 1 from rfl, Nat.mod_eq_of_lt (by omega)]
   have mask : localRead s (valueIndex t).mem 24 = localRead s t.mem 24 := by
     rw [mem, local_same (by decide) (by decide) (by decide)]
-  exact ⟨_, _, first.append last, final, done, atRow, previous, count, mask, out⟩
+  exact ⟨_, _, ⟨first.append last, by count_steps⟩, final, done, atRow, previous, count, mask, out⟩
 
 def requiredCheck (t : Cpu) :=
   jumped (compared t (t.mem.readSize .q (t.regs.get .rsp + 24#64)) 3 6) .ne 229 6

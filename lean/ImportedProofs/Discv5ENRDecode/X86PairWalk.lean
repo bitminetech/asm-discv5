@@ -46,35 +46,35 @@ inductive PairWalk (s : Cpu) (off : Nat) (wire : ByteArray) (rows : Array Record
 theorem Cursor.finish (c : Cursor base s t off wire i n flags prev)
     (r : ScanState s t a off wire rows) (ctx : ScanContext base layout a s extent off wire)
     (img : ScanImages base layout t) (done : rows.size ≤ i) :
-    ∃ u, ScanPath base layout a t u ∧ ScanState s u a off wire rows ∧
+    ∃ u, ScanPath base layout a t u 16 ∧ ScanState s u a off wire rows ∧
       u.mem = t.mem ∧ u.rip = if flags = 3 then base + 929#64 else base + 1158#64 := by
   obtain ⟨first, state, next⟩ := r.guard ctx.table c.pc img.parent ctx.mapping.code
   rw [if_pos (c.index.symm ▸ done)] at next
-  obtain ⟨last, final, branch⟩ := state.required ctx.table next (img.after ctx (.parent first)).parent
+  obtain ⟨last, final, branch⟩ := state.required ctx.table next (img.after ctx (.parent (limit := 8) ⟨first, by count_steps⟩)).parent
     ctx.mapping.code
   change _ = if localRead s t.mem 24 = 3 then _ else _ at branch
   rw [c.mask] at branch
-  exact ⟨_, .parent (first.append last), final, rfl, branch⟩
+  exact ⟨_, .parent ⟨first.append last, by count_steps⟩, final, rfl, branch⟩
 
 theorem Cursor.walk {t : Cpu} {i n : Nat} {flags : Val} {prev : Option Record}
     (c : Cursor base s t off wire i n flags prev)
     (r : ScanState s t a off wire rows) (ctx : ScanContext base layout a s extent off wire)
     (img : ScanImages base layout t) (wf : WellFormed rows wire)
     (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows) :
-    ∃ u result, ScanPath base layout a t u ∧ ScanState s u a off wire rows ∧
+    ∃ u result, ScanPath base layout a t u (4620 * (rows.size - i) + 16) ∧ ScanState s u a off wire rows ∧
       PairWalk s off wire rows i n flags prev t.mem u.mem result ∧
       u.rip = if result then base + 929#64 else base + 1158#64 := by
   by_cases done : rows.size ≤ i
   · obtain ⟨u, path, state, mem, branch⟩ := c.finish r ctx img done
-    refine ⟨u, decide (flags = 3), path, state, ?_, ?_⟩
+    refine ⟨u, decide (flags = 3), path.relax (by omega), state, ?_, ?_⟩
     · rw [mem]; exact .endRows done c.count
     · simpa using branch
   have inside := Nat.lt_of_not_ge done
   obtain ⟨v, first, state, step⟩ := c.step r ctx img wf parsed inside
   rcases step with ⟨no, bad⟩ | ⟨ok, cursor, writes⟩
-  · exact ⟨v, false, first, state, .invalid inside no, bad⟩
+  · exact ⟨v, false, first.relax (by omega), state, .invalid inside no, bad⟩
   · obtain ⟨u, result, last, final, tail, pc⟩ := cursor.walk state ctx (img.after ctx first) wf parsed
-    exact ⟨u, result, first.trans last, final, .step inside ok writes tail, pc⟩
+    exact ⟨u, result, (first.trans last).relax (by unfold nextIndex; omega), final, .step inside ok writes tail, pc⟩
 termination_by rows.size - i
 decreasing_by unfold nextIndex; omega
 

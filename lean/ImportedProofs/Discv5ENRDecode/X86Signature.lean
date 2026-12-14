@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86FieldTest
 
 namespace Discv5.ENRDecode.X86_64
@@ -49,7 +50,7 @@ theorem signature_checked {wire : ByteArray} (wf : WellFormed rows wire)
     (size : wire.size ≤ 300) (pc : t.rip = base + 150#64) (r : AtRoot s t rows)
     (g : TableRights s a) (image : loaded (chunks layout) base t)
     (code : CodeAuthority (chunks layout) base a) :
-    ∃ trace u, LinkedReplay (family base layout) a t trace u ∧ AtRoot s u rows ∧
+    ∃ trace u, Limited 32 (family base layout) a t trace u ∧ AtRoot s u rows ∧
       u.regs.get .r13 = t.regs.get .r13 ∧ u.mem = t.mem ∧
       ((signatureShape rows ∧ u.rip = base + 186#64 ∧ u.regs.get .rcx = rowPtr s 1) ∨
        (¬signatureShape rows ∧ u.rip = base + 1158#64)) := by
@@ -60,7 +61,7 @@ theorem signature_checked {wire : ByteArray} (wf : WellFormed rows wire)
   rw [pc] at step
   by_cases short : rows.size ≤ 1
   · rw [if_pos short] at step
-    exact ⟨_, _, first, ready, rfl, rfl, .inr ⟨fun ok => by have := ok.1; omega,
+    exact ⟨_, _, ⟨first, by count_steps⟩, ready, rfl, rfl, .inr ⟨fun ok => by have := ok.1; omega,
       step.trans (by simp [BitVec.add_assoc])⟩⟩
   rw [if_neg short] at step
   have inside : 1 < rows.size := by omega
@@ -80,11 +81,11 @@ theorem signature_checked {wire : ByteArray} (wf : WellFormed rows wire)
     obtain ⟨last, final, key, dest⟩ := check_signature_length ready' g middle target cursor inside length
     have done := second.append (Run.replay (b := .at175) last middle
       (second.keeps_code ⟨code.code, code.separate⟩ image) code)
-    refine ⟨_, _, done, final, rfl, rfl, ?_⟩
+    refine ⟨_, _, ⟨done, by count_steps⟩, final, rfl, rfl, ?_⟩
     by_cases right : (recordAt rows 1).length = 64
     · exact .inl ⟨⟨inside, bytes, right⟩, dest.trans (if_pos right), key⟩
     · exact .inr ⟨fun ok => right ok.2.2, dest.trans (if_neg right)⟩
   · rw [if_neg bytes] at next
-    exact ⟨_, _, second, ready', rfl, rfl, .inr ⟨fun ok => bytes ok.2.1, next.trans (by simp [BitVec.add_assoc])⟩⟩
+    exact ⟨_, _, ⟨second, by count_steps⟩, ready', rfl, rfl, .inr ⟨fun ok => bytes ok.2.1, next.trans (by simp [BitVec.add_assoc])⟩⟩
 
 end Discv5.ENRDecode.X86_64

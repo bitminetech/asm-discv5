@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86ValueAddress
 import ImportedProofs.Discv5ENRDecode.RowGeometry
 
@@ -75,29 +76,29 @@ theorem ScanState.prepare (r : ScanState s t a off wire rows)
     (i : Nat) (index : (t.regs.get .r15).toNat = i) (inside : i < rows.size)
     (args : KeyArguments s t off (recordAt rows i))
     (bound : (recordAt rows i).offset + (recordAt rows i).length ≤ wire.size) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 48 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
       ((u.rip = base + 455#64 ∧ PairSetup s t u off wire rows i) ∨
         (u.rip = base + 1158#64 ∧ (128 ≤ pairCount s t.mem ∨ rows.size ≤ i + 1))) := by
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨h.code.code, h.code.separate⟩
   obtain ⟨first, state, count, limit⟩ := r.limit args pc g h.toCountRights w o image
   split at limit
-  next full => exact ⟨_, _, first, state, .inr ⟨limit, .inl full⟩⟩
+  next full => exact ⟨_, _, ⟨first, by count_steps⟩, state, .inr ⟨limit, .inl full⟩⟩
   next available =>
     obtain ⟨second, state', cursor, present⟩ := state.value_guard g limit (first.keeps_code keep image)
       h.code i index inside
     have both := first.append second
     split at present
-    next absent => exact ⟨_, _, both, state', .inr ⟨present, .inr absent⟩⟩
+    next absent => exact ⟨_, _, ⟨both, by count_steps⟩, state', .inr ⟨present, .inr absent⟩⟩
     next existsValue =>
       have room := Nat.lt_of_not_ge available
       have addr : (valueGuard (pairLimit t)).regs.get .r10 = localRead s t.mem 16 := count
-      obtain ⟨_, third, result, here, ptr, scale⟩ := state'.address present
+      obtain ⟨_, ⟨third, addressBound⟩, result, here, ptr, scale⟩ := state'.address present
         (both.keeps_code keep image) h.code _ cursor (by rw [addr]; exact room)
       have later := Nat.lt_of_not_ge existsValue
       have prior := args.previous r.regs g (h.not_end parsed i later) bound
       obtain ⟨_, saved, out⟩ := r.remember args g h.toCountRights w o
       rw [addr] at scale
-      exact ⟨_, valueReady t, both.append third, result,
+      exact ⟨_, valueReady t, ⟨both.append third, by count_steps⟩, result,
         .inl ⟨here, ⟨args.ptr, args.width⟩, prior, rfl, ptr, saved 16 (by decide), saved 24 (by decide),
           scale, out, later, room⟩⟩
 

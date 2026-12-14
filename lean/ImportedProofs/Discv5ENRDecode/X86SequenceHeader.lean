@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86Signature
 
 namespace Discv5.ENRDecode.X86_64
@@ -60,7 +61,7 @@ set_option maxHeartbeats 3500000
 theorem sequence_header (pc : t.rip = base + 186#64) (r : AtRoot s t rows)
     (cursor : t.regs.get .rcx = rowPtr s 1) (g : TableRights s a)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a) :
-    ∃ trace u, LinkedReplay (family base layout) a t trace u ∧ AtRoot s u rows ∧
+    ∃ trace u, Limited 32 (family base layout) a t trace u ∧ AtRoot s u rows ∧
       u.regs.get .r13 = t.regs.get .r13 ∧ u.mem = localWrite s t.mem 40 (rowPtr s 1) ∧
       u.mem.readSize .q (localBase s + 40#64) = rowPtr s 1 ∧
       (((2 < rows.size ∧ (recordAt rows 2).kind = .bytes) ∧
@@ -77,7 +78,7 @@ theorem sequence_header (pc : t.rip = base + 186#64) (r : AtRoot s t rows)
   rw [here] at step
   by_cases short : rows.size ≤ 2
   · rw [if_pos short] at step
-    exact ⟨_, _, first, counted, rfl, mem, saved, .inr ⟨fun ok => by have := ok.1; omega,
+    exact ⟨_, _, ⟨first, by count_steps⟩, counted, rfl, mem, saved, .inr ⟨fun ok => by have := ok.1; omega,
       step.trans (by simp [BitVec.add_assoc])⟩⟩
   rw [if_neg short] at step
   have inside : 2 < rows.size := by omega
@@ -88,7 +89,7 @@ theorem sequence_header (pc : t.rip = base + 186#64) (r : AtRoot s t rows)
   have second := first.append (Run.replay (b := .at202) test' pc'
     (first.keeps_code ⟨code.code, code.separate⟩ image) code)
   rw [pc'] at next
-  refine ⟨_, _, second, ready', rfl, mem, saved, ?_⟩
+  refine ⟨_, _, ⟨second, by count_steps⟩, ready', rfl, mem, saved, ?_⟩
   by_cases bytes : (recordAt rows 2).kind = .bytes
   · rw [if_pos bytes] at next
     exact .inl ⟨⟨inside, bytes⟩, next.trans (by simp [BitVec.add_assoc]), field⟩

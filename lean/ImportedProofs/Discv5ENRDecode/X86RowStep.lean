@@ -41,7 +41,7 @@ theorem Cursor.step (c : Cursor base s t off wire i n flags prev)
     (r : ScanState s t a off wire rows) (ctx : ScanContext base layout a s extent off wire)
     (img : ScanImages base layout t) (wf : WellFormed rows wire)
     (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows) (inside : i < rows.size) :
-    ∃ u, ScanPath base layout a t u ∧ ScanState s u a off wire rows ∧
+    ∃ u, ScanPath base layout a t u 4620 ∧ ScanState s u a off wire rows ∧
       ((¬Admits wire rows prev i n ∧ u.rip = base + 1158#64) ∨
        (Admits wire rows prev i n ∧
          Cursor base s u off wire (nextIndex rows i) (n+1)
@@ -54,7 +54,8 @@ theorem Cursor.step (c : Cursor base s t off wire i n flags prev)
     have current := img.after ctx (.parent initial)
     obtain ⟨_, y, setupRun, ready, test⟩ := state.prepare pc current.parent ctx.table ctx.mapping ctx.input
       ctx.output parsed i idx inside args fit
-    have first := ScanPath.parent (initial.append setupRun)
+    have first := ScanPath.parent (limit := 4298) ⟨initial.1.append setupRun.1, by
+      rw [List.length_append]; exact Nat.add_le_add initial.2 setupRun.2⟩
     rcases test with ⟨here, setup⟩ | ⟨endPC, invalid⟩
     · obtain ⟨u, last, final, result⟩ := ready.iterate ctx (img.after ctx first) wf here setup idx fit
       refine ⟨u, first.trans last, final, ?_⟩
@@ -65,11 +66,11 @@ theorem Cursor.step (c : Cursor base s t off wire i n flags prev)
         rw [mem, c.count, c.mask] at cursor
         exact .inr ⟨⟨ok, room, setup.present, good⟩, cursor, iteration⟩
     · rw [mem, c.count] at invalid
-      refine ⟨y, first, ready, .inl ⟨?_, endPC⟩⟩
+      refine ⟨y, first.relax (by decide), ready, .inl ⟨?_, endPC⟩⟩
       intro yes
       have := yes.room
       have := yes.present
       omega
-  · exact ⟨x, .parent initial, state, .inl ⟨fun yes => no yes.valid, bad⟩⟩
+  · exact ⟨x, .relax (.parent initial) (by decide), state, .inl ⟨fun yes => no yes.valid, bad⟩⟩
 
 end Discv5.ENRDecode.X86_64

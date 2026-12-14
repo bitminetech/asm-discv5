@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86Stride
 
 namespace Discv5.ENRDecode.X86_64
@@ -62,17 +63,17 @@ theorem ScanState.key (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 295#64) (g : TableRights s a)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a)
     (i : Nat) (index : (t.regs.get .r15).toNat = i) (inside : i < rows.size) :
-    ∃ seen, LinkedReplay (family base layout) a t seen (keyChecked t) ∧
+    ∃ seen, Limited 12 (family base layout) a t seen (keyChecked t) ∧
     ScanState s (keyChecked t) a off wire rows ∧ (keyChecked t).regs.get .rcx = rowPtr s i ∧
     (keyChecked t).rip = if (recordAt rows i).kind = .bytes then base + 325#64 else base + 1158#64 := by
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨code.code, code.separate⟩
   obtain ⟨first, state, here⟩ := r.guard g pc image code
   rw [index, if_neg (Nat.not_le.mpr inside)] at here
-  obtain ⟨_, next, state', here', addr⟩ := state.stride_key here (first.keeps_code keep image) code
+  obtain ⟨_, ⟨next, nextBound⟩, state', here', addr⟩ := state.stride_key here (first.keeps_code keep image) code
   have atIndex : ((scanGuard t).regs.get .r15).toNat = i := index
   rw [atIndex] at addr
   obtain ⟨last, result⟩ := state'.kind here' g i inside addr
     ((first.append next).keeps_code keep image) code
-  exact ⟨_, (first.append next).append last, result⟩
+  exact ⟨_, ⟨(first.append next).append last, by count_steps⟩, result⟩
 
 end Discv5.ENRDecode.X86_64

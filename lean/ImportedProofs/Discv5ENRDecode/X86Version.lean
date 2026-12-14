@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86IdentitySize
 
 namespace Discv5.ENRDecode.X86_64
@@ -31,7 +32,7 @@ theorem ScanState.version_test (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 585#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : value.offset + 2 ≤ wire.size) :
-    ∃ seen, LinkedReplay (family base layout) a t seen (versionTest t) ∧
+    ∃ seen, Limited 16 (family base layout) a t seen (versionTest t) ∧
       ScanState s (versionTest t) a off wire rows ∧
       (versionTest t).rip = if matchesName .w (halfValue (wireHalf wire value.offset)) 2
         then base + 600#64 else base + 1158#64 := by
@@ -56,7 +57,7 @@ theorem ScanState.version_test (r : ScanState s t a off wire rows)
     (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code
   have bytes : (versionHalf t).regs.get .rcx = halfValue (wireHalf wire value.offset) :=
     half_read r.bytes .rcx .r8 4 _ args.payload fit
-  refine ⟨_, first.append second, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  refine ⟨_, ⟨first.append second, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, ?_⟩
   have cmp := name_decision (t := versionHalf t) table ptr .w .rcx 2 5 558 6 (by decide)

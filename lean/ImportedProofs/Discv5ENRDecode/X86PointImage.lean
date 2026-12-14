@@ -33,11 +33,14 @@ set_option maxHeartbeats 3000000
 
 variable {p : Val} {extent : Nat}
 
-theorem ScanPath.keeps_unwritable (path : ScanPath base layout a t u)
+variable {fuel : Nat}
+
+theorem ScanPath.keeps_unwritable (path : ScanPath base layout a t u fuel)
     (p : Val) (readonly : ¬a.writable p) : u.mem.read p = t.mem.read p := by
   induction path with
   | idle => rfl
-  | parent run => exact run.keeps_unwritable p readonly
+  | relax _ _ ih => exact ih
+  | parent run => exact run.1.keeps_unwritable p readonly
   | load _ run =>
     rw [run.memory]
     exact run.call.keeps_unwritable p readonly
@@ -67,7 +70,7 @@ structure PointAuthority (ptr : Val) (a : Authority) : Prop where
   fixed : ∀ p, (pointRegion ptr).Contains p → ¬a.writable p
 
 theorem PointImage.after (img : PointImage p t) (rights : PointAuthority p a)
-    (path : ScanPath base layout a t u) : PointImage p u := by
+    (path : ScanPath base layout a t u fuel) : PointImage p u := by
   have fit := rights.read.extent
   have same (q : Val) (inside : (pointRegion p).Contains q) :=
     path.keeps_unwritable q (rights.fixed q inside)

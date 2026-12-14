@@ -44,7 +44,7 @@ theorem SequenceReady.result (r : SequenceReady s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
     (pc : t.rip = base + 256#64) (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows)
     (shape : Portable.acceptedPrefix wire rows) {capacity : Nat} (enough : 10240 ≤ capacity) :
-    ∃ u, ScanPath base layout a t u ∧ ScanState s u a off wire rows ∧
+    ∃ u, ScanPath base layout a t u 1400000 ∧ ScanState s u a off wire rows ∧
       ((reference capacity wire = .invalidRecord ∧ u.rip = base + 1158#64) ∨
        (u.rip = base + 929#64 ∧ ∃ record point,
          ScanResult s u off wire rows (scanMemory s t.mem t.regs.rax) record point)) := by

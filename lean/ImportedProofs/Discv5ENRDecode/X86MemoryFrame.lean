@@ -83,28 +83,29 @@ theorem Execution.stable (d : DecoderContext base layout a pointAuth verifyAuth 
   | trans _ _ first last => exact first.trans last
 
 theorem DecoderEntry.framed (d : DecoderEntry base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire) :
-    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire s out ∧ Finished s out wire ∧ Stable a s out := by
+    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire s out instructionBudget ∧ Finished s out wire ∧ Stable a s out := by
   by_cases enough : 10240 ≤ scratchCapacity s
   · by_cases small : 0 < wire.size ∧ wire.size ≤ 300
     · obtain ⟨out, path, done⟩ := d.execute
-      obtain ⟨_, run⟩ := path.observe
+      obtain ⟨_, run, _⟩ := path.observe
       exact ⟨out, path, done, run.stable (d.context enough small)⟩
     · have h := d.count enough
       obtain ⟨bad, t, _, _, out, clear, steps, returned, status, _⟩ := h.reject_length enough (by omega)
-      exact ⟨out, .trans (.clear clear) (.parent steps), .invalid returned status enough bad,
-        (clear.stable h.toClearRights).trans steps.keeps_unwritable⟩
+      exact ⟨out, .relax (.trans (.clear clear) (.parent steps)) (by unfold instructionBudget; omega), .invalid returned status enough bad,
+        (clear.stable h.toClearRights).trans steps.1.keeps_unwritable⟩
   · have short := Nat.lt_of_not_ge enough
     obtain ⟨_, out, path, returned, status, unchanged⟩ := d.gate.small short
     have result : reference (scratchCapacity s) wire = .bufferTooSmall := by
       unfold reference referenceUsing
       rw [if_pos short]
-    refine ⟨out, .parent path, ⟨⟨_, returned⟩, ?_, ?_, fun _ => unchanged⟩, path.keeps_unwritable⟩
+    refine ⟨out, .relax (.parent path) (by unfold instructionBudget; omega), ⟨⟨_, returned⟩, ?_, ?_, fun _ => unchanged⟩, path.1.keeps_unwritable⟩
     · rw [result]; exact status
     · rw [result]; intro _ h; contradiction
 
 structure SerialResult (outer : BorrowScope) (s out : Cpu) (wire : ByteArray) (obs : List Observation) : Prop where
   finished : Finished s out wire
   platform : platformState out = platformState s
+  bounded : obs.length ≤ instructionBudget
   safe : Safe outer obs
   preserved : ∀ p, ¬outer.exclusive p → out.mem.read p = s.mem.read p
 
@@ -113,8 +114,8 @@ theorem DecoderEntry.serial (d : DecoderEntry base layout a pointAuth verifyAuth
     ∃ out obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire s obs out ∧
       SerialResult outer s out wire obs := by
   obtain ⟨out, path, done, stable⟩ := d.framed
-  obtain ⟨obs, run⟩ := path.observe
-  exact ⟨out, obs, run, done, path.platform df, run.safe g,
+  obtain ⟨obs, run, bound⟩ := path.observe
+  exact ⟨out, obs, run, done, path.platform df, bound, run.safe g,
     fun p fixed => stable p (fun write => fixed (g.caller.write p write))⟩
 
 end Discv5.ENRDecode.X86_64

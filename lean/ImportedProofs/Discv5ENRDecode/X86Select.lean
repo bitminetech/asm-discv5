@@ -27,20 +27,20 @@ variable {key value : Record}
 open Portable (wireRowBytes)
 open EthLib.Networking.Enr (KEY_ID KEY_IP KEY_IP6 KEY_UDP KEY_UDP6)
 
-theorem Chosen.prepend {dest : Val} {trace}
-    (c : Chosen base layout a s u off wire rows key value dest)
+theorem Chosen.prepend {dest : Val} {trace : List Crypto.X86_64.Event} {before after : Nat}
+    (c : Chosen before base layout a s u off wire rows key value dest)
     (first : LinkedReplay (family base layout) a t trace u) (mem : u.mem = t.mem)
-    (cursor : u.regs.get .r15 = t.regs.get .r15) :
-    Chosen base layout a s t off wire rows key value dest := by
-  obtain ⟨_, _, last, state, args, cur, memory, pc⟩ := c
-  exact ⟨_, _, first.append last, state, args, cur.trans cursor, memory.trans mem, pc⟩
+    (cursor : u.regs.get .r15 = t.regs.get .r15) (fits : trace.length + before ≤ after) :
+    Chosen after base layout a s t off wire rows key value dest := by
+  obtain ⟨_, _, ⟨last, bound⟩, state, args, cur, memory, pc⟩ := c
+  exact ⟨_, _, ⟨first.append last, by count_steps⟩, state, args, cur.trans cursor, memory.trans mem, pc⟩
 
 theorem ScanState.from9 (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (names : NameMapping base layout a s)
     (pc : t.rip = base + 827#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + key.length ≤ wire.size) (small : wire.size ≤ 300) :
-    Chosen base layout a s t off wire rows key value
+    Chosen 50 base layout a s t off wire rows key value
       (if key.length = 9 then pairDest9 (wireRowBytes wire key) else 886) := by
   obtain ⟨first, state, next, here⟩ := r.nine_size pc image h.code args (by omega)
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨h.code.code, h.code.separate⟩
@@ -48,17 +48,17 @@ theorem ScanState.from9 (r : ScanState s t a off wire rows)
   next yes =>
     rw [if_pos yes]
     exact (state.choose9 h names here (first.keeps_code keep image)
-      (first.keeps_code names.code table) next fit yes).prepend first rfl rfl
+      (first.keeps_code names.code table) next fit yes).prepend first rfl rfl (by count_steps)
   next no =>
     rw [if_neg no]
-    exact ⟨_, _, first, state, next, rfl, rfl, here⟩
+    exact ⟨_, _, ⟨first, by count_steps⟩, state, next, rfl, rfl, here⟩
 
 theorem ScanState.from4 (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (names : NameMapping base layout a s)
     (pc : t.rip = base + 772#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + key.length ≤ wire.size) (small : wire.size ≤ 300) :
-    Chosen base layout a s t off wire rows key value
+    Chosen 75 base layout a s t off wire rows key value
       (if key.length = 4 then pairDest4 (wireRowBytes wire key) else
        if key.length = 9 then pairDest9 (wireRowBytes wire key) else 886) := by
   obtain ⟨first, state, next, here⟩ := r.four_size pc image h.code args (by omega)
@@ -67,18 +67,18 @@ theorem ScanState.from4 (r : ScanState s t a off wire rows)
   next yes =>
     rw [if_pos yes]
     exact (state.choose4 h names here (first.keeps_code keep image)
-      (first.keeps_code names.code table) next fit yes).prepend first rfl rfl
+      (first.keeps_code names.code table) next fit yes).prepend first rfl rfl (by count_steps)
   next no =>
     rw [if_neg no]
     exact (state.from9 h names here (first.keeps_code keep image)
-      (first.keeps_code names.code table) next fit small).prepend first rfl rfl
+      (first.keeps_code names.code table) next fit small).prepend first rfl rfl (by count_steps)
 
 theorem ScanState.from3 (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (names : NameMapping base layout a s)
     (pc : t.rip = base + 651#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + key.length ≤ wire.size) (small : wire.size ≤ 300) :
-    Chosen base layout a s t off wire rows key value
+    Chosen 100 base layout a s t off wire rows key value
       (if key.length = 3 then pairDest3 (wireRowBytes wire key) else
        if key.length = 4 then pairDest4 (wireRowBytes wire key) else
        if key.length = 9 then pairDest9 (wireRowBytes wire key) else 886) := by
@@ -88,11 +88,11 @@ theorem ScanState.from3 (r : ScanState s t a off wire rows)
   next yes =>
     rw [if_pos yes]
     exact (state.choose3 h names here (first.keeps_code keep image)
-      (first.keeps_code names.code table) next fit yes).prepend first rfl rfl
+      (first.keeps_code names.code table) next fit yes).prepend first rfl rfl (by count_steps)
   next no =>
     rw [if_neg no]
     exact (state.from4 h names here (first.keeps_code keep image)
-      (first.keeps_code names.code table) next fit small).prepend first rfl rfl
+      (first.keeps_code names.code table) next fit small).prepend first rfl rfl (by count_steps)
 
 theorem ScanState.select_name (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (names : NameMapping base layout a s)
@@ -100,7 +100,7 @@ theorem ScanState.select_name (r : ScanState s t a off wire rows)
     (image : loaded (chunks layout) base t) (table : loaded nameImage (namePtr base) t)
     (args : Dispatch base s t off key value)
     (fit : key.offset + key.length ≤ wire.size) (small : wire.size ≤ 300) :
-    Chosen base layout a s t off wire rows key value (selected (wireRowBytes wire key)) := by
+    Chosen 100 base layout a s t off wire rows key value (selected (wireRowBytes wire key)) := by
   have len : (wireRowBytes wire key).size = key.length := by
     rw [wireRowBytes, ByteArray.size_extract, Nat.min_eq_left fit, Nat.add_sub_cancel_left]
   rw [selected_length _ len]

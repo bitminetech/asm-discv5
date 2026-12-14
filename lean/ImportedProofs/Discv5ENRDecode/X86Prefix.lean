@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86Payload
 
 namespace Discv5.ENRDecode.X86_64
@@ -37,7 +38,7 @@ theorem Parsed.prefix_check (p : Parsed base layout a s t u extent off wire len 
     (sep : ParseSeparation base layout s) (g : TableRights s a)
     (w : WireRights s a base layout off wire)
     (ok : Discv5.RLPDecode.reference .enr wire = .ok rows) :
-    ∃ seen v, LinkedReplay (family base layout) a u seen v ∧ AtRoot s v rows ∧
+    ∃ seen v, Limited 160 (family base layout) a u seen v ∧ AtRoot s v rows ∧
       ((acceptedPrefix wire rows ∧ v.rip = base + 251#64 ∧ PrefixReady s u v off rows) ∨
        (¬acceptedPrefix wire rows ∧ v.rip = base + 1158#64)) := by
   obtain ⟨status, frame⟩ := p.status_replay run h sep
@@ -54,13 +55,13 @@ theorem Parsed.prefix_check (p : Parsed base layout a s t u extent off wire len 
   have first := status.append (Run.replay (b := .at118) top pc (status.keeps_code code image) h.code)
   obtain ⟨root, splitPC⟩ := check_root regs frame table g pc wf.nonempty
   by_cases list : (recordAt rows 0).kind = .list
-  case neg => exact ⟨_, _, first, root, .inr ⟨fun accepted => list accepted.1, splitPC.trans (if_neg list)⟩⟩
+  case neg => exact ⟨_, _, ⟨first, by count_steps⟩, root, .inr ⟨fun accepted => list accepted.1, splitPC.trans (if_neg list)⟩⟩
   rw [if_pos list] at splitPC
-  obtain ⟨_, v, sigRun, state, ptr, mem, sig⟩ := signature_checked wf len.2 splitPC root g
+  obtain ⟨_, v, ⟨sigRun, sigBound⟩, state, ptr, mem, sig⟩ := signature_checked wf len.2 splitPC root g
     (first.keeps_code code image) h.code
   have second := first.append sigRun
   rcases sig with ⟨sig, next, cursor⟩ | ⟨reject, next⟩
-  · obtain ⟨_, b, headerRun, state', ptr', mem', saved, header⟩ := sequence_header next state cursor g
+  · obtain ⟨_, b, ⟨headerRun, headerBound⟩, state', ptr', mem', saved, header⟩ := sequence_header next state cursor g
       (second.keeps_code code image) h.code
     have third := second.append headerRun
     rcases header with ⟨fields, here, seq⟩ | ⟨reject, here⟩
@@ -71,15 +72,15 @@ theorem Parsed.prefix_check (p : Parsed base layout a s t u extent off wire len 
       have payload : Payload a b.mem (b.regs.get .r13) wire := by
         rw [memory, address]
         exact w.prefix_payload (p.wire_payload run h w) rows
-      obtain ⟨_, z, last, state'', ptr'', mem'', outcome⟩ := sequence_value here state' seq g
+      obtain ⟨_, z, ⟨last, lastBound⟩, state'', ptr'', mem'', outcome⟩ := sequence_value here state' seq g
         (third.keeps_code code image) h.code wf len.2 fields payload
-      refine ⟨_, _, third.append last, state'', ?_⟩
+      refine ⟨_, _, ⟨third.append last, by count_steps⟩, state'', ?_⟩
       rcases outcome with ⟨shape, hit, start, count⟩ | ⟨reject, miss⟩
       · rw [address] at start
         exact .inl ⟨⟨list, sig, shape⟩, hit, ptr''.trans address, mem''.trans memory,
           by rw [mem'']; exact saved, start, count⟩
       · exact .inr ⟨fun accepted => reject accepted.2.2, miss⟩
-    · exact ⟨_, _, third, state', .inr ⟨fun accepted => reject accepted.2.2.1, here⟩⟩
-  · exact ⟨_, _, second, state, .inr ⟨fun accepted => reject accepted.2.1, next⟩⟩
+    · exact ⟨_, _, ⟨third, by count_steps⟩, state', .inr ⟨fun accepted => reject accepted.2.2.1, here⟩⟩
+  · exact ⟨_, _, ⟨second, by count_steps⟩, state, .inr ⟨fun accepted => reject accepted.2.1, next⟩⟩
 
 end Discv5.ENRDecode.X86_64

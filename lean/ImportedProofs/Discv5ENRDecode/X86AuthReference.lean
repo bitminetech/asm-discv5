@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86VerifyBranch
 
 namespace Discv5.ENRDecode.X86_64
@@ -75,7 +76,7 @@ theorem RequiredRecord.authenticate (required : RequiredRecord wire rows record 
 
 theorem EntryRights.accept (h : EntryRights base layout a s)
     (pc : t.rip = base + 1154#64) (f : Frame s t) (image : loaded (chunks layout) base t) :
-    ∃ events out, LinkedReplay (family base layout) a t events out ∧
+    ∃ events out, Limited 16 (family base layout) a t events out ∧
       Returned s (success t) out ∧ out.regs.get .rax = 0 ∧ out.mem = t.mem := by
   have start := run_success a t f.live (by
     rw [pc, BitVec.add_assoc]
@@ -87,6 +88,9 @@ theorem EntryRights.accept (h : EntryRights base layout a s)
   have done := leave_effect s (success t) post.live h.target post.stack post.link post.saved
   have tail := leave_replay top (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code
     (leave_grants post.live post.stack h.restore) done.live
-  exact ⟨_, _, first.append tail, done, done.status, done.memory⟩
+  exact ⟨_, _, ⟨first.append tail, by
+    rw [List.length_append, Crypto.P256.PointLoad.X86_64.parent_trace_length,
+      Crypto.P256.PointLoad.X86_64.parent_trace_length]
+    decide⟩, done, done.status, done.memory⟩
 
 end Discv5.ENRDecode.X86_64

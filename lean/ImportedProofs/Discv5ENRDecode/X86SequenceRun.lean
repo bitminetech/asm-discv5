@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86LoadFrame
 
 namespace Discv5.ENRDecode.X86_64
@@ -43,15 +44,15 @@ theorem Parsed.prefix_result (p : Parsed base layout a s t u extent off wire len
     (ok : Discv5.RLPDecode.reference .enr wire = .ok rows)
     {size : Nat} (enough : 10240 ≤ size) :
     (reference size wire = .invalidRecord ∧ ¬acceptedPrefix wire rows ∧
-      ∃ seen v out, LinkedReplay (family base layout) a u seen out ∧
+      ∃ seen v out, Limited 192 (family base layout) a u seen out ∧
         Returned s (badRecord v) out ∧ out.regs.get .rax = 4 ∧ out.mem = v.mem) ∨
     (acceptedPrefix wire rows ∧ ∃ seen v z access,
-      LinkedReplay (family base layout) a u seen v ∧
+      Limited 160 (family base layout) a u seen v ∧
       Loaded base layout a .sequence v z (recordAt rows 2).length access ∧
       z.rip = base + 256#64 ∧ SequenceReady s z a off wire rows ∧
       loaded (chunks layout) base z ∧ loaded loadImage (loadBase base) z ∧
       ParseRegisters s v ∧ PrefixReady s u v off rows) := by
-  obtain ⟨seen, v, steps, r, branch⟩ := p.prefix_check run h sep g w ok
+  obtain ⟨seen, v, ⟨steps, stepBound⟩, r, branch⟩ := p.prefix_check run h sep g w ok
   have code : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a :=
     ⟨h.code.code, h.code.separate⟩
   have image := steps.keeps_code code (p.image run h sep)
@@ -67,12 +68,12 @@ theorem Parsed.prefix_result (p : Parsed base layout a s t u extent off wire len
       yes.2.2.2.1 ready.start ready.count bytes w valid fields.2
     have keep := (call.frame r.regs h).locals.word (j := 40) (by decide)
     have payload := congrArg (fun regs : Regs => regs.r13) call.returns.registers
-    refine .inr ⟨yes, seen, v, z, access, steps, call, call.pc, ⟨call.root r h, payload.trans ready.payload,
+    refine .inr ⟨yes, seen, v, z, access, ⟨steps, stepBound⟩, call, call.pc, ⟨call.root r h, payload.trans ready.payload,
       ?_, keep.trans ready.signature, number⟩, call.keeps_code code image,
       call.keeps_code (m.authority h.toClearRights) callee, r.regs, ready⟩
     rw [call.memory]
     exact bytes.push h w r.regs _
-  · obtain ⟨_, out, tail, returned, status, mem⟩ := h.toEntryRights.reject pc r.frame image
-    exact .inl ⟨badRecordPrefixReference enough ok bad, bad, _, v, out, steps.append tail, returned, status, mem⟩
+  · obtain ⟨_, out, ⟨tail, tailBound⟩, returned, status, mem⟩ := h.toEntryRights.reject pc r.frame image
+    exact .inl ⟨badRecordPrefixReference enough ok bad, bad, _, v, out, ⟨steps.append tail, by count_steps⟩, returned, status, mem⟩
 
 end Discv5.ENRDecode.X86_64

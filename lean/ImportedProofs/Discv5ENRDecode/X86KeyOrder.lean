@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86OrderStart
 
 namespace Discv5.ENRDecode.X86_64
@@ -30,7 +31,7 @@ theorem ScanState.order (r : ScanState s t a off wire rows)
     (ptr : t.regs.get .rdi = localRead s t.mem 8)
     (args : KeyArguments s t off key) (fit : key.offset + key.length ≤ wire.size)
     (len : wire.size ≤ 300) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 4220 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
       u.mem = t.mem ∧ u.regs.get .r15 = t.regs.get .r15 ∧ KeyArguments s u off key ∧
       u.rip = if keyLt (wireRowBytes wire prev) (wireRowBytes wire key)
         then base + 402#64 else base + 1158#64 := by
@@ -47,9 +48,11 @@ theorem ScanState.order (r : ScanState s t a off wire rows)
       simp [rowBytes]
     · rw [count, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       simp [rowBytes]
-  obtain ⟨_, u, steps, frame, result⟩ := inputs.loop state.regs.live here 0 (Nat.zero_le _) rfl
+  obtain ⟨_, u, ⟨steps, cost⟩, frame, result⟩ := inputs.loop state.regs.live here 0 (Nat.zero_le _) rfl
     (start.keeps_code ⟨code.code, code.separate⟩ image) code
-  refine ⟨_, u, start.append steps, frame.scan state, frame.mem, frame.index,
+  have size := before.fit
+  simp only [rowBytes, List.length_map, List.length_range] at cost
+  refine ⟨_, u, ⟨start.append steps, by count_steps⟩, frame.scan state, frame.mem, frame.index,
     ⟨frame.key.trans args.ptr, frame.width.trans args.width⟩, ?_⟩
   simpa only [List.drop_zero, row_bytes before.fit, row_bytes fit, keyLt] using result
 

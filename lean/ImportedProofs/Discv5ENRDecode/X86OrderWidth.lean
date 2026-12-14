@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86OrderCompare
 
 namespace Discv5.ENRDecode.X86_64
@@ -24,7 +25,7 @@ set_option maxRecDepth 14000
 
 theorem order_widths (live : t.ms = none) (pc : t.rip = base + 353#64)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ OrderFrame t u ∧
+    ∃ seen u, Limited 6 (family base layout) a t seen u ∧ OrderFrame t u ∧
       u.regs.get .rcx = t.regs.get .rcx ∧ u.rip =
         if (t.regs.get .rcx).toNat < (t.regs.get .r8).toNat then
           if (t.regs.get .rcx).toNat < (t.regs.get .rdx).toNat then base + 377#64 else base + 1158#64
@@ -45,7 +46,7 @@ theorem order_widths (live : t.ms = none) (pc : t.rip = base + 353#64)
         simp only [splitPC, BitVec.add_assoc]
         exact (code.code 1158 (by rw [size_eq]; decide)).1)
     have next := more.replay (b := .at368) splitPC (first.keeps_code keep image) code
-    refine ⟨_, nextLength t, first.append next, ⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, ?_⟩
+    refine ⟨_, nextLength t, ⟨first.append next, by count_steps⟩, ⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, ?_⟩
     simp only [nextLength, compareQ, jumped, compared, splitPC, cmp_ae, BitVec.add_assoc, if_pos earlier]
     change (if (t.regs.get .rdx).toNat ≤ (t.regs.get .rcx).toNat then base + 1158#64 else base + 377#64) = _
     split <;> split <;> first | rfl | omega
@@ -61,14 +62,14 @@ theorem order_widths (live : t.ms = none) (pc : t.rip = base + 353#64)
     rw [if_neg done]
     split at decision
     next short =>
-      exact ⟨_, bothLengths t, first.append second, ⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, decision.trans (if_pos short).symm⟩
+      exact ⟨_, bothLengths t, ⟨first.append second, by count_steps⟩, ⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, decision.trans (if_pos short).symm⟩
     next long =>
       have fail : Run a (bothLengths t) Block.at363.ops (jumpTo (bothLengths t) 790 5) :=
         run_jump a _ 790 5 live (by
           simp only [decision, BitVec.add_assoc]
           exact (code.code 1158 (by rw [size_eq]; decide)).1)
       have last := fail.replay (b := .at363) decision ((first.append second).keeps_code keep image) code
-      refine ⟨_, _, (first.append second).append last, ⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, ?_⟩
+      refine ⟨_, _, ⟨(first.append second).append last, by count_steps⟩, ⟨live, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, ?_⟩
       rw [if_neg long, jumpTo]; dsimp only
       rw [decision, BitVec.add_assoc, BitVec.add_assoc]; rfl
 

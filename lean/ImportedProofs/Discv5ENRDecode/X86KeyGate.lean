@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86KeyOrder
 
 namespace Discv5.ENRDecode.X86_64
@@ -41,16 +42,16 @@ theorem ScanState.key_gate (r : ScanState s t a off wire rows) (pc : t.rip = bas
     (wf : WellFormed rows wire) (len : wire.size ≤ 300)
     (previous : Option Record) (before : priorKey s t.mem off wire previous) :
     let key := recordAt rows i
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 4250 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
       u.mem = t.mem ∧ u.regs.get .r15 = t.regs.get .r15 ∧
       ((allowedKey wire key previous ∧ u.rip = base + 402#64 ∧ KeyArguments s u off key ∧
         key.offset + key.length ≤ wire.size) ∨ (¬allowedKey wire key previous ∧ u.rip = base + 1158#64)) := by
   dsimp only
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨code.code, code.separate⟩
-  obtain ⟨_, first, checked, cursor, kind⟩ := r.key pc g image code i index inside
+  obtain ⟨_, ⟨first, firstBound⟩, checked, cursor, kind⟩ := r.key pc g image code i index inside
   by_cases byte : (recordAt rows i).kind = .bytes
   case neg =>
-    exact ⟨_, _, first, checked, rfl, rfl, .inr ⟨fun yes => byte yes.1, kind.trans (if_neg byte)⟩⟩
+    exact ⟨_, _, ⟨first, by count_steps⟩, checked, rfl, rfl, .inr ⟨fun yes => byte yes.1, kind.trans (if_neg byte)⟩⟩
   rw [if_pos byte] at kind
   have fields := (wf.record i inside).2.2
   rw [byte] at fields
@@ -62,14 +63,14 @@ theorem ScanState.key_gate (r : ScanState s t a off wire rows) (pc : t.rip = bas
   change v.rip = if localRead s t.mem 8 = 0 then base + 402#64 else base + 346#64 at next
   cases previous with
   | none =>
-    exact ⟨_, v, head, state, rfl, rfl, .inl ⟨⟨byte, trivial⟩, next.trans (if_pos before), args, fields.2⟩⟩
+    exact ⟨_, v, ⟨head, by count_steps⟩, state, rfl, rfl, .inl ⟨⟨byte, trivial⟩, next.trans (if_pos before), args, fields.2⟩⟩
   | some prev =>
     change PreviousKey s t.mem off wire prev at before
     have ne : localRead s t.mem 8 ≠ 0 := before.ptr.symm ▸ before.nonzero
     rw [if_neg ne] at next
-    obtain ⟨_, u, last, final, mem, reg, key, decision⟩ :=
+    obtain ⟨_, u, ⟨last, lastBound⟩, final, mem, reg, key, decision⟩ :=
       state.order g next (head.keeps_code keep image) code before prior args fields.2 len
-    refine ⟨_, u, head.append last, final, mem, reg, ?_⟩
+    refine ⟨_, u, ⟨head.append last, by count_steps⟩, final, mem, reg, ?_⟩
     split at decision
     next lt => exact .inl ⟨⟨byte, lt⟩, decision, key, fields.2⟩
     next ge => exact .inr ⟨fun yes => ge yes.2, decision⟩

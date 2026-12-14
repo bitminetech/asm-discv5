@@ -56,26 +56,26 @@ theorem DecoderContext.from_parse (d : DecoderContext base layout a pointAuth ve
     (enough : 10240 ≤ scratchCapacity s)
     (run : Cleared base layout a s t events)
     (p : Parsed base layout a s t u extent off wire len trace) :
-    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire u out ∧ Finished s out wire := by
+    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire u out recordBudget ∧ Finished s out wire := by
   have h := d.scan.mapping
   cases parsed : Discv5.RLPDecode.reference .enr wire with
   | error failure =>
     obtain ⟨bad, _, out, steps, returned, status, _⟩ := p.reject run h d.separate enough parsed
-    exact ⟨out, .parent steps, .invalid returned status enough bad⟩
+    exact ⟨out, .relax (.parent steps) (by unfold recordBudget; omega), .invalid returned status enough bad⟩
   | ok rows =>
     rcases p.prefix_result run h d.separate d.scan.table d.scan.input d.scan.load d.scan.valid parsed enough with
       ⟨bad, _, _, _, out, steps, returned, status, _⟩ |
       ⟨shape, _, v, z, _, steps, call, pc, ready, _, _, regs, prepared⟩
-    · exact ⟨out, .parent steps, .invalid returned status enough bad⟩
+    · exact ⟨out, .relax (.parent steps) (by unfold recordBudget; omega), .invalid returned status enough bad⟩
     · have empty := p.blank run d.scan d.disjoint regs prepared call
-      have path : ScanPath base layout a u z := .trans (.parent steps) (.load .sequence call)
+      have path : ScanPath base layout a u z 230 := .trans (.parent steps) (.load .sequence call)
       have fixed := ((run.stable h.toClearRights).trans (p.stable d.write)).trans
         (show Stable a u z from path.keeps_unwritable)
       obtain ⟨out, tail, done⟩ := d.from_sequence enough parsed shape ready pc fixed empty
       exact ⟨out, .trans (.scan path) tail, done⟩
 
 theorem DecoderEntry.execute (d : DecoderEntry base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire) :
-    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire s out ∧ Finished s out wire := by
+    ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire s out instructionBudget ∧ Finished s out wire := by
   by_cases fits : 10240 ≤ scratchCapacity s
   · have h := d.count fits
     by_cases inside : 0 < wire.size ∧ wire.size ≤ 300
@@ -85,13 +85,13 @@ theorem DecoderEntry.execute (d : DecoderEntry base layout a pointAuth verifyAut
       obtain ⟨out, tail, done⟩ := c.from_parse fits clear p
       exact ⟨out, .trans (.clear clear) (.trans (.parse p) tail), done⟩
     · obtain ⟨bad, t, _, _, out, clear, steps, returned, status, _⟩ := h.reject_length fits (by omega)
-      exact ⟨out, .trans (.clear clear) (.parent steps), .invalid returned status fits bad⟩
+      exact ⟨out, .relax (.trans (.clear clear) (.parent steps)) (by unfold instructionBudget; omega), .invalid returned status fits bad⟩
   · have short := Nat.lt_of_not_ge fits
     obtain ⟨_, out, path, returned, status, frame⟩ := d.gate.small short
     have result : reference (scratchCapacity s) wire = .bufferTooSmall := by
       unfold reference referenceUsing
       rw [if_pos short]
-    refine ⟨out, .parent path, ⟨_, returned⟩, ?_, ?_, fun _ => frame⟩
+    refine ⟨out, .relax (.parent path) (by unfold instructionBudget; omega), ⟨_, returned⟩, ?_, ?_, fun _ => frame⟩
     · rw [result]; exact status
     · rw [result]; intro _ h; contradiction
 

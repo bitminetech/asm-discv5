@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86KeyCopy
 
 namespace Discv5.ENRDecode.X86_64
@@ -39,11 +40,11 @@ theorem ScanState.secp_branch (r : ScanState s t a off wire rows)
     (fit : value.offset + value.length ≤ wire.size) (small : wire.size ≤ 300) :
     ∃ u, ScanState s u a off wire rows ∧ u.regs.get .r15 = t.regs.get .r15 ∧
       ((value.length ≠ 33 ∧ u.rip = base + 1158#64 ∧ u.mem = t.mem ∧
-          ∃ seen, LinkedReplay (family base layout) a t seen u) ∨
+          ∃ seen, Limited 48 (family base layout) a t seen u) ∨
        (value.length = 33 ∧ u.rip = base + 886#64 ∧
-         ∃ v z first events last, LinkedReplay (family base layout) a t first v ∧ v.mem = t.mem ∧ ParseRegisters s v ∧
+         ∃ v z first events last, Limited 48 (family base layout) a t first v ∧ v.mem = t.mem ∧ ParseRegisters s v ∧
          Copied base layout a .key v z (keyAddress s off value) (compressedPtr s) 33 events ∧
-         LinkedReplay (family base layout) a z last u ∧ FieldFrame s off wire t.mem z.mem ∧
+         Limited 12 (family base layout) a z last u ∧ FieldFrame s off wire t.mem z.mem ∧
          readBytes z.mem (compressedPtr s) 33 = (rowBytes wire value).map UInt8.toBitVec ∧
          u.mem = localWrite s z.mem 24 (localRead s z.mem 24 ||| 2))) := by
   obtain ⟨first, state, next, branch⟩ := r.secp_size pc image h.code args (by omega)
@@ -65,8 +66,8 @@ theorem ScanState.secp_branch (r : ScanState s t a off wire rows)
     have done : (markField z 2).rip = base + 886#64 := by
       change z.rip + 6#64 = _
       rw [call.pc, BitVec.add_assoc]; rfl
-    exact ⟨_, result, cursor, .inr ⟨len, done, _, z, _, events, _, both, rfl, ready.regs, call, last, frame,
+    exact ⟨_, result, cursor, .inr ⟨len, done, _, z, _, events, _, ⟨both, by count_steps⟩, rfl, ready.regs, call, ⟨last, by count_steps⟩, frame,
       call.bytes.trans bytes, mem⟩⟩
-  next bad => exact ⟨_, state, rfl, .inl ⟨bad, branch, rfl, _, first⟩⟩
+  next bad => exact ⟨_, state, rfl, .inl ⟨bad, branch, rfl, _, ⟨first, by count_steps⟩⟩⟩
 
 end Discv5.ENRDecode.X86_64

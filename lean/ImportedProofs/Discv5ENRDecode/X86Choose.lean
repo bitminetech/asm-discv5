@@ -32,9 +32,9 @@ theorem ScanState.choose3 (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 657#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + key.length ≤ wire.size) (width : key.length = 3) :
-    Chosen base layout a s t off wire rows key value (pairDest3 (wireRowBytes wire key)) := by
+    Chosen 40 base layout a s t off wire rows key value (pairDest3 (wireRowBytes wire key)) := by
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨h.code.code, h.code.separate⟩
-  obtain ⟨_, first, state, next, jump, bits⟩ := r.three_read pc image h.code args (by omega)
+  obtain ⟨_, ⟨first, firstBound⟩, state, next, jump, bits⟩ := r.three_read pc image h.code args (by omega)
   obtain ⟨test, ready, again, data, here⟩ := state.udp_name names jump (first.keeps_code keep image)
     h.code (first.keeps_code names.code table) next bits width fit
   have both := first.append test
@@ -43,13 +43,13 @@ theorem ScanState.choose3 (r : ScanState s t a off wire rows)
   rw [udp] at here
   unfold pairDest3
   split at here
-  next yes => rw [if_pos yes]; exact ⟨_, _, both, ready, again, rfl, rfl, here⟩
+  next yes => rw [if_pos yes]; exact ⟨_, _, ⟨both, by count_steps⟩, ready, again, rfl, rfl, here⟩
   next no =>
     obtain ⟨last, done, final, dest⟩ := ready.ip6_name names here (both.keeps_code keep image)
       h.code (both.keeps_code names.code table) again data width fit
     rw [if_neg no]
     rw [ip] at dest
-    refine ⟨_, _, both.append last, done, final, rfl, rfl, ?_⟩
+    refine ⟨_, _, ⟨both.append last, by count_steps⟩, done, final, rfl, rfl, ?_⟩
     split at dest
     next yes => rw [if_pos yes]; exact dest
     next bad => rw [if_neg bad]; exact dest
@@ -59,11 +59,11 @@ theorem ScanState.choose4 (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 778#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + key.length ≤ wire.size) (width : key.length = 4) :
-    Chosen base layout a s t off wire rows key value (pairDest4 (wireRowBytes wire key)) := by
+    Chosen 40 base layout a s t off wire rows key value (pairDest4 (wireRowBytes wire key)) := by
   obtain ⟨first, state, next, here⟩ := r.four_name names pc image h.code table args (by omega)
   have udp : byteString [0x75,0x64,0x70,0x36] = KEY_UDP6 := by decide +kernel
   simp only [four_match width fit, udp] at here
-  refine ⟨_, _, first, state, next, rfl, rfl, ?_⟩
+  refine ⟨_, _, ⟨first, by count_steps⟩, state, next, rfl, rfl, ?_⟩
   unfold pairDest4
   split at here
   next yes => rw [if_pos yes]; exact here
@@ -74,7 +74,7 @@ theorem ScanState.choose9 (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 833#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + key.length ≤ wire.size) (width : key.length = 9) :
-    Chosen base layout a s t off wire rows key value (pairDest9 (wireRowBytes wire key)) := by
+    Chosen 40 base layout a s t off wire rows key value (pairDest9 (wireRowBytes wire key)) := by
   obtain ⟨first, state, next, here⟩ := r.eight_name names pc image h.code table args (by omega)
   have secp : byteString (secpPrefix ++ [0x31]) = keySecp256k1 := by decide +kernel
   have valid := nine_match width fit
@@ -85,12 +85,12 @@ theorem ScanState.choose9 (r : ScanState s t a off wire rows)
     obtain ⟨last, done, final, dest⟩ := state.ninth_name names here
       (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code (first.keeps_code names.code table)
       next (by omega)
-    refine ⟨_, _, first.append last, done, final, rfl, rfl, ?_⟩
+    refine ⟨_, _, ⟨first.append last, by count_steps⟩, done, final, rfl, rfl, ?_⟩
     split at dest
     next yes => rw [if_pos (valid.mp ⟨firstEight, yes⟩)]; exact dest
     next no => rw [if_neg (fun h => no (valid.mpr h).2)]; exact dest
   next no =>
     rw [if_neg (fun h => no (valid.mpr h).1)]
-    exact ⟨_, _, first, state, next, rfl, rfl, here⟩
+    exact ⟨_, _, ⟨first, by count_steps⟩, state, next, rfl, rfl, here⟩
 
 end Discv5.ENRDecode.X86_64

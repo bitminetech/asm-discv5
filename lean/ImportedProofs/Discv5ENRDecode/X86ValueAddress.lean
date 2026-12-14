@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86ValueGuard
 
 namespace Discv5.ENRDecode.X86_64
@@ -48,7 +49,7 @@ theorem ScanState.address (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 444#64) (image : loaded (chunks layout) base t)
     (code : CodeAuthority (chunks layout) base a) (j : Nat)
     (cursor : t.regs.get .rcx = BitVec.ofNat 64 j) (bound : (t.regs.get .r10).toNat < 128) :
-    ∃ seen, LinkedReplay (family base layout) a t seen (scaleField (selectValue t)) ∧
+    ∃ seen, Limited 16 (family base layout) a t seen (scaleField (selectValue t)) ∧
       ScanState s (scaleField (selectValue t)) a off wire rows ∧
       (scaleField (selectValue t)).rip = base + 455#64 ∧
       (scaleField (selectValue t)).regs.get .rcx = rowPtr s j ∧
@@ -68,7 +69,7 @@ theorem ScanState.address (r : ScanState s t a off wire rows)
   have third := Special.field.replay addr add.live ((first.append second).keeps_code keep image) code
     (by simp [Special.operation, Extra.data])
   rw [scale_step _ add.live] at third
-  refine ⟨_, (first.append second).append third, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  refine ⟨_, ⟨(first.append second).append third, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, ?_, ?_, scale_field _ bound⟩
   · change (selectValue t).rip + 4#64 = _

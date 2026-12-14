@@ -78,7 +78,7 @@ theorem ScanState.apply_pair (r : ScanState s t a off wire rows)
     (fit : (recordAt rows i).offset + (recordAt rows i).length ≤ wire.size) :
     let key := recordAt rows i
     let value := recordAt rows (i+1)
-    ∃ z u, ScanPath base layout a t u ∧ ScanState s u a off wire rows ∧
+    ∃ z u, ScanPath base layout a t u 290 ∧ ScanState s u a off wire rows ∧
       Published base s t z off wire (pairCount s v.mem) key value ∧
       u.regs.get .r15 = t.regs.get .r15 ∧
       fieldEffect s off wire value z.mem u.mem (action wire key value) ∧

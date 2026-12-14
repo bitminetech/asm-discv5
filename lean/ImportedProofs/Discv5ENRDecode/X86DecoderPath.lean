@@ -52,24 +52,34 @@ variable {events : List Discv5.Zero.X86_64.Observation}
   {sha keccak : Val} {sw kw : UInt32} {pointAuth verifyAuth : Authority}
   {z : Cpu} {capacity : Nat}
 
+def authenticationBudget : Nat :=
+  Discv5.Imported.Secp256k1Decompress.X86_64.maxSteps +
+  Discv5.Imported.Secp256k1Verify.X86_64.acceptedBound + 130000
+
+def scanBudget := 1400000 + (authenticationBudget + 16)
+def recordBudget := 230 + scanBudget
+def instructionBudget := 3300 + (617000 + recordBudget)
+
 /-- The concrete execution fragments before transferring them to the common scheduler. -/
 inductive DecoderPath (base : Val) (layout : LinkLayout) (a pointAuth verifyAuth : Authority)
     (sha keccak : Val) (sw kw : UInt32) (s : Cpu) (extent off : Nat) (wire : ByteArray) :
-    Cpu → Cpu → Prop
-  | parent {t u seen} (run : LinkedReplay (family base layout) a t seen u) :
-      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u
+    Cpu → Cpu → Nat → Prop
+  | parent {t u seen fuel} (run : Limited fuel (family base layout) a t seen u) :
+      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u fuel
   | clear {t events} (run : Cleared base layout a s t events) :
-      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire s t
+      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire s t 3300
   | parse {t u len trace} (run : Parsed base layout a s t u extent off wire len trace) :
-      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u
-  | scan {t u} (run : ScanPath base layout a t u) :
-      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u
+      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u 617000
+  | scan {t u fuel} (run : ScanPath base layout a t u fuel) :
+      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u fuel
   | auth {t u rows} (run : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u) :
-      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u
-  | trans {t u v}
-      (first : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u)
-      (last : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire u v) :
-      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t v
+      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u authenticationBudget
+  | trans {t u v l r}
+      (first : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u l)
+      (last : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire u v r) :
+      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t v (l + r)
+  | relax {t u l r} (path : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u l) (bound : l ≤ r) :
+      DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u r
 
 def scratchCapacity (s : Cpu) := (s.mem.readSize .q (s.regs.get .rsi)).toNat
 

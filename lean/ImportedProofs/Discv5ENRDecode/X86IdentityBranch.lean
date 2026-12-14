@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86HalfKey
 
 namespace Discv5.ENRDecode.X86_64
@@ -34,7 +35,7 @@ theorem ScanState.identity_branch (r : ScanState s t a off wire rows)
     (image : loaded (chunks layout) base t) (table : loaded nameImage (namePtr base) t)
     (args : Dispatch base s t off key value)
     (fit : value.offset + value.length ≤ wire.size) (size : wire.size ≤ 300) :
-    ∃ seen u, LinkedReplay (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 40 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
       u.regs.get .r15 = t.regs.get .r15 ∧
       ((validIdentity wire value ∧ u.rip = base + 886#64 ∧
         u.mem = localWrite s t.mem 24 (localRead s t.mem 24 ||| 1)) ∨
@@ -43,16 +44,16 @@ theorem ScanState.identity_branch (r : ScanState s t a off wire rows)
   obtain ⟨first, state, ready, here⟩ := r.identity_size pc image h.code args (by omega)
   split at here
   next two =>
-    obtain ⟨_, next, state', jump⟩ := state.version_test h names here (first.keeps_code keep image)
+    obtain ⟨_, ⟨next, versionBound⟩, state', jump⟩ := state.version_test h names here (first.keeps_code keep image)
       (first.keeps_code names.code table) ready (by omega)
     have both := first.append next
     split at jump
     next valid =>
       obtain ⟨last, final, done, mem⟩ := state'.identity_flag h g w o jump (both.keeps_code keep image)
-      exact ⟨_, _, both.append last, final, rfl, .inl ⟨⟨two, (is_v4 wire value two fit).mp valid⟩, done, mem⟩⟩
+      exact ⟨_, _, ⟨both.append last, by count_steps⟩, final, rfl, .inl ⟨⟨two, (is_v4 wire value two fit).mp valid⟩, done, mem⟩⟩
     next bad =>
-      exact ⟨_, _, both, state', rfl, .inr ⟨fun yes => bad ((is_v4 wire value two fit).mpr yes.2), jump, rfl⟩⟩
-  next wrong => exact ⟨_, _, first, state, rfl, .inr ⟨fun yes => wrong yes.1, here, rfl⟩⟩
+      exact ⟨_, _, ⟨both, by count_steps⟩, state', rfl, .inr ⟨fun yes => bad ((is_v4 wire value two fit).mpr yes.2), jump, rfl⟩⟩
+  next wrong => exact ⟨_, _, ⟨first, by count_steps⟩, state, rfl, .inr ⟨fun yes => wrong yes.1, here, rfl⟩⟩
 
 def ipTest (t : Cpu) := nameTest t .w .rax 4 5 264 6
 

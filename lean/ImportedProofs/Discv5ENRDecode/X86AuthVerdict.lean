@@ -68,7 +68,7 @@ inductive VerdictPath (base : Val) (layout : LinkLayout) (a verifyAuth : Authori
   | run {t hashed verified u sig branch}
       (first : SignedPath base layout a sha keccak sw kw s off wire rows t hashed)
       (check : VerifyStep base layout a verifyAuth s hashed verified sig)
-      (last : LinkedReplay (family base layout) a verified branch u) :
+      (last : Limited 16 (family base layout) a verified branch u) :
       VerdictPath base layout a verifyAuth sha keccak sw kw s off wire rows t u
 
 theorem ScanState.verdict (r : ScanState s t a off wire rows)
@@ -91,7 +91,7 @@ theorem ScanState.verdict (r : ScanState s t a off wire rows)
   have current := stable.scan ctx img
   obtain ⟨verified, _, call⟩ := ready.verify_call ctx current here h.verify (stable.verifier h.verify.code verifier)
   obtain ⟨u, _, branch, frame, saved, choice⟩ := call.branch ready ctx current here h.buffer vals h.verify
-  have fixed := (stable.trans (call.stable h.verify)).trans branch.keeps_unwritable
+  have fixed := (stable.trans (call.stable h.verify)).trans branch.1.keeps_unwritable
   refine ⟨u, .run path call branch, fixed, frame, keep.trans saved, ?_⟩
   rw [required.authenticate enough point encoded]
   rcases choice with ⟨yes, ok⟩ | ⟨no, bad⟩

@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86ParseFrame
 import ImportedProofs.Discv5ENRDecode.PortablePrefix
 
@@ -77,13 +78,13 @@ theorem Parsed.reject (p : Parsed base layout a s t u extent off wire len trace)
     (sep : ParseSeparation base layout s) {size : Nat} (enough : 10240 ≤ size)
     {failure : Status} (bad : Discv5.RLPDecode.reference .enr wire = .error failure) :
     reference size wire = .invalidRecord ∧
-    ∃ seen out, LinkedReplay (family base layout) a u seen out ∧
+    ∃ seen out, Limited 32 (family base layout) a u seen out ∧
       Returned s (badRecord (afterParse u)) out ∧ out.regs.get .rax = 4 ∧ out.mem = u.mem := by
   obtain ⟨steps, f⟩ := p.status_replay run h sep
   have pc : (afterParse u).rip = base + 1158#64 := by
     simp only [afterParse, if_neg (p.error_status bad), p.pc, BitVec.add_assoc]; rfl
   have image := steps.keeps_code ⟨h.code.code, h.code.separate⟩ (p.image run h sep)
-  obtain ⟨_, out, tail, returned, status, mem⟩ := h.toEntryRights.reject pc f image
-  exact ⟨malformedRecordReference enough len bad, _, out, steps.append tail, returned, status, mem⟩
+  obtain ⟨_, out, ⟨tail, tailBound⟩, returned, status, mem⟩ := h.toEntryRights.reject pc f image
+  exact ⟨malformedRecordReference enough len bad, _, out, ⟨steps.append tail, by count_steps⟩, returned, status, mem⟩
 
 end Discv5.ENRDecode.X86_64
