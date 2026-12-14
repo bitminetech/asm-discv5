@@ -545,6 +545,13 @@ private theorem permission_preserved (op : LocalOp) (s : CPU) (p : Addr)
               Width.store, Arm64.Memory.write64, Arm64.Memory.write32,
               Crypto.ARM64.Imported.lazy_write8, clean]
 
+theorem Fragment.keeps_eager (fragment : Fragment) (s : CPU) (a : Addr)
+    (ready : s.mem.isLazyFree a = false) : (fragment.run s).mem.isLazyFree a = false := by
+  unfold Fragment.run
+  induction fragment.code generalizing s with
+  | nil => exact ready
+  | cons op rest ih => exact ih _ (permission_preserved op s a ready)
+
 private theorem permitted_step (op : LocalOp) (s : CPU) (a : Access)
     (before : a.permitted s.mem = true) : a.permitted (op.step s).mem = true := by
   let t := op.step s

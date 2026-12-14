@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ReseedRISCV64.Eager
 import ImportedProofs.Discv5SendWhoareyouRISCV64.CopyBridge
 
 namespace Discv5.SendWhoareyou.RISCV64
@@ -25,6 +26,7 @@ structure CopyRun {layout : TranslatedMemory} {ordinary : Addr → Prop}
   preserved : ∀ a, layout.observed a → ¬(segment.target original).Contains a →
     out.mem.read8 a = s.mem.read8 a
   rights : SamePermission s out
+  eager : KeepsEager s.mem out.mem
   cursor : out.reg 10 = (segment.target original).base + BitVec.ofNat 64 segment.bytes
   saved : ∀ r ∈ ([2, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
     out.reg r = s.reg r
@@ -63,7 +65,8 @@ theorem run_copy_segment {binary : Binary} {base : Addr} {segment : CopySegment}
   refine ⟨final, _, events, ⟨schedule peers (ticks.trans cost.symm), cost, returned,
     history_view view history, stable.trans (history_system ended history), frameFinal,
     segment_payload call arguments scratchFit recordFit apart observeScratch observeRecord copy,
-    ?_, fun a => (projected_permissions_rwx layout ended s.mem a).symm, segment_cursor call arguments cursor, ?_⟩⟩
+    ?_, fun a => (projected_permissions_rwx layout ended s.mem a).symm, projection_eager layout ended s.mem,
+    segment_cursor call arguments cursor, ?_⟩⟩
   · intro a observed outside
     have targetFit := (segment.geometry scratchFit recordFit apart).2.1
     exact unchanged a (segment_frame call arguments targetFit outside

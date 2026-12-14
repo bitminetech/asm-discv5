@@ -54,7 +54,7 @@ theorem linked_mask_from_header {binary : Binary} {base : Addr} {original curren
       (∀ a, layout.observed a →
         ¬(wrapperAllocation (Callee.ctr.enter binary base (Fragment.mask.run current))).Contains a →
         ¬(wrapperOutputRegion (Callee.ctr.enter binary base (Fragment.mask.run current)) 72).Contains a →
-        out.mem.read8 a = current.mem.read8 a) ∧
+        out.mem.cells a = current.mem.cells a) ∧
       (∀ (i : Nat) (hi : i < challenge.maskedHeader.size),
         layout.observed (atByte ((CopySegment.masked.source original).base) i) →
         out.mem.read8 (atByte ((CopySegment.masked.source original).base) i) =
@@ -109,8 +109,8 @@ theorem linked_mask_from_header {binary : Binary} {base : Addr} {original curren
   · intro a observed stack output
     obtain ⟨io, allocated, resultSize⟩ := mask_frame_limits loan.regions stack output
     have data := frameBytes a observed io allocated (by rwa [encoded.length, encoded.count])
-    apply (read8_of_cell a data).trans
-    change arranged.mem.read8 a = _
+    apply data.trans
+    change arranged.mem.cells a = _
     rw [memory]
   · intro i hi observed
     have target : wrapperTarget cpu = (CopySegment.masked.source original).base := by
