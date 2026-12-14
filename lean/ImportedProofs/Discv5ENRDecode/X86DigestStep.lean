@@ -62,7 +62,7 @@ theorem ScanState.digest {data : ByteArray} (r : ScanState s t a off wire rows)
   obtain ⟨u, trace, call⟩ := b.call state.regs ctx (same.scan ctx img) here h.mapping
     (h.placement _ bound) (same.hash h.mapping resident) (by omega) (.inr rfl)
   obtain ⟨after, out, sig⟩ := call.digest_frame state ctx w h bound
-  refine ⟨u, trace, ⟨setup, call⟩, same.trans call.stable, after, call.pc, out, sig, ?_⟩
+  refine ⟨u, trace, ⟨setup, call, trace1084 r.regs.live rfl pc, edge_events state.regs here⟩, same.trans call.stable, after, call.pc, out, sig, ?_⟩
   have before := w.link_frame state.regs ctx.mapping.toClearRights .digest
   have keep := before.subrange (j := 72) (len := signedSize wire rows) (by omega)
   exact call.run.keccak_result b (keep.octets.trans payload)

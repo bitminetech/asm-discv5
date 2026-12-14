@@ -84,15 +84,15 @@ theorem SignedPath.platform (run : SignedPath base layout a sha keccak sw kw s o
 theorem VerdictPath.platform (run : VerdictPath base layout a verifyAuth sha keccak sw kw s off wire rows t u) :
     platformState u = platformState t := by
   cases run with
-  | run body check last =>
+  | run body check last _ _ _ _ =>
     have crypto := (parent_platform check.run.path).trans (parent_platform (check.setup.append check.call))
     exact (parent_platform last.1).trans (crypto.trans body.platform)
 
 theorem AuthPath.platform (run : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u) :
     platformState u = platformState t := by
   cases run with
-  | invalid start => exact start.platform
-  | checked start middle final =>
+  | invalid start _ _ => exact start.platform
+  | checked start middle final _ _ =>
     exact final.platform.trans ((middle.call.platform.trans (parent_platform middle.setup)).trans start.platform)
 
 theorem DecoderPath.platform {fuel : Nat} (run : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u fuel)

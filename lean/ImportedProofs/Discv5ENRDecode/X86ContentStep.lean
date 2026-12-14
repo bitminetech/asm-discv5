@@ -59,6 +59,11 @@ structure ContentStep (base : Val) (layout : LinkLayout) (a : Authority) (s t u 
   setup : LinkedReplay (family base layout) a t (parentTrace Block.at1020.ops t) (headerSetup t)
   header : HeaderRun base layout a s (headerSetup t) u wire rows obs
   suffix : SuffixStep base layout a s u v off wire rows copy
+  state : ScanState s t a off wire rows
+  pc : t.rip = base + 1020#64
+  regs : ParseRegisters s (headerSetup t)
+  args : ContentReady s (headerSetup t) wire rows
+  edge : edgeTrace .header layout (headerSetup t) = callEvents base (localBase s) layout .header
 
 theorem ScanState.content (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
@@ -81,7 +86,7 @@ theorem ScanState.content (r : ScanState s t a off wire rows)
   have stable := same.trans (call.stable w ctx.small)
   obtain ⟨v, copy, suffix, fixed, final, next, output, signature, endPtr, data⟩ :=
     after.suffix ctx (stable.scan ctx img) w parsed shape required call pos len
-  exact ⟨u, v, obs, copy, ⟨setup, call, suffix⟩, stable.trans fixed, final, next,
+  exact ⟨u, v, obs, copy, ⟨setup, call, suffix, r, pc, state.regs, ready, edge_events state.regs here⟩, stable.trans fixed, final, next,
     out.trans (kept.trans output), (buf.subrange (by decide : 8 + 64 ≤ 480)).trans (sig.trans signature),
     endPtr, data⟩
 

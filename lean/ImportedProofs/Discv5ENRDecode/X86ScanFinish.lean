@@ -66,9 +66,9 @@ theorem DecoderContext.finish (d : DecoderContext base layout a pointAuth verify
   have image := (stable.scan d.scan img.caller).parent
   have gate := d.scan.mapping.toEntryRights
   rcases result with ⟨dest, bad⟩ | ⟨dest, bytes, good, publication⟩
-  · obtain ⟨_, out, tail, returned, status, _⟩ := gate.reject dest frame image
+  · obtain ⟨_, out, tail, rejectEq, returned, status, _⟩ := gate.reject dest frame image
     exact ⟨out, .trans (.auth auth) (.parent tail), .invalid returned status enough bad⟩
-  · obtain ⟨_, out, tail, returned, status, mem⟩ := gate.accept dest frame image
+  · obtain ⟨_, out, tail, acceptEq, returned, status, mem⟩ := gate.accept dest frame image
     refine ⟨out, .trans (.auth auth) (.parent tail), ⟨_, returned⟩, ?_, ?_,
       fun short => False.elim (Nat.not_lt.mpr enough short)⟩
     · rw [good]; exact status
@@ -91,7 +91,7 @@ theorem DecoderContext.from_sequence (d : DecoderContext base layout a pointAuth
   have holds : Stable a t u := scan.keeps_unwritable
   have next := holds.images d.scan d.auth img
   rcases branch with ⟨bad, dest⟩ | ⟨dest, record, point, result⟩
-  · obtain ⟨_, out, tail, returned, status, _⟩ :=
+  · obtain ⟨_, out, tail, rejectEq, returned, status, _⟩ :=
       d.scan.mapping.toEntryRights.reject dest state.frame next.caller.parent
     exact ⟨out, .trans (.scan scan) (.relax (.parent tail) (by omega)), .invalid returned status enough bad⟩
   · obtain ⟨out, tail, done⟩ := d.finish enough parsed shape state next dest empty result

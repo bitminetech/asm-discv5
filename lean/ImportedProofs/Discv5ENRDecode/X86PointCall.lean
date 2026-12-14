@@ -48,6 +48,8 @@ structure PointCall (base : Val) (layout : LinkLayout) (a child : Authority)
   execution : PointRun (pointBase base layout) child (enterPoint base layout t) u events
   count : (pointSetup t).mem = outputWrite s t.mem 128 (localRead s t.mem 16)
   keyBytes : publishedKey s (enterPoint base layout t).mem = key.data.toList
+  front : parentTrace Block.at929.ops t = blockEvents base .at929 {rsp := localBase s, r12 := outputBase s}
+  edge : edgeTrace .decompress layout (pointSetup t) = callEvents base (localBase s) layout .decompress
 
 variable {child : Authority} {events : List Event} {key : ByteArray}
 
@@ -102,6 +104,7 @@ theorem ScanState.point_call (r : ScanState s t a off wire rows)
   obtain ⟨u, events, run⟩ := b.invoke place live aligned target external
   have keep := Edge.decompress.output state.regs ctx.mapping.toClearRights
   exact ⟨u, events, setup, call, b, run, mem,
-    (sameKey (s := s) (keep.subrange (by decide : 32 + 33 ≤ 3208))).trans (data.trans bytes)⟩
+    (sameKey (s := s) (keep.subrange (by decide : 32 + 33 ≤ 3208))).trans (data.trans bytes),
+    trace929 r.regs.live rfl pc r.regs.stack r.regs.output, edge_events state.regs here⟩
 
 end Discv5.ENRDecode.X86_64

@@ -57,12 +57,16 @@ variable {v : Cpu} {pointAuth verifyAuth : Authority}
 inductive AuthPath (base : Val) (layout : LinkLayout) (a pointAuth verifyAuth : Authority)
     (sha keccak : Val) (sw kw : UInt32) (s : Cpu) (off : Nat) (wire : ByteArray) (rows : Array Record) :
     Cpu → Cpu → Prop
-  | invalid {t u key trace} (start : PointStep base layout a pointAuth s t u key trace) :
+  | invalid {t u key trace} (start : PointStep base layout a pointAuth s t u key trace)
+      (required : ∃ record, RequiredRecord wire rows record key)
+      (fail : decompressKey key.data.toList = none) :
       AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t (pointTest u)
   | checked {t u node v key trace hash}
       (start : PointStep base layout a pointAuth s t u key trace)
       (middle : NodeStep base layout sha keccak sw kw a s (pointTest u) node hash)
-      (endPath : VerdictPath base layout a verifyAuth sha keccak sw kw s off wire rows node v) :
+      (endPath : VerdictPath base layout a verifyAuth sha keccak sw kw s off wire rows node v)
+      (required : ∃ record, RequiredRecord wire rows record key)
+      (success : decompressKey key.data.toList ≠ none) :
       AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t v
 
 structure AuthPublication (s t u : Cpu) (checked : CheckedRecord) : Prop where
@@ -83,7 +87,7 @@ theorem ScanResult.authenticate (res : ScanResult s t off wire rows initial reco
   obtain ⟨point, _, first, stable, state, keep, choice⟩ :=
     res.point r ctx img.caller pc h.point img.point enough
   rcases choice with rejected | ⟨here, bytes, success, payload⟩
-  · exact ⟨_, .invalid first, stable, state.frame, .inl rejected⟩
+  · exact ⟨_, .invalid first ⟨record, res.required⟩ rejected.2.2, stable, state.frame, .inl ⟨rejected.1, rejected.2.1⟩⟩
   obtain ⟨node, _, middle, same, ready, next, tail, digest⟩ :=
     state.node ctx (stable.scan ctx img.caller) here h.node (stable.hash h.node.mapping img.hash)
       h.point.apart payload
@@ -97,7 +101,7 @@ theorem ScanResult.authenticate (res : ScanResult s t off wire rows initial reco
     fun i hi => through i (by omega))
   obtain ⟨u, last, preserved, frame, output, status⟩ := ready.verdict ctx (fixed.scan ctx img.caller)
     next h hash header verifier parsed shape res.required (keyAtNode.trans (keyBefore.trans res.key)) enough success
-  refine ⟨u, .checked first middle last, fixed.trans preserved, frame, ?_⟩
+  refine ⟨u, .checked first middle last ⟨record, res.required⟩ (by rw [success]; exact Option.some_ne_none _), fixed.trans preserved, frame, ?_⟩
   rcases status with ⟨yes, checked⟩ | bad
   · refine .inr ⟨yes, bytes, checked, output.node_id.trans digest, ?_⟩
     rw [← first.call.count]

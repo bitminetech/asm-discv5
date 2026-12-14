@@ -62,13 +62,21 @@ theorem Unchanged.node_id {m m' : Mem}
   simp only [memoryBytes32, Vector.getElem_ofFn, Crypto.X86_64.byteView_read]
   exact k i (by omega)
 
+def VerificationInput (base : Val) (layout : LinkLayout) (wire : ByteArray) (rows : Array Record)
+    (t : Cpu) : Prop :=
+  ∃ record key data, RequiredRecord wire rows record key ∧ encode record.content = .ok data ∧
+    Discv5.Imported.Secp256k1Verify.X86_64.nativeInput (verifyChild base layout t) = verifyInput key data record
+
 inductive VerdictPath (base : Val) (layout : LinkLayout) (a verifyAuth : Authority)
     (sha keccak : Val) (sw kw : UInt32) (s : Cpu) (off : Nat) (wire : ByteArray) (rows : Array Record) :
     Cpu → Cpu → Prop
   | run {t hashed verified u sig branch}
       (first : SignedPath base layout a sha keccak sw kw s off wire rows t hashed)
       (check : VerifyStep base layout a verifyAuth s hashed verified sig)
-      (last : Limited 16 (family base layout) a verified branch u) :
+      (last : Limited 16 (family base layout) a verified branch u)
+      (initial : ScanState s t a off wire rows) (start : t.rip = base + 994#64)
+      (args : VerificationInput base layout wire rows hashed)
+      (events : branch = verdictEvents base s.regs.rsi (verified.regs.get .rax)) :
       VerdictPath base layout a verifyAuth sha keccak sw kw s off wire rows t u
 
 theorem ScanState.verdict (r : ScanState s t a off wire rows)
@@ -90,9 +98,12 @@ theorem ScanState.verdict (r : ScanState s t a off wire rows)
     r.signed_path ctx img pc h hash code parsed shape required keyBytes
   have current := stable.scan ctx img
   obtain ⟨verified, _, call⟩ := ready.verify_call ctx current here h.verify (stable.verifier h.verify.code verifier)
-  obtain ⟨u, _, branch, frame, saved, choice⟩ := call.branch ready ctx current here h.buffer vals h.verify
+  obtain ⟨u, _, branch, traceEq, frame, saved, choice⟩ := call.branch ready ctx current here h.buffer vals h.verify
   have fixed := (stable.trans (call.stable h.verify)).trans branch.1.keeps_unwritable
-  refine ⟨u, .run path call branch, fixed, frame, keep.trans saved, ?_⟩
+  have input : VerificationInput base layout wire rows hashed :=
+    ⟨record, key, data, required, encoded,
+      vals.input ctx h.buffer (ready.verify_setup ctx current here).2.1.regs call.boundary⟩
+  refine ⟨u, .run path call branch r pc input traceEq, fixed, frame, keep.trans saved, ?_⟩
   rw [required.authenticate enough point encoded]
   rcases choice with ⟨yes, ok⟩ | ⟨no, bad⟩
   · exact .inl ⟨yes, if_pos ok⟩

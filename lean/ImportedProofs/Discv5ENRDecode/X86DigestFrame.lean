@@ -61,6 +61,8 @@ structure DigestStep (base : Val) (layout : LinkLayout) (sha keccak : Val) (sw k
   setup : LinkedReplay (family base layout) a t (parentTrace Block.at1084.ops t) (digestSetup t)
   call : HashCall base layout a .digest sha keccak sw kw s (digestSetup t) u
     (contentPtr s) (digestPtr s) (signedSize wire rows) trace
+  front : parentTrace Block.at1084.ops t = blockEvents base .at1084 {}
+  edge : edgeTrace .digest layout (digestSetup t) = callEvents base (localBase s) layout .digest
 
 theorem HashCall.digest_frame
     (c : HashCall base layout a .digest sha keccak sw kw s t u (contentPtr s) (digestPtr s) n trace)

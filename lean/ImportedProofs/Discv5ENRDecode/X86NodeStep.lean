@@ -1,5 +1,7 @@
 import ImportedProofs.Discv5ENRDecode.X86PointStep
 
+import ImportedProofs.Discv5ENRDecode.X86TraceAuth
+
 namespace Discv5.ENRDecode.X86_64
 
 open X86
@@ -55,6 +57,8 @@ structure NodeStep (base : Val) (layout : LinkLayout) (sha keccak : Val) (sw kw 
     (a : Authority) (s t u : Cpu) (trace : List Event) : Prop where
   setup : LinkedReplay (family base layout) a t (parentTrace Block.at968.ops t) (nodeSetup t)
   call : HashCall base layout a .nodeId sha keccak sw kw s (nodeSetup t) u (pointPtr s) (outputBase s) 64 trace
+  front : parentTrace Block.at968.ops t = blockEvents base .at968 {}
+  edge : edgeTrace .nodeId layout (nodeSetup t) = callEvents base (localBase s) layout .nodeId
 
 theorem ScanState.node (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
@@ -70,7 +74,7 @@ theorem ScanState.node (r : ScanState s t a off wire rows)
   obtain ⟨u, trace, call⟩ := b.call state.regs ctx (same.scan ctx img) here h.mapping
     h.placement (same.hash h.mapping resident) (by decide) (.inl rfl)
   obtain ⟨after, tail⟩ := call.node_frame state ctx h.safe
-  refine ⟨u, trace, ⟨setup, call⟩, same.trans call.stable, after, call.pc, tail, ?_⟩
+  refine ⟨u, trace, ⟨setup, call, trace968 r.regs.live rfl pc, edge_events state.regs here⟩, same.trans call.stable, after, call.pc, tail, ?_⟩
   apply call.run.keccak_result b
   rw [HashBoundary.point_bytes state.regs ctx h.placement apart]
   change readOctets t.mem (pointPtr s) 64 = bytes.toArray.toList

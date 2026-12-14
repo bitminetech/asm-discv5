@@ -65,6 +65,8 @@ structure VerifyStep (base : Val) (layout : LinkLayout) (a child : Authority)
     (verifyChild base layout t)
   boundary : VerifyBoundary (verifyBase base layout) (base + 1139#64) s (verifyChild base layout t)
   run : VerifyRun (verifyBase base layout) child (verifyChild base layout t) u trace
+  front : parentTrace Block.at1111.ops t = blockEvents base .at1111 {}
+  edge : edgeTrace .verify layout (verifySetup t) = callEvents base (localBase s) layout .verify
 
 theorem ScanState.verify_call (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
@@ -90,6 +92,6 @@ theorem ScanState.verify_call (r : ScanState s t a off wire rows)
     decide
   have same : Stable a t (verifyChild base layout t) := (setup.append call).keeps_unwritable
   obtain ⟨u, trace, run⟩ := b.invoke h.placement (same.verifier h.code image) aligned target h.external
-  exact ⟨u, trace, setup, call, b, run⟩
+  exact ⟨u, trace, setup, call, b, run, trace1111 r.regs.live rfl pc, edge_events state.regs here⟩
 
 end Discv5.ENRDecode.X86_64

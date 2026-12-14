@@ -123,15 +123,15 @@ theorem SignedPath.observe (p : SignedPath base layout a sha keccak sw kw s off 
 theorem AuthPath.observe (p : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u) :
     ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ authenticationBudget := by
   cases p with
-  | invalid point =>
+  | invalid point _ _ =>
     refine ⟨_, .trans (.point point.call) (.parent point.branch), ?_⟩
     have bound := point.call.execution.bound
     simp only [authenticationBudget, List.length_append, List.length_map,
       Crypto.P256.PointLoad.X86_64.parent_trace_length, Block.ops, edgeTrace, List.length_cons, List.length_nil]
     omega
-  | checked point node verdict =>
+  | checked point node verdict _ _ =>
     cases verdict with
-    | run signed check last =>
+    | run signed check last _ _ _ _ =>
       obtain ⟨_, path, bound⟩ := signed.observe (extent := extent) (pointAuth := pointAuth) (verifyAuth := verifyAuth)
       refine ⟨_, .trans (.trans (.point point.call) (.parent point.branch))
         (.trans (.trans (.parent node.setup) (.hash node.call))

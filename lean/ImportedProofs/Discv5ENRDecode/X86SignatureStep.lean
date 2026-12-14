@@ -43,6 +43,8 @@ structure SignatureStep (base : Val) (layout : LinkLayout) (a : Authority) (s t 
   setup : LinkedReplay (family base layout) a t (parentTrace Block.at994.ops t) (signatureSetup t)
   call : Copied base layout a .address (signatureSetup t) u (keyAddress s off (recordAt rows 1))
     (signaturePtr s) 64 events
+  visible : seenCopy layout .address (signatureSetup t) events =
+    copyEvents base (localBase s) (keyAddress s off (recordAt rows 1)) (signaturePtr s) layout .address 64
 
 theorem ScanState.copy_signature (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
@@ -64,7 +66,7 @@ theorem ScanState.copy_signature (r : ScanState s t a off wire rows)
   obtain ⟨u, events, copy⟩ := IsCopy.address.invoke ctx.mapping.toClearRights ctx.copy state.regs
     here current.parent current.copy dst src count area
   obtain ⟨after, saved⟩ := copy.work_frame (j := 8) state ctx w (by decide)
-  refine ⟨u, events, ⟨setup, copy⟩, same.trans copy.stable, after, copy.pc, saved, ?_⟩
+  refine ⟨u, events, ⟨setup, copy, copy.events state.regs here dst src count⟩, same.trans copy.stable, after, copy.pc, saved, ?_⟩
   rw [required.signature, ← len]
   exact Copied.row (by rw [len]; exact copy) state ctx row.2
 

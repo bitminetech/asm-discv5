@@ -84,7 +84,8 @@ theorem ScanResult.point (res : ScanResult s t off wire rows initial record key)
     ∃ u trace, PointStep base layout a child s t u key trace ∧
       Stable a t (pointTest u) ∧ ScanState s (pointTest u) a off wire rows ∧
       Unchanged (pointSetup t).mem (pointTest u).mem (outputBase s) 3208 ∧
-      (((pointTest u).rip = base + 1158#64 ∧ reference capacity wire = .invalidRecord) ∨
+      (((pointTest u).rip = base + 1158#64 ∧ reference capacity wire = .invalidRecord ∧
+           decompressKey key.data.toList = none) ∨
         ((pointTest u).rip = base + 968#64 ∧ ∃ bytes, decompressKey key.data.toList = some bytes ∧
           readOctets (pointTest u).mem (pointPtr s) 64 = bytes)) := by
   obtain ⟨u, trace, call⟩ := r.point_call ctx img pc h.placement h.code resident h.external res.key
@@ -95,7 +96,7 @@ theorem ScanResult.point (res : ScanResult s t off wire rows initial record key)
   cases outcome : decompressKey key.data.toList with
   | none =>
     rw [outcome] at next
-    exact .inl ⟨next, res.required.invalid_point enough outcome⟩
+    exact .inl ⟨next, res.required.invalid_point enough outcome, rfl⟩
   | some data =>
     rw [outcome] at next
     exact .inr ⟨next, data, rfl, point_payload (u := u) call outcome⟩

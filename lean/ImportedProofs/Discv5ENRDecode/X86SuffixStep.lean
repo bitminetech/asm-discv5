@@ -50,6 +50,10 @@ structure SuffixStep (base : Val) (layout : LinkLayout) (a : Authority) (s t u :
     (off : Nat) (wire : ByteArray) (rows : Array Record) (events : List Observation) : Prop where
   setup : LinkedReplay (family base layout) a t (parentTrace Block.at1066.ops t) (suffixSetup t)
   call : SuffixCopy base layout a s (suffixSetup t) u off wire rows events
+  front : parentTrace Block.at1066.ops t = blockEvents base .at1066 {rsp := localBase s}
+  visible : seenCopy layout .content (suffixSetup t) events =
+    copyEvents base (localBase s) (keyAddress s off (suffixRow wire rows))
+      (workPtr s (suffixSlot wire rows)) layout .content (contentSize wire rows)
 
 theorem ScanState.suffix (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
@@ -76,7 +80,8 @@ theorem ScanState.suffix (r : ScanState s t a off wire rows)
     here current.parent current.copy dst src count area
   obtain ⟨after, out⟩ := copy.work_frame state ctx w fits
   have rest := (suffix_preserves copy state ctx w).1
-  refine ⟨u, events, ⟨setup, copy⟩, same.trans copy.stable, after, copy.pc, out, rest, ?_,
+  refine ⟨u, events, ⟨setup, copy, trace1066 r.regs.live rfl head.pc r.regs.stack,
+    copy.events state.regs here dst src count⟩, same.trans copy.stable, after, copy.pc, out, rest, ?_,
     signed_bytes copy state ctx w parsed shape required (fun _ h => head.bytes ctx.small h)⟩
   have final : u.regs.rax = (suffixSetup t).regs.get .rdi + (suffixSetup t).regs.get .rdx := copy.ptr
   rw [final, dst, len, ← suffix_pointer, BitVec.add_assoc, ← BitVec.ofNat_add]
