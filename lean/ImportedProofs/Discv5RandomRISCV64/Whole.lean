@@ -91,12 +91,13 @@ theorem entered_frame {linked : LinkedImage} {s : CPU} (low : 480 ≤ ((entered 
   unfold Arm64.Memory.read8 entered
   rw [Discv5.Reseed.RISCV64.local_frame _ _ _ transfer]
 
-theorem run_wrapper {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Placement}
+theorem run_wrapper_traced {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Placement}
     {linked : LinkedImage} {s : CPU} {machine : RegisterMachine} (g : EntryGrant layout ordinary p linked s machine)
     (peers : List (Option (PeerWrite layout ordinary))) (length : peers.length = ticks linked s) :
     ∃ final out trace, WrapperRun layout ordinary p linked s machine peers trace final ∧
       WrapperEffect linked s out ∧ VirtualState layout final out ∧
-      SystemRegistersAgree machine final ∧ RAMFrame ordinary machine final ∧ NativeEffects machine final := by
+      SystemRegistersAgree machine final ∧ RAMFrame ordinary machine final ∧ NativeEffects machine final ∧
+      ScheduledSegment layout ordinary linked machine peers final := by
   let start := entered linked s
   have access : ∀ a ∈ Discv5.Reseed.RISCV64.dataTrace
       ((entryBlock linked).filterMap projectedInstruction) s, a.permitted s.mem = true := by
@@ -114,7 +115,7 @@ theorem run_wrapper {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : 
   obtain ⟨top,enter,topView,topSystem,topRAM⟩ := entryPath.scheduled g.platform g.view
     (fun _ _ => rfl) (fun _ => rfl) (RAMFrame.refl _ _) entryPeers l₁
   obtain ⟨startCode,startExec,startPerm⟩ := entryPath.keeps_image g.loaded g.exec
-  obtain ⟨done,stop,observed,loop,effects,stopView,stopSystem,stopRAM,stopEffects,stopPerm,eager⟩ :=
+  obtain ⟨done,stop,observed,loop,effects,stopView,stopSystem,stopRAM,stopEffects,stopPerm,eager,segment⟩ :=
     run_loop (g.deployment.loopAdmission startPerm) g.platform start top g.separate rfl rfl
       (fun _ h => h) (fun _ _ _ _ => rfl) startPC startCode startExec topSystem startPerm
       (fun _ h => h) topRAM topView body l₂
@@ -178,7 +179,7 @@ theorem run_wrapper {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : 
   refine ⟨final,exited linked stop,wrapperObservations s (entryBlock linked) ++ observed ++
     wrapperObservations stop (restoreBlock linked ++ [returnSite]),?_,⟨ret,outSP,regs,?_,?_,?_⟩,lastView,
     (topSystem.trans stopSystem).trans lastSystem,
-    (topRAM.trans stopRAM).trans lastRAM,(enter.effects.trans stopEffects).trans leave.effects⟩
+    (topRAM.trans stopRAM).trans lastRAM,(enter.effects.trans stopEffects).trans leave.effects,?_⟩
   · have path := WrapperRun.intro enter entryPath loop restore leave
     rw [List.append_assoc,merge₂,merge₁] at path
     exact path
@@ -192,5 +193,18 @@ theorem run_wrapper {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : 
     exact (congrArg (fun m : Memory => m.read8 (s.reg 11 + BitVec.ofNat 64 i)) outMem).trans h
   · intro a hs hc ho
     exact (congrArg (fun m : Memory => m.read8 a) outMem).trans ((effects.frame a hs hc ho).trans (footprint a hs))
+  · have head : ScheduledSegment layout ordinary linked machine entryPeers top := .wrapper enter
+    have full := (head.append segment).append (.wrapper leave)
+    rw [List.append_assoc,merge₂,merge₁] at full
+    exact full
+
+theorem run_wrapper {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Placement}
+    {linked : LinkedImage} {s : CPU} {machine : RegisterMachine} (g : EntryGrant layout ordinary p linked s machine)
+    (peers : List (Option (PeerWrite layout ordinary))) (length : peers.length = ticks linked s) :
+    ∃ final out trace, WrapperRun layout ordinary p linked s machine peers trace final ∧
+      WrapperEffect linked s out ∧ VirtualState layout final out ∧
+      SystemRegistersAgree machine final ∧ RAMFrame ordinary machine final ∧ NativeEffects machine final := by
+  obtain ⟨final,out,trace,run,effect,view,stable,ram,eff,_⟩ := run_wrapper_traced g peers length
+  exact ⟨final,out,trace,run,effect,view,stable,ram,eff⟩
 
 end Discv5.Random.RISCV64

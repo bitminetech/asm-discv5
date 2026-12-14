@@ -61,7 +61,8 @@ theorem run_loop {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pla
     (peers : List (Option (PeerWrite layout ordinary))) (length : peers.length = loopBudget (remaining s)) :
     ∃ final out trace, LoopRun layout ordinary p linked s machine peers trace out final ∧
       LoopEffect linked s out ∧ VirtualState layout final out ∧ SystemRegistersAgree machine final ∧
-      RAMFrame ordinary machine final ∧ NativeEffects machine final ∧ SamePermission s out ∧ KeepsEager s.mem out.mem := by
+      RAMFrame ordinary machine final ∧ NativeEffects machine final ∧ SamePermission s out ∧ KeepsEager s.mem out.mem ∧
+      ScheduledSegment layout ordinary linked machine peers final := by
   generalize count : remaining s = n
   induction n using Nat.strong_induction_on generalizing s machine peers with
   | h n ih =>
@@ -75,7 +76,7 @@ theorem run_loop {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pla
       obtain ⟨final,path,endView,endSystem,endRAM⟩ := logical.scheduled platform view ready permission
         metadata [peer] rfl
       exact ⟨final,guardState s,_,.zero zero path,.zero after zero,endView,endSystem,endRAM,
-        path.effects,(fun a => by rw [mem]),by rw [mem]; exact fun _ h => h⟩
+        path.effects,(fun a => by rw [mem]),by rw [mem]; exact fun _ h => h, .wrapper path⟩
     · have positive : 0 < remaining s := by
         by_contra h
         apply empty
@@ -86,7 +87,7 @@ theorem run_loop {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pla
       obtain ⟨first,tail,firstLen,tailLen,merge⟩ := split_exact peers split
       obtain ⟨plan,planEq⟩ := block_schedule s first firstLen
       have live := admission.block s regions stack state inside preserved pc loaded executable permission eager empty
-      obtain ⟨middle,mid,trace,path,midView,midSystem,midRAM,midEffects,midPerm,midEager⟩ :=
+      obtain ⟨middle,mid,trace,path,midView,midSystem,midRAM,midEffects,midPerm,midEager,headSegment⟩ :=
         run_block live platform ready permission metadata view plan
       have effect : RoundEffect linked s mid := by
         cases path with
@@ -120,7 +121,7 @@ theorem run_loop {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pla
         rw [effect.remainder,← count]
         exact Reference.chunk_decreases _ positive
       have tailBudget : tail.length = loopBudget (remaining mid) := by rw [effect.remainder]; exact tailLen
-      obtain ⟨final,out,observed,rest,done,lastView,lastSystem,lastRAM,lastEffects,lastPerm,lastEager⟩ :=
+      obtain ⟨final,out,observed,rest,done,lastView,lastSystem,lastRAM,lastEffects,lastPerm,lastEager,lastSegment⟩ :=
         ih _ smaller mid middle (regions.advance effect) (effect.stack.trans stack)
           (effect.state.trans state) (fun a h => inside a (sub a h))
           (fun a hs hc ho => (kept a hs hc ho).trans (preserved a hs hc ho))
@@ -128,9 +129,12 @@ theorem run_loop {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pla
           (fun a => (permission a).trans (midPerm a)) (eager.trans midEager) (metadata.trans midRAM) midView tail tailBudget rfl
       refine ⟨final,out,trace.events linked ++ observed,?_,LoopEffect.prepend regions positive effect done,lastView,
         midSystem.trans lastSystem,midRAM.trans lastRAM,midEffects.trans lastEffects,
-        fun a => (midPerm a).trans (lastPerm a),midEager.trans lastEager⟩
+        fun a => (midPerm a).trans (lastPerm a),midEager.trans lastEager,?_⟩
       have full := LoopRun.more positive path effect rest
       rw [planEq,merge] at full
-      exact full
+      · exact full
+      · have segment := headSegment.append lastSegment
+        rw [planEq,merge] at segment
+        exact segment
 
 end Discv5.Random.RISCV64

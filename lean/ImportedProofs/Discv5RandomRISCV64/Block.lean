@@ -34,6 +34,11 @@ structure BlockSchedule (layout : TranslatedMemory) (ordinary : Addr → Prop) (
   copyTicks : copy.length = 7 * portion s + 2
   resumeTicks : resume.length = 2
 
+def BlockSchedule.peers {layout : TranslatedMemory} {ordinary : Addr → Prop} {s : CPU}
+    (plan : BlockSchedule layout ordinary s) : List (Option (PeerWrite layout ordinary)) :=
+  plan.prepare ++ [plan.shaJAL] ++ plan.sha ++ plan.clamp ++ [plan.sub] ++ plan.args ++
+    [plan.copyJAL] ++ plan.copy ++ plan.resume
+
 structure LiveBlock (layout : TranslatedMemory) (ordinary : Addr → Prop) (p : Placement)
     (linked : LinkedImage) (s initial : CPU) (entered : RegisterMachine) : Prop where
   prepare : ∀ a ∈ prepareAccesses (guardState s), a.permitted (guardState s).mem = true
@@ -116,6 +121,30 @@ theorem guard_clamp_length (s t : CPU) (same : s.reg 19 = t.reg 19) :
   have same' : s.reg 19#5 = t.reg 19#5 := same
   simp only [clampSites,same']
 
+/-- Retain the site and decode information an enclosing caller needs to splice
+the actual scheduled path into its own first-return execution. -/
+inductive ScheduledSegment (layout : TranslatedMemory) (ordinary : Addr → Prop) (linked : LinkedImage) :
+    RegisterMachine → List (Option (PeerWrite layout ordinary)) → RegisterMachine → Prop where
+  | wrapper {m n ws code events}
+      (run : ScheduledLocal layout ordinary linked (wrappedAddress linked) m ws code events n) :
+      ScheduledSegment layout ordinary linked m ws n
+  | single {m n w} {site : Discv5.LogDistance.RISCV64.Site}
+      (member : site ∈ sites linked)
+      (pc : m.regs.get? .PC = some (wrappedAddress linked + BitVec.ofNat 64 site.offset))
+      (run : PeerLocalPath layout ordinary m [w] [site.instr] n) :
+      ScheduledSegment layout ordinary linked m [w] n
+  | sha {m n ws code events}
+      (run : ObservedPeerSHAPath layout ordinary (shaAddress linked) m ws code events n) :
+      ScheduledSegment layout ordinary linked m ws n
+  | copy {m n ws events}
+      (profile : ∀ q, SystemRegistersAgree m q → Discv5.Reseed.RISCV64.UserDecodeProfile q)
+      (run : ScheduledCopyPath layout ordinary (copyAddress linked) m ws events n) :
+      ScheduledSegment layout ordinary linked m ws n
+  | append {m n t xs ys}
+      (first : ScheduledSegment layout ordinary linked m xs n)
+      (second : ScheduledSegment layout ordinary linked n ys t) :
+      ScheduledSegment layout ordinary linked m (xs ++ ys) t
+
 theorem run_block {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Placement}
     {linked : LinkedImage} {s initial : CPU} {entered machine : RegisterMachine}
     (grant : LiveBlock layout ordinary p linked s initial entered)
@@ -125,10 +154,11 @@ theorem run_block {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pl
     (schedule : BlockSchedule layout ordinary s) :
     ∃ final out trace, BlockRun layout ordinary p linked s schedule machine trace out final ∧
       VirtualState layout final out ∧ SystemRegistersAgree machine final ∧
-      RAMFrame ordinary machine final ∧ NativeEffects machine final ∧ SamePermission s out ∧ KeepsEager s.mem out.mem := by
+      RAMFrame ordinary machine final ∧ NativeEffects machine final ∧ SamePermission s out ∧ KeepsEager s.mem out.mem ∧
+      ScheduledSegment layout ordinary linked machine schedule.peers final := by
   let start := guardState s
   have mem : start.mem = s.mem := (guard_keeps s).2
-  obtain ⟨prepared,shaIn,prefixRun,shaJump,shaView,shaPermission,beforeSHA,beforeRAM,beforeEffects⟩ :=
+  obtain ⟨prepared,shaIn,prefixRun,shaJump,shaView,shaPermission,beforeSHA,beforeRAM,beforeEffects,shaPC⟩ :=
     scheduled_before_digest linked s grant.pc grant.positive grant.loaded grant.execute grant.prepare platform
       ready permission metadata view schedule.prepare schedule.prepareTicks schedule.shaJAL
   have admit := sha_geometry_from_regions linked start grant.sha grant.stateValid grant.stateFrame grant.stateSHA
@@ -161,7 +191,7 @@ theorem run_block {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pl
   have copyTicks : schedule.copy.length = 7 * portion digestOut + 2 :=
     schedule.copyTicks.trans (congrArg (fun n => 7 * n + 2) sizeEq.symm)
   obtain ⟨clamped,sub,args,copyIn,clampRun,subRun,argsRun,copyJump,copyView,copyPerm,
-      afterSystem,afterRAM,afterEffects⟩ := scheduled_before_copy linked digestOut afterPC digestImage
+      afterSystem,afterRAM,afterEffects,subPC,copyPC⟩ := scheduled_before_copy linked digestOut afterPC digestImage
       digestExecutable platform ((ready.trans beforeSHA).trans digestSystem)
       (fun a => (permission a).trans (digestPermission a)) ((metadata.trans beforeRAM).trans digestRAM)
       digestView schedule.clamp clampTicks schedule.sub schedule.args schedule.argsTicks schedule.copyJAL
@@ -184,7 +214,17 @@ theorem run_block {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pl
     ((beforeSHA.trans digestSystem).trans afterSystem).trans endSystem,
     ((beforeRAM.trans digestRAM).trans afterRAM).trans endRAM,
     ((beforeEffects.trans digestRun.nativeEffects).trans afterEffects).trans endEffects,
-    fun a => (digestPermission a).trans (copyEffect.permissions a),?_⟩
+    fun a => (digestPermission a).trans (copyEffect.permissions a),?_,?_⟩
+  case refine_2 =>
+    have branch : subtractSite ∈ sites linked := by simp only [sites,List.mem_cons]; tauto
+    have toCopy := ((ready.trans beforeSHA).trans digestSystem).trans afterSystem
+    have start : ScheduledSegment layout ordinary linked machine schedule.prepare prepared := .wrapper prefixRun
+    have jumped := start.append (.single (member linked .sha) shaPC shaJump)
+    have hashed := (jumped.append (.sha digestRun)).append (.wrapper clampRun)
+    have arguments := (hashed.append (.single branch subPC subRun)).append (.wrapper argsRun)
+    have called := arguments.append (.single (member linked .copy) copyPC copyJump)
+    have copied := called.append (.copy (fun _ stable => platform.native _ (toCopy.trans stable)) copyRun)
+    exact copied.append (.wrapper tailRun)
   have stagedEager : KeepsEager start.mem (shaEntered linked start).mem := by
     change KeepsEager start.mem (staged linked start).mem
     unfold staged

@@ -95,7 +95,9 @@ theorem scheduled_before_copy {layout : TranslatedMemory} {ordinary : Addr → P
       PeerLocalPath layout ordinary argumentsDone [beforeChild] [copyEdge.instr] child ∧
       VirtualState layout child (copyEntered linked s) ∧
       SamePermission s (copyEntered linked s) ∧
-      SystemRegistersAgree machine child ∧ RAMFrame ordinary machine child ∧ NativeEffects machine child := by
+      SystemRegistersAgree machine child ∧ RAMFrame ordinary machine child ∧ NativeEffects machine child ∧
+      clampDone.regs.get? .PC = some (wrappedAddress linked + BitVec.ofNat 64 subtractSite.offset) ∧
+      argumentsDone.regs.get? .PC = some (wrappedAddress linked + BitVec.ofNat 64 copyEdge.offset) := by
   have fit := wrapped_fits linked
   have align := wrapped_aligned linked
   obtain ⟨clampPath,atSubtract⟩ := clamp_stage pc fit align loaded executable
@@ -130,7 +132,8 @@ theorem scheduled_before_copy {layout : TranslatedMemory} {ordinary : Addr → P
     (((metadata.trans clampRAM).trans subRAM).trans argsRAM) linkExec linkEven beforeChild
   refine ⟨clampDone,subDone,argsDone,child,clampRan,subRan,argsRan,jump,out,?_,
     ((clampSystem.trans subSystem).trans argsSystem).trans endSystem,
-    ((clampRAM.trans subRAM).trans argsRAM).trans endRAM,?_⟩
+    ((clampRAM.trans subRAM).trans argsRAM).trans endRAM,?_,
+    clampView.regs.pc.trans (congrArg some atSubtract), argsView.regs.pc.trans (congrArg some atLink)⟩
   · intro a
     rw [(copy_geometry linked s).2.2.2.2]
   · have earlier := (clampRan.effects.trans ((applyPeer_effects _ _).trans subEffects)).trans argsRan.effects

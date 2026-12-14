@@ -28,11 +28,6 @@ theorem budget_block {n : Nat} (positive : n ≠ 0) :
     loopBudget n = blockBudget n + loopBudget (n - min n 32) := by
   rw [loopBudget, dif_neg positive]
 
-def BlockSchedule.peers {layout : TranslatedMemory} {ordinary : Addr → Prop} {s : CPU}
-    (plan : BlockSchedule layout ordinary s) : List (Option (PeerWrite layout ordinary)) :=
-  plan.prepare ++ [plan.shaJAL] ++ plan.sha ++ plan.clamp ++ [plan.sub] ++ plan.args ++
-    [plan.copyJAL] ++ plan.copy ++ plan.resume
-
 theorem BlockSchedule.length {layout : TranslatedMemory} {ordinary : Addr → Prop} {s : CPU}
     (plan : BlockSchedule layout ordinary s) :
     plan.peers.length = blockBudget (remaining s) := by

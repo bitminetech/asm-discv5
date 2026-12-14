@@ -50,7 +50,8 @@ theorem scheduled_before_digest {layout : TranslatedMemory} {ordinary : Addr →
       PeerLocalPath layout ordinary prefixDone [beforeChild] [(shaEdge linked).instr] child ∧
       VirtualState layout child (shaEntered linked (guardState s)) ∧
       SamePermission s (shaEntered linked (guardState s)) ∧
-      SystemRegistersAgree machine child ∧ RAMFrame ordinary machine child ∧ NativeEffects machine child := by
+      SystemRegistersAgree machine child ∧ RAMFrame ordinary machine child ∧ NativeEffects machine child ∧
+      prefixDone.regs.get? .PC = some (wrappedAddress linked + BitVec.ofNat 64 (shaEdge linked).offset) := by
   have ticks' : schedule.length = ([guard] ++ prepareBlock linked).length := by
     rw [ticks]
     cases linked <;> decide +kernel
@@ -66,7 +67,8 @@ theorem scheduled_before_digest {layout : TranslatedMemory} {ordinary : Addr →
   obtain ⟨child,jump,out,sysEnd,ramEnd,effects⟩ := enter_scheduled_child platform linked .sha atChild
     wrapperLive mapped (ready.trans system) (fun a => (permission a).trans (localPerm a))
     (metadata.trans ram) fetch even beforeChild
-  refine ⟨pre,child,ran,jump,out,localPerm,system.trans sysEnd,ram.trans ramEnd,?_⟩
+  refine ⟨pre,child,ran,jump,out,localPerm,system.trans sysEnd,ram.trans ramEnd,?_,
+    mapped.regs.pc.trans (congrArg some pos)⟩
   exact ran.effects.trans ((Discv5.Reseed.RISCV64.applyPeer_effects _ _).trans effects)
 
 end Discv5.Random.RISCV64
