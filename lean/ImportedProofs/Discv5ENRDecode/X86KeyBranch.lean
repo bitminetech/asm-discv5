@@ -41,7 +41,7 @@ theorem ScanState.secp_branch (r : ScanState s t a off wire rows)
       ((value.length ≠ 33 ∧ u.rip = base + 1158#64 ∧ u.mem = t.mem ∧
           ∃ seen, LinkedReplay (family base layout) a t seen u) ∨
        (value.length = 33 ∧ u.rip = base + 886#64 ∧
-         ∃ v z first events last, LinkedReplay (family base layout) a t first v ∧ v.mem = t.mem ∧
+         ∃ v z first events last, LinkedReplay (family base layout) a t first v ∧ v.mem = t.mem ∧ ParseRegisters s v ∧
          Copied base layout a .key v z (keyAddress s off value) (compressedPtr s) 33 events ∧
          LinkedReplay (family base layout) a z last u ∧ FieldFrame s off wire t.mem z.mem ∧
          readBytes z.mem (compressedPtr s) 33 = (rowBytes wire value).map UInt8.toBitVec ∧
@@ -65,7 +65,7 @@ theorem ScanState.secp_branch (r : ScanState s t a off wire rows)
     have done : (markField z 2).rip = base + 886#64 := by
       change z.rip + 6#64 = _
       rw [call.pc, BitVec.add_assoc]; rfl
-    exact ⟨_, result, cursor, .inr ⟨len, done, _, z, _, events, _, both, rfl, call, last, frame,
+    exact ⟨_, result, cursor, .inr ⟨len, done, _, z, _, events, _, both, rfl, ready.regs, call, last, frame,
       call.bytes.trans bytes, mem⟩⟩
   next bad => exact ⟨_, state, rfl, .inl ⟨bad, branch, rfl, _, first⟩⟩
 
