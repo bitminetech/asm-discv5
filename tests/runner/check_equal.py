@@ -714,6 +714,10 @@ def build_expected(trusted, claims):
         targets.update(("Equal.Discv5LoadBEX86_64", "Proofs.Discv5BucketX86_64Memory"))
     if has_x86_hash:
         targets.add("Proofs.Discv5CopyX86_64")
+    # The x86 lift proof imports X86.Effects. Neither Copy nor the two
+    # digest providers necessarily builds it from a clean x86lean checkout.
+    if any(c["isa"] == "x86_64" and IMPORTED["identity_import"](imported_call(c)) for c in imported_claims):
+        targets.add("X86.Effects")
     subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],
                    cwd=trusted, check=True)
     return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=trusted, text=True).strip()

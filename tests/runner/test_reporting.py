@@ -131,6 +131,13 @@ class Reporting(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate({**receipt, **change}, check, ROOT)
 
+    def test_x86_identity_builds_lift_effects_on_a_clean_runner(self):
+        claims = check["scoped_claims"](check["read_claims"](ROOT), "id-verify-x86_64")
+        with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+            check["build_expected"](ROOT, claims)
+        run.assert_called_once()
+        self.assertIn("+X86.Effects:olean", run.call_args.args[0])
+
     def test_results_depends_on_every_job(self):
         os.chdir(ROOT)
         needs = panels["needs_of"]()
