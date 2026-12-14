@@ -17,6 +17,10 @@ structure DecodeExecution (base : BitVec 64) (target : Callee → BitVec 64)
   path : Steps (program base target) initial final
   returned : AuthenticationReturn initial final (outcomeStatus (reference scratch.bytes wire))
   value : checkedPublication out final (reference scratch.bytes wire)
+  initialized : ∀ record, reference scratch.bytes wire = .checked record →
+    ∃ cleared, Steps (program base target) initial cleared ∧ Steps (program base target) cleared final ∧
+      (∀ a, out.Contains a → cleared.mem.canRead a 1 = true)
+  shortFrame : scratch.bytes < 10240 → ∀ a, ¬ stack.Contains a → final.mem.cells a = initial.mem.cells a
   frame : ∀ a, ¬ stack.Contains a → ¬ scratch.Contains a → ¬ out.Contains a →
     final.mem.cells a = initial.mem.cells a
 
@@ -59,7 +63,7 @@ theorem EntryBuffers.authenticationAtParserExit
   have scratchMap : MutableMapping initial.mem scratch :=
     ⟨entry.layout.scratchValid, mapping.scratchRead, mapping.scratchWrite⟩
   have outMap : MutableMapping initial.mem out :=
-    ⟨entry.result.1, mapping.outputRead, entry.outputWrite⟩
+    ⟨entry.result.1, mapping.outputRead, entry.outputWrite enough⟩
   have mem : AuthenticationMemory base target (target .copy) sha keccak calls encoded scratch out stack s :=
     ⟨entry.layout, scratchPtr, auth.outReg, stackHere, aligned, enough, entry.result.2.1, entry.result.2.2,
       stackMap.ofPerm perm, scratchMap.ofPerm perm, outMap.ofPerm perm,
@@ -81,14 +85,16 @@ theorem EntryBuffers.decodeAdmitted {base target encoded scratch out stack off w
     (bindings : ParserCalls base target) (auth : AuthenticationCalls base target) (fpcr : BitVec 32) :
     ∃ final, DecodeExecution base target scratch out stack wire initial final := by
   obtain ⟨entered, saved⟩ := entry.enter
-  obtain ⟨loan, returned, s, path, cont, _, ptr, perm, cells, zero⟩ :=
+  obtain ⟨loan, returned, s, path, cont, _, ptr, perm, cells, zero, first, second, initialized⟩ :=
     entry.runParser saved enough mapping parser bindings admitted
   have grants := entry.authenticationAtParserExit enough mapping images admitted saved loan cont ptr perm cells
-  obtain ⟨final, rest, returnedABI, value, frame⟩ :=
+  obtain ⟨final, rest, returnedABI, value, frame, last⟩ :=
     finishAfterAdmittedParser entry.layout (saved.sp.trans entry.frameAt)
       (saved.scratchPtr.trans entry.scratchPtr) rfl (parserTable_fits enough)
       loan admitted saved.frame path cont ptr zero cells auth grants fpcr enough
-  exact ⟨final, appendSteps saved.path rest, returnedABI, value, fun a st sc o =>
+  exact ⟨final, appendSteps saved.path rest, returnedABI, value,
+    fun _ _ => ⟨returned, appendSteps saved.path first, appendSteps second last, initialized⟩,
+    fun short => (Nat.not_lt.mpr enough short).elim, fun a st sc o =>
     (frame a st sc o).trans (saved.outsideStack entry st)⟩
 
 /-- All wire sizes and scratch capacities permitted by the layout.
@@ -96,25 +102,32 @@ theorem EntryBuffers.decodeAdmitted {base target encoded scratch out stack off w
 theorem EntryBuffers.execute {base target encoded scratch out stack off wire initial}
     {sha keccak : BitVec 64} {calls : CallWords}
     (entry : EntryBuffers base target encoded scratch out stack off wire initial)
-    (mapping : ParserDataMap scratch out initial.mem)
+    (mapping : 10240 ≤ scratch.bytes → ParserDataMap scratch out initial.mem)
     (parser : ParserCallImages base target scratch out stack initial.mem)
     (images : AuthenticationImages base target sha keccak calls scratch out stack initial)
     (bindings : ParserCalls base target) (auth : AuthenticationCalls base target) (fpcr : BitVec 32) :
     ∃ final, DecodeExecution base target scratch out stack wire initial final := by
   by_cases short : scratch.bytes < 10240
   · obtain ⟨final, path, returned, outside⟩ := entry.shortCapacity short
-    refine ⟨final, path, returned, ?_, fun a st _ _ => outside a st⟩
-    unfold reference referenceUsing
-    rw [if_pos short]
-    trivial
+    refine ⟨final, path, returned, ?_, ?_, fun _ => outside, fun a st _ _ => outside a st⟩
+    · unfold reference referenceUsing
+      rw [if_pos short]
+      trivial
+    · intro record ok
+      unfold reference referenceUsing at ok
+      rw [if_pos short] at ok
+      contradiction
   have enough := Nat.le_of_not_lt short
   by_cases length : wire.size = 0 ∨ 300 < wire.size
   · obtain ⟨rejected, final, path, returned, _, outside⟩ :=
       entry.badRecordLength enough length parser.zero parser.zeroReturn parser.zeroStack parser.zeroOut bindings.zero
-    refine ⟨final, path, returned, ?_, fun a st _ o => outside a st o⟩
-    rw [rejected]
-    trivial
+    refine ⟨final, path, returned, ?_, ?_, fun small => (short small).elim, fun a st _ o => outside a st o⟩
+    · rw [rejected]
+      trivial
+    · intro record ok
+      rw [rejected] at ok
+      contradiction
   exact entry.decodeAdmitted enough (by change 0 < wire.size ∧ wire.size ≤ 300; omega)
-    mapping parser images bindings auth fpcr
+    (mapping enough) parser images bindings auth fpcr
 
 end Discv5.ENRDecode.ARM64

@@ -24,7 +24,7 @@ structure EntryBuffers (base : BitVec 64) (target : Callee → BitVec 64)
   stackWrite : ∀ a, stack.Contains a → s.mem.canWrite a 1 = true
   inputRead : ∀ a, encoded.Contains a → s.mem.canRead a 1 = true
   scratchHeaderRead : s.mem.canRead scratch.base 8 = true
-  outputWrite : ∀ a, out.Contains a → s.mem.canWrite a 1 = true
+  outputWrite : 10240 ≤ scratch.bytes → ∀ a, out.Contains a → s.mem.canWrite a 1 = true
   code : (program base target).CodeLoaded s.mem
   running : s.status = .Running
   pc : s.pc = base
@@ -186,7 +186,7 @@ theorem EntryBuffers.badRecordLength {base target encoded scratch out stack off 
   have outWritable : s.mem.canWrite (s.readReg64 .x2) 3208 = true := by
     rw [outPtr, entered.memory, Memory.canWrite, Discv5.Copy.ARM64.writeBytes_allPerm]
     simpa only [Memory.canWrite, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using
-      caller_region_write initial.mem out entry.result.1 entry.outputWrite 0 3208 entry.result.2.1.ge
+      caller_region_write initial.mem out entry.result.1 (entry.outputWrite enough) 0 3208 entry.result.2.1.ge
   have zeroImage : Discv5.Zero.ARM64.ImageLoaded (target .zero) s.mem := by
     intro i
     obtain ⟨align, exec, word⟩ := zero i

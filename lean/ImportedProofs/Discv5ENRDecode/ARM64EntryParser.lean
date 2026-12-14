@@ -116,7 +116,7 @@ theorem EntryBuffers.parserGrants {base target encoded scratch out stack off wir
     ⟨entry.input.congr (fun a h => by rw [Memory.read8, Memory.read8, inputKeep a h]), ?_,
       fun a h => by rw [perm]; exact mapping.scratchRead a (table h),
       fun a h => by rw [perm]; exact mapping.outputRead a h,
-      fun a h => (keep a 1).trans (entry.outputWrite a h),
+      fun a h => (keep a 1).trans (entry.outputWrite capacity a h),
       fun i hi => by rw [perm]; exact entry.stackRead _ (stackLane ⟨i, by omega, rfl⟩),
       word 96 (by decide), word 104 (by decide), entered.code, ?_, ?_, ?_⟩,
     fun a h => (keep a 1).trans (mapping.scratchWrite a (table h))⟩
@@ -259,7 +259,9 @@ theorem EntryBuffers.runParser {base target encoded scratch out stack off wire i
       (∀ a, t.mem.perm a = s.mem.perm a) ∧
       (∀ a, ¬ out.Contains a → ¬ (parserTable scratch).Contains a → ¬ Within (s.sp + 96#64) 16 a →
         t.mem.cells a = s.mem.cells a) ∧
-      (∀ i < 3208, returned.mem.read8 (out.base + BitVec.ofNat 64 i) = 0#8) := by
+      (∀ i < 3208, returned.mem.read8 (out.base + BitVec.ofNat 64 i) = 0#8) ∧
+      Steps (program base target) s returned ∧ Steps (program base target) returned t ∧
+      (∀ a, out.Contains a → returned.mem.canRead a 1 = true) := by
   obtain ⟨loan, frame, grants, tableWrite⟩ := entry.parserGrants entered capacity mapping images.parser
   obtain ⟨tableValid, tableAddr⟩ := parserTable_valid entry.layout.scratchValid capacity
   have tableAlign : (parserTable scratch).base.toNat % 8 = 0 := by
