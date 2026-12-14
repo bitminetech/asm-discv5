@@ -49,7 +49,8 @@ theorem Parsed.prefix_result (p : Parsed base layout a s t u extent off wire len
       LinkedReplay (family base layout) a u seen v ∧
       Loaded base layout a .sequence v z (recordAt rows 2).length access ∧
       z.rip = base + 256#64 ∧ SequenceReady s z a off wire rows ∧
-      loaded (chunks layout) base z ∧ loaded loadImage (loadBase base) z) := by
+      loaded (chunks layout) base z ∧ loaded loadImage (loadBase base) z ∧
+      ParseRegisters s v ∧ PrefixReady s u v off rows) := by
   obtain ⟨seen, v, steps, r, branch⟩ := p.prefix_check run h sep g w ok
   have code : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a :=
     ⟨h.code.code, h.code.separate⟩
@@ -68,7 +69,7 @@ theorem Parsed.prefix_result (p : Parsed base layout a s t u extent off wire len
     have payload := congrArg (fun regs : Regs => regs.r13) call.returns.registers
     refine .inr ⟨yes, seen, v, z, access, steps, call, call.pc, ⟨call.root r h, payload.trans ready.payload,
       ?_, keep.trans ready.signature, number⟩, call.keeps_code code image,
-      call.keeps_code (m.authority h.toClearRights) callee⟩
+      call.keeps_code (m.authority h.toClearRights) callee, r.regs, ready⟩
     rw [call.memory]
     exact bytes.push h w r.regs _
   · obtain ⟨_, out, tail, returned, status, mem⟩ := h.toEntryRights.reject pc r.frame image
