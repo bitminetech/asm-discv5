@@ -71,7 +71,12 @@ theorem copy_run (entry : Entry layout ordinary p linked s initial)
     ⟨projection, post.resources, before.system.trans system, before.physical.trans frame⟩, post, ?_⟩
   · unfold ExecutionAt
     rw [length]
-    exact path
+    refine ⟨path, ?_⟩
+    rw [history]
+    apply history_footprint
+    intro a outside
+    have safety := (_root_.RISCV64.discv5_copy.equal.memorySafety _ _ _ _ _ grant.entry call).2.2.2.1
+    exact safety a.toNat (fun hit => outside (grant.owned a hit))
   · rw [history]
     exact effects.trans (history_effects _ _)
 

@@ -81,12 +81,16 @@ theorem find_grant_from_caller {layout ordinary p linked s initial m}
   exact entry.owned v
     ⟨wholeStack s, by simp [writeLoans], find_stack_from_caller entry.stackDepth sp v stackRegion⟩
 
-theorem find_output_projection {layout ordinary p linked s initial m current}
+theorem find_search_inputs {layout ordinary p linked s initial m current}
     (entry : Entry layout ordinary p linked s initial)
     (state : VirtualState layout m current) (resources : StageResources linked s current)
     (scratch : Discv5.NodeFind.RISCV64.scratch m = s.reg 10)
     (right : Discv5.NodeFind.RISCV64.needle m = s.reg 10 + 176#64) :
-    Discv5.NodeFind.RISCV64.resultAddress p m = ((selected s).map (cpuNode s)).getD 0#64 := by
+    table p m = cpuTable s ∧
+    (∀ i < 32, Discv5.NodeFind.RISCV64.request p m i = senderBytes s i) ∧
+    (∀ i < slotCount, (Discv5.NodeFind.RISCV64.slotData p m i).marker = ((cpuInput s).nodes i).marker) ∧
+    (∀ i < slotCount, ∀ j < 32,
+      (Discv5.NodeFind.RISCV64.slotData p m i).identifier j = ((cpuInput s).nodes i).identifier j) := by
   have root := find_state_pointer entry state resources scratch
   have tableBase : table p m = cpuTable s := by
     simp [table, root, cpuTable, Discv5.NodeFind.nodesOffset]
@@ -109,7 +113,7 @@ theorem find_output_projection {layout ordinary p linked s initial m current}
     have atTable := borrow (nodeTable s) (by simp [dataLoans]) offsetWithin
     simpa only [nodeTable, cpuNode, Discv5.NodeFind.RISCV64.slotAddress,
       BitVec.add_assoc, BitVec.ofNat_add] using atTable
-  apply result_eq tableBase
+  refine ⟨tableBase, ?_, ?_, ?_⟩
   · intro i fits
     simp only [Discv5.NodeFind.RISCV64.request, right, senderBytes, dif_pos fits, cpuInput]
     exact borrow (senderLoan s) (by simp [dataLoans]) fits
@@ -120,5 +124,14 @@ theorem find_output_projection {layout ordinary p linked s initial m current}
     have jFit : j < slotSize := by unfold slotSize; omega
     simpa only [Discv5.NodeFind.RISCV64.slotData, tableBase, cpuInput, cpuNode, BitVec.add_zero] using
       tableCell i j fit jFit
+
+theorem find_output_projection {layout ordinary p linked s initial m current}
+    (entry : Entry layout ordinary p linked s initial)
+    (state : VirtualState layout m current) (resources : StageResources linked s current)
+    (scratch : Discv5.NodeFind.RISCV64.scratch m = s.reg 10)
+    (right : Discv5.NodeFind.RISCV64.needle m = s.reg 10 + 176#64) :
+    Discv5.NodeFind.RISCV64.resultAddress p m = ((selected s).map (cpuNode s)).getD 0#64 := by
+  obtain ⟨base, bytes, markers, identifiers⟩ := find_search_inputs entry state resources scratch right
+  exact result_eq base bytes markers identifiers
 
 end Discv5.ChallengeNew.RISCV64

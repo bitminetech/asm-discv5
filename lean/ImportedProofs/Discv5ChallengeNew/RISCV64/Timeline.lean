@@ -43,19 +43,23 @@ theorem ticks_append (plan : Timeline layout ordinary) (start x y : Nat) :
 
 def ExecutionAt (plan : Timeline layout ordinary) (stop : Addr) (start : Nat)
     (m : RegisterMachine) (code : List instruction) (out : RegisterMachine) :=
-  NativePrefix layout ordinary stop m (ticks plan start code.length) code out
+  ScopedPrefix layout ordinary stop m (ticks plan start code.length) code out
 
 theorem ExecutionAt.append (first : ExecutionAt plan stop start m code n)
     (second : ExecutionAt plan stop (start + code.length) n more out) :
     ExecutionAt plan stop start m (code ++ more) out := by
   unfold ExecutionAt
   rw [List.length_append, ticks_append]
-  exact NativePrefix.append first second
+  exact ScopedPrefix.append first second
 
-theorem ExecutionAt.maximal (first : ExecutionAt plan stop start m code n)
-    (halt : n.regs.get? .PC = some stop) (second : ExecutionAt plan stop start m more out)
+def Actual (plan : Timeline layout ordinary) (stop : Addr) (start : Nat)
+    (m : RegisterMachine) (code : List instruction) (out : RegisterMachine) :=
+  NativePrefix layout ordinary stop m (ticks plan start code.length) code out
+
+theorem Actual.maximal (first : Actual plan stop start m code n)
+    (halt : n.regs.get? .PC = some stop) (second : Actual plan stop start m more out)
     (shorter : code.length ≤ more.length) : code = more ∧ n = out := by
-  unfold ExecutionAt at first second
+  unfold Actual at first second
   have parts := ticks_append plan start code.length (more.length - code.length)
   rw [Nat.add_sub_of_le shorter] at parts
   rw [parts] at second
@@ -65,8 +69,8 @@ theorem ExecutionAt.maximal (first : ExecutionAt plan stop start m code n)
   | done => exact ⟨by simpa using total.symm, rfl⟩
   | retire running _ _ => exact False.elim (running halt)
 
-theorem ExecutionAt.unique (first : ExecutionAt plan stop start m code n)
-    (left : n.regs.get? .PC = some stop) (second : ExecutionAt plan stop start m more out)
+theorem Actual.unique (first : Actual plan stop start m code n)
+    (left : n.regs.get? .PC = some stop) (second : Actual plan stop start m more out)
     (right : out.regs.get? .PC = some stop) : code = more ∧ n = out := by
   rcases Nat.le_total code.length more.length with h | h
   · exact first.maximal left second h

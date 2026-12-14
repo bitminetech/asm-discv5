@@ -17,7 +17,7 @@ theorem direct_scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop}
     (executable : s.mem.canExec (wrappedAddress linked) 220 = true)
     {stop : Addr} (running : s.pc ≠ stop)
     (peer : Option (PeerWrite layout ordinary)) :
-    ∃ out, NativePrefix layout ordinary stop m [peer] [(edge edgeIndex).instr] out ∧
+    ∃ out, ScopedPrefix layout ordinary stop m [peer] [(edge edgeIndex).instr] out ∧
       VirtualState layout out (enteredState linked edgeIndex s) ∧
       SystemRegistersAgree m out ∧ RAMFrame ordinary m out ∧ NativeEffects m out := by
   let affected := applyPeer m peer
@@ -34,7 +34,7 @@ theorem direct_scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop}
   have live : m.regs.get? .PC ≠ some stop := by
     rw [view.regs.pc]
     exact fun ended => running (Option.some.inj ended)
-  exact ⟨out, .retire live retired (.done _), enters, stable.trans unchanged,
+  exact ⟨out, .retire live retired child (.done _), enters, stable.trans unchanged,
     changed.trans (frame_widen child platform.ownsOrdinary), (peer_native_effects m peer).trans effects⟩
 
 theorem entered_arguments (linked : LinkedImage) (i : Fin 8) (s : CPU) :

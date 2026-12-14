@@ -98,8 +98,8 @@ theorem full_run (ctx : Context layout ordinary p copy store linked s initial)
 
 theorem full_unique {other : List instruction} {last : RegisterMachine}
     (result : FullRun plan p copy store linked s initial out code t)
-    (run : ExecutionAt plan (s.reg 1) 0 initial other last)
+    (run : Actual plan (s.reg 1) 0 initial other last)
     (halt : last.regs.get? .PC = some (s.reg 1)) : code = other ∧ out = last :=
-  result.execution.unique result.halt run halt
+  Actual.unique result.execution.native result.halt run halt
 
 end Discv5.ChallengeNew.RISCV64

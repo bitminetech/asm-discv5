@@ -1,5 +1,5 @@
 import ImportedProofs.Discv5ChallengeNew.RISCV64.VirtualLocal
-import ImportedProofs.Discv5ChallengeNew.RISCV64.NativePrefix
+import ImportedProofs.Discv5ChallengeNew.RISCV64.ScopedPrefix
 
 namespace Discv5.ChallengeNew.RISCV64
 
@@ -44,7 +44,7 @@ theorem LocalPath.schedule {base : Addr} {s result initial : CPU} {code obs}
     (permission : SamePermission initial s) (metadata : RAMFrame ordinary entered m)
     {stop : Addr} (continuing : ∀ site ∈ sites, base + BitVec.ofNat 64 site.offset ≠ stop)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = code.length) :
-    ∃ final, NativePrefix layout ordinary stop m peers code final ∧ VirtualState layout final result ∧
+    ∃ final, ScopedPrefix layout ordinary stop m peers code final ∧ VirtualState layout final result ∧
       SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ NativeEffects m final := by
   induction path generalizing m peers with
   | done =>
@@ -71,7 +71,7 @@ theorem LocalPath.schedule {base : Addr} {s result initial : CPU} {code obs}
       have live : m.regs.get? .PC ≠ some stop := by
         rw [view.regs.pc, location.atPC]
         exact fun exhausted => continuing _ location.member (Option.some.inj exhausted)
-      exact ⟨out, .retire live ran next, finalView, (stable.trans unchanged).trans finalRegs,
+      exact ⟨out, .retire live ran frame next, finalView, (stable.trans unchanged).trans finalRegs,
         (outside.trans writes).trans finalFrame, ((peer_native_effects _ _).trans effects).trans finalEffects⟩
   | @pcRelative s result site imm rd code obs location opcode tail ih =>
     cases peers with
@@ -91,7 +91,7 @@ theorem LocalPath.schedule {base : Addr} {s result initial : CPU} {code obs}
       have live : m.regs.get? .PC ≠ some stop := by
         rw [view.regs.pc, location.atPC]
         exact fun exhausted => continuing _ location.member (Option.some.inj exhausted)
-      exact ⟨out, .retire live ran next, finalView, (stable.trans unchanged).trans finalRegs,
+      exact ⟨out, .retire live ran frame next, finalView, (stable.trans unchanged).trans finalRegs,
         (outside.trans writes).trans finalFrame, ((peer_native_effects _ _).trans effects).trans finalEffects⟩
 
 end Discv5.ChallengeNew.RISCV64

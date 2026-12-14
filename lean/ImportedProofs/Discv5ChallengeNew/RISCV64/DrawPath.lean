@@ -66,12 +66,13 @@ theorem unrestricted_prefix {owns : Addr → Prop} {n : RegisterMachine} {stop :
 theorem draw_execution {owns : Addr → Prop} {n : RegisterMachine}
     (entry : Entry layout ordinary p linked s initial) (plan : Timeline layout ordinary)
     (start cost : Nat)
+    (writes : Footprint m (ticks plan start cost) n)
     (segment : ScheduledSegment (restrictOwnership layout owns) ordinary linked m
       ((ticks plan start cost).map (Option.map (restrictPeer (owns := owns)))) n) :
     ∃ code, ExecutionAt plan (s.reg 1) start m code n ∧ code.length = cost := by
   obtain ⟨code, native⟩ := draw_prefix entry.returnOutside (copy_continues entry) segment
   have run := unrestricted_prefix native
   have bound := run.lengths.trans (ticks_length plan start cost)
-  exact ⟨_, by unfold ExecutionAt; rwa [bound], bound⟩
+  exact ⟨_, by unfold ExecutionAt; rw [bound]; exact ⟨run, writes⟩, bound⟩
 
 end Discv5.ChallengeNew.RISCV64

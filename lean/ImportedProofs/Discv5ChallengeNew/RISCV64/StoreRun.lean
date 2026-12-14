@@ -62,6 +62,17 @@ theorem store_run (entry : Entry layout ordinary p linked s initial)
       (before.physical.trans ram).trans (applyHistory_frame _ _)⟩, post, effects.trans (history_effects _ _)⟩
   unfold ExecutionAt
   rw [length]
-  exact path
+  refine ⟨path, history_footprint ?_ _⟩
+  intro a outside
+  have safety := (_root_.RISCV64.discv5_store_be.equal.memorySafety _ _ _ _ _ grant.entry call).2.2.1
+  apply safety
+  rintro ⟨i, bound, same⟩
+  have mapped := BitVec.eq_of_toNat_eq (same.trans (congrArg BitVec.toNat (platform.mapping _)))
+  have hit := Discv5.Model.ByteEqual.RISCV64.region_contains_offset _ grant.entry.outputFit i bound
+  have dst : (slot s).Contains (Discv5.StoreBE.RISCV64.pointer m + BitVec.ofNat 64 i) := by
+    apply (sequence_region entry.slotFits).2
+    rw [← store_output before.native args]
+    exact hit
+  exact outside (mapped.symm ▸ entry.owned _ ⟨slot s, by simp [writeLoans], dst⟩)
 
 end Discv5.ChallengeNew.RISCV64

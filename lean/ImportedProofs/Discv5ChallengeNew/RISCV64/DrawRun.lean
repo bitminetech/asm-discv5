@@ -70,7 +70,17 @@ theorem draw_run (entry : Entry layout ordinary p linked s initial)
   have cost := (ticks_length plan start drawCost).trans (draw_budget args).symm
   obtain ⟨out, events, completed, path, effect, view, resources, ram, system, effects, segment⟩ :=
     random_stage_scheduled entry before.resources grant args.sp args.state fit args.dst args.width _ cost
-  obtain ⟨code, run, length⟩ := draw_execution entry plan start drawCost segment
+  have writes : Footprint m (ticks plan start drawCost) out := by
+    intro permitted lease grant
+    apply path.native.physical (fun a h => lease a h.1)
+    intro peer hit
+    obtain ⟨w, member, eq⟩ := List.mem_map.mp hit
+    cases w with
+    | none => cases eq
+    | some w =>
+      cases eq
+      exact grant _ member
+  obtain ⟨code, run, length⟩ := draw_execution entry plan start drawCost writes segment
   obtain ⟨live, nonce⟩ := draw_locals locals effect
   exact ⟨_, _, _, _, grant, args, path, effect, run, length,
     ⟨view, resources, before.system.trans system, before.physical.trans ram⟩, effects,

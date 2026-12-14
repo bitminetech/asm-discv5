@@ -55,7 +55,7 @@ theorem CallerState.localRun {t : CPU} {code obs}
     (path : LocalPath (wrappedAddress linked) current code obs t)
     (next : StageResources linked s t)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = code.length) :
-    ∃ out, NativePrefix layout ordinary (s.reg 1) m peers code out ∧
+    ∃ out, ScopedPrefix layout ordinary (s.reg 1) m peers code out ∧
       CallerState layout ordinary linked s initial out t ∧ NativeEffects m out := by
   obtain ⟨out, run, view, sys, mem, eff⟩ := path.schedule entry.authority before.native before.system
     before.resources.permits before.physical (wrapper_continues entry) peers ticks
@@ -65,7 +65,7 @@ theorem CallerState.call (entry : Entry layout ordinary p linked s initial)
     (before : CallerState layout ordinary linked s initial m current)
     (i : Fin 8) (atSite : current.pc = callPC linked i)
     (peer : Option (PeerWrite layout ordinary)) :
-    ∃ out, NativePrefix layout ordinary (s.reg 1) m [peer] [(edge i).instr] out ∧
+    ∃ out, ScopedPrefix layout ordinary (s.reg 1) m [peer] [(edge i).instr] out ∧
       CallerState layout ordinary linked s initial out (enteredState linked i current) ∧
       NativeEffects m out := by
   have live : current.pc ≠ s.reg 1 :=

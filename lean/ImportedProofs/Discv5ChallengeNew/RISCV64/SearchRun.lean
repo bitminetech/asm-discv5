@@ -73,7 +73,11 @@ theorem search_run (entry : Entry layout ordinary p linked s initial)
   obtain ⟨out, finish, post, store, unchanged', finishEffects⟩ := end_search entry align
     ⟨result.native, result.resources, result.system, result.ram⟩ result.pc result.result result.sp located
     plan (atFind + middle.length)
-  have mid : ExecutionAt plan (s.reg 1) atFind child middle last := native
+  have mid : ExecutionAt plan (s.reg 1) atFind child middle last := by
+    refine ⟨native, ?_⟩
+    obtain ⟨serial, eq, _, writes, _⟩ := result.serial
+    rw [eq]
+    exact history_footprint writes _
   refine ⟨_, _, _, _, _, setup, context, state, actual, path, result, finish,
     setup.append (mid.append finish), post, store, ?_, (setupEffects.trans result.effects).trans finishEffects, search_bound _ _ ?_⟩
   · intro a outside
