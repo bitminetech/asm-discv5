@@ -23,7 +23,7 @@ theorem completed_concurrent {base copy sha keccak : Address} {calls : CallWords
     _root_.ARM64.discv5_copy.equal.concurrency _ _ _ (copy_entry entry.raw) copiedOk, ?_, ?_⟩
   · cases imported with
     | sha256 choose linked =>
-      have ⟨prepared, loaded⟩ := sha_entry (keccak := keccak) entry.raw entry.shaResources copiedOk choose
+      have ⟨prepared, loaded⟩ := sha_entry (keccak := keccak) entry.raw (entry.shaResources choose) copiedOk choose
       exact observed_sha prepared loaded linked
     | keccak256 choose linked =>
       obtain ⟨body, binary, run, _⟩ := linked.native
@@ -36,7 +36,7 @@ theorem completed_concurrent {base copy sha keccak : Address} {calls : CallWords
     | sha256 choose linked =>
       rw [if_pos choose]
       intro environment tick
-      have ⟨prepared, loaded⟩ := sha_entry (keccak := keccak) entry.raw entry.shaResources copiedOk choose
+      have ⟨prepared, loaded⟩ := sha_entry (keccak := keccak) entry.raw (entry.shaResources choose) copiedOk choose
       obtain ⟨actual, path, ran, race, _, _, abi, digest⟩ :=
         sha_linked_scheduled sha child after (message s) 328 0#32 seen.digest prepared loaded linked environment tick
       refine ⟨actual, path, ran, race, abi, ?_⟩
@@ -81,7 +81,7 @@ theorem completed_scheduled {base copy sha keccak : Address} {calls : CallWords}
       after.status = .Running := by
     cases imported with
     | sha256 choose linked =>
-      have ⟨prepared, loaded⟩ := sha_entry (keccak := keccak) entry.raw entry.shaResources copyDone choose
+      have ⟨prepared, loaded⟩ := sha_entry (keccak := keccak) entry.raw (entry.shaResources choose) copyDone choose
       exact ⟨observed_sha prepared loaded linked, linked.running⟩
     | keccak256 choose linked =>
       obtain ⟨body, binary, run, _⟩ := linked.native
@@ -116,7 +116,7 @@ theorem completed_scheduled {base copy sha keccak : Address} {calls : CallWords}
   apply cells
   right
   right
-  exact caller_region_contains_offset (digestRegion s) entry.shaResources.digestValid i fit
+  exact caller_region_contains_offset (digestRegion s) entry.keccakResources.digestValid i fit
 
 theorem status_reference (s : State) : (reference (selector s) (input s)).1 = 0 := by
   by_cases choose : selector s = 0#64 <;> simp [reference, choose, Crypto.Reference.sha256, Crypto.Reference.keccak256]

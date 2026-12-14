@@ -60,7 +60,7 @@ theorem digest_call_access {base copy sha keccak : Address} {calls : CallWords}
   | sha256 choose called =>
     obtain ⟨audit, checked⟩ := called.auditedTrace
     have grant := observed_call_access sha child (message s) 328 (modelAuthority child.mem)
-      (sha_entry (keccak := keccak) entry.raw entry.shaResources done choose).1 audit events checked.safe event present
+      (sha_entry (keccak := keccak) entry.raw (entry.shaResources choose) done choose).1 audit events checked.safe event present
     have frame : callerStack child = ⟨s.sp - BitVec.ofNat 64 848, 416⟩ := by
       unfold callerStack
       rw [show entryStack child = _ from sha_call_frame args]

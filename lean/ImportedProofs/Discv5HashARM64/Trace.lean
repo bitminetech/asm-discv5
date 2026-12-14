@@ -79,7 +79,7 @@ theorem traced {base copy sha keccak : Address} {calls : CallWords} {s : State}
   by_cases chooseSHA : selector s = 0#64
   · obtain ⟨copied, copyEvents, after, events, out, copyDone, imported, returned, ran, pc, _, live,
       abi, status, digest, outside⟩ :=
-      sha_branch_result entry.raw entry.shaResources entry.relocations entry.wrapperSeparate entry.wrapperDigest chooseSHA fpcr
+      sha_branch_result entry.raw (entry.shaResources chooseSHA) entry.relocations entry.wrapperSeparate entry.wrapperDigest chooseSHA fpcr
     refine ⟨out, ⟨enterTrace base copy s, copyEvents, dispatchTrace base sha keccak s, events, exitTrace base s⟩,
       ⟨ran, pc, live, status, abi, digest, outside⟩, rfl, rfl, rfl,
       copied, after, entered, copyDone, observed_dispatch entry copyDone, .sha256 chooseSHA imported, ?_⟩
@@ -117,7 +117,8 @@ theorem trace_public {base copy sha keccak : Address} {calls : CallWords} {s t s
     | sha256 choose digestA =>
       cases shaOrKeccakB with
       | sha256 _ digestB =>
-        exact sha_public left.raw right.raw same sDone tDone left.shaResources right.shaResources choose digestA digestB
+        exact sha_public left.raw right.raw same sDone tDone (left.shaResources choose)
+          (right.shaResources (same.selector.symm.trans choose)) choose digestA digestB
       | keccak256 reject _ => exact False.elim (reject (same.selector.symm.trans choose))
     | keccak256 reject digestA =>
       cases shaOrKeccakB with

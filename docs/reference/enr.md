@@ -674,7 +674,7 @@ discv5_hash(data, len, digest, keccak) -> nothing
 
 - Keep the writable digest region disjoint from the readable input, the native images, and the active stack.
 - On ARM64, supply an 8-byte-aligned digest buffer and a 16-byte-aligned stack with 848 accessible bytes below the entry stack pointer. Keep the input and native images stable during the call, and lend the digest and stack exclusively.
-- Keep the ARM64 SHA-256 and Keccak-256 images mapped as prescribed by their checked native entry contracts.
+- Keep the ARM64 SHA-256 and Keccak-256 images mapped as prescribed by their checked native entry contracts. The ARM64 proof also covers a restricted permission view for nonzero selectors. That view may omit SHA-256 execution grants because the wrapper calls Keccak-256. Both branch relocations remain checked.
 - On RISC-V, keep platform metadata outside ordinary RAM. Supply Copy and Keccak-256 loans for projected callee entries that retain the Hash entry system registers and agree on physical bytes outside ordinary RAM.
 
 - On x86-64, use the internal SysV AMD64 stack alignment and provide a readable return address. Reserve 904 bytes below the entering stack pointer for the wrapper, nested return slot, and SHA-256 frame. Keep the input and linked images stable and lend the digest and stack exclusively. The digest buffer may be unaligned.

@@ -53,7 +53,7 @@ theorem traced_completed {base copy sha keccak : Address} {calls : CallWords}
       exact len _ _
   · cases imported with
     | sha256 choose imported =>
-      have ⟨entry, loaded⟩ := sha_entry (keccak := keccak) entry.raw entry.shaResources done choose
+      have ⟨entry, loaded⟩ := sha_entry (keccak := keccak) entry.raw (entry.shaResources choose) done choose
       exact observed_sha entry loaded imported
     | keccak256 choose imported =>
       obtain ⟨body, binary, run, _⟩ := imported.native

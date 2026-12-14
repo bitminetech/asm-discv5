@@ -315,7 +315,7 @@ theorem hashEntry {layout : LinkLayout} {initial child : State} (entry : CallerE
       (by change 0x5c0 + 8 * i.val + j.val < 0x5c0 + 8 * 24; have ii : i.val < 24 := i.isLt; have := j.isLt; omega)
     exact images.keccakSeparate _ ⟨onStack, by
       simpa only [Crypto.Keccak256.wordAddress, BitVec.ofNat_add, BitVec.add_assoc] using p⟩
-  exact ⟨raw, sha, keccak, digestRelocations layout initial.pc, images.keccakWrapper,
+  exact ⟨raw, fun _ => sha, keccak, digestRelocations layout initial.pc, images.keccakWrapper,
     (fun p hit => images.wrapperSeparate p ⟨stackInside p hit.2, hit.1⟩),
     fun p hit => images.wrapperSeparate p ⟨digestInside p hit.1, hit.2⟩⟩
 
