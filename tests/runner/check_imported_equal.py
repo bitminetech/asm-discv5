@@ -1196,7 +1196,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                 # warning-as-error for all correctness diagnostics and local files.
                 style = ("unnecessarySeqFocus", "unnecessarySimpa", "unreachableTactic",
                          "unusedSimpArgs", "unusedTactic", "unusedVariables")
-                options = [f"-Dlinter.{key}=false" for key in style]
+                options = [f"-Dweak.linter.{key}=false" for key in style]
             else:
                 options = []
             subprocess.run(command + options + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
