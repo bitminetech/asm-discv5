@@ -193,7 +193,7 @@ discv5_id_verify(public_key, challenge, header, dest_id, valid) -> status
 
 ### Proofs
 
-- `equal` covers ARM64 on Linux, Windows, and macOS. It verifies first return, the calling convention, access rights, and the trace under permitted peer activity. The pinned EthLib Identity reference is composed with the verifier's low-S policy and invalid-key priority. [Expected Lean statement](../../lean/Requirements/Discv5IDVerifyARM64.lean)
+- The `equal` proofs cover x86-64 and ARM64 on Linux, Windows, and macOS and RISC-V on Linux. They verify first return, the calling convention, access rights, and the public trace under permitted peer activity. [x86-64 statement](../../lean/Requirements/Discv5IDVerifyX86_64.lean) · [ARM64 statement](../../lean/Requirements/Discv5IDVerifyARM64.lean) · [RISC-V statement](../../lean/Requirements/Discv5IDVerifyRISCV64.lean) · [Image model and loader assumptions](../models/id-verify.md)
 
 ## Type `Challenge`
 

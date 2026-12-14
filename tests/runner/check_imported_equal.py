@@ -57,6 +57,12 @@ MESSAGE_DECRYPT_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_mes
 GCM_RISCV64 = MESSAGE_DECRYPT_RISCV64["GCM_RISCV64"]
 ID_VERIFY_ARM64_CHECK = runpy.run_path(str(Path(__file__).with_name("check_id_verify_arm64.py")))
 VERIFY_ARM64 = ID_VERIFY_ARM64_CHECK["VERIFY_ARM64"]
+ID_VERIFY_NONARM = runpy.run_path(str(Path(__file__).with_name("check_id_verify_nonarm.py")))
+VERIFY = {"arm64": VERIFY_ARM64, **ID_VERIFY_NONARM["VERIFY"]}
+
+
+def identity_import(spec):
+    return spec in VERIFY.values()
 
 
 
@@ -183,6 +189,13 @@ def imported_call(claim):
             or specification != VERIFY_ARM64 or claim.get("entryAlignment") != 4
             or claim.get("executableExtent") != 188):
             raise ValueError("ARM64 identity verification requires the four Copy sites, Hash and exact Verify")
+        return specification
+    if claim["function"] == "discv5_id_verify" and claim["isa"] in ID_VERIFY_NONARM["VERIFY"] and "os" not in claim:
+        isa = claim["isa"]
+        if (claim.get("localCalls") != ID_VERIFY_NONARM["local_calls"](isa) or claim.get("localData")
+            or specification != VERIFY[isa] or claim.get("entryAlignment") != ID_VERIFY_NONARM["ALIGNMENT"][isa]
+            or claim.get("executableExtent") != ID_VERIFY_NONARM["EXTENT"][isa]):
+            raise ValueError(f"{isa} identity verification requires its exact Copy, Hash and Verify bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_hash", "arm64", None):
         if (claim.get("localCalls") != [HASH["COPY_CALL"]] or claim.get("localData")
@@ -325,6 +338,11 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec in ID_VERIFY_NONARM["VERIFY"].values():
+        if keys != {"importedCall"}:
+            raise ValueError(f"{target}: missing exact Verify evidence")
+        ID_VERIFY_NONARM["check_receipt"](target, record, spec)
+        return
     if spec == VERIFY_ARM64:
         imported = record.get("importedCall", {})
         if (keys != {"importedCall"} or imported.get("textSHA256") != spec["textSHA256"]
@@ -458,6 +476,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
     if any(imported_call(claim) == VERIFY_ARM64 for claim in claims):
         examples.append("import Models.Discv5IDVerifyARM64")
+    for isa, spec in ID_VERIFY_NONARM["VERIFY"].items():
+        if any(imported_call(claim) == spec for claim in claims):
+            examples.append(f"import Requirements.Discv5IDVerify{isa.upper()}")
     if any(imported_call(claim) == GCM_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5MessageDecrypt.ARM64.Code")
     if any(imported_call(claim) == CTR_ARM64 for claim in claims):
@@ -489,6 +510,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
+            if spec in ID_VERIFY_NONARM["VERIFY"].values():
+                examples.extend(ID_VERIFY_NONARM["lean_bindings"](target, record))
+                continue
             if spec == VERIFY_ARM64:
                 for kind in ("runner", "node"):
                     layout = ID_VERIFY_ARM64_CHECK["target_layout"](target, kind)
@@ -577,7 +601,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                 examples.append(f"example : Discv5.Reseed.ARM64.CallRelocation {arguments} := ⟨by decide⟩")
     proof = work / "ImportedBranchBindings.lean"
     proof.write_text("\n".join(examples) + "\n")
-    command = docker(image, trusted, ((trusted, "ro"), (lean.parent.parent, "ro"), (work, "ro")))
+    identity = any(identity_import(imported_call(claim)) for claim in claims)
+    command = docker(image, trusted, ((trusted, "ro"), (lean.parent.parent, "ro"), (work, "ro")),
+                     stack_bytes=512 * 1024 ** 2 if identity else None)
     subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
                               str(lean), "-DwarningAsError=true", "--tstack=400000", str(proof)], check=True)
     print("IMPORTED LINKED BRANCHES PASS")
@@ -866,14 +892,19 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     return source, keccak, combined_path
 
 
-def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier):
-    """Add Identity's pinned declarations without altering the already built Hash environment."""
+def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa):
+    """Build one ISA's Identity closure in a fresh environment with audited providers."""
+    if isa not in VERIFY or not supporting or not inherited_path:
+        raise ValueError("Identity requires a registered architecture, Hash overlay, and support inventory")
     if native is None or supplier is None or git(supplier, "rev-parse", "HEAD") != VERIFY_ARM64["revision"]:
         raise ValueError("Identity requires the checked native SHA and verifier supplier revisions")
     native_revision = SHA256_ARM64["revision"]
-    if git(native, "rev-parse", "HEAD") != native_revision:
+    if git(native, "rev-parse", "HEAD") != (VERIFY[isa]["revision"] if isa == "riscv64" else native_revision):
         raise ValueError("Identity Hash requires the exact native SHA revision")
-    git(supplier, "fetch", "--quiet", "--depth", "1", str(native), native_revision)
+    if native != supplier:
+        git(supplier, "fetch", "--quiet", "--depth", "1", str(native), native_revision)
+    if isa == "riscv64":
+        git(supplier, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
     for arch in ("arm64", "x86_64", "riscv64"):
         asm = f"asm/core/{arch}/secp256k1.s"
         if git(native, "rev-parse", f"HEAD:{asm}") != git(supplier, "rev-parse", f"HEAD:{asm}"):
@@ -894,8 +925,12 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                     "--namespaced"], check=True)
     shutil.copytree(relocated / "EthLibIdentity", mixed / "EthLibIdentity")
 
-    def visit(name):
-        if name in modules or name in upstream:
+    def dependencies(source):
+        return subprocess.check_output([str(lean), "--run", str(parser), str(source)],
+                                       cwd=trusted, text=True).splitlines()
+
+    def visit(name, inventory):
+        if name in inventory or name in upstream:
             return
         relative = Path(*name.split(".")).with_suffix(".lean")
         source = trusted / "lean" / relative
@@ -909,13 +944,20 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             return
         if name == "Proofs.Baseline":
             return
-        dependencies = subprocess.check_output(
-            [str(lean), "--run", str(parser), str(source)], cwd=trusted, text=True).splitlines()
-        for dependency in dependencies:
-            visit(dependency)
-        modules[name] = source, relative
+        for dependency in dependencies(source):
+            visit(dependency, inventory)
+        inventory[name] = source, relative
 
-    visit("Requirements.Discv5IDVerifyARM64")
+    suffix = isa.upper()
+    verifier_name = f"ImportedProofs.Secp256k1Verify.{suffix}.Baseline"
+    verifier_modules = {}
+    if isa != "arm64":
+        visit(verifier_name, verifier_modules)
+    visit(f"Requirements.Discv5IDVerify{suffix}", modules)
+    for module in supporting:
+        visit(module, modules)
+    if any(module not in modules for module in supporting):
+        raise ValueError(f"the pinned {isa} identity environment did not resolve its support sources")
     subprocess.run(["lake", "build", *(f"+{module}:olean" for module in sorted(upstream))],
                    cwd=supplier, check=True)
     supplier_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=supplier,
@@ -953,13 +995,17 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         if objects not in supplier_path.split(":"):
             raise ValueError(f"missing built Identity package {name}")
         extended_objects.add(objects)
-    # Keep every earlier provider, including SHA, Keccak and the original EthLib
-    # Bytes/ByteOrder declarations. Graft only missing supplier objects.
+    # Replace only the shared x86 decoder interfaces in the isolated Identity
+    # environment. Audits below compare both the Hash and Verify closures.
+    decoder_modules = {"Models/X86SHA256Decode.olean", "Proofs/X86_64/Observations.olean"}
+    if isa == "x86_64" and any(not (supplier_objects / path).is_file() for path in decoder_modules):
+        raise ValueError("missing exact verifier decoder objects")
+    # Preserve the native Hash provider outside the identified compatibility layer.
     for artifact in sorted(supplier_objects.rglob("*.olean")):
         relative = artifact.relative_to(supplier_objects)
         target = mixed / relative
         ir = artifact.with_suffix(".ir")
-        if target.is_file():
+        if target.is_file() and not (isa == "x86_64" and relative.as_posix() in decoder_modules):
             # IR is needed by kernel-derived decision procedures. Its provider
             # must agree with each already present object fragment.
             fragments = [p for p in artifact.parent.glob(artifact.name + "*") if not p.name.endswith(".hash")]
@@ -980,15 +1026,73 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     shared_paths = [path for path in supplier_path.split(":") if path in extended_objects]
     paths = (str(mixed), *shared_paths, *inherited_path.split(":"), *supplier_path.split(":"))
     combined = ":".join(dict.fromkeys(paths))
-    command = docker(image, mixed, ((trusted, "ro"), (lean.parent.parent, "ro"), (mixed, "rw")))
-    command += ["env", f"LEAN_PATH={combined}", f"PATH={lean.parent}:/usr/bin:/bin",
-                str(lean), "-DwarningAsError=true", "--tstack=400000"]
-    for name, (source, relative) in modules.items():
-        output = (mixed / relative).with_suffix(".olean")
-        if output.is_file():
-            continue
-        output.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(command + ["-R", str(trusted / "lean"), "-o", str(output), str(source)], check=True)
+    def compile_in(objects, path, inventory, force=()):
+        command = docker(image, objects, ((trusted, "ro"), (lean.parent.parent, "ro"), (objects, "rw")))
+        command += ["env", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
+                    str(lean), "-DwarningAsError=true", "--tstack=400000"]
+        for name, (source, relative) in inventory.items():
+            output = (objects / relative).with_suffix(".olean")
+            if output.is_file() and name not in force:
+                continue
+            output.parent.mkdir(parents=True, exist_ok=True)
+            source_root = root / "adapted" if source.is_relative_to(root / "adapted") else trusted / "lean"
+            subprocess.run(command + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
+
+    if isa == "x86_64":
+        compatibility = "ImportedProofs.Discv5HashX86_64.ObservationCompatibility"
+        bridge = "Proofs.Discv5IDVerifyX86DecoderBridge"
+        source, relative = modules[compatibility]
+        pinned_digest = "32c824c05454139c9a7d55390ccdefc67adbd1ffd3cffc1ffd8de8f2d2def89f"
+        if hashlib.sha256(source.read_bytes()).hexdigest() != pinned_digest:
+            raise ValueError("unexpected pinned Hash decoder source")
+        original = source.read_text().split("open X86\n", 1)[1].rsplit("end Crypto.X86_64", 1)[0].strip()
+        bridge_source = modules[bridge][0].read_text()
+        legacy = bridge_source.split("namespace LegacyHashDecoder\n", 1)[1].split("end LegacyHashDecoder", 1)[0].strip()
+        if original != legacy:
+            raise ValueError("the isolated legacy decoder must retain every original declaration")
+        generated = root / "adapted" / relative
+        generated.parent.mkdir(parents=True)
+        generated.write_text(f"import {bridge}\n")
+        modules.pop(bridge)
+        modules[compatibility] = generated, relative
+        modules = {bridge: (trusted / "lean/Proofs/Discv5IDVerifyX86DecoderBridge.lean",
+                            Path("Proofs/Discv5IDVerifyX86DecoderBridge.lean")), **modules}
+        force = {name for name in modules if name.startswith(("ImportedProofs.Discv5HashX86_64.",
+                                                           "Equal.Discv5HashX86_64",
+                                                           "Requirements.Discv5HashX86_64"))}
+    else:
+        force = set()
+
+    if isa != "arm64":
+        # Independently build the registered Verify provider on its original
+        # supplier before comparing it to the joint Identity environment.
+        original_verify = root / "verify-original"
+        shutil.copytree(supplier_objects, original_verify)
+        original_verify_path = f"{original_verify}:{supplier_path}"
+        compile_in(original_verify, original_verify_path, verifier_modules)
+        compile_in(mixed, combined, verifier_modules)
+    compile_in(mixed, combined, modules, set(supporting) | force)
+
+    if isa != "arm64":
+        checker = trusted / "tests/runner/lean/CheckIdentityProvider.lean"
+        command = docker(image, mixed, ((trusted, "ro"), (lean.parent.parent, "ro")),
+                         stack_bytes=512 * 1024 ** 2)
+        command += ["env", f"PATH={lean.parent}:/usr/bin:/bin", str(lean),
+                    "--tstack=400000", "-DwarningAsError=true", "--run", str(checker)]
+        audits = [(original_verify_path, verifier_name, f"{suffix}.crypto_secp256k1_verify.equal", "exact")]
+        hash_module = f"Equal.Discv5Hash{suffix}"
+        original_hash = root / "hash-original"
+        shutil.copytree(inherited, original_hash)
+        original_hash_path = f"{original_hash}:{inherited_path}"
+        hash_sources = {hash_module: modules[hash_module]}
+        if isa == "riscv64":
+            copy_module = "Equal.Discv5CopyRISCV64"
+            hash_sources = {copy_module: modules[copy_module], **hash_sources}
+        compile_in(original_hash, original_hash_path, hash_sources)
+        audits.append((original_hash_path, hash_module, f"{suffix}.discv5_hash.equal",
+                       "bridge" if isa == "x86_64" else "exact"))
+        for original_path, module, theorem, mode in audits:
+            subprocess.run(command + [original_path, combined, module, theorem, mode], check=True)
     return combined
 
 

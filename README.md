@@ -51,7 +51,7 @@ DiscV5 links the `asm-rlp` decoder at the revision whose `equal` proofs passed o
 <a href="docs/reference/enr.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/docs-doc-enr-dark.svg"><img src="docs/readme/docs-doc-enr-light.svg" alt="Node records: Read, write and sign node records"></picture></a><a href="docs/reference/shell.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/docs-doc-shell-dark.svg"><img src="docs/readme/docs-doc-shell-light.svg" alt="Shell: UDP socket, clock and random bytes"></picture></a><br>
 <a href="docs/reference/wire.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/docs-doc-wire-dark.svg"><img src="docs/readme/docs-doc-wire-light.svg" alt="Wire protocol: Packets: mask, encrypt and decode"></picture></a>
 
-[ARM64 identity verification image model](docs/models/id-verify.md)
+[Identity verification image model](docs/models/id-verify.md)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/docs-footer-dark.svg"><img src="docs/readme/docs-footer-light.svg" alt="Select a card to open its doc."></picture>
 

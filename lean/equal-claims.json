@@ -3494,6 +3494,97 @@
       "expectedModule": "Requirements.Discv5IDVerifyARM64",
       "requirements": "ARM64.discv5_id_verify.requirements",
       "proofModule": "Equal.Discv5IDVerifyARM64"
+    },
+    {
+      "function": "discv5_id_verify",
+      "isa": "x86_64",
+      "macosSymbol": "_discv5_id_verify",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 1,
+      "executableExtent": 181,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 54
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 70
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 86
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 102
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 125
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "ImportedProofs.Secp256k1Verify.X86_64.Serial",
+        "theorem": "Discv5.Imported.Secp256k1Verify.X86_64.Entry.serial",
+        "requirements": "X86_64.crypto_secp256k1_verify.requirements",
+        "publicTheorem": "Discv5.Imported.Secp256k1Verify.X86_64.SamePublic.serial",
+        "symbol": "crypto_secp256k1_verify",
+        "abi": "sysv-amd64",
+        "offset": 148,
+        "textSHA256": "f6fa661f31a1e431cef2ee12378bdc067fbe32db0fc728521901348bbadd66ca"
+      },
+      "document": "handshake.md",
+      "expectedModule": "Requirements.Discv5IDVerifyX86_64",
+      "requirements": "X86_64.discv5_id_verify.requirements",
+      "proofModule": "Equal.Discv5IDVerifyX86_64"
+    },
+    {
+      "function": "discv5_id_verify",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 152,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 54
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 64
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 74
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 84
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 98
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "ImportedProofs.Secp256k1Verify.RISCV64.UserComplete",
+        "theorem": "Discv5.Imported.Secp256k1Verify.RISCV64.CallableEntry.serial_owned",
+        "requirements": "RISCV64.crypto_secp256k1_verify.requirements",
+        "publicTheorem": "Discv5.Imported.Secp256k1Verify.RISCV64.SamePublic.serial",
+        "symbol": "crypto_secp256k1_verify",
+        "abi": "rv64gc-lp64d",
+        "offset": 112,
+        "textSHA256": "c3e3a7d1fa2cf360fe2eeca461ef0df2a009913cbfb8b268cfd01ee880f7b85f"
+      },
+      "document": "handshake.md",
+      "expectedModule": "Requirements.Discv5IDVerifyRISCV64",
+      "requirements": "RISCV64.discv5_id_verify.requirements",
+      "proofModule": "Equal.Discv5IDVerifyRISCV64"
     }
   ]
 }
