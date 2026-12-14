@@ -184,6 +184,27 @@ class Reporting(unittest.TestCase):
             self.assertIn(f"+{name}:olean", targets)
         self.assertNotIn("+Requirements.Discv5ChallengeNewRISCV64:olean", targets)
 
+    def test_riscv_packet_decode_requires_exact_callees_and_literal(self):
+        claims = check["scoped_claims"](check["read_claims"](ROOT), "riscv64")
+        (claim, deps), = [(c, deps) for c, deps in check["proof_order"](claims)
+                          if c["function"] == "discv5_packet_decode"]
+        self.assertTrue(check["IMPORTED"]["riscv_overlay"](claim))
+        self.assertEqual({dep["function"] for dep in deps}, {"discv5_load_be", "discv5_copy"})
+        self.assertEqual([edge["offset"] for edge in claim["localCalls"]],
+                         [68, 138, 232, 314, 324, 374, 400, 410, 484, 500, 516, 532])
+        self.assertEqual(claim["importedCall"]["offset"], 150)
+        self.assertEqual(claim["localData"], [{"name": "protocol", "site": 158,
+                                               "view": "Discv5.PacketDecode.RISCV64.protocolImage"}])
+        for mutation in ({"localCalls": claim["localCalls"][:-1]}, {"localData": []},
+                         {"importedCall": dict(claim["importedCall"], offset=158)},
+                         {"executableExtent": 626}):
+            with self.assertRaises(ValueError):
+                check["imported_call"]({**claim, **mutation})
+        with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+            check["build_expected"](ROOT, claims)
+        self.assertIn("+Equal.Discv5LoadBERISCV64:olean", run.call_args.args[0])
+        self.assertNotIn("+Requirements.Discv5PacketDecodeRISCV64:olean", run.call_args.args[0])
+
     def test_results_depends_on_every_job(self):
         os.chdir(ROOT)
         needs = panels["needs_of"]()

@@ -3386,6 +3386,87 @@
       "proofModule": "Equal.Discv5PacketDecodeX86_64"
     },
     {
+      "function": "discv5_packet_decode",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 574,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 68
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 138
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 232
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 314
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 324
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 374
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 400
+        },
+        {
+          "function": "discv5_load_be",
+          "offset": 410
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 484
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 500
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 516
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 532
+        }
+      ],
+      "localData": [
+        {
+          "name": "protocol",
+          "site": 158,
+          "view": "Discv5.PacketDecode.RISCV64.protocolImage"
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "Proofs.AES128CTR.RISCV64WrapperBaseline",
+        "theorem": "Discv5.PacketDecode.RISCV64.ctr_wrapper_success_linux",
+        "requirements": "Crypto.AES128CTR.RISCV64.aes128_ctr.requirements",
+        "checkedRoot": "Crypto.AES128CTR.RISCV64.aes128_ctr.equal",
+        "symbol": "crypto_aes128_ctr",
+        "abi": "lp64d-linux-user",
+        "offset": 150,
+        "referenceTheorem": "Discv5.PacketDecode.reference_matches_packet",
+        "publicTheorem": "Crypto.AES128CTR.RISCV64.wrapper_success_public_trace"
+      },
+      "document": "wire.md",
+      "expectedModule": "Requirements.Discv5PacketDecodeRISCV64",
+      "requirements": "Discv5.PacketDecode.RISCV64.requirements",
+      "proofModule": "Equal.Discv5PacketDecodeRISCV64"
+    },
+    {
       "function": "discv5_message_decrypt",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",

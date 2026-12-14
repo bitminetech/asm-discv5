@@ -198,7 +198,7 @@ def bind_local_calls(checked, expected, registry):
         imports = registry["IMPORTED"]
         imported_copy = registry["imported_call"](claim) in (
             imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
-            imports["GCM_RISCV64"], imports["CTR_RISCV64"], imports["CTR_ARM64"], imports["CTR_PACKET_ARM64"], imports["CTR_X86"],
+            imports["GCM_RISCV64"], *imports["RV_CTR"], imports["CTR_ARM64"], imports["CTR_PACKET_ARM64"], imports["CTR_X86"],
             imports["CTR_PACKET_X86"],
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"],
         ) or imports["identity_import"](registry["imported_call"](claim))
@@ -239,7 +239,7 @@ def bind_local_calls(checked, expected, registry):
                     if source["sha256"] != destination["sha256"]:
                         raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
                     if imported_copy:
-                        if (registry["imported_call"](claim) == imports["CTR_RISCV64"] or
+                        if (registry["imported_call"](claim) in imports["RV_CTR"] or
                             imports["ctr_import"](registry["imported_call"](claim)) or
                             imports["identity_import"](registry["imported_call"](claim))):
                             calls = records[kind]["localBindings"]
@@ -247,8 +247,8 @@ def bind_local_calls(checked, expected, registry):
                         else:
                             linked = records["copyCall"][kind]
                         call_offset = offset
-                        if kind == "archive" and registry["imported_call"](claim) == imports["CTR_RISCV64"]:
-                            sites = imports["SEND_WHOAREYOU_RISCV64"]["CALLS"]
+                        if kind == "archive" and registry["imported_call"](claim) in imports["RV_CTR"]:
+                            sites = imports["rv_ctr_helper"](registry["imported_call"](claim))["CALLS"]
                             call_offset, = (at for at, site, child in sites if (site, child) == (offset, name))
                         if kind == "archive" and registry["imported_call"](claim) == imports["RANDOM_RISCV64"]:
                             call_offset = imports["RANDOM_RV_HELPERS"]["ARCHIVE_COPY_OFFSET"]
@@ -761,6 +761,10 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             elif spec == support["GCM_X86"]:
                 artifacts = support["MESSAGE_DECRYPT_X86"]["verify"](
                     build, body, expected[isa, "discv5_copy"], tools, gcm_source)
+            elif spec == support["CTR_PACKET_RISCV64"]:
+                artifacts = support["PACKET_DECODE_RISCV64"]["verify"](
+                    build, body, tools, riscv_source, riscv_calls, expected[isa, "discv5_copy"],
+                    expected[isa, "discv5_load_be"], expected_data[isa, fn, "protocol"])
             elif spec == support["CTR_RISCV64"]:
                 artifacts = support["SEND_WHOAREYOU_RISCV64"]["verify"](
                     build, here.resolve().parents[1], body, tools, riscv_source, riscv_calls)

@@ -613,7 +613,7 @@ def check_context(args, claims):
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
              "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
              "tests/runner/check_packet_decode_arm64_images.py",
-             "tests/runner/check_packet_decode_x86_images.py",
+             "tests/runner/check_packet_decode_x86_images.py", "tests/runner/check_packet_decode_riscv64_images.py",
              "tests/runner/check_message_decrypt_riscv64.py",
              "tests/runner/check_send_whoareyou_riscv64_images.py",
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
@@ -717,7 +717,10 @@ def build_expected(trusted, claims):
     has_arm_gcm = any(imported_call(claim) == IMPORTED["GCM_ARM64"] for claim in imported_claims)
     has_x86_gcm = any(imported_call(claim) == IMPORTED["GCM_X86"] for claim in imported_claims)
     has_rv_gcm = any(imported_call(claim) == IMPORTED["GCM_RISCV64"] for claim in imported_claims)
-    if any(imported_call(claim) == IMPORTED["CTR_RISCV64"] for claim in imported_claims):
+    if any(imported_call(claim) == IMPORTED["CTR_PACKET_RISCV64"] for claim in imported_claims):
+        targets.update(("Equal.Discv5LoadBERISCV64", "Equal.Discv5CopyRISCV64", "EthLib.Base.ByteOrder",
+                        "Models.Discv5LogDistanceRISCV64"))
+    if any(imported_call(claim) in IMPORTED["RV_CTR"] for claim in imported_claims):
         targets.update(("Equal.Discv5SendPacketRISCV64", "EthLib.Base.ByteOrder",
                         "Proofs.Discv5CandidateInsertRISCV64Start", "Proofs.Discv5NodeAddRISCV64PeerData",
                         "Proofs.Discv5NodeAddRISCV64PeerRegister", "Proofs.Discv5SendPacketRISCV64Grants",
@@ -864,6 +867,10 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     if challenge_new(claim) and claim["isa"] == "riscv64":
         callee_theorems.append("Discv5.ChallengeNew.packet_agrees")
     if spec := imported_call(claim):
+        if spec == IMPORTED["CTR_PACKET_RISCV64"]:
+            callee_theorems.extend(("Crypto.AES128CTR.RISCV64.wrapper_success_access_of_regions",
+                                    "Crypto.AES128CTR.RISCV64.wrapper_success_of_regions",
+                                    "Discv5.PacketDecode.unmasked_agrees"))
         if spec == IMPORTED["CTR_RISCV64"]:
             callee_theorems.extend(("Crypto.AES128CTR.RISCV64.wrapper_success_access_of_regions",
                                     "Crypto.AES128CTR.RISCV64.wrapper_success_replay_of_regions"))

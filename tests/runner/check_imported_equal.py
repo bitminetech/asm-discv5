@@ -57,6 +57,9 @@ MESSAGE_DECRYPT_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_mes
 GCM_RISCV64 = MESSAGE_DECRYPT_RISCV64["GCM_RISCV64"]
 SEND_WHOAREYOU_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_send_whoareyou_riscv64_images.py")))
 CTR_RISCV64 = SEND_WHOAREYOU_RISCV64["CTR_RISCV64"]
+PACKET_DECODE_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_packet_decode_riscv64_images.py")))
+CTR_PACKET_RISCV64 = PACKET_DECODE_RISCV64["CTR_PACKET_RISCV64"]
+RV_CTR = (CTR_RISCV64, CTR_PACKET_RISCV64)
 ID_VERIFY_ARM64_CHECK = runpy.run_path(str(Path(__file__).with_name("check_id_verify_arm64.py")))
 VERIFY_ARM64 = ID_VERIFY_ARM64_CHECK["VERIFY_ARM64"]
 ID_VERIFY_NONARM = runpy.run_path(str(Path(__file__).with_name("check_id_verify_nonarm.py")))
@@ -84,8 +87,16 @@ def gcm_import(spec):
     return spec in (GCM_ARM64, GCM_X86)
 
 
+def rv_ctr_helper(spec):
+    if spec == CTR_RISCV64:
+        return SEND_WHOAREYOU_RISCV64
+    if spec == CTR_PACKET_RISCV64:
+        return PACKET_DECODE_RISCV64
+    raise ValueError("unregistered RV64 CTR caller")
+
+
 def riscv_import(spec):
-    return spec in (SHA256_RISCV64, HASH_RISCV64, RANDOM_RISCV64, GCM_RISCV64, CTR_RISCV64)
+    return spec in (SHA256_RISCV64, HASH_RISCV64, RANDOM_RISCV64, GCM_RISCV64, *RV_CTR)
 
 
 def import_leaves(spec):
@@ -167,6 +178,13 @@ def imported_call(claim):
             or specification != CTR_X86 or claim.get("entryAlignment") != 1
             or claim.get("executableExtent") != SEND_WHOAREYOU_X86["EXTENT"]):
             raise ValueError("x86-64 WHOAREYOU requires its exact Copy, SendPacket, and AES CTR bindings")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_packet_decode", "riscv64", None):
+        if (claim.get("localCalls") != PACKET_DECODE_RISCV64["LOCAL_CALLS"]
+            or claim.get("localData") != PACKET_DECODE_RISCV64["LOCAL_DATA"]
+            or specification != CTR_PACKET_RISCV64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != PACKET_DECODE_RISCV64["LINKED_EXTENT"]):
+            raise ValueError("RISC-V PacketDecode requires its Copy, LoadBE, AES-CTR and protocol bindings")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_send_whoareyou", "riscv64", None):
         if (claim.get("localCalls") != SEND_WHOAREYOU_RISCV64["LOCAL_CALLS"] or claim.get("localData")
@@ -387,10 +405,10 @@ def check_receipt(target, record, spec):
             raise ValueError(f"{target}: incomplete x86 Hash imported-call evidence")
         HASH_X86_HELPERS["check_receipt"](target, record, record["importedCalls"])
         return
-    if spec == CTR_RISCV64:
+    if spec in RV_CTR:
         if keys != {"importedCall"}:
-            raise ValueError(f"{target}: incomplete RISC-V WHOAREYOU evidence")
-        SEND_WHOAREYOU_RISCV64["check_receipt"](target, record)
+            raise ValueError(f"{target}: incomplete RISC-V CTR evidence")
+        rv_ctr_helper(spec)["check_receipt"](target, record)
         return
     if spec == GCM_RISCV64:
         if keys != {"copyCall"}:
@@ -508,6 +526,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5HashX86_64.Call")
     if any(imported_call(claim) in (SHA256_X86, RANDOM_X86) for claim in claims):
         examples.append("set_option cbv.warning false")
+    if any(imported_call(claim) == CTR_PACKET_RISCV64 for claim in claims):
+        examples.append("import Requirements.Discv5PacketDecodeRISCV64")
     if any(imported_call(claim) == CTR_RISCV64 for claim in claims):
         examples.append("import Requirements.Discv5SendWhoareyouRISCV64")
     if any(imported_call(claim) == GCM_RISCV64 for claim in claims):
@@ -553,8 +573,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                 helper = MESSAGE_DECRYPT if spec == GCM_ARM64 else MESSAGE_DECRYPT_X86
                 examples.extend(helper["lean_bindings"](record))
                 continue
-            if spec == CTR_RISCV64:
-                examples.extend(SEND_WHOAREYOU_RISCV64["lean_bindings"](record))
+            if spec in RV_CTR:
+                examples.extend(rv_ctr_helper(spec)["lean_bindings"](record))
                 continue
             if spec == GCM_RISCV64:
                 examples.extend(MESSAGE_DECRYPT_RISCV64["lean_bindings"](record))
@@ -653,7 +673,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                   for claim in claims)
     has_riscv = any(riscv_import(imported_call(claim)) for claim in claims)
     has_rv_hash = any(imported_call(claim) == HASH_RISCV64 for claim in claims)
-    has_rv_ctr = any(imported_call(claim) == CTR_RISCV64 for claim in claims)
+    rv_ctr_consumers = [claim["expectedModule"] for claim in claims if imported_call(claim) in RV_CTR]
+    has_rv_ctr = bool(rv_ctr_consumers)
     has_rv_gcm = any(imported_call(claim) == GCM_RISCV64 for claim in claims)
     if has_riscv and (has_x86 or has_arm):
         raise ValueError("RISC-V imported proofs require their separate audited environment")
@@ -836,6 +857,9 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
 
     challenge_models = {"Models.Discv5ChallengeNewARM64", "Models.Discv5ChallengeNewImage",
                         "Reference.Discv5ChallengeNew"}
+    if any(imported_call(claim) == CTR_PACKET_RISCV64 for claim in claims):
+        challenge_models.update("Reference.Discv5PacketDecode" + suffix
+                                for suffix in ("", "Auth", "Bounds", "Layout", "Prefix", "Upstream"))
 
     def build_local(module):
         if module in built:
@@ -887,13 +911,12 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                                           *(c["expectedModule"] for c in claims if riscv_overlay(c))],
                        check=True)
     if has_rv_ctr:
-        consumer = "Requirements.Discv5SendWhoareyouRISCV64"
         packet_command = docker(image, mixed, (*mounts, (packet, "ro"))) + lean_env
         subprocess.run(packet_command + flags + ["--run", str(trusted / "tests/runner/lean/CheckEthLibPacketProvider.lean"),
-                                                 "--namespaced", str(packet), combined_path, consumer], check=True)
+                                                 "--namespaced", str(packet), combined_path, *rv_ctr_consumers], check=True)
         subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                           CTR_RISCV64["module"], CTR_RISCV64["checkedRoot"],
-                                          CTR_RISCV64["requirements"], consumer], check=True)
+                                          CTR_RISCV64["requirements"], *rv_ctr_consumers], check=True)
         board = docker(image, mixed, mounts) + [
             "env", f"LEAN_PATH={upstream_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
         replay = trusted / "tests/runner/lean/ReplayEqual.lean"
