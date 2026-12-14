@@ -1,4 +1,4 @@
-import Proofs.Discv5IDVerifyRISCV64Local
+import Proofs.Discv5IDVerifyRISCV64LocalSafety
 import ImportedProofs.Discv5ReseedRISCV64.PeerBranch
 
 namespace Discv5.IDVerify.RISCV64
@@ -89,6 +89,10 @@ theorem Edge.retired {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
     rw [memory]
     exact view.ram a seen
 
+def Edge.fetches (edge : Edge) (linked : LinkLayout) (base : Addr) : List Access :=
+  Discv5.Reseed.RISCV64.fetchGranules
+    (base + BitVec.ofNat 64 (edge.site linked).offset) (edge.site linked).encoding.width
+
 theorem Edge.scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {entered m : RegisterMachine} {initial s : CPU}
     (edge : Edge) (linked : LinkLayout) (base : Addr) (platform : PeerPlatform layout ordinary entered initial)
@@ -102,7 +106,8 @@ theorem Edge.scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop}
     (peer : Option (PeerWrite layout ordinary)) :
     ∃ out, PeerLocalPath layout ordinary m [peer] [(edge.site linked).instr] out ∧
       VirtualState layout out (edge.entryState linked base s) ∧
-      SystemRegistersAgree m out ∧ RAMFrame ordinary m out ∧ NativeEffects (applyPeer m peer) out := by
+      SystemRegistersAgree m out ∧ RAMFrame ordinary m out ∧ NativeEffects (applyPeer m peer) out ∧
+      (∀ a ∈ edge.fetches linked base, a.Within layout.observed) := by
   have stable := applyPeer_sys m peer
   have frame := applyPeer_frame m peer
   have projected := applyPeer_view view peer
@@ -110,7 +115,12 @@ theorem Edge.scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop}
   obtain ⟨out, ran, mapped, kept, _, storage, effects⟩ :=
     edge.retired linked base atSite bits projected (platform.native _ (system.trans stable))
       fetch executable even aligned
-  exact ⟨out, .cons ran storage (.nil out), mapped, stable.trans kept,
-    frame.trans (frame_widen storage platform.ownsOrdinary), effects⟩
+  refine ⟨out, .cons ran storage (.nil out), mapped, stable.trans kept,
+    frame.trans (frame_widen storage platform.ownsOrdinary), effects, ?_⟩
+  intro a member
+  unfold Edge.fetches at member
+  rw [← atSite] at member
+  exact observation_within (Discv5.Reseed.RISCV64.grantFetches fetch executable
+    (long_instruction_scalar bits) a member)
 
 end Discv5.IDVerify.RISCV64

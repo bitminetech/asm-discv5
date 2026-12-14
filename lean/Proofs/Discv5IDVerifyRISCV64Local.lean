@@ -1,5 +1,6 @@
 import Proofs.Discv5IDVerifyRISCV64Code
 import ImportedProofs.Discv5ReseedRISCV64.ObservedLocal
+import ImportedProofs.Discv5ReseedRISCV64.WholeEffects
 
 namespace Discv5.IDVerify.RISCV64
 
@@ -70,6 +71,14 @@ inductive ScheduledLocal (layout : TranslatedMemory) (ordinary : Addr → Prop)
       (rest : ScheduledLocal layout ordinary linked base next peers tail remaining final) :
     ScheduledLocal layout ordinary linked base before (peer :: peers) (site :: tail)
       (fetchGranules s.pc site.encoding.width ++ op.accesses s ++ remaining) final
+
+theorem ScheduledLocal.nativeEffects {layout : TranslatedMemory} {ordinary : Addr → Prop}
+    {linked : LinkLayout} {base : Addr} {m final : RegisterMachine} {peers code trace}
+    (steps : ScheduledLocal layout ordinary linked base m peers code trace final) : NativeEffects m final := by
+  induction steps with
+  | nil => exact .refl _
+  | cons _ _ _ _ _ _ effects _ ih =>
+    exact ((Discv5.Reseed.RISCV64.applyPeer_effects _ _).trans effects).trans ih
 
 def wrapperObservations (s : CPU) : List Site → List Access
   | [] => []

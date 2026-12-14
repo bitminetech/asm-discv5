@@ -20,6 +20,8 @@ theorem verified_tail {linked : LinkLayout} {base : Addr} {initial parent : CPU}
     (pc : parent.pc = base + 0x70#64)
     (loaded : CallableEntry (verifierEntry linked base parent))
     (curve : CurveConstants (verifierEntry linked base parent))
+    (physicalScope : ∀ a, (Discv5.Imported.Secp256k1Verify.RISCV64.scope
+      (verifierEntry linked base parent)).protected a → layout.observed a)
     (executable : ∀ r, let region := fetchRegion (verifierEntry linked base parent).pc r
       initial.mem.canExec region.base region.bytes = true)
     (same : Secp256k1Verify.reference
@@ -40,7 +42,8 @@ theorem verified_tail {linked : LinkLayout} {base : Addr} {initial parent : CPU}
     let child := verifierEntry linked base parent
     ∃ returned middle events instructions final,
       UserPeerTrace layout ordinary m ((List.range events.length).map env) events instructions middle ∧
-      events.length ≤ acceptedBound ∧
+      VirtualState layout middle returned ∧
+      events.length ≤ acceptedBound ∧ VerifierObserved layout events ∧
       (∀ step ∈ events, ∀ width, Access.fetch (child.reg 1) width ∉ step) ∧
       ScheduledLocal layout ordinary linked base middle (tailPeers events.length returned) (TailBlock linked returned)
         (wrapperObservations returned (TailBlock linked returned)) final ∧
@@ -55,8 +58,8 @@ theorem verified_tail {linked : LinkLayout} {base : Addr} {initial parent : CPU}
       (∀ p, layout.observed p → ¬(stack child).Contains p → ¬(destination child).Contains p →
         (exitState (statusExit returned)).mem.read8 p = child.mem.read8 p) := by
   obtain ⟨returned, middle, events, instructions, trace, intermediate, stable, frame, permissions,
-    result, bound, firstReturn, preserved⟩ :=
-      verifier_replay_in_caller_view loaded curve executable platform view system rights metadata env
+    result, bound, observed, firstReturn, preserved⟩ :=
+      verifier_replay_in_caller_view loaded curve physicalScope executable platform view system rights metadata env
   have resume : (verifierEntry linked base parent).reg 1 = base + 0x74#64 := by
     change (parent.put 1 (parent.advance 4).pc).reg 1 = _
     simp [CPU.put, CPU.reg, CPU.advance, pc, BitVec.add_assoc]
@@ -65,7 +68,7 @@ theorem verified_tail {linked : LinkLayout} {base : Addr} {initial parent : CPU}
     tail_run platform intermediate (system.trans stable) permissions (metadata.trans frame)
       (result.result.pc.trans resume) statusGrants exitGrants (tailPeers events.length returned) (tailTicks events.length returned)
   obtain ⟨status, answer⟩ := tail_reference same result
-  refine ⟨returned, middle, events, instructions, final, trace, bound, firstReturn,
+  refine ⟨returned, middle, events, instructions, final, trace, intermediate, bound, observed, firstReturn,
     suffix, projected, stable.trans stableSuffix, frame.trans frameSuffix, result, returnedSuffix, status, answer, ?_⟩
   intro p observed offStack offOutput
   have unchanged : (statusExit returned).mem = returned.mem := by rw [status_effect]

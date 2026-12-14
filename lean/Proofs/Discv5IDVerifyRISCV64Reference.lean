@@ -25,6 +25,14 @@ theorem native_input (s : CPU) :
     Secp256k1Verify.RISCV64.sValue, tail, key, first, last, readBigEndian_words]
   rw [show 33 = 32 + 1 from rfl, octets_head]
 
+theorem linked_native_input (input : Input) (s : CPU)
+    (key : octets s.mem (s.reg 10) 33 = input.publicKey.toList)
+    (hash : octets s.mem (s.reg 11) 32 = input.digest.toList)
+    (signature : octets s.mem (s.reg 12) 64 = input.signature.data.toList) :
+    Secp256k1Verify.RISCV64.nativeInput s =
+      Secp256k1Verify.inputOfBytes input.publicKey.toList input.digest.toList input.signature.data.toList := by
+  rw [native_input, key, hash, signature]
+
 theorem linked_verify_input (input : Input) (s : CPU)
     (key : octets s.mem (s.reg 10) 33 = input.publicKey.toList)
     (hash : octets s.mem (s.reg 11) 32 = input.digest.toList)

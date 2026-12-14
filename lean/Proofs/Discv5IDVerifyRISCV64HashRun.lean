@@ -66,6 +66,8 @@ theorem hash_from_parent (linked : LinkLayout)
       ScheduledLocal layout ordinary linked base m argumentPeers (Edge.digest.arguments linked)
         (wrapperObservations s (Edge.digest.arguments linked)) ready ∧
       PeerLocalPath layout ordinary ready [callPeer] [(Edge.digest.site linked).instr] child ∧
+      (∀ a ∈ Edge.digest.fetches linked base, a.Within layout.observed) ∧
+      Discv5.Reseed.RISCV64.NativeEffects ready child ∧
       HashNativeRun (hashLayout layout hash) ordinary (hashImage linked) (hashCallView layout hash hash) schedule child events final ∧
       VirtualState layout final out ∧ SystemRegistersAgree entered final ∧ RAMFrame ordinary entered final ∧
       SamePermission initial out ∧ out.pc = base + 0x66#64 ∧ HashReturn hash out (hashReference hash) ∧
@@ -76,7 +78,7 @@ theorem hash_from_parent (linked : LinkLayout)
         ¬(Crypto.Baseline.Region.mk (hash.reg 12) 32).Contains a → out.mem.read8 a = s.mem.read8 a) ∧
       KeepsEager s.mem out.mem := by
   let base := linkedAddress linked
-  obtain ⟨ready, child, setup, call, projected, stable, frame, _⟩ :=
+  obtain ⟨ready, child, setup, call, projected, stable, frame, branchEffects, branchSeen⟩ :=
     Edge.digest.enter_child linked base platform view sys rights ram pc code
       (linked_call_alignment .digest linked) argumentPeers ticks callPeer
   rw [← show hashEntry linked (Edge.digest.prepare s) =
@@ -91,7 +93,7 @@ theorem hash_from_parent (linked : LinkLayout)
   have admitted := loader.admit scopedView (sys.trans stable) (hashCallView_permissions stableRights) (ram.trans frame)
   obtain ⟨final, events, out, ran, resultView, system, ramStable, permissions, result, gp, tp, digest, preserve, eager⟩ :=
     hash_boundary_scoped admitted schedule sha preimage observed
-  refine ⟨ready, child, final, events, out, setup, call, ran, resultView, sys.trans (stable.trans system),
+  refine ⟨ready, child, final, events, out, setup, call, branchSeen, (Discv5.Reseed.RISCV64.applyPeer_effects _ _).trans branchEffects, ran, resultView, sys.trans (stable.trans system),
     ram.trans (frame.trans ramStable), ?_, result.returns.trans resume, result, ?_, ?_, digest, ?_, ?_⟩
   · intro a
     exact (rights a).trans ((congrArg (fun mem => mem.perm a) original).symm.trans (permissions a))

@@ -1,6 +1,7 @@
 import Proofs.Discv5IDVerifyRISCV64CallerImage
 import Proofs.Discv5IDVerifyRISCV64Compose
 import Proofs.Discv5IDVerifyRISCV64HashCopyLoader
+import Proofs.Discv5IDVerifyRISCV64HashSafety
 
 namespace Discv5.IDVerify.RISCV64
 
@@ -28,7 +29,9 @@ structure HashStage (layout : TranslatedMemory) (ordinary : Addr → Prop) (link
     PeerLocalPath layout ordinary ready [callPeer] [(Edge.digest.site linked).instr] child ∧
     HashNativeRun (hashLayout layout (hashEntry linked (Edge.digest.prepare before)))
       ordinary (hashImage linked) (hashCallView layout (hashEntry linked (Edge.digest.prepare before))
-        (hashEntry linked (Edge.digest.prepare before))) schedule child events final
+        (hashEntry linked (Edge.digest.prepare before))) schedule child events final ∧
+    (∀ a ∈ Edge.digest.fetches linked (linkedAddress linked) ++ events, a.Within layout.observed)
+  effects : Discv5.Reseed.RISCV64.NativeEffects beforeNative final
   state : StageState layout ordinary entered initial after final
   pc : after.pc = linkedAddress linked + 0x66#64
   returns : HashReturn (hashEntry linked (Edge.digest.prepare before)) after
@@ -261,12 +264,49 @@ private theorem hash_stage_after_copies {layout : TranslatedMemory} {ordinary : 
     rw [(hash_arguments_from_copies copies.sequence linked).2.2.1]
     exact output i
   have loaded := hash_load_after_copies previous lastCopy copies.sequence loader platform copy digestLoan
-  obtain ⟨ready, child, final, events, after, args, branch, run, projection, system, ram, rights, pc, returned,
+  obtain ⟨ready, child, final, events, after, args, branch, branchSeen, branchEffects, run, projection, system, ram, rights, pc, returned,
     gp, tp, digest, frame, eager⟩ :=
     hash_from_parent linked platform lastCopy.after.view lastCopy.after.system lastCopy.after.permissions
       lastCopy.after.frame readyPC (fun i h => fetch i (edge_sites .digest linked i h))
       loaded sha preimage observed arguments argumentCount call schedule
-  exact ⟨final, after, ⟨⟨ready, child, events, args, branch, run⟩, ⟨projection, system, rights, ram⟩,
+  have values := hash_arguments_from_copies copies.sequence linked
+  have stack := hash_child_stack (linked := linked) copies.sequence
+  have hashSeen := hash_sha_within run values.2.2.2.1
+    (fun i hi => loader.observed i (by
+      have size : (Discv5.Hash.RISCV64.image (hashImage linked)).length = 102 := by
+        cases linked <;> decide +kernel
+      omega))
+    copy.loaded.codeObserved
+    (fun i hi => by
+      change i < ((hashEntry linked (Edge.digest.prepare before)).reg 11).toNat at hi
+      rw [values.2.1] at hi
+      change layout.observed ((hashEntry linked (Edge.digest.prepare before)).reg 10 + BitVec.ofNat 64 i)
+      rw [values.1]
+      exact payload i hi)
+    (fun i hi => by
+      let child := hashEntry linked (Edge.digest.prepare before)
+      change i < (child.reg 11).toNat at hi
+      change layout.observed (wrapperFrame child + 136#64 + BitVec.ofNat 64 i)
+      have sp : wrapperFrame child = wrapperFrame (hashEntryTemplate initial) := by
+        unfold wrapperFrame
+        rw [stack]
+        simp (config := {decide := true}) [hashEntryTemplate, CPU.put, CPU.reg]
+      rw [sp]
+      apply copy.loaded.targetObserved
+      apply Discv5.RISCV64.LinkedFetch.offset_in_region copy.loaded.targetFit
+      change i < ((hashEntryTemplate initial).reg 11).toNat
+      rw [show (hashEntryTemplate initial).reg 11 = 155#64 by
+        simp (config := {decide := true}) [hashEntryTemplate, CPU.put, CPU.reg]]
+      change i < ((hashEntry linked (Edge.digest.prepare before)).reg 11).toNat at hi
+      rwa [values.2.1] at hi)
+  have seen : ∀ a ∈ Edge.digest.fetches linked (linkedAddress linked) ++ events,
+      a.Within layout.observed := by
+    intro a member
+    rcases List.mem_append.mp member with jump | body
+    · exact branchSeen a jump
+    · exact hashSeen a body
+  exact ⟨final, after, ⟨⟨ready, child, events, args, branch, run, seen⟩,
+    (args.nativeEffects.trans branchEffects).trans run.nativeEffects, ⟨projection, system, rights, ram⟩,
     pc, returned, gp, tp, digest, frame, eager⟩⟩
 
 set_option maxRecDepth 25000 in

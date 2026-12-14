@@ -47,6 +47,7 @@ theorem CopyEdge.run_from_parent (copy : CopyEdge) (linked : LinkLayout)
       ScheduledLocal layout ordinary linked base m argumentPeers (copy.edge.arguments linked)
         (wrapperObservations s (copy.edge.arguments linked)) ready ∧
       PeerLocalPath layout ordinary ready [callPeer] [(copy.edge.site linked).instr] child ∧
+      Discv5.Reseed.RISCV64.NativeEffects ready child ∧
       Call (copy.address linked base) child serial events ∧
       ScheduledCopyPath layout ordinary (copy.address linked base) child peers events
         (applyHistory peers.reverse serial) ∧
@@ -58,9 +59,11 @@ theorem CopyEdge.run_from_parent (copy : CopyEdge) (linked : LinkLayout)
       events = publicTrace (copy.address linked base) copy.size
         (copy.edge.argumentValues s).1 (copy.edge.argumentValues s).2.1 ∧
       PayloadWrite s after layout.observed (copy.edge.argumentValues s).1
-        (copy.edge.argumentValues s).2.1 copy.size := by
+        (copy.edge.argumentValues s).2.1 copy.size ∧
+      (∀ a ∈ copy.edge.fetches linked base ++ events.flatMap Discv5.Reseed.RISCV64.nativeCopyObservation,
+        a.Within layout.observed) := by
   let base := linkedAddress linked
-  obtain ⟨ready, child, setup, call, initialView, stable, callFrame, _⟩ :=
+  obtain ⟨ready, child, setup, call, initialView, stable, callFrame, branchEffects, branchSeen⟩ :=
     copy.edge.enter_child linked base platform view sys rights ram pc code
       (linked_call_alignment copy.edge linked) argumentPeers argumentTicks callPeer
   have copyEntry := openEntry child initialView (sys.trans stable) (ram.trans callFrame)
@@ -82,8 +85,13 @@ theorem CopyEdge.run_from_parent (copy : CopyEdge) (linked : LinkLayout)
     copied, stableBytes, perm, eager, endSys, endFrame, _, _⟩ :=
       copy.run_stage copyEntry initialView (copy.edge.prepared_pc linked base s pc) mapping
         owned.observedBytes readObserved copyOwns peers permits ticks
+  have bodySeen := native_copy_within copyEntry finished codeObserved (sourceObserved child initialView)
+    (fun a hit => by
+      obtain ⟨i, fit, rfl⟩ := Discv5.RISCV64.LinkedFetch.region_offset_exists copyEntry.outputFit hit
+      exact destinationObserved i fit)
   have write := copy.payload_write initialView mapping owned copied stableBytes
-  exact ⟨ready, child, serial, events, after, setup, call, finished, scheduled, projected, (fun a => (rights a).trans (perm a)), eager,
-    sys.trans (stable.trans endSys), ram.trans (callFrame.trans endFrame), resume, stack, kept, cursor, trace, write⟩
+  exact ⟨ready, child, serial, events, after, setup, call, (Discv5.Reseed.RISCV64.applyPeer_effects _ _).trans branchEffects, finished, scheduled, projected, (fun a => (rights a).trans (perm a)), eager,
+    sys.trans (stable.trans endSys), ram.trans (callFrame.trans endFrame), resume, stack, kept, cursor, trace, write,
+    fun a member => (List.mem_append.mp member).elim (branchSeen a) (bodySeen a)⟩
 
 end Discv5.IDVerify.RISCV64

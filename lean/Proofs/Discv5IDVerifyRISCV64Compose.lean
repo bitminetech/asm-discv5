@@ -51,7 +51,9 @@ theorem verifier_after_hash {linked : LinkLayout} {initial domain challenge ephe
       ¬(Crypto.Baseline.Region.mk (child.reg 12) 32).Contains a)
     (framed : ∀ a, hashFrame (linked := linked) before hashed a) :
     let child := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
-    Secp256k1Verify.reference (Secp256k1Verify.RISCV64.nativeInput child) = reference (inputs initial) ∧
+    Secp256k1Verify.RISCV64.nativeInput child =
+      Secp256k1Verify.inputOfBytes (inputs initial).publicKey.toList (inputs initial).digest.toList
+        (inputs initial).signature.data.toList ∧
       child.reg 13 = initial.reg 14 := by
   obtain ⟨key, signature⟩ := verifier_bytes_through_hash visible offSaves offPayload offHash
     copies.domainCopy copies.challengeCopy copies.ephemeralCopy copies.destinationCopy framed

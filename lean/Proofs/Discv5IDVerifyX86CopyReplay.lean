@@ -155,17 +155,24 @@ private theorem copy_read_bytes {a b : Mem} (p : Val) (n : Nat)
       rw [BitVec.add_assoc, show (1 : Val) = BitVec.ofNat 64 1 from rfl, ← BitVec.ofNat_add]
       exact same (1 + i) (by omega)
 
+def CopyAccess (outer : BorrowScope) (event : Observation) : Prop :=
+  (∀ i < event.width, outer.protected (event.fetch + BitVec.ofNat 64 i)) ∧
+  (∀ p n, event.read = some (p, n) → ∀ i < n, outer.protected (p + BitVec.ofNat 64 i)) ∧
+  (∀ p, event.write = some p → outer.exclusive p)
+
 theorem scheduled_copy {g : Discv5.Copy.X86_64.Grants} {s : Cpu} {outer : BorrowScope}
     (entry : Entry g s)
     (held : ∀ p, (code s).Contains p ∨ (source s).Contains p ∨ (stack s).Contains p ∨
       (destination s).Contains p → outer.protected p)
+    (writeScoped : ∀ p, g.writable p → outer.exclusive p)
     (env : Environment outer) (tick : Nat) (actual : Mem)
     (agree : KeepsBorrowed outer s.mem.read actual.read) :
     ∃ out events, CopySchedule env s.rip (continuation s) tick {s with mem := actual} events out ∧
       out.rip = continuation s ∧ out.regs.rsp = s.regs.rsp + 8 ∧ out.regs.rax = s.regs.rdi + s.regs.rdx ∧
       kept out = kept s ∧ out.ms = none ∧ out.flags.df = false ∧ events.length = s.regs.rdx.toNat + 4 ∧
       readBytes out.mem s.regs.rdi s.regs.rdx.toNat = readBytes s.mem s.regs.rsi s.regs.rdx.toNat ∧
-      (∀ p, outer.protected p → ¬(destination s).Contains p → out.mem.read p = s.mem.read p) := by
+      (∀ p, outer.protected p → ¬(destination s).Contains p → out.mem.read p = s.mem.read p) ∧
+      (∀ e ∈ events, CopyAccess outer e) ∧ (∃ serial, Completed s serial events) := by
   have equal := _root_.X86_64.discv5_copy.equal
   obtain ⟨⟨serial, events, completed, live, length⟩, _, _⟩ := equal.termination g s entry
   obtain ⟨granted, framed⟩ := equal.memorySafety g s serial events entry completed
@@ -185,7 +192,9 @@ theorem scheduled_copy {g : Discv5.Copy.X86_64.Grants} {s : Cpu} {outer : Borrow
     intro i within
     exact keptMemory _ (held _ (.inr (.inr (.inr (contains_offset (destination s) entry.destinationValid within)))))
   exact ⟨{serial with mem := out}, events, scheduled, pc, sp, endPointer, registers, live, completed.1.forward entry.dfClear, length,
-    output.trans data, fun p observed outside => (keptMemory p observed).trans (framed p outside)⟩
+    output.trans data, (fun p observed outside => (keptMemory p observed).trans (framed p outside)),
+    (fun e he => ⟨fun i hi => held _ (.inl ((granted e he).1 i hi).1), readHeld e he,
+      fun p stores => writeScoped p ((granted e he).2.2 p stores).2⟩), ⟨serial, completed⟩⟩
 
 open Crypto.Baseline (Authority)
 open Crypto.ChaCha20.X86_64 (execute)
@@ -215,6 +224,7 @@ theorem Piece.run_scheduled (part : Piece) {layout : LinkLayout} {base : Val} {s
     (held : let child := part.edge.enter layout base (execute part.setup s)
       ∀ p, (code child).Contains p ∨ (source child).Contains p ∨ (stack child).Contains p ∨
         (Discv5.Copy.X86_64.destination child).Contains p → outer.protected p)
+    (writeScoped : ∀ p, g.writable p → outer.exclusive p)
     (env : Environment outer) (tick : Nat) (actual : Mem)
     (agree : KeepsBorrowed outer s.mem.read actual.read) :
     let ready := execute part.setup s
@@ -226,7 +236,8 @@ theorem Piece.run_scheduled (part : Piece) {layout : LinkLayout} {base : Val} {s
       CopySchedule env child.rip (continuation child) (tick + setup.length) {child with mem := childMemory} events out ∧
       CopyResult part base ready out ∧ events.length = ready.regs.rdx.toNat + 4 ∧
       (∀ p, outer.protected p → ¬(Discv5.Copy.X86_64.destination child).Contains p →
-        (∀ i < 8, p ≠ ready.regs.rsp - 8#64 + BitVec.ofNat 64 i) → out.mem.read p = ready.mem.read p) := by
+        (∀ i < 8, p ≠ ready.regs.rsp - 8#64 + BitVec.ofNat 64 i) → out.mem.read p = ready.mem.read p) ∧
+      (∀ e ∈ events, CopyAccess outer e) ∧ (∃ serial, Completed child serial events) := by
   let ready := execute part.setup s
   have readyLive := part.setup_live s live
   have setup := path_replay (part.setup_supported layout) pc image codeAccess grants readyLive
@@ -235,8 +246,8 @@ theorem Piece.run_scheduled (part : Piece) {layout : LinkLayout} {base : Val} {s
   have outerPath := setup.append jump
   obtain ⟨childMemory, prefixRun, agrees⟩ := outerPath.scheduled env rights
     (fun _ i fit => imageHeld i fit) tick actual agree
-  obtain ⟨out, events, ran, returned, sp, result, registers, running, forward, size, bytes, frame⟩ :=
-    scheduled_copy admitted held env _ childMemory agrees
+  obtain ⟨out, events, ran, returned, sp, result, registers, running, forward, size, bytes, frame, access, serial⟩ :=
+    scheduled_copy admitted held writeScoped env _ childMemory agrees
   have restored : out.regs.rsp = ready.regs.rsp := by
     rw [sp]
     change ready.regs.get .rsp - 8#64 + 8#64 = ready.regs.rsp
@@ -252,6 +263,6 @@ theorem Piece.run_scheduled (part : Piece) {layout : LinkLayout} {base : Val} {s
     exact fun i within => callFrame _ (sourceApart i within)
   exact ⟨childMemory, out, events, prefixRun, ran,
     ⟨returned.trans (part.return_slot layout base ready), restored, result, registers, bytes.trans ordered, running, forward⟩,
-    size, fun p seen away spillApart => (frame p seen away).trans (callFrame p spillApart)⟩
+    size, (fun p seen away spillApart => (frame p seen away).trans (callFrame p spillApart)), access, serial⟩
 
 end Discv5.IDVerify.X86_64

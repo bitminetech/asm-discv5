@@ -239,8 +239,9 @@ theorem verifier_after_hash {base : Val} {linked : LinkLayout} {initial domain c
     (digestLinkApart : ∀ i < 32, ∀ j < 8, hashed.regs.get .rsp + 160#64 + BitVec.ofNat 64 i ≠
       hashed.regs.get .rsp - 8#64 + BitVec.ofNat 64 j) :
     let child := verifierCall linked base (execute verifySetup hashed)
-    Secp256k1Verify.reference (Secp256k1Verify.X86_64.nativeInput child) = reference (inputs initial) ∧
-      child.regs.get .rcx = initial.regs.get .r8 := by
+    Secp256k1Verify.X86_64.nativeInput child =
+      Secp256k1Verify.inputOfBytes (inputs initial).publicKey.toList (inputs initial).digest.toList
+        (inputs initial).signature.data.toList ∧ child.regs.get .rcx = initial.regs.get .r8 := by
   obtain ⟨_, _, _, _, _, _, _, _, _, stack, keyPtr, headerPtr, resultPtr⟩ := copies.arguments live
   obtain ⟨hashSP, hashKey, hashHeader, hashOutput⟩ := hash_return_registers copies.destinationResult.live hashABI
   have keptKey := hashKey.trans keyPtr

@@ -29,7 +29,10 @@ structure HashStage {outer : BorrowScope} (env : Environment outer) (base : Val)
       LinkedSchedule (family base layout) caller env tick before (hashCallerTrace layout before) {child with mem := mem} ∧
       Runs (hashAddress layout base) sha keccak shaWord keccakWord {child with mem := mem} out 155
         (narrowEnvironment env held owned) (tick + (hashCallerTrace layout before).length) events ∧
-      (allEvents (hashAddress layout base) sha keccak {child with mem := mem} 155 events).length ≤ instructionBound child
+      mem.readSize .q (child.regs.get .rsp) = base + 0x82#64 ∧
+      (allEvents (hashAddress layout base) sha keccak {child with mem := mem} 155 events).length ≤ instructionBound child ∧
+      (∀ e ∈ allEvents (hashAddress layout base) sha keccak {child with mem := mem} 155 events,
+        Discv5.Hash.X86_64.AllowedEvent outer e)
   abi : modeledABI (Edge.digest.enter layout base (execute digestSetup before)) out
   pc : out.rip = base + 0x82#64
   live : out.ms = none
@@ -98,7 +101,7 @@ theorem hash_after_copies {outer : BorrowScope} {env : Environment outer} {base 
   obtain ⟨preimage, _⟩ := copied_preimage copies layout frames live domainLoaded payloadVisible
     (fun a h => heldSources a (.inl h)) (fun a h => offSaved a (.inl h))
     (fun a h => offPayload a (.inl h)) (fun a h => offLink a (.inl h)) noOverlap
-  obtain ⟨mem, out, events, args, body, abi, pc, outLive, digest, cost, frame⟩ :=
+  obtain ⟨mem, out, events, args, body, link, abi, pc, outLive, digest, cost, frame, access⟩ :=
     scheduled_hash_call fourth.result.pc fourth.result.live localImage code rights imageHeld data spill target
       openEntry held owned (inputs initial) preimage env tf before.mem (fun _ _ => rfl)
   have readySP := ((digest_setup_effect before fourth.result.live).retained .rsp
@@ -107,6 +110,6 @@ theorem hash_after_copies {outer : BorrowScope} {env : Environment outer} {base 
     obtain ⟨offStack, offDigest⟩ := hashApart i h
     rw [readySP]
     exact ⟨offStack, offDigest, offLink _ (.inr (codeByte i h))⟩) frame
-  exact ⟨out, ⟨⟨mem, events, held, owned, args, body, cost⟩, abi, pc, outLive, finalImage, digest, frame⟩⟩
+  exact ⟨out, ⟨⟨mem, events, held, owned, args, body, link, cost, access⟩, abi, pc, outLive, finalImage, digest, frame⟩⟩
 
 end Discv5.IDVerify.X86_64

@@ -82,7 +82,9 @@ theorem verifier_from_loader {outer : BorrowScope} {env : Environment outer}
         (hashCallerTrace layout before) {hashChild with mem := mem} ∧
       Discv5.Hash.X86_64.Runs (hashAddress layout base) sha keccak shaWord keccakWord {hashChild with mem := mem} hashed 155
         (narrowEnvironment env held owned) (tf + (hashCallerTrace layout before).length) events ∧
+      mem.readSize .q (hashChild.regs.get .rsp) = base + 0x82#64 ∧
       hashTrace.length ≤ Discv5.Hash.X86_64.instructionBound hashChild ∧
+        (∀ e ∈ hashTrace, Discv5.Hash.X86_64.AllowedEvent outer e) ∧
       VerifyStage env base layout caller callee tick initial hashed final := by
   let ready := execute verifySetup hashed
   let child := verifierCall layout base ready

@@ -53,7 +53,10 @@ structure CopyStage (layout : TranslatedMemory) (ordinary : Addr → Prop)
     Call (copy.address linked base) child serial events ∧
     ScheduledCopyPath layout ordinary (copy.address linked base) child peers.body events final ∧
     events = publicTrace (copy.address linked base) copy.size
-      (copy.edge.argumentValues s).1 (copy.edge.argumentValues s).2.1
+      (copy.edge.argumentValues s).1 (copy.edge.argumentValues s).2.1 ∧
+    (∀ a ∈ copy.edge.fetches linked base ++ events.flatMap Discv5.Reseed.RISCV64.nativeCopyObservation,
+      a.Within layout.observed)
+  effects : Discv5.Reseed.RISCV64.NativeEffects m final
   after : StageState layout ordinary entered initial out final
   pc : out.pc = linkedAddress linked + copy.resume
   stack : out.reg 2 = s.reg 2
@@ -110,13 +113,13 @@ private theorem perform_copy {layout : TranslatedMemory} {ordinary : Addr → Pr
     (mapping : ∀ a, p.physical a = layout.backing a) (ordinaryRAM : ∀ a, ordinary a → p.ordinary a)
     (peers : CopyPeers layout ordinary linked copy) :
     ∃ final out, CopyStage layout ordinary entered initial linked copy peers m final s out := by
-  obtain ⟨ready, child, serial, events, out, setup, branch, call, path, view, rights, eager, system, frame, returned,
-    stack, registers, cursor, trace, payload⟩ :=
+  obtain ⟨ready, child, serial, events, out, setup, branch, branchEffects, call, path, view, rights, eager, system, frame, returned,
+    stack, registers, cursor, trace, payload, seen⟩ :=
     copy.run_from_parent linked platform state.view state.system state.permissions state.frame pc grants.code
       grants.admitted grants.owned mapping ordinaryRAM grants.fetchObserved grants.sourceObserved grants.readObserved
       peers.arguments peers.argumentLength peers.branch peers.body peers.bodyLength
-  exact ⟨applyHistory peers.body.reverse serial, out, ⟨ready, child, serial, events, setup, branch, call, path, trace⟩,
-    ⟨view, system, rights, frame⟩, returned, stack, registers, cursor, eager, payload⟩
+  exact ⟨applyHistory peers.body.reverse serial, out, ⟨ready, child, serial, events, setup, branch, call, path, trace, seen⟩,
+    (setup.nativeEffects.trans branchEffects).trans path.nativeEffects, ⟨view, system, rights, frame⟩, returned, stack, registers, cursor, eager, payload⟩
 
 private theorem keeps_permission {linked : LinkLayout} {base : Addr}
     {s out : CPU} {block} (path : LogicalLocalPath linked base s block out) : SamePermission s out := by

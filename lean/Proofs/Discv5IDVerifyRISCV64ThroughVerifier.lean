@@ -41,7 +41,12 @@ structure VerifyStage (layout : TranslatedMemory) (ordinary : Addr → Prop) (li
       (wrapperObservations hashed (Edge.verify.arguments linked)) ready ∧
     PeerLocalPath layout ordinary ready [callPeer] [(Edge.verify.site linked).instr] child ∧
     UserPeerTrace layout ordinary child ((List.range events.length).map env) events instructions middle ∧
+    Discv5.Reseed.RISCV64.NativeEffects ready child ∧
+    VerifierReplayContext layout ordinary entered child initial entry ∧
+    Discv5.Reseed.RISCV64.VirtualState layout middle returned ∧
     events.length ≤ acceptedBound ∧
+    (∀ a ∈ Edge.verify.fetches linked (linkedAddress linked), a.Within layout.observed) ∧
+    VerifierObserved layout events ∧
     (∀ step ∈ events, ∀ width, Access.fetch (entry.reg 1) width ∉ step) ∧
     ScheduledLocal layout ordinary linked (linkedAddress linked) middle (tailPeers events.length returned) (TailBlock linked returned)
       (wrapperObservations returned (TailBlock linked returned)) final
@@ -49,6 +54,10 @@ structure VerifyStage (layout : TranslatedMemory) (ordinary : Addr → Prop) (li
   system : SystemRegistersAgree entered final
   ram : Discv5.RISCV64.LinuxRAM.RAMFrame ordinary entered final
   call : UserResult (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)) returned
+  input : let entry := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
+    Secp256k1Verify.RISCV64.nativeInput entry =
+      Secp256k1Verify.inputOfBytes (inputs initial).publicKey.toList (inputs initial).digest.toList
+        (inputs initial).signature.data.toList
   abi : WrapperReturnABI initial (exitState (statusExit returned))
   status : (exitState (statusExit returned)).reg 10 = BitVec.ofNat 64 (status (reference (inputs initial)))
   answer : let entry := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
@@ -101,6 +110,7 @@ theorem verifier_after_hash_stage {layout : TranslatedMemory} {ordinary : Addr �
         (frameSP initial + BitVec.ofNat 64 i))
     (placement : VerifierPlacement linked initial)
     (imageSeparation : VerifierImageSeparation layout linked initial)
+    (observed : ∀ a, (verifierBorrow linked initial).protected a → layout.observed a)
     (resident : VerifierResident (linkedAddress linked + Edge.verify.targetOffset linked) initial.mem)
     (execImage : ∀ j < (image linked).length,
       (initial.mem.perm (linkedAddress linked + BitVec.ofNat 64 j)).x = true)
@@ -123,8 +133,9 @@ theorem verifier_after_hash_stage {layout : TranslatedMemory} {ordinary : Addr �
     (fun i h => previous.destination_byte lastCopy _ (caller.observed i h) (caller.saveApart i h) (caller.payloadApart i h))
     wrapperApart hash.frame
   have callerCode := caller.retained_sites hash.state.permissions hashBytes
-  obtain ⟨reference, destinationPtr⟩ := verifier_after_hash copies hash.returns hash.digest visible
+  obtain ⟨rawInput, destinationPtr⟩ := verifier_after_hash copies hash.returns hash.digest visible
     offSaves offPayload offHash hash.frame
+  have reference := (congrArg Secp256k1Verify.reference rawInput).trans (linked_reference (inputs initial))
   have pc : hashed.pc = linkedAddress linked + BitVec.ofNat 64 Edge.verify.setupOffset := hash.pc
   let callee := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
   have args := verifier_arguments_after_hash copies.sequence hash.returns hash.pc
@@ -181,17 +192,17 @@ theorem verifier_after_hash_stage {layout : TranslatedMemory} {ordinary : Addr �
   let argsTick := verifyArgumentsTick linked hashChild tick
   let argsCount := (Edge.verify.arguments linked).length
   let nativeTick := verifyBodyTick linked hashChild tick
-  obtain ⟨ready, child, returned, middle, events, instructions, final, args, branch, run, bound, first, suffix,
+  obtain ⟨ready, child, returned, middle, events, instructions, final, args, branch, run, branchEffects, context, middleView, bound, branchSeen, bodySeen, first, suffix,
     view, system, ram, verify, _, status, answer, frame⟩ :=
     verify_from_parent linked platform hash.state.view hash.state.system hash.state.permissions hash.state.frame pc
-      (fun i h => callerCode i (edge_sites .verify linked i h)) loaded curve executable reference
+      (fun i h => callerCode i (edge_sites .verify linked i h)) loaded curve (by simpa only [args.scope] using observed) executable reference
       (peerWindow env argsTick argsCount) (peerWindow_length ..) (env (argsTick + argsCount))
       (fun i => env (nativeTick + i)) tailGrants (tailPeersAt linked env nativeTick)
       (tailPeersAt_length linked env nativeTick)
   have abi := abi_after_hash_and_verifier copies hash.returns hash.gp hash.tp hash.frame loadedStack saved
     returnEven verify outputApart frame
-  refine ⟨final, returned, ⟨⟨ready, child, middle, events, instructions, args, branch, run, bound, first, suffix⟩,
-    view, system, ram, verify, abi, status, ?_, frame⟩⟩
+  refine ⟨final, returned, ⟨⟨ready, child, middle, events, instructions, args, branch, run, branchEffects, context, middleView, bound, branchSeen, bodySeen, first, suffix⟩,
+    view, system, ram, verify, rawInput, abi, status, ?_, frame⟩⟩
   cases h : Discv5.IDVerify.reference (inputs initial) with
   | invalidKey =>
     rw [h] at answer

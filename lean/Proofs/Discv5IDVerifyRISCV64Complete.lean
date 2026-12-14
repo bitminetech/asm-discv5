@@ -60,6 +60,7 @@ structure VerifyCaller (layout : TranslatedMemory) (linked : LinkLayout) (initia
   offSaves : ∀ a, verifierInputs initial a → ∀ i < 104, a ≠ frameSP initial + BitVec.ofNat 64 i
   offPayload : ∀ a, verifierInputs initial a → ∀ i < 155, a ≠ frameSP initial + 112 + BitVec.ofNat 64 i
   offHash : ∀ a, verifierInputs initial a → HashExclusion initial a
+  stackObserved : ∀ a, (Crypto.HMACSHA256.stackRegion (frameSP initial) 1936).Contains a → layout.observed a
   stack : 1936 ≤ (frameSP initial).toNat ∧ (frameSP initial).toNat + 304 ≤ 2^64
   saved : ∀ i < 104, layout.observed (frameSP initial + BitVec.ofNat 64 i)
   returnEven : initial.reg 1 &&& ~~~(1#64) = initial.reg 1
@@ -84,6 +85,38 @@ structure Complete (initial final : CPU) : Prop where
   validKey : ∀ valid, reference (inputs initial) = .checked valid →
     final.mem.read64 (initial.reg 14) = if valid then 1#64 else 0#64
 
+def VerificationTail {layout : TranslatedMemory} {ordinary : Addr → Prop} (linked : LinkLayout)
+    (env : Nat → Option (PeerWrite layout ordinary)) (tick : Nat) (child : CPU)
+    (entered hashedNative final : RegisterMachine) (initial hashed returned : CPU) : Prop :=
+  let argsTick := verifyArgumentsTick linked child tick
+  let argsCount := (Edge.verify.arguments linked).length
+  let bodyTick := verifyBodyTick linked child tick
+  VerifyStage layout ordinary linked entered hashedNative final initial hashed returned
+    (peerWindow env argsTick argsCount) (env (argsTick + argsCount)) (fun i => env (bodyTick + i))
+    (tailPeersAt linked env bodyTick)
+
+structure ObservedInvocation (layout : TranslatedMemory) (ordinary : Addr → Prop) (linked : LinkLayout)
+    (env : Nat → Option (PeerWrite layout ordinary)) (tick : Nat) (entered final : RegisterMachine)
+    (initial logical : CPU) : Prop where
+  run : ∃ ephemeralEnd beforeNative hashedNative domain challenge ephemeral before hashed returned,
+    let child := hashEntry linked (Edge.digest.prepare before)
+    let digestTick := digestArgumentsTick linked tick
+    let digestArgs := (Edge.digest.arguments linked).length
+    CopyPrefix layout ordinary entered initial linked (fun copy => copy.peersAt linked env tick)
+      (peerWindow env tick (entryPrefix linked).length) .destination ephemeralEnd ephemeral ∧
+    CopyStage layout ordinary entered initial linked .destination (CopyEdge.destination.peersAt linked env tick)
+      ephemeralEnd beforeNative ephemeral before ∧
+    CopiedPreimage initial domain challenge ephemeral before layout.observed ∧
+    HashStage layout ordinary linked entered beforeNative hashedNative initial before hashed
+      (peerWindow env digestTick digestArgs) (env (digestTick + digestArgs))
+      (scopedHashSchedule (hashImage linked) child env (hashBodyTick linked tick)) ∧
+    VerificationTail linked env tick child entered hashedNative final initial hashed returned ∧
+    logical = exitState (statusExit returned)
+  view : VirtualState layout final logical
+  system : SystemRegistersAgree entered final
+  ram : RAMFrame ordinary entered final
+  result : Complete initial logical
+
 set_option maxRecDepth 50000 in
 set_option maxHeartbeats 8000000 in
 private theorem finish_from_hash {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Placement}
@@ -101,9 +134,11 @@ private theorem finish_from_hash {layout : TranslatedMemory} {ordinary : Addr �
         (peerWindow env (digestArgumentsTick linked tick) (Edge.digest.arguments linked).length)
         (env (digestArgumentsTick linked tick + (Edge.digest.arguments linked).length))
         (scopedHashSchedule (hashImage linked) child env (hashBodyTick linked tick)))
+    (hashLoader : HashImageLoan layout linked initial)
     (verify : VerifyCaller layout linked initial) :
-    ∃ final logical, VirtualState layout final logical ∧ SystemRegistersAgree entered final ∧
-      RAMFrame ordinary entered final ∧ Complete initial logical := by
+    ∃ final returned,
+      VerificationTail linked env tick (hashEntry linked (Edge.digest.prepare before)) entered hashedNative final
+        initial hashed returned ∧ Complete initial (exitState (statusExit returned)) := by
   have sequence := copied.sequence
   let callee := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
   have args := verifier_arguments_after_hash sequence hashRun.returns hashRun.pc
@@ -114,12 +149,24 @@ private theorem finish_from_hash {layout : TranslatedMemory} {ordinary : Addr �
       Crypto.HMACSHA256.stackRegion (frameSP initial) 1936 := by
     unfold Discv5.Imported.Secp256k1Verify.RISCV64.stack
     rw [args.stackPtr]
+  have scopeSeen : ∀ a, (verifierBorrow linked initial).protected a → layout.observed a := by
+    intro a inside
+    rcases inside with ((code | key | digest | sig) | (stack | dest))
+    · exact verify.imageSeparation.observed a code
+    · obtain ⟨i, fit, rfl⟩ := Discv5.RISCV64.LinkedFetch.region_offset_exists (region := (⟨initial.reg 10, 33⟩ : Discv5.Baseline.Region)) verify.placement.key key
+      exact verify.visible _ (.inl ⟨i, fit, rfl⟩)
+    · obtain ⟨i, fit, rfl⟩ := Discv5.RISCV64.LinkedFetch.region_offset_exists (region := (⟨frameSP initial + 272#64, 32⟩ : Discv5.Baseline.Region)) verify.placement.digest digest
+      exact hashLoader.output ⟨i, fit⟩
+    · obtain ⟨i, fit, rfl⟩ := Discv5.RISCV64.LinkedFetch.region_offset_exists (region := (⟨initial.reg 12 + 96#64, 64⟩ : Discv5.Baseline.Region)) verify.placement.signature sig
+      exact verify.visible _ (.inr ⟨i, fit, rfl⟩)
+    · exact verify.stackObserved a stack
+    · exact verify.outputObserved a dest
   obtain ⟨final, returned, result⟩ := verifier_after_hash_stage env tick copies.platform previous destinationRun copied
     hashRun copies.wrapper (fun i hi => (verify.wrapperApart i hi).at_call sequence) verify.visible verify.offSaves
       verify.offPayload (fun a ha => (verify.offHash a ha).at_call sequence) verify.stack verify.saved verify.returnEven
-      (fun i hi => by rw [out]; exact verify.offOutput i hi) verify.placement verify.imageSeparation verify.imageResident
+      (fun i hi => by rw [out]; exact verify.offOutput i hi) verify.placement verify.imageSeparation scopeSeen verify.imageResident
       copies.fetch (fun j hj => by dsimp only; rw [stack, out]; exact verify.callerOffVerifier j hj) verify.readSaved
-  refine ⟨final, exitState (statusExit returned), result.view, result.system, result.ram, result.abi, result.status, ?_, ?_⟩
+  refine ⟨final, returned, result, result.abi, result.status, ?_, ?_⟩
   · intro invalid
     have savedApart (a) (ha : (output initial).Contains a) (i) (hi : i < 104) :
         a ≠ frameSP initial + BitVec.ofNat 64 i :=
@@ -149,9 +196,7 @@ theorem run_from_loader {layout : TranslatedMemory} {ordinary : Addr → Prop} {
     (hash : HashCaller layout ordinary p entered linked initial)
     (sha : HashSHAImage layout linked initial)
     (verify : VerifyCaller layout linked initial) :
-    ∃ final logical,
-      VirtualState layout final logical ∧ SystemRegistersAgree entered final ∧
-        RAMFrame ordinary entered final ∧ Complete initial logical := by
+    ∃ final logical, ObservedInvocation layout ordinary linked env tick entered final initial logical := by
   let prefixPeers := peerWindow env tick (entryPrefix linked).length
   let peers := fun copy : CopyEdge => copy.peersAt linked env tick
   obtain ⟨prefixEnd, domainEnd, challengeEnd, ephemeralEnd, beforeNative, domain, challenge, ephemeral, before,
@@ -165,6 +210,10 @@ theorem run_from_loader {layout : TranslatedMemory} {ordinary : Addr → Prop} {
   obtain ⟨hashedNative, hashed, hashRun⟩ := hash_after_copies env tick copies.platform previous destinationRun copied
     copies.wrapper hash.domainLoaded hash.payload hash.source hash.offSaves hash.offPayload hash.loader.output
     hash.loader hash.copyImage (hash_sha_entry sequence (sha.after_copies previous destinationRun sequence))
-  exact finish_from_hash env tick copies previous destinationRun copied hashRun verify
+  obtain ⟨final, returned, ran, completed⟩ :=
+    finish_from_hash env tick copies previous destinationRun copied hashRun hash.loader verify
+  exact ⟨final, exitState (statusExit returned),
+    ⟨⟨ephemeralEnd, beforeNative, hashedNative, domain, challenge, ephemeral, before, hashed, returned,
+      previous, destinationRun, copied, hashRun, ran, rfl⟩, ran.view, ran.system, ran.ram, completed⟩⟩
 
 end Discv5.IDVerify.RISCV64

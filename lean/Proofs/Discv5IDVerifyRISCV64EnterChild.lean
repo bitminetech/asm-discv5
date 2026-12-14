@@ -41,7 +41,8 @@ theorem Edge.enter_child {layout : TranslatedMemory} {ordinary : Addr → Prop}
       PeerLocalPath layout ordinary ready [callPeer] [(edge.site linked).instr] child ∧
       VirtualState layout child (edge.entryState linked base (edge.prepare s)) ∧
       SystemRegistersAgree m child ∧ RAMFrame ordinary m child ∧
-      NativeEffects (applyPeer ready callPeer) child := by
+      NativeEffects (applyPeer ready callPeer) child ∧
+      (∀ a ∈ edge.fetches linked base, a.Within layout.observed) := by
   have argumentLoaded : ∀ site ∈ edge.arguments linked,
       let pc := base + BitVec.ofNat 64 site.offset
       pc.toNat % 2 = 0 ∧ WrapperFetchPermission { s with pc := pc } ∧
@@ -66,10 +67,10 @@ theorem Edge.enter_child {layout : TranslatedMemory} {ordinary : Addr → Prop}
     simpa only [readyPC, memory] using bits
   have readyEven : (edge.prepare s).pc.toNat % 2 = 0 := by
     simpa only [readyPC] using even
-  obtain ⟨child, call, childView, childSystem, childRAM, effects⟩ :=
+  obtain ⟨child, call, childView, childSystem, childRAM, effects, seen⟩ :=
     edge.scheduled linked base platform readyPC readyBits readyView (system.trans readySystem)
       readyPermission (ram.trans readyRAM) readyExecutable readyEven aligned callPeer
   exact ⟨ready, child, arguments, call, childView, readySystem.trans childSystem,
-    readyRAM.trans childRAM, effects⟩
+    readyRAM.trans childRAM, effects, seen⟩
 
 end Discv5.IDVerify.RISCV64

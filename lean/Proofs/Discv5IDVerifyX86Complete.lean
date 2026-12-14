@@ -112,7 +112,9 @@ theorem run_from_loader {outer : BorrowScope} {env : Environment outer}
           (hashCallerTrace layout before) {hashChild with mem := mem} ∧
         Discv5.Hash.X86_64.Runs (hashAddress layout base) sha keccak shaWord keccakWord {hashChild with mem := mem} hashed 155
           (narrowEnvironment env held owned) (tf + (hashCallerTrace layout before).length) events ∧
+        mem.readSize .q (hashChild.regs.get .rsp) = base + 0x82#64 ∧
         hashTrace.length ≤ Discv5.Hash.X86_64.instructionBound hashChild ∧
+        (∀ e ∈ hashTrace, Discv5.Hash.X86_64.AllowedEvent outer e) ∧
         VerifyStage env base layout caller verifyAuthority next initial hashed final) ∧ Complete initial final := by
   obtain ⟨td, tc, te, tf, domain, challenge, ephemeral, before, first, second, third, fourth, copied⟩ :=
     copies_from_loader (env := env) (tick := tick) copies.pc copies.live copies.forward copies.alignment copies.code copies.rights
@@ -121,7 +123,7 @@ theorem run_from_loader {outer : BorrowScope} {env : Environment outer}
     hash_after_copies_from_loader copies.live first second third fourth copies.wrapper copies.code copies.rights
       hashCaller.domainLoaded hashCaller.payloadVisible hashCaller.heldSources hashCaller.offSaved hashCaller.offPayload
       hashCaller.offLink hashCaller.outsideHashWrites hashCaller.link hashCaller.target hashLoader
-  obtain ⟨mem, events, final, held, owned, setup, run, bound, verified⟩ :=
+  obtain ⟨mem, events, final, held, owned, setup, run, link, bound, access, verified⟩ :=
     verifier_from_loader copies.live first second third fourth hashedRun verifyCaller verifyLoader resident
   let child := verifierCall layout base (execute verifySetup hashed)
   have v := verifier_boundary_after_hash copied copies.live hashedRun.abi hashedRun.live
@@ -138,7 +140,7 @@ theorem run_from_loader {outer : BorrowScope} {env : Environment outer}
         (result.payloadApart p inside) (result.linkApart p inside) (result.digestApart p inside).1
         (result.digestApart p inside).2)
   refine ⟨td, tc, te, tf, domain, challenge, ephemeral, before, hashed, final, first, second, third, fourth, hashedRun,
-    ⟨mem, events, held, owned, setup, run, bound, verified⟩,
+    ⟨mem, events, held, owned, setup, run, link, bound, access, verified⟩,
     ⟨verified.pc, verified.sp, verified.saves, verified.live, verified.status, ?_, invalid⟩⟩
   unfold published
   cases decision : reference (inputs initial) with

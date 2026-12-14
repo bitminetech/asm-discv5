@@ -413,7 +413,7 @@ theorem copies_from_loader {outer : BorrowScope} {env : Environment outer}
   have link : (execute part.setup s).regs.get .rsp - 8#64 = (copyLinkSlot initial).base := by
     rw [ran.call_stack live, BitVec.sub_sub]
     rfl
-  refine ⟨copyGrants authority, ⟨wrapper, ?_, ?_, ?_, ?_, callee, protectedAccess⟩⟩
+  refine ⟨copyGrants authority, ⟨wrapper, ?_, ?_, ?_, ?_, callee, protectedAccess, rights.write⟩⟩
   · cases ran
     · exact entryData
     · exact copy_setup_data .challenge _ _

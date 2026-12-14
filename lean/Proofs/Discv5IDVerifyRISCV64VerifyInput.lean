@@ -8,6 +8,7 @@ set_option maxRecDepth 20000
 open LeanRV64D
 open Crypto.RISCV64 Crypto.RISCV64.SailPort
 open AES128GHASH.RV64 (octets)
+open Discv5.Imported
 open Discv5.Reseed.RISCV64 (TranslatedMemory VirtualState SamePermission)
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Copy.RISCV64 (Placement)
@@ -78,8 +79,8 @@ theorem verifier_prepared_input (linked : LinkLayout) (base : Addr) (parent : CP
     (digest : octets parent.mem (parent.reg 2 + 272#64) 32 = input.digest.toList)
     (signature : octets parent.mem (parent.reg 18 + 96#64) 64 = input.signature.data.toList) :
     let child := verifierEntry linked base (Edge.verify.prepare parent)
-    Discv5.Imported.Secp256k1Verify.reference
-      (Discv5.Imported.Secp256k1Verify.RISCV64.nativeInput child) = reference input := by
+    Secp256k1Verify.RISCV64.nativeInput child =
+      Secp256k1Verify.inputOfBytes input.publicKey.toList input.digest.toList input.signature.data.toList := by
   have set := Edge.arguments_effect .verify parent
   have keyAddress := congrArg Prod.fst set.1
   have digestAddress := congrArg (fun v => v.2.1) set.1
@@ -87,7 +88,7 @@ theorem verifier_prepared_input (linked : LinkLayout) (base : Addr) (parent : CP
   change (Edge.verify.prepare parent).reg 10 = parent.reg 9 at keyAddress
   change (Edge.verify.prepare parent).reg 11 = parent.reg 2 + 272#64 at digestAddress
   change (Edge.verify.prepare parent).reg 12 = parent.reg 18 + 96#64 at signatureAddress
-  apply linked_verify_input
+  apply linked_native_input
   · simpa (config := {decide := true})
       [verifierEntry, Edge.entryState, CPU.put, CPU.reg, set.2.2] using
         (show octets parent.mem ((Edge.verify.prepare parent).reg 10) 33 = _ by rw [keyAddress]; exact key)
@@ -108,8 +109,8 @@ theorem verifier_input_after_hash {linked : LinkLayout}
     (key : octets returned.mem (s.reg 10) 33 = octets s.mem (s.reg 10) 33)
     (signature : octets returned.mem (s.reg 12 + 96#64) 64 = octets s.mem (s.reg 12 + 96#64) 64) :
     let child := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare returned)
-    Discv5.Imported.Secp256k1Verify.reference
-      (Discv5.Imported.Secp256k1Verify.RISCV64.nativeInput child) = reference (inputs s) ∧
+    Secp256k1Verify.RISCV64.nativeInput child =
+      Secp256k1Verify.inputOfBytes (inputs s).publicKey.toList (inputs s).digest.toList (inputs s).signature.data.toList ∧
     child.reg 13 = s.reg 14 := by
   obtain ⟨keyPtr, stack, header, output⟩ := restored_verifier_arguments copies hash
   have digestPtr := (hash_arguments_from_copies copies linked).2.2.1

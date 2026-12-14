@@ -6,7 +6,7 @@ namespace Discv5.IDVerify.X86_64
 open X86
 open Crypto.Baseline (Authority BorrowScope KeepsBorrowed)
 open Crypto.ChaCha20.X86_64 (execute)
-open Crypto.HMACSHA256.X86_64 (ScopedAuthority savedBase)
+open Crypto.HMACSHA256.X86_64 (ScopedAuthority authorized_event savedBase)
 open Crypto.Poly1305.X86_64 (CodeAuthority DataGrants DataPermitted)
 open Crypto.X86_64 (DataByte Environment Event savedReg)
 open Crypto.X86_64.Linked (LinkedSchedule)
@@ -15,6 +15,27 @@ open Discv5.Hash.X86_64 (allEvents Runs writableStack digestOutput instructionBo
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Discv5.Imported.Secp256k1Verify.X86_64
   (Entry CurveConstants FieldConstants fullFamily NativeResult scope acceptedBound)
+
+theorem linked_schedule_access {Image : Type} {family : Crypto.X86_64.Linked.Family Image}
+    {a : Authority} {outer : BorrowScope} {env : Environment outer} {tick : Nat}
+    {s t : Cpu} {events : List Event}
+    (run : LinkedSchedule family a env tick s events t)
+    (rights : ScopedAuthority outer a) :
+    ∀ e ∈ events, Discv5.Hash.X86_64.AllowedEvent outer e := by
+  induction run with
+  | nil => simp
+  | step _ _ _ _ allowed _ ih =>
+    intro e member
+    rcases List.mem_cons.mp member with rfl | later
+    · exact authorized_event rights (fun p hit => (allowed.1 p hit).2)
+        (fun a present p hit => (allowed.2 a present p hit).2)
+    · exact ih e later
+
+private theorem scoped_verifier_authority {outer inner : BorrowScope} {a : Authority}
+    (rights : ScopedAuthority inner a) (held : ∀ p, inner.protected p → outer.protected p)
+    (owned : ∀ p, inner.exclusive p → outer.exclusive p) : ScopedAuthority outer a :=
+  ⟨fun p h => held p (rights.1 p h), fun p h => owned p (rights.2 p h),
+    fun p h => held p (rights.3 p h)⟩
 
 def returnTrace (s : Cpu) : List Event :=
   statusTrace s ++ parentTrace leave (statusRoute s)
@@ -29,10 +50,20 @@ structure VerifyStage {outer : BorrowScope} (env : Environment outer) (base : Va
       LinkedSchedule (family base layout) caller env tick hashed prep {ready with mem := prepared} ∧
       LinkedSchedule (family base layout) caller env (tick + prep.length) {ready with mem := prepared} call
         {child with mem := entered} ∧
+      KeepsBorrowed outer child.mem.read entered.read ∧
       LinkedSchedule (fullFamily child.rip) callee env (tick + prep.length + 1) {child with mem := entered} events returned ∧
       NativeResult child returned ∧ events.length ≤ acceptedBound ∧ (∀ e ∈ events, e.1 ≠ base + 0x99#64) ∧
       LinkedSchedule (family base layout) caller env (tick + prep.length + 1 + events.length)
-        returned (returnTrace returned) final
+        returned (returnTrace returned) final ∧
+      (∀ e ∈ prep ++ call ++ events ++ returnTrace returned, Discv5.Hash.X86_64.AllowedEvent outer e)
+  context : let child := verifierCall layout base (execute verifySetup hashed)
+    Entry child callee ∧ ScopedAuthority (scope child) callee ∧ CurveConstants child ∧ FieldConstants child ∧
+      child.rip.toNat % 8 = 0 ∧
+      (∀ p, (scope child).protected p → outer.protected p) ∧ (∀ p, (scope child).exclusive p → outer.exclusive p)
+  input : let child := verifierCall layout base (execute verifySetup hashed)
+    Discv5.Imported.Secp256k1Verify.X86_64.nativeInput child =
+      Discv5.Imported.Secp256k1Verify.inputOfBytes (inputs initial).publicKey.toList (inputs initial).digest.toList
+        (inputs initial).signature.data.toList
   pc : final.rip = returnPC initial
   sp : final.regs.get .rsp = initial.regs.get .rsp + 8#64
   saves : ∀ i : Fin 6, final.regs.get (savedReg i) = initial.regs.get (savedReg i)
@@ -108,11 +139,13 @@ theorem verifier_after_hash_run {outer : BorrowScope} {env : Environment outer}
         LinkedSchedule (family base layout) caller env tf before (hashCallerTrace layout before) {callee with mem := mem} ∧
         Runs (hashAddress layout base) sha keccak shaWord keccakWord {callee with mem := mem} hashed 155
           (narrowEnvironment env held owned) (tf + (hashCallerTrace layout before).length) events ∧
+        mem.readSize .q (callee.regs.get .rsp) = base + 0x82#64 ∧
         hashEvents.length ≤ instructionBound callee ∧
+        (∀ e ∈ hashEvents, Discv5.Hash.X86_64.AllowedEvent outer e) ∧
         VerifyStage env base layout caller verifierAuthority tick initial hashed final := by
   let prep := parentTrace verifySetup hashed
   let hashChild := Edge.digest.enter layout base (execute digestSetup before)
-  obtain ⟨hashMem, hashEvents, hashHeld, hashOwned, hashSetup, hashRun, hashBound⟩ := hash.run
+  obtain ⟨hashMem, hashEvents, hashHeld, hashOwned, hashSetup, hashRun, hashLink, hashBound, hashAccess⟩ := hash.run
   let tick := tf + (hashCallerTrace layout before).length +
     (allEvents (hashAddress layout base) sha keccak {hashChild with mem := hashMem} 155 hashEvents).length
   have copies : CopySequence base initial domain challenge ephemeral before :=
@@ -121,9 +154,9 @@ theorem verifier_after_hash_run {outer : BorrowScope} {env : Environment outer}
   have digestApart (i : Nat) (within : i < 32) (j : Nat) (inside : j < 8) :
       hashed.regs.get .rsp + 160#64 + BitVec.ofNat 64 i ≠ hashed.regs.get .rsp - 8#64 + BitVec.ofNat 64 j := by
     bv_omega
-  obtain ⟨reference, outputPointer⟩ := verifier_after_hash copies frames live hash.live hash.abi hash.digest
+  obtain ⟨rawInput, outputPointer⟩ := verifier_after_hash copies frames live hash.live hash.abi hash.digest
     visible offSaved offPayload offLink offHash hash.frame digestApart
-  obtain ⟨prepared, entered, returned, events, args, call, run, result, pc, sp, bound, firstReturn, frame⟩ :=
+  obtain ⟨prepared, entered, returned, events, args, call, enteredAgreement, run, result, pc, sp, bound, firstReturn, frame⟩ :=
     verifier_from_parent hash.pc hash.live hash.image code rights imageHeld data spill target entry calleeRights curve field
       align held owned env tick hashed.mem (KeepsBorrowed.refl _ _)
   have returnImage := wrapper_image_after_verifier (out := returned) hash.image imageHeld verifyImageApart frame
@@ -140,11 +173,22 @@ theorem verifier_after_hash_run {outer : BorrowScope} {env : Environment outer}
     scheduled_tail pc result.live tailPC returnTarget returnImage code rights imageHeld branchData fallbackData leaveData
       (sp.trans callerSP) link originalSaves env (tick + prep.length + 1 + events.length) returned.mem
       (KeepsBorrowed.refl _ _)
-  obtain ⟨status, answer⟩ := scheduled_tail_reference reference result tailPC outputFit outputHeld kept
+  have linked := (congrArg Discv5.Imported.Secp256k1Verify.reference rawInput).trans (linked_reference (inputs initial))
+  obtain ⟨status, answer⟩ := scheduled_tail_reference linked result tailPC outputFit outputHeld kept
+  have safe : ∀ e ∈ prep ++ [( (execute verifySetup hashed).rip, Edge.verify.branch layout,
+        [⟨true, (execute verifySetup hashed).regs.get .rsp - 8#64, 8⟩])] ++ events ++ returnTrace returned,
+        Discv5.Hash.X86_64.AllowedEvent outer e := by
+    intro e member
+    simp only [List.mem_append] at member
+    rcases member with ((h | h) | h) | h
+    · exact linked_schedule_access args rights e h
+    · exact linked_schedule_access call rights e h
+    · exact linked_schedule_access run (scoped_verifier_authority calleeRights held owned) e h
+    · exact linked_schedule_access tail rights e h
   let final := {execute leave (statusRoute returned) with mem := mem}
-  refine ⟨hashMem, hashEvents, final, hashHeld, hashOwned, hashSetup, hashRun, hashBound,
-    ⟨⟨prepared, entered, returned, events, args, call, run, result, bound, firstReturn, tail⟩,
-      finalPC, finalSP, finalSaves, finalLive, finalStatus.trans status, ?_, ?_⟩⟩
+  refine ⟨hashMem, hashEvents, final, hashHeld, hashOwned, hashSetup, hashRun, hashLink, hashBound, hashAccess,
+    ⟨⟨prepared, entered, returned, events, args, call, enteredAgreement, run, result, bound, firstReturn, tail, safe⟩,
+      ⟨entry, calleeRights, curve, field, align, held, owned⟩, rawInput, finalPC, finalSP, finalSaves, finalLive, finalStatus.trans status, ?_, ?_⟩⟩
   · cases h : Discv5.IDVerify.reference (inputs initial) with
     | invalidKey =>
       rw [h] at answer

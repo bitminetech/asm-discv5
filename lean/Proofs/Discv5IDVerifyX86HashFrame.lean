@@ -20,10 +20,10 @@ def narrowEnvironment {outer inner : BorrowScope} (env : Environment outer)
     ⟨fun p h => allowed.1 p (owned p h), fun p h => allowed.2.1 p (held p h),
       fun p h => allowed.2.2.1 p (held p h), fun p h => allowed.2.2.2 p (held p h)⟩
 
-private theorem local_frame {base : Val} {inner : BorrowScope} {env : Environment inner}
+private theorem local_frame {base : Val} {inner audit : BorrowScope} {env : Environment inner}
     {s out : Cpu} {events : List Event} {tick : Nat} (path : LocalSchedule base env tick s events out)
-    (access : ∀ e ∈ events, AllowedEvent inner e)
-    (p : Val) (outside : ¬inner.exclusive p)
+    (access : ∀ e ∈ events, AllowedEvent audit e)
+    (p : Val) (outside : ¬audit.exclusive p)
     (stable : ∀ t cpu, (env.memory t cpu).read p = cpu.mem.read p) :
     out.mem.read p = s.mem.read p := by
   induction path with
@@ -32,10 +32,10 @@ private theorem local_frame {base : Val} {inner : BorrowScope} {env : Environmen
     exact (ih fun e member => access e (List.mem_cons_of_mem _ member)).trans
       ((frame p (fun hit => outside ((access _ List.mem_cons_self).2.1 p hit))).trans (stable _ _))
 
-private theorem sha_frame {base : Val} {inner : BorrowScope} {env : Environment inner}
+private theorem sha_frame {base : Val} {inner audit : BorrowScope} {env : Environment inner}
     {s out : Cpu} {events : List Event} {tick : Nat} (path : ScheduledExecution base env tick s events out)
-    (access : ∀ e ∈ events, AllowedEvent inner e)
-    (p : Val) (outside : ¬inner.exclusive p)
+    (access : ∀ e ∈ events, AllowedEvent audit e)
+    (p : Val) (outside : ¬audit.exclusive p)
     (stable : ∀ t cpu, (env.memory t cpu).read p = cpu.mem.read p) :
     out.mem.read p = s.mem.read p := by
   induction path with
@@ -44,18 +44,17 @@ private theorem sha_frame {base : Val} {inner : BorrowScope} {env : Environment 
     exact (ih fun e member => access e (List.mem_cons_of_mem _ member)).trans
       ((frame p (fun hit => outside ((access _ List.mem_cons_self).2.1 p hit))).trans (stable _ _))
 
-theorem scheduled_sha_frame {base sha keccak : Val} {shaWord keccakWord : UInt32}
-    {s out : Cpu} {n : Nat} {authority : Authority} {events : List Event}
+theorem scheduled_sha_frame_of_access {base sha keccak : Val} {shaWord keccakWord : UInt32}
+    {s out : Cpu} {n : Nat} {events : List Event}
     {env : Environment (scope s n base sha keccak)} {tick : Nat}
-    (entry : Entry base sha keccak shaWord keccakWord s n authority)
     (run : Runs base sha keccak shaWord keccakWord s out n env tick events)
+    (outer : BorrowScope)
+    (grants : ∀ e ∈ allEvents base sha keccak s n events, AllowedEvent outer e)
     (selected : s.regs.get .rcx = 0#64)
-    (p : Val) (offFrame : ¬(writableStack s).Contains p) (offOutput : ¬(digestOutput s).Contains p)
+    (p : Val) (outside : ¬outer.exclusive p)
     (stable : ∀ t cpu, (env.memory t cpu).read p = cpu.mem.read p) :
     out.mem.read p = s.mem.read p := by
-  have grants := (run.result entry).2
   obtain ⟨prepared, entered, child, ready, _, prefixRun, digest, suffixRun⟩ := run.witness
-  have outside : ¬(scope s n base sha keccak).exclusive p := fun hit => hit.elim offFrame offOutput
   have prefixGrants (event) (member : event ∈ prefixEvents base sha keccak s n) :=
     grants _ (List.mem_append_left _ (List.mem_append_left _ member))
   have digestGrants (event) (member : event ∈ events) :=
@@ -69,6 +68,18 @@ theorem scheduled_sha_frame {base sha keccak : Val} {shaWord keccakWord : UInt32
     | sha _ path => exact sha_frame path digestGrants p outside stable
     | keccak choice => exact (choice (ready.choice.trans selected)).elim
   exact suffixFrame.trans (digestFrame.trans prefixFrame)
+
+theorem scheduled_sha_frame {base sha keccak : Val} {shaWord keccakWord : UInt32}
+    {s out : Cpu} {n : Nat} {authority : Authority} {events : List Event}
+    {env : Environment (scope s n base sha keccak)} {tick : Nat}
+    (entry : Entry base sha keccak shaWord keccakWord s n authority)
+    (run : Runs base sha keccak shaWord keccakWord s out n env tick events)
+    (selected : s.regs.get .rcx = 0#64)
+    (p : Val) (offFrame : ¬(writableStack s).Contains p) (offOutput : ¬(digestOutput s).Contains p)
+    (stable : ∀ t cpu, (env.memory t cpu).read p = cpu.mem.read p) :
+    out.mem.read p = s.mem.read p :=
+  scheduled_sha_frame_of_access run _ (run.result entry).2 selected p
+    (fun hit => hit.elim offFrame offOutput) stable
 
 open Crypto.X86_64 (byteView)
 open Crypto.ARM64.Imported (memoryBytes32)
@@ -88,16 +99,21 @@ theorem scheduled_hash_boundary {base sha keccak : Val} {shaWord keccakWord : UI
       memoryBytes32 (byteView out.mem) (s.regs.get .rdx) = input.digest.map UInt8.toBitVec ∧
       (allEvents base sha keccak s 155 events).length ≤ instructionBound s ∧
       (∀ p, outer.protected p → ¬(writableStack s).Contains p → ¬(digestOutput s).Contains p →
-        out.mem.read p = s.mem.read p) := by
+        out.mem.read p = s.mem.read p) ∧
+      (∀ e ∈ allEvents base sha keccak s 155 events, AllowedEvent outer e) := by
   have verified := _root_.X86_64.discv5_hash.equal
   obtain ⟨serial, events, completed, _, _, bound⟩ :=
     verified.termination.1 base sha keccak shaWord keccakWord s 155 authority entry
   obtain ⟨out, run, abi, digest, live⟩ :=
     (verified.concurrency base sha keccak shaWord keccakWord s serial 155 authority events entry completed).2
       (narrowEnvironment env held owned) tick
-  exact ⟨out, events, run, abi, live, hash_matches_preimage digest selector preimage, bound,
-    fun p visible offStack offOutput =>
-      scheduled_sha_frame entry run selector p offStack offOutput (fun t cpu => env.keeps t cpu p visible)⟩
+  refine ⟨out, events, run, abi, live, hash_matches_preimage digest selector preimage, bound,
+    (fun p visible offStack offOutput =>
+      scheduled_sha_frame entry run selector p offStack offOutput (fun t cpu => env.keeps t cpu p visible)), ?_⟩
+  intro e member
+  have access := (run.result entry).2 e member
+  exact ⟨fun p hit => held p (access.1 p hit), fun p hit => owned p (access.2.1 p hit),
+    access.2.2.1, access.2.2.2⟩
 
 open Crypto.Baseline (KeepsBorrowed)
 open Crypto.ChaCha20.X86_64 (execute)
@@ -158,11 +174,14 @@ theorem scheduled_hash_call {layout : LinkLayout} {base : Val} {s : Cpu}
       LinkedSchedule (family base layout) caller env tick {s with mem := actual} setup {logical with mem := mem} ∧
       Runs (hashAddress layout base) sha keccak shaWord keccakWord {logical with mem := mem} out 155
         (narrowEnvironment env held owned) (tick + setup.length) events ∧
+      mem.readSize .q (logical.regs.get .rsp) = base + 0x82#64 ∧
       modeledABI logical out ∧ out.rip = base + 0x82#64 ∧ out.ms = none ∧
       memoryBytes32 (byteView out.mem) (logical.regs.get .rdx) = input.digest.map UInt8.toBitVec ∧
       (allEvents (hashAddress layout base) sha keccak {logical with mem := mem} 155 events).length ≤ instructionBound logical ∧
       (∀ p, outer.protected p → ¬(writableStack logical).Contains p → ¬(digestOutput logical).Contains p →
-        out.mem.read p = logical.mem.read p) := by
+        out.mem.read p = logical.mem.read p) ∧
+      (∀ e ∈ allEvents (hashAddress layout base) sha keccak {logical with mem := mem} 155 events,
+        AllowedEvent outer e) := by
   let ready := execute digestSetup s
   let logical := Edge.digest.enter layout base ready
   have setupEffect := digest_setup_effect s live
@@ -186,12 +205,12 @@ theorem scheduled_hash_call {layout : LinkLayout} {base : Val} {s : Cpu}
     have word := read_word_of_agreement logical.mem mem (callerLink logical) entry.regions.stackAbove
       (fun p hit => kept p (held _ (.inl (.inr (.inl hit))))) 0 (by change 0 + 8 ≤ 8; decide)
     simpa only [callerLink, BitVec.add_zero] using word
-  obtain ⟨out, events, ran, abi, running, hash, bound, frame⟩ :=
+  obtain ⟨out, events, ran, abi, running, hash, bound, frame, access⟩ :=
     scheduled_hash_boundary entry held owned env _ input selector (preimageAgree.trans preimage)
   have modeled : modeledABI logical out := ⟨abi.1.trans link, abi.2⟩
   have resume : logical.mem.readSize .q (logical.regs.get .rsp) = base + 0x82#64 :=
     read_write_word _ _ _
-  exact ⟨mem, out, events, callerRun, ran, modeled, modeled.1.trans resume, running, hash, bound,
-    fun p seen offStack offOutput => (frame p seen offStack offOutput).trans (kept p seen)⟩
+  exact ⟨mem, out, events, callerRun, ran, link.trans resume, modeled, modeled.1.trans resume, running, hash, bound,
+    (fun p seen offStack offOutput => (frame p seen offStack offOutput).trans (kept p seen)), access⟩
 
 end Discv5.IDVerify.X86_64

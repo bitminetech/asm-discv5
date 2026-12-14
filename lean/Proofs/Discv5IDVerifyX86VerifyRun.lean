@@ -45,6 +45,7 @@ theorem verifier_from_parent {base : Val} {layout : LinkLayout} {s : Cpu}
       LinkedSchedule (family base layout) caller env tick {s with mem := actual} prep {ready with mem := prepared} ∧
       LinkedSchedule (family base layout) caller env (tick + prep.length) {ready with mem := prepared} call
         {child with mem := entered} ∧
+      KeepsBorrowed outer child.mem.read entered.read ∧
       LinkedSchedule (fullFamily child.rip) callee env (tick + prep.length + 1) {child with mem := entered} events out ∧
       NativeResult child out ∧ out.rip = base + 0x99#64 ∧ out.regs.get .rsp = s.regs.get .rsp ∧
       events.length ≤ acceptedBound ∧ (∀ e ∈ events, e.1 ≠ base + 0x99#64) ∧
@@ -60,11 +61,11 @@ theorem verifier_from_parent {base : Val} {layout : LinkLayout} {s : Cpu}
   have readyImage := setup.keeps_code ⟨code.code, code.separate⟩ image
   obtain ⟨mem, setupRun, kept⟩ :=
     setup.scheduled env callerRights (fun _ i fit => imageHeld i fit) tick actual agree
-  obtain ⟨entered, out, events, call, ran, result, pc, sp, bound, first, frame⟩ :=
+  obtain ⟨entered, out, events, call, enteredAgreement, ran, result, pc, sp, bound, first, frame⟩ :=
     scheduled_verify_call readyPC prepared.live readyImage code callerRights imageHeld spill target
       entry rights curve field align held owned env _ mem kept
   have stack := prepared.retained .rsp (by decide) (by decide) (by decide) (by decide)
-  refine ⟨mem, entered, out, events, setupRun, call, ran, result, pc, sp.trans stack, bound, first, ?_⟩
+  refine ⟨mem, entered, out, events, setupRun, call, enteredAgreement, ran, result, pc, sp.trans stack, bound, first, ?_⟩
   intro p observed offStack offOutput offSpill
   apply (frame p observed offStack offOutput).trans
   change (ready.mem.writeSize .q (ready.regs.get .rsp - 8#64) _).read p = _

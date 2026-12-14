@@ -92,6 +92,7 @@ theorem scheduled_verify_call {base : Val} {layout : LinkLayout} {s : Cpu}
     ∃ entered out events,
       LinkedSchedule (family base layout) caller env tick {s with mem := actualMemory}
         [(s.rip, Edge.verify.branch layout, [⟨true, s.regs.get .rsp - 8#64, 8⟩])] {child with mem := entered} ∧
+      KeepsBorrowed outer child.mem.read entered.read ∧
       LinkedSchedule (fullFamily child.rip) callee env (tick + 1) {child with mem := entered} events out ∧
       NativeResult child out ∧ out.rip = base + 0x99#64 ∧ out.regs.get .rsp = s.regs.get .rsp ∧
       events.length ≤ acceptedBound ∧ (∀ e ∈ events, e.1 ≠ base + 0x99#64) ∧
@@ -109,7 +110,7 @@ theorem scheduled_verify_call {base : Val} {layout : LinkLayout} {s : Cpu}
     rw [result.sp]
     change s.regs.get .rsp - 8#64 + 8#64 = _
     exact BitVec.sub_add_cancel _ _
-  exact ⟨entered, out, events, jumped, ran, result, result.pc.trans link, restored, bound,
+  exact ⟨entered, out, events, jumped, kept, ran, result, result.pc.trans link, restored, bound,
     fun e member equal => first e member (equal.trans link.symm), frame⟩
 
 end Discv5.IDVerify.X86_64

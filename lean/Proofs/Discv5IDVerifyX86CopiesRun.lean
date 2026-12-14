@@ -12,7 +12,7 @@ open Crypto.X86_64 (DataByte Environment)
 open Crypto.X86_64.FieldReplay (loaded)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.P256.PointLoad.X86_64 (parentTrace)
-open Discv5.Copy.X86_64 (Entry Grants Observation continuation code source stack)
+open Discv5.Copy.X86_64 (Entry Grants Observation Completed continuation code source stack)
 
 def Piece.callTrace (part : Piece) (layout : LinkLayout) (s : Cpu) :=
   let ready := execute part.setup s
@@ -34,6 +34,8 @@ structure CopyEntry (layout : LinkLayout) (base : Val) (authority : Authority) (
     ∀ p, (code child).Contains p ∨ (source child).Contains p ∨ (stack child).Contains p ∨
       (Discv5.Copy.X86_64.destination child).Contains p → outer.protected p
 
+  writeScoped : ∀ p, grants.writable p → outer.exclusive p
+
 structure CopyStage {outer : BorrowScope} (env : Environment outer) (base : Val) (layout : LinkLayout)
     (authority : Authority) (part : Piece) (tick next : Nat) (s out : Cpu) : Prop where
   executed :
@@ -42,7 +44,9 @@ structure CopyStage {outer : BorrowScope} (env : Environment outer) (base : Val)
     ∃ m : Mem, ∃ events : List Observation,
       LinkedSchedule (family base layout) authority env tick s (part.callTrace layout s) {child with mem := m} ∧
       CopySchedule env child.rip (continuation child) (tick + (part.callTrace layout s).length)
-        {child with mem := m} events out ∧ next = tick + (part.callTrace layout s).length + events.length
+        {child with mem := m} events out ∧ next = tick + (part.callTrace layout s).length + events.length ∧
+      events.length = ready.regs.rdx.toNat + 4 ∧ (∀ e ∈ events, CopyAccess outer e) ∧
+      (∃ grants serial, Entry grants child ∧ Completed child serial events)
   result : CopyResult part base (execute part.setup s) out
   frame : let ready := execute part.setup s
     let child := part.edge.enter layout base ready
@@ -56,13 +60,14 @@ private theorem perform_copy {outer : BorrowScope} {env : Environment outer} {ba
     (pc : s.rip = base + BitVec.ofNat 64 part.setupOffset) (live : s.ms = none)
     (admitted : CopyEntry layout base authority outer part s grants) :
     ∃ next out, CopyStage env base layout authority part tick next s out := by
-  obtain ⟨m, out, events, prefixRun, copied, result, _, frame⟩ :=
+  obtain ⟨m, out, events, prefixRun, copied, result, size, frame, access, serial⟩ :=
     part.run_scheduled pc live admitted.loaded image rights held admitted.setupData admitted.spill admitted.target
-      admitted.sourceApart admitted.admitted admitted.held env tick s.mem (KeepsBorrowed.refl _ _)
-  have serial : ({s with mem := s.mem} : Cpu) = s := by cases s; rfl
-  rw [serial] at prefixRun
+      admitted.sourceApart admitted.admitted admitted.held admitted.writeScoped env tick s.mem (KeepsBorrowed.refl _ _)
+  have sameState : ({s with mem := s.mem} : Cpu) = s := by cases s; rfl
+  rw [sameState] at prefixRun
+  obtain ⟨serialOut, complete⟩ := serial
   exact ⟨tick + (part.callTrace layout s).length + events.length, out,
-    ⟨m, events, prefixRun, copied, rfl⟩, result, frame⟩
+    ⟨m, events, prefixRun, copied, rfl, size, access, ⟨grants, serialOut, admitted.admitted, complete⟩⟩, result, frame⟩
 
 inductive CopyPrefix {outer : BorrowScope} (env : Environment outer) (base : Val) (layout : LinkLayout)
     (authority : Authority) (start : Nat) (initial : Cpu) : Piece → Nat → Cpu → Prop where
