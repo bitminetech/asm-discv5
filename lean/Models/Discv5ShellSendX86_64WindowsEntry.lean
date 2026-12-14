@@ -41,7 +41,7 @@ def Frame (api : APIs) (s t : Cpu) : Prop :=
 def loadedAt (m : Mem) (base : Val) (image : List UInt8) : Prop :=
   ∀ i < image.length, m.read (base + BitVec.ofNat 64 i) = image[i]!.toBitVec
 
-/-- The executable's two two IAT slots must bind the declared Winsock operations. -/
+/-- The executable's two IAT slots must bind the declared Winsock operations. -/
 structure ScopedEntry (api : APIs) (g : Grants) (table : DescriptorTable) (socket : Socket)
     (action : Action) (s : Cpu) : Prop where
   wrapperLoaded : loadedAt s.mem s.rip wrapperImage

@@ -37,7 +37,8 @@ theorem slots_separate {s : Cpu} (room : 240 ≤ s.regs.rsp.toNat)
 
 theorem destination_address (s : Cpu) : sockaddrAddress s = s.regs.rsp - 184 := by
   unfold sockaddrAddress localSP
-  bv_decide
+  rw [BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+  rfl
 
 structure Prepared (api : APIs) (s v : Cpu) : Prop where
   live : v.ms = none

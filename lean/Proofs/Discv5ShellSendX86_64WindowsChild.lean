@@ -30,7 +30,8 @@ theorem child_stack_geometry {api g table socket act s u}
     Discv5.ShellSockaddr.X86_64.output
   have ptr : sockaddrAddress s = s.regs.rsp - 184 := by
     unfold sockaddrAddress localSP
-    bv_decide
+    rw [BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    rfl
   rw [sp, dst, ptr]
   change (s.regs.rsp - 240#64).toNat + 8 ≤ 2^64 ∧ (s.regs.rsp - 184#64).toNat + 32 ≤ 2^64 ∧
     (∀ a : Val, (s.regs.rsp - 240#64).toNat ≤ a.toNat ∧ a.toNat < (s.regs.rsp - 240#64).toNat + 8 →
