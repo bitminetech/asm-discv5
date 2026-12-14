@@ -84,7 +84,9 @@ private def check (a : Environment) (root : Name) (bridge : Bool) : MetaM Unit :
     | some before, some after =>
       unless (exprMap before).eqv after do
         let bridged := bridge && (roots.contains name || roots.contains target)
-        unless bridged && (← withTransparency .all (isDefEq (exprMap before) after)) do
+        unless bridged do
+          throwError "value differs for {name}"
+        unless (← withTransparency .all (isDefEq (exprMap before) after)) do
           throwError "value differs for {name}"
         IO.println s!"Kernel conversion checked for {name}"
     | none, none => pure ()
