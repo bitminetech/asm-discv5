@@ -1,6 +1,8 @@
 """Prepare and audit the exact external assembly proof used by a local claim."""
 
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import filecmp
+from graphlib import TopologicalSorter
 import hashlib
 import json
 from pathlib import Path
@@ -1020,6 +1022,24 @@ def rlp_source(trusted, name):
     return trusted / ".lake/enr-rlp/lean" / root / Path(*name.split(".")).with_suffix(".lean")
 
 
+def build_decoder_batch(batch, imports, compile_one):
+    """Schedule independent files only after Lean reports all their imports ready."""
+    if not batch:
+        return
+    names = set(batch)
+    graph = TopologicalSorter({name: names.intersection(imports[name]) for name in batch})
+    graph.prepare()
+    pending = {}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        while graph.is_active():
+            for name in graph.get_ready():
+                pending[pool.submit(compile_one, name)] = name
+            completed, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for job in completed:
+                job.result()
+                graph.done(pending.pop(job))
+
+
 def prepare_rlp(trusted):
     """Use only the reviewed RLP sources. Compile their dependency closure in the consumer environment."""
     revision = ENR_CHECK["RLP_REVISION"]
@@ -1084,7 +1104,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         raise ValueError("Identity Hash requires the exact native SHA revision")
     if native != supplier:
         git(supplier, "fetch", "--quiet", "--depth", "1", str(native), native_revision)
-    if isa == "riscv64":
+    # The pinned x86 RLP theorem imports the Sail proofs of its shared decoder.
+    if isa == "riscv64" or (enr and isa == "x86_64"):
         git(supplier, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
     for arch in ("arm64", "x86_64", "riscv64"):
         asm = f"asm/core/{arch}/secp256k1.s"
@@ -1110,6 +1131,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         return subprocess.check_output([str(lean), "--run", str(parser), str(source)],
                                        cwd=trusted, text=True).splitlines()
 
+    imports = {}
+
     def visit(name, inventory):
         if name in inventory or name in upstream:
             return
@@ -1129,7 +1152,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             return
         if name == "Proofs.Baseline":
             return
-        for dependency in dependencies(source):
+        imports[name] = dependencies(source)
+        for dependency in imports[name]:
             visit(dependency, inventory)
         inventory[name] = source, relative
 
@@ -1246,10 +1270,11 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         command = docker(image, objects, ((trusted, "ro"), (lean.parent.parent, "ro"), (objects, "rw")))
         command += ["env", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
                     str(lean), "-DwarningAsError=true", "--tstack=400000"]
-        for name, (source, relative) in inventory.items():
+        def compile_one(name):
+            source, relative = inventory[name]
             output = (objects / relative).with_suffix(".olean")
             if output.is_file() and name not in force:
-                continue
+                return
             output.parent.mkdir(parents=True, exist_ok=True)
             source_root = root / "adapted" if source.is_relative_to(root / "adapted") else trusted / "lean"
             if name.split(".", 1)[0] in RLP_ROOTS:
@@ -1260,10 +1285,25 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                 # warning-as-error for all correctness diagnostics and local files.
                 style = ("unnecessarySeqFocus", "unnecessarySimpa", "unreachableTactic",
                          "unusedSimpArgs", "unusedTactic", "unusedVariables")
+                if name == "RlpProofs.MeasureWrittenRange":
+                    # The pinned file still spells Nat.lt_succ_of_lt as Nat.lt.step.
+                    style += ("deprecated",)
                 options = [f"-Dweak.linter.{key}=false" for key in style]
             else:
                 options = []
             subprocess.run(command + options + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
+
+        # Keep provider replacement and audit order fixed. Only parallelize
+        # independent proofs inside the pinned decoder and its local caller.
+        batch = []
+        for name in inventory:
+            if enr and (name.split(".", 1)[0] in RLP_ROOTS or name.startswith("ImportedProofs.Discv5ENRDecode.")):
+                batch.append(name)
+            else:
+                build_decoder_batch(batch, imports, compile_one)
+                batch.clear()
+                compile_one(name)
+        build_decoder_batch(batch, imports, compile_one)
 
     if isa == "x86_64":
         compatibility = "ImportedProofs.Discv5HashX86_64.ObservationCompatibility"
