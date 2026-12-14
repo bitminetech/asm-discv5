@@ -1024,6 +1024,20 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     # Lean resolves a package namespace to one root. The supplier built a
     # larger closure at the same source pins as the earlier Hash providers.
     shared_paths = [path for path in supplier_path.split(":") if path in extended_objects]
+    for path in shared_paths:
+        objects = Path(path)
+        if not objects.is_dir():
+            continue
+        for namespace in objects.iterdir():
+            if not namespace.is_dir() or not (mixed / namespace.name).is_dir():
+                continue
+            for artifact in (*namespace.rglob("*"), *objects.glob(f"{namespace.name}.*")):
+                if not artifact.is_file():
+                    continue
+                target = mixed / artifact.relative_to(objects)
+                if not target.is_file():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(artifact, target)
     paths = (str(mixed), *shared_paths, *inherited_path.split(":"), *supplier_path.split(":"))
     combined = ":".join(dict.fromkeys(paths))
     def compile_in(objects, path, inventory, force=()):
