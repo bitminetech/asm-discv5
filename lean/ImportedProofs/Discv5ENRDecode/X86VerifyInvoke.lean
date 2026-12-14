@@ -45,6 +45,9 @@ structure VerifyRun (p : Val) (a : Authority) (t u : Cpu) (events : List Event) 
   path : LinkedReplay (fullFamily p) a t events u
   entry : Discv5.Imported.Secp256k1Verify.X86_64.Entry t a
   rights : ScopedAuthority (Discv5.Imported.Secp256k1Verify.X86_64.scope t) a
+  curve : Discv5.Imported.Secp256k1Verify.X86_64.CurveConstants t
+  field : Discv5.Imported.Secp256k1Verify.X86_64.FieldConstants t
+  aligned : t.rip.toNat % 8 = 0
   result : Discv5.Imported.Secp256k1Verify.X86_64.NativeResult t u
   bound : events.length ≤ Discv5.Imported.Secp256k1Verify.X86_64.acceptedBound
   first : ∀ e ∈ events, e.1 ≠ returnPC t
@@ -61,7 +64,7 @@ theorem VerifyBoundary.invoke (b : VerifyBoundary p back s t)
     _root_.X86_64.crypto_secp256k1_verify.equal.referenceAndSafety
   obtain ⟨u, events, run, bound, result, grants⟩ := proof (base := p) c (noPeer (Discv5.Imported.Secp256k1Verify.X86_64.scope t))
   change Discv5.Imported.Secp256k1Verify.X86_64.NativeRun c (noPeer (Discv5.Imported.Secp256k1Verify.X86_64.scope t)) events u at run
-  exact ⟨u, events, noPeer_replay run.1, entry, rights, result, bound, run.2.2,
+  exact ⟨u, events, noPeer_replay run.1, entry, rights, curve, field, by rw [b.ip]; exact place.align, result, bound, run.2.2,
     fun e he => grants e he _ (.head _)⟩
 
 end Discv5.ENRDecode.X86_64
