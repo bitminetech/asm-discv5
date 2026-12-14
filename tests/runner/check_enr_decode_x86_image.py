@@ -217,7 +217,7 @@ def lean_bindings(target, record):
     ns = "Discv5.ENRDecode.X86_64"
     archive = list(bytes.fromhex(record["archive"]["bytes"]))
     elf = "true" if target.startswith("linux-") else "false"
-    yield f"example : {ns}.archiveFor {elf} .linuxNode = {archive} := by decide +kernel"
+    yield f"example : {ns}.archiveFor {elf} .linuxNode = {archive} := by rfl"
     yield f"example : {ns}.keyTable = {list(KEYS)} := by decide +kernel"
     yield f"example : {ns}.keyTableOffset = {KEY_OFFSET} := by decide +kernel"
     for kind in ("node", "runner"):
@@ -225,7 +225,7 @@ def lean_bindings(target, record):
         layout = IDENTITY["layout_for"](target, kind == "runner")
         base = int(row["address"], 16)
         code = list(bytes.fromhex(row["bytes"]))
-        yield f"example : {ns}.bytes .{layout} = {code} := by decide +kernel"
+        yield f"example : {ns}.bytes .{layout} = {code} := by rfl"
         for field in ("shaDistance", "keccakDistance"):
             yield f"example : {ns}.{field} .{layout} = ({row[field]}) := by decide +kernel"
         edges = {int(site): edge for site, edge in row["localBindings"].items()}
@@ -233,4 +233,4 @@ def lean_bindings(target, record):
         offsets = [(site, int(edges[site]["destination"], 16) - base) for site in sorted(edges)]
         yield f"example : {ns}.callEdges .{layout} = {offsets} := by decide +kernel"
         rlp = list(bytes.fromhex(row["rlpImage"]))
-        yield f"example : Rlp.X86_64.image = #{rlp} := by decide +kernel"
+        yield f"example : Rlp.X86_64.image = #{rlp} := by rfl"
