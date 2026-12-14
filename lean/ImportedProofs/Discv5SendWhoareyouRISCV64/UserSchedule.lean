@@ -99,7 +99,7 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
         (ctr_same_exec cRights _ _).trans (executable r c.pc op parse)
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
-      obtain ⟨ast, next, ran, decodedAst, nextState, nextSystem, nextFrame, effects⟩ :=
+      obtain ⟨ast, next, ran, width, decodedAst, nextState, nextSystem, nextFrame, effects⟩ :=
         ctr_fetched_in_user_mode updated (platform.native resumed (system.trans stable))
           (platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
           fetch (data _) cCode parse aligned exec grants
@@ -110,7 +110,7 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
       obtain ⟨final, asts, run, agreement, endSystem, endFrame, endRights⟩ :=
         ih (cCode.after_step grants) nextState ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryWrites) remaining remainingTicks
-      exact ⟨final, ast :: asts, .cons updated ran decodedAst grants nextState nextFrame effects run, agreement,
+      exact ⟨final, ast :: asts, .cons updated ran width decodedAst grants nextState nextFrame effects run, agreement,
         (stable.trans nextSystem).trans endSystem, (kept.trans ordinaryWrites).trans endFrame, endRights⟩
 
 end Discv5.SendWhoareyou.RISCV64

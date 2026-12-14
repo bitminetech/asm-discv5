@@ -14,7 +14,7 @@ structure LinkedCall (binary : Binary) (base : Addr) (call : Callee) (s : CPU)
   atSite : s.pc = base + BitVec.ofNat 64 call.site
   beforeView : VirtualState layout before s
   afterView : VirtualState layout after (call.enter binary base s)
-  retired : ∃ ast, stepScalar.run before = .ok (some ast) after ∧
+  retired : ∃ ast, stepScalar.run before = .ok (some ast) after ∧ Fetched before 4 ast ∧
     aesInstruction (4, ast) = some (call.operation binary)
   unchangedSystem : SystemRegistersAgree before after
   frame : RAMFrame layout.owned before after
@@ -31,9 +31,9 @@ theorem Callee.linked {binary : Binary} {layout : TranslatedMemory} {base : Addr
     (even : s.pc.toNat % 2 = 0) (executable : s.mem.canExec s.pc 4 = true)
     (grant : (Access.fetch s.pc 4).permitted s.mem = true) :
     ∃ after, LinkedCall binary base call s layout m after := by
-  obtain ⟨ast, after, run, instruction, result, stable, frame, effects⟩ :=
+  obtain ⟨ast, after, run, width, instruction, result, stable, frame, effects⟩ :=
     call.retire view profile nextProfile fetch data loaded pc even executable grant
-  exact ⟨after, pc, view, result, ⟨ast, run, instruction⟩, stable, frame, effects⟩
+  exact ⟨after, pc, view, result, ⟨ast, run, width, instruction⟩, stable, frame, effects⟩
 
 theorem Callee.scheduled_link {binary : Binary} {layout : TranslatedMemory} {base : Addr}
     {s initial : CPU} {m entered : RegisterMachine} {ordinary : Addr → Prop}
@@ -56,14 +56,14 @@ theorem Callee.scheduled_link {binary : Binary} {layout : TranslatedMemory} {bas
   obtain ⟨child, linked⟩ := call.linked projected (platform.native advanced stable)
     (platform.native _ (stable.trans (SystemRegistersAgree.setNextPC advanced _))) fetch (data 4)
     loaded pc even executable grant
-  obtain ⟨ast, retired, parsed⟩ := linked.retired
+  obtain ⟨ast, retired, width, parsed⟩ := linked.retired
   have path : ObservedJump layout ordinary base call m peer ast child := by
     unfold ObservedJump
     rw [← pc]
     have allowed : ((call.operation binary).accesses s).all (Access.permitted s.mem) = true := by
       change [Access.fetch s.pc 4].all (Access.permitted s.mem) = true
       simp [grant]
-    exact ObservedPath.cons (op := call.operation binary) projected retired parsed allowed
+    exact ObservedPath.cons (op := call.operation binary) projected retired width parsed allowed
       (by rw [call.enter_state binary base s pc]; exact linked.afterView)
       linked.frame linked.effects (.nil _)
   exact ⟨child, ast, linked, path,

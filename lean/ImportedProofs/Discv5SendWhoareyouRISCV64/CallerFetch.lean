@@ -103,7 +103,8 @@ theorem Binary.retire {binary : Binary} {layout : TranslatedMemory} {base : Addr
     (decoded : binary.decode (s.pc - base).toNat = some op)
     (even : s.pc.toNat % 2 = 0) (executable : s.mem.canExec s.pc 4 = true)
     (allowed : ∀ a ∈ op.accesses s, a.permitted s.mem = true) :
-    ∃ ast out, stepScalar.run m = .ok (some ast) out ∧ aesInstruction (op.width, ast) = some op ∧
+    ∃ ast out, stepScalar.run m = .ok (some ast) out ∧ Fetched m op.width ast ∧
+      aesInstruction (op.width, ast) = some op ∧
       VirtualState layout out (op.step s) ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out ∧ NativeEffects m out := by
   obtain ⟨site⟩ := binary.decodedSite decoded
   have member : site.bytes ∈ binary.chunks := (congrArg (site.bytes ∈ ·) site.partition).mpr
@@ -119,6 +120,7 @@ theorem Binary.retire {binary : Binary} {layout : TranslatedMemory} {base : Addr
   have fetch := fetchVirtual layout m s view compressed fetchAuthority (halfwordAddress s.pc even) executable
   obtain ⟨out, retired, state, stable, framed, effects⟩ :=
     aesProjected view even valid nextProfile data allowed projection
-  exact ⟨ast, out, stepScalar_of_fetch fetch parses compressed retired, projection, state, stable, framed, effects⟩
+  exact ⟨ast, out, stepScalar_of_fetch fetch parses compressed retired,
+    ⟨_, fetch, parses⟩, projection, state, stable, framed, effects⟩
 
 end Discv5.SendWhoareyou.RISCV64

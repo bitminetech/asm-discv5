@@ -68,7 +68,7 @@ theorem Callee.retire {binary : Binary} {layout : TranslatedMemory} {base : Addr
     (pc : s.pc = base + BitVec.ofNat 64 call.site)
     (even : s.pc.toNat % 2 = 0) (executable : s.mem.canExec s.pc 4 = true)
     (allowed : (Access.fetch s.pc 4).permitted s.mem = true) :
-    ∃ ast out, stepScalar.run m = .ok (some ast) out ∧ aesInstruction (4, ast) = some (call.operation binary) ∧
+    ∃ ast out, stepScalar.run m = .ok (some ast) out ∧ Fetched m 4 ast ∧ aesInstruction (4, ast) = some (call.operation binary) ∧
       VirtualState layout out (call.enter binary base s) ∧
       SystemRegistersAgree m out ∧ RAMFrame layout.owned m out ∧ NativeEffects m out := by
   have siteSmall : call.site < 2^64 := by cases call <;> decide +kernel
@@ -80,10 +80,10 @@ theorem Callee.retire {binary : Binary} {layout : TranslatedMemory} {base : Addr
     change a ∈ [Access.fetch s.pc 4] at found
     have eq := List.mem_singleton.mp found
     simpa only [eq] using allowed
-  obtain ⟨ast, out, retired, instruction, result, stable, frame, effects⟩ :=
+  obtain ⟨ast, out, retired, width, instruction, result, stable, frame, effects⟩ :=
     Binary.retire (binary := binary) (layout := layout) (base := base) (s := s) (m := m)
       (op := call.operation binary) view profile nextProfile fetchAuthority data code decoded even executable grants
   rw [call.enter_state binary base s pc] at result
-  exact ⟨ast, out, retired, instruction, result, stable, frame, effects⟩
+  exact ⟨ast, out, retired, width, instruction, result, stable, frame, effects⟩
 
 end Discv5.SendWhoareyou.RISCV64

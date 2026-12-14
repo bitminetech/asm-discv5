@@ -174,4 +174,9 @@ theorem aesProjected {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
       subst bytes
       exact polyProjected view even valid profile data permissions decoded
 
+/-- The instruction width and AST come from the Sail fetch result. -/
+def Fetched (m : RegisterMachine) (width : Nat) (ast : LeanRV64D.instruction) : Prop :=
+  ∃ bits, (LeanRV64D.Functions.fetch ()).run m = .ok bits m ∧
+    Crypto.RISCV64.SailPort.decodeFetched m bits = some (width, .ok ast m)
+
 end Discv5.SendWhoareyou.RISCV64

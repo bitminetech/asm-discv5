@@ -20,6 +20,7 @@ inductive ObservedPath (layout : TranslatedMemory) (ordinary : Addr → Prop) :
       {op : Crypto.AES128CTR.RISCV64.Op}
       (view : VirtualState layout (applyPeer before peer) s)
       (retired : stepScalar.run (applyPeer before peer) = .ok (some ast) next)
+      (fetched : Fetched (applyPeer before peer) op.width ast)
       (decoded : aesInstruction (op.width, ast) = some op)
       (allowed : (op.accesses s).all (Access.permitted s.mem) = true)
       (after : VirtualState layout next (op.step s))
@@ -43,19 +44,19 @@ theorem native (path : ObservedPath layout ordinary m peers asts t events) :
     PeerLocalPath layout ordinary m peers asts t := by
   induction path with
   | nil => exact .nil _
-  | cons _ run _ _ _ frame _ _ ih => exact .cons run frame ih
+  | cons _ run _ _ _ _ frame _ _ ih => exact .cons run frame ih
 
 theorem length (path : ObservedPath layout ordinary m peers asts t events) :
     peers.length = events.length ∧ asts.length = events.length := by
   induction path with
   | nil => exact ⟨rfl, rfl⟩
-  | cons _ _ _ _ _ _ _ _ ih => simp only [List.length_cons, ih.1, ih.2, and_self]
+  | cons _ _ _ _ _ _ _ _ _ ih => simp only [List.length_cons, ih.1, ih.2, and_self]
 
 theorem effects (path : ObservedPath layout ordinary m peers asts t events) :
     NativeEffects m t := by
   induction path with
   | nil => exact .refl _
-  | @cons before _ _ peer _ _ _ _ _ _ _ _ _ _ _ _ effect _ ih =>
+  | @cons before _ _ peer _ _ _ _ _ _ _ _ _ _ _ _ _ effect _ ih =>
     have patch : NativeEffects before (applyPeer before peer) := by
       cases peer <;> exact ⟨rfl,rfl,rfl,rfl⟩
     exact (patch.trans effect).trans ih

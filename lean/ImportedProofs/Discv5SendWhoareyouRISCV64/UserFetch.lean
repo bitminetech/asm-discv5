@@ -86,7 +86,8 @@ theorem ctr_fetched_in_user_mode {layout : TranslatedMemory} {base : Addr} {s : 
     (decoded : r.decode (s.pc - r.address base).toNat = some op)
     (even : s.pc.toNat % 2 = 0) (executable : s.mem.canExec s.pc 4 = true)
     (allowed : (op.accesses s).all (Access.permitted s.mem) = true) :
-    ∃ ast out, stepScalar.run m = .ok (some ast) out ∧ aesInstruction (op.width, ast) = some op ∧
+    ∃ ast out, stepScalar.run m = .ok (some ast) out ∧ Fetched m op.width ast ∧
+      aesInstruction (op.width, ast) = some op ∧
       VirtualState layout out (op.step s) ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out ∧ NativeEffects m out := by
   obtain ⟨site⟩ := ctrDecodedSite decoded
   have member : site.bytes ∈ r.bytes := (congrArg (site.bytes ∈ ·) site.partition).mpr
@@ -102,6 +103,7 @@ theorem ctr_fetched_in_user_mode {layout : TranslatedMemory} {base : Addr} {s : 
   have fetch := fetchVirtual layout m s view compressed fetchAuthority (halfwordAddress s.pc even) executable
   obtain ⟨out, retired, state, stable, framed, effects⟩ :=
     aesProjected view even valid nextProfile data (List.all_eq_true.mp allowed) projection
-  exact ⟨ast, out, stepScalar_of_fetch fetch decode compressed retired, projection, state, stable, framed, effects⟩
+  exact ⟨ast, out, stepScalar_of_fetch fetch decode compressed retired,
+    ⟨_, fetch, decode⟩, projection, state, stable, framed, effects⟩
 
 end Discv5.SendWhoareyou.RISCV64
