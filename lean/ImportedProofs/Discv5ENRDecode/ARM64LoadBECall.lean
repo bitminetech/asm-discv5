@@ -1,4 +1,5 @@
-import ImportedProofs.Discv5ENRDecode.ARM64Fetch
+import ImportedProofs.Discv5ENRDecode.ARM64CallSites
+import Equal.Discv5LoadBEARM64
 import Proofs.Discv5LoadBEARM64
 
 namespace Discv5.ENRDecode.ARM64
@@ -31,14 +32,28 @@ private theorem replayLoadBE {loadBase : BitVec 64} {s t : State}
 /-- Reuse the checked unaligned byte loads for the sequence number and the
 two optional ports. The helper preserves the caller's stack and saved state. -/
 theorem loadBERunsInCaller {base : BitVec 64} {target : Callee → BitVec 64} {s : State}
-    {n : Nat} (atCall : s.pc = target .loadBE) (entry : Discv5.LoadBE.ARM64.CallEntry s n) :
+    {n : Nat} (atCall : s.pc = target .loadBE) (entry : Discv5.LoadBE.ARM64.CallEntry s n)
+    (layout : LoadLayout base target) (offset : Nat)
+    (link : s.readReg64 .lr = base + BitVec.ofNat 64 offset)
+    (bound : offset + 4 ≤ 0x4b0)
+    (loaded : (program base target).CodeLoaded s.mem) :
     ∃ t, Steps (program base target) s t ∧ t.pc = s.readReg64 .lr ∧ t.status = .Running ∧
       (t.readReg64 .x0).toNat =
         Discv5.LoadBE.reference (Discv5.LoadBE.ARM64.inputBytes s.mem (s.readReg64 .x0) n) ∧
       Discv5.LoadBE.ARM64.Preserves s t := by
-  obtain ⟨t, observed, _, _, returned, value, keep⟩ := Discv5.LoadBE.ARM64.callable s n entry
-  have running : t.status = .Running :=
-    (congrArg State.status keep.ambientEq).trans entry.running
+  have full : Discv5.LoadBE.ARM64.Entry s n := by
+    refine ⟨entry, ?_, ?_⟩
+    · change ¬ (⟨s.pc, 32⟩ : Discv5.Baseline.Region).Contains (s.readReg64 .lr)
+      rw [atCall, link]
+      exact layout.separate offset (by omega)
+    · change s.mem.canExec (s.readReg64 .lr) 4 = true
+      rw [link]
+      exact returnExec loaded offset bound
+  have checked := _root_.ARM64.discv5_load_be.equal
+  obtain ⟨t, trace, done, _⟩ := checked.termination s n full
+  obtain ⟨returned, _, running, keep⟩ := checked.abi s n t trace full done
+  have value := (checked.reference s n t trace full done).1
+  have observed := done.1
   rw [atCall] at observed
   exact ⟨t, replayLoadBE observed base target, returned, running, value, keep⟩
 

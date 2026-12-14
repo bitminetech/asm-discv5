@@ -133,7 +133,7 @@ theorem EntryBuffers.badRecordLength {base target encoded scratch out stack off 
     (entry : EntryBuffers base target encoded scratch out stack off wire initial)
     (enough : 10240 ≤ scratch.bytes) (length : wire.size = 0 ∨ 300 < wire.size)
     (zero : Discv5.Zero.ARM64.ImageLoaded (target .zero) initial.mem)
-    (zeroRet : ¬ Within (target .zero) 40 (base + 0x48))
+    (zeroRet : ZeroLink base target)
     (zeroStack : ∀ a, Within (target .zero) 40 a → ¬ stack.Contains a)
     (zeroOut : ∀ a, Within (target .zero) 40 a → ¬ out.Contains a)
     (disp : target .zero - (base + 0x44) = imm.signExtend 64 <<< 2) :
@@ -203,7 +203,8 @@ theorem EntryBuffers.badRecordLength {base target encoded scratch out stack off 
     entered.running entered.code entered.memory entered.sp entry.stackAlign entered.frame.readable
     (fun i hi inside => entry.layout.outputStack _ ⟨outIn inside, entered.sp.symm ▸ entry.stackLane (by omega)⟩)
     scratchReadable (by rwa [cap]) countReadable (by dsimp only; rwa [count]) outWritable
-    zeroImage zeroRet (fun a inside output => zeroOut a inside (outIn output))
+    zeroImage zeroRet (by rw [outPtr, ← entry.result.2.1]; exact entry.result.1)
+    (fun a inside output => zeroOut a inside (outIn output))
     (fun i hi hit => entry.outCode i hi (outIn hit))
     (fun i hi hit => entry.layout.encodedOutput _ ⟨(by simpa only [inputPtr] using countLane i hi), outIn hit⟩)
     disp

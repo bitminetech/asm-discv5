@@ -149,7 +149,7 @@ theorem checkAndPublishSequence {base : BitVec 64} {target : Callee → BitVec 6
     (disp : target .loadBE - (base + 0x110) = imm.signExtend 64 <<< 2)
     (bound : n < 2^64) (count : s.readReg64 .x11 = BitVec.ofNat 64 n)
     (image : Discv5.LoadBE.ARM64.ImageLoaded (target .loadBE) s.mem)
-    (codeExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64)
+    (codeExtent : LoadLayout base target)
     (inputExtent : (s.readReg64 .x10).toNat + n ≤ 2 ^ 64)
     (readable : Discv5.LoadBE.ARM64.Readable s.mem (s.readReg64 .x10) n)
     (aligned : s.sp.toNat % 16 = 0) (linkAligned : (base + 0x114#64).toNat % 4 = 0)

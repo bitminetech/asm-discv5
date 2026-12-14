@@ -22,7 +22,9 @@ theorem enterRLP {base : BitVec 64} {target : Callee → BitVec 64} {s : State}
     (descriptor : s.mem.canWrite (s.readReg64 .x1 + 480) 8 = true)
     (outWrite : s.mem.canWrite (s.readReg64 .x2) 3208 = true)
     (zeroImage : ImageLoaded (target .zero) s.mem)
-    (zeroReturn : ¬ Within (target .zero) 40 (base + 0x48))
+    (zeroReturn : ZeroLink base target)
+    (validOut : (s.readReg64 .x2).toNat + 3208 ≤ 2 ^ 64)
+    (stackAligned : s.sp.toNat % 16 = 0)
     (zeroApart : Away (target .zero) (s.readReg64 .x2) 3208)
     (imageApart : ∀ i < (program base target).code.length,
       ¬ Within (s.readReg64 .x2) 3208 (base + BitVec.ofNat 64 i))
@@ -43,7 +45,7 @@ theorem enterRLP {base : BitVec 64} {target : Callee → BitVec 64} {s : State}
       out.readReg64 .x19 = s.readReg64 .x0 ∧ out.readReg64 .x20 = s.readReg64 .x1 ∧
       out.readReg64 .x21 = s.readReg64 .x2 := by
   obtain ⟨a, sa, memory, asp, run, _, arg0, arg1, arg2, apc⟩ :=
-    admitRecord pc live loaded scratch enough count outWrite zeroImage zeroReturn zeroApart
+    admitRecord pc live loaded scratch enough count outWrite zeroImage zeroReturn validOut stackAligned zeroApart
       imageApart countApart zeroDisp
   rw [if_neg (show ¬ (_ = 0 ∨ 300 < _) from fun h =>
     h.elim (Nat.ne_of_gt valid.1) (Nat.not_lt.mpr valid.2))] at apc

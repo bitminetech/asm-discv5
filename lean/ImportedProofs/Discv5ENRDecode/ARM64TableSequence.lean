@@ -119,7 +119,7 @@ theorem continueSequence {base : BitVec 64} {target : Callee → BitVec 64}
     (inputRead : ∀ x, encoded.Contains x → s.mem.canRead x 1 = true)
     (disp : target .loadBE - (base + 0x110) = imm.signExtend 64 <<< 2)
     (image : Discv5.LoadBE.ARM64.ImageLoaded (target .loadBE) s.mem)
-    (codeExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64)
+    (codeExtent : LoadLayout base target)
     (aligned : s.sp.toNat % 16 = 0) (linkAligned : (base + 0x114#64).toNat % 4 = 0)
     (write : s.mem.canWrite (s.readReg64 .x21 + 72) 8 = true)
     (apart : ∀ i < (program base target).code.length, ∀ j < 8,

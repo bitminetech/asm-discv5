@@ -66,7 +66,7 @@ theorem headerRunsInCaller {base : BitVec 64} {target : Callee → BitVec 64} {s
       out.status = .Running ∧ Preserves s out ∧
       out.mem = s.mem.writeBytes (output s).base (ethlibReference (length s) (tag s)) ∧
       out.readReg64 .x0 = (output s).base + BitVec.ofNat 64 (ethlibReference (length s) (tag s)).length := by
-  have equal := Discv5.RLPHeader.ARM64.verified
+  have equal := _root_.ARM64.discv5_rlp_header.equal
   obtain ⟨out, trace, completed, bound, _, _⟩ := equal.termination s entry
   obtain ⟨ret, stack, running, preserve⟩ := equal.abi s out trace entry completed
   obtain ⟨memory, cursor⟩ := equal.reference s out trace entry completed

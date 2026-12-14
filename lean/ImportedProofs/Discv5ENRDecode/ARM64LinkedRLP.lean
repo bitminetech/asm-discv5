@@ -55,7 +55,9 @@ theorem runLinkedRLP {base : BitVec 64} {target : Image.Callee → BitVec 64}
     (descriptor : s.mem.canWrite items.base 8 = true)
     (outWrite : s.mem.canWrite (s.readReg64 .x2) 3208 = true)
     (zeroImage : Discv5.Zero.ARM64.ImageLoaded (target .zero) s.mem)
-    (zeroReturn : ¬ Within (target .zero) 40 (base + 0x48))
+    (zeroReturn : ZeroLink base target)
+    (validOut : (s.readReg64 .x2).toNat + 3208 ≤ 2 ^ 64)
+    (stackAligned : s.sp.toNat % 16 = 0)
     (zeroApart : Discv5.Zero.ARM64.Away (target .zero) (s.readReg64 .x2) 3208)
     (imageApart : ∀ i < (Image.program base target).code.length,
       ¬ Within (s.readReg64 .x2) 3208 (base + BitVec.ofNat 64 i))
@@ -134,7 +136,7 @@ theorem runLinkedRLP {base : BitVec 64} {target : Image.Callee → BitVec 64}
   obtain ⟨inside, steps, mem, sp, running, call, link, enc, tab, wire, atInput, atScratch, atOut⟩ :=
     enterRLP (s := s) (target := target) (base := base) (zeroImm := zeroImm) (rlpImm := rlpImm)
       pc live loaded scratch enough countRead valid offRead tableWrite outWrite zeroImage
-      zeroReturn zeroApart imageApart countApart offsetApart tableCodeApart zeroDisp rlpDisp
+      zeroReturn validOut stackAligned zeroApart imageApart countApart offsetApart tableCodeApart zeroDisp rlpDisp
   rw [scratchPtr] at mem tab
   classical
   let paint (addr : BitVec 64) : Bool := decide (items.Contains addr)

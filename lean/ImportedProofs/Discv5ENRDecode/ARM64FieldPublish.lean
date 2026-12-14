@@ -21,7 +21,7 @@ structure FieldValueAccess (base : BitVec 64) (target : Callee → BitVec 64) (s
   callerSeparate : ∀ i < (program base target).code.length, ∀ j < 136,
     base + BitVec.ofNat 64 i ≠ s.readReg64 .x21 + BitVec.ofNat 64 j
   loadImage : Discv5.LoadBE.ARM64.ImageLoaded (target .loadBE) s.mem
-  loadExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64
+  loadExtent : LoadLayout base target
   stackAligned : s.sp.toNat % 16 = 0
   returnAligned : ∀ slot : PortSlot, (base + BitVec.ofNat 64 (4 * (slot.callSite + 1))).toNat % 4 = 0
   copyImage : Discv5.Copy.ARM64.ImageLoaded (target .copy) s.mem

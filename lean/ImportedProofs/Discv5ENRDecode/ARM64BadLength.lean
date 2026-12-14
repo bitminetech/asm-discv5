@@ -25,7 +25,8 @@ theorem badLength {base : BitVec 64} {target : Callee → BitVec 64} {s a : Stat
     (invalid : let n := (a.mem.read64 (a.readReg64 .x0 + 16)).toNat; n = 0 ∨ 300 < n)
     (outWrite : a.mem.canWrite (a.readReg64 .x2) 3208 = true)
     (zeroImage : ImageLoaded (target .zero) a.mem)
-    (zeroReturn : ¬ Within (target .zero) 40 (base + 0x48))
+    (zeroReturn : ZeroLink base target)
+    (validOut : (a.readReg64 .x2).toNat + 3208 ≤ 2 ^ 64)
     (zeroApart : Away (target .zero) (a.readReg64 .x2) 3208)
     (imageApart : ∀ i < (program base target).code.length,
       ¬ Within (a.readReg64 .x2) 3208 (base + BitVec.ofNat 64 i))
@@ -38,7 +39,8 @@ theorem badLength {base : BitVec 64} {target : Callee → BitVec 64} {s a : Stat
       ∀ i < 6, out.readReg64 (saveOrder i).1 = s.readReg64 (saveOrder i).1 ∧
         out.readReg64 (saveOrder i).2 = s.readReg64 (saveOrder i).2 := by
   obtain ⟨t, path, memory, tsp, trun, tx0, _, _, _, tpc⟩ :=
-    admitRecord pc live loaded scratch enough count outWrite zeroImage zeroReturn zeroApart
+    admitRecord pc live loaded scratch enough count outWrite zeroImage zeroReturn validOut
+      (by rw [sp]; exact frameBase_aligned s aligned) zeroApart
       imageApart countApart disp
   rw [if_pos invalid] at tpc
   have read : ∀ i, i + 8 ≤ 96 → t.mem.canRead (t.sp + BitVec.ofNat 64 i) 8 = true := by

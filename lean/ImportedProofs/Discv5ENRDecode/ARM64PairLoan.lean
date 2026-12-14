@@ -25,7 +25,7 @@ structure PairLoan (base : BitVec 64) (target : Callee → BitVec 64)
   loadStack : ∀ i < 32, ¬ Within (stack + 96#64) 16 (target .loadBE + BitVec.ofNat 64 i)
   copyOut : ∀ i < 48, ¬ out.Contains (target .copy + BitVec.ofNat 64 i)
   copyStack : ∀ i < 48, ¬ Within (stack + 96#64) 16 (target .copy + BitVec.ofNat 64 i)
-  loadExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64
+  loadExtent : LoadLayout base target
   returnAligned : ∀ slot : PortSlot, (base + BitVec.ofNat 64 (4 * (slot.callSite + 1))).toNat % 4 = 0
   copyReturn : ¬ Within (target .copy) 48 (base + 0x3a8)
 

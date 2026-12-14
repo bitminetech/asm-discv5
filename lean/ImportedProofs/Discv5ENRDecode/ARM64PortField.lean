@@ -27,7 +27,7 @@ theorem publishPortField {base : BitVec 64} {target : Callee → BitVec 64} {s :
     (loaded : (program base target).CodeLoaded s.mem) (status : s.readReg64 .x0 = 4)
     (disp : target .loadBE - (base + BitVec.ofNat 64 (4 * slot.callSite)) = imm.signExtend 64 <<< 2)
     (image : Discv5.LoadBE.ARM64.ImageLoaded (target .loadBE) s.mem)
-    (codeExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64)
+    (codeExtent : LoadLayout base target)
     (inputExtent : (s.readReg64 .x10).toNat + (s.readReg64 .x11).toNat ≤ 2 ^ 64)
     (readable : Discv5.LoadBE.ARM64.Readable s.mem (s.readReg64 .x10) (s.readReg64 .x11).toNat)
     (aligned : s.sp.toNat % 16 = 0)

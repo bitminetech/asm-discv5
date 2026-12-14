@@ -40,7 +40,9 @@ theorem admitRecord {base : BitVec 64} {target : Callee → BitVec 64} {s : Stat
     (count : s.mem.canRead (s.readReg64 .x0 + 16) 8 = true)
     (outWrite : s.mem.canWrite (s.readReg64 .x2) 3208 = true)
     (zeroImage : ImageLoaded (target .zero) s.mem)
-    (zeroReturn : ¬ Within (target .zero) 40 (base + 0x48))
+    (zeroReturn : ZeroLink base target)
+    (validOut : (s.readReg64 .x2).toNat + 3208 ≤ 2 ^ 64)
+    (stackAligned : s.sp.toNat % 16 = 0)
     (zeroApart : Away (target .zero) (s.readReg64 .x2) 3208)
     (imageApart : ∀ i < (program base target).code.length,
       ¬ Within (s.readReg64 .x2) 3208 (base + BitVec.ofNat 64 i))
@@ -63,10 +65,11 @@ theorem admitRecord {base : BitVec 64} {target : Callee → BitVec 64} {s : Stat
   have mc := cmem.trans mb
   have destination := argOut.trans (b21.trans arg2)
   have cursor : Cursor (target .zero) (base + 0x48) c 3208 := by
-    refine ⟨⟨mc.symm ▸ zeroImage, crun, zeroReturn⟩, by rw [width]; decide, ?_, ?_⟩
+    refine ⟨⟨mc.symm ▸ zeroImage, crun, zeroReturn.outside⟩, by rw [width]; decide, ?_, ?_⟩
     · rwa [mc, destination]
     · rwa [destination]
   obtain ⟨d, cd, dpc, drun, dsp, d19, d20, d21, dmem⟩ := zeroRunsInCaller cpc lr cursor
+    zeroReturn (mc.symm ▸ loaded) (by rwa [destination]) (by rwa [csp, bsp, asp])
   have memory : d.mem = fill s.mem (s.readReg64 .x2) 3208 := by rw [dmem, mc, destination]
   have encoded := d19.trans (c19.trans (b19.trans arg0))
   have read : d.mem.canRead (d.readReg64 .x19 + 16) 8 = true := by

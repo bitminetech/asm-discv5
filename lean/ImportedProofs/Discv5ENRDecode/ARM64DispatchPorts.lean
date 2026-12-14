@@ -231,7 +231,7 @@ theorem runPortLoad {base : BitVec 64} {target : Callee → BitVec 64} {s : Stat
     (disp : target .loadBE - (base + BitVec.ofNat 64 (4 * slot.callSite)) = imm.signExtend 64 <<< 2)
     (size : n ≤ 2) (count : s.readReg64 .x11 = BitVec.ofNat 64 n)
     (image : Discv5.LoadBE.ARM64.ImageLoaded (target .loadBE) s.mem)
-    (codeExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64)
+    (codeExtent : LoadLayout base target)
     (inputExtent : (s.readReg64 .x10).toNat + n ≤ 2 ^ 64)
     (readable : Discv5.LoadBE.ARM64.Readable s.mem (s.readReg64 .x10) n)
     (aligned : s.sp.toNat % 16 = 0)
@@ -252,11 +252,12 @@ theorem runPortLoad {base : BitVec 64} {target : Callee → BitVec 64} {s : Stat
     simp [a, portLoadEntry, Reg.lr]
   have apc : a.pc = target .loadBE := rfl
   have entry : Discv5.LoadBE.ARM64.CallEntry a n := by
-    refine ⟨live, by omega, a1.trans count, image, codeExtent, ?_, ?_, aligned, link.symm ▸ linkAligned⟩
+    refine ⟨live, by omega, a1.trans count, image, codeExtent.valid, ?_, ?_, aligned, link.symm ▸ linkAligned⟩
     · change (a.readReg64 .x0).toNat + n ≤ 2 ^ 64
       rwa [a0]
     · exact a0.symm ▸ readable
   obtain ⟨b, ab, bpc, brun, value, keep⟩ := loadBERunsInCaller (base := base) apc entry
+    codeExtent (4 * (slot.callSite + 1)) link (by cases slot <;> decide) loaded
   refine ⟨b, appendSteps path ab, bpc.trans link, brun, keep.memory, keep.stack, ?_, ?_⟩
   · have mem : a.mem = s.mem := rfl
     rw [mem, a0] at value

@@ -58,7 +58,7 @@ theorem runAdmittedParser {base target encoded table out off wire p auth s}
     (grants : ParserGrants base target encoded table out s.sp off wire s.mem)
     (parser : ParserPlacement base target encoded table out off wire p auth s)
     (zeroImage : Discv5.Zero.ARM64.ImageLoaded (target .zero) s.mem)
-    (zeroReturn : ¬ Within (target .zero) 40 (base + 0x48))
+    (zeroReturn : ZeroLink base target)
     (zeroApart : ∀ a, Within (target .zero) 40 a → ¬ out.Contains a)
     (zeroDisp : target .zero - (base + 0x44) = zeroImm.signExtend 64 <<< 2)
     (rlpDisp : target .rlpDecode - (base + 0x74) = rlpImm.signExtend 64 <<< 2)
@@ -96,7 +96,8 @@ theorem runAdmittedParser {base target encoded table out off wire p auth s}
   obtain ⟨inside, returned, path, mem, sp, x22, x19, x20, x21, result, layout, permissions, cells, reads, published⟩ :=
     runLinkedRLP grants.input tableValid tableAlign capacity admitted pointers.1 pointers.2.1 pc live
       grants.caller scratch enough (word 16 (by decide)) (word 8 (by decide)) initWrite outWrite
-      zeroImage zeroReturn (fun a hit atOut => zeroApart a hit (onlyOutput atOut))
+      zeroImage zeroReturn (by rw [pointers.2.2, ← outputExtent]; exact loan.outValid)
+      aligned (fun a hit atOut => zeroApart a hit (onlyOutput atOut))
       (fun i hi hit => loan.codeOut i hi (onlyOutput hit))
       (fun a enc hit => loan.wireApart a ⟨enc, onlyOutput hit⟩)
       (fun a enc i hi eq => frame.wire a ⟨enc, eq.symm ▸ tableByte i hi⟩)

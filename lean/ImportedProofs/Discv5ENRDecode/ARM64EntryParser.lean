@@ -57,7 +57,7 @@ structure ParserImages (base : BitVec 64) (target : Callee → BitVec 64)
     ¬r.Contains (target .loadBE + BitVec.ofNat 64 i)
   copyApart : ∀ i < 48, ∀ r ∈ [scratch, out, stack],
     ¬r.Contains (target .copy + BitVec.ofNat 64 i)
-  loadExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64
+  loadExtent : LoadLayout base target
   returnAligned : ∀ slot : PortSlot, (base + BitVec.ofNat 64 (4 * (slot.callSite + 1))).toNat % 4 = 0
   copyReturn : ¬ Within (target .copy) 48 (base + 0x3a8)
 
@@ -236,7 +236,7 @@ structure ParserCallImages (base : BitVec 64) (target : Callee → BitVec 64)
     (scratch out stack : Region) (m : Memory) : Prop where
   parser : ParserImages base target scratch out stack m
   zero : Discv5.Zero.ARM64.ImageLoaded (target .zero) m
-  zeroReturn : ¬ Within (target .zero) 40 (base + 0x48)
+  zeroReturn : ZeroLink base target
   zeroStack : ∀ a, Within (target .zero) 40 a → ¬ stack.Contains a
   zeroOut : ∀ a, Within (target .zero) 40 a → ¬ out.Contains a
   rlp : (Rlp.ARM64.program (target .rlpDecode)).CodeLoaded m

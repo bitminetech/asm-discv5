@@ -35,7 +35,7 @@ theorem pairFieldAccess_ofWire {base : BitVec 64} {target : Callee → BitVec 64
     (apart : encoded.Disjoint out)
     (outsideCode : ∀ i < (program base target).code.length, ¬ out.Contains (base + BitVec.ofNat 64 i))
     (loadImage : Discv5.LoadBE.ARM64.ImageLoaded (target .loadBE) s.mem)
-    (loadExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64)
+    (loadExtent : LoadLayout base target)
     (aligned : s.sp.toNat % 16 = 0)
     (returnAligned : ∀ slot : PortSlot, (base + BitVec.ofNat 64 (4 * (slot.callSite + 1))).toNat % 4 = 0)
     (copyImage : Discv5.Copy.ARM64.ImageLoaded (target .copy) s.mem)

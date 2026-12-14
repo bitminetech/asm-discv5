@@ -2,7 +2,7 @@ import ImportedProofs.Discv5ENRDecode.ARM64HashWrapperReplay
 import ImportedProofs.Discv5ENRDecode.ARM64CopyReplay
 import ImportedProofs.Discv5ENRDecode.ARM64KeccakCallAccess
 import ImportedProofs.Discv5ENRDecode.ARM64HashCopyPublication
-import ImportedProofs.Discv5HashARM64.Trace
+import Equal.Discv5HashARM64
 
 namespace Discv5.ENRDecode.ARM64
 
@@ -27,25 +27,6 @@ structure KeccakWrapperEntry (base copy sha keccak : BitVec 64) (calls : CallWor
   wrapperKeccak : (keccakImage keccak).Disjoint ⟨base, 132⟩
   wrapperSeparate : (⟨base, 132⟩ : Crypto.Baseline.Region).Disjoint (stackOwned initial)
   wrapperDigest : (digestRegion initial).Disjoint ⟨base, 132⟩
-
-private theorem tracedKeccak {base copy sha keccak : BitVec 64} {calls : CallWords} {s : State}
-    (entry : KeccakWrapperEntry base copy sha keccak calls s) (chosen : selector s ≠ 0#64) (fpcr : BitVec 32) :
-    ∃ out seen, TracedResult base copy sha keccak calls s out fpcr seen := by
-  have enter : ObservedSteps (Discv5.Hash.ARM64.program base calls) s
-      (enterTrace base copy s) (copyState s copy) := by
-    simpa only [enterTrace, entry.raw.atBase] using observed_copy_entry entry.raw
-  obtain ⟨copied, copyEvents, after, events, out, done, imported, returned, ran, pc, _, live,
-      abi, status, digest, outside⟩ :=
-    keccak_branch_result entry.raw entry.keccakResources entry.relocations entry.wrapperSeparate
-      entry.wrapperDigest entry.wrapperKeccak chosen
-  have resume := copy_resume_at entry.raw done
-  have dispatch := observed_digest_entry (copy_return_registers entry.raw done) resume
-    (wrapper_after_copy entry.raw done entry.wrapperSeparate) done.2.2 entry.relocations
-  refine ⟨out, ⟨enterTrace base copy s, copyEvents, dispatchTrace base sha keccak s, events, exitTrace base s⟩,
-    ⟨ran, pc, live, status, abi, digest, outside⟩, rfl, rfl, rfl,
-    copied, after, enter, done, ?_, .keccak256 chosen imported, ?_⟩
-  · simpa only [dispatchTrace, resume] using dispatch
-  · simpa only [exitTrace, if_neg chosen] using returned
 
 def hashObservationAccesses (seen : CallTrace) : List Rlp.Baseline.Event :=
   seen.entered.map observationAccesses ++
@@ -269,7 +250,14 @@ theorem replayHashCall {base copy sha keccak : BitVec 64} {calls : CallWords} {s
     (source : ∀ a, (sourceRegion s).Contains a → paint a = true → known a) :
     ∃ out trace, ReplayedHash base copy sha keccak calls s out trace := by
   let ghost := s.setMem (eagerOn paint s.mem)
-  obtain ⟨finish, trace, original⟩ := tracedKeccak entry chosen fpcr
+  have full : Discv5.Hash.ARM64.Entry base copy sha keccak calls ghost :=
+    ⟨entry.raw, fun h => False.elim (chosen h), entry.keccakResources, entry.relocations,
+      entry.wrapperKeccak, entry.wrapperSeparate, entry.wrapperDigest⟩
+  obtain ⟨finish, trace, original⟩ := traced full fpcr
+  have completed := traced_completed full original
+  have equal := _root_.ARM64.discv5_hash.equal
+  obtain ⟨retPC, ghostAbi⟩ := equal.abi _ _ _ _ _ _ _ _ full completed
+  have hash := (equal.reference _ _ _ _ _ _ _ _ full completed).2
   have ghostPaint : ∀ a, ¬ (stackOwned ghost).Contains a → ¬ (digestRegion ghost).Contains a →
       paint a = false := unpainted
   obtain ⟨digestReady, published⟩ := hashDigestReady entry original chosen paint known ghostPaint
@@ -321,15 +309,14 @@ theorem replayHashCall {base copy sha keccak : BitVec 64} {calls : CallWords} {s
       have ran := steps_join first.erase
         (steps_join middle (steps_join third.erase (steps_join (keccak_steps fourth) fifth.erase)))
       have checked := original.result
-      rw [outEq] at checked
+      rw [outEq] at checked retPC ghostAbi hash
       have abi : ModeledCPUABI s out :=
-        ⟨checked.abi.nonvolatile, checked.abi.stack, checked.abi.vectors, checked.abi.fpsr, checked.abi.threadPointer⟩
-      refine ⟨out, trace, ⟨⟨ran, checked.returnAddress, checked.running, checked.status, abi, ?_, ?_⟩,
+        ⟨ghostAbi.nonvolatile, ghostAbi.stack, ghostAbi.vectors, ghostAbi.fpsr, ghostAbi.threadPointer⟩
+      refine ⟨out, trace, ⟨⟨ran, retPC, checked.running, checked.status, abi, ?_, ?_⟩,
         fun a => (perm5 a).trans ((perm4 a).trans ((perm3 a).trans ((perm2 a).trans (perm1 a)))),
         fun i hi => afterFifth _ (eager_after_replay (published i hi)),
         realEntered, realCopied, realChild, realAfter, _, first, actualCopy, third, fourth, fifth⟩⟩
-      · have hash := checked.digest
-        change memoryBytes32 (eagerOn paint out.mem) (digestAddress s) =
+      · change memoryBytes32 (eagerOn paint out.mem) (digestAddress s) =
           (reference (selector s) (input (s.setMem (eagerOn paint s.mem)))).2.map UInt8.toBitVec at hash
         simpa [memoryBytes32, hash_input_eager] using hash
       · intro a onStack onDigest

@@ -1,4 +1,5 @@
 import ImportedProofs.Discv5ENRDecode.ARM64PlatformImage
+import ImportedProofs.Discv5ENRDecode.ARM64InstructionBound
 
 namespace Discv5.ENRDecode.ARM64
 
@@ -51,6 +52,7 @@ structure ScheduledResult (base : BitVec 64) (target : Image.Callee → BitVec 6
   returned : AuthenticationReturn start last (outcomeStatus (reference scratch.bytes wire))
   platform : SystemFrame start last
   first : ∀ e ∈ trace, e.pc ≠ start.readReg64 .lr
+  bounded : trace.length ≤ instructionCeiling
   access : ∀ e ∈ trace, CallAccess scope (observedAccessEvent e)
   races : ∀ e ∈ trace, ∀ moment cpu, ¬ DataRace (observedAccessEvent e) (env.event moment cpu)
   value : checkedPublication out last (reference scratch.bytes wire)
@@ -83,8 +85,9 @@ theorem EntryBuffers.scheduled {base target encoded scratch out stack off wire i
   obtain ⟨last, path, after, finalLoan⟩ := run.schedule rules env tick start cpu loan
   obtain ⟨published, ready⟩ := result.publish loaded.scalar finalLoan entry.result.1 entry.result.2.1 held
   have link : final.pc = start.readReg64 .lr := result.returned.pc.trans (congrArg (·.readReg64 .lr) cpu)
+  have bounded := run.bounded rules first
   rw [link] at first
   exact ⟨last, path, result.returned.move cpu after, movePlatform (run.platform loaded) cpu after,
-    first, run.borrowed rules, run.raceFree rules env, published, ready, scheduledCells path⟩
+    first, bounded, run.borrowed rules, run.raceFree rules env, published, ready, scheduledCells path⟩
 
 end Discv5.ENRDecode.ARM64

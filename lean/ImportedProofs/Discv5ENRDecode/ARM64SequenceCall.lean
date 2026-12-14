@@ -96,7 +96,7 @@ theorem runSequenceLoad {base : BitVec 64} {target : Callee → BitVec 64} {s : 
     (disp : target .loadBE - (base + 0x110) = imm.signExtend 64 <<< 2)
     (size : n ≤ 8) (count : s.readReg64 .x11 = BitVec.ofNat 64 n)
     (image : Discv5.LoadBE.ARM64.ImageLoaded (target .loadBE) s.mem)
-    (codeExtent : (target .loadBE).toNat + 32 ≤ 2 ^ 64)
+    (codeExtent : LoadLayout base target)
     (inputExtent : (s.readReg64 .x10).toNat + n ≤ 2 ^ 64)
     (readable : Discv5.LoadBE.ARM64.Readable s.mem (s.readReg64 .x10) n)
     (aligned : s.sp.toNat % 16 = 0) (linkAligned : (base + 0x114#64).toNat % 4 = 0)
@@ -114,14 +114,14 @@ theorem runSequenceLoad {base : BitVec 64} {target : Callee → BitVec 64} {s : 
   have entry : Discv5.LoadBE.ARM64.CallEntry a n := by
     refine ⟨running, size, arg1.trans count, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · exact memory.symm ▸ (entryPC.symm ▸ image)
-    · rwa [entryPC]
+    · rw [entryPC]; exact codeExtent.valid
     · change (a.readReg64 .x0).toNat + n ≤ 2 ^ 64
       rwa [arg0]
     · exact memory.symm ▸ (arg0.symm ▸ readable)
     · exact stack.symm ▸ aligned
     · exact link.symm ▸ linkAligned
   obtain ⟨b, ab, bpc, brun, value, keep⟩ :=
-    loadBERunsInCaller (base := base) entryPC entry
+    loadBERunsInCaller (base := base) entryPC entry codeExtent 0x114 link (by decide) (memory.symm ▸ loaded)
   have bm := keep.memory.trans memory
   have b21 : b.readReg64 .x21 = s.readReg64 .x21 :=
     (keep.otherRegisters 21#5 (by decide) (by decide) (by decide) (by decide)).trans (argRegs 21#5 (by decide) (by decide))
