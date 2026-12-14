@@ -7,7 +7,8 @@ open Crypto.Baseline (Authority Region BorrowScope)
 open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority savedBase)
 open Crypto.Poly1305.X86_64 (CodeAuthority DataGrants)
-open Crypto.X86_64 (Environment savedReg)
+open Crypto.X86_64 (Environment savedReg Event platformState)
+open Crypto.X86_64.Linked (Family LinkedSchedule)
 open Crypto.X86_64.FieldReplay (loaded)
 open Crypto.P256.ModPow.X86_64 (read_word_of_agreement)
 open AES128GHASH.RV64 (octets)
@@ -73,10 +74,27 @@ def published (initial : Cpu) : Val :=
   | .invalidKey => initial.mem.readSize .q (initial.regs.get .r8)
   | .checked valid => if valid then 1#64 else 0#64
 
+private theorem schedule_platform {kind : Type} {f : Family kind} {authority : Authority}
+    {outer : BorrowScope} {env : Environment outer} {tick : Nat} {s out : Cpu} {events : List Event}
+    (ran : LinkedSchedule f authority env tick s events out) : platformState out = platformState s := by
+  induction ran with
+  | nil => rfl
+  | step live _ form _ _ _ ih => exact ih.trans (f.platform form _ live)
+
+private theorem CopyStage.platform {outer : BorrowScope} {env : Environment outer}
+    {base : Val} {layout : LinkLayout} {authority : Authority} {piece : Piece}
+    {tick next : Nat} {s out : Cpu} (stage : CopyStage env base layout authority piece tick next s out) :
+    platformState out = platformState s := by
+  obtain ⟨_, _, caller, _, _, _, _, _⟩ := stage.executed
+  have setup := schedule_platform caller
+  change platformState (execute piece.setup s) = platformState s at setup
+  exact (congrArg platformState stage.result.retained).trans setup
+
 structure Complete (initial final : Cpu) : Prop where
   pc : final.rip = Verify.returnPC initial
   stack : final.regs.rsp = initial.regs.rsp + 8#64
   saved : ∀ i : Fin 6, final.regs.get (savedReg i) = initial.regs.get (savedReg i)
+  platform : platformState final = platformState initial
   alive : final.ms = none
   status : final.regs.rax = BitVec.ofNat 64 (status (reference (inputs initial)))
   output : final.mem.readSize .q (initial.regs.get .r8) = published initial
@@ -139,9 +157,20 @@ theorem run_from_loader {outer : BorrowScope} {env : Environment outer}
       (verifier_byte_from_initial copies.live first second third fourth hashedRun p q (result.saveApart p inside)
         (result.payloadApart p inside) (result.linkApart p inside) (result.digestApart p inside).1
         (result.digestApart p inside).2)
+  have copiesPlatform : platformState before = platformState initial :=
+    fourth.platform.trans (third.platform.trans (second.platform.trans first.platform))
+  have hashPlatform : platformState hashed = platformState before := by
+    have caller := schedule_platform setup
+    change platformState (Edge.digest.enter layout base (execute digestSetup before)) = platformState before at caller
+    exact hashedRun.abi.2.2.2.trans caller
+  have verifyPlatform : platformState final = platformState hashed := by
+    obtain ⟨_, _, _, _, args, call, _, callee, _, _, _, tail, _⟩ := verified.run
+    exact (schedule_platform tail).trans ((schedule_platform callee).trans
+      ((schedule_platform call).trans (schedule_platform args)))
   refine ⟨td, tc, te, tf, domain, challenge, ephemeral, before, hashed, final, first, second, third, fourth, hashedRun,
     ⟨mem, events, held, owned, setup, run, link, bound, access, verified⟩,
-    ⟨verified.pc, verified.sp, verified.saves, verified.live, verified.status, ?_, invalid⟩⟩
+    ⟨verified.pc, verified.sp, verified.saves, verifyPlatform.trans (hashPlatform.trans copiesPlatform),
+      verified.live, verified.status, ?_, invalid⟩⟩
   unfold published
   cases decision : reference (inputs initial) with
   | invalidKey =>
