@@ -1069,6 +1069,16 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         original_verify = root / "verify-original"
         shutil.copytree(supplier_objects, original_verify)
         original_verify_path = f"{original_verify}:{supplier_path}"
+        baseline = Path("Proofs/Baseline.lean")
+        local_baseline = (trusted / "lean" / baseline).read_text()
+        if not local_baseline.startswith("import Init\n"):
+            raise ValueError("unexpected local baseline import header")
+        generated_baseline = root / "adapted" / baseline
+        generated_baseline.parent.mkdir(parents=True, exist_ok=True)
+        supplier_baseline = (supplier / "lean" / baseline).read_text()
+        generated_baseline.write_text(supplier_baseline + "\n" + local_baseline.removeprefix("import Init\n"))
+        compile_in(original_verify, original_verify_path,
+                   {"Proofs.Baseline": (generated_baseline, baseline)}, {"Proofs.Baseline"})
         compile_in(original_verify, original_verify_path, verifier_modules)
         compile_in(mixed, combined, verifier_modules)
     compile_in(mixed, combined, modules, set(supporting) | force)
