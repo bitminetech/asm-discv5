@@ -44,6 +44,7 @@ structure SearchRun (plan : Timeline layout ordinary) (start : Nat) (p : Placeme
   state : CallerState layout ordinary linked s initial out (beforeStore linked t)
   store : SequenceArgs linked s (beforeStore linked t) (s.reg 11 + 127#64)
   kept : ∀ a, ¬ (findFrame s).Contains a → (beforeStore linked t).mem.read8 a = current.mem.read8 a
+  effects : NativeEffects m out
   bound : (searchCode middle t).length ≤ 133530
 
 theorem search_bound (middle : List instruction) (t : CPU) (bound : middle.length ≤ 133521) :
@@ -60,7 +61,7 @@ theorem search_run (entry : Entry layout ordinary p linked s initial)
     (before : CallerState layout ordinary linked s initial m current)
     (args : SearchInputs linked s current) (plan : Timeline layout ordinary) (start : Nat) :
     ∃ child last out middle t, SearchRun plan start p linked s initial m current child last out middle t := by
-  obtain ⟨child, setup, state, actual, nonce, unchanged, _⟩ := start_search entry before args plan start
+  obtain ⟨child, setup, state, actual, nonce, unchanged, setupEffects⟩ := start_search entry before args plan start
   obtain ⟨context, stackAt, _⟩ := find_admission entry platform images state.native state.resources
     state.system state.physical actual
   let atFind := start + (setupCode findBlock 6).length
@@ -69,12 +70,12 @@ theorem search_run (entry : Entry layout ordinary p linked s initial)
   have count := native.lengths.trans (ticks_length plan atFind _)
   rw [← count] at native path result limit
   have located := (preserved_nonce state.native result.native result.saved).trans nonce
-  obtain ⟨out, finish, post, store, unchanged', _⟩ := end_search entry align
+  obtain ⟨out, finish, post, store, unchanged', finishEffects⟩ := end_search entry align
     ⟨result.native, result.resources, result.system, result.ram⟩ result.pc result.result result.sp located
     plan (atFind + middle.length)
   have mid : ExecutionAt plan (s.reg 1) atFind child middle last := native
   refine ⟨_, _, _, _, _, setup, context, state, actual, path, result, finish,
-    setup.append (mid.append finish), post, store, ?_, search_bound _ _ ?_⟩
+    setup.append (mid.append finish), post, store, ?_, (setupEffects.trans result.effects).trans finishEffects, search_bound _ _ ?_⟩
   · intro a outside
     rw [unchanged', result.kept a, unchanged]
     unfold stack

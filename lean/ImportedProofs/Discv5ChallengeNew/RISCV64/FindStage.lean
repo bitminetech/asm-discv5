@@ -17,7 +17,13 @@ set_option maxHeartbeats 2000000
 variable {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Placement} {linked : LinkedImage}
   {s current : CPU} {initial m : RegisterMachine}
 
-open Discv5.Reseed.RISCV64 (applyHistory applyHistory_frame applyHistory_system applyHistory_view)
+open Discv5.Reseed.RISCV64 (applyHistory applyHistory_frame applyHistory_system applyHistory_view NativeEffects)
+
+theorem history_effects (m : RegisterMachine) (peers : List (Option (PeerWrite layout ordinary))) :
+    NativeEffects m (applyHistory peers m) := by
+  induction peers with
+  | nil => exact .refl _
+  | cons head _ ih => exact ih.trans (peer_native_effects _ head)
 
 structure LookupReturned (layout : TranslatedMemory) (ordinary : Addr → Prop) (p : Placement)
     (linked : LinkedImage) (s : CPU) (initial m : RegisterMachine) (current : CPU)
@@ -31,6 +37,7 @@ structure LookupReturned (layout : TranslatedMemory) (ordinary : Addr → Prop) 
   sp : t.reg 2 = frame s
   saved : ∀ i < 13, savedGpr out i = savedGpr m i
   kept : ∀ a, ¬ (stack m).Contains a → t.mem.read8 a = current.mem.read8 a
+  effects : NativeEffects m out
   serial : ∃ last, out = applyHistory ws.reverse last ∧ Completed (lookupBase linked) m last (fullTrace p m (lookupBase linked)) ∧
     RAMFrame layout.owned m last ∧ SystemRegistersAgree m last
 
@@ -61,7 +68,7 @@ theorem find_stage (entry : Entry layout ordinary p linked s initial)
   refine ⟨_, afterLookup layout last current, code, path, path.prefix first second, bound,
     applyHistory_view ws.reverse projected, (system.trans kept).trans (applyHistory_system _ _),
     (ram.trans memory).trans (applyHistory_frame _ _), lookup_resources entry state sp post.frame resources,
-    afterLookup_pc pc, ?_, ?_, ?_, lookup_untouched entry state sp post.frame, ?_⟩
+    afterLookup_pc pc, ?_, ?_, ?_, lookup_untouched entry state sp post.frame, ?_, ?_⟩
   · have value := projected.regs.gprs 10
     change (last.regs.get? .x10).map id = some ((afterLookup layout last current).reg 10#5) at value
     rw [Option.map_id, result, selectedAt] at value
@@ -72,6 +79,9 @@ theorem find_stage (entry : Entry layout ordinary p linked s initial)
       unfold savedGpr
       simp only [Discv5.Reseed.RISCV64.applyHistory_regs]]
     exact abi.2.2.1 i hi
+  · have stable := post.frame.stable.1
+    have localEffects : NativeEffects m last := ⟨stable.effects, stable.tags, stable.nondeterminism, stable.cycles⟩
+    exact localEffects.trans (history_effects _ _)
   · have grant := find_grant_from_caller entry ctx.entry sp
     have rights := (_root_.RISCV64.discv5_node_find.equal.memorySafety p m last _ _ ctx.entry run).2
     exact ⟨last, rfl, run, fun a outside => rights a (fun written => outside (grant.owned _ written)), kept⟩
