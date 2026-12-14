@@ -22,7 +22,8 @@ structure HashImageMap (base copy sha keccak : BitVec 64) (calls : CallWords) (m
   resumeAligned : (base + 76#64).toNat % 4 = 0
   resumeSeparate : ¬ Within copy 48 (base + 76#64)
   shaValid : (callerImage sha).Valid
-  shaLoaded : (Crypto.ARM64.Imported.program sha).CodeLoaded m
+  shaBytes : ∀ i (hi : i < (Crypto.ARM64.Imported.program sha).code.length),
+    m.read8 (sha + BitVec.ofNat 64 i) = (Crypto.ARM64.Imported.program sha).code[i]
   keccakRead : Readable m (keccakImage keccak)
   keccakLoaded : (Crypto.Keccak256.ARM64.program keccak).CodeLoaded m
   keccakConstants : ∀ i : Fin ROUNDS,
@@ -76,9 +77,6 @@ theorem hashGrants_ofMap {base copy sha keccak : BitVec 64} {calls : CallWords} 
   have wrapperLoaded := codeLoaded_staged (paint := paint) immutable.wrapperLoaded (fun i hi => clear
     separated.wrapperStack separated.wrapperDigest
     (caller_region_contains_offset _ immutable.wrapperValid i (by rwa [wrapper_bytes] at hi)))
-  have shaLoaded := codeLoaded_staged (paint := paint) immutable.shaLoaded (fun i hi => clear
-    separated.shaStack separated.shaDigest
-    (caller_region_contains_offset _ immutable.shaValid i (by rwa [program_code_length] at hi)))
   have keccakLoaded := codeLoaded_staged (paint := paint) immutable.keccakLoaded (fun i hi => clear
     separated.keccakStack separated.keccakDigest (caller_region_contains_offset _ immutable.keccakRead.valid i
       (Nat.lt_of_lt_of_le hi (keccakCode_fits keccak))))
@@ -90,8 +88,6 @@ theorem hashGrants_ofMap {base copy sha keccak : BitVec 64} {calls : CallWords} 
     ⟨⟨⟨reserved, spAlign, writable.writes⟩, pc, running, limit, source.valid, sourceRead,
       sourceStack, immutable.copyValid, separated.copyStack, copyLoaded, wrapperLoaded,
       immutable.copyReloc, immutable.resumeAligned, immutable.resumeSeparate⟩,
-    ⟨writable.bytes, digest.valid, digestAlign, digestStack,
-      fun a h => separated.shaDigest a ⟨h.2, h.1⟩, canWrite, immutable.shaValid, separated.shaStack, shaLoaded⟩,
     ⟨writable.bytes, digest.valid, digestAlign, digestStack,
       fun a h => separated.keccakDigest a ⟨h.2, h.1⟩, canWrite, keccakRead.valid,
       separated.keccakStack, keccakRead.bytes, keccakLoaded,

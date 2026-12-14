@@ -43,15 +43,18 @@ theorem HashImageMap.transport {base copy sha keccak : BitVec 64} {calls : CallW
   have k := keep stackApart.keccakCode scratchApart.keccakCode outApart.keccakCode
   refine ⟨images.copyValid, copyImage_ofSameCells images.copyLoaded ?_, images.wrapperValid,
     codeLoaded_sameCells images.wrapperLoaded ?_, images.copyReloc, images.resumeAligned,
-    images.resumeSeparate, images.shaValid, codeLoaded_sameCells images.shaLoaded ?_,
+    images.resumeSeparate, images.shaValid, ?_,
     Readable.sameCells images.keccakRead k, codeLoaded_sameCells images.keccakLoaded ?_, ?_,
     images.relocations, images.wrapperKeccak⟩
   · exact fun i hi => keep stackApart.copying scratchApart.copying outApart.copying _
       (caller_region_contains_offset _ images.copyValid i hi)
   · exact fun i hi => keep stackApart.wrapper scratchApart.wrapper outApart.wrapper _
       (caller_region_contains_offset _ images.wrapperValid i (by rwa [wrapper_bytes] at hi))
-  · exact fun i hi => keep stackApart.shaCode scratchApart.shaCode outApart.shaCode _
+  · intro i hi
+    have same := keep stackApart.shaCode scratchApart.shaCode outApart.shaCode _
       (caller_region_contains_offset _ images.shaValid i (by rwa [program_code_length] at hi))
+    change n.cells (sha + BitVec.ofNat 64 i) = m.cells (sha + BitVec.ofNat 64 i) at same
+    simpa only [Memory.read8, same] using images.shaBytes i hi
   · intro i hi
     have size : (Crypto.Keccak256.ARM64.program keccak).code.length ≤ (keccakImage keccak).bytes := by
       change (Crypto.Keccak256.ARM64.program 0#64).code.length ≤ 0x5c0 + 8 * ROUNDS
