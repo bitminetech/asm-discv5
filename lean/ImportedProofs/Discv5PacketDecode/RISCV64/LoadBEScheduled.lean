@@ -138,6 +138,44 @@ theorem LoadBENativePath.agrees_without_peers {base : Addr} {initial expected : 
       subst successor
       exact ih scheduled
 
+theorem scheduled_registered_load_be_for {n : Nat} {base : Addr} {s initial : CPU}
+    {layout : TranslatedMemory} {ordinary : Addr → Prop} {ready start : RegisterMachine}
+    {mapping : Discv5.RISCV64.LinuxRAM.LinuxMapping}
+    (entry : Discv5.LoadBE.RISCV64.Entry mapping ready base n)
+    (ordered : LeafLocalPath base s (loadBEFor n))
+    (loaded : LoadedImage (readView s.mem layout.observed layout.observed) base)
+    (grant : ∀ offset width, offset + width ≤ Discv5.LoadBE.Image.riscv64Bytes.length →
+      s.mem.canExec (base + BitVec.ofNat 64 offset) width = true)
+    (platform : PeerPlatform layout ordinary start initial)
+    (view : VirtualState layout ready s) (system : SystemRegistersAgree start ready)
+    (permissions : SamePermission initial s) (metadata : RAMFrame ordinary start ready)
+    (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = 7 * n + 4) :
+    ∃ final,
+      LoadBEObservedPath layout ordinary base ready peers (loadBEFor n) (loadBETrace base s (loadBEFor n)) final ∧
+      VirtualState layout final (loadBEEnding s (loadBEFor n)) ∧
+      SystemRegistersAgree ready final ∧ RAMFrame ordinary ready final ∧
+      ((loadBEEnding s (loadBEFor n)).reg 10#5).toNat =
+        Discv5.LoadBE.reference (Discv5.LoadBE.RISCV64.inputBytes mapping (Discv5.LoadBE.RISCV64.pointer ready) n) ∧
+      (∀ event ∈ Discv5.LoadBE.RISCV64.callTrace base (Discv5.LoadBE.RISCV64.pointer ready) n,
+        Discv5.LoadBE.RISCV64.Granted mapping base ready n event) := by
+  obtain ⟨serialOut, trace, serial, length, exactTrace, granted, _, _, value, _⟩ := replay_registered_load_be entry
+  have run := load_be_scheduled ordered entry.codeAlignment entry.codeExtent loaded grant
+    platform view system permissions metadata
+  obtain ⟨plain, plainRun, plainView, _, _⟩ := run (List.replicate trace.length none)
+    (by rw [List.length_replicate, length, load_be_for_count])
+  have equal := serial.agrees_without_peers plainRun.native
+  obtain ⟨final, path, state, stable, frame⟩ := run peers (ticks.trans (load_be_for_count n).symm)
+  have allowed : ∀ event ∈ Discv5.LoadBE.RISCV64.callTrace base (Discv5.LoadBE.RISCV64.pointer ready) n,
+      Discv5.LoadBE.RISCV64.Granted mapping base ready n event := exactTrace ▸ granted
+  refine ⟨final, path, state, stable, frame, ?_, allowed⟩
+  have actual : plain.regs.get? .x10 = some ((loadBEEnding s (loadBEFor n)).reg 10#5) := by
+    simpa only [Option.map_id] using
+      (show (plain.regs.get? .x10).map id = _ from plainView.regs.gprs 10)
+  rw [equal] at actual
+  rw [← value]
+  change ((loadBEEnding s (loadBEFor n)).reg 10#5).toNat = ((serialOut.regs.get? .x10).getD 0).toNat
+  rw [actual, Option.getD_some]
+
 theorem scheduled_registered_load_be {base : Addr} {s initial : CPU}
     {layout : TranslatedMemory} {ordinary : Addr → Prop} {ready start : RegisterMachine}
     {mapping : Discv5.RISCV64.LinuxRAM.LinuxMapping}
@@ -157,23 +195,7 @@ theorem scheduled_registered_load_be {base : Addr} {s initial : CPU}
       ((loadBEEnding s loadBEPlan).reg 10#5).toNat =
         Discv5.LoadBE.reference (Discv5.LoadBE.RISCV64.inputBytes mapping (Discv5.LoadBE.RISCV64.pointer ready) 8) ∧
       (∀ event ∈ Discv5.LoadBE.RISCV64.callTrace base (Discv5.LoadBE.RISCV64.pointer ready) 8,
-        Discv5.LoadBE.RISCV64.Granted mapping base ready 8 event) := by
-  obtain ⟨serialOut, trace, serial, length, exactTrace, granted, _, _, value, _⟩ := replay_registered_load_be entry
-  have run := load_be_scheduled ordered entry.codeAlignment entry.codeExtent loaded grant
-    platform view system permissions metadata
-  obtain ⟨plain, plainRun, plainView, _, _⟩ := run (List.replicate trace.length none)
-    (by rw [List.length_replicate, length, load_be_plan_count])
-  have equal := serial.agrees_without_peers plainRun.native
-  obtain ⟨final, path, state, stable, frame⟩ := run peers (ticks.trans load_be_plan_count.symm)
-  have allowed : ∀ event ∈ Discv5.LoadBE.RISCV64.callTrace base (Discv5.LoadBE.RISCV64.pointer ready) 8,
-      Discv5.LoadBE.RISCV64.Granted mapping base ready 8 event := exactTrace ▸ granted
-  refine ⟨final, path, state, stable, frame, ?_, allowed⟩
-  have actual : plain.regs.get? .x10 = some ((loadBEEnding s loadBEPlan).reg 10#5) := by
-    simpa only [Option.map_id] using
-      (show (plain.regs.get? .x10).map id = _ from plainView.regs.gprs 10)
-  rw [equal] at actual
-  rw [← value]
-  change ((loadBEEnding s loadBEPlan).reg 10#5).toNat = ((serialOut.regs.get? .x10).getD 0).toNat
-  rw [actual, Option.getD_some]
+        Discv5.LoadBE.RISCV64.Granted mapping base ready 8 event) :=
+  scheduled_registered_load_be_for (n := 8) entry ordered loaded grant platform view system permissions metadata peers ticks
 
 end Discv5.PacketDecode.RISCV64

@@ -63,23 +63,29 @@ private theorem load_be_rounds_trace {base : Addr} {s : CPU} {count : Nat}
       _ ++ loopTrace base (s.reg 10#5 + 1#64) count
     rw [ih afterPC nextCount (by omega) restReads, afterPointer]
 
-theorem load_be_plan_trace {s : CPU} {base : Addr}
-    (pc : s.pc = base) (count : s.reg 11#5 = 8#64)
-    (reads : ∀ i < 8, s.mem.canRead (s.reg 10#5 + BitVec.ofNat 64 i) 1 = true) :
-    loadBETrace base s loadBEPlan = callTrace base (s.reg 10#5) 8 := by
+theorem load_be_plan_trace_for {n : Nat} {s : CPU} {base : Addr}
+    (small : n ≤ 8) (pc : s.pc = base) (count : s.reg 11#5 = BitVec.ofNat 64 n)
+    (reads : ∀ i < n, s.mem.canRead (s.reg 10#5 + BitVec.ofNat 64 i) 1 = true) :
+    loadBETrace base s (loadBEFor n) = callTrace base (s.reg 10#5) n := by
   let start := (loadBEInstruction 0).step s
   have after : start.pc = base + 2#64 := by change s.pc + 2#64 = _; rw [pc]
-  have value : start.reg 11#5 = BitVec.ofNat 64 8 := by
+  have value : start.reg 11#5 = BitVec.ofNat 64 n := by
     simpa (config := {decide := true}) [start, loadBEInstruction, loadBEOp, Instruction.step,
       reg_put, reg_advance] using count
   have pointer : start.reg 10#5 = s.reg 10#5 := by
     simp (config := {decide := true}) [start, loadBEInstruction, loadBEOp, Instruction.step,
       reg_put, reg_advance]
-  have plan : loadBEPlan = 0 :: loadBERounds 8 := by decide +kernel
+  have plan : (loadBEFor n) = 0 :: loadBERounds n := rfl
   rw [plan, loadBETrace, callTrace,
-    load_be_rounds_trace after value (by omega) (by simpa only [pointer] using reads), pointer]
+    load_be_rounds_trace after value small (by simpa only [pointer] using reads), pointer]
   change observe (base + 0#64) _ _ :: _ = _
   rw [BitVec.add_zero]
   rfl
+
+theorem load_be_plan_trace {s : CPU} {base : Addr}
+    (pc : s.pc = base) (count : s.reg 11#5 = 8#64)
+    (reads : ∀ i < 8, s.mem.canRead (s.reg 10#5 + BitVec.ofNat 64 i) 1 = true) :
+    loadBETrace base s loadBEPlan = callTrace base (s.reg 10#5) 8 :=
+  load_be_plan_trace_for (n := 8) (by decide) pc count reads
 
 end Discv5.PacketDecode.RISCV64

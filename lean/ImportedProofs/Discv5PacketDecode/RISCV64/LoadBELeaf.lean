@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5PacketDecode.RISCV64.HeaderGrants
+import ImportedProofs.Discv5ReseedRISCV64.CopySchedule
 import Equal.Discv5LoadBERISCV64
 import Proofs.Discv5LoadBERISCV64Replay
 
@@ -97,30 +97,30 @@ private theorem retires_code {base : Addr} {before final : Machine} {trace : Lis
         simpa [Discv5.LoadBE.RISCV64.observe] using span 0 (by decide))
     · exact ih event tail
 
-theorem replay_registered_load_be {mapping : LinuxMapping} {initial : Machine} {base : Addr}
-    (entry : Discv5.LoadBE.RISCV64.Entry mapping initial base 8) :
+theorem replay_registered_load_be {n : Nat} {mapping : LinuxMapping} {initial : Machine} {base : Addr}
+    (entry : Discv5.LoadBE.RISCV64.Entry mapping initial base n) :
     ∃ (final : Machine) (trace : List Discv5.LoadBE.RISCV64.Access),
-      LoadBENativePath base initial trace final ∧ trace.length = 60 ∧
-      trace = Discv5.LoadBE.RISCV64.callTrace base (Discv5.LoadBE.RISCV64.pointer initial) 8 ∧
-      (∀ event ∈ trace, Discv5.LoadBE.RISCV64.Granted mapping base initial 8 event) ∧
+      LoadBENativePath base initial trace final ∧ trace.length = 7 * n + 4 ∧
+      trace = Discv5.LoadBE.RISCV64.callTrace base (Discv5.LoadBE.RISCV64.pointer initial) n ∧
+      (∀ event ∈ trace, Discv5.LoadBE.RISCV64.Granted mapping base initial n event) ∧
       final.regs.get? .PC = some (Discv5.LoadBE.RISCV64.link initial) ∧
       EnvironmentSame initial final ∧
       (Discv5.LoadBE.RISCV64.pointer final).toNat =
-        Discv5.LoadBE.reference (Discv5.LoadBE.RISCV64.inputBytes mapping (Discv5.LoadBE.RISCV64.pointer initial) 8) ∧
+        Discv5.LoadBE.reference (Discv5.LoadBE.RISCV64.inputBytes mapping (Discv5.LoadBE.RISCV64.pointer initial) n) ∧
       Discv5.LoadBE.RISCV64.ScratchResult initial final
-        (Discv5.LoadBE.RISCV64.inputBytes mapping (Discv5.LoadBE.RISCV64.pointer initial) 8) := by
+        (Discv5.LoadBE.RISCV64.inputBytes mapping (Discv5.LoadBE.RISCV64.pointer initial) n) := by
   have exactTheorem := _root_.RISCV64.discv5_load_be.equal
-  obtain ⟨other, observed, _, length, _, unique⟩ := exactTheorem.termination mapping initial base 8 entry
+  obtain ⟨other, observed, _, length, _, unique⟩ := exactTheorem.termination mapping initial base n entry
   obtain ⟨final, run, returned, _, _, _⟩ := Discv5.LoadBE.RISCV64.replay_with_scratch entry
-  let trace := Discv5.LoadBE.RISCV64.callTrace base (Discv5.LoadBE.RISCV64.pointer initial) 8
+  let trace := Discv5.LoadBE.RISCV64.callTrace base (Discv5.LoadBE.RISCV64.pointer initial) n
   have done : Completed base initial final trace := ⟨run, returned,
     fun event member atLink => entry.linkOutside (atLink ▸ retires_code entry.codeExtent run event member)⟩
   have precise := unique final trace done
-  have ticks : trace.length = 60 := precise.2 ▸ length
+  have ticks : trace.length = 7 * n + 4 := precise.2 ▸ length
   have native := load_be_native_path entry.platform (EnvironmentSame.refl _) done.1
-  obtain ⟨safe, _⟩ := exactTheorem.memorySafety mapping initial base 8 final trace entry done
-  obtain ⟨returned, _, _, stable⟩ := exactTheorem.abi mapping initial base 8 final trace entry done
-  obtain ⟨value, scratch⟩ := exactTheorem.reference mapping initial base 8 final trace entry done
+  obtain ⟨safe, _⟩ := exactTheorem.memorySafety mapping initial base n final trace entry done
+  obtain ⟨returned, _, _, stable⟩ := exactTheorem.abi mapping initial base n final trace entry done
+  obtain ⟨value, scratch⟩ := exactTheorem.reference mapping initial base n final trace entry done
   exact ⟨final, trace, native, ticks, rfl, safe, returned, stable, value, scratch⟩
 
 end Discv5.PacketDecode.RISCV64

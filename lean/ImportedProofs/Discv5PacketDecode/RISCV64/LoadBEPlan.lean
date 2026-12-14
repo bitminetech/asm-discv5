@@ -1,5 +1,7 @@
 import ImportedProofs.Discv5PacketDecode.RISCV64.LoadBELeaf
 
+import ImportedProofs.Discv5ReseedRISCV64.ABI
+
 namespace Discv5.PacketDecode.RISCV64
 
 open LeanRV64D Crypto.RISCV64 Crypto.RISCV64.SailPort
@@ -7,6 +9,9 @@ open Discv5.LoadBE.RISCV64 (Site Encoding sites)
 
 set_option maxRecDepth 22000
 set_option maxHeartbeats 1500000
+
+private theorem site_cases (i : Fin 10) :
+    i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 := by omega
 
 def loadBESitePlan (which : Fin 10) : Site := Discv5.LoadBE.RISCV64.siteAt which
 
@@ -40,7 +45,7 @@ theorem load_be_valid (i : Fin 10) : validOperands (loadBEOp i) = true :=
 private theorem site_geometry (i : Fin 10) :
     (loadBESitePlan i).offset = [0,2,4,8,10,14,16,18,20,22][i.val]! ∧
     (loadBESitePlan i).encoding.width = [2,2,4,2,4,2,2,2,2,2][i.val]! :=
-  by fin_cases i <;> decide +kernel
+  by rcases site_cases i with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
 @[local simp] private theorem site_offset (i : Fin 10) :
     (loadBESitePlan i).offset = [0,2,4,8,10,14,16,18,20,22][i.val]! := (site_geometry i).1
@@ -158,34 +163,49 @@ theorem load_be_rounds_shape {s : CPU} {base : Addr} {count : Nat}
       · exact Eq.trans rest.2.1 keptLink
       · exact Eq.trans rest.2.2 keptMemory
 
-theorem load_be_plan_shape {s : CPU} {base : Addr}
-    (pc : s.pc = base) (count : s.reg 11#5 = 8#64)
-    (reads : ∀ i < 8, s.mem.canRead (s.reg 10#5 + BitVec.ofNat 64 i) 1 = true)
+def loadBEFor (n : Nat) := [0] ++ loadBERounds n
+
+theorem load_be_for_count (n : Nat) : (loadBEFor n).length = 7 * n + 4 := by
+  have h : (loadBERounds n).length = 7 * n + 3 := by
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [loadBERounds, List.length_append, ih, show loadBEIteration.length = 7 from rfl]
+      omega
+  rw [loadBEFor, List.length_append, h, List.length_singleton]
+  omega
+
+theorem load_be_plan_shape_for {n : Nat} {s : CPU} {base : Addr}
+    (small : n ≤ 8) (pc : s.pc = base) (count : s.reg 11#5 = BitVec.ofNat 64 n)
+    (reads : ∀ i < n, s.mem.canRead (s.reg 10#5 + BitVec.ofNat 64 i) 1 = true)
     (aligned : s.reg 1#5 &&& 1#64 = 0#64) :
-    LeafLocalPath base s loadBEPlan ∧ (loadBEEnding s loadBEPlan).pc = s.reg 1#5 ∧
-      (loadBEEnding s loadBEPlan).mem = s.mem := by
+    LeafLocalPath base s (loadBEFor n) ∧ (loadBEEnding s (loadBEFor n)).pc = s.reg 1#5 ∧
+      (loadBEEnding s (loadBEFor n)).mem = s.mem := by
   let start := (loadBEInstruction 0).step s
   have first : LeafLocalPath base s [0] := ⟨by simpa using pc, fun _ h => False.elim (List.not_mem_nil h), trivial⟩
   have after : start.pc = base + 2#64 := by change s.pc + 2#64 = _; rw [pc]
-  have value : start.reg 11#5 = BitVec.ofNat 64 8 := by
+  have value : start.reg 11#5 = BitVec.ofNat 64 n := by
     simpa (config := {decide := true}) [start, loadBEInstruction, loadBEOp, Instruction.step, reg_put, reg_advance] using count
   have pointer : start.reg 10#5 = s.reg 10#5 := by
     simp (config := {decide := true}) [start, loadBEInstruction, loadBEOp, Instruction.step, reg_put, reg_advance]
   have link : start.reg 1#5 = s.reg 1#5 := by
     simp (config := {decide := true}) [start, loadBEInstruction, loadBEOp, Instruction.step, reg_put, reg_advance]
-  have rest := load_be_rounds_shape after value (by omega) (by simpa only [pointer] using reads) (by rwa [link])
-  have plan : loadBEPlan = [0] ++ loadBERounds 8 := by decide +kernel
+  have rest := load_be_rounds_shape after value small (by simpa only [pointer] using reads) (by rwa [link])
+  have plan : (loadBEFor n) = [0] ++ loadBERounds n := rfl
   rw [plan, load_be_ending_append]
   exact ⟨first.append rest.1, rest.2.1.trans link, rest.2.2⟩
+
+theorem load_be_plan_shape {s : CPU} {base : Addr}
+    (pc : s.pc = base) (count : s.reg 11#5 = 8#64)
+    (reads : ∀ i < 8, s.mem.canRead (s.reg 10#5 + BitVec.ofNat 64 i) 1 = true)
+    (aligned : s.reg 1#5 &&& 1#64 = 0#64) :
+    LeafLocalPath base s loadBEPlan ∧ (loadBEEnding s loadBEPlan).pc = s.reg 1#5 ∧
+      (loadBEEnding s loadBEPlan).mem = s.mem :=
+  load_be_plan_shape_for (n := 8) (by decide) pc count reads aligned
 
 private def loadWrites : Op → Option Reg
   | .addi r .. | .slli r .. | .or r .. | .add r .. | .load _ r .. => some r
   | _ => none
-
-private theorem load_be_writes (i : Fin 10) :
-    loadWrites (loadBEOp i) = ([some 5#5, none, some 6#5, some 5#5, some 5#5,
-      some 10#5, some 11#5, none, some 10#5, none] : List (Option Reg))[i.val]! :=
-  by fin_cases i <;> decide +kernel
 
 private theorem allowed_op_preserves (op : Op) (b : Nat) (s : CPU) (r : Reg)
     (known : loadWrites op ≠ some r)
@@ -212,9 +232,8 @@ theorem load_be_preserves (s : CPU) (plan : List (Fin 10)) (r : Reg)
     (loadBEEnding s plan).reg r = s.reg r := by
   have single (i : Fin 10) (before : CPU) : ((loadBEInstruction i).step before).reg r = before.reg r := by
     apply allowed_op_preserves
-    · rw [load_be_writes]
-      fin_cases i <;> simp [h5, h6, h10, h11, Ne.symm]
-    · fin_cases i <;> simp [loadBEOp]
+    · rcases site_cases i with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [loadWrites, loadBEOp, h5, h6, h10, h11, Ne.symm]
+    · rcases site_cases i with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [loadBEOp]
   induction plan generalizing s with
   | nil => rfl
   | cons i rest ih =>
