@@ -39,7 +39,9 @@ theorem byte_zero (m : Mem) (p : Val) (f : Flags) :
     Cc.e.eval (Flags.sub .b (m.readSize .b p) (Value.trunc .b 0) f) = true ↔ m.read p = 0 := by
   simp [Cc.eval, Flags.sub, Flags.subResult, Flags.fromResult, Value.isZero,
     Value.trunc, Size.mask, Mem.readSize, Size.bytes, Mem.readN]
-  bv_decide
+  generalize m.read p = b
+  revert b
+  decide +kernel
 
 theorem run_byteTest (a : Authority) (s : Cpu) (live : s.ms = none)
     (read : DataPermitted a ⟨false, s.regs.get .rdi, 1⟩)
