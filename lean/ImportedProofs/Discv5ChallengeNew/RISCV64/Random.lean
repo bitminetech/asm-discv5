@@ -45,17 +45,19 @@ theorem random_scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop} 
       Discv5.Random.RISCV64.NativeResult child s final ∧
       Discv5.Reseed.RISCV64.NativeABI m final ∧
       RAMFrame (Discv5.Random.RISCV64.scheduledBacking linked s history) m final ∧
-      SystemRegistersAgree m final ∧ NativeEffects m final := by
+      SystemRegistersAgree m final ∧ NativeEffects m final ∧
+      Discv5.Random.RISCV64.ScheduledSegment child ordinary linked m history final := by
   dsimp only
   let owned := Discv5.Random.RISCV64.callerBacking layout linked s
   let history := peers.map (Option.map (restrictPeer (owns := owned)))
   have amount : history.length = ticks linked s := by simpa [history] using length
-  obtain ⟨final, events, ran, system, effects⟩ :=
-    _root_.RISCV64.discv5_random.equal.effects _ _ _ linked s m history grant.boundary amount
+  obtain ⟨final, out, events, path, effect, projection, system, _, effects, segment⟩ :=
+    Discv5.Random.RISCV64.run_wrapper_traced grant.boundary.entry history amount
+  have ran : ExactRun (restrictOwnership layout owned) ordinary p linked s m history events final :=
+    ⟨path, out, effect, projection⟩
   have result := _root_.RISCV64.discv5_random.equal.reference _ _ _ linked s m history events final grant.boundary ran
   have abi := _root_.RISCV64.discv5_random.equal.abi _ _ _ linked s m history events final grant.boundary ran
-  obtain ⟨out, effect, projection⟩ := ran.out
   have frame := (_root_.RISCV64.discv5_random.equal.memorySafety _ _ _ linked s m history events final grant.boundary ran).1
-  exact ⟨final, events, out, ran, ⟨projection.regs, projection.ram⟩, effect, result, abi, frame, system, effects⟩
+  exact ⟨final, events, out, ran, ⟨projection.regs, projection.ram⟩, effect, result, abi, frame, system, effects, segment⟩
 
 end Discv5.ChallengeNew.RISCV64

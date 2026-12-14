@@ -78,17 +78,18 @@ theorem random_stage_scheduled {layout ordinary p linked initial machine current
       Discv5.Random.RISCV64.WrapperEffect linked child completed ∧
       VirtualState layout final (restoreRights current completed) ∧
       StageResources linked initial (restoreRights current completed) ∧
-      RAMFrame ordinary native final ∧ SystemRegistersAgree native final ∧ NativeEffects native final := by
+      RAMFrame ordinary native final ∧ SystemRegistersAgree native final ∧ NativeEffects native final ∧
+      Discv5.Random.RISCV64.ScheduledSegment childLayout ordinary linked native childPeers final := by
   dsimp only
   let child := childView (randomScope linked initial current) current
   have writes := random_writes_covered (linked := linked) entry.stackDepth
     (show child.reg 2 = frame initial from sp) (show child.reg 10 = cpuRoot initial from root)
     (random_chunk_is_slot (linked := linked) entry.slotFits fit
       (show child.reg 11 = _ from pointer) (show child.reg 12 = _ from count))
-  obtain ⟨final, events, completed, ran, view, effect, _, _, frame, system, effects⟩ :=
+  obtain ⟨final, events, completed, ran, view, effect, _, _, frame, system, effects, segment⟩ :=
     random_scheduled grant peers slots
   refine ⟨final, events, completed, ran, effect, child_restores_parent_view view,
-    random_preserves_read_loans entry resources _ writes effect, frame_widen frame ?_, system, effects⟩
+    random_preserves_read_loans entry resources _ writes effect, frame_widen frame ?_, system, effects, segment⟩
   intro a modified
   rcases modified with owned | ⟨peer, _, same⟩
   · obtain ⟨virtual, cell, backing⟩ := owned

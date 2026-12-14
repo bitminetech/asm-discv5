@@ -92,6 +92,6 @@ theorem copy_admission (entry : Entry layout ordinary p linked s initial)
     · rw [source, target]
       exact platform.ram _ before.system before.physical field
   have grant := copy_grant_from_caller entry platform.mapping callee seen owned
-  exact ⟨grant, copy_peer_from_caller entry grant (fun _ h => platform.backing ▸ h) seen⟩
+  exact ⟨grant, copy_peer_from_caller entry grant platform.backing seen⟩
 
 end Discv5.ChallengeNew.RISCV64

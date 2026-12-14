@@ -58,7 +58,7 @@ def fieldBase (linked : LinkedImage) := copyBase (wrappedAddress linked)
 structure CopyPlatform (layout : TranslatedMemory) (ordinary : Addr → Prop) (linked : LinkedImage)
     (s : CPU) (initial : RegisterMachine) (copy : CopyMap) : Prop where
   mapping : ∀ a, copy.physical a = layout.backing a
-  backing : ordinary = copy.ordinary
+  backing : ∀ a, ordinary a → copy.ordinary a
   executable : ∀ field : Field, copy.executable (resumePC linked field.index)
   ram : ∀ m, SystemRegistersAgree initial m → RAMFrame ordinary initial m → ∀ field : Field,
     LinuxBoundary copy m (codeRegion (fieldBase linked)) (field.source linked s) (field.target s)
