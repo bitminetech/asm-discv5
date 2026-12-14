@@ -58,6 +58,7 @@ theorem linked_copy_stage {binary : Binary} {base : Addr} {call : Callee} {s : C
     (permits : ∀ peer : PeerWrite layout ordinary, CopyPeerAuthority p (call.target binary base) child peer) :
     ∃ out events,
       let result := projectedCPU out (projectedMemory layout out s.mem)
+      Discv5.Copy.RISCV64.Call (call.target binary base) child out events ∧
       result.pc = call.resume base ∧ VirtualState layout out result ∧
       events.length = 7 * (Discv5.Copy.RISCV64.output child).size + 2 ∧
       RAMFrame p.ordinary child out ∧ SystemRegistersAgree child out ∧
@@ -81,7 +82,7 @@ theorem linked_copy_stage {binary : Binary} {base : Addr} {call : Callee} {s : C
       Discv5.Copy.RISCV64.pointer child + Discv5.Copy.RISCV64.count child := by
     rw [projected_reg, show readGpr out 10 = (out.regs.get? .x10).map id from rfl, result]
     rfl
-  refine ⟨out, events, ?_, ?_, cost, frame, copy_system_stable kept, ?_, ?_, ?_, ret, ?_, ?_⟩
+  refine ⟨out, events, run, ?_, ?_, cost, frame, copy_system_stable kept, ?_, ?_, ?_, ret, ?_, ?_⟩
   · change (out.regs.get? .PC).getD 0 = _
     rw [pc]
     rfl

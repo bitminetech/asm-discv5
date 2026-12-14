@@ -15,6 +15,14 @@ structure CopyRun {layout : TranslatedMemory} {ordinary : Addr → Prop}
     (child final : RegisterMachine) (out : CPU) (peers : List (Option (PeerWrite layout ordinary)))
     (events : List Discv5.Copy.RISCV64.Access) : Prop where
   path : ScheduledCopyPath layout ordinary (segment.callee.target binary base) child peers events final
+  call : ∃ p : Placement, ∃ serial,
+    Discv5.Copy.RISCV64.Entry p (segment.callee.target binary base) child ∧
+    (∀ a, p.physical a = layout.backing a) ∧
+    Discv5.Copy.RISCV64.output child = segment.target original ∧
+    Discv5.Copy.RISCV64.Call (segment.callee.target binary base) child serial events ∧
+    final = applyHistory peers.reverse serial
+  shape : events = Discv5.Copy.RISCV64.publicTrace (segment.callee.target binary base)
+    segment.bytes (segment.target original).base (segment.source original).base
   cost : events.length = 7 * segment.bytes + 2
   returned : out.pc = segment.callee.resume base
   view : VirtualState layout final out
@@ -53,16 +61,21 @@ theorem run_copy_segment {binary : Binary} {base : Addr} {segment : CopySegment}
     ∃ final out events, CopyRun binary base segment original s child final out peers events := by
   have permits := segment_peer_authority call arguments scratchFit recordFit apart
     observeScratch observeRecord observeCode mapping ordinaryRAM
-  obtain ⟨ended, events, returned, view, cost, frame, stable, copy, unchanged, _, cursor, kept,
+  obtain ⟨ended, events, called, returned, view, cost, frame, stable, copy, unchanged, _, cursor, kept,
     schedule⟩ := linked_copy_stage call entry mapping permits
-  obtain ⟨_, target⟩ := copy_regions call arguments
+  obtain ⟨source, target⟩ := copy_regions call arguments
   have targetSize : (segment.target original).size = segment.bytes := by cases segment <;> rfl
+  have shape := actualCopyTrace entry called
+  change events = Discv5.Copy.RISCV64.publicTrace _ (Discv5.Copy.RISCV64.output child).size
+    (Discv5.Copy.RISCV64.output child).base (Discv5.Copy.RISCV64.input child).base at shape
+  rw [target, source, targetSize] at shape
   rw [target, targetSize] at cost
   let history := peers.reverse
   let final := applyHistory history ended
   have frameFinal : RAMFrame ordinary child final :=
     (frame_widen frame ramOrdinary).trans (history_frame ended history)
-  refine ⟨final, _, events, ⟨schedule peers (ticks.trans cost.symm), cost, returned,
+  refine ⟨final, _, events, ⟨schedule peers (ticks.trans cost.symm),
+    ⟨p, ended, entry, mapping, target, called, rfl⟩, shape, cost, returned,
     history_view view history, stable.trans (history_system ended history), frameFinal,
     segment_payload call arguments scratchFit recordFit apart observeScratch observeRecord copy,
     ?_, fun a => (projected_permissions_rwx layout ended s.mem a).symm, projection_eager layout ended s.mem,

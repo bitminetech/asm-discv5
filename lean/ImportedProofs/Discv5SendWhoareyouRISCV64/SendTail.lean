@@ -24,17 +24,31 @@ structure TailPeers (layout : TranslatedMemory) (ordinary : Addr → Prop) where
   leave : List (Option (PeerWrite layout ordinary))
   ticks : leave.length = 15
 
-def TailPath (binary : Binary) (base : Addr) (layout : TranslatedMemory) (ordinary : Addr → Prop)
-    (peers : TailPeers layout ordinary) (start : RegisterMachine) (jump : instruction)
+def TailPath (binary : Binary) (base : Addr) (layout : TranslatedMemory) (p : Placement)
+    (s : CPU) (actual : Nat) (peers : TailPeers layout p.ordinary) (start : RegisterMachine) (jump : instruction)
     (trace : Transcript) (epilogue : List instruction) (restores : List (List Access)) (final : RegisterMachine) : Prop :=
-  ∃ child resumed,
-    ObservedJump layout ordinary base .sendPacket start peers.branch jump child ∧
+  ∃ child resumed serial,
+    ObservedJump layout p.ordinary base .sendPacket start peers.branch jump child ∧
     child.regs.get? .PC = some (Callee.sendPacket.target binary base) ∧
     link child = Callee.sendPacket.resume base ∧
-    ScheduledQueue layout ordinary (Callee.sendPacket.target binary base) child
+    Entry p actual child (Callee.sendPacket.target binary base) ∧
+    QueuePointers s child ∧ QueueStateAtCall s actual p child ∧ packetLength p child = 63 ∧
+    Completed (Callee.sendPacket.target binary base) child serial trace ∧
+    resumed = applyHistory ((List.range trace.length).map peers.queue).reverse serial ∧
+    ScheduledQueue layout p.ordinary (Callee.sendPacket.target binary base) child
       ((List.range trace.length).map peers.queue) trace resumed ∧
     resumed.regs.get? .PC = some (Callee.sendPacket.resume base) ∧
-    ObservedPath layout ordinary resumed peers.leave epilogue final restores
+    ObservedPath layout p.ordinary resumed peers.leave epilogue final restores
+
+def TailFacts (binary : Binary) (base : Addr) (s : CPU) (actual : Nat) (p : Placement)
+    (trace : Transcript) (restores : List (List Access)) : Prop :=
+  ∃ child serial, ∃ start : CPU,
+    Entry p actual child (Callee.sendPacket.target binary base) ∧
+    Completed (Callee.sendPacket.target binary base) child serial trace ∧
+    QueuePointers s child ∧ QueueStateAtCall s actual p child ∧
+    link child = Callee.sendPacket.resume base ∧ packetLength p child = 63 ∧
+    start.pc = Callee.sendPacket.resume base ∧ start.reg 2#5 = s.reg 2#5 - 112#64 ∧
+    restores = Fragment.leave.events start
 
 structure ReadyTail (binary : Binary) (base : Addr) (s current : CPU) (actual : Nat) : Prop where
   image : CallerText binary base s current
@@ -58,7 +72,8 @@ theorem linked_tail {binary : Binary} {base : Addr} {s current : CPU} {p : Place
     (ready : PacketReady current (s.reg 10#5) (s.reg 11#5) challenge)
     (peers : TailPeers layout p.ordinary) :
     ∃ final returned jump trace epilogue restores,
-      TailPath binary base layout p.ordinary peers m jump trace epilogue restores final ∧
+      TailPath binary base layout p s actual peers m jump trace epilogue restores final ∧
+      TailFacts binary base s actual p trace restores ∧
       trace.length ≤ 18000 ∧ VirtualState layout final returned ∧
       SystemRegistersAgree entered final ∧ RAMFrame p.ordinary entered final ∧
       returned.pc = s.reg 1 ∧ returned.reg 2 = s.reg 2 ∧
@@ -98,9 +113,13 @@ theorem linked_tail {binary : Binary} {base : Addr} {s current : CPU} {p : Place
   have observed (a : Addr) (h : (bufferLoan p child).Contains a) : layout.observed a :=
     space.seeQueue a (q.region ▸ h)
   have published := returned_publication entry inputs space.mapping observed sent returnedView mem
-  refine ⟨final, _, jump, trace, epilogue, _, ⟨child, _, jal, entry.pc, ?_, queue, ?_, restore⟩,
+  have ret : link child = Callee.sendPacket.resume base := by
+    simp [link, linked_register .sendPacket childView]
+  have spAfter := (afterSend_stack (current := next) childView
+    (RISCV64.discv5_send_packet.equal.abi _ _ _ _ _ _ entry done).2.1 rfl).trans spills.sp
+  refine ⟨final, _, jump, trace, epilogue, _, ⟨child, _, out, jal, entry.pc, ret, entry, ptr, q, len, done, rfl, queue, ?_, restore⟩,
+    ⟨child, out, afterSend layout out next, entry, done, ptr, q, ret, len, afterSend_pc resume, spAfter, rfl⟩,
     bound, returnedView, stable, metadata, pc, sp, saved, queue_result entry inputs q published⟩
-  · simp [link, linked_register .sendPacket childView]
-  · rw [applyHistory_regs]; exact resume
+  rw [applyHistory_regs]; exact resume
 
 end Discv5.SendWhoareyou.RISCV64
