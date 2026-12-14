@@ -665,8 +665,16 @@ def build_expected(trusted, claims):
                         "Proofs.Discv5StoreBEEthLib"))
     if has_imported_calls:
         targets.update(("Proofs.Baseline", "EthLib.Base.Bytes"))
-    if any(IMPORTED["identity_import"](imported_call(claim)) for claim in imported_claims):
+    identity_isas = {c["isa"] for c in imported_claims if IMPORTED["identity_import"](imported_call(c))}
+    if identity_isas:
         targets.add("EthLib.Networking.Discv5.Message")
+    # The isolated non-ARM verifier also imports the LogDistance reference.
+    if identity_isas & {"riscv64", "x86_64"}:
+        targets.add("EthLib.Networking.Discv5.Distance")
+    # The x86 lift proof imports X86.Effects. Neither Copy nor the two
+    # digest providers necessarily builds it from a clean x86lean checkout.
+    if "x86_64" in identity_isas:
+        targets.add("X86.Effects")
     if has_riscv:
         targets.update((
             "Equal.Discv5CopyRISCV64", "Models.Discv5LoadBERISCV64",
@@ -714,10 +722,6 @@ def build_expected(trusted, claims):
         targets.update(("Equal.Discv5LoadBEX86_64", "Proofs.Discv5BucketX86_64Memory"))
     if has_x86_hash:
         targets.add("Proofs.Discv5CopyX86_64")
-    # The x86 lift proof imports X86.Effects. Neither Copy nor the two
-    # digest providers necessarily builds it from a clean x86lean checkout.
-    if any(c["isa"] == "x86_64" and IMPORTED["identity_import"](imported_call(c)) for c in imported_claims):
-        targets.add("X86.Effects")
     subprocess.run(["lake", "build", *(f"+{name}:olean" for name in sorted(targets))],
                    cwd=trusted, check=True)
     return subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=trusted, text=True).strip()

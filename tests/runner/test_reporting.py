@@ -131,12 +131,18 @@ class Reporting(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate({**receipt, **change}, check, ROOT)
 
-    def test_x86_identity_builds_lift_effects_on_a_clean_runner(self):
-        claims = check["scoped_claims"](check["read_claims"](ROOT), "id-verify-x86_64")
-        with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
-            check["build_expected"](ROOT, claims)
-        run.assert_called_once()
-        self.assertIn("+X86.Effects:olean", run.call_args.args[0])
+    def test_identity_builds_pinned_imports_on_a_clean_runner(self):
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            claims = check["scoped_claims"](check["read_claims"](ROOT), scope)
+            with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+                check["build_expected"](ROOT, claims)
+            run.assert_called_once()
+            targets = run.call_args.args[0]
+            self.assertIn("+EthLib.Networking.Discv5.Message:olean", targets)
+            if isa in ("x86_64", "riscv64"):
+                self.assertIn("+EthLib.Networking.Discv5.Distance:olean", targets)
+            if isa == "x86_64":
+                self.assertIn("+X86.Effects:olean", targets)
 
     def test_results_depends_on_every_job(self):
         os.chdir(ROOT)
