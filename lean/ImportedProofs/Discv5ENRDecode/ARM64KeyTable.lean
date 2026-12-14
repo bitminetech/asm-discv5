@@ -5,12 +5,12 @@ open Arm64 Image
 
 def keyTableAddress (base : BitVec 64) : BitVec 64 := base + BitVec.ofNat 64 keyTableOffset
 
-/-- Read-only image data covered by the executable map immediately after
-the fetched words. The byte positions are relative to the entry. -/
+/-- The key table is a literal pool following the fetched words. Its bytes
+must be readable and initialized, with no need to grant instruction fetch. -/
 def KeyTableLoaded (base : BitVec 64) (m : Memory) : Prop :=
   ∀ i, (h : i < keyTable.length) →
     let a := keyTableAddress base + BitVec.ofNat 64 i
-    m.read8 a = keyTable[i].toBitVec ∧ m.perm a = some .rx ∧ m.isLazyFree a = false
+    m.read8 a = keyTable[i].toBitVec ∧ (m.perm a).r = true ∧ m.isLazyFree a = false
 
 theorem KeyTableLoaded.ofCells {base : BitVec 64} {m n : Memory}
     (loaded : KeyTableLoaded base m)
@@ -32,7 +32,7 @@ theorem KeyTableLoaded.canRead {base : BitVec 64} {m : Memory} (loaded : KeyTabl
         keyTableAddress base + BitVec.ofNat 64 (off + 1) := by
       rw [BitVec.add_assoc, BitVec.ofNat_add]
     simp only [Memory.canRead, Memory.allPerm, Memory.allNoLazyFree, atOff.1, atOff.2,
-      Option.r, Perm.rx, Bool.not_false, Bool.true_and, next] at tail ⊢
+      Bool.not_false, Bool.true_and, next] at tail ⊢
     exact tail
 
 private theorem KeyTableLoaded.byte {base : BitVec 64} {m : Memory} (loaded : KeyTableLoaded base m)
