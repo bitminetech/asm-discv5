@@ -1207,7 +1207,8 @@ def issue(args):
             inherited = [claim for claim in claims if challenge_new(claim) and not IMPORTED["riscv_overlay"](claim)]
             imported_source, keccak_source, overlay_path = IMPORTED["build_overlay"](
                 args.trusted, other_imports + inherited, lean, lean_path, image, docker,
-                args.imported_source, args.keccak_source)
+                args.imported_source, args.keccak_source,
+                enr=any(imported_call(c) == IMPORTED["ENR_ARM64"] for c in identity))
         if riscv:
             riscv_source, _, riscv_path = IMPORTED["build_overlay"](
                 args.trusted, [claim for claim in claims if IMPORTED["riscv_overlay"](claim)],

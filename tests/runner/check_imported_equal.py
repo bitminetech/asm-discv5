@@ -681,7 +681,7 @@ def riscv_overlay(claim):
 
 
 def build_overlay(trusted, claims, lean, lean_path, image, docker,
-                  selected_source=None, selected_keccak=None):
+                  selected_source=None, selected_keccak=None, *, enr=False):
     """Join exact checked declaration providers and compile only pinned local sources."""
     has_arm_gcm = any(imported_call(claim) == GCM_ARM64 for claim in claims)
     has_x86_gcm = any(imported_call(claim) == GCM_X86 for claim in claims)
@@ -783,7 +783,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     allowed_overlap = {"Proofs.Baseline", "EthLib.Base.Bytes"}
     if has_rv_hash:
         allowed_overlap.update((KECCAK_REFERENCE_MODULE, "EthLib.Base.ByteOrder"))
-    if has_gcm or has_rv_gcm or has_rv_ctr or challenge_claims:
+    if has_gcm or has_rv_gcm or has_rv_ctr or challenge_claims or enr:
         allowed_overlap.add("EthLib.Base.ByteOrder")
     for artifact in sorted(imported_objects.rglob("*.olean")):
         relative = artifact.relative_to(imported_objects)
@@ -809,12 +809,21 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     if not has_gcm:
         shutil.copytree(imported_objects, mixed, dirs_exist_ok=True)
 
-    if has_rv_hash or has_rv_gcm or has_rv_ctr or challenge_claims:
+    if has_rv_hash or has_rv_gcm or has_rv_ctr or challenge_claims or enr:
         # Preserve the registered local ByteOrder provider. The exact upstream
         # SHA, Keccak, and Packet closures are compared in this environment.
         byte_order = Path("EthLib/Base")
         for artifact in (local_objects / byte_order).glob("ByteOrder.olean*"):
             shutil.copy2(artifact, mixed / byte_order / artifact.name)
+
+    if enr:
+        # The RLP and LoadBE obligations use the local EthLib pin, including
+        # the split implementation of ofBE. Keep IR and kernel objects together.
+        ir = Path("EthLib/Base/ByteOrder.ir")
+        shutil.copy2(local_objects / ir, mixed / ir)
+        for obj in (local_objects / "EthLib/Base").glob("ByteOrder.olean*"):
+            if not filecmp.cmp(obj, mixed / "EthLib/Base" / obj.name, shallow=False):
+                raise ValueError("ENR ByteOrder object differs from the local pin")
 
     if has_x86_hash or has_x86_gcm or (challenge_claims and not has_riscv):
         # Lean resolves a library prefix before its files. The different proof
