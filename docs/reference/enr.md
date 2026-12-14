@@ -109,6 +109,14 @@ discv5_enr_decode(record, scratch, enr) -> status
 
 The Lean reference uses EthLib's ENR parser and address and port decoders. The adapter applies the documented v4 key and signature checks, derives the node ID, and serializes the output fields and pair spans. [Pinned ENR parser](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Networking/Enr/Record.lean) · [Pinned address and port decoders](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Networking/Enr/Address.lean) · [ABI reference](../../lean/Reference/Discv5ENRDecodeEthLib.lean) · [v4 cryptographic adapter](../../lean/ImportedProofs/Discv5ENRDecode/Reference.lean)
 
+### Verification on ARM64
+
+[Requirements](../../lean/Requirements/Discv5ENRDecodeARM64.lean) and [equality](../../lean/Equal/Discv5ENRDecodeARM64.lean) use the pinned EthLib parser and the v4 checks above. The loader supplies the checked AArch64 instructions, thirteen direct calls, key literals, crypto tables and aligned executable return address. The caller establishes independent allocation extents, valid headers, exclusive writable buffers and a private 1,968-byte stack. The record bytes may be malformed. An undersized scratch allocation needs only its valid size header and is left unchanged along with the output.
+
+For the architectural trace claim, the external caller provides a public ENR input allocation including any unused room, public addresses, the scratch size and a fixed public CPU context. The old output, scratch payload, stack and unrelated memory may vary independently. Only the status and, on success, the full 3,208-byte result may be published. Keep partial results, temporary storage and volatile registers within the trusted caller. Invocation timing, preparation of public bytes and later use of results remain caller obligations.
+
+The proof covers permitted peer steps before each instruction. It bounds every execution prefix through first return by the cardinality of the running scalar machine snapshots. This conservative finite bound follows from determinism and first return. The timing claim assumes instruction costs determined by the architectural control and address observations on the selected machine.
+
 ## Function `discv5_enr_text_decode`
 
 Decodes "enr:" and URL-safe base64 with no padding into record bytes.
