@@ -57,7 +57,7 @@ theorem copy_at {linked : LinkedImage} {offset : Nat}
         (publicTrace (copyAddress linked) (s.reg 12).toNat (s.reg 10) (s.reg 11)) final ∧
       CopyResult (copyProfile linked) layout ordinary (enteredState linked offset s) out ready final ∧
       (∀ a, out.mem.rawPerm a = s.mem.rawPerm a) ∧ out.pc = resumePC linked offset ∧
-      SystemRegistersAgree m final ∧ RAMFrame ordinary m final := by
+      SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ out.reg 10 = s.reg 10 + s.reg 12 := by
   obtain ⟨site, edge, member, _, _⟩ := copy_sites linked atCopy
   have atSite : s.pc = linkedAddress linked + BitVec.ofNat 64 site.offset := by
     rw [siteAt_offset edge]
@@ -66,16 +66,18 @@ theorem copy_at {linked : LinkedImage} {offset : Nat}
     (image_fits linked) (image_aligned linked) loaded executable
   obtain ⟨ready, enter, arrived, system, ram, effects, observed⟩ :=
     enter_scheduled_child platform edge member pc loaded view stable permissions metadata fetch even peer
-  obtain ⟨out, final, run, result, raw⟩ := replay_copy
+  obtain ⟨out, final, run, result, raw, advanced⟩ := replay_copy
     (childGrant ready arrived (stable.trans system) (metadata.trans ram)) arrived sameRAM
     platform.ownsOrdinary peers (by rwa [entered_reg linked offset s 12 (by decide)])
   refine ⟨site, ready, out, final, edge, enter, observed, effects, ?_, result, raw, ?_,
-    system.trans result.system, ram.trans result.physical⟩
+    system.trans result.system, ram.trans result.physical, ?_⟩
   · rw [entered_reg linked offset s 12 (by decide), entered_reg linked offset s 10 (by decide),
       entered_reg linked offset s 11 (by decide)] at run
     exact run
   · rw [result.returnPC]
     change (s.put 1 (resumePC linked offset)).reg 1 = _
     simp (config := {decide := true}) [reg_put]
+  · rw [entered_reg linked offset s 10 (by decide), entered_reg linked offset s 12 (by decide)] at advanced
+    exact advanced
 
 end Discv5.PacketDecode.RISCV64

@@ -34,14 +34,14 @@ open Crypto.Baseline (CallAccess)
 open LeanRV64D
 variable {iv : Block} {t : CPU}
 
-structure Returned (initial before out : CPU) (status : Word) : Prop where
+structure Returned (initial before out : CPU) (status : BitVec 64) : Prop where
   pc : out.pc = initial.reg 1
   stack : out.reg 2 = initial.reg 2
   result : out.reg 10 = status
   saved : ∀ r ∈ saveRegisters, out.reg r = initial.reg r
   memory : out.mem = before.mem
 
-theorem live_return {sites : List Site} {value : Word}
+theorem live_return {sites : List Site} {value : BitVec 64}
     (entry : Entry linked initial packet node) (live : Live linked initial packet s)
     (body : LogicalLocalPath linked (linkedAddress linked) s sites t)
     (pc : t.pc = linkedAddress linked + 542#64)

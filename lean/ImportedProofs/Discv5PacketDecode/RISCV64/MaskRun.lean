@@ -79,7 +79,7 @@ theorem mask_run (entry : Entry linked initial packet node)
     rw [show (args.reg 12).toNat = _ from n]
     exact copyTicks
   obtain ⟨site, ready, out, final, edge, entered, grants, effects, copied, result, raw,
-      returned, stable, outside⟩ :=
+      returned, stable, outside, _⟩ :=
     copy_at (s := args) (linked := linked) platform (offset := 138) (by decide) called image
       ((sameExec rights _ _).trans entry.wrapperExec) projected (system.trans sys) rights
       (frame.trans ram) physical childGrant edgePeer copyPeers ticks

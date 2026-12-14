@@ -108,7 +108,7 @@ theorem initial_iv_copied {linked : LinkedImage} {s : CPU} {packet : ByteList} {
     rw [show args.reg 12 = 16#64 from length]
     exact copyTicks
   obtain ⟨site, ready, out, final, edge, entered, grants, effects, copied, result, raw,
-    returned, fixed, outside⟩ := copy_at platform (offset := 68) (by decide) pc loaded
+    returned, fixed, outside, _⟩ := copy_at platform (offset := 68) (by decide) pc loaded
       ((sameExec run.permissions _ _).trans entry.wrapperExec) projected sys run.permissions frame
       physical childGrant edgePeer copyPeers count
   have header : pre.reg 19 = s.reg 12 := (iv_shape pre).1.symm.trans dst

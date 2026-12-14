@@ -34,7 +34,7 @@ open Crypto.Baseline (CallAccess)
 open LeanRV64D
 variable {iv : Block} {t : CPU}
 
-theorem header_store {lo : Nat} {value : Word}
+theorem header_store {lo : Nat} {value : BitVec 64}
     (mem : t.mem = s.mem.write64 (initial.reg 12 + BitVec.ofNat 64 lo) value) :
     HeaderWrites initial s t lo (lo + 8) ∧
     t.mem.read64 (initial.reg 12 + BitVec.ofNat 64 lo) = value := by
