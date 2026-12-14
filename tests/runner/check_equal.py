@@ -235,6 +235,10 @@ def callee_key(claim, function):
 
 
 def load_only_proofs(claim):
+    # Shared bucket and frame imports bring in both unrelated proofs.
+    if claim_key(claim) == ("discv5_enr_decode", "arm64", None):
+        return {("discv5_equal", "arm64", None): "Equal.Discv5ByteEqualARM64",
+                ("discv5_session_find", "arm64", None): "Equal.Discv5SessionFindARM64"}
     # The macOS peer evaluator imports WindowsPatch, which loads WindowsChild.
     # Its Windows Sockaddr proof must be loadable but unreachable from Mac Send.
     if (claim_key(claim) == ("discv5_shell_send", "arm64", "macos")
@@ -522,18 +526,21 @@ def proof_order(claims):
 
 
 IDENTITY_SCOPES = {"id-verify": "arm64", "id-verify-x86_64": "x86_64", "id-verify-riscv64": "riscv64"}
-EQUAL_SCOPES = ("arm64", "x86_64", "riscv64", *IDENTITY_SCOPES)
+EQUAL_SCOPES = ("arm64", "x86_64", "riscv64", *IDENTITY_SCOPES, "enr-decode")
 
 
 def owned_claims(claims, scope):
     if scope == "all":
         return claims
+    if scope == "enr-decode":
+        return [claim for claim in claims if claim_key(claim) == ("discv5_enr_decode", "arm64", None)]
     if scope in IDENTITY_SCOPES:
         return [claim for claim in claims if claim["function"] == "discv5_id_verify"
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
-    return [claim for claim in claims if claim["isa"] == scope and claim["function"] != "discv5_id_verify"]
+    return [claim for claim in claims if claim["isa"] == scope and claim["function"] != "discv5_id_verify"
+            and claim_key(claim) != ("discv5_enr_decode", "arm64", None)]
 
 
 def scoped_claims(claims, scope):
@@ -605,6 +612,7 @@ def check_context(args, claims):
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
              "include", "docs/models", "tests/runner/heatmap.py", "tests/runner/panels.py",
              "tests/runner/check_ethlib.py",
+             "tests/runner/check_enr_decode_arm64_image.py", "lean/ImportedProofs/Discv5RLPDecode/validation/loader.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
              "tests/runner/check_id_verify_arm64.py", "tests/runner/check_id_verify_nonarm.py",
              "tests/runner/build_ethlib_identity_provider.py", "tests/runner/lean/CheckIdentityProvider.lean",
@@ -690,6 +698,8 @@ def build_expected(trusted, claims):
     if has_imported_calls:
         targets.update(("Proofs.Baseline", "EthLib.Base.Bytes"))
     identity_isas = {c["isa"] for c in imported_claims if IMPORTED["identity_import"](imported_call(c))}
+    if any(imported_call(c) == IMPORTED["ENR_ARM64"] for c in imported_claims):
+        targets.update(("EthLib.Networking.Enr.Record", "EthLib.Networking.Enr.Address"))
     if identity_isas:
         targets.add("EthLib.Networking.Discv5.Message")
     # The isolated non-ARM verifier also imports the LogDistance reference.
@@ -767,6 +777,10 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
             root = name.split(".")[0]
             if root == "Equal" and name not in allowed_proofs:
                 raise ValueError(f"proof imported an unregistered equal module: {name}")
+            if root in IMPORTED["RLP_ROOTS"]:
+                if ("Equal.Discv5ENRDecodeARM64" not in allowed_proofs or not IDENTIFIER.fullmatch(name)
+                    or not IMPORTED["rlp_source"](args.trusted, name).is_file()):
+                    raise ValueError(f"unexpected RLP dependency {name}")
             if root in PINNED_SOURCE_ROOTS:
                 if not IDENTIFIER.fullmatch(name):
                     raise ValueError(f"invalid Lean dependency {name!r}")
@@ -1114,7 +1128,12 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             proof_audits = {**audits, **local_audits} if label.startswith("ctr-") else audits
             if label == "identity-x86_64":
                 proof_audits = {**proof_audits, **identity_audits}
-            supporting = identity_support(args, group[0]["isa"], path) if label.startswith("identity-") else ()
+            supporting = ()
+            if label.startswith("identity-"):
+                if any(c["function"] == "discv5_id_verify" for c in group):
+                    supporting = identity_support(args, group[0]["isa"], path)
+                if any(imported_call(c) == IMPORTED["ENR_ARM64"] for c in group):
+                    supporting = [*supporting, "ImportedProofs.Discv5ENRDecode.ARM64ProjectedRun"]
             replay_target(args, group, image, lean, path, proof_audits, scope, ordered, supporting)
             exports.append(export_images(args, group, image, lean, path, scope))
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"
@@ -1205,13 +1224,16 @@ def issue(args):
         supplier = None
         if identity:
             support_plan = identity_support_plan(args.trusted, registered)
-            for claim in identity:
-                isa = claim["isa"]
+            for isa in sorted({claim["isa"] for claim in identity}):
+                group = [claim for claim in identity if claim["isa"] == isa]
+                enr = any(imported_call(c) == IMPORTED["ENR_ARM64"] for c in group)
+                verify_id = any(c["function"] == "discv5_id_verify" for c in group)
+                support = support_plan[isa] if verify_id else ["ImportedProofs.Discv5ENRDecode.ARM64ProjectedRun"]
                 inherited, native, provider, provider_sources = (
                     (riscv_path, riscv_source, riscv_source, (riscv_source,)) if isa == "riscv64"
                     else (overlay_path, imported_source, keccak_source, sources))
                 path = IMPORTED["build_id_verify_overlay"](
-                    args.trusted, lean, inherited, image, docker, native, provider, support_plan[isa], isa)
+                    args.trusted, lean, inherited, image, docker, native, provider, support, isa, enr=enr, identity=verify_id)
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
                 supplier = provider

@@ -205,6 +205,26 @@ class Reporting(unittest.TestCase):
         self.assertIn("+Equal.Discv5LoadBERISCV64:olean", run.call_args.args[0])
         self.assertNotIn("+Requirements.Discv5PacketDecodeRISCV64:olean", run.call_args.args[0])
 
+    def test_enr_scope_checks_complete_provider_and_local_closure(self):
+        registered = check["read_claims"](ROOT)
+        claims = check["scoped_claims"](registered, "enr-decode")
+        claim, = check["owned_claims"](registered, "enr-decode")
+        self.assertNotIn(claim, check["owned_claims"](registered, "arm64"))
+        self.assertEqual(claim["function"], "discv5_enr_decode")
+        self.assertEqual(len(claim["localCalls"]), 10)
+        self.assertEqual([leaf["offset"] for leaf in check["IMPORTED"]["import_leaves"](
+            check["imported_call"](claim))], [0x74, 0x3dc, 0x478])
+        for broken in ({"localCalls": claim["localCalls"][:-1]}, {"executableExtent": 0x4ac},
+                       {"importedCall": dict(claim["importedCall"], calls=claim["importedCall"]["calls"][1:])}):
+            with self.assertRaises(ValueError):
+                check["imported_call"]({**claim, **broken})
+        with self.assertRaises(ValueError):
+            check["proof_order"]([c for c in claims if c["function"] != "discv5_hash"])
+        with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+            check["build_expected"](ROOT, claims)
+        for name in ("EthLib.Networking.Enr.Address", "EthLib.Networking.Enr.Record"):
+            self.assertIn(f"+{name}:olean", run.call_args.args[0])
+
     def test_results_depends_on_every_job(self):
         os.chdir(ROOT)
         needs = panels["needs_of"]()

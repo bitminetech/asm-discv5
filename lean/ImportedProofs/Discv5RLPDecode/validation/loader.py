@@ -1,6 +1,6 @@
 """Compare the pinned Extract, HMAC and SHA-256 images to linked executables."""
 from argparse import ArgumentParser
-from hashlib import file_digest, sha256
+from hashlib import sha256
 from pathlib import Path
 import re
 from struct import unpack_from

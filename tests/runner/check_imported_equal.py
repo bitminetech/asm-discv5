@@ -66,8 +66,12 @@ ID_VERIFY_NONARM = runpy.run_path(str(Path(__file__).with_name("check_id_verify_
 VERIFY = {"arm64": VERIFY_ARM64, **ID_VERIFY_NONARM["VERIFY"]}
 
 
+ENR_CHECK = runpy.run_path(str(Path(__file__).with_name("check_enr_decode_arm64_image.py")))
+ENR_ARM64 = ENR_CHECK["SPEC"]
+
+
 def identity_import(spec):
-    return spec in VERIFY.values()
+    return spec in VERIFY.values() or spec == ENR_ARM64
 
 
 
@@ -100,6 +104,8 @@ def riscv_import(spec):
 
 
 def import_leaves(spec):
+    if spec == ENR_ARM64:
+        return ENR_CHECK["IMPORTS"]
     if spec in (HASH_ARM64, HASH_X86, HASH_RISCV64):
         return [spec["sha256"], spec["keccak256"]]
     return [spec]
@@ -116,6 +122,12 @@ ARM64_RELOCATIONS = {
 def imported_call(claim):
     """Accept the reviewed caller, link site and theorem as one binding."""
     specification = claim.get("importedCall")
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_enr_decode", "arm64", None):
+        if (claim["profile"] != PROFILE or claim.get("localCalls") != ENR_CHECK["LOCAL_CALLS"]
+            or claim.get("localData") or specification != ENR_ARM64 or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != ENR_CHECK["EXTENT"]):
+            raise ValueError("ARM64 ENR requires the exact local, RLP, decompression and verification calls")
+        return specification
     if claim["profile"] != PROFILE:
         if specification is not None:
             raise ValueError("an imported call requires its registered native profile")
@@ -364,6 +376,11 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec == ENR_ARM64:
+        if keys != {"importedCalls"}:
+            raise ValueError(f"{target}: incomplete ENR evidence")
+        ENR_CHECK["check_receipt"](target, record)
+        return
     if spec in ID_VERIFY_NONARM["VERIFY"].values():
         if keys != {"importedCall"}:
             raise ValueError(f"{target}: missing exact Verify evidence")
@@ -505,6 +522,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5RandomARM64.Image")
     if any(imported_call(claim) == HASH_ARM64 for claim in claims):
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
+    if any(imported_call(claim) == ENR_ARM64 for claim in claims):
+        examples.extend(("import Models.Discv5ENRDecodeARM64Image", "import RlpModels.ARM64.Image"))
     if any(imported_call(claim) == VERIFY_ARM64 for claim in claims):
         examples.append("import Models.Discv5IDVerifyARM64")
     for isa, spec in ID_VERIFY_NONARM["VERIFY"].items():
@@ -547,6 +566,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             check_receipt(target, record, spec)
             if spec in ID_VERIFY_NONARM["VERIFY"].values():
                 examples.extend(ID_VERIFY_NONARM["lean_bindings"](target, record))
+                continue
+            if spec == ENR_ARM64:
+                examples.extend(ENR_CHECK["lean_bindings"](record))
                 continue
             if spec == VERIFY_ARM64:
                 for kind in ("runner", "node"):
@@ -960,7 +982,32 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     return source, keccak, combined_path
 
 
-def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa):
+RLP_ROOTS = {"RlpProofs": "Proofs", "RlpModels": "Models", "RlpReference": "Reference"}
+
+
+def rlp_source(trusted, name):
+    root = RLP_ROOTS[name.split(".", 1)[0]]
+    return trusted / ".lake/enr-rlp/lean" / root / Path(*name.split(".")).with_suffix(".lean")
+
+
+def prepare_rlp(trusted):
+    """Use only the reviewed RLP sources. Compile their dependency closure in the consumer environment."""
+    revision = ENR_CHECK["RLP_REVISION"]
+    if (trusted / "platform/deps.sh").read_text().splitlines().count(f"fetch asm-rlp {revision}") != 1:
+        raise ValueError("RLP proof and native build pins differ")
+    source = trusted / ".lake/enr-rlp"
+    if not source.exists():
+        source.mkdir()
+        git(source, "init", "--quiet")
+        git(source, "fetch", "--quiet", "--depth=1", "https://github.com/bitminetech/asm-rlp", revision)
+        git(source, "checkout", "--quiet", "--detach", revision)
+    if (git(source, "rev-parse", "HEAD") != revision or git(source, "status", "--porcelain", "--ignored")
+        or (source / "lean-toolchain").read_bytes() != (trusted / "lean-toolchain").read_bytes()):
+        raise ValueError("unreviewed asm-rlp source or toolchain")
+
+
+def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,
+                            *, enr=False, identity=True):
     """Build one ISA's Identity closure in a fresh environment with audited providers."""
     if isa not in VERIFY or not supporting or not inherited_path:
         raise ValueError("Identity requires a registered architecture, Hash overlay, and support inventory")
@@ -1002,6 +1049,10 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             return
         relative = Path(*name.split(".")).with_suffix(".lean")
         source = trusted / "lean" / relative
+        if enr and name.split(".", 1)[0] in RLP_ROOTS:
+            source = rlp_source(trusted, name)
+            if not source.is_file() or source.is_symlink():
+                raise ValueError(f"missing reviewed asm-rlp module {name}")
         if not source.is_file():
             if (any((root / relative).is_file() for root in supplier_source_roots)
                     or name.startswith("Mathlib.")):
@@ -1017,11 +1068,17 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         inventory[name] = source, relative
 
     suffix = isa.upper()
+    if enr:
+        if isa != "arm64":
+            raise ValueError("unknown ENR architecture")
+        prepare_rlp(trusted)
+        visit("Requirements.Discv5ENRDecodeARM64", modules)
     verifier_name = f"ImportedProofs.Secp256k1Verify.{suffix}.Baseline"
     verifier_modules = {}
     if isa != "arm64":
         visit(verifier_name, verifier_modules)
-    visit(f"Requirements.Discv5IDVerify{suffix}", modules)
+    if identity:
+        visit(f"Requirements.Discv5IDVerify{suffix}", modules)
     for module in supporting:
         visit(module, modules)
     if any(module not in modules for module in supporting):
@@ -1122,7 +1179,18 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                 continue
             output.parent.mkdir(parents=True, exist_ok=True)
             source_root = root / "adapted" if source.is_relative_to(root / "adapted") else trusted / "lean"
-            subprocess.run(command + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
+            if name.split(".", 1)[0] in RLP_ROOTS:
+                if not enr or source != rlp_source(trusted, name):
+                    raise ValueError(f"wrong RLP proof provider for {name}")
+                source_root = source.parents[len(relative.parts) - 1]
+                # The pinned upstream Lake library includes style warnings. Keep
+                # warning-as-error for all correctness diagnostics and local files.
+                style = ("unnecessarySeqFocus", "unnecessarySimpa", "unreachableTactic",
+                         "unusedSimpArgs", "unusedTactic", "unusedVariables")
+                options = [f"-Dlinter.{key}=false" for key in style]
+            else:
+                options = []
+            subprocess.run(command + options + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
 
     if isa == "x86_64":
         compatibility = "ImportedProofs.Discv5HashX86_64.ObservationCompatibility"

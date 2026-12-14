@@ -129,6 +129,7 @@ def check(artifacts, manifest, supplier, llvm):
             "mapped_text": row["mapped_text"],
             "file_offset": positions[0],
             "entry_offset": entry - section,
+            "decompressAddress": row["reachable"]["decompress"][0],
             "size": len(expected),
             "call_edges": edges,
             "constant_offsets": offsets,

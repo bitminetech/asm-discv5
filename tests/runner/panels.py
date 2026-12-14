@@ -232,6 +232,8 @@ def ci_rows(jobs):
                 identity = scope.startswith("id-verify")
                 isa = "arm64" if scope == "id-verify" else scope.removeprefix("id-verify-")
                 label = ("ID Verify" if identity else "Equal") + " · " + ISA_NAMES.get(isa, scope)
+                if scope == "enr-decode":
+                    label = "ENR Decode · " + ISA_NAMES["arm64"]
                 others.setdefault("Proofs", []).append((key, merge([job], label)))
         elif not needs.get(key):
             left.append(merge(js, LABELS.get(key, key)))
