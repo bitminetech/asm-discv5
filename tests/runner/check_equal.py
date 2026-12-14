@@ -780,7 +780,8 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
             if root == "Equal" and name not in allowed_proofs:
                 raise ValueError(f"proof imported an unregistered equal module: {name}")
             if root in IMPORTED["RLP_ROOTS"]:
-                if ("Equal.Discv5ENRDecodeARM64" not in allowed_proofs or not IDENTIFIER.fullmatch(name)
+                if (not allowed_proofs.intersection({"Equal.Discv5ENRDecodeARM64", "Equal.Discv5ENRDecodeX86_64"})
+                    or not IDENTIFIER.fullmatch(name)
                     or not IMPORTED["rlp_source"](args.trusted, name).is_file()):
                     raise ValueError(f"unexpected RLP dependency {name}")
             if root in PINNED_SOURCE_ROOTS:
