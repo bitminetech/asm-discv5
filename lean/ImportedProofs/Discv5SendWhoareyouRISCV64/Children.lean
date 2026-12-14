@@ -46,7 +46,7 @@ theorem Callee.scheduled_link {binary : Binary} {layout : TranslatedMemory} {bas
     (peer : Option (PeerWrite layout ordinary)) :
     ∃ child ast,
       LinkedCall binary base call s layout (applyPeer m peer) child ∧
-      ObservedJump layout ordinary base call m peer ast child ∧
+      ObservedJump layout ordinary initial base call m peer ast child ∧
       SystemRegistersAgree entered child ∧ RAMFrame ordinary entered child := by
   let advanced := applyPeer m peer
   have stable := system.trans (applyPeer_sys m peer)
@@ -57,13 +57,13 @@ theorem Callee.scheduled_link {binary : Binary} {layout : TranslatedMemory} {bas
     (platform.native _ (stable.trans (SystemRegistersAgree.setNextPC advanced _))) fetch (data 4)
     loaded pc even executable grant
   obtain ⟨ast, retired, width, parsed⟩ := linked.retired
-  have path : ObservedJump layout ordinary base call m peer ast child := by
+  have path : ObservedJump layout ordinary initial base call m peer ast child := by
     unfold ObservedJump
     rw [← pc]
     have allowed : ((call.operation binary).accesses s).all (Access.permitted s.mem) = true := by
       change [Access.fetch s.pc 4].all (Access.permitted s.mem) = true
       simp [grant]
-    exact ObservedPath.cons (op := call.operation binary) projected retired width parsed allowed
+    exact ObservedPath.cons (op := call.operation binary) projected retired width parsed rights allowed
       (by rw [call.enter_state binary base s pc]; exact linked.afterView)
       linked.frame linked.effects (.nil _)
   exact ⟨child, ast, linked, path,

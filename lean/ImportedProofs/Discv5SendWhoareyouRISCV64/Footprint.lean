@@ -56,13 +56,13 @@ theorem history_preserves (peers : List g.Peer) (h : plan = serial g → ∀ a �
 
 theorem native_preserves {peers : List g.Peer} {ops events} {entered : RegisterMachine}
     (entry : NativeEntry g s entered actual challenge)
-    (run : ObservedPath g.layout g.place.ordinary m peers ops n events)
+    (run : ObservedPath g.layout g.place.ordinary s m peers ops n events)
     (h : plan = serial g → ∀ a ∈ peers, a = none) :
     Preserved plan s actual m n := by
   refine ⟨run.effects, ?_⟩
   induction run with
   | nil => exact RAMFrame.refl _ _
-  | @cons before next final peer peers _ _ _ _ _ _ _ _ _ _ _ kept _ _ ih =>
+  | @cons before next final peer peers _ _ _ _ _ _ _ _ _ _ _ _ kept _ _ ih =>
     have change := peer_preserves (s := s) (actual := actual) (m := before) (plan := plan)
       peer (fun same => h same peer List.mem_cons_self)
     have frame : RAMFrame (MayChange plan s actual) (applyPeer before peer) next :=
@@ -73,7 +73,7 @@ theorem native_preserves {peers : List g.Peer} {ops events} {entered : RegisterM
 variable {entered : RegisterMachine}
 
 theorem LocalSteps.preserves {f : Fragment} {trace}
-    (run : LocalSteps plan f m n trace) (entry : NativeEntry g s entered actual challenge) :
+    (run : LocalSteps plan s f m n trace) (entry : NativeEntry g s entered actual challenge) :
     Preserved plan s actual m n := by
   obtain ⟨_, path⟩ := run
   apply native_preserves entry path
@@ -81,7 +81,7 @@ theorem LocalSteps.preserves {f : Fragment} {trace}
   obtain ⟨_, _, rfl⟩ := List.mem_map.mp hit
   rfl
 
-theorem Branch.preserves {call : Callee} (run : Branch plan call m n)
+theorem Branch.preserves {call : Callee} (run : Branch plan s call m n)
     (entry : NativeEntry g s entered actual challenge) : Preserved plan s actual m n := by
   obtain ⟨_, path⟩ := run
   apply native_preserves entry path
@@ -91,7 +91,7 @@ theorem Branch.preserves {call : Callee} (run : Branch plan call m n)
 theorem CopyPath.preserves {seg : CopySegment} {trace}
     (run : CopyPath plan s seg m n trace) (entry : NativeEntry g s entered actual challenge) :
     Preserved plan s actual m n := by
-  obtain ⟨_, place, out, pre, mapping, target, call, rfl⟩ := run
+  obtain ⟨_, place, out, pre, mapping, _, target, call, rfl⟩ := run
   have verified := RISCV64.discv5_copy.equal
   have kept := (verified.abi _ _ _ _ _ pre call).1
   have outside := (verified.memorySafety _ _ _ _ _ pre call).2.2.2.1

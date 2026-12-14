@@ -26,7 +26,7 @@ theorem tail_preserves {j ops queue leave} {entered : RegisterMachine}
     (tail : TailPath g.binary g.base g.layout g.place s actual plan.tail m j queue ops leave n) :
     Preserved plan s actual m n := by
   obtain ⟨child, _, out, branch, _, _, pre, ptr, q, _, done, rfl, _, _, path⟩ := tail
-  have beginCall : Branch plan .sendPacket m child := ⟨j, branch⟩
+  have beginCall : Branch plan s .sendPacket m child := ⟨j, branch⟩
   have checked := Discv5.SendPacket.RISCV64.execution_facts RISCV64.discv5_action.equal
     RISCV64.discv5_copy.equal pre done
   have kept := RISCV64.discv5_send_packet.equal.effects _ _ _ _ _ _ pre done

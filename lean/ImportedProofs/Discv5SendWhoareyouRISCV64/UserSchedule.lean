@@ -53,7 +53,7 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
     (view : VirtualState layout m s) (system : SystemRegistersAgree entered m)
     (rights : SamePermission initial s) (metadata : RAMFrame ordinary entered m)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
-    ∃ final asts, ObservedPath layout ordinary m peers asts final events ∧
+    ∃ final asts, ObservedPath layout ordinary initial m peers asts final events ∧
       VirtualState layout final out ∧ SystemRegistersAgree m final ∧
       RAMFrame ordinary m final ∧ SamePermission initial out := by
   induction path generalizing m peers with
@@ -110,7 +110,7 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
       obtain ⟨final, asts, run, agreement, endSystem, endFrame, endRights⟩ :=
         ih (cCode.after_step grants) nextState ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryWrites) remaining remainingTicks
-      exact ⟨final, ast :: asts, .cons updated ran width decodedAst grants nextState nextFrame effects run, agreement,
+      exact ⟨final, ast :: asts, .cons updated ran width decodedAst cRights grants nextState nextFrame effects run, agreement,
         (stable.trans nextSystem).trans endSystem, (kept.trans ordinaryWrites).trans endFrame, endRights⟩
 
 end Discv5.SendWhoareyou.RISCV64

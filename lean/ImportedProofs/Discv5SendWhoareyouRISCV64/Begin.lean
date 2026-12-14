@@ -62,7 +62,7 @@ theorem CallerText.link {binary : Binary} {base : Addr} {initial s : CPU}
     (peer : Option (PeerWrite layout ordinary)) :
     ∃ child ast,
       LinkedCall binary base call s layout (applyPeer m peer) child ∧
-      ObservedJump layout ordinary base call m peer ast child ∧
+      ObservedJump layout ordinary initial base call m peer ast child ∧
       SystemRegistersAgree entered child ∧ RAMFrame ordinary entered child := by
   obtain ⟨even, exec, grant⟩ := image.call_exec call rights pc
   exact call.scheduled_link platform view system rights metadata image.loaded pc even exec grant peer
@@ -80,7 +80,7 @@ theorem header_with_peers {binary : Binary} {base : Addr} {s initial : CPU}
     (peers : List (Option (PeerWrite layout ordinary)))
     (ticks : peers.length = (Fragment.header.events s).length) :
     ∃ final asts, let out := Fragment.header.run s
-      ObservedPath layout ordinary m peers asts final (Fragment.header.events s) ∧ VirtualState layout final out ∧
+      ObservedPath layout ordinary initial m peers asts final (Fragment.header.events s) ∧ VirtualState layout final out ∧
       SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ SamePermission initial out ∧
       out.pc = base + BitVec.ofNat 64 Callee.copyHeader.site ∧
       out.reg 2#5 = s.reg 2#5 - 112#64 ∧

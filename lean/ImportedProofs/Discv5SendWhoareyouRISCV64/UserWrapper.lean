@@ -64,7 +64,7 @@ theorem ctr_success_in_user_mode {base : Addr} {s initial : CPU} {inputExtent ou
     (metadata : RAMFrame ordinary entered m)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = (wrapperSuccessEvents s).length) :
     ∃ final asts out,
-      ObservedPath layout ordinary m peers asts final (wrapperSuccessEvents s) ∧
+      ObservedPath layout ordinary initial m peers asts final (wrapperSuccessEvents s) ∧
       VirtualState layout final out ∧ SystemRegistersAgree m final ∧
       RAMFrame ordinary m final ∧ SamePermission initial out ∧
       BorrowAgreement liveBytes (executeCtrSuccess s) out ∧

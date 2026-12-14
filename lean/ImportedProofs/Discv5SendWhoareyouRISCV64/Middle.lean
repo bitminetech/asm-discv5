@@ -28,9 +28,9 @@ structure MiddleTrace where
 
 def MiddlePath (plan : Schedule g) (s : CPU) (m n : RegisterMachine) (tr : MiddleTrace) : Prop :=
   ∃ a b c d e f,
-    LocalSteps plan .iv m a tr.init ∧ Branch plan .copyIV a b ∧ CopyPath plan s .iv b c tr.iv ∧
-    LocalSteps plan .masked c d tr.shift ∧ Branch plan .copyMasked d e ∧
-    CopyPath plan s .masked e f tr.ciphertext ∧ LocalSteps plan .send f n tr.send
+    LocalSteps plan s .iv m a tr.init ∧ Branch plan s .copyIV a b ∧ CopyPath plan s .iv b c tr.iv ∧
+    LocalSteps plan s .masked c d tr.shift ∧ Branch plan s .copyMasked d e ∧
+    CopyPath plan s .masked e f tr.ciphertext ∧ LocalSteps plan s .send f n tr.send
 
 structure PacketSite (s t : CPU) (pc : Addr) : Prop where
   atPC : t.pc = pc

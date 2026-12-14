@@ -28,7 +28,7 @@ def TailPath (binary : Binary) (base : Addr) (layout : TranslatedMemory) (p : Pl
     (s : CPU) (actual : Nat) (peers : TailPeers layout p.ordinary) (start : RegisterMachine) (jump : instruction)
     (trace : Transcript) (epilogue : List instruction) (restores : List (List Access)) (final : RegisterMachine) : Prop :=
   ∃ child resumed serial,
-    ObservedJump layout p.ordinary base .sendPacket start peers.branch jump child ∧
+    ObservedJump layout p.ordinary s base .sendPacket start peers.branch jump child ∧
     child.regs.get? .PC = some (Callee.sendPacket.target binary base) ∧
     link child = Callee.sendPacket.resume base ∧
     Entry p actual child (Callee.sendPacket.target binary base) ∧
@@ -38,7 +38,7 @@ def TailPath (binary : Binary) (base : Addr) (layout : TranslatedMemory) (p : Pl
     ScheduledQueue layout p.ordinary (Callee.sendPacket.target binary base) child
       ((List.range trace.length).map peers.queue) trace resumed ∧
     resumed.regs.get? .PC = some (Callee.sendPacket.resume base) ∧
-    ObservedPath layout p.ordinary resumed peers.leave epilogue final restores
+    ObservedPath layout p.ordinary s resumed peers.leave epilogue final restores
 
 def TailFacts (binary : Binary) (base : Addr) (s : CPU) (actual : Nat) (p : Placement)
     (trace : Transcript) (restores : List (List Access)) : Prop :=

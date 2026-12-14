@@ -32,16 +32,16 @@ theorem visible_accesses {m : RegisterMachine} {s t : CPU}
     cases i <;> simp only [Crypto.Poly1305.RISCV64.Op.accesses, pc, chacha]
   cases op <;> simp only [Crypto.AES128CTR.RISCV64.Op.accesses, pc, same, poly]
 
-theorem ObservedPath.unique {layout : TranslatedMemory} {ordinary : Addr → Prop}
+theorem ObservedPath.unique {initial : CPU} {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {m n k : RegisterMachine} {peers : List (Option (PeerWrite layout ordinary))}
     {left right : List instruction} {a b : List (List Access)}
-    (first : ObservedPath layout ordinary m peers left n a)
-    (second : ObservedPath layout ordinary m peers right k b) : n = k ∧ a = b := by
+    (first : ObservedPath layout ordinary initial m peers left n a)
+    (second : ObservedPath layout ordinary initial m peers right k b) : n = k ∧ a = b := by
   induction first generalizing right k b with
   | nil => cases second; exact ⟨rfl, rfl⟩
-  | @cons before next final peer rest ast tail events s op view retired fetch decoded _ _ _ _ _ ih =>
+  | @cons before next final peer rest ast tail events s op view retired fetch decoded _ _ _ _ _ _ ih =>
     cases second with
-    | @cons _ next' _ _ _ ast' _ _ t op' view' retired' fetch' decoded' _ _ _ _ later =>
+    | @cons _ next' _ _ _ ast' _ _ t op' view' retired' fetch' decoded' _ _ _ _ _ later =>
       obtain ⟨_, eq⟩ := EStateM.Result.ok.inj (retired.symm.trans retired')
       subst next'
       obtain ⟨width, code⟩ := fetch.unique fetch'

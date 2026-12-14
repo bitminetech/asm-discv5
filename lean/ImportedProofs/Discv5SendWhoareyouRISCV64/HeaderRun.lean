@@ -126,7 +126,7 @@ theorem linked_copy_from_site {binary : Binary} {base : Addr} {original current 
     (copyPeers : List (Option (PeerWrite layout ordinary)))
     (copyTicks : copyPeers.length = 7 * segment.bytes + 2) :
     ∃ child link final out events,
-      ObservedJump layout ordinary base segment.callee m linkPeer link child ∧
+      ObservedJump layout ordinary original base segment.callee m linkPeer link child ∧
       CopyRun binary base segment original current child final out copyPeers events ∧
       SystemRegistersAgree entered final ∧ RAMFrame ordinary entered final ∧
       SamePermission original out := by
@@ -181,8 +181,8 @@ theorem linked_header_prefix {binary : Binary} {base : Addr} {original : CPU}
     (linkPeer : Option (PeerWrite layout ordinary))
     (copyPeers : List (Option (PeerWrite layout ordinary))) (copyTicks : copyPeers.length = 331) :
     ∃ before asts child link final out events,
-      ObservedPath layout ordinary entered prologuePeers asts before (Fragment.header.events original) ∧
-      ObservedJump layout ordinary base .copyHeader before linkPeer link child ∧
+      ObservedPath layout ordinary original entered prologuePeers asts before (Fragment.header.events original) ∧
+      ObservedJump layout ordinary original base .copyHeader before linkPeer link child ∧
       CopyRun binary base .header original (Fragment.header.run original)
         child final out copyPeers events ∧
       HeaderReady original out challenge ∧

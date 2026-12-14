@@ -18,6 +18,7 @@ structure CopyRun {layout : TranslatedMemory} {ordinary : Addr → Prop}
   call : ∃ p : Placement, ∃ serial,
     Discv5.Copy.RISCV64.Entry p (segment.callee.target binary base) child ∧
     (∀ a, p.physical a = layout.backing a) ∧
+    Discv5.Copy.RISCV64.input child = segment.source original ∧
     Discv5.Copy.RISCV64.output child = segment.target original ∧
     Discv5.Copy.RISCV64.Call (segment.callee.target binary base) child serial events ∧
     final = applyHistory peers.reverse serial
@@ -75,7 +76,7 @@ theorem run_copy_segment {binary : Binary} {base : Addr} {segment : CopySegment}
   have frameFinal : RAMFrame ordinary child final :=
     (frame_widen frame ramOrdinary).trans (history_frame ended history)
   refine ⟨final, _, events, ⟨schedule peers (ticks.trans cost.symm),
-    ⟨p, ended, entry, mapping, target, called, rfl⟩, shape, cost, returned,
+    ⟨p, ended, entry, mapping, source, target, called, rfl⟩, shape, cost, returned,
     history_view view history, stable.trans (history_system ended history), frameFinal,
     segment_payload call arguments scratchFit recordFit apart observeScratch observeRecord copy,
     ?_, fun a => (projected_permissions_rwx layout ended s.mem a).symm, projection_eager layout ended s.mem,

@@ -51,12 +51,12 @@ theorem Schedule.localTicks (plan : Schedule g) (f : Fragment) (s : CPU) :
 theorem Schedule.copyTicks (plan : Schedule g) (seg : CopySegment) :
     (plan.copyList seg).length = 7 * seg.bytes + 2 := by simp [Schedule.copyList]
 
-def LocalSteps (plan : Schedule g) (f : Fragment) (m n : RegisterMachine)
+def LocalSteps (plan : Schedule g) (s : CPU) (f : Fragment) (m n : RegisterMachine)
     (trace : List (List Access)) : Prop :=
-  ∃ ops, ObservedPath g.layout g.place.ordinary m (plan.localList f) ops n trace
+  ∃ ops, ObservedPath g.layout g.place.ordinary s m (plan.localList f) ops n trace
 
-def Branch (plan : Schedule g) (call : Callee) (m n : RegisterMachine) : Prop :=
-  ∃ ast, ObservedJump g.layout g.place.ordinary g.base call m (plan.jumps call) ast n
+def Branch (plan : Schedule g) (s : CPU) (call : Callee) (m n : RegisterMachine) : Prop :=
+  ∃ ast, ObservedJump g.layout g.place.ordinary s g.base call m (plan.jumps call) ast n
 
 def CopyPath (plan : Schedule g) (s : CPU) (seg : CopySegment) (m n : RegisterMachine)
     (trace : List Discv5.Copy.RISCV64.Access) : Prop :=
@@ -65,6 +65,7 @@ def CopyPath (plan : Schedule g) (s : CPU) (seg : CopySegment) (m n : RegisterMa
   ∃ p : Discv5.Copy.RISCV64.Placement, ∃ out,
     Discv5.Copy.RISCV64.Entry p (seg.callee.target g.binary g.base) m ∧
     (∀ a, p.physical a = g.layout.backing a) ∧
+    Discv5.Copy.RISCV64.input m = seg.source s ∧
     Discv5.Copy.RISCV64.output m = seg.target s ∧
     Discv5.Copy.RISCV64.Call (seg.callee.target g.binary g.base) m out trace ∧
     n = applyHistory (plan.copyList seg).reverse out
@@ -82,10 +83,10 @@ structure FrontTrace where
 
 def FrontPath (plan : Schedule g) (s : CPU) (m n : RegisterMachine) (trace : FrontTrace) : Prop :=
   ∃ a b c d e ops,
-    LocalSteps plan .header m a trace.setup ∧ Branch plan .copyHeader a b ∧
+    LocalSteps plan s .header m a trace.setup ∧ Branch plan s .copyHeader a b ∧
     CopyPath plan s .header b c trace.header ∧
-    LocalSteps plan .mask c d trace.arguments ∧ Branch plan .ctr d e ∧
-    ObservedPath g.layout g.place.ordinary e ((List.range trace.mask.length).map plan.mask)
+    LocalSteps plan s .mask c d trace.arguments ∧ Branch plan s .ctr d e ∧
+    ObservedPath g.layout g.place.ordinary s e ((List.range trace.mask.length).map plan.mask)
       ops n trace.mask
 
 def maskCPU (g : Program) (header : CPU) : CPU :=

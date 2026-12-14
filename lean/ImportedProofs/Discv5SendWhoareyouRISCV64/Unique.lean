@@ -23,21 +23,21 @@ variable {g : Program} {s t : CPU} {m n : RegisterMachine} {actual : Nat} {chall
 variable {plan : Schedule g} {k : RegisterMachine}
 
 theorem LocalSteps.unique {f : Fragment} {a b : List (List Access)}
-    (one : LocalSteps plan f m n a) (two : LocalSteps plan f m k b) : n = k ∧ a = b := by
+    (one : LocalSteps plan s f m n a) (two : LocalSteps plan s f m k b) : n = k ∧ a = b := by
   obtain ⟨_, left⟩ := one
   obtain ⟨_, right⟩ := two
   exact left.unique right
 
-theorem Branch.unique {call : Callee} (one : Branch plan call m n)
-    (two : Branch plan call m k) : n = k := by
+theorem Branch.unique {call : Callee} (one : Branch plan s call m n)
+    (two : Branch plan s call m k) : n = k := by
   obtain ⟨_, left⟩ := one
   obtain ⟨_, right⟩ := two
   exact (ObservedPath.unique left right).1
 
 theorem CopyPath.unique {seg : CopySegment} {a b : List Discv5.Copy.RISCV64.Access}
     (one : CopyPath plan s seg m n a) (two : CopyPath plan s seg m k b) : n = k ∧ a = b := by
-  obtain ⟨_, _, _, _, _, _, x, rfl⟩ := one
-  obtain ⟨_, _, _, _, _, _, y, rfl⟩ := two
+  obtain ⟨_, _, _, _, _, _, _, x, rfl⟩ := one
+  obtain ⟨_, _, _, _, _, _, _, y, rfl⟩ := two
   obtain ⟨rfl, same⟩ := Discv5.Copy.RISCV64.retires_first_unique x.retires y.retires x.returns
     y.returns x.first y.first
   exact ⟨rfl, same⟩
