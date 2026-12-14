@@ -122,7 +122,9 @@ def main (args : List String) : IO Unit := do
   let riscv := module.toName == `Proofs.RISCV64.ModeledBaseline
   let riscvKeccak := module.toName == `Proofs.Keccak256.RISCV64Equal
   let riscvGCM := module.toName == `Proofs.AES128GCMAD.RISCVEqual
-  let localByteOrder ← if riscvKeccak || riscvGCM then
+  let riscvCTR := module.toName == `Proofs.AES128CTR.RISCV64WrapperBaseline
+  let riscvAES := riscvGCM || riscvCTR
+  let localByteOrder ← if riscvKeccak || riscvAES then
     some <$> atPath discv [`EthLib.Base.ByteOrder]
   else pure none
   let imported := if riscv then [module.toName, `Proofs.Reference] else [module.toName]
@@ -130,7 +132,7 @@ def main (args : List String) : IO Unit := do
   let copy ← if module.toName == `Proofs.Keccak256.ARM64Equal ||
       module.toName == `Proofs.AES128GCMAD.ARMEqual then
     some <$> atPath discv [`Equal.Discv5CopyARM64]
-  else if riscv || riscvKeccak || riscvGCM then
+  else if riscv || riscvKeccak || riscvAES then
     some <$> atPath discv [`Equal.Discv5CopyRISCV64]
   else
     pure none
@@ -144,7 +146,7 @@ def main (args : List String) : IO Unit := do
     let byteOrder ← match localByteOrder with
       | some original => pure [← checkModule original `EthLib.Base.ByteOrder]
       | none => pure []
-    let declarations ← if riscvGCM then do
+    let declarations ← if riscvAES then do
       -- The board theorem is checked in its original provider. The Linux User
       -- adapter is kernel-replayed with the discv5 byte-order implementation.
       let moduleName := `EthLib.Base.ByteOrder
@@ -170,7 +172,7 @@ def main (args : List String) : IO Unit := do
     let copyDeclarations ← match copy with
       | none => pure 0
       | some original =>
-        checkClosure original (if riscv || riscvKeccak || riscvGCM then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
+        checkClosure original (if riscv || riscvKeccak || riscvAES then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
     let riscvDeclarations ← if riscv then do
       let leaf := `Crypto.RISCV64.SailPort.sha_call_path
       let (_, closure) := ((CollectAxioms.collect theoremName.toName).run upstream).run {}
@@ -179,6 +181,17 @@ def main (args : List String) : IO Unit := do
       let call ← checkLinkedTheorem upstream `Proofs.RISCV64.SailCall leaf
       let digest ← checkLinkedTheorem upstream `Proofs.Reference `Crypto.Reference.sha256_matches_fips
       pure [call, digest]
+    else pure []
+    let ctrDeclarations ← if riscvCTR then do
+      let (_, closure) := ((CollectAxioms.collect theoremName.toName).run upstream).run {}
+      let roots := [
+        (`Proofs.AES128CTR.RISCV64WrapperGeometry, `Crypto.AES128CTR.RISCV64.wrapper_success_access_of_regions),
+        (`Proofs.AES128CTR.RISCV64WrapperReplay, `Crypto.AES128CTR.RISCV64.wrapper_success_replay_of_regions),
+        (`Proofs.AES128CTR.RISCV64WrapperSuccessReplay, `Crypto.AES128CTR.RISCV64.wrapper_success_public_trace)]
+      roots.mapM fun (provider, leaf) => do
+        unless closure.visited.contains leaf do
+          throwError "the checked AES-CTR root does not depend on {leaf}"
+        checkLinkedTheorem upstream provider leaf
     else pure []
     let keccakDeclarations ← if riscvKeccak then do
       let lower := `Crypto.Keccak256.RISCV64.native_call_from_permissions
@@ -192,5 +205,5 @@ def main (args : List String) : IO Unit := do
       IO.println s!"EXACT ADAPTER DEPENDENCY {publicTrace} {trace}"
       pure [call, trace]
     else pure []
-    return [a, b, c, d, declarations, copyDeclarations] ++ riscvDeclarations ++ keccakDeclarations ++ byteOrder : MetaM (List Nat)).toIO {fileName := "CheckImportedOverlay", fileMap := default} {env := combined}
+    return [a, b, c, d, declarations, copyDeclarations] ++ riscvDeclarations ++ keccakDeclarations ++ ctrDeclarations ++ byteOrder : MetaM (List Nat)).toIO {fileName := "CheckImportedOverlay", fileMap := default} {env := combined}
   IO.println s!"IMPORTED DECLARATIONS PASS {theoremName} {counts.1}"

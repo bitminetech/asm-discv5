@@ -615,6 +615,7 @@ def check_context(args, claims):
              "tests/runner/check_packet_decode_arm64_images.py",
              "tests/runner/check_packet_decode_x86_images.py",
              "tests/runner/check_message_decrypt_riscv64.py",
+             "tests/runner/check_send_whoareyou_riscv64_images.py",
              "tests/runner/check_reseed_x86_equal.py", "tests/runner/check_hash_x86_equal.py",
              "tests/runner/check_reseed_riscv64_equal.py", "tests/runner/check_hash_riscv64_equal.py",
              "tests/runner/lean/CheckImportedOverlay.lean",
@@ -710,6 +711,11 @@ def build_expected(trusted, claims):
     has_arm_gcm = any(imported_call(claim) == IMPORTED["GCM_ARM64"] for claim in imported_claims)
     has_x86_gcm = any(imported_call(claim) == IMPORTED["GCM_X86"] for claim in imported_claims)
     has_rv_gcm = any(imported_call(claim) == IMPORTED["GCM_RISCV64"] for claim in imported_claims)
+    if any(imported_call(claim) == IMPORTED["CTR_RISCV64"] for claim in imported_claims):
+        targets.update(("Equal.Discv5SendPacketRISCV64", "EthLib.Base.ByteOrder",
+                        "Proofs.Discv5CandidateInsertRISCV64Start", "Proofs.Discv5NodeAddRISCV64PeerData",
+                        "Proofs.Discv5NodeAddRISCV64PeerRegister", "Proofs.Discv5SendPacketRISCV64Grants",
+                        "Proofs.Discv5SendPacketRISCV64Run", "Reference.Discv5SendPacket"))
     if has_rv_gcm:
         targets.update(("Proofs.Discv5CopyRISCV64Contract", "Models.Discv5MsgFinishRISCV64",
                         "Proofs.Discv5MsgFinishRISCV64Scalar", "Proofs.Discv5BucketRISCV64Adjust",
@@ -850,6 +856,9 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
         subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet", args.revision,
                         args.commit, "--", *(f"lean/{module_path(module)}" for module in load_only)], check=True)
     if spec := imported_call(claim):
+        if spec == IMPORTED["CTR_RISCV64"]:
+            callee_theorems.extend(("Crypto.AES128CTR.RISCV64.wrapper_success_access_of_regions",
+                                    "Crypto.AES128CTR.RISCV64.wrapper_success_replay_of_regions"))
         callee_theorems.extend(leaf["theorem"] for leaf in IMPORTED["import_leaves"](spec))
         for leaf in IMPORTED["import_leaves"](spec):
             callee_theorems.extend(leaf[key] for key in ("referenceTheorem", "publicTheorem") if key in leaf)

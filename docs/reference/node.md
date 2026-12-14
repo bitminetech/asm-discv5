@@ -831,6 +831,7 @@ discv5_send_whoareyou(scratch, challenge) -> nothing
 - Keep the scratch, challenge slot, action queue, and private stack regions disjoint.
 - On x86-64, enter with the core ABI stack alignment and 1,488 writable bytes below the return slot.
 - On ARM64, provide a 16-byte-aligned stack with 1,520 bytes available for the caller and its nested calls.
+- On Linux RISC-V, provide a 16-byte-aligned stack with 1,600 bytes available including nested calls. Align the scratch, slot and queue to eight bytes. Keep their translations stable and prevent physical aliases between the readable challenge and writable storage. Other threads may run between instructions but must respect the loan on the input, scratch, queue, stack, code and AES constants.
 
 ### Function does
 
@@ -854,12 +855,24 @@ discv5_send_whoareyou(scratch, challenge) -> nothing
 
 ### Proofs
 
-The ARM64 proof covers the Linux, Windows, and macOS core wrapper. It checks
+The ARM64 and x86-64 proofs cover the Linux, Windows, and macOS core wrapper.
+The RISC-V proof covers Linux LP64D in user mode. The proofs check
 the 63-byte WHOAREYOU packet against EthLib's pinned packet encoder, including
 the masking key derived from the first 16 bytes of the peer ID. The SEND action
 contains the stored endpoint and its core ABI padding when the queue has room.
 The queue contents and count are preserved when fewer than 120 bytes are available.
 
+On RISC-V the verifier checks the 234-byte relocatable body and both 214-byte
+linked bodies, including all five relaxed calls and the transitive code and
+constants. The trace treats the linked program, stack, scratch, challenge and
+queue addresses, capacity and used count as public. Its bound includes the
+AES-CTR and queue calls. Timing equality applies to costs determined by the
+observed instructions and memory accesses. Scratch and private stack storage
+may retain intermediate values and must remain confidential. The endpoint,
+padding and masked packet are disclosed in the successful queue record.
+
+- [RISC-V requirements](../../lean/Requirements/Discv5SendWhoareyouRISCV64.lean)
+- [RISC-V equality](../../lean/Equal/Discv5SendWhoareyouRISCV64.lean)
 - [ARM64 requirements](../../lean/Requirements/Discv5SendWhoareyouARM64.lean)
 - [ARM64 equality](../../lean/Equal/Discv5SendWhoareyouARM64.lean)
 - [x86-64 requirements](../../lean/Requirements/Discv5SendWhoareyouX86_64.lean)

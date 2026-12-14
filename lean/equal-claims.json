@@ -3126,6 +3126,48 @@
     },
     {
       "function": "discv5_send_whoareyou",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 214,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 98
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 158
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 170
+        },
+        {
+          "function": "discv5_send_packet",
+          "offset": 180
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "module": "Proofs.AES128CTR.RISCV64WrapperBaseline",
+        "theorem": "Discv5.SendWhoareyou.RISCV64.linked_mask_stage",
+        "requirements": "Crypto.AES128CTR.RISCV64.aes128_ctr.requirements",
+        "checkedRoot": "Crypto.AES128CTR.RISCV64.aes128_ctr.equal",
+        "symbol": "crypto_aes128_ctr",
+        "abi": "lp64d-linux-user",
+        "offset": 112,
+        "referenceTheorem": "Discv5.SendWhoareyou.reference_agrees",
+        "publicTheorem": "Crypto.AES128CTR.RISCV64.wrapper_success_public_trace"
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SendWhoareyouRISCV64",
+      "requirements": "Discv5.SendWhoareyou.RISCV64.requirements",
+      "proofModule": "Equal.Discv5SendWhoareyouRISCV64"
+    },
+    {
+      "function": "discv5_send_whoareyou",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",
       "entryAlignment": 4,
