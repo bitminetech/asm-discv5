@@ -39,6 +39,9 @@ def pairAction (wire : ByteArray) (rows : Array Record) (i : Nat) :=
 def Iteration (s : Cpu) (off : Nat) (wire : ByteArray) (rows : Array Record)
     (i n : Nat) (m m' : Mem) : Prop :=
   ∃ start after, Unchanged m start (outputBase s) 3208 ∧
+    (∀ j, ∀ hj : j < wire.size,
+      (pairMemory s start n (recordAt rows i) (recordAt rows (i+1))).read
+        (dataBase s off + BitVec.ofNat 64 j) = wire[j].toBitVec) ∧
     fieldEffect s off wire (recordAt rows (i+1))
       (pairMemory s start n (recordAt rows i) (recordAt rows (i+1))) after (pairAction wire rows i) ∧
     Unchanged after m' (outputBase s) 3208
@@ -89,8 +92,9 @@ theorem ScanState.iterate (r : ScanState s t a off wire rows)
       have same : localRead s z.mem 24 = localRead s v.mem 24 :=
         (p.frame.frame.locals.word (j := 24) (by decide)).trans setup.flags
       rw [same]; rfl
-    rw [p.writes] at effect
+    have bytes := (p.frame.wireBytes.payload r.bytes).bytes
+    rw [p.writes] at effect bytes
     exact ⟨u, path.trans (.parent last), final, .inr ⟨good, ⟨done, ptr, num, prevKey, mask⟩,
-      ⟨t.mem, y.mem, setup.unchanged, effect, unchanged⟩⟩⟩
+      ⟨t.mem, y.mem, setup.unchanged, bytes, effect, unchanged⟩⟩⟩
 
 end Discv5.ENRDecode.X86_64

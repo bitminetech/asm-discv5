@@ -33,7 +33,7 @@ variable {prev : Option Record} {flags : Val}
 
 inductive PairWalk (s : Cpu) (off : Nat) (wire : ByteArray) (rows : Array Record) :
     Nat → Nat → Val → Option Record → Mem → Mem → Bool → Prop
-  | endRows {i n flags prev m} (done : rows.size ≤ i) :
+  | endRows {i n flags prev m} (done : rows.size ≤ i) (count : pairCount s m = n) :
       PairWalk s off wire rows i n flags prev m m (decide (flags = 3))
   | invalid {i n flags prev m last} (inside : i < rows.size) (bad : ¬Admits wire rows prev i n) :
       PairWalk s off wire rows i n flags prev m last false
@@ -67,7 +67,7 @@ theorem Cursor.walk {t : Cpu} {i n : Nat} {flags : Val} {prev : Option Record}
   by_cases done : rows.size ≤ i
   · obtain ⟨u, path, state, mem, branch⟩ := c.finish r ctx img done
     refine ⟨u, decide (flags = 3), path, state, ?_, ?_⟩
-    · rw [mem]; exact .endRows done
+    · rw [mem]; exact .endRows done c.count
     · simpa using branch
   have inside := Nat.lt_of_not_ge done
   obtain ⟨v, first, state, step⟩ := c.step r ctx img wf parsed inside
