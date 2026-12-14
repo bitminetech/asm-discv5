@@ -30,10 +30,13 @@ LOCAL_DATA = [{"name": "protocol", "site": PROTOCOL_SITE, "view": "Discv5.Packet
 demand = SEND["demand"]
 
 
+def decoder_symbol(system):
+    return f"_{SYMBOL}" if system == "macos" else SYMBOL
+
+
 def bind_decoder(image, body, archive):
     system = image.os_name
-    symbol = "_" + SYMBOL if system == "macos" else SYMBOL
-    base = image.address(symbol)
+    base = image.address(decoder_symbol(system))
     original = image.read(base, len(body))
     normalized = bytearray(original)
     relocations = {}
@@ -123,7 +126,7 @@ def check(build, crypto, root=ARM["ROOT"], expected_body=None, expected_copy=Non
                f"{aes_obj}: modeled AES images differ")
         record = {
             "profile": f"{system}-sysv-amd64-position-independent-core-imported-call",
-            "symbol": SYMBOL, "nativeSymbol": SEND["symbol_name"](system, SYMBOL),
+            "symbol": SYMBOL, "nativeSymbol": decoder_symbol(system),
             "loadMapping": "pc = linked symbol address + image loader slide + instruction offset",
             "dependencySHA256": digest(aes_obj),
         }
@@ -178,7 +181,7 @@ def check_receipt(target, record):
     system = target.removesuffix("-x86_64")
     demand(system in SEND["RELOCATIONS"] and target == f"{system}-x86_64"
            and record["profile"] == f"{system}-sysv-amd64-position-independent-core-imported-call"
-           and record["symbol"] == SYMBOL and record["nativeSymbol"] == SEND["symbol_name"](system, SYMBOL),
+           and record["symbol"] == SYMBOL and record["nativeSymbol"] == decoder_symbol(system),
            f"{target}: packet decoder image or ABI differs")
     for kind in ("archive", "runner", "node"):
         row = record[kind]
