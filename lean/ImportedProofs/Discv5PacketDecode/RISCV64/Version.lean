@@ -16,7 +16,11 @@ theorem staticBE16_zero (s : CPU) (position : Addr) :
   unfold staticBE16
   generalize s.mem.read8 position = hi
   generalize s.mem.read8 (position + 1#64) = lo
-  bv_decide
+  rw [BitVec.or_eq_zero_iff]
+  simp only [← BitVec.toNat_inj, BitVec.toNat_shiftLeft, BitVec.zeroExtend,
+    BitVec.toNat_setWidth_of_le (show 8 ≤ 64 by decide),
+    Nat.shiftLeft_eq, BitVec.toNat_ofNat]
+  omega
 
 def staticBE16Instructions (offset : Addr) (dest : Reg) : List Instruction :=
   [⟨.load .byte 5 22 offset, 4⟩, ⟨.load .byte 6 22 (offset + 1#64), 4⟩,

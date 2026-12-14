@@ -102,7 +102,9 @@ theorem load_be_finish_shape {s : CPU} {base : Addr}
   simp (config := {decide := true}) [LeafLocalPath, loadBEFinish, loadBEInstruction, loadBEOp,
     run, Instruction.step,
     Branch.taken, Op.accesses, CPU.advance, pc_put, reg_put, zero, pc, count, BitVec.add_assoc]
-  bv_decide
+  exact Discv5.Reseed.RISCV64.return_alignment _ (by
+    have low := congrArg BitVec.toNat aligned
+    simpa [BitVec.toNat_and, Nat.and_one_is_mod] using low)
 
 def loadBERounds : Nat → List (Fin 10)
   | 0 => [1,8,9]
