@@ -1015,8 +1015,44 @@ def prepare_rlp(trusted):
         raise ValueError("unreviewed asm-rlp source or toolchain")
 
 
+def supplier_roots(supplier):
+    # Never transfer Git metadata, source trees, the local overlay or a proof verdict.
+    roots = [Path(".lake")]
+    roots.extend(sorted(path.relative_to(supplier) for path in
+                        (supplier / ".lake/packages").glob("*/.lake") if path.is_dir()))
+    return [root / "build" / sub for root in roots for sub in ("lib/lean", "ir")
+            if (supplier / root / "build" / sub).is_dir()]
+
+
+def supplier_digest(path, revision, supplier_revision, targets):
+    identity = [revision, supplier_revision, sorted(targets)]
+    digest = hashlib.sha256(json.dumps(identity, separators=(",", ":")).encode() + b"\n")
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def stage_supplier(supplier, targets, archive, revision):
+    roots = supplier_roots(supplier)
+    if Path(".lake/build/lib/lean") not in roots:
+        raise ValueError("missing compiled RISC-V supplier")
+    subprocess.run(["tar", "--hard-dereference", "-I", "zstd -T2 -3", "-cf", archive, *roots],
+                   cwd=supplier, check=True)
+    return supplier_digest(archive, revision, git(supplier, "rev-parse", "HEAD"), targets)
+
+
+def restore_supplier(supplier, targets, archive, revision, digest):
+    # Only the producer job in this run supplies this digest. Bind the reviewed
+    # checkout and the requested closure as well as the complete archive.
+    actual = supplier_digest(archive, revision, git(supplier, "rev-parse", "HEAD"), targets)
+    if actual != digest:
+        raise ValueError("wrong RISC-V supplier build or target inventory")
+    subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=supplier, check=True)
+
+
 def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,
-                            *, enr=False, identity=True):
+                            *, enr=False, identity=True, stage=None, restore=None):
     """Build one ISA's Identity closure in a fresh environment with audited providers."""
     if isa not in VERIFY or not supporting or not inherited_path:
         raise ValueError("Identity requires a registered architecture, Hash overlay, and support inventory")
@@ -1092,8 +1128,13 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         visit(module, modules)
     if any(module not in modules for module in supporting):
         raise ValueError(f"the pinned {isa} identity environment did not resolve its support sources")
+    if restore is not None:
+        restore_supplier(supplier, upstream, *restore)
+    # Lake must validate the full closure even on the second runner.
     subprocess.run(["lake", "build", *(f"+{module}:olean" for module in sorted(upstream))],
                    cwd=supplier, check=True)
+    if stage is not None:
+        return stage_supplier(supplier, upstream, *stage)
     supplier_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=supplier,
                                            text=True).strip()
     def manifest_packages(provider):

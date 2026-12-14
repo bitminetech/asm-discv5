@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,6 +117,53 @@ class Reporting(unittest.TestCase):
         path.write_text('{"checked": [], "checked": []}')
         with self.assertRaisesRegex(ValueError, "duplicate"):
             ticks["checked_proofs"](path, {})
+
+    def test_supplier_handoff_isolated_to_pinned_riscv_identity(self):
+        handoff = check["supplier_handoff"]
+        args = SimpleNamespace(scope="id-verify-riscv64", revision="1" * 40, riscv_source=None,
+                               stage_supplier=Path("build.tar.zst"), restore_supplier=None)
+        self.assertEqual(handoff(args), ((args.stage_supplier, args.revision), None))
+        args.restore_supplier = ("build.tar.zst", "a" * 64)
+        with self.assertRaisesRegex(ValueError, "same job"):
+            handoff(args)
+        args.stage_supplier = None
+        self.assertEqual(handoff(args), (None, (Path("build.tar.zst").resolve(), args.revision, "a" * 64)))
+        args.restore_supplier = ("build.tar.zst", "")
+        with self.assertRaisesRegex(ValueError, "digest"):
+            handoff(args)
+        for scope in ("riscv64", "arm64", "all", "enr-decode", "id-verify-x86_64"):
+            args.scope = scope
+            with self.assertRaisesRegex(ValueError, "scope"):
+                handoff(args)
+
+    def test_supplier_digest_binds_both_revisions_targets_and_bytes(self):
+        fn = check["IMPORTED"]["supplier_digest"]
+        archive = Path("build.tar.zst")
+        archive.write_bytes(b"archive")
+        claims = ["Proofs.A", "Proofs.B"]
+        expected = fn(archive, "review", "source", claims)
+        self.assertEqual(fn(archive, "review", "source", reversed(claims)), expected)
+        self.assertNotEqual(fn(archive, "old", "source", claims), expected)
+        self.assertNotEqual(fn(archive, "review", "old", claims), expected)
+        self.assertNotEqual(fn(archive, "review", "source", claims[:1]), expected)
+        archive.write_bytes(b"changed")
+        self.assertNotEqual(fn(archive, "review", "source", claims), expected)
+        restore = check["IMPORTED"]["restore_supplier"]
+        with patch.dict(restore.__globals__, {"git": lambda *_: "source"}), patch("subprocess.run") as unpack:
+            with self.assertRaisesRegex(ValueError, "wrong RISC-V supplier"):
+                restore(Path(), claims, archive, "review", expected)
+            unpack.assert_not_called()
+
+    def test_supplier_build_cannot_issue_a_fragment(self):
+        workflow = (ROOT / check["WORKFLOW"]).read_text()
+        self.assertIn("if: github.job != 'riscv-provider'", workflow)
+        self.assertIn("needs.riscv-provider.outputs.digest", workflow)
+        self.assertIn("needs.riscv-provider.outputs.artifact", workflow)
+        needs = panels["needs_of"](ROOT / check["WORKFLOW"])
+        self.assertIn("riscv-provider", needs["riscv-identity"])
+        self.assertIn("riscv-identity", needs["equal"])
+        self.assertIn("equal-check", needs["equal"])
+        self.assertIn("equal", needs["results"])
 
     def test_manifest_matches_independent_registry(self):
         claims = check["read_claims"](ROOT)
@@ -251,6 +299,7 @@ class Reporting(unittest.TestCase):
         jobs = [{"name": f"equal-check ({scope})", "status": "completed", "conclusion": "success",
                  "started_at": "2026-12-01T00:00:00Z", "completed_at": "2026-12-01T00:00:10Z"}
                 for scope in check["EQUAL_SCOPES"]]
+        jobs.append({**jobs[0], "name": "riscv-provider"})
         jobs[0]["conclusion"] = "failure"
         _, groups, _ = panels["ci_rows"](jobs)
         rows = dict(groups)["Proofs"]

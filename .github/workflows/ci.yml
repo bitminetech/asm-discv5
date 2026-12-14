@@ -312,13 +312,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [arm64, x86_64, riscv64, id-verify, id-verify-x86_64, id-verify-riscv64, enr-decode]
+        scope: [arm64, x86_64, riscv64, id-verify, id-verify-x86_64, enr-decode]
     env:
       # Keep concurrent Lake compilations within the runner memory budget.
       LEAN_NUM_THREADS: "2"
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
       DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-    steps:
+      EQUAL_SCOPE: ${{ matrix.scope }}
+    steps: &equal-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ env.DISCV5_CANDIDATE_COMMIT }}
@@ -331,7 +332,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with: { name: linked-macos-x86_64, path: build/macos-x86_64 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
-        if: startsWith(matrix.scope, 'id-verify')
+        if: startsWith(env.EQUAL_SCOPE, 'id-verify')
         with: { name: vectors, path: "${{ runner.temp }}/id-verify-vectors" }
       - name: Check out the independently selected revision
         run: |
@@ -355,11 +356,25 @@ jobs:
           mkdir "$RUNNER_TEMP/lean"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/lean" --strip-components=1
           echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
-      - name: Check pinned statements, axioms, fresh kernel, and exact artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: github.job == 'riscv-identity'
+        with:
+          artifact-ids: ${{ env.SUPPLIER_ARTIFACT }}
+          path: ${{ runner.temp }}
+          merge-multiple: true
+      - name: Build pinned providers and check the selected scope
+        id: verify
         env:
           VERIFIER_IMAGE: ${{ needs.equal-verifier-image.outputs.image }}
-          EQUAL_SCOPE: ${{ matrix.scope }}
         run: |
+          transfer=()
+          output="$RUNNER_TEMP/fragment.json"
+          if [[ "$GITHUB_JOB" == riscv-provider ]]; then
+            transfer=(--stage-supplier "$RUNNER_TEMP/supplier.tar.zst")
+            output="$RUNNER_TEMP/supplier.digest"
+          elif [[ "$GITHUB_JOB" == riscv-identity ]]; then
+            transfer=(--restore-supplier "$RUNNER_TEMP/supplier.tar.zst" "$SUPPLIER_DIGEST")
+          fi
           vector_args=()
           if [[ "$EQUAL_SCOPE" == id-verify* ]]; then
             vector_args=(--id-verify-vectors "$RUNNER_TEMP/id-verify-vectors/handshake.bin")
@@ -367,17 +382,58 @@ jobs:
           python3 -I "$RUNNER_TEMP/discv5-expected/tests/runner/check_equal.py" \
             --candidate "$GITHUB_WORKSPACE" --commit "$DISCV5_CANDIDATE_COMMIT" \
             --trusted "$RUNNER_TEMP/discv5-expected" --revision "$DISCV5_EXPECTED_COMMIT" \
-            --build "$GITHUB_WORKSPACE/build" --output "$RUNNER_TEMP/fragment.json" \
+            --build "$GITHUB_WORKSPACE/build" --output "$output" "${transfer[@]}" \
             --scope "$EQUAL_SCOPE" --verifier-image "$VERIFIER_IMAGE" "${vector_args[@]}"
+          if [[ "$GITHUB_JOB" == riscv-provider ]]; then
+            echo "digest=$(cat "$output")" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: github.job == 'riscv-provider'
+        id: supplier
         with:
-          name: equal-fragment-${{ matrix.scope }}
+          name: riscv-supplier-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/supplier.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: github.job != 'riscv-provider'
+        with:
+          name: equal-fragment-${{ env.EQUAL_SCOPE }}
           path: ${{ runner.temp }}/fragment.json
           if-no-files-found: error
 
+  # Split the cold supplier build from verification to fit the six-hour job limit.
+  # Only the second job can issue a receipt, after the usual complete checks.
+  riscv-provider:
+    needs: [build, macos, equal-verifier-image]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: id-verify-riscv64
+    steps: *equal-steps
+    outputs:
+      artifact: ${{ steps.supplier.outputs.artifact-id }}
+      digest: ${{ steps.verify.outputs.digest }}
+
+  riscv-identity:
+    name: equal-check (id-verify-riscv64)
+    needs: [riscv-provider, equal-verifier-image]
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: id-verify-riscv64
+      SUPPLIER_DIGEST: ${{ needs.riscv-provider.outputs.digest }}
+      SUPPLIER_ARTIFACT: ${{ needs.riscv-provider.outputs.artifact }}
+    steps: *equal-steps
+
   equal:
-    needs: [equal-verifier-image, equal-check]
-    if: ${{ !cancelled() && needs.equal-verifier-image.result == 'success' && needs.equal-check.result == 'success' }}
+    needs: [equal-verifier-image, equal-check, riscv-identity]
+    if: ${{ !cancelled() && needs.equal-verifier-image.result == 'success' && needs.equal-check.result == 'success' && needs.riscv-identity.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
@@ -420,7 +476,7 @@ jobs:
   # On a push to main, commit them when they changed. When main has moved on,
   # the push is skipped: the newer run writes the tables then.
   results:
-    needs: [build, linux, windows, macos, lean-support, byte-helper-images, equal-verifier-image, equal-check, equal]
+    needs: [build, linux, windows, macos, lean-support, byte-helper-images, equal-verifier-image, equal-check, riscv-provider, riscv-identity, equal]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
