@@ -300,10 +300,13 @@ class Reporting(unittest.TestCase):
         source = check["IMPORTED"]["rlp_source"](args.trusted, "RlpReference.Types")
         source.parent.mkdir(parents=True)
         source.touch()
+        local = args.trusted / "lean/Reference/Discv5ENRDecode.lean"
+        local.parent.mkdir(parents=True)
+        local.touch()
         validate = check["check_pinned_dependencies"]
         with patch("subprocess.run"):
             for proof in ("Equal.Discv5ENRDecodeARM64", "Equal.Discv5ENRDecodeX86_64"):
-                deps = f"DEPENDENCY {proof}\nDEPENDENCY RlpReference.Types"
+                deps = f"DEPENDENCY {proof}\nDEPENDENCY Reference.Discv5ENRDecode\nDEPENDENCY RlpReference.Types"
                 validate(args, deps, {proof})
                 with self.assertRaisesRegex(ValueError, "unexpected RLP"):
                     validate(args, deps + "Missing", {proof})
