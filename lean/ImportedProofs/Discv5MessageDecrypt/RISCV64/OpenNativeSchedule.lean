@@ -113,7 +113,7 @@ theorem native_path_in_user_mode {base : Addr} (call : Invocation base) {s out l
       ctr_schedule_in_user_mode scheduled (aes_live_code call held agree code) codeScope scheduleRights
         (aes_executable call) seen platform view system rights metadata (peers.take front.length)
         (by simp [List.length_take, Nat.min_eq_left bound])
-    apply extend (front := front) (peers := peers) ⟨_, _, _, first, v, same, sys, ram, pr⟩
+    apply extend (front := front) (peers := peers) ⟨_, _, _, first.native, v, same, sys, ram, pr⟩
     intro actual next v k sys ram rights
     exact ih v k (system.trans sys) rights (metadata.trans ram) (tick + front.length)
       (peers.drop front.length) (by simp [split])
