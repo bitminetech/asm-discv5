@@ -1,5 +1,5 @@
 import ImportedProofs.Discv5ENRDecode.X86TraceAppend
-import ImportedProofs.Discv5ENRDecode.X86RootCheck
+import ImportedProofs.Discv5ENRDecode.X86TraceRoot
 import ImportedProofs.Discv5ENRDecode.X86SignatureSetup
 
 namespace Discv5.ENRDecode.X86_64
@@ -21,31 +21,6 @@ set_option maxHeartbeats 4500000
 
 variable {s t u v : Cpu} {a b : Authority} {rows : Array Rlp.Reference.Record}
 
-
-private theorem table_trace {s t : Cpu} (ls : s.ms = none) (lt : t.ms = none)
-    (pc : s.rip = t.rip) (rbp : s.regs.rbp = t.regs.rbp) (rsp : s.regs.rsp = t.regs.rsp) :
-    parentTrace rootOps s = parentTrace rootOps t := by
-  public_regs s t
-
-private theorem kind_trace {s t : Cpu} (ls : s.ms = none) (lt : t.ms = none)
-    (pc : s.rip = t.rip) (r14 : s.regs.r14 = t.regs.r14) :
-    parentTrace (Block.at118.ops.drop 5) s = parentTrace (Block.at118.ops.drop 5) t := by
-  public_regs s t
-
-theorem trace118 (l : ParseRegisters s t) (r : ParseRegisters u v)
-    (tl : Table s t.mem rows) (tr : Table u v.mem rows)
-    (gl : TableRights s a) (gr : TableRights u b)
-    (pc : t.rip = v.rip) (sp : s.regs.rsp = u.regs.rsp) (scratch : s.regs.rsi = u.regs.rsi) :
-    parentTrace Block.at118.ops t = parentTrace Block.at118.ops v := by
-  have first := run_root_setup l tl gl
-  have last := run_root_setup r tr gr
-  change parentTrace (rootOps ++ Block.at118.ops.drop 5) t = parentTrace (rootOps ++ Block.at118.ops.drop 5) v
-  rw [parent_split, parent_split, first.effect, last.effect]
-  exact congrArg₂ List.append
-    (table_trace l.live r.live pc (l.scratch.trans (scratch.trans r.scratch.symm))
-      (l.stack.trans ((congrArg (· - 104#64) sp).trans r.stack.symm)))
-    (kind_trace first.live last.live (congrArg (· + 22#64) pc)
-      (congrArg (fun p : Val => p + 480#64 + 24#64) scratch))
 
 def sigRead : List Instr := [⟨.mov .q (.reg .rcx) (.mem (baseAddress .rsp 40)), 5⟩]
 

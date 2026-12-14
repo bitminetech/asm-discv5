@@ -79,12 +79,16 @@ theorem Parsed.reject (p : Parsed base layout a s t u extent off wire len trace)
     {failure : Status} (bad : Discv5.RLPDecode.reference .enr wire = .error failure) :
     reference size wire = .invalidRecord ∧
     ∃ seen out, Limited 32 (family base layout) a u seen out ∧
+      seen = blockEvents base .at109 {} ++ rejectEvents base s ∧
       Returned s (badRecord (afterParse u)) out ∧ out.regs.get .rax = 4 ∧ out.mem = u.mem := by
   obtain ⟨steps, f⟩ := p.status_replay run h sep
   have pc : (afterParse u).rip = base + 1158#64 := by
     simp only [afterParse, if_neg (p.error_status bad), p.pc, BitVec.add_assoc]; rfl
   have image := steps.keeps_code ⟨h.code.code, h.code.separate⟩ (p.image run h sep)
-  obtain ⟨_, out, ⟨tail, tailBound⟩, returned, status, mem⟩ := h.toEntryRights.reject pc f image
-  exact ⟨malformedRecordReference enough len bad, _, out, ⟨steps.append tail, by count_steps⟩, returned, status, mem⟩
+  obtain ⟨_, out, ⟨tail, tailBound⟩, tailEq, returned, status, mem⟩ := h.toEntryRights.reject pc f image
+  have firstEq : parentTrace Block.at109.ops u = blockEvents base .at109 {} :=
+    trace109 (p.after run).live rfl p.pc
+  exact ⟨malformedRecordReference enough len bad, _, out, ⟨steps.append tail, by count_steps⟩,
+    by rw [firstEq, tailEq], returned, status, mem⟩
 
 end Discv5.ENRDecode.X86_64

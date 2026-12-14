@@ -1,6 +1,10 @@
 import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86FieldTest
 
+import ImportedProofs.Discv5ENRDecode.X86OrderEvents
+import ImportedProofs.Discv5ENRDecode.X86TraceEntry
+import ImportedProofs.Discv5ENRDecode.X86TracePrefix
+
 namespace Discv5.ENRDecode.X86_64
 
 open X86
@@ -46,11 +50,19 @@ theorem check_signature_length (r : AtRoot s t rows) (g : TableRights s a)
 set_option maxRecDepth 16000
 set_option maxHeartbeats 4000000
 
+def signatureCheckEvents (base : Val) (s : Cpu) (rows : Array Record) :=
+  let first := blockEvents base .at150 {rsp := localBase s}
+  let both := first ++ blockEvents base .at161 {r14 := rootAddress s}
+  if rows.size ≤ 1 then first else if (recordAt rows 1).kind = .bytes then
+    both ++ blockEvents base .at175 {rcx := rowPtr s 1}
+  else both
+
 theorem signature_checked {wire : ByteArray} (wf : WellFormed rows wire)
     (size : wire.size ≤ 300) (pc : t.rip = base + 150#64) (r : AtRoot s t rows)
     (g : TableRights s a) (image : loaded (chunks layout) base t)
     (code : CodeAuthority (chunks layout) base a) :
-    ∃ trace u, Limited 32 (family base layout) a t trace u ∧ AtRoot s u rows ∧
+    ∃ trace u, Limited 32 (family base layout) a t trace u ∧ trace = signatureCheckEvents base s rows ∧
+      AtRoot s u rows ∧
       u.regs.get .r13 = t.regs.get .r13 ∧ u.mem = t.mem ∧
       ((signatureShape rows ∧ u.rip = base + 186#64 ∧ u.regs.get .rcx = rowPtr s 1) ∨
        (¬signatureShape rows ∧ u.rip = base + 1158#64)) := by
@@ -58,10 +70,13 @@ theorem signature_checked {wire : ByteArray} (wf : WellFormed rows wire)
   obtain ⟨test, ready, step⟩ := r.checkCount g 1 (by decide) 997
     (by simp only [pc, BitVec.add_assoc]; exact target)
   have first := Run.replay (b := .at150) test pc image code
+  have firstEq : parentTrace Block.at150.ops t = blockEvents base .at150 {rsp := localBase s} :=
+    trace150 r.regs.live rfl pc r.regs.stack
   rw [pc] at step
   by_cases short : rows.size ≤ 1
   · rw [if_pos short] at step
-    exact ⟨_, _, ⟨first, by count_steps⟩, ready, rfl, rfl, .inr ⟨fun ok => by have := ok.1; omega,
+    exact ⟨_, _, ⟨first, by count_steps⟩,
+      by simp only [signatureCheckEvents, if_pos short, firstEq], ready, rfl, rfl, .inr ⟨fun ok => by have := ok.1; omega,
       step.trans (by simp [BitVec.add_assoc])⟩⟩
   rw [if_neg short] at step
   have inside : 1 < rows.size := by omega
@@ -70,6 +85,8 @@ theorem signature_checked {wire : ByteArray} (wf : WellFormed rows wire)
     (by simp only [pc', BitVec.add_assoc]; exact target)
   have second := first.append (Run.replay (b := .at161) test' pc'
     (first.keeps_code ⟨code.code, code.separate⟩ image) code)
+  have midEq : parentTrace Block.at161.ops (checkCount t 1 997) =
+      blockEvents base .at161 {r14 := rootAddress s} := trace161 ready.regs.live rfl pc' ready.root
   rw [pc'] at next
   by_cases bytes : (recordAt rows 1).kind = .bytes
   · rw [if_pos bytes] at next
@@ -81,11 +98,15 @@ theorem signature_checked {wire : ByteArray} (wf : WellFormed rows wire)
     obtain ⟨last, final, key, dest⟩ := check_signature_length ready' g middle target cursor inside length
     have done := second.append (Run.replay (b := .at175) last middle
       (second.keeps_code ⟨code.code, code.separate⟩ image) code)
-    refine ⟨_, _, ⟨done, by count_steps⟩, final, rfl, rfl, ?_⟩
+    have lastEq : parentTrace Block.at175.ops (checkKind (checkCount t 1 997) 1 983) =
+        blockEvents base .at175 {rcx := rowPtr s 1} := trace175 ready'.regs.live rfl middle cursor
+    refine ⟨_, _, ⟨done, by count_steps⟩,
+      by simp only [signatureCheckEvents, if_neg short, if_pos bytes, firstEq, midEq, lastEq], final, rfl, rfl, ?_⟩
     by_cases right : (recordAt rows 1).length = 64
     · exact .inl ⟨⟨inside, bytes, right⟩, dest.trans (if_pos right), key⟩
     · exact .inr ⟨fun ok => right ok.2.2, dest.trans (if_neg right)⟩
   · rw [if_neg bytes] at next
-    exact ⟨_, _, ⟨second, by count_steps⟩, ready', rfl, rfl, .inr ⟨fun ok => bytes ok.2.1, next.trans (by simp [BitVec.add_assoc])⟩⟩
+    exact ⟨_, _, ⟨second, by count_steps⟩,
+      by simp only [signatureCheckEvents, if_neg short, if_neg bytes, firstEq, midEq], ready', rfl, rfl, .inr ⟨fun ok => bytes ok.2.1, next.trans (by simp [BitVec.add_assoc])⟩⟩
 
 end Discv5.ENRDecode.X86_64

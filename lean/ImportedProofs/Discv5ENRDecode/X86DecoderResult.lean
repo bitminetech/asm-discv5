@@ -60,15 +60,15 @@ theorem DecoderContext.from_parse (d : DecoderContext base layout a pointAuth ve
   have h := d.scan.mapping
   cases parsed : Discv5.RLPDecode.reference .enr wire with
   | error failure =>
-    obtain ⟨bad, _, out, steps, returned, status, _⟩ := p.reject run h d.separate enough parsed
+    obtain ⟨bad, _, out, steps, traceEq, returned, status, _⟩ := p.reject run h d.separate enough parsed
     exact ⟨out, .relax (.parent steps) (by unfold recordBudget; omega), .invalid returned status enough bad⟩
   | ok rows =>
     rcases p.prefix_result run h d.separate d.scan.table d.scan.input d.scan.load d.scan.valid parsed enough with
-      ⟨bad, _, _, _, out, steps, returned, status, _⟩ |
-      ⟨shape, _, v, z, _, steps, call, pc, ready, _, _, regs, prepared⟩
+      ⟨bad, _, _, _, out, steps, traceEq, returned, status, _⟩ |
+      ⟨shape, _, v, z, _, steps, prefixEq, callPC, call, pc, ready, _, _, regs, prepared⟩
     · exact ⟨out, .relax (.parent steps) (by unfold recordBudget; omega), .invalid returned status enough bad⟩
     · have empty := p.blank run d.scan d.disjoint regs prepared call
-      have path : ScanPath base layout a u z 230 := .trans (.parent steps) (.load .sequence call)
+      have path := (ScanPath.parent steps).trans (.load .sequence call)
       have fixed := ((run.stable h.toClearRights).trans (p.stable d.write)).trans
         (show Stable a u z from path.keeps_unwritable)
       obtain ⟨out, tail, done⟩ := d.from_sequence enough parsed shape ready pc fixed empty
@@ -84,10 +84,10 @@ theorem DecoderEntry.execute (d : DecoderEntry base layout a pointAuth verifyAut
       obtain ⟨u, _, p⟩ := c.scan.mapping.parse clear inside
       obtain ⟨out, tail, done⟩ := c.from_parse fits clear p
       exact ⟨out, .trans (.clear clear) (.trans (.parse p) tail), done⟩
-    · obtain ⟨bad, t, _, _, out, clear, steps, returned, status, _⟩ := h.reject_length fits (by omega)
+    · obtain ⟨bad, t, _, _, out, clear, steps, traceEq, returned, status, _⟩ := h.reject_length fits (by omega)
       exact ⟨out, .relax (.trans (.clear clear) (.parent steps)) (by unfold instructionBudget; omega), .invalid returned status fits bad⟩
   · have short := Nat.lt_of_not_ge fits
-    obtain ⟨_, out, path, returned, status, frame⟩ := d.gate.small short
+    obtain ⟨_, out, path, smallEq, returned, status, frame⟩ := d.gate.small short
     have result : reference (scratchCapacity s) wire = .bufferTooSmall := by
       unfold reference referenceUsing
       rw [if_pos short]

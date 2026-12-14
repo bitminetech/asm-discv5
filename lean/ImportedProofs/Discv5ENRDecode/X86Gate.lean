@@ -1,6 +1,10 @@
 import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86Guard
 
+import ImportedProofs.Discv5ENRDecode.X86OrderEvents
+import ImportedProofs.Discv5ENRDecode.X86TraceEntry
+import ImportedProofs.Discv5ENRDecode.X86TraceExit
+
 namespace Discv5.ENRDecode.X86_64
 
 open X86
@@ -72,15 +76,38 @@ theorem EntryRights.finish (h : EntryRights base layout a s) {trace}
   exact ⟨prior.append (leave_replay pc image h.code
     (leave_grants f.live f.stack h.restore) facts.live), facts⟩
 
+def leaveEvents (base : Val) (s : Cpu) :=
+  blockEvents base .at1163 {rsp := s.regs.rsp - 104#64}
+
+theorem leave_events (f : Frame s t) (pc : t.rip = base + 1163#64) :
+    parentTrace leave t = leaveEvents base s := by
+  change parentTrace Block.at1163.ops t = _
+  exact trace1163 f.live rfl pc f.stack
+
+def checkEvents (base : Val) (s : Cpu) :=
+  blockEvents base .at0 {rsp := s.regs.rsp} ++ blockEvents base .at28 {rbp := s.regs.rsi}
+
+theorem EntryRights.events (h : EntryRights base layout a s) : checkedTrace s = checkEvents base s := by
+  have f := entry_effect s h.live
+  have pc : (execute entry s).rip = base + 28#64 := by rw [f.pc, h.pc]
+  have head : parentTrace entry s = blockEvents base .at0 {rsp := s.regs.rsp} := by
+    change parentTrace Block.at0.ops s = _
+    exact trace0 h.live rfl (by change s.rip = base + 0#64; simp [h.pc]) rfl
+  have last : parentTrace Block.at28.ops (execute entry s) = blockEvents base .at28 {rbp := s.regs.rsi} :=
+    trace28 f.live rfl pc f.scratch
+  rw [checkedTrace, head, last]; rfl
+
 theorem EntryRights.small (h : EntryRights base layout a s)
     (short : (s.mem.readSize .q (s.regs.get .rsi)).toNat < 10240) :
     ∃ trace out, Limited 48 (family base layout) a s trace out ∧
+      trace = checkEvents base s ++ leaveEvents base s ∧
       Returned s (checkedState s) out ∧ out.regs.get .rax = 1 ∧
       ∀ p, 48 ≤ (p - savedBase s).toNat → out.mem.read p = s.mem.read p := by
   obtain ⟨replay, returned⟩ := h.finish h.check h.frame (by rw [h.branch, if_pos short])
   refine ⟨_, _, ⟨replay, by
     simp only [checkedTrace, List.length_append, Crypto.P256.PointLoad.X86_64.parent_trace_length]
-    decide⟩, returned, returned.status.trans (entry_effect s h.live).status, ?_⟩
+    decide⟩, by rw [h.events, leave_events h.frame (by rw [h.branch, if_pos short] : (checkedState s).rip = base + 1163#64)],
+    returned, returned.status.trans (entry_effect s h.live).status, ?_⟩
   intro p outside
   rw [returned.memory]
   exact entered_frame_keeps s h.live p outside

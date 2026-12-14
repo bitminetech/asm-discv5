@@ -90,11 +90,11 @@ theorem DecoderEntry.framed (d : DecoderEntry base layout a pointAuth verifyAuth
       obtain ⟨_, run, _⟩ := path.observe
       exact ⟨out, path, done, run.stable (d.context enough small)⟩
     · have h := d.count enough
-      obtain ⟨bad, t, _, _, out, clear, steps, returned, status, _⟩ := h.reject_length enough (by omega)
+      obtain ⟨bad, t, _, _, out, clear, steps, traceEq, returned, status, _⟩ := h.reject_length enough (by omega)
       exact ⟨out, .relax (.trans (.clear clear) (.parent steps)) (by unfold instructionBudget; omega), .invalid returned status enough bad,
         (clear.stable h.toClearRights).trans steps.1.keeps_unwritable⟩
   · have short := Nat.lt_of_not_ge enough
-    obtain ⟨_, out, path, returned, status, unchanged⟩ := d.gate.small short
+    obtain ⟨_, out, path, smallEq, returned, status, unchanged⟩ := d.gate.small short
     have result : reference (scratchCapacity s) wire = .bufferTooSmall := by
       unfold reference referenceUsing
       rw [if_pos short]

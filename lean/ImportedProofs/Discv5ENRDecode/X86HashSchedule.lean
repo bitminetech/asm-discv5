@@ -32,7 +32,7 @@ open Discv5.Hash.X86_64 (keccak_child_state)
 
 def HashSchedule (base sha keccak : Val) (env : Environment outer) (tick : Nat)
     (s : Cpu) (n : Nat) (events : List Event) (out : Cpu) : Prop :=
-  let first := prefixEvents base sha keccak s n
+  let first := Discv5.Hash.X86_64.prefixEvents base sha keccak s n
   ∃ entered middle auth, LocalSchedule base env tick s first entered ∧
     ScheduledExecution keccak auth env (tick + first.length) entered events middle ∧
     LocalSchedule base env (tick + first.length + events.length) middle (finalEvents base s) out
@@ -55,7 +55,7 @@ theorem HashRun.schedule (run : HashRun base sha keccak sw kw a s out n events)
     exact ⟨fun p h => held p (read p h),
       fun p h => rights.write p (run.entry.writable p (write p h)), release, protect⟩
   obtain ⟨prepared, middle, ready, first, child, tail⟩ := run.segments
-  let pos := tick + (prefixEvents base sha keccak s n).length
+  let pos := tick + (Discv5.Hash.X86_64.prefixEvents base sha keccak s n).length
   obtain ⟨enterMem, prefixRun, atCall⟩ := first.schedule env wrapper (fun e h =>
     granted e (List.mem_append_left _ (List.mem_append_left _ h))) tick memory same
   cases child with

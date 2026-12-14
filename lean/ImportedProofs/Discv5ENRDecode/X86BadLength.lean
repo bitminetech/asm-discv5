@@ -77,24 +77,44 @@ theorem CountRights.checked (h : CountRights base layout a s wire)
     rw [← BitVec.toNat_inj, h.after_clear run]; rfl
   simp only [length_pc run.pc, empty, h.after_clear run]
 
+def lengthEvents (base : Val) (s : Cpu) (size : Nat) :=
+  let first := blockEvents base .at55 {rbx := s.regs.rdi}
+  if size = 0 then first else first ++ blockEvents base .at68 {}
+
+theorem CountRights.length_events (h : CountRights base layout a s wire)
+    (run : Cleared base layout a s t events) : lengthTrace t = lengthEvents base s wire.size := by
+  have firstEq : parentTrace Block.at55.ops t = blockEvents base .at55 {rbx := s.regs.rdi} :=
+    trace55 run.live rfl run.pc run.input
+  have empty : wireCount t = 0 ↔ wire.size = 0 := by
+    rw [← BitVec.toNat_inj, h.after_clear run]; rfl
+  simp only [lengthTrace, lengthEvents, empty, firstEq]
+  split
+  · rfl
+  next pos =>
+    have pc : (zeroChecked t).rip = base + 68#64 := by
+      simp only [zeroChecked, if_neg (mt empty.mp pos), run.pc, BitVec.add_assoc]; rfl
+    exact congrArg _ (show parentTrace Block.at68.ops (zeroChecked t) = blockEvents base .at68 {} from
+      trace68 run.live rfl pc)
+
 theorem CountRights.reject_length (h : CountRights base layout a s wire)
     (fits : 10240 ≤ (s.mem.readSize .q (s.regs.get .rsi)).toNat)
     (length : wire.size = 0 ∨ 300 < wire.size) :
     reference (s.mem.readSize .q (s.regs.get .rsi)).toNat wire = .invalidRecord ∧
     ∃ cleared trace seen out, Cleared base layout a s cleared trace ∧
       Limited 40 (family base layout) a cleared seen out ∧
+      seen = lengthEvents base s wire.size ++ rejectEvents base s ∧
       Returned s (badRecord (lengthState cleared)) out ∧ out.regs.get .rax = 4 ∧
       out.mem = cleared.mem := by
   obtain ⟨t, trace, run⟩ := h.toClearRights.clear fits
   obtain ⟨checked, frame, pc⟩ := h.checked run
   rw [if_pos length] at pc
   have image := checked.keeps_code ⟨h.code.code, h.code.separate⟩ (run.image h.toClearRights)
-  obtain ⟨seen, out, ⟨replay, tailBound⟩, returned, status, same⟩ := h.toEntryRights.reject pc frame image
+  obtain ⟨seen, out, ⟨replay, tailBound⟩, tailEq, returned, status, same⟩ := h.toEntryRights.reject pc frame image
   have memory : (lengthState t).mem = t.mem := by unfold lengthState; split <;> rfl
   exact ⟨reference_length fits length, t, trace, _, out, run, ⟨checked.append replay, by
     unfold lengthTrace
     dsimp only
-    split <;> count_steps⟩, returned, status,
+    split <;> count_steps⟩, by rw [h.length_events run, tailEq], returned, status,
     same.trans memory⟩
 
 end Discv5.ENRDecode.X86_64

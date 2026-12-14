@@ -27,13 +27,19 @@ variable {a : Authority} {base : Val} {layout : LinkLayout} {s t : Cpu} {rows : 
 set_option maxRecDepth 14000
 set_option maxHeartbeats 3000000
 
+def sequenceValueEvents (base ptr : Val) (s : Cpu) (row : Record) :=
+  let first := blockEvents base .at216 {rcx := rowPtr s 2}
+  if 8 < row.length then first else first ++
+    leadingEvents base (ptr + BitVec.ofNat 64 row.offset) (BitVec.ofNat 64 row.length)
+
 theorem sequence_value (pc : t.rip = base + 216#64) (r : AtRoot s t rows)
     (cursor : t.regs.get .rcx = rowPtr s 2) (g : TableRights s a)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a)
     (wf : WellFormed rows wire) (limit : wire.size ≤ 300)
     (header : 2 < rows.size ∧ (recordAt rows 2).kind = .bytes)
     (payload : Payload a t.mem (t.regs.get .r13) wire) :
-    ∃ trace u, Limited 48 (family base layout) a t trace u ∧ AtRoot s u rows ∧
+    ∃ trace u, Limited 48 (family base layout) a t trace u ∧
+      trace = sequenceValueEvents base (t.regs.get .r13) s (recordAt rows 2) ∧ AtRoot s u rows ∧
       u.regs.get .r13 = t.regs.get .r13 ∧ u.mem = t.mem ∧
       ((sequenceShape wire rows ∧ u.rip = base + 251#64 ∧
         u.regs.get .rdi = t.regs.get .r13 + BitVec.ofNat 64 (recordAt rows 2).offset ∧
@@ -46,8 +52,11 @@ theorem sequence_value (pc : t.rip = base + 216#64) (r : AtRoot s t rows)
   have bound : (recordAt rows 2).length ≤ 300 := by omega
   obtain ⟨steps, ready, start, count, dest⟩ := width_checked r g pc target cursor header.1 bound
   have first := Run.replay (b := .at216) steps pc image code
+  have firstEq : parentTrace Block.at216.ops t = blockEvents base .at216 {rcx := rowPtr s 2} :=
+    trace216 r.regs.live rfl pc cursor
   by_cases big : 8 < (recordAt rows 2).length
-  · exact ⟨_, _, ⟨first, by count_steps⟩, ready, rfl, rfl, .inr ⟨fun ok => Nat.not_le.mpr big ok.2.1,
+  · exact ⟨_, _, ⟨first, by count_steps⟩,
+    by simp only [sequenceValueEvents, if_pos big, firstEq], ready, rfl, rfl, .inr ⟨fun ok => Nat.not_le.mpr big ok.2.1,
       dest.trans (if_pos big)⟩⟩
   rw [if_neg big] at dest
   have read (nonempty : (sequenceWidth t).regs.get .rsi ≠ 0) :
@@ -57,13 +66,14 @@ theorem sequence_value (pc : t.rip = base + 216#64) (r : AtRoot s t rows)
       apply nonempty
       rw [count, zero]; rfl
     rw [start]; exact payload.read _ (by omega)
-  obtain ⟨seen, u, ⟨checked, testBound⟩, result, regs, memory, jump⟩ := leading_check ready dest
+  obtain ⟨seen, u, ⟨checked, testBound⟩, leadingEq, result, regs, memory, jump⟩ := leading_check ready dest
     (first.keeps_code ⟨code.code, code.separate⟩ image) code read
   have accepted := leading_iff fit limit count (by
     intro inside
     rw [start]; exact payload.bytes _ inside)
   have word : u.regs.get .r13 = t.regs.get .r13 := by rw [regs]; rfl
-  refine ⟨_, _, ⟨first.append checked, by count_steps⟩, result, word, memory, ?_⟩
+  refine ⟨_, _, ⟨first.append checked, by count_steps⟩,
+    by simp only [sequenceValueEvents, if_neg big, firstEq, leadingEq, start, count], result, word, memory, ?_⟩
   by_cases canonical : leadingValid wire (recordAt rows 2)
   · rw [if_pos (accepted.mpr canonical)] at jump
     exact .inl ⟨⟨header, Nat.le_of_not_gt big, canonical⟩, jump, by rw [regs, start], by rw [regs, count]⟩

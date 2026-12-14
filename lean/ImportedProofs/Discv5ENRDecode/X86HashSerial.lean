@@ -47,24 +47,24 @@ theorem serial_segment (path : LocalPath base s events out)
 
 theorem HashRun.segments (run : HashRun base sha keccak sw kw a s out n events) :
     ∃ prepared middle, Prepared base sw kw s prepared n ∧
-      LocalPath base s (prefixEvents base sha keccak s n) (childState base prepared sha keccak) ∧
+      LocalPath base s (Discv5.Hash.X86_64.prefixEvents base sha keccak s n) (childState base prepared sha keccak) ∧
       DigestExecution base sha keccak prepared (messageAt s n)
         (Discv5.Hash.X86_64.noPeer (scope s n base sha keccak))
-        (prefixEvents base sha keccak s n).length (childState base prepared sha keccak).mem middle events ∧
+        (Discv5.Hash.X86_64.prefixEvents base sha keccak s n).length (childState base prepared sha keccak).mem middle events ∧
       LocalPath base middle (finalEvents base s) out := by
   have entry := run.entry
   obtain ⟨prepared, ready⟩ := checked_preparation entry
   obtain ⟨setup, setupGrant⟩ := audited_prefix entry ready
   obtain ⟨call, callGrant⟩ := audited_call entry ready
   have path := setup.append call
-  have grants : ∀ e ∈ prefixEvents base sha keccak s n, AllowedEvent (scope s n base sha keccak) e := by
+  have grants : ∀ e ∈ Discv5.Hash.X86_64.prefixEvents base sha keccak s n, AllowedEvent (scope s n base sha keccak) e := by
     apply append_owned setupGrant
     intro e member
     obtain rfl := List.mem_singleton.mp member
     exact callGrant
   obtain ⟨inst, middle, seen, stage⟩ :=
     checked_digest_stage entry ready (Discv5.Hash.X86_64.noPeer (scope s n base sha keccak))
-      (prefixEvents base sha keccak s n).length (childState base prepared sha keccak).mem
+      (Discv5.Hash.X86_64.prefixEvents base sha keccak s n).length (childState base prepared sha keccak).mem
       (KeepsBorrowed.refl _ _)
   obtain ⟨last, returned, resume⟩ := checked_return_stage entry stage
   obtain ⟨tail, allowed, _, _⟩ := Discv5.Hash.X86_64.audited_suffix entry ready stage returned resume

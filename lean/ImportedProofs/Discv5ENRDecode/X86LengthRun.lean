@@ -74,9 +74,12 @@ theorem bad_record (t : Cpu) (live : t.ms = none) :
   rw [step_mov_reg_imm _ _ _ live]
   rfl
 
+def rejectEvents (base : Val) (s : Cpu) :=
+  blockEvents base .at1158 {} ++ leaveEvents base s
+
 theorem EntryRights.reject (h : EntryRights base layout a s)
     (pc : t.rip = base + 1158#64) (f : Frame s t) (image : loaded (chunks layout) base t) :
-    ∃ events out, Limited 16 (family base layout) a t events out ∧
+    ∃ events out, Limited 16 (family base layout) a t events out ∧ events = rejectEvents base s ∧
       Returned s (badRecord t) out ∧ out.regs.get .rax = 4 ∧ out.mem = t.mem := by
   have first := Block.replay .at1158 pc image h.code ⟨⟨[], rfl, by simp⟩, trivial⟩
     (by rw [bad_record t f.live]; exact f.live)
@@ -87,9 +90,10 @@ theorem EntryRights.reject (h : EntryRights base layout a s)
   have done := leave_effect s (badRecord t) post.live h.target post.stack post.link post.saved
   have tail := leave_replay top (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code
     (leave_grants post.live post.stack h.restore) done.live
+  have firstEq : parentTrace Block.at1158.ops t = blockEvents base .at1158 {} := trace1158 f.live rfl pc
   exact ⟨_, _, ⟨first.append tail, by
     rw [List.length_append, Crypto.P256.PointLoad.X86_64.parent_trace_length,
       Crypto.P256.PointLoad.X86_64.parent_trace_length]
-    decide⟩, done, done.status, done.memory⟩
+    decide⟩, by rw [firstEq, leave_events post top]; rfl, done, done.status, done.memory⟩
 
 end Discv5.ENRDecode.X86_64
