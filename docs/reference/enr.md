@@ -105,6 +105,10 @@ discv5_enr_decode(record, scratch, enr) -> status
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `record`, `scratch`, `enr`.
 
+### Reference
+
+The Lean reference uses EthLib's ENR parser and address and port decoders. The adapter applies the documented v4 key and signature checks, derives the node ID, and serializes the output fields and pair spans. [Pinned ENR parser](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Networking/Enr/Record.lean) · [Pinned address and port decoders](https://github.com/ethereum/EthLib/blob/c8ebfeda63e6603abb6e4db4531f2888bc6b49ec/EthLib/Networking/Enr/Address.lean) · [ABI reference](../../lean/Reference/Discv5ENRDecodeEthLib.lean) · [v4 cryptographic adapter](../../lean/ImportedProofs/Discv5ENRDecode/Reference.lean)
+
 ## Function `discv5_enr_text_decode`
 
 Decodes "enr:" and URL-safe base64 with no padding into record bytes.
