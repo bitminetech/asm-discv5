@@ -7,14 +7,11 @@ Runs from the repo root.
 
 - RESULTS_DIR holds results-<os>-<isa>.txt: the runner output of each target.
   Its "FUNCTION <name> PASS" lines give the functions whose vectors all passed.
-- BUILD_DIR holds linux-<isa>/calls.txt from platform/check.py: the calls
-  each function makes.
+- BUILD_DIR holds the per-target libasm-discv5.a archives.
 
-An OS cell gets a tick when that target's runner printed PASS for the
-function. A function with no vectors of its own (an L0 helper) is tested
-through the functions that call it: it gets a tick when every L2 function
-that reaches it passed on that target. A missing results file leaves the
-cells of its target empty. An equal cell requires a baseline proof receipt
+Each OS tick requires its target archive and a direct pass for this function.
+Caller coverage cannot establish which branches or helpers actually ran.
+An equal cell requires a baseline proof receipt
 from the same CI attempt covering every supported OS for that ISA.
 """
 
@@ -57,50 +54,21 @@ def documented():
     return docs
 
 
-def passed(results_dir, os_name, isa):
-    path = os.path.join(results_dir, f"results-{os_name}-{isa}.txt")
-    if not os.path.exists(path):
-        return set()
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return {m.group(1) for m in re.finditer(r"^FUNCTION (\S+) PASS\s*$", f.read(), re.M)}
-
-
-def callers(build_dir, isa):
-    """{callee: {callers}} from calls.txt."""
-    graph = {}
-    path = os.path.join(build_dir, f"linux-{isa}", "calls.txt")
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                caller, callee = line.split()
-                graph.setdefault(callee, set()).add(caller)
-    return graph
-
-
-def reaching_l2(function, graph, roles):
-    """The L2 functions that call function, directly or through others."""
-    seen, todo, found = set(), [function], set()
-    while todo:
-        for caller in graph.get(todo.pop(), ()):
-            if caller in seen:
-                continue
-            seen.add(caller)
-            if roles.get(caller) == "L2":
-                found.add(caller)
-            todo.append(caller)
-    return found
-
-
-def tick(function, role, os_name, isa, results_dir, graph, roles):
+def passed(results_dir, build_dir, os_name, isa):
+    """Only unambiguous function results for a built target can earn OS ticks."""
     if (os_name, isa) not in SUPPORTED:
-        return False
-    ok = passed(results_dir, os_name, isa)
-    if function in ok:
-        return True
-    if role == "L2":
-        return False
-    tested_by = reaching_l2(function, graph, roles)
-    return bool(tested_by) and tested_by <= ok
+        return set()
+    archive = Path(build_dir) / f"{os_name}-{isa}" / "libasm-discv5.a"
+    log = Path(results_dir) / f"results-{os_name}-{isa}.txt"
+    if not archive.is_file() or not archive.stat().st_size or not log.is_file():
+        return set()
+    verdicts = {}
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[0] == "FUNCTION":
+            name = fields[1]
+            verdicts[name] = verdicts.get(name, True) and fields[2:] == ["PASS"]
+    return {name for name, ok in verdicts.items() if ok}
 
 
 def validate_windows_winsock_evidence(claim, record, kinds, imports, environment, key):
@@ -149,10 +117,36 @@ def validate_windows_winsock_evidence(claim, record, kinds, imports, environment
                 raise ValueError(f"incorrect {isa} {operation['operation']} binding")
 
 
+def unique_fields(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate receipt field {key}")
+        obj[key] = value
+    return obj
+
+
+def validate_manifest(receipt, registry, root):
+    """Validate the final merger output again at the point of publication."""
+    workflow = (root / registry["WORKFLOW"]).read_bytes()
+    if (receipt["toolchain"] != registry["TOOLCHAIN"] or
+            receipt["permittedAxioms"] != registry["AXIOMS"] or
+            receipt["workflowSHA256"] != hashlib.sha256(workflow).hexdigest() or
+            not re.fullmatch(r"sha256:[0-9a-f]{64}", receipt["verifierImage"])):
+        raise ValueError("unexpected equality verifier metadata")
+    registered = registry["read_claims"](root)
+    if not registered or len(receipt["checked"]) != len(registered):
+        raise ValueError("incomplete equality registry")
+    for approved, row in zip(registered, receipt["checked"]):
+        expected = {**approved, "proof": "equal", "theorem": registry["theorem_name"](approved)}
+        if {k: v for k, v in row.items() if k != "artifacts"} != expected:
+            raise ValueError("equality receipt differs from the registered claims")
+
+
 def checked_proofs(receipt_path, roles):
     if receipt_path is None:
         return set()
-    receipt = json.loads(receipt_path.read_text())
+    receipt = json.loads(receipt_path.read_text(), object_pairs_hook=unique_fields)
     for field, key in (("candidate", "DISCV5_CANDIDATE_COMMIT"), ("expectedCommit", "DISCV5_EXPECTED_COMMIT"),
                        ("ciRun", "GITHUB_RUN_ID"), ("ciAttempt", "GITHUB_RUN_ATTEMPT")):
         if not os.environ.get(key) or receipt[field] != os.environ[key]:
@@ -161,6 +155,7 @@ def checked_proofs(receipt_path, roles):
     call_targets = set()
     registry = runpy.run_path(str(Path(__file__).with_name("check_equal.py")))
     imports = runpy.run_path(str(Path(__file__).with_name("check_imported_equal.py")))
+    validate_manifest(receipt, registry, Path(__file__).resolve().parents[2])
     for claim in receipt["checked"]:
         function, isa = claim["function"], claim["isa"]
         key = (function, isa)
@@ -221,8 +216,13 @@ def checked_proofs(receipt_path, roles):
         previous.update(targets)
     if any(target not in checked.get((fn, isa), ()) for fn, isa, target in call_targets):
         raise ValueError("equal receipt is missing verified callee claims")
+    return covered_isas(checked)
+
+
+def covered_isas(checked):
+    """A partial set of OS-specific shell claims does not complete an ISA."""
     return {(function, isa) for (function, isa), targets in checked.items()
-            if all(f"{os_name}-{isa}" in targets for os_name, machine in SUPPORTED if machine == isa)}
+            if targets and targets == {f"{os_name}-{isa}" for os_name, machine in SUPPORTED if machine == isa}}
 
 
 def validate_rng_evidence(claim, record, kinds, binding):
@@ -305,10 +305,10 @@ def validate_rng_evidence(claim, record, kinds, binding):
             raise ValueError("named RNG call, thunk and slot are inconsistent")
 
 
-def table(function, role, results_dir, graphs, roles, proofs):
+def table(function, results, proofs):
     lines = [f"### `{function}`", "", "| ISA | Linux | Windows | macOS | `equal` |", "|---|---|---|---|---|"]
     for isa, label in ISAS:
-        cells = [TICK if tick(function, role, o, isa, results_dir, graphs[isa], roles) else "" for o in OSES]
+        cells = [TICK if function in results.get((o, isa), ()) else "" for o in OSES]
         proof = TICK if (function, isa) in proofs else ""
         lines.append("| " + " | ".join([label] + cells + [proof]) + " |")
     return "\n".join(lines)
@@ -318,7 +318,7 @@ def main(results_dir, build_dir, receipt_path):
     docs = documented()
     roles = {f: r for _, functions in docs for f, r in functions}
     proofs = checked_proofs(receipt_path, roles)
-    graphs = {isa: callers(build_dir, isa) for isa, _ in ISAS}
+    results = {(os_name, isa): passed(results_dir, build_dir, os_name, isa) for os_name, isa in SUPPORTED}
     for path, functions in docs:
         with open(path, encoding="utf-8") as f:
             text = f.read()
@@ -327,7 +327,7 @@ def main(results_dir, build_dir, receipt_path):
             sys.exit(f"{path}: no Results section")
         end = re.search(r"^## ", text[m.end():], re.M)
         rest = text[m.end() + end.start():] if end else ""
-        tables = "\n\n".join(table(f, r, results_dir, graphs, roles, proofs) for f, r in functions)
+        tables = "\n\n".join(table(f, results, proofs) for f, _ in functions)
         new = text[: m.end()] + "\n" + MARKER + "\n\n" + tables + "\n" + ("\n" + rest if rest else "")
         if new != text:
             with open(path, "w", encoding="utf-8") as f:

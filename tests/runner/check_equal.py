@@ -536,6 +536,44 @@ def function_section(contents, name):
     return match[1]
 
 
+def contract_text(text, *, reviewed=False):
+    """Include shared type, layout, spec and OS sections. Exempt only generated tick values."""
+    before, marker, results = text.partition("\n## Results\n")
+    table, end, after = results.partition("\n## ")
+    if reviewed:
+        # Older wire tables placed copies of the Proofs links in the equal column.
+        # Permit the generator to remove those copies, never new requirements.
+        table = re.sub(r"(?<=\| )\[Requirements\]\(\.\./\.\./lean/Requirements/\w+\.lean\)(?= \|$)",
+                       lambda m: "" if m[0].split("]", 1)[1] in before else m[0], table, flags=re.M)
+    rows = re.compile(r"^\| (x86-64|ARM64|RISC-V) \|(?: (?:✅)? \|){4}$", re.M)
+    return before + marker + rows.sub(lambda match: match[0].replace("✅", ""), table) + end + after
+
+
+def reviewed_documents(args):
+    def read(repo, rev, path):
+        return git(repo, "show", f"{rev}:{path}").decode()
+
+    def standard(repo, rev):
+        header = read(repo, rev, "README.md")
+        pins = re.findall(r"^Standard: .*?/asm-standard/blob/([0-9a-f]{40})/ARCHITECTURE\.md\)$", header, re.M)
+        if len(pins) != 1:
+            raise ValueError("missing or ambiguous assembly standard pin")
+        return pins[0]
+
+    if standard(args.trusted, args.revision) != standard(args.candidate, args.commit):
+        raise ValueError("assembly standard differs from the reviewed revision")
+    paths = git(args.trusted, "ls-tree", "-r", "--name-only", args.revision, "--", "docs/reference").decode()
+    reviewed = {}
+    for path in paths.splitlines():
+        if path.endswith(".md"):
+            pinned = read(args.trusted, args.revision, path)
+            current = read(args.candidate, args.commit, path)
+            if pinned != current and contract_text(pinned, reviewed=True) != contract_text(current):
+                raise ValueError(f"{path}: changed specification, layout or function requirements")
+            reviewed[path] = pinned
+    return reviewed
+
+
 def check_context(args, claims):
     for repo, commit in ((args.candidate, args.commit), (args.trusted, args.revision)):
         if not HASH.fullmatch(commit) or git(repo, "rev-parse", "HEAD").decode().strip() != commit:
@@ -548,7 +586,8 @@ def check_context(args, claims):
         raise ValueError("the expected source checkout must be clean")
     fixed = [WORKFLOW, REGISTRY, ".gitmodules", "lean/Imports", "lean/Models/SailPlatform", "lakefile.toml",
              "lake-manifest.json", "lean-toolchain", "platform", "tests/runner/macos.sh",
-             "docs/models/byte-helpers.md", "docs/models/id-verify.md", "tests/runner/check_ethlib.py",
+             "include", "docs/models", "tests/runner/heatmap.py", "tests/runner/panels.py",
+             "tests/runner/check_ethlib.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
              "tests/runner/check_id_verify_arm64.py", "tests/runner/check_id_verify_nonarm.py",
              "tests/runner/build_ethlib_identity_provider.py", "tests/runner/lean/CheckIdentityProvider.lean",
@@ -565,21 +604,21 @@ def check_context(args, claims):
              "tests/runner/lean/CheckEqual.lean", "tests/runner/lean/ReplayEqual.lean",
              "tests/runner/lean/IDVerifyVectors.lean", ":(glob)lean/Proofs/Discv5IDVerify*.lean",
              "tests/runner/check_equal.py", "tests/runner/check_equal_images.py",
-             "tests/runner/merge_equal_receipts.py",
+             "tests/runner/merge_equal_receipts.py", "tests/runner/test_reporting.py",
              "tests/runner/check_byte_helper_images.py", "tests/runner/tick_tables.py"]
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
                     args.revision, args.commit, "--", *fixed], check=True)
     subprocess.run([sys.executable, "-I", str(args.trusted / "tests/runner/check_ethlib.py")], check=True)
     if (args.trusted / "lean-toolchain").read_text().strip() != TOOLCHAIN:
         raise ValueError("unexpected pinned Lean toolchain")
+    documents = reviewed_documents(args)
     for claim in claims:
         fn = claim["function"]
         doc = "docs/reference/" + claim["document"]
-        pinned = function_section(git(args.trusted, "show", f"{args.revision}:{doc}").decode(), fn)
-        current = function_section(git(args.candidate, "show", f"{args.commit}:{doc}").decode(), fn)
+        pinned = function_section(documents[doc], fn)
         headings = ("Caller must", "Function does", "Function never", "Proofs")
         proof_link = f"(../../lean/{module_path(claim['expectedModule'])})"
-        if (current != pinned or not re.search(r"^- Role: L[0-3]\.$", pinned, re.M)
+        if (not re.search(r"^- Role: L[0-3]\.$", pinned, re.M)
             or not all(f"### {heading}\n" in pinned for heading in headings)
             or proof_link not in pinned):
             raise ValueError(f"{fn}: the documented requirements must match the reviewed statement")

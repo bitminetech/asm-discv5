@@ -1,0 +1,152 @@
+"""Regression tests for the CI reporting rules in ARCHITECTURE.md sections 8, 10 and 11."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNNER = ROOT / "tests/runner"
+ticks = runpy.run_path(str(RUNNER / "tick_tables.py"))
+heat = runpy.run_path(str(RUNNER / "heatmap.py"))
+check = runpy.run_path(str(RUNNER / "check_equal.py"))
+panels = runpy.run_path(str(RUNNER / "panels.py"))
+
+
+class Reporting(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(directory.name)
+        self.doc = Path("docs/reference/example.md")
+        self.doc.parent.mkdir(parents=True)
+        self.entry = "## Function `f`\n\n- Role: L0.\n\n## Results\n\n" + ticks["MARKER"] + "\n\n"
+
+    def test_direct_vectors_and_build(self):
+        log = Path("results-linux-arm64.txt")
+        log.write_text("FUNCTION caller PASS\nFUNCTION bad FAIL\nFUNCTION bad PASS\nFUNCTION f PASS extra\n")
+        target = Path("linux-arm64")
+        target.mkdir()
+        (target / "calls.txt").write_text("caller f\n")
+        passed = ticks["passed"]
+        self.assertEqual(passed(".", ".", "linux", "arm64"), set())
+        (target / "libasm-discv5.a").write_bytes(b"archive")
+        self.assertEqual(passed(".", ".", "linux", "arm64"), {"caller"})
+        log.unlink()
+        self.assertEqual(passed(".", ".", "linux", "arm64"), set())
+
+    def test_missing_receipt_clears_old_proofs(self):
+        proofs = {("f", isa) for isa, _ in ticks["ISAS"]}
+        original = self.entry + ticks["table"]("f", {}, proofs) + "\n"
+        self.doc.write_text(original)
+        for system in ticks["OSES"]:
+            target = system + "-riscv64"
+            Path(target).mkdir()
+            (Path(target) / "libasm-discv5.a").write_bytes(b"archive")
+            Path(f"results-{target}.txt").write_text("FUNCTION f PASS\n")
+        ticks["main"](".", ".", None)
+        actual = self.doc.read_text()
+        self.assertIn("| RISC-V | ✅ |  |  |  |", actual)
+        self.assertEqual(actual.count("✅"), 1)
+        self.assertEqual(heat["functions"](), [("example", "f", 0)])
+        contract = check["contract_text"]
+        self.assertEqual(contract(original), contract(actual))
+        self.assertNotEqual(contract(original), contract(actual.replace("L0", "L2")))
+        self.assertNotEqual(contract(original), contract(actual.replace("Linux", "Other")))
+
+    def test_all_proof_columns_required_on_distinct_isas(self):
+        table = ticks["table"]("f", {}, {("f", isa) for isa, _ in ticks["ISAS"]})
+        self.doc.write_text(self.entry + table)
+        self.assertEqual(heat["functions"](), [("example", "f", 3)])
+        columns = ["", "", " `extra` |", "---|", " ✅ |", "  |", "  |"]
+        extra = "\n".join(row + col for row, col in zip(table.splitlines(), columns, strict=True))
+        self.doc.write_text(self.entry + extra)
+        self.assertEqual(heat["functions"](), [("example", "f", 1)])
+        for invalid in (table.replace("ARM64", "x86-64"), table.replace("`equal`", "other"), ""):
+            self.doc.write_text(self.entry + invalid)
+            with self.assertRaises(ValueError):
+                heat["functions"]()
+
+    def test_every_supported_os_required(self):
+        records = {("f", "arm64"): {"linux-arm64", "macos-arm64"},
+                   ("f", "riscv64"): {"linux-riscv64"},
+                   ("f", "x86_64"): {"linux-x86_64", "windows-x86_64", "macos-x86_64"}}
+        self.assertEqual(ticks["covered_isas"](records), {("f", "riscv64"), ("f", "x86_64")})
+        records["f", "arm64"].add("windows-arm64")
+        self.assertEqual(ticks["covered_isas"](records), set(records))
+
+    def test_complete_and_partial_counts(self):
+        funcs = [("example", f"f{n}", n) for n in range(4)]
+        images = heat["images"]("example", funcs, ["example"])
+        for theme in ("light", "dark"):
+            self.assertIn("1 / 4", images[f"label-example-{theme}.svg"])
+            self.assertIn("3 functions proved on at least one ISA", images[f"legend-{theme}.svg"])
+        block = heat["block"]("example", funcs, ["example"])
+        self.assertIn("1 of 4 functions proved on all seven targets", block)
+        self.assertEqual(block.count('href="docs/reference/example.md#function-'), 4)
+
+    def test_regeneration_preserves_reviewed_contracts(self):
+        shutil.copytree(ROOT / "docs/reference", self.doc.parent, dirs_exist_ok=True)
+        docs = {p: p.read_text() for p in self.doc.parent.glob("*.md")}
+        ticks["main"](".", ".", None)
+        count = 0
+        for path, original in docs.items():
+            count += original.count("## Function `")
+            self.assertEqual(check["contract_text"](original, reviewed=True),
+                             check["contract_text"](path.read_text()), str(path))
+        self.assertGreater(count, 0)
+        self.assertEqual(len(heat["functions"]()), count)
+
+    def test_stale_and_duplicate_receipts(self):
+        path = Path("receipt.json")
+        fields = {"candidate": "DISCV5_CANDIDATE_COMMIT", "expectedCommit": "DISCV5_EXPECTED_COMMIT",
+                  "ciRun": "GITHUB_RUN_ID", "ciAttempt": "GITHUB_RUN_ATTEMPT"}
+        path.write_text(json.dumps(dict.fromkeys(fields, "current")))
+        for variable in fields.values():
+            with patch.dict(os.environ, {**dict.fromkeys(fields.values(), "current"), variable: "new"}):
+                with self.assertRaisesRegex(ValueError, variable):
+                    ticks["checked_proofs"](path, {})
+        path.write_text('{"checked": [], "checked": []}')
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            ticks["checked_proofs"](path, {})
+
+    def test_manifest_matches_independent_registry(self):
+        claims = check["read_claims"](ROOT)
+        rows = [{**c, "proof": "equal", "theorem": check["theorem_name"](c)} for c in claims]
+        receipt = {"checked": rows, "toolchain": check["TOOLCHAIN"], "permittedAxioms": check["AXIOMS"],
+                   "workflowSHA256": hashlib.sha256((ROOT / check["WORKFLOW"]).read_bytes()).hexdigest(),
+                   "verifierImage": "sha256:" + "0" * 64}
+        validate = ticks["validate_manifest"]
+        validate(receipt, check, ROOT)
+        for change in ({"toolchain": "other"}, {"permittedAxioms": ["extra"]}, {"workflowSHA256": "old"},
+                       {"verifierImage": ""}, {"checked": rows[:-1]},
+                       {"checked": [{**rows[0], "theorem": "other"}, *rows[1:]]}):
+            with self.assertRaises(ValueError):
+                validate({**receipt, **change}, check, ROOT)
+
+    def test_results_depends_on_every_job(self):
+        os.chdir(ROOT)
+        needs = panels["needs_of"]()
+        self.assertEqual(set(needs["results"]), set(needs) - {"results"})
+
+    def test_ci_panel_keeps_each_proof_job(self):
+        os.chdir(ROOT)
+        jobs = [{"name": f"equal-check ({scope})", "status": "completed", "conclusion": "success",
+                 "started_at": "2026-12-01T00:00:00Z", "completed_at": "2026-12-01T00:00:10Z"}
+                for scope in check["EQUAL_SCOPES"]]
+        jobs[0]["conclusion"] = "failure"
+        _, groups, _ = panels["ci_rows"](jobs)
+        rows = dict(groups)["Proofs"]
+        self.assertEqual(len({r["label"] for r in rows}), len(jobs))
+        self.assertEqual(sum(r["state"] == "failure" for r in rows), 1)
+        self.assertTrue(all(r["time"] == "10s" for r in rows))
+
+
+if __name__ == "__main__":
+    unittest.main()

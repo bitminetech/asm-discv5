@@ -23,6 +23,7 @@ import re
 import sys
 from datetime import datetime
 from html import escape
+from pathlib import Path
 
 OUT = "docs/readme"
 WIDTH, LABEL = 840, 236
@@ -59,8 +60,11 @@ LABELS = {
     "fork": "Fork", "checkpoint": "Checkpoint start", "assertoor": "Assertoor",
     "sync": "Sync from lantern", "differential": "Differential reads",
     "validator": "Validator clients", "results": "Results", "interop-results": "Interop results",
+    "lean-support": "Lean support", "equal-verifier-image": "Verifier image",
+    "equal": "Merge proof receipts", "byte-helper-images": "Byte helper images",
 }
 GROUPS = {"interop": "Interop", "interop-tcp": "Interop", "interop-quic": "Interop",
+          "equal": "Proofs", "equal-check": "Proofs", "byte-helper-images": "Proofs",
           "gossipsub": "Interop", "supporting-proofs": "Proofs", "devnet": "Devnets",
           "restart": "Devnets", "fork": "Devnets", "checkpoint": "Devnets",
           "assertoor": "Devnets", "sync": "Devnets", "differential": "Devnets",
@@ -173,7 +177,7 @@ def icon(x, y, st, th, r=8):
 def needs_of(path=".github/workflows/ci.yml"):
     """{job ID: [needed job IDs]} from the workflow."""
     needs, cur, inside = {}, None, False
-    for line in open(path, encoding="utf-8"):
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         if line.startswith("jobs:"):
             inside = True
             continue
@@ -222,6 +226,13 @@ def ci_rows(jobs):
             for j in js:
                 m = re.search(r"\b(x86_64|arm64|riscv64)\b", j["name"])
                 targets.setdefault((key, m.group(1) if m else ""), []).append(j)
+        elif key == "equal-check":
+            for job in sorted(js, key=lambda j: j["name"]):
+                scope = job["name"].removeprefix("equal-check (").removesuffix(")")
+                identity = scope.startswith("id-verify")
+                isa = "arm64" if scope == "id-verify" else scope.removeprefix("id-verify-")
+                label = ("ID Verify" if identity else "Equal") + " · " + ISA_NAMES.get(isa, scope)
+                others.setdefault("Proofs", []).append((key, merge([job], label)))
         elif not needs.get(key):
             left.append(merge(js, LABELS.get(key, key)))
         else:

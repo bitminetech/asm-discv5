@@ -167,10 +167,21 @@ jobs:
         with: { name: vectors, path: vectors }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with: { name: devp2p, path: devp2p }
+      - name: Link the runner and node
+        run: |
+          test "$(uname -m)" = "${{ matrix.isa }}"
+          platform/macos/link-runner.sh "${{ matrix.isa }}" "build/macos-${{ matrix.isa }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: linked-macos-${{ matrix.isa }}
+          path: |
+            build/macos-${{ matrix.isa }}/runner
+            build/macos-${{ matrix.isa }}/node
+          if-no-files-found: error
       - name: Run vectors
         run: |
           set -o pipefail
-          tests/runner/macos.sh vectors | tee results-macos-${{ matrix.isa }}.txt
+          build/macos-${{ matrix.isa }}/runner vectors | tee results-macos-${{ matrix.isa }}.txt
       - name: Run the conformance suite
         run: |
           set -o pipefail
@@ -183,22 +194,18 @@ jobs:
           name: results-macos-${{ matrix.isa }}
           path: results-macos-${{ matrix.isa }}.txt
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: linked-macos-${{ matrix.isa }}
-          path: |
-            build/macos-${{ matrix.isa }}/runner
-            build/macos-${{ matrix.isa }}/node
-          if-no-files-found: error
-
   lean-support:
     runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           submodules: true
+      - name: Test tick tables, receipts and heatmap coverage
+        run: python3 -I -B tests/runner/test_reporting.py
       - name: Install pinned Lean and Lake
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
@@ -242,6 +249,7 @@ jobs:
 
   byte-helper-images:
     needs: [build, macos, lean-support]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.lean-support.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -297,13 +305,17 @@ jobs:
 
   equal-check:
     needs: [build, macos, equal-verifier-image]
-    if: vars.DISCV5_EXPECTED_COMMIT != ''
+    # Native vector verdicts and proof verdicts are independent. Both linked
+    # macOS artifacts are still required by every equality check.
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         scope: [arm64, x86_64, riscv64, id-verify, id-verify-x86_64, id-verify-riscv64]
     env:
+      # Keep concurrent Lake compilations within the runner memory budget.
+      LEAN_NUM_THREADS: "2"
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
       DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -365,7 +377,7 @@ jobs:
 
   equal:
     needs: [equal-verifier-image, equal-check]
-    if: vars.DISCV5_EXPECTED_COMMIT != ''
+    if: ${{ !cancelled() && needs.equal-verifier-image.result == 'success' && needs.equal-check.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
@@ -408,7 +420,7 @@ jobs:
   # On a push to main, commit them when they changed. When main has moved on,
   # the push is skipped: the newer run writes the tables then.
   results:
-    needs: [build, linux, windows, macos, byte-helper-images, equal]
+    needs: [build, linux, windows, macos, lean-support, byte-helper-images, equal-verifier-image, equal-check, equal]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -428,24 +440,32 @@ jobs:
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         continue-on-error: true
-        with: { pattern: results-*, path: results, merge-multiple: true }
+        with: { pattern: results-*, path: "${{ runner.temp }}/native-results", merge-multiple: true }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         continue-on-error: true
-        with: { name: build, path: build }
+        with: { name: build, path: "${{ runner.temp }}/native-build" }
       - if: needs.equal.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
-        with: { name: equal-receipt, path: proof-results }
+        continue-on-error: true
+        id: receipt
+        with: { name: equal-receipt, path: "${{ runner.temp }}/proof-results" }
       - name: Write the tick tables
-        if: vars.DISCV5_EXPECTED_COMMIT == '' || needs.equal.result == 'success'
+        id: tables
         env:
           DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
         run: |
-          args=()
-          if [[ -f proof-results/equal-receipt.json ]]; then
-            args+=(--receipt proof-results/equal-receipt.json)
+          # Never feed stale cells from a previous commit to the heatmap.
+          tables=(python3 -I tests/runner/tick_tables.py "$RUNNER_TEMP/native-results" "$RUNNER_TEMP/native-build")
+          if [[ "${{ needs.equal.result }}" == success ]]; then
+            if [[ "${{ steps.receipt.outcome }}" == success ]] &&
+               "${tables[@]}" --receipt "$RUNNER_TEMP/proof-results/equal-receipt.json"; then
+              exit 0
+            fi
+            echo "invalid=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Could not validate this attempt's receipt. Clearing proof cells."
           fi
-          python3 -I tests/runner/tick_tables.py results build "${args[@]}"
+          "${tables[@]}"
       - name: Write the verification heatmap
         run: python3 -I tests/runner/heatmap.py
       - name: Write the README panels
@@ -477,6 +497,7 @@ jobs:
           path: |
             README.md
             docs/heatmap/
+            docs/readme/
             docs/reference/
           if-no-files-found: error
       - name: Commit the tick tables and README panels
@@ -490,3 +511,6 @@ jobs:
             [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ] || exit 1
             echo "main has moved on, so this run does not update the tick tables or README panels."
           fi
+      - name: Report invalid equality evidence
+        if: steps.tables.outputs.invalid == 'true'
+        run: exit 1

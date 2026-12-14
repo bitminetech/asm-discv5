@@ -28,6 +28,13 @@ Name vector files after the folder to run only those files, for example `tests/r
 
 Inputs sit in buffers of their exact size and must stay unchanged. Outputs have guard bytes on both sides. Each `ByteList` output and scratch buffer gets exactly the size the function needs; the runner also calls with one byte less, which must give `DISCV5_BUFFER_TOO_SMALL`.
 
+## CI reporting
+
+- Each OS tick requires the target archive and a passing result for that function from the full vector or conformance run. Helpers with only caller coverage have empty OS cells.
+- Each `equal` tick requires a merged receipt for the current commit, reviewed revision, run and attempt. All supported operating systems for that ISA must be covered. Missing or rejected evidence clears the proof cells while preserving independent vector results.
+- The heatmap counts a function as complete when every proof column passes on all three ISAs. Cell colours and the footer also show partial coverage.
+- Run `python3 -I -B tests/runner/test_reporting.py` with Python 3.11 or later to check these rules in temporary files.
+
 ## Step cases
 
 | Case | What it checks |
