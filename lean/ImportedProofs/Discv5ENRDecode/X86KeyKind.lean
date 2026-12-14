@@ -1,4 +1,5 @@
 import ImportedProofs.Discv5ENRDecode.X86LengthBound
+import ImportedProofs.Discv5ENRDecode.X86TracePrefix
 import ImportedProofs.Discv5ENRDecode.X86Stride
 
 namespace Discv5.ENRDecode.X86_64
@@ -57,6 +58,11 @@ theorem ScanState.kind (r : ScanState s t a off wire rows)
   rw [kind]
   cases (recordAt rows i).kind <;> simp [BitVec.add_assoc]
 
+def keyTestEvents (base stack root : Val) (i : Nat) :=
+  (blockEvents base .at295 {rsp := stack} ++
+    (blockEvents base .at305 {} ++ [(base + 308#64, Extra.stride.instr, [])])) ++
+    blockEvents base .at312 {rcx := BitVec.ofNat 64 (32 * i), r14 := root}
+
 def keyChecked (t : Cpu) := keyKind (keyStride (scanGuard t))
 
 theorem ScanState.key (r : ScanState s t a off wire rows)
@@ -64,16 +70,20 @@ theorem ScanState.key (r : ScanState s t a off wire rows)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a)
     (i : Nat) (index : (t.regs.get .r15).toNat = i) (inside : i < rows.size) :
     ∃ seen, Limited 12 (family base layout) a t seen (keyChecked t) ∧
-    ScanState s (keyChecked t) a off wire rows ∧ (keyChecked t).regs.get .rcx = rowPtr s i ∧
+    seen = keyTestEvents base (localBase s) (rootAddress s) i ∧ ScanState s (keyChecked t) a off wire rows ∧ (keyChecked t).regs.get .rcx = rowPtr s i ∧
     (keyChecked t).rip = if (recordAt rows i).kind = .bytes then base + 325#64 else base + 1158#64 := by
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨code.code, code.separate⟩
   obtain ⟨first, state, here⟩ := r.guard g pc image code
   rw [index, if_neg (Nat.not_le.mpr inside)] at here
-  obtain ⟨_, ⟨next, nextBound⟩, state', here', addr⟩ := state.stride_key here (first.keeps_code keep image) code
+  obtain ⟨_, ⟨next, nextBound⟩, nextEq, state', here', addr⟩ := state.stride_key here (first.keeps_code keep image) code
   have atIndex : ((scanGuard t).regs.get .r15).toNat = i := index
   rw [atIndex] at addr
   obtain ⟨last, result⟩ := state'.kind here' g i inside addr
     ((first.append next).keeps_code keep image) code
-  exact ⟨_, ⟨(first.append next).append last, by count_steps⟩, result⟩
+  refine ⟨_, ⟨(first.append next).append last, by count_steps⟩, ?_, result⟩
+  have head : parentTrace Block.at295.ops t = blockEvents base .at295 {rsp := localBase s} :=
+    trace295 r.regs.live rfl pc r.regs.stack
+  rw [head, nextEq, keyTestEvents]
+  exact congrArg _ (trace312 state'.regs.live rfl here' addr state'.root)
 
 end Discv5.ENRDecode.X86_64

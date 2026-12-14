@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5ENRDecode.X86LengthBound
+import ImportedProofs.Discv5ENRDecode.X86OrderEvents
 import ImportedProofs.Discv5ENRDecode.X86ScanGuard
 import ImportedProofs.Discv5ENRDecode.X86Special
 
@@ -57,6 +57,7 @@ def keyStride (t : Cpu) := stride (copyReg t .rcx .r15) .rcx
 theorem ScanState.stride_key (r : ScanState s t a off wire rows) (pc : t.rip = base + 305#64)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a) :
     ∃ seen, Limited 3 (family base layout) a t seen (keyStride t) ∧
+      seen = blockEvents base .at305 {} ++ [(base + 308#64, Extra.stride.instr, [])] ∧
       ScanState s (keyStride t) a off wire rows ∧ (keyStride t).rip = base + 312#64 ∧
       (keyStride t).regs.get .rcx = BitVec.ofNat 64 (32 * (t.regs.get .r15).toNat) := by
   let c := copyReg t .rcx .r15
@@ -66,10 +67,13 @@ theorem ScanState.stride_key (r : ScanState s t a off wire rows) (pc : t.rip = b
   have second := Special.keyRow.replay next start.live
     (first.keeps_code ⟨code.code, code.separate⟩ image) code (by simp [Special.operation, Extra.data])
   rw [show step Special.keyRow.operation.instr c = keyStride t from stride_step c .rcx start.live] at second
-  refine ⟨_, ⟨first.append second, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack,
+  refine ⟨_, ⟨first.append second, by count_steps⟩, ?_, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack,
     r.regs.input, r.regs.scratch, r.regs.output⟩, ⟨r.frame.live, r.frame.stack, r.frame.link,
     r.frame.saved⟩, r.table, r.root, r.count⟩, r.payload, r.bytes, r.signature, r.seq⟩, ?_,
     stride_value c .rcx _ ?_⟩
+  · have head : parentTrace Block.at305.ops t = blockEvents base .at305 {} :=
+      trace305 r.regs.live rfl pc
+    rw [head, next]; rfl
   · change c.rip + 4#64 = _
     rw [next, BitVec.add_assoc]; rfl
   · change t.regs.get .r15 = _

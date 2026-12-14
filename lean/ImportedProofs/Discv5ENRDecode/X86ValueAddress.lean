@@ -45,12 +45,16 @@ theorem scale_field (x : Val) (bound : x.toNat < 128) :
       BitVec.ofNat 64 (24 * i.val) := by decide +kernel
   simpa using small ⟨x.toNat, bound⟩
 
+def addressEvents (base : Val) :=
+  ([(base + 444#64, Extra.stride.instr, ([] : List Crypto.ARM64.Imported.DataAccess))] ++
+    blockEvents base .at448 {}) ++ [(base + 451#64, Extra.scale.instr, [])]
+
 theorem ScanState.address (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 444#64) (image : loaded (chunks layout) base t)
     (code : CodeAuthority (chunks layout) base a) (j : Nat)
     (cursor : t.regs.get .rcx = BitVec.ofNat 64 j) (bound : (t.regs.get .r10).toNat < 128) :
     ∃ seen, Limited 16 (family base layout) a t seen (scaleField (selectValue t)) ∧
-      ScanState s (scaleField (selectValue t)) a off wire rows ∧
+      seen = addressEvents base ∧ ScanState s (scaleField (selectValue t)) a off wire rows ∧
       (scaleField (selectValue t)).rip = base + 455#64 ∧
       (scaleField (selectValue t)).regs.get .rcx = rowPtr s j ∧
       (scaleField (selectValue t)).regs.get .r10 = BitVec.ofNat 64 (24 * (t.regs.get .r10).toNat) := by
@@ -69,9 +73,12 @@ theorem ScanState.address (r : ScanState s t a off wire rows)
   have third := Special.field.replay addr add.live ((first.append second).keeps_code keep image) code
     (by simp [Special.operation, Extra.data])
   rw [scale_step _ add.live] at third
-  refine ⟨_, ⟨(first.append second).append third, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  refine ⟨_, ⟨(first.append second).append third, by count_steps⟩, ?_, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, ?_, ?_, scale_field _ bound⟩
+  · have middle : parentTrace Block.at448.ops (stride t .rcx) = blockEvents base .at448 {} :=
+      trace448 r.regs.live rfl next
+    rw [pc, middle, addr]; rfl
   · change (selectValue t).rip + 4#64 = _
     rw [addr, BitVec.add_assoc]; rfl
   · change (stride t .rcx).regs.get .rcx + t.regs.get .r14 = _

@@ -58,14 +58,17 @@ theorem OrderInputs.step (o : OrderInputs a t left right) (live : t.ms = none)
     (pc : t.rip = base + 377#64) (i : Nat) (leftFits : i < left.length) (rightFits : i < right.length)
     (cursor : (t.regs.get .rcx).toNat = i)
     (image : loaded (chunks layout) base t) (code : CodeAuthority (chunks layout) base a) :
-    ∃ seen u, Limited 8 (family base layout) a t seen u ∧ OrderFrame t u ∧
+    ∃ seen u, Limited 8 (family base layout) a t seen u ∧
+      seen = compareEvents base (t.regs.get .rdi) (t.regs.get .rsi) i left[i].toBitVec right[i].toBitVec ∧
+      OrderFrame t u ∧
       (if left[i] = right[i] then u.rip = base + 353#64 ∧ (u.regs.get .rcx).toNat = i + 1
        else u.rip = if left[i] < right[i] then base + 402#64 else base + 1158#64) := by
   have index : t.regs.get .rcx = BitVec.ofNat 64 i := by rw [← cursor]; simp
-  obtain ⟨seen, u, ⟨run, bound⟩, frame, result⟩ := order_compare live pc image code
+  obtain ⟨seen, u, ⟨run, bound⟩, obs, frame, result⟩ := order_compare live pc image code
     (by rw [index]; exact o.first.read _ leftFits) (by rw [index]; exact o.second.read _ rightFits)
   rw [readKey, readKey, index, o.first.value _ leftFits, o.second.value _ rightFits] at result
-  refine ⟨seen, u, ⟨run, by count_steps⟩, frame, ?_⟩
+  rw [cursor, readKey, readKey, index, o.first.value _ leftFits, o.second.value _ rightFits] at obs
+  refine ⟨seen, u, ⟨run, by count_steps⟩, obs, frame, ?_⟩
   split
   next eq =>
     rw [if_pos (congrArg UInt8.toBitVec eq)] at result

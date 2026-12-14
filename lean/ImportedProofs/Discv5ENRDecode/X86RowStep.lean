@@ -47,12 +47,12 @@ theorem Cursor.step (c : Cursor base s t off wire i n flags prev)
          Cursor base s u off wire (nextIndex rows i) (n+1)
            (flags ||| (pairAction wire rows i).mask) (some (recordAt rows i)) ∧
          Iteration s off wire rows i n t.mem u.mem)) := by
-  obtain ⟨_, x, initial, state, mem, index, branch⟩ := r.key_gate c.pc ctx.table img.parent
+  obtain ⟨_, x, initial, gateTrace, state, mem, index, branch⟩ := r.key_gate c.pc ctx.table img.parent
     ctx.mapping.code i c.index inside wf ctx.small prev c.before
   rcases branch with ⟨ok, pc, args, fit⟩ | ⟨no, bad⟩
   · have idx : (x.regs.get .r15).toNat = i := by rw [index, c.index]
     have current := img.after ctx (.parent initial)
-    obtain ⟨_, y, setupRun, ready, test⟩ := state.prepare pc current.parent ctx.table ctx.mapping ctx.input
+    obtain ⟨_, y, setupRun, setupTrace, ready, test⟩ := state.prepare pc current.parent ctx.table ctx.mapping ctx.input
       ctx.output parsed i idx inside args fit
     have first := ScanPath.parent (limit := 4298) ⟨initial.1.append setupRun.1, by
       rw [List.length_append]; exact Nat.add_le_add initial.2 setupRun.2⟩
