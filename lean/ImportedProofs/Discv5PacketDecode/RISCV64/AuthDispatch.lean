@@ -138,14 +138,17 @@ theorem dispatch_code (linked : LinkedImage) {item : Nat × Instruction} (presen
       simp [shiftDispatch, BitVec.add_assoc]
       all_goals first | rfl | split <;> rfl
 
+def dispatchSites (linked : LinkedImage) (plan : List (Nat × Instruction)) :=
+  plan.filterMap fun p => siteAt linked p.1
+
 theorem dispatch_replay {linked : LinkedImage} {s : CPU} {plan : List (Nat × Instruction)}
     (addresses : dispatchFollows s plan) (known : ∀ step ∈ plan, step ∈ dispatchAll)
     (loaded : WrapperLoaded linked (linkedAddress linked) s.mem)
     (exec : s.mem.canExec (linkedAddress linked) fetchExtent = true) :
-    ∃ block, LogicalLocalPath linked (linkedAddress linked) (shiftDispatch (linkedAddress linked) s)
-      block (shiftDispatch (linkedAddress linked) (run (plan.map Prod.snd) s)) := by
+    LogicalLocalPath linked (linkedAddress linked) (shiftDispatch (linkedAddress linked) s)
+      (dispatchSites linked plan) (shiftDispatch (linkedAddress linked) (run (plan.map Prod.snd) s)) := by
   induction plan generalizing s with
-  | nil => exact ⟨[], .nil _⟩
+  | nil => exact .nil _
   | cons item rest ih =>
     have first := dispatch_code linked (known item List.mem_cons_self)
     obtain ⟨site, location, op, width, valid, empty, memory, shift⟩ := first
@@ -157,25 +160,27 @@ theorem dispatch_replay {linked : LinkedImage} {s : CPU} {plan : List (Nat × In
       exact shift _ _
     have path := local_step location op valid pc loaded exec (by rw [empty]; simp)
     rw [stepOut] at path
-    obtain ⟨ending, replay⟩ := ih addresses.2 (fun step h => known step (List.mem_cons_of_mem _ h))
+    have replay := ih addresses.2 (fun step h => known step (List.mem_cons_of_mem _ h))
       ((memory s).symm ▸ loaded) ((memory s).symm ▸ exec)
-    exact ⟨site :: ending, path.append replay⟩
+    unfold dispatchSites
+    rw [List.filterMap_cons, location]
+    exact path.append replay
 
 theorem auth_dispatch_executed {linked : LinkedImage} {s : CPU}
     (pc : s.pc = linkedAddress linked + 352#64)
     (loaded : WrapperLoaded linked (linkedAddress linked) s.mem)
     (exec : s.mem.canExec (linkedAddress linked) fetchExtent = true) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s (dispatchSites linked (dispatchSteps (s.reg 23#5))) out ∧
       out.pc = linkedAddress linked + BitVec.ofNat 64 (dispatchTarget (s.reg 23#5) (s.reg 24#5)) ∧
       out.mem = s.mem ∧ ∀ r, r ≠ 17#5 → out.reg r = s.reg r := by
   have plan := dispatch_plan s
-  obtain ⟨block,replay⟩ := dispatch_replay plan.1 (dispatch_member _) loaded exec
+  have replay := dispatch_replay plan.1 (dispatch_member _) loaded exec
   have start : shiftDispatch (linkedAddress linked) (virtualStart s) = s := by
     cases s
     simp [shiftDispatch] at pc ⊢
     exact pc.symm
   rw [start] at replay
-  refine ⟨block, _, replay, ?_, plan.2.2.1, plan.2.2.2⟩
+  refine ⟨_, replay, ?_, plan.2.2.1, plan.2.2.2⟩
   exact congrArg (linkedAddress linked + ·) plan.2.1
 
 end Discv5.PacketDecode.RISCV64

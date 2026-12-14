@@ -41,7 +41,7 @@ theorem handshake_result (entry : Entry linked initial packet node)
     (state : AuthState linked initial packet iv 2 nonce data assoc s)
     (fit : handshakeFits data) (values : HandshakeFields initial s data)
     (copy : HeaderCopied linked initial packet s t 532 224 (data.drop 131)) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) t block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) t (acceptSites) out ∧
       Success initial t out (authReference iv 2 nonce data assoc) := by
   obtain ⟨next, idBytes, signature, key, record⟩ := handshake_copied entry state fit values copy
   obtain ⟨id, valid, bytes⟩ := vectorOf_exists (handshake_field_lengths fit).1
@@ -52,7 +52,7 @@ theorem handshake_result (entry : Entry linked initial packet node)
   have pc : t.pc = linkedAddress linked + 536#64 := by
     rw [copy.returned, resumePC, callPC, BitVec.add_assoc]; rfl
   obtain ⟨out, path, ret⟩ := accept_return entry next.live pc
-  refine ⟨_, out, path, accepted_header ret ref (next.output rfl ?_ trivial)⟩
+  refine ⟨out, path, accepted_header ret ref (next.output rfl ?_ trivial)⟩
   simp only [auth, authEncoding, bytes]
   exact ⟨idBytes, signature, key, record.encoded⟩
 

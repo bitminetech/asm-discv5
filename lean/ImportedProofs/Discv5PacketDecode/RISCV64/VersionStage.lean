@@ -58,7 +58,7 @@ theorem version_stage (entry : Entry linked initial packet node)
     (live : Live linked initial packet s) (pc : s.pc = linkedAddress linked + 196#64)
     (clear : s.reg 22 = clearBase initial)
     (bytes : Bytes s.mem (clearBase initial) plain) (size : 8 ≤ plain.length) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s (versionSites ++ [versionBranchSite]) out ∧
       Live linked initial packet out ∧ out.mem = s.mem ∧ out.reg 22 = clearBase initial ∧
       (((plain.drop 6).take 2 ≠ [0, 0] ∧ out.pc = linkedAddress linked + 214#64) ∨
        ((plain.drop 6).take 2 = [0, 0] ∧ out.pc = linkedAddress linked + 540#64)) := by
@@ -68,7 +68,7 @@ theorem version_stage (entry : Entry linked initial packet node)
     (by rw [clear]; exact byte_granted (s := s) (clear_read (i := 7) entry live (by decide)))
   have keep := version_stable s
   generalize rejectZeroVersion (loadVersion s) = q at path result mem keep
-  refine ⟨_, _, path, ?_, mem, (keep 22 (by decide) (by decide)).trans clear, ?_⟩
+  refine ⟨_, path, ?_, mem, (keep 22 (by decide) (by decide)).trans clear, ?_⟩
   · apply live.readonly mem
     all_goals apply keep <;> decide
   · rw [clear] at result

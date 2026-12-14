@@ -36,23 +36,29 @@ variable {iv : Block} {t : CPU}
 
 open EthLibPacket.Networking.Discv5 (PROTOCOL_ID)
 
+def staticSites (linked : LinkedImage) (plain : List UInt8) :=
+  if plain.take 6 = PROTOCOL_ID then protocolSites linked plain ++ (versionSites ++ [versionBranchSite])
+  else protocolSites linked plain
+
 theorem static_stage {plain : List UInt8} (entry : Entry linked initial packet node)
     (live : Live linked initial packet s) (pc : s.pc = resumePC linked ctrSite)
     (bytes : Bytes s.mem (clearBase initial) plain) (size : 8 ≤ plain.length) (initVector : Block) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s (staticSites linked plain) out ∧
       Live linked initial packet out ∧ out.mem = s.mem ∧ out.reg 22 = clearBase initial ∧
       ((plain.take 6 = PROTOCOL_ID ∧ (plain.drop 6).take 2 ≠ [0, 0] ∧
         out.pc = linkedAddress linked + 214#64) ∨
        (decodeClear packet.bytes.size initVector plain = none ∧
         out.pc = linkedAddress linked + 540#64)) := by
-  obtain ⟨a, q, path, next, mem, clear, ok | bad⟩ :=
+  obtain ⟨q, path, next, mem, clear, ok | bad⟩ :=
     protocol_stage entry live pc bytes (by omega)
-  · obtain ⟨b, out, path', next', mem', clear', good | zero⟩ :=
+  · rw [staticSites, if_pos ok.1]
+    obtain ⟨out, path', next', mem', clear', good | zero⟩ :=
       version_stage entry next ok.2 clear (mem.symm ▸ bytes) size
-    · exact ⟨_, out, path.append path', next', mem'.trans mem, clear', .inl ⟨ok.1, good⟩⟩
-    · refine ⟨_, out, path.append path', next', mem'.trans mem, clear', .inr ⟨?_, zero.2⟩⟩
+    · exact ⟨out, path.append path', next', mem'.trans mem, clear', .inl ⟨ok.1, good⟩⟩
+    · refine ⟨out, path.append path', next', mem'.trans mem, clear', .inr ⟨?_, zero.2⟩⟩
       simp only [decodeClear, if_neg (not_not_intro ok.1), if_pos zero.1]
-  · refine ⟨a, q, path, next, mem, clear, .inr ⟨?_, bad.2⟩⟩
+  · rw [staticSites, if_neg bad.1]
+    refine ⟨q, path, next, mem, clear, .inr ⟨?_, bad.2⟩⟩
     simp only [decodeClear, if_pos bad.1]
 
 end Discv5.PacketDecode.RISCV64

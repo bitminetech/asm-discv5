@@ -52,15 +52,18 @@ theorem AuthState.output (state : AuthState linked initial packet iv flag nonce 
   ⟨state.vector, state.nonceBytes, by change _ = auth.flag.toBitVec.zeroExtend 64; rw [← kind]; exact state.flagValue,
     body, record, state.associated.encoded⟩
 
+def acceptSites := [successSite, successJumpSite] ++ restoreSites ++ [returnSite]
+def finishSites (stage : AuthCompletion) := [stage.site] ++ acceptSites
+
 theorem auth_finish (stage : AuthCompletion) (entry : Entry linked initial packet node)
     (live : Live linked initial packet s)
     (pc : s.pc = linkedAddress linked + BitVec.ofNat 64 stage.offset) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧ Returned initial s out 0#64 := by
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s (finishSites stage) out ∧ Returned initial s out 0#64 := by
   obtain ⟨jump, atReturn, mem, _⟩ := auth_completion_executed stage pc (live.loaded entry)
     ((sameExec live.rights _ _).trans entry.wrapperExec)
   have next : Live linked initial packet (stage.step s) := live.readonly mem rfl rfl rfl rfl rfl
   obtain ⟨out, path, ret⟩ := accept_return entry next atReturn
-  exact ⟨_, out, jump.append path, ret.pc, ret.stack, ret.result, ret.saved, ret.memory.trans mem⟩
+  exact ⟨out, jump.append path, ret.pc, ret.stack, ret.result, ret.saved, ret.memory.trans mem⟩
 
 def authReference (iv : Block) (flag : UInt8) (nonce : Vector UInt8 12) (data assoc : List UInt8) :=
   (v4Auth flag data).map fun auth => (⟨iv, nonce, auth, assoc⟩ : Header)

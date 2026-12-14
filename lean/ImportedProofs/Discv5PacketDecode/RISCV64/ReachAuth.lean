@@ -71,7 +71,7 @@ theorem reach_auth (entry : Entry linked initial packet node)
   obtain ⟨init, auth, record, branch⟩ := record_setup entry fields valid good width pos assoc
   have initialized := path.block entry env valid.live.rights init
   generalize recordInit w = x at initialized auth record branch
-  obtain ⟨_, out, steps, after, kept, atTarget⟩ := auth_branch entry auth record branch
+  obtain ⟨out, steps, after, kept, atTarget⟩ := auth_branch entry auth record branch
   exact ⟨out, initialized.block entry env auth.live.rights steps, after, kept, atTarget⟩
 
 end Discv5.PacketDecode.RISCV64

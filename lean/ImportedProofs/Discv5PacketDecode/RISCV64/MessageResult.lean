@@ -48,18 +48,18 @@ theorem message_result (entry : Entry linked initial packet node)
     (record : RecordDescriptor initial s 0)
     (length : data.length = 32)
     (copy : HeaderCopied linked initial packet s t 374 40 data) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) t block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) t (finishSites .message) out ∧
       Success initial t out (authReference iv 0 nonce data assoc) := by
   have move := message_move length
   have next := move.copied entry state copy
   have desc := move.keep_record copy record
   have pc : t.pc = linkedAddress linked + 378#64 := by
     rw [copy.returned, resumePC, callPC, BitVec.add_assoc]; rfl
-  obtain ⟨block, out, path, ret⟩ := auth_finish .message entry next.live pc
+  obtain ⟨out, path, ret⟩ := auth_finish .message entry next.live pc
   obtain ⟨id, decode, bytes⟩ := vectorOf_exists length
   have ref : authReference iv 0 nonce data assoc = some ⟨iv, nonce, .message id, assoc⟩ := by
     rw [authReference, v4_message, decode]; rfl
-  refine ⟨_, out, path, accepted_header ret ref (next.output rfl ?_ desc.empty)⟩
+  refine ⟨out, path, accepted_header ret ref (next.output rfl ?_ desc.empty)⟩
   change Bytes t.mem (initial.reg 12 + 40#64) id.toList
   rw [bytes]
   exact copy.copied

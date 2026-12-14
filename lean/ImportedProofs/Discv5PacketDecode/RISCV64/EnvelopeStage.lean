@@ -60,11 +60,21 @@ theorem envelope_predicate {left n : BitVec 64}
   rw [small, short, len]
   simp only [ne_eq, flag_word_one]
 
+def envelopeBody (size : Nat) (flag : UInt8) (n : Nat) :=
+  envelopeSetup ++ checkSequence (flag.toBitVec.zeroExtend 64) (size - 39) n
+
+def rejectSites := [invalidSite] ++ restoreSites ++ [returnSite]
+
+def envelopeSites (size : Nat) (flag : UInt8) (n : Nat) :=
+  let prefixSites := authSizeSites ++ envelopeBody size flag n
+  if badSize size flag n then prefixSites ++ rejectSites else prefixSites
+
 theorem envelope_stage (entry : Entry linked initial packet node)
     (fields : Fields packet node iv plain flag nonce)
     (state : StaticReady linked initial packet iv plain flag nonce s)
     (pc : s.pc = linkedAddress linked + 250#64) (len : (s.reg 24).toNat = authSize plain) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧ out.mem = s.mem ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s
+      (envelopeBody packet.bytes.size flag (authSize plain)) out ∧ out.mem = s.mem ∧
       StaticReady linked initial packet iv plain flag nonce out ∧
       (out.reg 24).toNat = authSize plain ∧
       out.pc = (if badSize packet.bytes.size flag (authSize plain) then linkedAddress linked + 540#64
@@ -85,9 +95,12 @@ theorem envelope_stage (entry : Entry linked initial packet node)
     rw [remaining, BitVec.toNat_sub_of_le fit, state.live.length]
     rfl
   have n : (q.reg 24).toNat = authSize plain := by rw [stable 24 (by decide) (by decide), len]
-  obtain ⟨b, out, run, target, unchanged, regs⟩ := envelope_branches_executed next (before.live.loaded entry)
+  obtain ⟨out, run, target, unchanged, regs⟩ := envelope_branches_executed next (before.live.loaded entry)
     ((sameExec before.live.rights _ _).trans entry.wrapperExec) one
-  refine ⟨_, out, path.append run, unchanged.trans mem, before.readonly unchanged ?_, ?_, ?_⟩
+  change LogicalLocalPath linked (linkedAddress linked) q
+    (checkSequence (q.reg 23) (q.reg 5).toNat (q.reg 24).toNat) out at run
+  rw [left, n, before.kind] at run
+  refine ⟨out, path.append run, unchanged.trans mem, before.readonly unchanged ?_, ?_, ?_⟩
   · intro r h
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> apply regs <;> decide
@@ -101,20 +114,26 @@ theorem envelope_check (entry : Entry linked initial packet node)
     (fields : Fields packet node iv plain flag nonce)
     (state : StaticReady linked initial packet iv plain flag nonce s)
     (pc : s.pc = linkedAddress linked + 236#64) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s
+      (envelopeSites packet.bytes.size flag (authSize plain)) out ∧
       ((Returned initial s out 6#64 ∧ reference node packet.bytes = none) ∨
        (StaticReady linked initial packet iv plain flag nonce out ∧
         (out.reg 24).toNat = authSize plain ∧ out.pc = linkedAddress linked + 280#64 ∧
         ¬ badSize packet.bytes.size flag (authSize plain))) := by
   obtain ⟨load, ready, next, length⟩ := read_auth_length entry fields state pc
-  obtain ⟨_, q, body, eqBody, after, count, dest⟩ := envelope_stage entry fields ready next length
+  obtain ⟨q, body, eqBody, after, count, dest⟩ := envelope_stage entry fields ready next length
   split at dest
   next bad =>
     obtain ⟨out, endPath, result⟩ := reject_return entry after.live dest
     have eq : q.mem = s.mem := eqBody.trans (load_auth_size_shape s).2
-    exact ⟨_, out, (load.append body).append endPath,
+    unfold envelopeSites
+    rw [if_pos bad]
+    exact ⟨out, (load.append body).append endPath,
       .inl ⟨⟨result.pc, result.stack, result.result, result.saved, result.memory.trans eq⟩,
         by rw [fields.decode, if_pos bad]⟩⟩
-  next good => exact ⟨_, q, load.append body, .inr ⟨after, count, dest, good⟩⟩
+  next good =>
+    unfold envelopeSites
+    rw [if_neg good]
+    exact ⟨q, load.append body, .inr ⟨after, count, dest, good⟩⟩
 
 end Discv5.PacketDecode.RISCV64

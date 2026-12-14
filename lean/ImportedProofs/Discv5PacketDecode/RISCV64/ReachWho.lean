@@ -61,7 +61,7 @@ theorem reach_who (entry : Entry linked initial packet node)
     reach_load entry env platform prepared args size call src count
   have back := same.trans mem
   have kept : RecordDescriptor initial out 0 := by unfold RecordDescriptor; rw [back]; exact desc
-  obtain ⟨_, _, tail, result⟩ := who_result entry loaded kept size (by rw [back]; exact id)
+  obtain ⟨_, tail, result⟩ := who_result entry loaded kept size (by rw [back]; exact id)
     returned number
   exact (done.block entry env loaded.live.rights tail).success result
 

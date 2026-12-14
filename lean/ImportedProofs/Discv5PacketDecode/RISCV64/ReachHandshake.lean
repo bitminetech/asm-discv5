@@ -66,7 +66,7 @@ theorem reach_handshake (entry : Entry linked initial packet node)
     (state : AuthState linked initial packet iv 2 nonce data assoc s) (record : RecordDescriptor initial s 0)
     (pc : s.pc = linkedAddress linked + 426#64) :
     Finished plan linked initial packet start (authReference iv 2 nonce data assoc) := by
-  obtain ⟨_, q, body, good | bad⟩ := handshake_stage entry state pc
+  obtain ⟨q, body, good | bad⟩ := handshake_stage entry state pc
   · obtain ⟨fit, checked, mem, pos, count⟩ := good
     have startPath := before.block entry env state.live.rights body
     have still : RecordDescriptor initial q 0 := by unfold RecordDescriptor; rw [mem]; exact record
@@ -80,7 +80,7 @@ theorem reach_handshake (entry : Entry linked initial packet node)
     have space := auth_space (n := (data.drop 131).length) entry 131 224
       (by rw [List.length_drop]; omega) (by rw [List.length_drop]; omega)
     obtain ⟨_, done, copy, _⟩ := loaded.header entry env args.live call space (by decide)
-    obtain ⟨_, _, finish, result⟩ := handshake_result entry args fit values copy
+    obtain ⟨_, finish, result⟩ := handshake_result entry args fit values copy
     exact (done.block entry env copy.live.rights finish).success result
   · exact (before.block entry env state.live.rights body).invalid bad.1 bad.2
 

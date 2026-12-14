@@ -85,7 +85,7 @@ theorem reach_message (entry : Entry linked initial packet node)
   obtain ⟨_, done, copy, _⟩ := prepared.header entry env args.live call
     (auth_space entry 0 40 (by omega) (by omega)) (by decide)
   have desc : RecordDescriptor initial q 0 := by unfold RecordDescriptor; rw [mem]; exact record
-  obtain ⟨_, _, tail, result⟩ := message_result entry args desc size copy
+  obtain ⟨_, tail, result⟩ := message_result entry args desc size copy
   exact (done.block entry env copy.live.rights tail).success result
 
 end Discv5.PacketDecode.RISCV64

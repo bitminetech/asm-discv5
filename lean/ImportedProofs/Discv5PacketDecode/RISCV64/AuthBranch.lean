@@ -79,13 +79,14 @@ theorem auth_branch (entry : Entry linked initial packet node)
     (state : AuthState linked initial packet iv flag nonce data assoc s)
     (desc : RecordDescriptor initial s 0)
     (pc : s.pc = linkedAddress linked + 352#64) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s (dispatchSites linked (dispatchSteps (flag.toBitVec.zeroExtend 64))) out ∧
       AuthState linked initial packet iv flag nonce data assoc out ∧ RecordDescriptor initial out 0 ∧
       out.pc = linkedAddress linked + BitVec.ofNat 64 (authTarget flag data.length) := by
-  obtain ⟨block, out, path, pos, mem, keep⟩ := auth_dispatch_executed pc (state.live.loaded entry)
+  obtain ⟨out, path, pos, mem, keep⟩ := auth_dispatch_executed pc (state.live.loaded entry)
     ((sameExec state.live.rights _ _).trans entry.wrapperExec)
   rw [dispatch_target state] at pos
-  refine ⟨_, out, path, state.readonly mem ?_, ?_, pos⟩
+  rw [← state.kind]
+  refine ⟨out, path, state.readonly mem ?_, ?_, pos⟩
   · intro r h
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> apply keep <;> decide

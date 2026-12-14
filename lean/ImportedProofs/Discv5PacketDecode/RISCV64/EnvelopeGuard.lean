@@ -62,12 +62,22 @@ theorem envelope_setup_executed {linked : LinkedImage} {s : CPU}
 
 def envelopeBranchSites : List Site := (sites4.drop 2).take 6
 
+def firstCheck (flag : Addr) : List Site :=
+  if flag = 1#64 then [fixedSite 2 (by decide)]
+  else [fixedSite 2 (by decide), fixedSite 3 (by decide), fixedSite 4 (by decide)]
+
+def checkSequence (flag : Addr) (left size : Nat) :=
+  if flag ≠ 1#64 ∧ left < 48 then firstCheck flag
+  else if left < size then firstCheck flag ++ [fixedSite 5 (by decide)]
+  else firstCheck flag ++ [fixedSite 5 (by decide), fixedSite 6 (by decide), fixedSite 7 (by decide)]
+
 theorem envelope_branches_executed {linked : LinkedImage} {s : CPU}
     (pc : s.pc = linkedAddress linked + 256#64)
     (loaded : WrapperLoaded linked (linkedAddress linked) s.mem)
     (exec : s.mem.canExec (linkedAddress linked) fetchExtent = true)
     (who : s.reg 17#5 = 1#64) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s
+      (checkSequence (s.reg 23#5) (s.reg 5#5).toNat (s.reg 24#5).toNat) out ∧
       out.pc = (if (s.reg 23#5 ≠ 1#64 ∧ (s.reg 5#5).toNat < 48) ∨
         (s.reg 5#5).toNat < (s.reg 24#5).toNat ∨ 473 < (s.reg 24#5).toNat
         then linkedAddress linked + 540#64 else linkedAddress linked + 280#64) ∧
@@ -88,13 +98,14 @@ theorem envelope_branches_executed {linked : LinkedImage} {s : CPU}
     simp only [Instruction.step, Branch.taken]
     rw [show s.reg 17 = 1#64 from who]
     by_cases flag : s.reg 23#5 = 1#64 <;> simp [flag, pc, CPU.advance, BitVec.add_assoc]
-  have afterFirst : ∃ path before,
-      LogicalLocalPath linked (linkedAddress linked) s path before ∧
+  have afterFirst : ∃ before,
+      LogicalLocalPath linked (linkedAddress linked) s (firstCheck (s.reg 23#5)) before ∧
       before.pc = (if s.reg 23#5 ≠ 1#64 ∧ (s.reg 5#5).toNat < 48 then linkedAddress linked + 540#64
         else linkedAddress linked + 268#64) ∧ before.mem = s.mem ∧
       ∀ r, r ≠ 17#5 → before.reg r = s.reg r := by
     by_cases flag : s.reg 23#5 = 1#64
-    · exact ⟨_,w,whoRun,by simp [flag, one.1],one.2.2,
+    · rw [firstCheck, if_pos flag]
+      exact ⟨w,whoRun,by simp [flag, one.1],one.2.2,
         fun r _ => congrArg (fun regs => ({s with regs := regs} : CPU).reg r) one.2.1⟩
     · let l := setPacketLimit w
       have wp : w.pc = linkedAddress linked + 260#64 := one.1.trans (if_neg flag)
@@ -118,7 +129,8 @@ theorem envelope_branches_executed {linked : LinkedImage} {s : CPU}
       have branch : LogicalLocalPath linked (linkedAddress linked) l [fixedSite 4 (by decide)] (testPacketLimit l) :=
         local_step (op := .branch .ltu 5 17 276) presentPacket rfl (by decide +kernel) lp
           (lm.symm ▸ loaded) (lm.symm ▸ exec) (fun _ h => False.elim (List.not_mem_nil h))
-      refine ⟨_,_,whoRun.append (put.append branch), ?_⟩
+      rw [firstCheck, if_neg flag]
+      refine ⟨_,whoRun.append (put.append branch), ?_⟩
       unfold testPacketLimit
       simp only [Instruction.step, Branch.taken, BitVec.ult_eq_decide]
       rw [show l.reg 5 = s.reg 5#5 from ls 5#5 (by decide), show l.reg 17 = 48#64 from ll]
@@ -126,9 +138,10 @@ theorem envelope_branches_executed {linked : LinkedImage} {s : CPU}
       all_goals
         simp [flag, flagSize, lp, CPU.advance, BitVec.add_assoc, lm]
         exact ls
-  obtain ⟨head,before,path,beforePC,beforeMem,beforeRegs⟩ := afterFirst
+  obtain ⟨before,path,beforePC,beforeMem,beforeRegs⟩ := afterFirst
   by_cases early : s.reg 23#5 ≠ 1#64 ∧ (s.reg 5#5).toNat < 48
-  · refine ⟨head,before,path,?_,beforeMem,beforeRegs⟩
+  · rw [checkSequence, if_pos early]
+    refine ⟨before,path,?_,beforeMem,beforeRegs⟩
     simpa [early] using beforePC
   · have bp : before.pc = linkedAddress linked + 268#64 := beforePC.trans (if_neg early)
     have firstAuth : LogicalLocalPath linked (linkedAddress linked) before [fixedSite 5 (by decide)]
@@ -147,7 +160,8 @@ theorem envelope_branches_executed {linked : LinkedImage} {s : CPU}
     have pRegs r (h : r ≠ 17#5) : p.reg r = s.reg r :=
       (congrArg (fun regs => ({before with regs := regs} : CPU).reg r) two.2.1).trans (beforeRegs r h)
     by_cases size : (s.reg 5#5).toNat < (s.reg 24#5).toNat
-    · exact ⟨_,p,path.append firstAuth,by simpa [early, size] using two.1,two.2.2,pRegs⟩
+    · rw [checkSequence, if_neg early, if_pos size]
+      exact ⟨p,path.append firstAuth,by simpa [early, size] using two.1,two.2.2,pRegs⟩
     · let l := setAuthLimit p
       have pp : p.pc = linkedAddress linked + 272#64 := two.1.trans (if_neg size)
       have lp : l.pc = linkedAddress linked + 276#64 := by
@@ -170,7 +184,8 @@ theorem envelope_branches_executed {linked : LinkedImage} {s : CPU}
       have branch : LogicalLocalPath linked (linkedAddress linked) l [fixedSite 7 (by decide)] (testAuthLimit l) :=
         local_step (op := .branch .ltu 17 24 264) presentAuth rfl (by decide +kernel) lp
           (lm.symm ▸ loaded) (lm.symm ▸ exec) (fun _ h => False.elim (List.not_mem_nil h))
-      refine ⟨_,_,path.append (firstAuth.append (put.append branch)), ?_⟩
+      rw [checkSequence, if_neg early, if_neg size]
+      refine ⟨_,path.append (firstAuth.append (put.append branch)), ?_⟩
       unfold testAuthLimit
       simp only [Instruction.step, Branch.taken, BitVec.ult_eq_decide]
       rw [show l.reg 24 = s.reg 24#5 from ls 24#5 (by decide), show l.reg 17 = 473#64 from ll]

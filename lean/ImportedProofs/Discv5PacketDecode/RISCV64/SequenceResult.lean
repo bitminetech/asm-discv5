@@ -63,7 +63,7 @@ theorem who_result (entry : Entry linked initial packet node)
     (record : RecordDescriptor initial s 0) (size : data.length = 24)
     (id : Bytes s.mem (initial.reg 12 + 72#64) (data.take 16))
     (pc : s.pc = linkedAddress linked + 414#64) (value : s.reg 10 = (whoSequence data).toBitVec) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s ([sites6[8]] ++ finishSites .who) out ∧
       Success initial (sequenceStore s) out (authReference iv 1 nonce data assoc) := by
   obtain ⟨path, jump⟩ := sequence_store_executed pc (state.live.loaded entry)
     ((sameExec state.live.rights _ _).trans entry.wrapperExec)
@@ -82,11 +82,11 @@ theorem who_result (entry : Entry linked initial packet node)
   have ref : authReference iv 1 nonce data assoc =
       some ⟨iv, nonce, .whoareyou challenge (whoSequence data), assoc⟩ := by
     rw [authReference, v4_challenge, if_pos size, valid]; rfl
-  obtain ⟨_, out, finish, ret⟩ := auth_finish .who entry next.live jump
+  obtain ⟨out, finish, ret⟩ := auth_finish .who entry next.live jump
   have proof := accepted_header ret ref (next.output rfl (by
     change Bytes q.mem (initial.reg 12 + 72#64) challenge.toList ∧ _
     rw [bytes]
     exact ⟨writes.bytes (by decide) 72 (by omega) (by omega) id, seq⟩) desc.empty)
-  exact ⟨_, out, path.append finish, proof⟩
+  exact ⟨out, path.append finish, proof⟩
 
 end Discv5.PacketDecode.RISCV64

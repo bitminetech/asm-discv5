@@ -66,7 +66,7 @@ theorem reach_static (entry : Entry linked initial packet node)
     (by rw [Vector.length_toList]; decide) (by rw [Vector.length_toList]; decide)
   obtain ⟨_, copied, result, _⟩ := ran.header entry env setup.live setup.args space (by decide)
   obtain ⟨next, pos⟩ := setup.done entry fields result
-  obtain ⟨_, out, rest, bad | good⟩ := envelope_check entry fields next pos
+  obtain ⟨out, rest, bad | good⟩ := envelope_check entry fields next pos
   · exact .inl ((copied.block entry env next.live.rights rest).invalid bad.1 bad.2)
   · exact .inr ⟨out, copied.block entry env next.live.rights rest,
       fields, good.1, good.2.1, good.2.2.1, good.2.2.2⟩
@@ -85,7 +85,7 @@ theorem reach_front (entry : Entry linked initial packet node)
     obtain ⟨_, cipher, decoded, back, fixed, data⟩ :=
       reach_cipher entry env second ready (ctr_setup entry ready pos input room ctr)
     have length := (decoded_size node vector packet.bytes size.1).1
-    obtain ⟨_, out, checks, next, mem, clear, good | bad⟩ := static_stage entry decoded back data
+    obtain ⟨out, checks, next, mem, clear, good | bad⟩ := static_stage entry decoded back data
       (Nat.le_trans (by decide) length) vector
     · obtain ⟨flag, nonce, fields⟩ := fields_of_static (packet := packet) (node := node) size large
         (iv := vector) rfl rfl good.1 good.2.1

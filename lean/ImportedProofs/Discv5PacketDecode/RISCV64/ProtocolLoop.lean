@@ -21,6 +21,15 @@ theorem protocolStable.trans {a b c : CPU} (ab : protocolStable a b) (bc : proto
     protocolStable a c :=
   ⟨ab.1.trans bc.1, fun r h5 h17 h28 h29 => (ab.2 r h5 h17 h28 h29).trans (bc.2 r h5 h17 h28 h29)⟩
 
+def compareBody (linked : LinkedImage) := protocolByteSites linked ++ [protocolCompareSite]
+def compareSites (linked : LinkedImage) (pass : Bool) :=
+  if pass then compareBody linked ++ protocolContinueSites else compareBody linked
+
+def scanSites (linked : LinkedImage) (test : Nat → Bool) (i : Nat) : Nat → List Site
+  | 0 => compareSites linked (test i)
+  | k+1 => if test i then compareSites linked true ++ scanSites linked test (i+1) k
+      else compareSites linked false
+
 theorem protocol_iteration {linked : LinkedImage} {s : CPU} {i : Nat} (small : i < 6)
     (pc : s.pc = linkedAddress linked + 168#64)
     (index : s.reg 5 = BitVec.ofNat 64 i)
@@ -29,6 +38,7 @@ theorem protocol_iteration {linked : LinkedImage} {s : CPU} {i : Nat} (small : i
     (clear : (Access.read (s.reg 22 + BitVec.ofNat 64 i) .byte).permitted s.mem = true)
     (literal : (Access.read (s.reg 7 + BitVec.ofNat 64 i) .byte).permitted s.mem = true) :
     ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧ protocolStable out s ∧
+      block = compareSites linked (decide (protocolEqual s (s.reg 22) (s.reg 7) i)) ∧
       (if protocolEqual s (s.reg 22) (s.reg 7) i then
         out.pc = linkedAddress linked + (if i + 1 < 6 then 168#64 else 196#64) ∧
         out.reg 5 = BitVec.ofNat 64 (i + 1)
@@ -75,13 +85,13 @@ theorem protocol_iteration {linked : LinkedImage} {s : CPU} {i : Nat} (small : i
       rw [register, sameIndex, BitVec.ofNat_add]
     have count : (compared.reg 5 + 1#64).toNat = i + 1 := by
       rw [increment, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    refine ⟨_, _, (b.1.append a).append c, ?_, ?_⟩
+    refine ⟨_, _, (b.1.append a).append c, ?_, by rw [decide_eq_true matched]; rfl, ?_⟩
     · exact protocolStable.trans ⟨next.2.1, fun r h5 h17 _ _ => next.2.2.2 r h5 h17⟩ stableCompare
     · rw [if_pos matched]
       refine ⟨next.1.trans ?_, next.2.2.1.trans increment⟩
       rw [count]
       split <;> rw [BitVec.add_comm]
-  · refine ⟨_, _, b.1.append a, stableCompare, ?_⟩
+  · refine ⟨_, _, b.1.append a, stableCompare, by rw [decide_eq_false matched]; rfl, ?_⟩
     rw [if_neg matched]
     exact compare.1.trans (if_neg (fun h => matched (equivalence.mp h)))
 
@@ -96,16 +106,20 @@ theorem protocol_loop {linked : LinkedImage} {s : CPU} {i remaining : Nat}
     (x : s.mem.canExec (linkedAddress linked) fetchExtent = true)
     (readable : ∀ j, i ≤ j → j < 6 →
       (Access.read (s.reg 22 + BitVec.ofNat 64 j) .byte).permitted s.mem = true ∧
-      (Access.read (s.reg 7 + BitVec.ofNat 64 j) .byte).permitted s.mem = true) :
-    ∃ block out, LogicalLocalPath linked (linkedAddress linked) s block out ∧ protocolStable out s ∧
+      (Access.read (s.reg 7 + BitVec.ofNat 64 j) .byte).permitted s.mem = true)
+    (test : Nat → Bool) (rep : ∀ j, i ≤ j → j < 6 →
+      test j = decide (protocolEqual s (s.reg 22) (s.reg 7) j)) :
+    ∃ out, LogicalLocalPath linked (linkedAddress linked) s (scanSites linked test i remaining) out ∧
+      protocolStable out s ∧
       ((protocolRange s (s.reg 22) (s.reg 7) i ∧ out.pc = linkedAddress linked + 196#64) ∨
        (¬ protocolRange s (s.reg 22) (s.reg 7) i ∧ out.pc = linkedAddress linked + 540#64)) := by
   induction remaining generalizing s i with
   | zero =>
     have small : i < 6 := by omega
     have read := readable i (Nat.le_refl _) small
-    obtain ⟨block,out,path,stable,result⟩ := protocol_iteration small pc index loaded x read.1 read.2
-    refine ⟨block,out,path,stable,?_⟩
+    obtain ⟨block,out,path,stable,shape,result⟩ := protocol_iteration small pc index loaded x read.1 read.2
+    rw [scanSites, rep i (by omega) small, ← shape]
+    refine ⟨out,path,stable,?_⟩
     by_cases matched : protocolEqual s (s.reg 22) (s.reg 7) i
     · rw [if_pos matched, if_neg (show ¬ i + 1 < 6 by omega)] at result
       exact Or.inl ⟨fun j lower upper => (show j = i by omega) ▸ matched, result.1⟩
@@ -114,9 +128,13 @@ theorem protocol_loop {linked : LinkedImage} {s : CPU} {i remaining : Nat}
   | succ left ih =>
     have small : i < 6 := by omega
     have read := readable i (Nat.le_refl _) small
-    obtain ⟨block,next,path,stable,result⟩ := protocol_iteration small pc index loaded x read.1 read.2
+    obtain ⟨block,next,path,stable,shape,result⟩ := protocol_iteration small pc index loaded x read.1 read.2
     by_cases matched : protocolEqual s (s.reg 22) (s.reg 7) i
-    · rw [if_pos matched, if_pos (show i + 1 < 6 by omega)] at result
+    · have passes : test i = true := (rep i (by omega) small).trans (decide_eq_true matched)
+      rw [scanSites, if_pos passes]
+      rw [decide_eq_true matched] at shape
+      rw [← shape]
+      rw [if_pos matched, if_pos (show i + 1 < 6 by omega)] at result
       have regClear : next.reg 22 = s.reg 22 := stable.2 22 (by decide) (by decide) (by decide) (by decide)
       have regLiteral : next.reg 7 = s.reg 7 := stable.2 7 (by decide) (by decide) (by decide) (by decide)
       have readNext : ∀ j, i + 1 ≤ j → j < 6 →
@@ -125,9 +143,14 @@ theorem protocol_loop {linked : LinkedImage} {s : CPU} {i remaining : Nat}
         intro j lower upper
         rw [regClear, regLiteral, stable.1]
         exact readable j (by omega) upper
-      obtain ⟨tail,out,rest,stableOut,verdict⟩ := ih (show i + 1 + (left + 1) = 6 by omega)
-        (result.1) result.2 (stable.1.symm ▸ loaded) (stable.1.symm ▸ x) readNext
-      refine ⟨block ++ tail,out,path.append rest,stableOut.trans stable,?_⟩
+      obtain ⟨out,rest,stableOut,verdict⟩ := ih (show i + 1 + (left + 1) = 6 by omega)
+        (result.1) result.2 (stable.1.symm ▸ loaded) (stable.1.symm ▸ x) readNext (by
+          intro j lower upper
+          rw [regClear, regLiteral, rep j (by omega) upper]
+          apply decide_eq_decide.mpr
+          unfold protocolEqual
+          rw [stable.1])
+      refine ⟨out,path.append rest,stableOut.trans stable,?_⟩
       have sameRange : protocolRange next (next.reg 22) (next.reg 7) (i+1) ↔
           protocolRange s (s.reg 22) (s.reg 7) i := by
         unfold protocolRange protocolEqual at *
@@ -143,6 +166,9 @@ theorem protocol_loop {linked : LinkedImage} {s : CPU} {i remaining : Nat}
       · exact Or.inl ⟨sameRange.mp yes.1, yes.2⟩
       · exact Or.inr ⟨fun all => no.1 (sameRange.mpr all), no.2⟩
     · rw [if_neg matched] at result
-      exact ⟨block,next,path,stable,Or.inr ⟨fun h => matched (h i (Nat.le_refl _) small), result⟩⟩
+      have failed : test i = false := (rep i (by omega) small).trans (decide_eq_false matched)
+      rw [decide_eq_false matched] at shape
+      rw [scanSites, failed, if_neg (by decide : ¬false = true), ← shape]
+      exact ⟨next,path,stable,Or.inr ⟨fun h => matched (h i (Nat.le_refl _) small), result⟩⟩
 
 end Discv5.PacketDecode.RISCV64
