@@ -286,16 +286,16 @@ A node ID: 32 bytes, Keccak-256 of the public key.
 | ISA | Linux | Windows | macOS | `equal` |
 |---|---|---|---|---|
 | x86-64 | ✅ | ✅ | ✅ |  |
-| ARM64 | ✅ | ✅ | ✅ | [Requirements](../../lean/Requirements/Discv5PacketDecodeARM64.lean) |
+| ARM64 | ✅ | ✅ | ✅ |  |
 | RISC-V | ✅ |  |  |  |
 
 ### `discv5_message_decrypt`
 
 | ISA | Linux | Windows | macOS | `equal` |
 |---|---|---|---|---|
-| x86-64 | ✅ | ✅ | ✅ | [Requirements](../../lean/Requirements/Discv5MessageDecryptX86_64.lean) |
-| ARM64 | ✅ | ✅ | ✅ | [Requirements](../../lean/Requirements/Discv5MessageDecryptARM64.lean) |
-| RISC-V | ✅ |  |  | [Requirements](../../lean/Requirements/Discv5MessageDecryptRISCV64.lean) |
+| x86-64 | ✅ | ✅ | ✅ |  |
+| ARM64 | ✅ | ✅ | ✅ |  |
+| RISC-V | ✅ |  |  |  |
 
 ### `discv5_packet_encode`
 
