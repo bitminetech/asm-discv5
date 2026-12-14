@@ -52,6 +52,7 @@ structure HeaderAction (layout : TranslatedMemory) (ordinary : Addr → Prop) (l
   frame : HeaderCopied linked initial packet s t offset lo data
   system : SystemRegistersAgree m final
   physical : RAMFrame ordinary m final
+  audit : CopyAudit layout ordinary linked (enteredState linked offset s) ready final peers
   advanced : t.reg 10 = initial.reg 12 + BitVec.ofNat 64 (lo + data.length)
 
 theorem HeaderArgs.execute (entry : Entry linked initial packet node)
@@ -68,12 +69,12 @@ theorem HeaderArgs.execute (entry : Entry linked initial packet node)
     (ticks : tail.length = 7 * data.length + 2) :
     ∃ out site ready final, HeaderAction layout ordinary linked initial packet offset lo src data
       s out m ready final site edge tail := by
-  obtain ⟨site, ready, out, final, pos, call, grant, fx, path, result, raw, pc, sys, ram, progress⟩ :=
+  obtain ⟨site, ready, out, final, pos, call, grant, fx, path, result, raw, pc, sys, ram, progress, audit⟩ :=
     copy_at platform atCopy args.pc (live.loaded entry) ((sameExec live.rights _ _).trans entry.wrapperExec)
       view system live.rights frame physical childGrant edge tail (by rw [args.count]; exact ticks)
   rw [args.dst, args.source, args.count] at path
   refine ⟨out, site, ready, final, pos, call, grant, fx, path, result,
-    args.copied entry live result raw pc, sys, ram, ?_⟩
+    args.copied entry live result raw pc, sys, ram, audit, ?_⟩
   rw [progress, args.dst, BitVec.ofNat_add, ← args.count, BitVec.ofNat_toNat, BitVec.setWidth_eq,
     BitVec.add_assoc]
 

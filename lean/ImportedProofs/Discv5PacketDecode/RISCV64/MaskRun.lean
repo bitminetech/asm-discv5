@@ -60,7 +60,8 @@ theorem mask_run (entry : Entry linked initial packet node)
       EncodedByteList out.mem (frameBase initial + 112#64) (maskInputValue packet.bytes) ∧
       out.mem.read64 (frameBase initial + 632#64) = 520#64 ∧
       (∀ a, out.mem.rawPerm a = args.mem.rawPerm a) ∧ out.pc = resumePC linked 138 ∧
-      SamePermission initial out ∧ SystemRegistersAgree start final ∧ RAMFrame ordinary start final := by
+      SamePermission initial out ∧ SystemRegistersAgree start final ∧ RAMFrame ordinary start final ∧
+      CopyAudit layout ordinary linked (enteredState linked 138 args) ready final copyPeers := by
   dsimp only [maskChild] at childGrant ⊢
   obtain ⟨path, called, dst, src, n, count, bytes, _, frozen⟩ :=
     mask_pre_copy entry large pc loaded permissions size stack payload encoded
@@ -79,7 +80,7 @@ theorem mask_run (entry : Entry linked initial packet node)
     rw [show (args.reg 12).toNat = _ from n]
     exact copyTicks
   obtain ⟨site, ready, out, final, edge, entered, grants, effects, copied, result, raw,
-      returned, stable, outside, _⟩ :=
+      returned, stable, outside, _, audit⟩ :=
     copy_at (s := args) (linked := linked) platform (offset := 138) (by decide) called image
       ((sameExec rights _ _).trans entry.wrapperExec) projected (system.trans sys) rights
       (frame.trans ram) physical childGrant edgePeer copyPeers ticks
@@ -87,6 +88,6 @@ theorem mask_run (entry : Entry linked initial packet node)
   rw [n, dst, src] at copied
   exact ⟨_, _, _, _, _, run, edge, entered, grants, effects, copied, result, input, capacity, raw,
     returned, fun a => (rights a).trans (result.permission a), (system.trans sys).trans stable,
-    (frame.trans ram).trans outside⟩
+    (frame.trans ram).trans outside, audit⟩
 
 end Discv5.PacketDecode.RISCV64

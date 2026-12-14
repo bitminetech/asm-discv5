@@ -42,6 +42,7 @@ inductive LoadBEObservedPath (layout : TranslatedMemory) (ordinary : Addr → Pr
       (pc : logical.pc = base + BitVec.ofNat 64 (loadBESitePlan i).offset)
       (ran : stepScalar.run (applyPeer before peer) = .ok (some (loadBESitePlan i).instr) next)
       (frame : RAMFrame layout.owned (applyPeer before peer) next)
+      (effects : Discv5.Reseed.RISCV64.NativeEffects (applyPeer before peer) next)
       (tail : LoadBEObservedPath layout ordinary base next peers rest trace last) :
       LoadBEObservedPath layout ordinary base before (peer :: peers) (i :: rest)
         (Discv5.LoadBE.RISCV64.observe
@@ -53,7 +54,7 @@ theorem LoadBEObservedPath.native {layout ordinary base m peers plan trace final
     PeerLocalPath layout ordinary m peers (plan.map fun i => (loadBESitePlan i).instr) final := by
   induction path with
   | nil s => exact .nil s
-  | cons _ _ ran frame _ ih => exact .cons ran frame ih
+  | cons _ _ ran frame _ _ ih => exact .cons ran frame ih
 
 theorem load_be_scheduled {base : Addr} {s initial : CPU}
     {layout : TranslatedMemory} {ordinary : Addr → Prop} {m start : RegisterMachine}
@@ -102,7 +103,7 @@ theorem load_be_scheduled {base : Addr} {s initial : CPU}
           simpa [shape, Encoding.fetchResult, Encoding.width, Encoding.decode, decodeFetched] using decoded
       have nextProfile := platform.native _ (stableStart.trans
         (SystemRegistersAgree.setNextPC affected (s.advance (loadBESitePlan index).encoding.width).pc))
-      obtain ⟨mid, retired, state, unchanged, frame, _⟩ := Discv5.Reseed.RISCV64.projectedVirtual
+      obtain ⟨mid, retired, state, unchanged, frame, effects⟩ := Discv5.Reseed.RISCV64.projectedVirtual
         (bytes := (loadBESitePlan index).encoding.width) projected (load_be_projection index)
         (load_be_valid index) even nextProfile (data _) ordered.2.1
       have run := stepScalar_of_fetch fetched parsed compressed retired
@@ -115,7 +116,7 @@ theorem load_be_scheduled {base : Addr} {s initial : CPU}
         (memory.symm ▸ loaded) (fun o n h => by rw [memory]; exact grant o n h)
         projection (stableStart.trans unchanged) held ((metadata.trans kept).trans writeFrame) peers
         (by simpa using ticks)
-      refine ⟨final, .cons projected pc run frame path, native, (stable.trans unchanged).trans finalStable,
+      refine ⟨final, .cons projected pc run frame effects path, native, (stable.trans unchanged).trans finalStable,
         (kept.trans writeFrame).trans finalFrame⟩
 
 theorem LoadBENativePath.agrees_without_peers {base : Addr} {initial expected : RegisterMachine}

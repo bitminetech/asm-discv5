@@ -95,7 +95,8 @@ theorem initial_iv_copied {linked : LinkedImage} {s : CPU} {packet : ByteList} {
       CopyResult (copyProfile linked) layout ordinary (enteredState linked 68 args) out ready final ∧
       Bytes out.mem (s.reg 12) (packetIV packet.bytes (by obtain ⟨small, _⟩ := size; omega)).toList ∧
       (∀ a, out.mem.rawPerm a = args.mem.rawPerm a) ∧ out.pc = resumePC linked 68 ∧
-      SystemRegistersAgree m final ∧ RAMFrame ordinary m final := by
+      SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
+      CopyAudit layout ordinary linked (enteredState linked 68 args) ready final copyPeers := by
   let pre := afterLength linked s packet.bytes.size
   let args := initialIVState linked s packet.bytes.size
   obtain ⟨run, pc, mem, dst, src, length, _, _, _, encoded⟩ := initial_iv entry size
@@ -108,7 +109,7 @@ theorem initial_iv_copied {linked : LinkedImage} {s : CPU} {packet : ByteList} {
     rw [show args.reg 12 = 16#64 from length]
     exact copyTicks
   obtain ⟨site, ready, out, final, edge, entered, grants, effects, copied, result, raw,
-    returned, fixed, outside, _⟩ := copy_at platform (offset := 68) (by decide) pc loaded
+    returned, fixed, outside, _, audit⟩ := copy_at platform (offset := 68) (by decide) pc loaded
       ((sameExec run.permissions _ _).trans entry.wrapperExec) projected sys run.permissions frame
       physical childGrant edgePeer copyPeers count
   have header : pre.reg 19 = s.reg 12 := (iv_shape pre).1.symm.trans dst
@@ -116,6 +117,6 @@ theorem initial_iv_copied {linked : LinkedImage} {s : CPU} {packet : ByteList} {
   rw [header] at iv
   rw [dst, src, length] at copied
   exact ⟨before, ready, final, out, site, localRun, edge, entered, grants, effects, copied, result, iv, raw,
-    returned, sys.trans fixed, frame.trans outside⟩
+    returned, sys.trans fixed, frame.trans outside, audit⟩
 
 end Discv5.PacketDecode.RISCV64

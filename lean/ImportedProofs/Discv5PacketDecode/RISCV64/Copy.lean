@@ -29,6 +29,16 @@ theorem copy_call_address {linked : LinkedImage} {offset : Nat}
   unfold callDestination
   simp [plain, other]
 
+def CopyAudit (layout : TranslatedMemory) (ordinary : Addr → Prop) (linked : LinkedImage)
+    (s : CPU) (m final : RegisterMachine) (peers : List (Option (PeerWrite layout ordinary))) : Prop :=
+  ∃ placement last, CopyRegionGrant layout placement (copyProfile linked) s m ∧
+    VirtualState layout m s ∧
+    Discv5.Copy.RISCV64.Call (copyAddress linked) m last
+      (publicTrace (copyAddress linked) (s.reg 12).toNat (s.reg 10) (s.reg 11)) ∧
+    RAMFrame layout.owned m last ∧
+    final = Discv5.Reseed.RISCV64.applyHistory peers.reverse last ∧
+    Discv5.Reseed.RISCV64.NativeEffects m final
+
 theorem replay_copy {linked : LinkedImage} {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {p : Placement} {s : CPU} {m : RegisterMachine}
     (grant : CopyRegionGrant layout p (copyProfile linked) s m) (view : VirtualState layout m s)
@@ -37,7 +47,8 @@ theorem replay_copy {linked : LinkedImage} {layout : TranslatedMemory} {ordinary
     ∃ out final, ScheduledCopyPath layout ordinary (copyAddress linked) m peers
       (publicTrace (copyAddress linked) (s.reg 12).toNat (s.reg 10) (s.reg 11)) final ∧
       CopyResult (copyProfile linked) layout ordinary s out m final ∧
-      (∀ a, out.mem.rawPerm a = s.mem.rawPerm a) ∧ out.reg 10 = s.reg 10 + s.reg 12 := by
+      (∀ a, out.mem.rawPerm a = s.mem.rawPerm a) ∧ out.reg 10 = s.reg 10 + s.reg 12 ∧
+      CopyAudit layout ordinary linked s m final peers := by
   obtain ⟨dst, src, n, ra⟩ := native_copy_registers view
   obtain ⟨native, final, events, serial, actual, external, keep, stop, history, regs, advanced, _, frame⟩ :=
     scheduled_output_copy grant.entry grant.owned (grant.peer sameRAM) peers (by rw [n]; exact count)
@@ -62,8 +73,22 @@ theorem replay_copy {linked : LinkedImage} {layout : TranslatedMemory} {ordinary
     rw [regs, dst, n, BitVec.ofNat_toNat, BitVec.setWidth_eq] at advanced
     rw [advanced]; rfl
   rw [external, dst, src, n, copy_profile] at actual
+  have audit : CopyAudit layout ordinary linked s m final peers := by
+    refine ⟨p, native, grant, view, ?_, frame, history, ?_⟩
+    · rw [external, dst, src, n, copy_profile] at serial
+      exact serial
+    · rw [history]
+      have fx : Discv5.Reseed.RISCV64.NativeEffects m native :=
+        ⟨keep.effects, keep.tags, keep.choice, keep.counter⟩
+      apply fx.trans
+      generalize peers.reverse = writes
+      induction writes with
+      | nil => exact .refl _
+      | cons head _ ih =>
+        apply ih.trans
+        cases head <;> exact ⟨rfl, rfl, rfl, rfl⟩
   refine ⟨out, final, actual, ⟨continuation, actualView, sys, physical, ?_, ?_, ?_, ?_⟩,
-    projected_permissions layout native s.mem, progress⟩
+    projected_permissions layout native s.mem, progress, audit⟩
   · intro a
     exact (projected_permissions_rwx _ _ _ _).symm
   · intro r saved
