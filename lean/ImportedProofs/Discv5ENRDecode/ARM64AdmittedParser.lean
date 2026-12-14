@@ -73,7 +73,9 @@ theorem runAdmittedParser {base target encoded table out off wire p auth s}
       (∀ a, t.mem.perm a = s.mem.perm a) ∧
       (∀ a, ¬ out.Contains a → ¬ table.Contains a → ¬ Within (s.sp + 96#64) 16 a →
         t.mem.cells a = s.mem.cells a) ∧
-      (∀ i < 3208, returned.mem.read8 (out.base + BitVec.ofNat 64 i) = 0#8) := by
+      (∀ i < 3208, returned.mem.read8 (out.base + BitVec.ofNat 64 i) = 0#8) ∧
+      Steps (program base target) s returned ∧ Steps (program base target) returned t ∧
+      (∀ a, out.Contains a → returned.mem.canRead a 1 = true) := by
   have tableFit : 8 ≤ table.bytes := by rw [capacity]; decide
   have word (i : Nat) (hi : i + 8 ≤ 24) : s.mem.canRead (encoded.base + BitVec.ofNat 64 i) 8 = true := by
     have lower := grants.input.lower
@@ -117,7 +119,8 @@ theorem runAdmittedParser {base target encoded table out off wire p auth s}
   refine ⟨returned, t, appendSteps path after, run,
     (show returned.readReg64 .x19 = inside.readReg64 .x19 from congrFun scalar ⟨1, by decide⟩).trans x19,
     (show returned.readReg64 .x20 = inside.readReg64 .x20 from congrFun scalar ⟨2, by decide⟩).trans x20,
-    fun a => (run.permissions loan a).trans (permissions a), ?_, ?_⟩
+    fun a => (run.permissions loan a).trans (permissions a), ?_, ?_, path, after,
+    fun a h => reads a 1 (outputRead a h)⟩
   · intro a outApart tableApart stackApart
     have after := run.frame loan outApart stackApart
     have first := cells a tableApart

@@ -397,7 +397,7 @@ private theorem writtenAccess_of_observation {s : State} {inst : Instr} {a : Bit
   obtain ⟨i, inside, addr⟩ := List.mem_map.mp listed
   exact ⟨access, member, write, i, List.mem_range.mp inside, addr.symm⟩
 
-private theorem execStr_memory (s : State) (z : MemWidth) (rt : Reg) (addr : AddrMode)
+theorem execStr_memory (s : State) (z : MemWidth) (rt : Reg) (addr : AddrMode)
     (live : (execStr z rt addr s).status = .Running) :
     (execStr z rt addr s).mem = s.mem.writeSized z (evalAddrMode s addr).1 (s.readReg64 rt) := by
   unfold execStr at live ⊢
@@ -414,7 +414,7 @@ private theorem execStr_memory (s : State) (z : MemWidth) (rt : Reg) (addr : Add
       rw [if_neg allowed]
       cases wb <;> simp
 
-private theorem execStp_memory (s : State) (w : Width) (rt1 rt2 : Reg) (addr : AddrMode)
+theorem execStp_memory (s : State) (w : Width) (rt1 rt2 : Reg) (addr : AddrMode)
     (live : (execStp w rt1 rt2 addr s).status = .Running) :
     let size := pairSize w false
     let step := pairStep w false

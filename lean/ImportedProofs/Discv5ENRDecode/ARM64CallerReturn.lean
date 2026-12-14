@@ -202,7 +202,7 @@ theorem finishAfterAdmittedParser {base target encoded scratch table out stack o
       AuthenticationReturn initial final (outcomeStatus (reference capacity wire)) ∧
       checkedPublication out final (reference capacity wire) ∧
       (∀ a, ¬ stack.Contains a → ¬ scratch.Contains a → ¬ out.Contains a →
-        final.mem.cells a = entered.mem.cells a) := by
+        final.mem.cells a = entered.mem.cells a) ∧ Steps (program base target) s final := by
   have saved := parserKeepsReturnFrame layout enteredFrame (cont.exitInfo loan).2.1
     stackPointer tableAt tableFits parserCells
   have authRegs (pc : s.pc = base + 0x3c8) :
@@ -213,7 +213,7 @@ theorem finishAfterAdmittedParser {base target encoded scratch table out stack o
     layout.authenticationIsolation (authRegs pc).1 (authRegs pc).2.2 tableAt tableFits
   obtain ⟨final, rest, returned, output, tailFrame⟩ := finishAdmittedDecode loan cont admitted zero saved isolation
     bindings grants fpcr enough
-  refine ⟨final, appendSteps parserPath rest, returned, output, ?_⟩
+  refine ⟨final, appendSteps parserPath rest, returned, output, ?_, rest⟩
   intro a stackApart scratchApart outApart
   have tableApart : ¬ table.Contains a := by
     intro hit
