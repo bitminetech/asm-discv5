@@ -79,7 +79,7 @@ theorem ScanState.iterate (r : ScanState s t a off wire rows)
       exact congrArg BitVec.toNat (locals.count.trans
         ((p.frame.frame.locals.word (j := 16) (by decide)).trans setup.count))
     have pos : y.regs.get .r15 = BitVec.ofNat 64 i := by rw [cursor, setup.index, ← index]; simp
-    obtain ⟨_, u, last, final, done, atRow, prevKey, num, flags, unchanged⟩ :=
+    obtain ⟨_, u, last, advanceEq, final, done, atRow, prevKey, num, flags, unchanged⟩ :=
       state.advance ctx.mapping.toCountRights ctx.table ctx.input ctx.output here
         (img.after ctx path).parent i pos setup.present (by rw [count]; exact setup.room) previous
     rw [count] at num

@@ -59,9 +59,13 @@ theorem selected_length (k : ByteArray) {n : Nat} (len : k.size = n) :
   · subst k; decide +kernel
   simp [selected, pairDest2, pairDest3, pairDest4, pairDest9, k0, k1, k2, k3, k4, k5]
 
+def choose2Events (base ptr : Val) (k : ByteArray) :=
+  let first := twoByteEvents base ptr
+  if k = KEY_ID then first else first ++ blockEvents base .at611 {r11 := namePtr base}
+
 def Chosen (limit : Nat) (base : Val) (layout : LinkLayout) (a : Authority) (s t : Cpu) (off : Nat)
-    (wire : ByteArray) (rows : Array Record) (key value : Record) (dest : Val) : Prop :=
-  ∃ seen u, Limited limit (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    (wire : ByteArray) (rows : Array Record) (key value : Record) (dest : Val) (expected : List Crypto.X86_64.Event) : Prop :=
+  ∃ seen u, Limited limit (family base layout) a t seen u ∧ seen = expected ∧ ScanState s u a off wire rows ∧
     Dispatch base s u off key value ∧ u.regs.get .r15 = t.regs.get .r15 ∧ u.mem = t.mem ∧
     u.rip = base + dest
 
@@ -70,23 +74,26 @@ theorem ScanState.choose2 (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 566#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + key.length ≤ wire.size) (width : key.length = 2) :
-    Chosen 100 base layout a s t off wire rows key value (pairDest2 (wireRowBytes wire key)) := by
-  obtain ⟨_, ⟨first, firstBound⟩, state, next, bytes, here⟩ := r.two_byte h names pc image table args (by omega)
+    Chosen 100 base layout a s t off wire rows key value (pairDest2 (wireRowBytes wire key))
+      (choose2Events base (keyAddress s off key) (wireRowBytes wire key)) := by
+  obtain ⟨_, ⟨first, firstBound⟩, firstEq, state, next, bytes, here⟩ := r.two_byte h names pc image table args (by omega)
   have id : twoBytes 0x69 0x64 = KEY_ID := by decide +kernel
   have ip : twoBytes 0x69 0x70 = KEY_IP := by decide +kernel
   simp only [is_id wire key width fit, id] at here
-  unfold pairDest2
+  simp only [pairDest2, choose2Events]
   split at here
-  next yes => rw [if_pos yes]; exact ⟨_, _, ⟨first, by count_steps⟩, state, next, rfl, rfl, here⟩
+  next yes => simp only [if_pos yes]; exact ⟨_, _, ⟨first, by count_steps⟩, firstEq, state, next, rfl, rfl, here⟩
   next no =>
     obtain ⟨last, done, final, dest⟩ := state.ip_test names here
       (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code (first.keeps_code names.code table)
       next bytes width fit
-    rw [if_neg no]
+    simp only [if_neg no]
     rw [ip] at dest
-    refine ⟨_, _, ⟨first.append last, by count_steps⟩, done, final, rfl, rfl, ?_⟩
+    have lastEq : parentTrace Block.at611.ops (identifierTest t) =
+        blockEvents base .at611 {r11 := namePtr base} := trace611 state.regs.live rfl here next.names
+    refine ⟨_, _, ⟨first.append last, by count_steps⟩, by rw [firstEq, lastEq], done, final, rfl, rfl, ?_⟩
     split at dest
-    next yes => rw [if_pos yes]; exact dest
+    next yes => simp only [if_pos yes]; exact dest
     next bad => rw [if_neg bad]; exact dest
 
 end Discv5.ENRDecode.X86_64

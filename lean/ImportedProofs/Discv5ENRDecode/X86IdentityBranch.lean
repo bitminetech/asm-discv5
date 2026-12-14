@@ -28,6 +28,15 @@ variable {key value : Record}
 def validIdentity (wire : ByteArray) (value : Record) : Prop :=
   value.length = 2 ∧ wireRowBytes wire value = twoBytes 0x76 0x34
 
+def identityEvents (base sp ptr : Val) (wire : ByteArray) (value : Record) :=
+  let first := blockEvents base .at575 {}
+  let both := first ++ versionEvents base ptr
+  if value.length = 2 then
+    if matchesName .w (halfValue (wireHalf wire value.offset)) 2 then
+      both ++ blockEvents base .at600 {rsp := sp}
+    else both
+  else first
+
 theorem ScanState.identity_branch (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (g : TableRights s a)
     (w : WireRights s a base layout off wire) (o : OutputRights s a off wire)
@@ -35,25 +44,33 @@ theorem ScanState.identity_branch (r : ScanState s t a off wire rows)
     (image : loaded (chunks layout) base t) (table : loaded nameImage (namePtr base) t)
     (args : Dispatch base s t off key value)
     (fit : value.offset + value.length ≤ wire.size) (size : wire.size ≤ 300) :
-    ∃ seen u, Limited 40 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 40 (family base layout) a t seen u ∧
+      seen = identityEvents base (localBase s) (keyAddress s off value) wire value ∧
+      ScanState s u a off wire rows ∧
       u.regs.get .r15 = t.regs.get .r15 ∧
       ((validIdentity wire value ∧ u.rip = base + 886#64 ∧
         u.mem = localWrite s t.mem 24 (localRead s t.mem 24 ||| 1)) ∨
        (¬validIdentity wire value ∧ u.rip = base + 1158#64 ∧ u.mem = t.mem)) := by
   have keep : Crypto.X86_64.Linked.CodeAuthority (chunks layout) base a := ⟨h.code.code, h.code.separate⟩
   obtain ⟨first, state, ready, here⟩ := r.identity_size pc image h.code args (by omega)
+  have firstEq : parentTrace Block.at575.ops t = blockEvents base .at575 {} := trace575 r.regs.live rfl pc
   split at here
   next two =>
-    obtain ⟨_, ⟨next, versionBound⟩, state', jump⟩ := state.version_test h names here (first.keeps_code keep image)
+    obtain ⟨_, ⟨next, versionBound⟩, nextEq, state', jump⟩ := state.version_test h names here (first.keeps_code keep image)
       (first.keeps_code names.code table) ready (by omega)
     have both := first.append next
     split at jump
     next valid =>
       obtain ⟨last, final, done, mem⟩ := state'.identity_flag h g w o jump (both.keeps_code keep image)
-      exact ⟨_, _, ⟨both.append last, by count_steps⟩, final, rfl, .inl ⟨⟨two, (is_v4 wire value two fit).mp valid⟩, done, mem⟩⟩
+      have lastEq : parentTrace Block.at600.ops (versionTest (idSize t)) =
+          blockEvents base .at600 {rsp := localBase s} := trace600 state'.regs.live rfl jump state'.regs.stack
+      exact ⟨_, _, ⟨both.append last, by count_steps⟩,
+        by simp only [identityEvents, if_pos two, if_pos valid, firstEq, nextEq, lastEq], final, rfl, .inl ⟨⟨two, (is_v4 wire value two fit).mp valid⟩, done, mem⟩⟩
     next bad =>
-      exact ⟨_, _, ⟨both, by count_steps⟩, state', rfl, .inr ⟨fun yes => bad ((is_v4 wire value two fit).mpr yes.2), jump, rfl⟩⟩
-  next wrong => exact ⟨_, _, ⟨first, by count_steps⟩, state, rfl, .inr ⟨fun yes => wrong yes.1, here, rfl⟩⟩
+      exact ⟨_, _, ⟨both, by count_steps⟩,
+        by simp only [identityEvents, if_pos two, if_neg bad, firstEq, nextEq], state', rfl, .inr ⟨fun yes => bad ((is_v4 wire value two fit).mpr yes.2), jump, rfl⟩⟩
+  next wrong => exact ⟨_, _, ⟨first, by count_steps⟩,
+    by simp only [identityEvents, if_neg wrong, firstEq], state, rfl, .inr ⟨fun yes => wrong yes.1, here, rfl⟩⟩
 
 def ipTest (t : Cpu) := nameTest t .w .rax 4 5 264 6
 

@@ -29,14 +29,18 @@ set_option maxHeartbeats 3000000
 
 variable {n : Nat} {value : Record}
 
+def publishListEvents (base ptr : Val) (value : Record) :=
+  listEvents base (BitVec.ofNat 64 value.length) ++ blockEvents base .at523 {r10 := ptr}
+
 theorem ScanState.publish_list (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (o : OutputRights s a off wire)
     (pc : t.rip = base + 497#64) (image : loaded (chunks layout) base t)
     (regs : ValueRegisters s t n value) (room : n < 128) :
-    ∃ seen u, Limited 44 (family base layout) a t seen u ∧ ScanState s u a off wire rows ∧
+    ∃ seen u, Limited 44 (family base layout) a t seen u ∧
+      seen = publishListEvents base (pairPtr s n) value ∧ ScanState s u a off wire rows ∧
       u.rip = base + 886#64 ∧ u.regs.get .r15 = t.regs.get .r15 ∧
       FieldFrame s off wire t.mem u.mem ∧ u.mem = listFields t.mem (pairPtr s n) value := by
-  obtain ⟨_, v, ⟨first, bound⟩, ready, start⟩ := list_header r.regs.live pc image h.code
+  obtain ⟨_, v, ⟨first, bound⟩, firstEq, ready, start⟩ := list_header r.regs.live pc image h.code
   have state := ready.frame.scan r
   obtain ⟨run, frame, mem, endPC⟩ := run_store_list h o state.regs.live start room
     (ready.slot.trans regs.slot)
@@ -44,7 +48,10 @@ theorem ScanState.publish_list (r : ScanState s t a off wire rows)
     (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code
   have after : ParseRegisters s (storeList v) := ⟨state.regs.live, state.regs.forward, state.regs.stack,
     state.regs.input, state.regs.scratch, state.regs.output⟩
-  refine ⟨_, _, ⟨first.append second, by count_steps⟩, frame.scan state after rfl rfl, endPC, ready.frame.index, ?_, ?_⟩
+  have secondEq : parentTrace Block.at523.ops v = blockEvents base .at523 {r10 := pairPtr s n} :=
+    trace523 state.regs.live rfl start (ready.slot.trans regs.slot)
+  refine ⟨_, _, ⟨first.append second, by count_steps⟩,
+    by rw [firstEq, regs.width, secondEq]; rfl, frame.scan state after rfl rfl, endPC, ready.frame.index, ?_, ?_⟩
   · rw [← ready.frame.mem]; exact frame
   · rw [mem, ready.header, ready.frame.savedWidth, ready.width, regs.offset, regs.width, ready.frame.mem]
     rfl

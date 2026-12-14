@@ -83,7 +83,7 @@ theorem ScanState.apply_pair (r : ScanState s t a off wire rows)
       u.regs.get .r15 = t.regs.get .r15 ∧
       fieldEffect s off wire value z.mem u.mem (action wire key value) ∧
       u.rip = if action wire key value = .reject then base + 1158#64 else base + 886#64 := by
-  obtain ⟨_, z, first, state, p⟩ := r.publish ctx.mapping.toCountRights ctx.output ctx.table ctx.names
+  obtain ⟨_, z, first, publishEq, state, p⟩ := r.publish ctx.mapping.toCountRights ctx.output ctx.table ctx.names
     pc img.parent img.table setup fit ctx.small
   have path := ScanPath.parent first
   obtain ⟨u, last, final, cursor, effect, done⟩ := state.do_field ctx (img.after ctx path) p (by

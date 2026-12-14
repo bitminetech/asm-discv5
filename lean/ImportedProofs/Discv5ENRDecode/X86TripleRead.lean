@@ -1,6 +1,9 @@
 import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86TripleMatch
 
+import ImportedProofs.Discv5ENRDecode.X86OrderEvents
+import ImportedProofs.Discv5ENRDecode.X86TracePorts
+
 namespace Discv5.ENRDecode.X86_64
 
 open X86
@@ -25,11 +28,16 @@ set_option maxHeartbeats 3000000
 
 variable {key value : Record}
 
+def threeReadEvents (base ptr : Val) : List Crypto.X86_64.Event :=
+  ([(base + 657#64, Extra.first.instr, [⟨false, ptr, 2⟩])] ++
+    blockEvents base .at660 {rsi := ptr}) ++ [(base + 664#64, Extra.pack.instr, [])]
+
 theorem ScanState.three_read (r : ScanState s t a off wire rows)
     (pc : t.rip = base + 657#64) (image : loaded (chunks layout) base t)
     (code : CodeAuthority (chunks layout) base a) (args : Dispatch base s t off key value)
     (fit : key.offset + 3 ≤ wire.size) :
     ∃ trace, Limited 16 (family base layout) a t trace (thirdReady t) ∧
+      trace = threeReadEvents base (keyAddress s off key) ∧
       ScanState s (thirdReady t) a off wire rows ∧ Dispatch base s (thirdReady t) off key value ∧
       (thirdReady t).rip = base + 667#64 ∧
       (mergeThird (thirdReady t)).regs.get .rax = thirdWord wire key.offset := by
@@ -60,7 +68,11 @@ theorem ScanState.three_read (r : ScanState s t a off wire rows)
     change (thirdLoad t).rip + 3#64 = _
     rw [mid, BitVec.add_assoc]; rfl
   have low := half_read r.bytes .rax .rsi 3 _ args.keyArgs.ptr (by omega)
-  exact ⟨_, ⟨both.append last, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  have secondEq : parentTrace Block.at660.ops (firstHalf t) =
+      blockEvents base .at660 {rsi := keyAddress s off key} :=
+    trace660 r.regs.live rfl here args.keyArgs.ptr
+  exact ⟨_, ⟨both.append last, by count_steps⟩,
+    by rw [pc, secondEq, mid]; simp only [threeReadEvents, Special.operation, Extra.data, args.keyArgs.ptr], ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, ⟨⟨args.keyArgs.ptr, args.keyArgs.width⟩, args.payload, args.size, args.names⟩, after,
     third_data t _ low high⟩

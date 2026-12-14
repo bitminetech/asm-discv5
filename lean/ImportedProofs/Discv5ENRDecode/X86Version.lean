@@ -1,6 +1,9 @@
 import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86IdentitySize
 
+import ImportedProofs.Discv5ENRDecode.X86OrderEvents
+import ImportedProofs.Discv5ENRDecode.X86TraceFields
+
 namespace Discv5.ENRDecode.X86_64
 
 open X86
@@ -27,12 +30,17 @@ set_option maxHeartbeats 3000000
 
 variable {key value : Record}
 
+def versionEvents (base ptr : Val) : List Crypto.X86_64.Event :=
+  [(base + 585#64, Extra.second.instr, [⟨false, ptr, 2⟩])] ++
+    blockEvents base .at589 {r11 := namePtr base}
+
 theorem ScanState.version_test (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (names : NameMapping base layout a s)
     (pc : t.rip = base + 585#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : value.offset + 2 ≤ wire.size) :
     ∃ seen, Limited 16 (family base layout) a t seen (versionTest t) ∧
+      seen = versionEvents base (keyAddress s off value) ∧
       ScanState s (versionTest t) a off wire rows ∧
       (versionTest t).rip = if matchesName .w (halfValue (wireHalf wire value.offset)) 2
         then base + 600#64 else base + 1158#64 := by
@@ -57,7 +65,10 @@ theorem ScanState.version_test (r : ScanState s t a off wire rows)
     (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code
   have bytes : (versionHalf t).regs.get .rcx = halfValue (wireHalf wire value.offset) :=
     half_read r.bytes .rcx .r8 4 _ args.payload fit
-  refine ⟨_, ⟨first.append second, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  have secondEq : parentTrace Block.at589.ops (versionHalf t) = blockEvents base .at589 {r11 := namePtr base} :=
+    trace589 r.regs.live rfl here ptr
+  refine ⟨_, ⟨first.append second, by count_steps⟩,
+    by rw [pc, secondEq]; simp only [versionEvents, Special.operation, Extra.data, args.payload], ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩, ?_⟩
   have cmp := name_decision (t := versionHalf t) table ptr .w .rcx 2 5 558 6 (by decide)

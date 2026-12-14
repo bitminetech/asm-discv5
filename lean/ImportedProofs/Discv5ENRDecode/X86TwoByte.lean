@@ -1,6 +1,9 @@
 import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86DispatchTest
 
+import ImportedProofs.Discv5ENRDecode.X86OrderEvents
+import ImportedProofs.Discv5ENRDecode.X86TraceFields
+
 namespace Discv5.ENRDecode.X86_64
 
 open X86
@@ -27,12 +30,17 @@ set_option maxHeartbeats 3000000
 
 variable {key value : Record}
 
+def twoByteEvents (base ptr : Val) : List Crypto.X86_64.Event :=
+  [(base + 566#64, Extra.first.instr, [⟨false, ptr, 2⟩])] ++
+    blockEvents base .at569 {r11 := namePtr base}
+
 theorem ScanState.two_byte (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (names : NameMapping base layout a s)
     (pc : t.rip = base + 566#64) (image : loaded (chunks layout) base t)
     (table : loaded nameImage (namePtr base) t) (args : Dispatch base s t off key value)
     (fit : key.offset + 2 ≤ wire.size) :
     ∃ seen, Limited 8 (family base layout) a t seen (identifierTest t) ∧
+      seen = twoByteEvents base (keyAddress s off key) ∧
       ScanState s (identifierTest t) a off wire rows ∧
       Dispatch base s (identifierTest t) off key value ∧
       (identifierTest t).regs.get .rax = halfValue (wireHalf wire key.offset) ∧
@@ -59,7 +67,10 @@ theorem ScanState.two_byte (r : ScanState s t a off wire rows)
     (first.keeps_code ⟨h.code.code, h.code.separate⟩ image) h.code
   have bytes : (firstHalf t).regs.get .rax = halfValue (wireHalf wire key.offset) :=
     half_read r.bytes .rax .rsi 3 _ args.keyArgs.ptr fit
-  refine ⟨_, ⟨first.append second, by count_steps⟩, ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
+  have secondEq : parentTrace Block.at569.ops (firstHalf t) = blockEvents base .at569 {r11 := namePtr base} :=
+    trace569 r.regs.live rfl here ptr
+  refine ⟨_, ⟨first.append second, by count_steps⟩,
+    by rw [pc, secondEq]; simp only [twoByteEvents, Special.operation, Extra.data, args.keyArgs.ptr], ⟨⟨⟨r.regs.live, r.regs.forward, r.regs.stack, r.regs.input, r.regs.scratch, r.regs.output⟩,
     ⟨r.frame.live, r.frame.stack, r.frame.link, r.frame.saved⟩, r.table, r.root, r.count⟩,
     r.payload, r.bytes, r.signature, r.seq⟩,
     ⟨⟨args.keyArgs.ptr, args.keyArgs.width⟩, args.payload, args.size, args.names⟩, bytes, ?_⟩

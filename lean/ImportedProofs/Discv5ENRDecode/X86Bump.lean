@@ -1,6 +1,9 @@
 import ImportedProofs.Discv5ENRDecode.X86LengthBound
 import ImportedProofs.Discv5ENRDecode.X86NextOps
 
+import ImportedProofs.Discv5ENRDecode.X86OrderEvents
+import ImportedProofs.Discv5ENRDecode.X86TraceFlags
+
 namespace Discv5.ENRDecode.X86_64
 
 open X86
@@ -56,12 +59,16 @@ theorem ScanState.bump (r : ScanState s t a off wire rows)
 def afterCount (t : Cpu) := copyReg (moveAddress (bumpCount t) .rcx .r15 1 4) .rax .rcx
 def valueIndex (t : Cpu) := stride (afterCount t) .rax
 
+def bumpEvents (base sp : Val) :=
+  blockEvents base .at886 {rsp := sp} ++ [(base + 898#64, Extra.offset.instr, [])]
+
 theorem ScanState.bump_index (r : ScanState s t a off wire rows)
     (h : CountRights base layout a s wire) (g : TableRights s a)
     (w : WireRights s a base layout off wire) (o : OutputRights s a off wire)
     (pc : t.rip = base + 886#64) (image : loaded (chunks layout) base t)
     (i : Nat) (pos : t.regs.get .r15 = BitVec.ofNat 64 i) :
     ∃ seen, Limited 16 (family base layout) a t seen (valueIndex t) ∧
+      seen = bumpEvents base (localBase s) ∧
       ScanState s (valueIndex t) a off wire rows ∧ (valueIndex t).rip = base + 902#64 ∧
       (valueIndex t).regs.get .rcx = BitVec.ofNat 64 (i+1) ∧
       (valueIndex t).regs.get .rax = BitVec.ofNat 64 (32 * (i+1)) ∧
@@ -79,7 +86,9 @@ theorem ScanState.bump_index (r : ScanState s t a off wire rows)
   rw [show step Special.keyPointer.operation.instr (afterCount t) = valueIndex t from
     stride_step _ .rax run.live] at last
   have index : t.regs.get .r15 + 1 = BitVec.ofNat 64 (i+1) := by rw [pos, BitVec.ofNat_add]; rfl
-  refine ⟨_, ⟨first.append last, by count_steps⟩, ⟨⟨⟨state.regs.live, state.regs.forward, state.regs.stack, state.regs.input, state.regs.scratch, state.regs.output⟩,
+  have firstEq : parentTrace Block.at886.ops t = blockEvents base .at886 {rsp := localBase s} :=
+    trace886 r.regs.live rfl pc r.regs.stack
+  refine ⟨_, ⟨first.append last, by count_steps⟩, by rw [firstEq, next]; rfl, ⟨⟨⟨state.regs.live, state.regs.forward, state.regs.stack, state.regs.input, state.regs.scratch, state.regs.output⟩,
     ⟨state.frame.live, state.frame.stack, state.frame.link, state.frame.saved⟩, state.table, state.root, state.count⟩,
     state.payload, state.bytes, state.signature, state.seq⟩, ?_, index, stride_value _ .rax _ index, mem, out⟩
   change (afterCount t).rip + 4#64 = _

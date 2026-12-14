@@ -38,7 +38,7 @@ theorem ScanState.do_identity (r : ScanState s t a off wire rows)
     (args : Dispatch base s t off key value) (fit : value.offset + value.length ≤ wire.size)
     (pc : t.rip = base + 575#64) :
     FieldRun base layout a s t off wire rows value (if validIdentity wire value then .identity else .reject) := by
-  obtain ⟨_, u, run, state, cursor, branch⟩ := r.identity_branch ctx.mapping.toCountRights ctx.table
+  obtain ⟨_, u, run, identityEq, state, cursor, branch⟩ := r.identity_branch ctx.mapping.toCountRights ctx.table
     ctx.input ctx.output ctx.names pc img.parent img.table args fit ctx.small
   rcases branch with ⟨yes, done, mem⟩ | ⟨no, bad, mem⟩
   · rw [if_pos yes]; exact ⟨u, .relax (.parent run) (by decide), state, cursor, mem, done⟩
