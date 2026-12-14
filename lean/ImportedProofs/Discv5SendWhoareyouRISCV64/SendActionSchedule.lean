@@ -1,5 +1,6 @@
 import ImportedProofs.Discv5SendWhoareyouRISCV64.SendActionGrant
 import ImportedProofs.Discv5SendWhoareyouRISCV64.SendZeroSchedule
+import ImportedProofs.Discv5SendWhoareyouRISCV64.SendPeerCopy
 
 namespace Discv5.SendWhoareyou.RISCV64.NativeAction
 

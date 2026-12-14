@@ -1,10 +1,11 @@
-import ImportedProofs.Discv5SendWhoareyouRISCV64.SendPeerCopy
+import Equal.Discv5ZeroRISCV64
+import ImportedProofs.Discv5ReseedRISCV64.CopySchedule
 
 namespace Discv5.SendWhoareyou.RISCV64
 
 open LeanRV64D
 open Discv5.Baseline (Address)
-open Discv5.LogDistance.RISCV64 (Machine)
+open Discv5.LoadBE.RISCV64 (Machine)
 open Discv5.Reseed.RISCV64 (TranslatedMemory PeerWrite applyHistory applyPeer applyHistory_regs)
 open Discv5.StoreBE.RISCV64 (Placement pointer link patchRAM)
 open Discv5.Zero.RISCV64
@@ -12,6 +13,19 @@ open Discv5.RISCV64.LinuxRAM
 
 set_option maxRecDepth 12000
 set_option maxHeartbeats 2000000
+
+open Discv5.Baseline (Region)
+
+theorem zero_region_byte {r : Region} (fit : r.Valid) {i : Nat} (inside : i < r.size) :
+    r.Contains (r.base + BitVec.ofNat 64 i) := by
+  change r.base.toNat + r.size ≤ 2^64 at fit
+  change _ ≤ (r.base + BitVec.ofNat 64 i).toNat ∧
+    (r.base + BitVec.ofNat 64 i).toNat < _
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show i < 2^64 by omega),
+    Nat.mod_eq_of_lt (show r.base.toNat + i < 2^64 by omega)]
+  exact ⟨by omega, by omega⟩
+
 
 inductive ScheduledZero (layout : TranslatedMemory) (ordinary : Address → Prop)
     (base stop : Address) :
@@ -57,7 +71,7 @@ private theorem zero_plan {p : Placement} {ram : Address → Prop} {base : Addre
       t.regs.get? .PC = some (link s) := by
   have frame : LoadedFrame p ram base s s := ⟨.refl s, .refl ram s, entry.loaded⟩
   have span : Span (output s) (pointer s) (count s).toNat :=
-    fun _ hi => region_byte entry.outputValid hi
+    fun _ hi => zero_region_byte entry.outputValid hi
   have n : s.regs.get? .x11 = some (BitVec.ofNat 64 (count s).toNat) := by simpa using entry.len
   obtain ⟨t, path, _, _, _, returned, _⟩ :=
     fill_call entry frame (pointer s) (count s).toNat (count s).isLt entry.starts entry.ptr n span
@@ -87,7 +101,7 @@ theorem zero_plan_history {p : Placement} {ram : Address → Prop} {base : Addre
       refine ⟨entry_patch current peer.byte access, ?_⟩
       simp only [applyHistory, applyPeer]
       rw [plan_patch p base (link s) (pointer s) peer.physical (count s).toNat _ peer.byte
-        (fun _ hi => allowed.2.2 _ (region_byte entry.outputValid hi)),
+        (fun _ hi => allowed.2.2 _ (zero_region_byte entry.outputValid hi)),
         states, List.map_map]
       rfl
 
