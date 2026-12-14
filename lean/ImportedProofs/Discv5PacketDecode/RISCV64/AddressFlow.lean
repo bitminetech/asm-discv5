@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5PacketDecode.RISCV64.NativeRun
+import ImportedProofs.Discv5PacketDecode.RISCV64.Run
 
 namespace Discv5.PacketDecode.RISCV64
 
