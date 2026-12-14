@@ -1,0 +1,7 @@
+a0af346836fc7a6104ad7c90a1c121be290405a87d6a085ce25f056e183f6b4e  trace-closure/trusted.tsv
+a0af346836fc7a6104ad7c90a1c121be290405a87d6a085ce25f056e183f6b4e  trace-closure/candidate.tsv
+KERNEL PASS Discv5.RLPDecode.arm64Supplier, Discv5.RLPDecode.X86.equal, Discv5.RLPDecode.RISCV64User.rlp_decode_equal
+AXIOM PASS Discv5.RLPDecode.arm64Supplier #[propext, Quot.sound, Classical.choice]
+AXIOM PASS Discv5.RLPDecode.X86.equal #[propext, Quot.sound, Classical.choice]
+AXIOM PASS Discv5.RLPDecode.RISCV64User.rlp_decode_equal #[propext, Quot.sound, Classical.choice]
+KERNEL PASS Discv5.RLPDecode.arm64Supplier, Discv5.RLPDecode.X86.equal, Discv5.RLPDecode.RISCV64User.rlp_decode_equal
