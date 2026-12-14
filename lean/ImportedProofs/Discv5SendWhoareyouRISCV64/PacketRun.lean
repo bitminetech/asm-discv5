@@ -216,6 +216,9 @@ theorem linked_send_from_ready {binary : Binary} {base : Addr} {original current
     (peer : Option (PeerWrite layout ordinary)) :
     ∃ child ast out events,
       PeerLocalPath layout ordinary m [peer] [ast] child ∧
+      VirtualState layout child (Callee.sendPacket.enter binary base current) ∧
+      SystemRegistersAgree entered child ∧ RAMFrame ordinary entered child ∧
+      Discv5.SendPacket.RISCV64.Inputs p child challenge.destination challenge.padding challenge.wireBytes ∧
       Discv5.SendPacket.RISCV64.Entry p actual child (Callee.sendPacket.target binary base) ∧
       Discv5.SendPacket.RISCV64.Completed (Callee.sendPacket.target binary base) child out events ∧
       events.length ≤ 18000 ∧ out.regs.get? .PC = some (Callee.sendPacket.resume base) ∧
@@ -250,6 +253,7 @@ theorem linked_send_from_ready {binary : Binary} {base : Addr} {original current
     exact observeScratch _ (payloadSpace.2 _ (region_byte payloadSpace.1 fit))
   obtain ⟨out, events, done, bound, pc, sp, kept, frame, result⟩ :=
     send_matches_reference linked entry mapping ready.after_link endpoint count payload
-  exact ⟨child, ast, out, events, jal, entry, done, bound, pc, sp, kept, frame, result⟩
+  exact ⟨child, ast, out, events, jal, linked.afterView, enteredSys, enteredFrame,
+    send_inputs linked.afterView mapping ready.after_link endpoint count payload, entry, done, bound, pc, sp, kept, frame, result⟩
 
 end Discv5.SendWhoareyou.RISCV64
