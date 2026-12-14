@@ -70,7 +70,7 @@ inductive DecoderPath (base : Val) (layout : LinkLayout) (a pointAuth verifyAuth
       DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire s t 3300
   | parse {t u len trace} (run : Parsed base layout a s t u extent off wire len trace) :
       DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u 617000
-  | scan {t u fuel} (run : ScanPath base layout a t u fuel) :
+  | scan {t u fuel script} (run : ScanPath base layout a t u fuel script) :
       DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u fuel
   | auth {t u rows} (run : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u) :
       DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u authenticationBudget

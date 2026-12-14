@@ -65,28 +65,35 @@ variable {left right : List Observation}
 
 variable {fuel : Nat}
 
-theorem ScanPath.observe (p : ScanPath base layout a t u fuel) :
-    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ fuel := by
+def ScanEvent.observe : ScanEvent → Observation
+  | .scalar op => .scalar op
+  | .load start op => .load start op
+  | .copy op => .copy op
+
+theorem ScanPath.observe {script : List ScanEvent} (p : ScanPath base layout a t u fuel script) :
+    Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t
+      (script.map ScanEvent.observe) u ∧ (script.map ScanEvent.observe).length ≤ fuel := by
   induction p with
-  | idle => exact ⟨_, .parent (.nil _), Nat.zero_le _⟩
-  | parent run => exact ⟨_, .parent run.1, by rw [List.length_map]; exact run.2⟩
+  | idle => exact ⟨.parent (.nil _), Nat.zero_le _⟩
+  | parent run =>
+    rw [List.map_map]
+    exact ⟨.parent run.1, by rw [List.length_map]; exact run.2⟩
   | load site run =>
-    refine ⟨_, .load site run, ?_⟩
+    simp only [seenLoad, List.map_append, List.map_map]
+    refine ⟨.load site run, ?_⟩
     have size := run.entry.size
     rw [List.length_append, List.length_map, List.length_map, run.length]
     simp only [edgeTrace, List.length_cons, List.length_nil]
     omega
   | copy run =>
-    refine ⟨_, .copy run, ?_⟩
+    simp only [seenCopy, List.map_append, List.map_map]
+    refine ⟨.copy run, ?_⟩
     rw [List.length_append, List.length_map, List.length_map, run.length]
     exact le_rfl
   | trans _ _ first last =>
-    obtain ⟨_, l, hl⟩ := first
-    obtain ⟨_, r, hr⟩ := last
-    exact ⟨_, .trans l r, by rw [List.length_append]; exact Nat.add_le_add hl hr⟩
-  | relax _ bound ih =>
-    obtain ⟨seen, path, le⟩ := ih
-    exact ⟨seen, path, le.trans bound⟩
+    rw [List.map_append]
+    exact ⟨.trans first.1 last.1, by rw [List.length_append]; exact Nat.add_le_add first.2 last.2⟩
+  | relax _ bound ih => exact ⟨ih.1, ih.2.trans bound⟩
 
 theorem HashRun.ceiling {p : Val}
     (r : HashRun p sha keccak sw kw a t u n ops) :
@@ -153,7 +160,7 @@ theorem DecoderPath.observe (p : DecoderPath base layout a pointAuth verifyAuth 
     have bound := run.length
     simp only [List.length_append, List.length_map, parseTrace, lengthTrace]
     split <;> count_steps
-  | scan run => exact run.observe
+  | scan run => exact ⟨_, run.observe⟩
   | auth run => exact run.observe
   | trans _ _ first last =>
     obtain ⟨_, l, hl⟩ := first

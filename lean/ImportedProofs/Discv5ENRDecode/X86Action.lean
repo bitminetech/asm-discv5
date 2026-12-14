@@ -29,47 +29,68 @@ variable {i n extent : Nat} {v : Cpu} {key value : Record}
 
 open Rlp.Reference (WellFormed)
 
+noncomputable def fieldEvents (base : Val) (layout : LinkLayout) (s : Cpu) (off : Nat)
+    (wire : ByteArray) (key value : Record) : List ScanEvent :=
+  if value.kind = .bytes then
+    let k := wireRowBytes wire key
+    let ptr := keyAddress s off value
+    if k = KEY_ID then (identityEvents base (localBase s) ptr wire value).map ScanEvent.scalar
+    else if k = KEY_IP then (ipv4Events base (outputBase s) ptr value.length).map ScanEvent.scalar
+    else if k = KEY_UDP then udpEvents base layout s off wire value
+    else if k = KEY_IP6 then (ipv6Events base (outputBase s) ptr value.length).map ScanEvent.scalar
+    else if k = KEY_UDP6 then udp6Events base layout s off wire value
+    else if k = keySecp256k1 then secpEvents base layout s off value
+    else []
+  else []
+
 theorem ScanState.do_field (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
     (p : Published base s v t off wire n key value)
     (fit : value.kind = .bytes → value.offset + value.length ≤ wire.size) :
-    FieldRun base layout a s t off wire rows value (action wire key value) := by
+    FieldRun base layout a s t off wire rows value (action wire key value)
+      (fieldEvents base layout s off wire key value) := by
   have pc := p.dest
   unfold fieldDest at pc
-  unfold action
+  unfold action fieldEvents
   by_cases bytes : value.kind = .bytes
-  · rw [if_pos bytes] at pc ⊢
+  · simp only [if_pos bytes] at pc ⊢
     have args := p.arguments bytes
     have bound := fit bytes
     unfold selected at pc
-    dsimp only
     by_cases k0 : wireRowBytes wire key = KEY_ID
-    · rw [if_pos k0] at pc ⊢
+    · simp only [if_pos k0] at pc ⊢
       exact r.do_identity ctx img args bound pc
-    rw [if_neg k0] at pc ⊢
+    simp only [if_neg k0] at pc ⊢
     by_cases k1 : wireRowBytes wire key = KEY_IP
-    · rw [if_pos k1] at pc ⊢
+    · simp only [if_pos k1] at pc ⊢
       exact r.do_ipv4 ctx img args bound pc
-    rw [if_neg k1] at pc ⊢
+    simp only [if_neg k1] at pc ⊢
     by_cases k2 : wireRowBytes wire key = KEY_UDP
-    · rw [if_pos k2] at pc ⊢
+    · simp only [if_pos k2] at pc ⊢
       exact r.do_udp ctx img args bound pc
-    rw [if_neg k2] at pc ⊢
+    simp only [if_neg k2] at pc ⊢
     by_cases k3 : wireRowBytes wire key = KEY_IP6
-    · rw [if_pos k3] at pc ⊢
+    · simp only [if_pos k3] at pc ⊢
       exact r.do_ipv6 ctx img args bound pc
-    rw [if_neg k3] at pc ⊢
+    simp only [if_neg k3] at pc ⊢
     by_cases k4 : wireRowBytes wire key = KEY_UDP6
-    · rw [if_pos k4] at pc ⊢
+    · simp only [if_pos k4] at pc ⊢
       exact r.do_udp6 ctx img args bound pc
-    rw [if_neg k4] at pc ⊢
+    simp only [if_neg k4] at pc ⊢
     by_cases k5 : wireRowBytes wire key = keySecp256k1
-    · rw [if_pos k5] at pc ⊢
+    · simp only [if_pos k5] at pc ⊢
       exact r.do_secp ctx img args bound pc
-    rw [if_neg k5] at pc ⊢
+    simp only [if_neg k5] at pc ⊢
     exact ⟨t, .idle, r, rfl, rfl, pc⟩
-  · rw [if_neg bytes] at pc ⊢
+  · simp only [if_neg bytes] at pc ⊢
     exact ⟨t, .idle, r, rfl, rfl, pc⟩
+
+noncomputable def pairEvents (base : Val) (layout : LinkLayout) (s : Cpu) (off : Nat)
+    (wire : ByteArray) (rows : Array Record) (i n : Nat) :=
+  let key := recordAt rows i
+  let value := recordAt rows (i+1)
+  (publishEvents base s off wire i n key value).map ScanEvent.scalar ++
+    fieldEvents base layout s off wire key value
 
 theorem ScanState.apply_pair (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
@@ -78,7 +99,8 @@ theorem ScanState.apply_pair (r : ScanState s t a off wire rows)
     (fit : (recordAt rows i).offset + (recordAt rows i).length ≤ wire.size) :
     let key := recordAt rows i
     let value := recordAt rows (i+1)
-    ∃ z u, ScanPath base layout a t u 290 ∧ ScanState s u a off wire rows ∧
+    ∃ z u, ScanPath base layout a t u 290 (pairEvents base layout s off wire rows i (pairCount s v.mem)) ∧
+      ScanState s u a off wire rows ∧
       Published base s t z off wire (pairCount s v.mem) key value ∧
       u.regs.get .r15 = t.regs.get .r15 ∧
       fieldEffect s off wire value z.mem u.mem (action wire key value) ∧
@@ -91,6 +113,8 @@ theorem ScanState.apply_pair (r : ScanState s t a off wire rows)
     have fields := (wf.record _ setup.present).2.2
     rw [bytes] at fields
     exact fields.2)
-  exact ⟨z, u, path.trans last, final, p, cursor.trans p.retained, effect, done⟩
+  have both := path.trans last
+  rw [publishEq] at both
+  exact ⟨z, u, both, final, p, cursor.trans p.retained, effect, done⟩
 
 end Discv5.ENRDecode.X86_64

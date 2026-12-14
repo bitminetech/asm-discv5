@@ -31,11 +31,17 @@ open Rlp.Reference (WellFormed)
 
 variable {prev : Option Record} {flags : Val}
 
+noncomputable def scanEvents (base : Val) (layout : LinkLayout) (s : Cpu) (off : Nat)
+    (wire : ByteArray) (rows : Array Record) :=
+  (blockEvents base .at256 {r12 := outputBase s, rsp := localBase s}).map ScanEvent.scalar ++
+    walkEvents base layout s off wire rows 3 0 none
+
 theorem SequenceReady.scan (r : SequenceReady s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
     (pc : t.rip = base + 256#64) (wf : WellFormed rows wire)
     (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows) :
-    ∃ u result, ScanPath base layout a t u 1400000 ∧ ScanState s u a off wire rows ∧
+    ∃ u result, ScanPath base layout a t u 1400000 (scanEvents base layout s off wire rows) ∧
+      ScanState s u a off wire rows ∧
       PairWalk s off wire rows 3 0 0 none (scanMemory s t.mem t.regs.rax) u.mem result ∧
       u.rip = if result then base + 929#64 else base + 1158#64 := by
   have run := r.run ctx.table (ctx.output.write 72 8 (by decide))
@@ -50,6 +56,10 @@ theorem SequenceReady.scan (r : SequenceReady s t a off wire rows)
     · rw [mem]; exact scan_zero.1
     · rw [mem]; exact scan_zero.2.2
   obtain ⟨u, result, last, final, walk, done⟩ := c.walk state ctx (img.after ctx first) wf parsed
+  have firstEq : parentTrace Block.at256.ops t =
+      blockEvents base .at256 {r12 := outputBase s, rsp := localBase s} :=
+    trace256 r.regs.live rfl pc r.regs.output r.regs.stack
+  rw [firstEq] at first
   rw [mem] at walk
   exact ⟨u, result, (first.trans last).relax (by have := r.table.bound; omega), final, walk, done⟩
 

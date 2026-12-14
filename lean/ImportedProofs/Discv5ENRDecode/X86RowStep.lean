@@ -37,11 +37,23 @@ structure Admits (wire : ByteArray) (rows : Array Record) (prev : Option Record)
   present : i + 1 < rows.size
   accepted : pairAction wire rows i ≠ .reject
 
+open scoped Classical
+
+noncomputable def stepEvents (base : Val) (layout : LinkLayout) (s : Cpu) (off : Nat)
+    (wire : ByteArray) (rows : Array Record) (i n : Nat) (prev : Option Record) :=
+  let first := gateEvents base s off wire (recordAt rows i) i prev
+  let both := (first ++ prepareEvents base (localBase s) n rows.size i).map ScanEvent.scalar
+  if allowedKey wire (recordAt rows i) prev then
+    if n < 128 ∧ i + 1 < rows.size then both ++ iterationEvents base layout s off wire rows i n
+    else both
+  else first.map ScanEvent.scalar
+
 theorem Cursor.step (c : Cursor base s t off wire i n flags prev)
     (r : ScanState s t a off wire rows) (ctx : ScanContext base layout a s extent off wire)
     (img : ScanImages base layout t) (wf : WellFormed rows wire)
     (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows) (inside : i < rows.size) :
-    ∃ u, ScanPath base layout a t u 4620 ∧ ScanState s u a off wire rows ∧
+    ∃ u, ScanPath base layout a t u 4620 (stepEvents base layout s off wire rows i n prev) ∧
+      ScanState s u a off wire rows ∧
       ((¬Admits wire rows prev i n ∧ u.rip = base + 1158#64) ∨
        (Admits wire rows prev i n ∧
          Cursor base s u off wire (nextIndex rows i) (n+1)
@@ -56,8 +68,12 @@ theorem Cursor.step (c : Cursor base s t off wire i n flags prev)
       ctx.output parsed i idx inside args fit
     have first := ScanPath.parent (limit := 4298) ⟨initial.1.append setupRun.1, by
       rw [List.length_append]; exact Nat.add_le_add initial.2 setupRun.2⟩
+    rw [gateTrace, setupTrace, mem, c.count] at first
     rcases test with ⟨here, setup⟩ | ⟨endPC, invalid⟩
     · obtain ⟨u, last, final, result⟩ := ready.iterate ctx (img.after ctx first) wf here setup idx fit
+      have valid : n < 128 ∧ i + 1 < rows.size := ⟨by rw [← c.count, ← mem]; exact setup.room, setup.present⟩
+      simp only [stepEvents, if_pos ok, if_pos valid]
+      rw [mem, c.count] at last
       refine ⟨u, first.trans last, final, ?_⟩
       rcases result with ⟨reject, bad⟩ | ⟨good, cursor, iteration⟩
       · exact .inl ⟨fun yes => yes.accepted reject, bad⟩
@@ -66,11 +82,15 @@ theorem Cursor.step (c : Cursor base s t off wire i n flags prev)
         rw [mem, c.count, c.mask] at cursor
         exact .inr ⟨⟨ok, room, setup.present, good⟩, cursor, iteration⟩
     · rw [mem, c.count] at invalid
+      have fail : ¬(n < 128 ∧ i + 1 < rows.size) := by omega
+      simp only [stepEvents, if_pos ok, if_neg fail]
       refine ⟨y, first.relax (by decide), ready, .inl ⟨?_, endPC⟩⟩
       intro yes
       have := yes.room
       have := yes.present
       omega
-  · exact ⟨x, .relax (.parent initial) (by decide), state, .inl ⟨fun yes => no yes.valid, bad⟩⟩
+  · simp only [stepEvents, if_neg no]
+    rw [← gateTrace]
+    exact ⟨x, .relax (.parent initial) (by decide), state, .inl ⟨fun yes => no yes.valid, bad⟩⟩
 
 end Discv5.ENRDecode.X86_64

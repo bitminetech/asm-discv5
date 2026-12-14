@@ -1,5 +1,7 @@
 import ImportedProofs.Discv5ENRDecode.X86Publish
 
+import ImportedProofs.Discv5ENRDecode.X86PortBranch
+
 namespace Discv5.ENRDecode.X86_64
 
 open X86
@@ -27,22 +29,22 @@ set_option maxHeartbeats 3000000
 
 variable {i n extent : Nat} {v : Cpu} {key value : Record}
 
-inductive ScanPath (base : Val) (layout : LinkLayout) (a : Authority) : Cpu → Cpu → Nat → Prop
-  | idle {t limit} : ScanPath base layout a t t limit
+inductive ScanPath (base : Val) (layout : LinkLayout) (a : Authority) : Cpu → Cpu → Nat → List ScanEvent → Prop
+  | idle {t limit} : ScanPath base layout a t t limit []
   | parent {t u trace limit} (run : Limited limit (family base layout) a t trace u) :
-      ScanPath base layout a t u limit
+      ScanPath base layout a t u limit (trace.map ScanEvent.scalar)
   | load {t u e n events} (site : IsLoad e) (run : Loaded base layout a e t u n events) :
-      ScanPath base layout a t u 70
+      ScanPath base layout a t u 70 (seenLoad base layout e t events)
   | copy {t u src dst events} (run : Copied base layout a .key t u src dst 33 events) :
-      ScanPath base layout a t u 38
-  | trans {t u v l r} (first : ScanPath base layout a t u l) (last : ScanPath base layout a u v r) :
-      ScanPath base layout a t v (l + r)
-  | relax {t u l r} (path : ScanPath base layout a t u l) (bound : l ≤ r) :
-      ScanPath base layout a t u r
+      ScanPath base layout a t u 38 (seenCopy layout .key t events)
+  | trans {t u v l r p q} (first : ScanPath base layout a t u l p) (last : ScanPath base layout a u v r q) :
+      ScanPath base layout a t v (l + r) (p ++ q)
+  | relax {t u l r p} (path : ScanPath base layout a t u l p) (bound : l ≤ r) :
+      ScanPath base layout a t u r p
 
-variable {fuel : Nat}
+variable {fuel : Nat} {script : List ScanEvent}
 
-theorem ScanPath.keeps_code (p : ScanPath base layout a t u fuel)
+theorem ScanPath.keeps_code (p : ScanPath base layout a t u fuel script)
     {parts : List (Array UInt8)} {addr : Val} (code : Crypto.X86_64.Linked.CodeAuthority parts addr a)
     (image : loaded parts addr t) : loaded parts addr u := by
   induction p with
@@ -72,7 +74,7 @@ structure ScanImages (base : Val) (layout : LinkLayout) (t : Cpu) : Prop where
   copy : loaded copyImage (copyBase base) t
 
 theorem ScanImages.after (img : ScanImages base layout t)
-    (ctx : ScanContext base layout a s extent off wire) (run : ScanPath base layout a t u fuel) :
+    (ctx : ScanContext base layout a s extent off wire) (run : ScanPath base layout a t u fuel script) :
     ScanImages base layout u :=
   ⟨run.keeps_code ⟨ctx.mapping.code.code, ctx.mapping.code.separate⟩ img.parent,
     run.keeps_code ctx.names.code img.table,

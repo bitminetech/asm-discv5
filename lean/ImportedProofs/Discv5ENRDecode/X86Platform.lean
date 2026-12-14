@@ -87,7 +87,7 @@ theorem Copied.platform {e : Edge} {src dst : Val} {copy : List Discv5.Copy.X86_
     rw [← parent_platform run.call]
     exact saved
 
-theorem ScanPath.platform {fuel : Nat} (path : ScanPath base layout a t u fuel) : platformState u = platformState t := by
+theorem ScanPath.platform {fuel : Nat} {script : List ScanEvent} (path : ScanPath base layout a t u fuel script) : platformState u = platformState t := by
   induction path with
   | idle => rfl
   | relax _ _ ih => exact ih

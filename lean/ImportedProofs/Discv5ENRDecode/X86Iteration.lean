@@ -54,21 +54,30 @@ structure Cursor (base : Val) (s t : Cpu) (off : Nat) (wire : ByteArray)
   before : priorKey s t.mem off wire prev
   mask : localRead s t.mem 24 = flags
 
+noncomputable def iterationEvents (base : Val) (layout : LinkLayout) (s : Cpu) (off : Nat)
+    (wire : ByteArray) (rows : Array Record) (i n : Nat) :=
+  let first := pairEvents base layout s off wire rows i n
+  if pairAction wire rows i = .reject then first else first ++ (advanceEvents base s i).map ScanEvent.scalar
+
 theorem ScanState.iterate (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
     (wf : WellFormed rows wire)
     (pc : t.rip = base + 455#64) (setup : PairSetup s v t off wire rows i)
     (index : (v.regs.get .r15).toNat = i)
     (fit : (recordAt rows i).offset + (recordAt rows i).length ≤ wire.size) :
-    ∃ u, ScanPath base layout a t u 322 ∧ ScanState s u a off wire rows ∧
+    ∃ u, ScanPath base layout a t u 322 (iterationEvents base layout s off wire rows i (pairCount s v.mem)) ∧
+      ScanState s u a off wire rows ∧
       ((pairAction wire rows i = .reject ∧ u.rip = base + 1158#64) ∨
        (pairAction wire rows i ≠ .reject ∧
          Cursor base s u off wire (nextIndex rows i) (pairCount s v.mem + 1)
            (localRead s v.mem 24 ||| (pairAction wire rows i).mask) (some (recordAt rows i)) ∧
          Iteration s off wire rows i (pairCount s v.mem) v.mem u.mem)) := by
   obtain ⟨z, y, path, state, p, cursor, effect, here⟩ := r.apply_pair ctx img wf pc setup fit
+  change y.rip = if pairAction wire rows i = .reject then _ else _ at here
   split at here
-  next reject => exact ⟨y, path.relax (by decide), state, .inl ⟨reject, here⟩⟩
+  next reject =>
+    simp only [iterationEvents, if_pos reject]
+    exact ⟨y, path.relax (by decide), state, .inl ⟨reject, here⟩⟩
   next good =>
     have locals := field_locals ctx.mapping.toCountRights ctx.output effect (action_bounds _ _ _)
     have held := p.frame.previous setup.prior
@@ -94,6 +103,8 @@ theorem ScanState.iterate (r : ScanState s t a off wire rows)
       rw [same]; rfl
     have bytes := (p.frame.wireBytes.payload r.bytes).bytes
     rw [p.writes] at effect bytes
+    simp only [iterationEvents, if_neg good]
+    rw [← advanceEq]
     exact ⟨u, path.trans (.parent last), final, .inr ⟨good, ⟨done, ptr, num, prevKey, mask⟩,
       ⟨t.mem, y.mem, setup.unchanged, bytes, effect, unchanged⟩⟩⟩
 
