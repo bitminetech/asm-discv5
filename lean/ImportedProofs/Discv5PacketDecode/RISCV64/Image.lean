@@ -1,8 +1,8 @@
-import Models.Discv5LoadBERISCV64
+import Models.Discv5LogDistanceRISCV64
 
 namespace Discv5.PacketDecode.RISCV64
 
-open Discv5.LoadBE.RISCV64 (Encoding encodingAt)
+open Discv5.LogDistance.RISCV64 (Encoding encodingAt)
 
 set_option maxRecDepth 16000
 set_option maxHeartbeats 0
