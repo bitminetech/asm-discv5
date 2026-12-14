@@ -995,17 +995,21 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         if objects not in supplier_path.split(":"):
             raise ValueError(f"missing built Identity package {name}")
         extended_objects.add(objects)
-    # Replace only the shared x86 decoder interfaces in the isolated Identity
-    # environment. Audits below compare both the Hash and Verify closures.
-    decoder_modules = {"Models/X86SHA256Decode.olean", "Proofs/X86_64/Observations.olean"}
-    if isa == "x86_64" and any(not (supplier_objects / path).is_file() for path in decoder_modules):
-        raise ValueError("missing exact verifier decoder objects")
-    # Preserve the native Hash provider outside the identified compatibility layer.
+    # Use the verifier's byte-order definitions in the isolated non-ARM Identity
+    # environment. The original Hash provider is preserved for comparison below.
+    replacements = set()
+    if isa != "arm64":
+        replacements.update(("EthLib/Base/ByteOrder.olean", "EthLib/Base/Proofs/ByteOrder.olean"))
+    if isa == "x86_64":
+        replacements.update(("Models/X86SHA256Decode.olean", "Proofs/X86_64/Observations.olean"))
+    if any(not (supplier_objects / path).is_file() for path in replacements):
+        raise ValueError("missing exact Identity verifier compatibility objects")
+    # Preserve the other native Hash provider objects.
     for artifact in sorted(supplier_objects.rglob("*.olean")):
         relative = artifact.relative_to(supplier_objects)
         target = mixed / relative
         ir = artifact.with_suffix(".ir")
-        if target.is_file() and not (isa == "x86_64" and relative.as_posix() in decoder_modules):
+        if target.is_file() and relative.as_posix() not in replacements:
             # IR is needed by kernel-derived decision procedures. Its provider
             # must agree with each already present object fragment.
             fragments = [p for p in artifact.parent.glob(artifact.name + "*") if not p.name.endswith(".hash")]
