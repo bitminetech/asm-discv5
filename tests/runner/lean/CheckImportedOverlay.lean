@@ -113,6 +113,36 @@ private def checkLinkedTheorem (source : Environment) (module theoremName : Name
     throwError "wrong declaration provider for {theoremName}"
   checkClosure source theoremName
 
+/-- Both pinned implementations of ofBE are checked against the identical
+    fold theorem above the implementation boundary. Audit the entire closure
+    in each environment, then compare every dependency visible to the caller
+    down to those two declarations. -/
+private def checkCtrAdapter (source : Environment) (provider leaf : Name) : MetaM Nat := do
+  let actual ← getEnv
+  let original ← withEnv source (checkLinkedTheorem source provider leaf)
+  let _ ← checkLinkedTheorem actual provider leaf
+  let decoder := `EthLib.Base.ByteOrder.ofBE
+  let fold := `EthLib.Base.ByteOrder.ofBE_eq_foldl
+  let byteOrder := `EthLib.Base.ByteOrder
+  for symbol in [decoder, fold] do
+    let some before := source.find? symbol | throwError "missing original {symbol}"
+    let some after := actual.find? symbol | throwError "missing local {symbol}"
+    unless source.getModuleIdxFor? symbol == source.getModuleIdx? byteOrder &&
+        actual.getModuleIdxFor? symbol == actual.getModuleIdx? byteOrder &&
+        before.type.eqv after.type do
+      throwError "unexpected byte-order interface for {symbol}"
+  let boundary : NameSet := ({} : NameSet).insert decoder |>.insert fold
+  let visible (env : Environment) :=
+    (((CollectAxioms.collect leaf).run env).run {visited := boundary}).2.visited
+  let left := visible source
+  let right := visible actual
+  for name in left.toList do
+    unless right.contains name do throwError "missing CTR dependency {name}"
+    unless boundary.contains name do compareDeclaration source name
+  for name in right.toList do
+    unless left.contains name do throwError "unexpected CTR dependency {name}"
+  return original
+
 def main (args : List String) : IO Unit := do
   let discv :: crypto :: mixed :: module :: theoremName :: requirements :: expectedModules := args
     | throw (IO.userError "usage: CheckImportedOverlay LOCAL_PATH UPSTREAM_PATH MIXED_PATH MODULE THEOREM REQUIREMENTS EXPECTED...")
@@ -191,7 +221,7 @@ def main (args : List String) : IO Unit := do
       roots.mapM fun (provider, leaf) => do
         unless closure.visited.contains leaf do
           throwError "the checked AES-CTR root does not depend on {leaf}"
-        checkLinkedTheorem upstream provider leaf
+        checkCtrAdapter upstream provider leaf
     else pure []
     let keccakDeclarations ← if riscvKeccak then do
       let lower := `Crypto.Keccak256.RISCV64.native_call_from_permissions
