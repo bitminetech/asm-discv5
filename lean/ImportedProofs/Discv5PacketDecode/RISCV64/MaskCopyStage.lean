@@ -25,10 +25,31 @@ theorem frame_byte_stack {linked : LinkedImage} {initial : CPU} {packet : ByteLi
     simp [frameBase, BitVec.sub_eq_add_neg, BitVec.add_assoc]
   rwa [BitVec.ofNat_add, ← BitVec.add_assoc, show BitVec.ofNat 64 1488 = 1488#64 from rfl, base] at span
 
-theorem descriptor_preserves_off_stack {linked : LinkedImage} {initial s : CPU} {packet : ByteList} {node : NodeId}
+def Temp (initial : CPU) (a : Addr) : Prop :=
+  (stackBuffer initial).Contains a ∧ ¬ (savedBuffer initial).Contains a
+
+theorem frame_temp {linked : LinkedImage} {initial : CPU} {packet : ByteList} {node : NodeId}
+    (entry : Entry linked initial packet node) (i : Nat) (low : 112 ≤ i) (high : i < 1152) :
+    Temp initial (frameBase initial + BitVec.ofNat 64 i) := by
+  refine ⟨frame_byte_stack entry i high, ?_⟩
+  have room : (frameBase initial).toNat + 1152 ≤ 2^64 := by
+    have fit := entry.stackAvailable
+    have lim := (initial.reg 2).isLt
+    rw [frameBase, BitVec.toNat_sub_of_le (show (1152#64).toNat ≤ (initial.reg 2).toNat by
+      change 1152 ≤ (initial.reg 2).toNat; omega)]
+    change (initial.reg 2).toNat - 1152 + 1152 ≤ 2^64
+    omega
+  intro inside
+  have bound := inside.2
+  rw [saved_base, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i < 2^64 by omega),
+    Nat.mod_eq_of_lt (by omega)] at bound
+  change (frameBase initial).toNat + i < (frameBase initial).toNat + 104 at bound
+  omega
+
+theorem descriptor_preserves {linked : LinkedImage} {initial s : CPU} {packet : ByteList} {node : NodeId}
     (entry : Entry linked initial packet node) (stack : s.reg 2 = frameBase initial)
     (path : LogicalLocalPath linked (linkedAddress linked) s (descriptorSites linked) (descriptorArgs s))
-    (p : Addr) (away : ¬ (stackBuffer initial).Contains p) :
+    (p : Addr) (away : ¬ Temp initial p) :
     (descriptorArgs s).mem.cells p = s.mem.cells p := by
   apply path.preserves_cell_of_data
   rw [descriptor_instructions, descriptor_trace]
@@ -36,7 +57,7 @@ theorem descriptor_preserves_off_stack {linked : LinkedImage} {initial s : CPU} 
   obtain ⟨offset, member, rfl⟩ := List.mem_map.mp inside
   have positions : offset = 128#64 ∨ offset = 112#64 ∨ offset = 120#64 ∨
       offset = 648#64 ∨ offset = 632#64 ∨ offset = 640#64 := by simpa using member
-  have last : offset.toNat ≤ 648 := by
+  have last : 112 ≤ offset.toNat ∧ offset.toNat ≤ 648 := by
     rcases positions with rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
   intro i span equal
   apply away
@@ -45,7 +66,7 @@ theorem descriptor_preserves_off_stack {linked : LinkedImage} {initial s : CPU} 
   have sum : offset + BitVec.ofNat 64 i = BitVec.ofNat 64 (offset.toNat + i) := by
     rw [BitVec.ofNat_add, ← address]
   rw [sum]
-  exact frame_byte_stack entry (offset.toNat + i) (by change i < 8 at span; omega)
+  exact frame_temp entry (offset.toNat + i) (by omega) (by change i < 8 at span; omega)
 
 def maskPreCopySites (linked : LinkedImage) (bytes : Nat) : List Site :=
   clampSites bytes ++ descriptorSites linked
@@ -98,7 +119,7 @@ private theorem after_clamp {linked : LinkedImage} {initial s q : CPU} {packet :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add] at source
   have shared (p : Addr) (away : ¬ (stackBuffer initial).Contains p) :
       (descriptorArgs q).mem.cells p = s.mem.cells p :=
-    (descriptor_preserves_off_stack entry sp descriptor p away).trans
+    (descriptor_preserves entry sp descriptor p (fun h => away h.1)).trans
       (congrArg (fun m : Memory => m.cells p) memory)
   have frozen := masked_bytes_after_frame (s := s) (out := descriptorArgs q) entry encoded source shared
   exact ⟨dt.1.trans (congrArg (· + 136#64) sp), source,

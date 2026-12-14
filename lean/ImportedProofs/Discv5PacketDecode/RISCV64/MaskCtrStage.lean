@@ -98,6 +98,7 @@ theorem mask_ctr_invoke {linked : LinkedImage} {initial s : CPU} {packet : ByteL
       CtrScheduledRun (ctrAddress linked) (noLogicalOutsideWrite (scope linked initial packet.size).protected)
         tick model events nativeOut ∧
       events.length ≤ 55 + expandBudget + wrapperXorBudget model ∧
+      WrapperSuccessResult model nativeOut (maskingKey node) (maskInputValue packet.bytes).bytes ∧
       (restoreRights q nativeOut).pc = resumePC linked ctrSite ∧
       (restoreRights q nativeOut).reg 2 = s.reg 2 ∧
       EncodedByteList (restoreRights q nativeOut).mem (s.reg 13) (maskOutputValue packet.bytes node iv) ∧
@@ -135,7 +136,7 @@ theorem mask_ctr_invoke {linked : LinkedImage} {initial s : CPU} {packet : ByteL
       code literals exec observed platform view system rights metadata tick
   have output := ctr_mask_output desc ivData result
   rw [outputAddress] at output
-  exact ⟨nativeOut, call, bound, result.link.trans (ctr_entered_link linked s).1,
+  exact ⟨nativeOut, call, bound, result, result.link.trans (ctr_entered_link linked s).1,
     result.stack.trans stack, output, gp, frame, grants, physical⟩
 
 end Discv5.PacketDecode.RISCV64
