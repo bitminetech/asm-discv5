@@ -273,6 +273,28 @@ class Reporting(unittest.TestCase):
         for name in ("EthLib.Networking.Enr.Address", "EthLib.Networking.Enr.Record"):
             self.assertIn(f"+{name}:olean", run.call_args.args[0])
 
+    def test_decoder_batch_obeys_imports_and_propagates_failure(self):
+        run = check["IMPORTED"]["build_decoder_batch"]
+        imports = {"a": ["external"], "b": ["a"], "c": ["a"], "d": ["b", "c"]}
+        done = []
+
+        def compile_one(name):
+            self.assertTrue(set(imports[name]).intersection(imports).issubset(done))
+            done.append(name)
+
+        run(list(imports), imports, compile_one)
+        self.assertCountEqual(done, imports.keys())
+        done.clear()
+
+        def broken(name):
+            if name == "b":
+                raise RuntimeError("proof failed")
+            compile_one(name)
+
+        with self.assertRaisesRegex(RuntimeError, "proof failed"):
+            run(list(imports), imports, broken)
+        self.assertNotIn("d", done)
+
     def test_enr_x86_exact_scope_and_imports(self):
         registered = check["read_claims"](ROOT)
         claim, = check["owned_claims"](registered, "enr-decode-x86_64")
