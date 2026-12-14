@@ -35,6 +35,7 @@ def Field.events (field : Field) (linked : LinkedImage) (s : CPU) :=
 structure CopyRun (plan : Timeline layout ordinary) (start : Nat) (copy : CopyMap)
     (linked : LinkedImage) (s : CPU) (initial m : RegisterMachine) (current : CPU) (field : Field)
     (last out : RegisterMachine) (code : List instruction) : Prop where
+  inputView : VirtualState layout m current
   grant : CopyGrant layout copy (fieldBase linked) m
   args : CopyArgs linked s current field
   call : Discv5.Copy.RISCV64.Call (fieldBase linked) m last (field.events linked s)
@@ -67,7 +68,7 @@ theorem copy_run (entry : Entry layout ordinary p linked s initial)
   have length := path.lengths.trans (ticks_length plan start field.cost)
   have post := field_result entry before locals args effect kept
   have effects : NativeEffects m last := ⟨kept.effects, kept.tags, kept.choice, kept.counter⟩
-  refine ⟨_, _, _, grant, args, call, scheduled, history, ?_, length,
+  refine ⟨_, _, _, before.native, grant, args, call, scheduled, history, ?_, length,
     ⟨projection, post.resources, before.system.trans system, before.physical.trans frame⟩, post, ?_⟩
   · unfold ExecutionAt
     rw [length]
