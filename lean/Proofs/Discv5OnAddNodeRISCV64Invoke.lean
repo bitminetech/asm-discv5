@@ -32,9 +32,22 @@ structure DecodeSite (l : Layout) (p : Placement) (base : Address) (s u : Machin
     (∀ a, l.decoder.Contains a → addr ≠ p.physical a) →
     u.mem[addr.toNat]? = (pushState p s base 13).mem[addr.toNat]?
 
+def invoke (l : Layout) (p : Placement) (base : Address) (t : Machine) :=
+  let a := advanceData t (sitePC base 32) .x17 12288#64
+  let b := advanceData a (sitePC base 33) .x17 13536#64
+  let c := advanceData b (sitePC base 34) .x11 l.decoder.base
+  let d := advanceData c (sitePC base 35) .x5 5#64
+  let e := advanceData d (sitePC base 36) .x5 10240#64
+  let f := storedWord p base 36 e l.decoder.base 10240#64
+  let g := advanceData f (sitePC base 38) .x10 l.record.base
+  let j := advanceData g (sitePC base 39) .x17 4096#64
+  let k := advanceData j (sitePC base 40) .x17 2264#64
+  let z := advanceData k (sitePC base 41) .x12 l.output.base
+  called z (childPC base .decode) (sitePC base 42)
+
 theorem invoke_run {l : Layout} {p : Placement} {s t : Machine} {base : Address}
     (post : CopyResume l p base s t) (loan : ScratchLoan l p s base) (small : l.wire.size ≤ 300) :
-    ∃ u, BodyReplay base (link s) t (invokeTrace l base) u ∧ DecodeSite l p base s u := by
+    ∃ u, u = invoke l p base t ∧ BodyReplay base (link s) t (invokeTrace l base) u ∧ DecodeSite l p base s u := by
   let a := advanceData t (sitePC base 32) .x17 12288#64
   let b := advanceData a (sitePC base 33) .x17 13536#64
   let c := advanceData b (sitePC base 34) .x11 l.decoder.base
@@ -157,7 +170,7 @@ theorem invoke_run {l : Layout} {p : Placement} {s t : Machine} {base : Address}
         | rw [store_other _ _ _ _ _ _ _ (by decide) (by decide)]
         | rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
       exact advance_value _ _ _ _ (by decide)
-  refine ⟨u,path,dom,read_put _ _ _,(read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),
+  refine ⟨u,rfl,path,dom,read_put _ _ _,(read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),
     ku.live,?_,?_,?_,?_,?_,?_,bytes,capacity,
     fun addr away out => (ku.outside addr out).trans (post.frame addr away)⟩
   all_goals

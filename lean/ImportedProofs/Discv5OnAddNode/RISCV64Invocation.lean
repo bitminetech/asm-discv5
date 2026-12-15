@@ -23,6 +23,8 @@ def decoderRAM (l : Layout) (p : Placement) (addr : Address) :=
 structure DecoderView (l : Layout) (p : Placement) (linked : LinkedImage) (u : Machine) where
   layout : TranslatedMemory
   cpu : CPU
+  /-- The logical register array uses a canonical slot for the hardwired zero register. -/
+  zeroSlot : cpu.regs[0] = 0#64
   virtual : VirtualState layout u cpu
   back : ∀ a, l.record.Contains a ∨ writable l a → layout.observed a ∧ layout.backing a = p.physical a
   read : ∀ a, l.record.Contains a ∨ writable l a → cpu.mem.canRead a 1 = true
@@ -59,7 +61,7 @@ theorem DecodeSite.outside (site : DecodeSite l p base s u) (v : l.Valid) (h : H
 
 theorem decoder_invocation (site : DecodeSite l p base s u) (v : l.Valid) (h : HeaderEntry l p s base)
     (small : l.wire.size ≤ 300) (loan : DecodeLoad l p base s linked) :
-    ∃ x : Lane linked (recordList l) 10240, Nonempty (Entry x) ∧ x.start = u ∧ x.ram = decoderRAM l p ∧
+    ∃ x : Lane linked (recordList l) 10240, Nonempty (Entry x) ∧ x.s.regs[0] = 0#64 ∧ x.start = u ∧ x.ram = decoderRAM l p ∧
       (∀ i, x.env i = none) ∧ x.s.reg 1 = sitePC base 42 ∧ x.s.reg 2 = l.childSP ∧
       x.s.reg 12 = l.output.base ∧
       (∀ a, writable l a → x.layout.observed a ∧ x.layout.backing a = p.physical a) ∧
@@ -100,7 +102,7 @@ theorem decoder_invocation (site : DecodeSite l p base s u) (v : l.Valid) (h : H
   have outEq : outputBuffer x.s = extent l.output := by
     change outputBuffer m.cpu = _
     rw [outputBuffer,out]; rfl
-  refine ⟨x,⟨⟨m.hosts _ b,m.outside,?_,?_,?_,?_,?_⟩⟩,rfl,rfl,fun _ => rfl,ret,sp,out,
+  refine ⟨x,⟨⟨m.hosts _ b,m.outside,?_,?_,?_,?_,?_⟩⟩,m.zeroSlot,rfl,rfl,fun _ => rfl,ret,sp,out,
     fun a hit => m.back a (.inr hit),stackEq,tmpEq,outEq⟩
   · intro a grant
     rw [stackEq,tmpEq,outEq]

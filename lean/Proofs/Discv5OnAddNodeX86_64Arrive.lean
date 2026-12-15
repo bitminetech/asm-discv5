@@ -28,7 +28,7 @@ structure CopySite (l : Layout) (s t : Cpu) : Prop where
 theorem arrived {l : Layout} {s : Cpu} (v : l.Valid) (h : HeaderEntry l s) (small : l.wire.size ≤ 300)
     (event : EventBytes l s.mem.read) (sep : l.record.Disjoint (callerCode s))
     (valid : canonical (childPC s.rip .copy) = true) :
-    ∃ t, Replay s.rip (continuation s) s (prefixTrace l s ++ prepareTrace l s.rip l.saved.base) t ∧
+    ∃ t, t = handoff l s.rip (checked l s) ∧ Replay s.rip (continuation s) s (prefixTrace l s ++ prepareTrace l s.rip l.saved.base) t ∧
       CopySite l s t := by
   let u := checked l s
   let t := handoff l s.rip u
@@ -60,7 +60,7 @@ theorem arrived {l : Layout} {s : Cpu} (v : l.Valid) (h : HeaderEntry l s) (smal
     exact offset_in (Layout.stack_partition v).2.1.1 (by rw [Layout.link,h.target]; exact hi)
   have bytes (a : Address) (out : ¬l.record.Contains a) (away : ¬l.link.Contains a) :=
     (outside a away).trans (frame a out)
-  refine ⟨t,path.append run,rfl,ret,next.live,link,(record_offset l).symm,rfl,rfl,work,rfl,rfl,?_,?_,bytes⟩
+  refine ⟨t,rfl,path.append run,rfl,ret,next.live,link,(record_offset l).symm,rfl,rfl,work,rfl,rfl,?_,?_,bytes⟩
   · apply header.preserve v
     intro a inside
     exact outside a (fun hit => Layout.record_stack v a inside ((Layout.stack_partition v).2.1.2 a hit))

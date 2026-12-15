@@ -17,10 +17,20 @@ def headerTrace (l : Layout) (base : Address) : List Access :=
   [mark base 19,mark base 20,mark base 21,storeMark l base 22 16,
    mark base 23,storeMark l base 24 0,mark base 25,storeMark l base 26 8]
 
+def headerState (l : Layout) (p : Placement) (base : Address) (s : Machine) :=
+  let a := advanceData s (sitePC base 20) .x17 12288#64
+  let b := advanceData a (sitePC base 21) .x17 10688#64
+  let c := advanceData b (sitePC base 22) .x19 l.record.base
+  let d := storedWord p base 22 c (slot l 16) l.lengthWord
+  let e := advanceData d (sitePC base 24) .x17 328#64
+  let f := storedWord p base 24 e (slot l 0) 328#64
+  let g := advanceData f (sitePC base 26) .x17 24#64
+  storedWord p base 26 g (slot l 8) 24#64
+
 theorem header_effect (h : HeaderAccess l p s base stop)
     (pc : s.regs.get? .PC = some (sitePC base 19)) (work : s.regs.get? .x26 = some l.workspace.base)
     (len : s.regs.get? .x18 = some l.lengthWord) :
-    ∃ t, BodyReplay base stop s (headerTrace l base) t ∧ Staged l p s t ∧
+    ∃ t, t = headerState l p base s ∧ BodyReplay base stop s (headerTrace l base) t ∧ Staged l p s t ∧
       Header l (view p t).byteAt ∧ t.regs.get? .PC = some (sitePC base 27) ∧
       t.regs.get? .x19 = some l.record.base ∧ t.regs.get? .x26 = some l.workspace.base ∧
       t.regs.get? .x18 = some l.lengthWord ∧ t.regs.get? .x9 = s.regs.get? .x9 ∧
@@ -99,7 +109,7 @@ theorem header_effect (h : HeaderAccess l p s base stop)
   obtain ⟨r26,ku,offset⟩ := kg.retire_store h 26 (read_put _ _ _) (.Regidx 17) 8 8 24#64
     rfl rfl (by decide) rfl rg start
   have path := r19.append (r20.append (r21.append (r22.append (r23.append (r24.append (r25.append r26))))))
-  refine ⟨u,path,ku,stored_header count capacity offset,store_pc p base 26 27 _ _ _ rfl,?_,?_,?_,?_,?_⟩
+  refine ⟨u,rfl,path,ku,stored_header count capacity offset,store_pc p base 26 27 _ _ _ rfl,?_,?_,?_,?_,?_⟩
   · unfold u
     rw [store_other _ _ _ _ _ _ _ (by decide) (by decide),rg]
   all_goals
@@ -112,17 +122,24 @@ theorem header_effect (h : HeaderAccess l p s base stop)
 def prepareTrace (l : Layout) (base : Address) :=
   headerTrace l base ++ [mark base 27,mark base 28,mark base 29,mark base 30]
 
+def handoff (l : Layout) (p : Placement) (base : Address) (s : Machine) :=
+  let m := headerState l p base s
+  let a := advanceData m (sitePC base 28) .x10 l.recordData.base
+  let b := advanceData a (sitePC base 29) .x11 l.payload.base
+  let c := advanceData b (sitePC base 30) .x12 l.lengthWord
+  called c (childPC base .copy) (sitePC base 31)
+
 theorem prepare_run (h : HeaderAccess l p s base stop)
     (pc : s.regs.get? .PC = some (sitePC base 19)) (work : s.regs.get? .x26 = some l.workspace.base)
     (len : s.regs.get? .x18 = some l.lengthWord) (event : s.regs.get? .x9 = some l.event.base)
     (aligned : Sail.BitVec.access (childPC base .copy) 0 = 0#1) :
-    ∃ t, BodyReplay base stop s (prepareTrace l base) t ∧ Staged l p s t ∧
+    ∃ t, t = handoff l p base s ∧ BodyReplay base stop s (prepareTrace l base) t ∧ Staged l p s t ∧
       Header l (view p t).byteAt ∧ t.regs.get? .PC = some (childPC base .copy) ∧
       t.regs.get? .x1 = some (sitePC base 31) ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧
       t.regs.get? .x10 = some l.recordData.base ∧ t.regs.get? .x11 = some l.payload.base ∧
       t.regs.get? .x12 = some l.lengthWord ∧ t.regs.get? .x19 = some l.record.base ∧
       t.regs.get? .x26 = some l.workspace.base := by
-  obtain ⟨m,path,km,header,at27,record,workspace,size,source,sp⟩ := header_effect h pc work len
+  obtain ⟨m,eq,path,km,header,at27,record,workspace,size,source,sp⟩ := header_effect h pc work len
   let a := advanceData m (sitePC base 28) .x10 l.recordData.base
   let b := advanceData a (sitePC base 29) .x11 l.payload.base
   let c := advanceData b (sitePC base 30) .x12 l.lengthWord
@@ -157,7 +174,7 @@ theorem prepare_run (h : HeaderAccess l p s base stop)
     call (h.region _ kc) 30 31 (read_put _ _ _) .copy (-15458) rfl rfl rfl aligned
       (h.region _ (kc.putReg .nextPC _ rfl)).compressed
   have ku : Staged l p s u := ((kc.putReg .nextPC _ rfl).putReg .x1 _ rfl).putReg .PC _ rfl
-  refine ⟨u,path.append (r27.append (r28.append (r29.append r30))),ku,header,read_put _ _ _,
+  refine ⟨u,by rw [handoff,← eq],path.append (r27.append (r28.append (r29.append r30))),ku,header,read_put _ _ _,
     (read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),?_,?_,?_,?_,?_,?_⟩
   all_goals
     unfold u called c b a

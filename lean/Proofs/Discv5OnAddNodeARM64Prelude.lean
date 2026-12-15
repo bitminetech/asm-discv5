@@ -52,16 +52,16 @@ theorem prelude (proof : Equal Copy.ARM64.requirements)
     (v : l.Valid) (h : HeaderEntry l s) (small : l.wire.size ≤ 300)
     (event : EventBytes l s.mem.read8) (text : (callerCode s).Disjoint l.workspace)
     (loan : CopyLoad l s) :
-    ∃ a b u trace,
+    ∃ a b u trace, a = handoff l s.pc (checked l s) ∧ u = invoke l s.pc b ∧
       Replay s.pc (continuation s) s (prefixTrace l s ++ prepareTrace l s.pc) a ∧
-      Copy.ARM64.Entry a ∧ Copy.ARM64.Completed a b trace ∧
+      CopySite l s a ∧ Copy.ARM64.Entry a ∧ Copy.ARM64.Completed a b trace ∧
       trace.length = Target.arm64.copySteps l.wire.size ∧
       Replay s.pc (continuation s) b (invokeTrace l s.pc) u ∧ DecodeSite l s u := by
   have sep : l.record.Disjoint (callerCode s) :=
     fun a hit => opposite text a ((Layout.record_inside v).2 a hit)
-  obtain ⟨a,path,site⟩ := arrived v h small event sep loan.write
+  obtain ⟨a,setup,path,site⟩ := arrived v h small event sep loan.write
   obtain ⟨b,trace,done,steps,resume⟩ := copy_run proof v h small loan site
-  exact ⟨a,b,_,trace,path,site.entry v h small loan,done,steps,invoke_run resume v h text loan.write,
+  exact ⟨a,b,invoke l s.pc b,trace,setup,rfl,path,site,site.entry v h small loan,done,steps,invoke_run resume v h text loan.write,
     decoder_site resume v small⟩
 
 end Discv5.OnAddNode.ARM64

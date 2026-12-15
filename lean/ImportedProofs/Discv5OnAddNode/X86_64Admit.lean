@@ -16,6 +16,7 @@ structure Admitted (l : Layout) (g : Grants) (s t : Cpu) (r : ENRDecode.CheckedR
   raw : RecordAt (atBase t.mem (recordBase t)) l.wire
   published : Published (atBase t.mem (enrBase t)) r
   table : TableSame (view t) (view s)
+  pc : t.rip = childPC s.rip .addNode
   ret : continuation t = sitePC s.rip 31
   keep : Retained l s t
   platform : platformState t = platformState s
@@ -46,7 +47,7 @@ private theorem prepare {t : Cpu} {r : ENRDecode.CheckedRecord}
       (fun x => k ((Layout.stack_partition v).2.2.1.2 a x))).trans (spills_outside h.save 6 (by decide) miss))
   have df : t.flags.df = s.flags.df := congrArg (fun x => x.2.2.2.2.2) platform
   obtain ⟨site,table⟩ := load.at_call v h live (df.trans load.clear) pc work out record sp ret outer unchanged
-  refine ⟨ok,site,?_,?_,table,ret,⟨fun a outside =>
+  refine ⟨ok,site,?_,?_,table,pc,ret,⟨fun a outside =>
     (away a outside.link).trans ((post.retained v).cells a outside)⟩,platform,outer⟩
   · rw [site.recordAt]
     exact post.bytes.preserve (n := t.mem.read) v (valid_length ok).2 (fun a hit => away a (Layout.record_link v a hit))

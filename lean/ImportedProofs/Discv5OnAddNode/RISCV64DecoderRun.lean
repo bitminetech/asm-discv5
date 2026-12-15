@@ -56,10 +56,10 @@ private theorem actual_kept {x : Lane linked (recordList l) 10240} {cpu : CPU}
 theorem decoder_run (site : DecodeSite l p base s u) (v : l.Valid) (h : HeaderEntry l p s base)
     (small : l.wire.size ≤ 300) (loan : DecodeLoad l p base s linked) :
     ∃ (x : Lane linked (recordList l) 10240) (t : Machine) (trace : Trace) (cpu : CPU),
-      x.start = u ∧ Nonempty (Entry x) ∧ x.ram = decoderRAM l p ∧ (∀ i, x.env i = none) ∧
+      x.start = u ∧ Nonempty (Entry x) ∧ x.s.regs[0] = 0#64 ∧ x.ram = decoderRAM l p ∧ (∀ i, x.env i = none) ∧
       x.Scheduled 0 trace t cpu ∧ Finished x t cpu ∧ trace.steps ≤ decoderBound linked ∧
       DecodeResume l p base s t := by
-  obtain ⟨x,⟨entry⟩,rfl,ram,idle,ret,sp,out,back,_,_,_⟩ := decoder_invocation site v h small loan
+  obtain ⟨x,⟨entry⟩,zeroSlot,rfl,ram,idle,ret,sp,out,back,_,_,_⟩ := decoder_invocation site v h small loan
   obtain ⟨trace,t,cpu,path,done,bound⟩ := entry.complete 0
   have f := done.live.frame
   rw [ram] at f
@@ -77,7 +77,7 @@ theorem decoder_run (site : DecodeSite l p base s u) (v : l.Valid) (h : HeaderEn
   rw [Option.map_id,done.kept 19 (by decide)] at record
   rw [Option.map_id,site.work] at beforeW
   rw [Option.map_id,site.record] at beforeR
-  refine ⟨x,t,trace,cpu,rfl,⟨entry⟩,ram,idle,path,done,bound,path.2.2.1.trans (congrArg some ret),live,
+  refine ⟨x,t,trace,cpu,rfl,⟨entry⟩,zeroSlot,ram,idle,path,done,bound,path.2.2.1.trans (congrArg some ret),live,
     stack,workspace.trans beforeW.symm,record.trans beforeR.symm,?_,⟨_,reg,result⟩,?_⟩
   · apply site.bytes.preserve v small
     intro a hit

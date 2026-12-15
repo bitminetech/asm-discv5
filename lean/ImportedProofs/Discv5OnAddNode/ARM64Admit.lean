@@ -15,6 +15,7 @@ structure Admitted (l : Layout) (s t : State) (r : ENRDecode.CheckedRecord) : Pr
   raw : RecordAt (atBase t.mem (recordBase t)) l.wire
   published : Published (atBase t.mem (enrBase t)) r
   table : TableSame (view t) (view s)
+  pc : t.pc = childPC s.pc .addNode
   ret : NodeAdd.ARM64.continuation t = sitePC s.pc 37
   keep : Retained l s t
   x18 : t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18)
@@ -44,7 +45,7 @@ theorem admit (post : DecodeResume l s u) (v : l.Valid) (h : HeaderEntry l s)
     rw [mem,Memory.read8,Memory.read8,eq]
   obtain ⟨site,table⟩ := load.at_call (t := t) v h post.live rfl rfl rfl rfl post.sp rfl
     post.perm post.eager (post.outer v h) unchanged
-  refine ⟨r,t,path.append call,ok,site,?_,?_,table,rfl,⟨(post.retained v).cells,post.perm⟩,
+  refine ⟨r,t,path.append call,ok,site,?_,?_,table,rfl,rfl,⟨(post.retained v).cells,post.perm⟩,
     post.x18,post.platform,post.outer v h⟩
   · rw [site.recordAt,mem]
     exact post.bytes

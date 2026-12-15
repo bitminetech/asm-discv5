@@ -60,16 +60,16 @@ theorem prelude (proof : Equal Copy.X86_64.requirements)
     (stackText : (callerCode s).Disjoint l.stack)
     (copyValid : canonical (childPC s.rip .copy) = true)
     (decodeValid : canonical (childPC s.rip .decode) = true) (loan : CopyLoad l g s) :
-    ∃ a b u trace,
+    ∃ a b u trace, a = handoff l s.rip (checked l s) ∧ u = invoke l s.rip b ∧
       Replay s.rip (continuation s) s (prefixTrace l s ++ prepareTrace l s.rip l.saved.base) a ∧
-      Copy.X86_64.Entry g a ∧ Copy.X86_64.Completed a b trace ∧
+      CopySite l s a ∧ Copy.X86_64.Entry g a ∧ Copy.X86_64.Completed a b trace ∧
       trace.length = Target.x86_64.copySteps l.wire.size ∧
       Replay s.rip (continuation s) b (invokeTrace l s.rip) u ∧ DecodeSite l s u := by
   have sep : l.record.Disjoint (callerCode s) :=
     fun a hit => opposite text a ((Layout.record_inside v).2 a hit)
-  obtain ⟨a,path,site⟩ := arrived v h small event sep copyValid
+  obtain ⟨a,setup,path,site⟩ := arrived v h small event sep copyValid
   obtain ⟨b,trace,done,steps,resume⟩ := copy_run proof v h small loan site
-  exact ⟨a,b,_,trace,path,site.entry v h small loan,done,steps,invoke_run resume v h text stackText decodeValid,
+  exact ⟨a,b,invoke l s.rip b,trace,setup,rfl,path,site,site.entry v h small loan,done,steps,invoke_run resume v h text stackText decodeValid,
     decoder_site resume v h small⟩
 
 end Discv5.OnAddNode.X86_64

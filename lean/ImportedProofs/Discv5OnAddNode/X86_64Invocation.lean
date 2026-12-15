@@ -71,7 +71,8 @@ theorem DecodeSite.outside (site : DecodeSite l s u) (v : l.Valid) (h : HeaderEn
 
 theorem decoder_invocation (site : DecodeSite l s u) (v : l.Valid) (h : HeaderEntry l s)
     (small : l.wire.size ≤ 300) (loan : DecodeLoad l s (deployment l s mode)) :
-    ∃ c : Invocation (deployment l s mode), c.cpu = u ∧ c.wire = l.wire ∧ c.off = 24 := by
+    ∃ c : Invocation (deployment l s mode), c.cpu = u ∧ c.wire = l.wire ∧ c.off = 24 ∧
+      c.caller = loan.caller ∧ c.point = loan.point ∧ c.verify = loan.verify := by
   let d := deployment l s mode
   obtain ⟨space,input,work,dst,sp,df,cap,record⟩ := decoder_buffers site v h small loan.clear loan.code
   have same (a : Address) (hit : d.resident a) := site.outside v h a (loan.code a hit).1 (loan.code a hit).2
@@ -96,7 +97,7 @@ theorem decoder_invocation (site : DecodeSite l s u) (v : l.Valid) (h : HeaderEn
         Nat.mod_eq_of_lt (by omega)]
     · rw [out]; exact m.outside
   refine ⟨⟨u,24,l.wire,loan.caller,loan.point,loan.verify,space,input,work,dst,sp,df,cap,record,
-    loan.grants,⟨gate,fun _ => count,fun _ => ?_⟩,?_⟩,rfl,rfl,rfl⟩
+    loan.grants,⟨gate,fun _ => count,fun _ => ?_⟩,?_⟩,rfl,rfl,rfl,rfl,rfl,rfl⟩
   · exact loan.nested u l.wire site.pc site.live df ret input work dst sp same cap record count
   · rw [ret]; exact loan.external
 

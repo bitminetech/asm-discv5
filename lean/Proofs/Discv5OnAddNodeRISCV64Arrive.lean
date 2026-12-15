@@ -53,7 +53,7 @@ theorem arrived (v : l.Valid) (h : HeaderEntry l p s base) (small : l.wire.size 
     (eventApart : ∀ a b, l.event.Contains a → l.record.Contains b → p.physical a ≠ p.physical b)
     (write : ∀ t, Live p s t → ∀ off, off+8 ≤ 24 → off%8 = 0 →
       OrdinaryWordWrite t (slot l off) (p.physical (slot l off))) :
-    ∃ t, BodyReplay base (link s) s (prefixTrace l s base ++ prepareTrace l base) t ∧
+    ∃ t, t = handoff l p base (checked l p s base) ∧ BodyReplay base (link s) s (prefixTrace l s base ++ prepareTrace l base) t ∧
       CopySite l p base s t := by
   let u := checked l p s base
   obtain ⟨path,live,pc,sp,_,mem,loaded⟩ := after_guard v h
@@ -73,14 +73,14 @@ theorem arrived (v : l.Valid) (h : HeaderEntry l p s base) (small : l.wire.size 
   have access : HeaderAccess l p u base (link s) :=
     ⟨v,normal,contiguous,distinct,region,fun t k => write t (trans k)⟩
   obtain ⟨work,src,len⟩ := guard_values l p s base
-  obtain ⟨t,run,kt,header,dest,ret,stackEq,dst,input,n,record,workspace⟩ :=
+  obtain ⟨t,eq,run,kt,header,dest,ret,stackEq,dst,input,n,record,workspace⟩ :=
     prepare_run access pc work len src aligned
   have frame (addr : Address) (out : ∀ a, l.record.Contains a → addr ≠ p.physical a) :
       t.mem[addr.toNat]? = (pushState p s base 13).mem[addr.toNat]? := by
     rw [kt.outside addr out]
     change (checked l p s base).mem[addr.toNat]? = _
     rw [mem]
-  refine ⟨t,path.append run,(Extends.check l p s base).trans kt.domain,dest,ret,trans kt.live,?_,dst,input,n,workspace,record,header,?_,frame⟩
+  refine ⟨t,eq,path.append run,(Extends.check l p s base).trans kt.domain,dest,ret,trans kt.live,?_,dst,input,n,workspace,record,header,?_,frame⟩
   · apply stackEq.trans
     apply sp.trans
     apply congrArg some

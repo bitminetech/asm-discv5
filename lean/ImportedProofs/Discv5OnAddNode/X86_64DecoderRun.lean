@@ -32,9 +32,10 @@ variable {l : Layout} {s u : Cpu} {mode : LinkLayout}
 theorem decoder_run (site : DecodeSite l s u) (v : l.Valid) (h : HeaderEntry l s)
     (small : l.wire.size ≤ 300) (loan : DecodeLoad l s (deployment l s mode)) :
     ∃ (c : Invocation (deployment l s mode)) (t : Cpu) (trace : List Observation),
-      c.cpu = u ∧ c.off = 24 ∧ c.wire = l.wire ∧ c.Completed trace t ∧
+      c.cpu = u ∧ c.off = 24 ∧ c.wire = l.wire ∧
+      (c.caller = loan.caller ∧ c.point = loan.point ∧ c.verify = loan.verify) ∧ c.Completed trace t ∧
       SerialResult (deployment l s mode).scope u t l.wire trace ∧ DecodeResume l s t := by
-  obtain ⟨c,rfl,input,off⟩ := decoder_invocation site v h small loan
+  obtain ⟨c,rfl,input,off,authorities⟩ := decoder_invocation site v h small loan
   obtain ⟨trace,t,path,status,done⟩ := c.complete
   obtain ⟨_,ret⟩ := done.finished.returned
   have frame (a : Address) (sc : ¬l.decoder.Contains a) (o : ¬l.output.Contains a)
@@ -48,7 +49,7 @@ theorem decoder_run (site : DecodeSite l s u) (v : l.Valid) (h : HeaderEntry l s
   have work : t.regs.r15 = c.cpu.regs.r15 := ret.registers 5
   have record : t.regs.r12 = c.cpu.regs.r12 := ret.registers 2
   have regions := decoder_regions v
-  refine ⟨c,t,trace,rfl,off,input,path,by rw [← input]; exact done,
+  refine ⟨c,t,trace,rfl,off,input,authorities,path,by rw [← input]; exact done,
     path.atReturn.trans site.ret,ret.live,?_,work.trans site.work,record.trans site.record,
     done.platform.trans (platform_of_node site.platform),?_,decoder_result small input status,
     fun a r k d o st => (frame a d o st).trans (site.frame a r k d)⟩

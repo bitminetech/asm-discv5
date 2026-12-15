@@ -42,7 +42,7 @@ theorem spilled_perm (s : State) (a : Address) : (spilled s).perm a = s.mem.perm
 theorem arrived (v : l.Valid) (h : HeaderEntry l s) (small : l.wire.size ≤ 300)
     (event : EventBytes l s.mem.read8) (sep : l.record.Disjoint (callerCode s))
     (write : s.mem.canWrite l.workspace.base l.workspace.size = true) :
-    ∃ t, Replay s.pc (continuation s) s (prefixTrace l s ++ prepareTrace l s.pc) t ∧
+    ∃ t, t = handoff l s.pc (checked l s) ∧ Replay s.pc (continuation s) s (prefixTrace l s ++ prepareTrace l s.pc) t ∧
       CopySite l s t := by
   let u := checked l s
   let t := handoff l s.pc u
@@ -66,7 +66,7 @@ theorem arrived (v : l.Valid) (h : HeaderEntry l s) (small : l.wire.size ≤ 300
   have cells (a : Address) (out : ¬l.record.Contains a) : t.mem.cells a = (spilled s).cells a := by
     rw [post,mem]
     exact frame a out
-  refine ⟨t,path.append run,rfl,rfl,cursor.live,?_,?_,rfl,rfl,work,rfl,rfl,rfl,?_,?_,cells,?_,by rw [post,mem]⟩
+  refine ⟨t,rfl,path.append run,rfl,rfl,cursor.live,?_,?_,rfl,rfl,work,rfl,rfl,rfl,?_,?_,cells,?_,by rw [post,mem]⟩
   · have sp : t.sp = (stack s).base := next.sp
     rw [sp,saved_region h,Layout.saved,Layout.childSP,h.target]; rfl
   · rw [record_offset]; rfl

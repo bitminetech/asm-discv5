@@ -15,9 +15,9 @@ theorem prelude (proof : Equal Copy.RISCV64.requirements)
     (write : ∀ t, Live p s t → ∀ off, off+8 ≤ 24 → off%8 = 0 →
       OrdinaryWordWrite t (slot l off) (p.physical (slot l off)))
     (loan : CopyLoad l p s base) (scratch : ScratchLoan l p s base) :
-    ∃ a b u trace,
+    ∃ a b u trace, a = handoff l p base (checked l p s base) ∧ u = invoke l p base b ∧
       BodyReplay base (link s) s (prefixTrace l s base ++ prepareTrace l base) a ∧
-      Copy.RISCV64.Entry (copyPlacement p) (childPC base .copy) a ∧
+      CopySite l p base s a ∧ Copy.RISCV64.Entry (copyPlacement p) (childPC base .copy) a ∧
       Copy.RISCV64.Call (childPC base .copy) a b trace ∧
       trace.length = Target.riscv64.copySteps l.wire.size ∧
       BodyReplay base (link s) b (invokeTrace l base) u ∧ DecodeSite l p base s u := by
@@ -27,10 +27,10 @@ theorem prelude (proof : Equal Copy.RISCV64.requirements)
     apply halfword_aligned_of_toNat
     have := loan.alignment
     omega
-  obtain ⟨a,path,site⟩ := arrived v h small event aligned loan.outputOrdinary contiguous loan.distinct
+  obtain ⟨a,setup,path,site⟩ := arrived v h small event aligned loan.outputOrdinary contiguous loan.distinct
     (fun a b code hit => scratch.text a b code ((Layout.record_inside v).2 b hit)) loan.buffersDisjoint write
   obtain ⟨b,trace,done,steps,resume⟩ := copy_run proof v h small loan site
-  obtain ⟨u,run,decoder⟩ := invoke_run resume scratch small
-  exact ⟨a,b,u,trace,path,site.entry v h small loan,done,steps,run,decoder⟩
+  obtain ⟨u,activation,run,decoder⟩ := invoke_run resume scratch small
+  exact ⟨a,b,u,trace,setup,activation,path,site,site.entry v h small loan,done,steps,run,decoder⟩
 
 end Discv5.OnAddNode.RISCV64
