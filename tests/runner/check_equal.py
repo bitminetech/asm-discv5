@@ -35,7 +35,7 @@ PINNED_SOURCE_ROOTS["EthLib"] = Path("lean/Imports/ethlib")
 PINNED_SOURCE_ROOTS["EthLibPacket"] = Path("lean/Imports/ethlib-packet")
 PINNED_SOURCE_ROOTS["EthLibIdentity"] = Path("lean/Imports/ethlib-identity")
 STACK = "--tstack=400000"
-IDENTITY_REPLAY_STACK_BYTES = 512 * 1024 * 1024
+REPLAY_STACK_BYTES = 512 * 1024 * 1024
 LEAF = "position-independent-core-leaf"
 DIRECT_CALL = "position-independent-core-direct-call"
 SHELL_LEAF = "position-independent-shell-leaf"
@@ -975,10 +975,11 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                    if claim["proofModule"] in members for child in dependencies}
         for module in sorted(members | support):
             shutil.copytree(audits[module], directory, dirs_exist_ok=True)
-        # Kernel replay uses the process stack as well as Lean's worker stack.
+        # Deep terms in macOS Receive and identity proofs need room on the
+        # kernel process stack independently of Lean's worker stack.
         command = docker(image, directory, ((args.trusted, "ro"), (lean.parent.parent, "ro"),
                                             (directory, "ro")),
-                         stack_bytes=IDENTITY_REPLAY_STACK_BYTES if supporting else None)
+                         stack_bytes=REPLAY_STACK_BYTES)
         checker = args.trusted / "tests/runner/lean/ReplayEqual.lean"
         # The checker invokes Lean to resolve the pinned toolchain's sysroot.
         targets = [part for claim in target_claims for part in (claim["proofModule"], theorem_name(claim))]
