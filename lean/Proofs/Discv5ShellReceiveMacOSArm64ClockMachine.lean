@@ -149,6 +149,29 @@ def sampledRawBlock : List Instr :=
 theorem sampled_raw_bytes : ((Linked.words.drop (96 / 4)).take 6).map decode =
     sampledRawBlock.map some := by decide +kernel
 
+theorem sample_load (base : Address) (s : State) (params : ClockInputs)
+    (aligned : s.spAligned = true)
+    (numRead : s.mem.canRead (s.sp + 216) 4 = true)
+    (denRead : s.mem.canRead (s.sp + 220) 4 = true)
+    (numValue : s.mem.read32 (s.sp + 216) = params.numerator)
+    (denValue : s.mem.read32 (s.sp + 220) = params.denominator) :
+    (linkedProgram base).evalInst (.ldp .W32 false (.gpr 9) (.gpr 10) (.Offset .sp 216)) s =
+      ((s.writeReg32 (.gpr 9) params.numerator).writeReg32 (.gpr 10) params.denominator).advancePC := by
+    change (if !s.spAligned then _ else _) = _
+    rw [aligned]
+    change (if !(s.mem.canRead (s.sp + 216) 4 && s.mem.canRead (s.sp + 216 + 4) 4)
+      then _ else _) = _
+    have denReadAdjusted : s.mem.canRead (s.sp + (216 + 4)) 4 = true := denRead
+    rw [BitVec.add_assoc, numRead, denReadAdjusted]
+    simp only [Bool.and_self, Bool.not_true, Bool.false_eq_true, if_false, Memory.readSized]
+    have n : s.mem.read32 (s.readReg64 .sp + 216) = params.numerator := numValue
+    have d : s.mem.read32 (s.readReg64 .sp + 216 + 4#64) = params.denominator := by
+      rw [BitVec.add_assoc]
+      exact denValue
+    rw [n, d]
+    simp [State.writeReg, State.writeReg32, BitVec.truncate, BitVec.zeroExtend,
+      BitVec.setWidth_setWidth_of_le]
+
 set_option maxHeartbeats 1600000 in
 theorem sampled_raw_output (base : Address) (s : State) (params : ClockInputs)
     (aligned : s.spAligned = true)
@@ -169,22 +192,7 @@ theorem sampled_raw_output (base : Address) (s : State) (params : ClockInputs)
     have zero := congrArg BitVec.toNat empty
     rw [units_exact] at zero
     exact Nat.ne_of_gt (Nat.mul_pos params.denominatorPositive (by decide : 0 < 1000000)) zero
-  have readPair : (linkedProgram base).evalInst (.ldp .W32 false (.gpr 9) (.gpr 10) (.Offset .sp 216)) s =
-      ((s.writeReg32 (.gpr 9) params.numerator).writeReg32 (.gpr 10) params.denominator).advancePC := by
-    change (if !s.spAligned then _ else _) = _
-    rw [aligned]
-    change (if !(s.mem.canRead (s.sp + 216) 4 && s.mem.canRead (s.sp + 216 + 4) 4)
-      then _ else _) = _
-    have denReadAdjusted : s.mem.canRead (s.sp + (216 + 4)) 4 = true := denRead
-    rw [BitVec.add_assoc, numRead, denReadAdjusted]
-    simp only [Bool.and_self, Bool.not_true, Bool.false_eq_true, if_false, Memory.readSized]
-    have n : s.mem.read32 (s.readReg64 .sp + 216) = params.numerator := numValue
-    have d : s.mem.read32 (s.readReg64 .sp + 216 + 4#64) = params.denominator := by
-      rw [BitVec.add_assoc]
-      exact denValue
-    rw [n, d]
-    simp [State.writeReg, State.writeReg32, BitVec.truncate, BitVec.zeroExtend,
-      BitVec.setWidth_setWidth_of_le]
+  have readPair := sample_load base s params aligned numRead denRead numValue denValue
   simp only [sampledRawBlock, List.foldl_cons, List.foldl_nil, readPair]
   simp [Program.evalInst, execInstWithSvc, execMoveWide,
     State.writeReg, State.writeReg32, State.writeReg64, State.readReg, State.readReg64,

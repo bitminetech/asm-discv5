@@ -1,4 +1,5 @@
 import Proofs.Discv5ShellReceiveMacOSArm64TimebaseFrame
+import Proofs.Discv5ShellReceiveMacOSArm64Arguments
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
@@ -45,7 +46,7 @@ theorem scale_run {base stop event : Address} {s : State} {exports : String → 
       t.readReg64 (.gpr 22) = s.readReg64 .x0 ∧ t.readReg64 (.gpr 23) = currentDeadline s ∧
       t.mem.read32 (s.sp + 220) = params.denominator ∧
       t.mem.read32 (s.sp + 216) = params.numerator ∧
-      ∀ p n, s.mem.canRead p n = true → t.mem.canRead p n = true := by
+      Kept s t ∧ ∀ p n, s.mem.canRead p n = true → t.mem.canRead p n = true := by
   have outside := h.frame.idle.outside
   let v := timebaseArgs s
   obtain ⟨pre, three, args, atCall, active, arg, sample, due, _, _⟩ :=
@@ -72,7 +73,7 @@ theorem scale_run {base stop event : Address} {s : State} {exports : String → 
   obtain ⟨t, tail, bound, choose, result, done, finalMem, finalSP, finalRegs⟩ :=
     first_guard_run params _ _ mapped running outside branchPC maximum dueEq sampleEq
   refine ⟨t, _, ⟨_, _, _, rfl, args.append call, transfer, symbol, requestEq, evaluate.append choose⟩,
-    ?_, result, done, finalSP.trans (stack.trans sp), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, result, done, finalSP.trans (stack.trans sp), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [List.length_append, List.length_cons, List.length_nil, three, jumps, six]
     omega
   · rw [finalMem, memory]; exact frame
@@ -82,6 +83,11 @@ theorem scale_run {base stop event : Address} {s : State} {exports : String → 
     rw [finalRegs]; exact dueEq
   · rw [finalMem, memory]; exact denominator
   · rw [finalMem, memory]; exact numerator
+  · have args : Kept s w := by
+      have load := horizon_load base u params aligned readable high
+      simp only [w, machinePrefix, horizonBlock, List.take, List.foldl_cons, List.foldl_nil, load]
+      exact ⟨rfl,rfl,rfl⟩
+    exact args.trans (Kept.of_regs finalRegs)
   · rw [finalMem, memory]; exact read
 
 end Discv5.ShellReceive.MacOS.ARM64
