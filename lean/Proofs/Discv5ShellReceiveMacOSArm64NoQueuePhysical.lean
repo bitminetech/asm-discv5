@@ -1,0 +1,86 @@
+import Proofs.Discv5ShellReceiveMacOSArm64NoQueueStage
+
+namespace Discv5.ShellReceive.MacOS.ARM64
+
+open Arm64 Discv5.Baseline
+open Discv5.ShellReceive.MacOS.Imports
+open Discv5.ShellSockaddr.ARM64 (observe Observation)
+
+set_option maxRecDepth 8192
+set_option maxHeartbeats 4500000
+
+open Discv5.ShellReceive.MacOS.X86_64 (ProcessView NativeReceive)
+open Discv5.ShellReceive (ReceiveRequest)
+open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
+
+open Discv5.ShellReceive.MacOS.X86_64 (PairPollResult)
+open Now (savedBase)
+
+open Discv5.ShellNow.ARM64.System (sitePC)
+
+namespace Timer
+
+variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Service.Site n op}
+    {arg : Request} {abi : ABICompletion} {r : ServiceReturn} {tr : List Observation} {l : Loader}
+
+open Discv5.ShellReceive (DescriptorTable Owns)
+open Discv5.ShellReceive.MacOSQueue (Fresh reserve reserve_preserves_socket)
+open Discv5.ENREndpoint.ARM64 (canRead_slice)
+
+variable {api : Address} {exports : String → Address} {p : ProcessView}
+    {samples : ClockSamples} {due : Nat} {req : ReceiveRequest} {table : DescriptorTable}
+    {q : Queue} {r : QueueOutput} {reg : Registration samples.origin due}
+    {poll : PairPollResult due samples.origin} {u : State} {start : StartTrace}
+
+
+variable {trace : Trace} {actions : List Action}
+
+open Discv5.ShellReceive.MacOSQueue (Ownership)
+
+theorem Execution.allocation_failure_physical (h : Execution s exports api samples trace actions t)
+    (e : TimerLoans s api exports p) (layout : ExportLayout s.pc exports)
+    (last : ExternalPC s.pc t.pc) (init : InitialLoader s exports p l)
+    (mode : samples.wait s = .timer due)
+    (old : CancelState) (abi : FailureABI) (failed : r.failed)
+    (req : ReceiveRequest) (table : DescriptorTable) (head : UInt64)
+    (idle : IdleArea (context s exports p))
+    (area : LoadArea (context s exports p)) :
+    let c := context s exports p
+    let k := l.advance c timebaseImport
+    let xs := firstPath s (l.flags timebaseImport.pointerSlot)
+    let events := l.events c timebaseImport
+    let out := savedBase s + 216
+    let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
+    ∃ w dest j checks z ys more,
+      BeforeImport s exports api samples trace w ∧
+      GuardChoice c samples k j checks ∧
+      NoResource old table head ∧
+      Completion req (samples.wait s) samples.origin (nativeIdle r.errno) ∧ nativeIdle r.errno ≠ .idle 0 ∧
+      Now.ReturnedFrame s z ∧ EventImage z.mem (s.readReg64 .x2) (nativeIdle r.errno) ∧
+      (xs ++ ys).length ≤ 125 ∧
+      dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
+      Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+        (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
+        ys more z
+        (checks ++ failedOpenChecks c old abi r) ∧
+      Physical s exports api l.binder samples l.writes trace (xs ++ ys)
+        ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) ++ more) z := by
+  obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e.wait layout last init area
+  obtain ⟨start,u,front,_,entry⟩ := timer_start e mode
+  obtain ⟨j,checks,choice,first⟩ := decision_stage front pre entry.active loaded area
+  obtain ⟨_,z,_,_,restored,_,img,stage⟩ := no_queue_stage e.area entry.active entry.site
+    entry.read e.wait.event old abi r failed first.loaded area idle
+  obtain ⟨ys,more,n,cert,path⟩ := (first.append stage).attach scaled
+  have actual := idle_code_edits (c := context s exports p) (code := UInt64.ofNat r.errno.toNat)
+    img stage.loaded idle
+  exact ⟨w,dest,j,checks,_,ys,more,pre,choice,
+    ⟨.disable table head,.allocationFailure table head r.errno failed.2⟩,
+    .allocationError due mode r.errno failed.2,native_idle_nonzero _ failed.2,
+    returned_edits (Now.restored_entry entry.atWait.saved restored) _,actual,
+    by rw [List.length_append];omega,pc,args,beginning,cert,path⟩
+
+end Timer
+
+end Discv5.ShellReceive.MacOS.ARM64

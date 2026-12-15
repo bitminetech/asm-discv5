@@ -76,7 +76,7 @@ theorem Execution.idle_physical {event : Event} (h : Execution s exports api sam
       Physical s exports api l.binder samples l.writes trace (xs ++ ys)
         ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) ++ more) z := by
-  obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,saved,act,space,_,route,err,armed,kept,time,valid,
+  obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,_,saved,act,space,_,route,err,armed,kept,time,valid,
     loaded,len,pc,args,beginning,cert,path⟩ :=
     h.poll_physical e layout last init mode head frame b apart fresh owner old abi opened
       result receipt wait output area handler socket

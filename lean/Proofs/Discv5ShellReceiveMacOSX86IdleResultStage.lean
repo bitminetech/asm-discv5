@@ -35,9 +35,9 @@ theorem returned_edits (h : Restored s v) (edits : ByteEdits) :
   intro u prev _ _
   exact ⟨prev.pc,prev.sp,prev.status,prev.active,prev.saved⟩
 
-theorem idle_edits (result : IdleResult poll event) (img : EventImage s v event)
+theorem idle_code_edits {code : UInt64} (img : EventImage s v (.idle code))
     (loaded : LoadedAt s v exports l) (output : IdleArea s) :
-    EventImage s (changeBytes l.writes v) event := by
+    EventImage s (changeBytes l.writes v) (.idle code) := by
   have kept (ptr : Val) (free : ∀ a, HeaderApart s.regs.rdx a → WordApart ptr a) :
       (changeBytes l.writes v).mem.readSize .q ptr = v.mem.readSize .q ptr := by
     rw [Binding.edited_memory]
@@ -45,7 +45,12 @@ theorem idle_edits (result : IdleResult poll event) (img : EventImage s v event)
   have size := kept _ (fun _ h => h.size)
   have kind := kept _ (fun _ h => h.kind)
   have code := kept _ (fun _ h => h.error)
-  cases result <;> exact ⟨size.trans img.1,kind.trans img.2.1,code.trans img.2.2⟩
+  exact ⟨size.trans img.1,kind.trans img.2.1,code.trans img.2.2⟩
+
+theorem idle_edits (result : IdleResult poll event) (img : EventImage s v event)
+    (loaded : LoadedAt s v exports l) (output : IdleArea s) :
+    EventImage s (changeBytes l.writes v) event := by
+  cases result <;> exact idle_code_edits img loaded output
 
 end Timer
 

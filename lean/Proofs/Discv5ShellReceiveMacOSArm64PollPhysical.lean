@@ -57,6 +57,7 @@ theorem Execution.poll_physical (h : Execution s exports api samples trace actio
     ∃ w dest j checks z ys more,
       BeforeImport s exports api samples trace w ∧
       GuardChoice c samples k j checks ∧
+      (∃ tr, ThroughPoll s api exports p samples due old abi r reg result wait poll output tr z) ∧
       SavedFrame (Now.childState s) z ∧ Active c z ∧
       ReleaseSpace c z.mem old q ∧ TimerMemory s z p ∧ PairRoute c z poll ∧ z.readReg64 (.gpr 23) = 0 ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
@@ -75,11 +76,11 @@ theorem Execution.poll_physical (h : Execution s exports api samples trace actio
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e.wait layout last init area
   obtain ⟨start,u,front,_,entry⟩ := timer_start e mode
   obtain ⟨j,checks,choice,first⟩ := decision_stage front pre entry.active loaded area
-  obtain ⟨_,z,_,_,saved,active,space,memory,route,err,armed,kept,time,valid,path⟩ :=
+  obtain ⟨_,z,pollRun,_,saved,active,space,memory,route,err,armed,kept,time,valid,path⟩ :=
     poll_stage e entry front head frame b apart fresh owner old abi opened reg result receipt wait
       output first.loaded area handler socket
   obtain ⟨ys,more,bound,certified,run⟩ := (first.append path).attach scaled
-  exact ⟨w,dest,j,checks,z,ys,more,pre,choice,saved,active,space,memory,route,err,
+  exact ⟨w,dest,j,checks,z,ys,more,pre,choice,⟨_,pollRun⟩,saved,active,space,memory,route,err,
     armed,kept,time,valid,path.loaded,by rw [List.length_append];omega,pc,args,beginning,certified,run⟩
 
 end Timer

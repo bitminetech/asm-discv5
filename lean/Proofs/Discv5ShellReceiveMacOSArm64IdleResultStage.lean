@@ -36,10 +36,9 @@ theorem returned_edits (h : Now.ReturnedFrame s t) (edits : ByteEdits) :
   exact ⟨prev.live,prev.stack,prev.status,prev.x19,prev.x20,prev.x21,prev.x22,
     prev.x23,prev.x24,prev.fp,prev.link,prev.pc⟩
 
-theorem idle_edits {poll : PairPollResult due origin} {event : Event}
-    (result : IdleResult poll event) (img : EventImage t.mem c.event event)
+theorem idle_code_edits {code : UInt64} (img : EventImage t.mem c.event (.idle code))
     (loaded : LoadedAt c t l) (output : IdleArea c) :
-    EventImage (changeBytes l.writes t).mem c.event event := by
+    EventImage (changeBytes l.writes t).mem c.event (.idle code) := by
   have kept (off : Nat) (fit : off+8 ≤ 24) :
       (changeBytes l.writes t).mem.read64 (c.event+BitVec.ofNat 64 off) =
         t.mem.read64 (c.event+BitVec.ofNat 64 off) := by
@@ -52,7 +51,13 @@ theorem idle_edits {poll : PairPollResult due origin} {event : Event}
   rw [BitVec.add_zero] at size
   have kind := kept 8 (by decide)
   have code := kept 16 (by decide)
-  cases result <;> exact ⟨size.trans img.1,kind.trans img.2.1,code.trans img.2.2⟩
+  exact ⟨size.trans img.1,kind.trans img.2.1,code.trans img.2.2⟩
+
+theorem idle_edits {poll : PairPollResult due origin} {event : Event}
+    (result : IdleResult poll event) (img : EventImage t.mem c.event event)
+    (loaded : LoadedAt c t l) (output : IdleArea c) :
+    EventImage (changeBytes l.writes t).mem c.event event := by
+  cases result <;> exact idle_code_edits img loaded output
 
 theorem GuardChoice.binder {k : Loader} {checks : List Contract} {samples : ClockSamples}
     (choice : GuardChoice c samples l k checks) : k.binder = l.binder := by
