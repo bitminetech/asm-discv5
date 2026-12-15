@@ -83,7 +83,7 @@ theorem actual_call (base stop api : Val) (s : Cpu) (g : Grants) (c : Completion
       (∀ obs ∈ trace, Granted g api child obs) ∧ trace.length ≤ 9 ∧
       child.rip = LocalCall.target base .now ∧ t.rip = LocalCall.link base .now ∧
       t.regs.rsp = s.regs.rsp ∧
-      t.regs.rax = Discv5.ShellNow.System.reference (.macosNanoseconds c.value) ∧ Frame child t := by
+      t.regs.rax = Discv5.ShellNow.System.reference (.macosNanoseconds c.value) ∧ Frame child t ∧ Preserved child t := by
   let child := step (instruction LocalCall.now.slot) s
   obtain ⟨childPC, childSP, childLink, _, _⟩ := local_call .now base s pc live exec
   have link : continuation child = LocalCall.link base .now := childLink
@@ -98,7 +98,7 @@ theorem actual_call (base stop api : Val) (s : Cpu) (g : Grants) (c : Completion
     rw [abi.2.2.1, childSP]
     exact BitVec.sub_add_cancel _ _
   exact ⟨t, trace, actual_step live away image LocalCall.now.slot pc, body, safety.1, bound, childPC,
-    abi.2.1.trans link, stack, result, safety.2⟩
+    abi.2.1.trans link, stack, result, safety.2, abi⟩
 
 end Now
 
