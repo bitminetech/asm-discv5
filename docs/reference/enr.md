@@ -1035,9 +1035,9 @@ One key/value entry of the local record, in the state.
 
 | ISA | Linux | Windows | macOS | `equal` |
 |---|---|---|---|---|
-| x86-64 | ✅ | ✅ | ✅ |  |
+| x86-64 | ✅ | ✅ | ✅ | ✅ |
 | ARM64 | ✅ | ✅ | ✅ | ✅ |
-| RISC-V | ✅ |  |  |  |
+| RISC-V | ✅ |  |  | ✅ |
 
 ### `discv5_enr_text_decode`
 
