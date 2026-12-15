@@ -28,7 +28,7 @@ private theorem pause_enabled (m : Machine) : (currentlyEnabled .Ext_Zihintpause
 
 set_option maxHeartbeats 30000000 in
 set_option linter.unusedSimpArgs false in
-theorem decoded (m : Machine) (compressed : (currentlyEnabled .Ext_Zca).run m = .ok true m)
+theorem decode_site (m : Machine) (compressed : (currentlyEnabled .Ext_Zca).run m = .ok true m)
     (landingPads : (currentlyEnabled .Ext_Zicfilp).run m = .ok false m) {site : Site} (member : site ∈ sites) :
     site.encoding.decode.run m = .ok site.instr m := by
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
