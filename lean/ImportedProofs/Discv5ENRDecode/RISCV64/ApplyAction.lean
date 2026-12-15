@@ -70,7 +70,7 @@ theorem ScanHost.apply_field (env : ScanHost layout ram linked start s input siz
     (here : Live layout ram start s m u) (f : Frozen s u) (reads : Readable u.mem (outputBuffer s))
     (r : Reading linked s input rows u) (exit : valueExit linked s u input key value)
     (wire : Wire s u input) (k : key.offset + key.length ≤ input.bytes.size)
-    (val : value.offset + value.length ≤ input.bytes.size) (small : input.bytes.size ≤ 300)
+    (val : value.kind = .bytes → value.offset + value.length ≤ input.bytes.size) (small : input.bytes.size ≤ 300)
     (time : peers.length = ticks (fieldScript linked s input key value)) :
     ∃ final t, ScanPath layout ram linked start s m peers (fieldScript linked s input key value) final t ∧
       Applied linked s input rows u t value (action input key value) := by

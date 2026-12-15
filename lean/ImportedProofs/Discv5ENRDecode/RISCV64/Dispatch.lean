@@ -61,14 +61,14 @@ theorem dispatch_bound (linked : LinkedImage) (s : CPU) (input : ByteList) (key 
 
 theorem Reading.dispatch (r : Reading linked s input rows u) (exit : valueExit linked s u input key value)
     (consts : Literals linked u) (wire : Wire s u input) (k : key.offset + key.length ≤ input.bytes.size)
-    (val : value.offset + value.length ≤ input.bytes.size) (small : input.bytes.size ≤ 300) :
+    (val : value.kind = .bytes → value.offset + value.length ≤ input.bytes.size) (small : input.bytes.size ≤ 300) :
     ∃ v, Selected linked u (dispatchPlan linked s input key value) v ∧
       v.pc = Action.pc linked (action input key value) ∧ Reading linked s input rows v ∧
       (value.kind = .bytes → FieldAt linked s v input key value) := by
   by_cases bytes : value.kind = .bytes
   · rw [valueExit, if_pos bytes] at exit
     have f : FieldAt linked s u input key value :=
-      ⟨r.image, consts, wire, exit.keyArgs, exit.ptr, exit.len, exit.keys, k, val, small⟩
+      ⟨r.image, consts, wire, exit.keyArgs, exit.ptr, exit.len, exit.keys, k, val bytes, small⟩
     obtain ⟨t, first, pc⟩ := f.select exit.pc
     obtain ⟨v, last, next⟩ := (f.keep first).decide_field _ pc
     have run := first.join last

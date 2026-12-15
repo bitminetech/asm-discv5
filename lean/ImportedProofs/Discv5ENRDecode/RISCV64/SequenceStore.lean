@@ -70,8 +70,8 @@ structure ScanStart (linked : LinkedImage) (s u : CPU) (input : ByteList) (rows 
   pc : u.pc = linkedAddress linked + 234#64
   index : u.reg 23#5 = 3#64
   previous : u.reg 24#5 = 0#64
-  identity : u.reg 25#5 = 0#64
-  publicKey : u.reg 26#5 = 0#64
+  pairCount : u.reg 25#5 = 0#64
+  fields : u.reg 26#5 = 0#64
   seq : (u.mem.read64 (s.reg 12 + 72#64)).toNat = sequenceNumber input.bytes rows
 
 theorem Reading.publish (r : Reading linked s input rows u)
