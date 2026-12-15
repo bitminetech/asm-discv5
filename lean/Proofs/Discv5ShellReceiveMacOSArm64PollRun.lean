@@ -42,8 +42,9 @@ theorem poll_run {s : State} {api : Address} {exports : String → Address}
     (poll : SocketPoll (samples.wait s)) (reply : NativeReceive req)
     (single : samples.wait s = .immediate ∨ samples.wait s = .infinite)
     (response : ∀ u call, AtWait s u samples →
+      PollSpace s.pc (s.readReg64 .lr) exports u process →
       PollBoundary s.pc (s.readReg64 .lr) exports u call process →
-      ∃ r, PollReply poll process call r ∧ (pollDest poll = 180 →
+      ∃ r, r = choices.native call ∧ PollReply poll process call r ∧ (pollDest poll = 180 →
         ReadyLoans s.pc (s.readReg64 .lr) exports (afterPoll s.pc call poll choices.poll r)
           process choices.receive reply)) :
     ∃ trace out event, PollRun s api exports process samples choices poll reply trace out ∧
@@ -53,7 +54,7 @@ theorem poll_run {s : State} {api : Address} {exports : String → Address}
   obtain ⟨front,u,run,k,target,live,space,saved,ctx,due,dest,writes⟩ := start_run e samples
   have header : AtWait s u samples := ⟨saved,ctx,due,dest,writes⟩
   obtain ⟨tail,out,event,steps,m,restored,image,finish⟩ :=
-    single_wait choices poll reply space live target single (fun v => response u v header)
+    single_wait choices poll reply space live target single (fun v => response u v header space)
   rw [dest] at image
   have result : Completion req (samples.wait s) samples.origin event :=
     SocketPoll.refines req reply.reply reply.accepted poll finish

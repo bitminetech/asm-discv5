@@ -14,6 +14,7 @@ open Discv5.ShellReceive (ReceiveRequest)
 open Discv5.ShellReceive.MacOSWait (WaitPlan)
 
 structure PollCalls where
+  native : State → ServiceReturn
   poll : ABICompletion
   receive : ABICompletion
   lookup : ABICompletion
@@ -21,7 +22,7 @@ structure PollCalls where
 def SingleRun (base stop : Address) (exports : String → Address) (s : State)
     (process : ProcessView) (choices : PollCalls) {mode : WaitPlan} (poll : SocketPoll mode)
     {req : ReceiveRequest} (reply : NativeReceive req) (trace : List Observation) (out : State) :=
-  ∃ api front r branch tail, trace = front ++ branch ++ tail ∧
+  ∃ api front r branch tail, trace = front ++ branch ++ tail ∧ r = choices.native api ∧
     PollPrefix base stop exports s mode front api ∧ PollReply poll process api r ∧
     Segment base stop (resume api choices.poll r) branch (afterPoll base api poll choices.poll r) ∧
     PollExit base stop exports (afterPoll base api poll choices.poll r) process
@@ -33,7 +34,7 @@ theorem single_wait {base stop : Address} {s : State} {exports : String → Addr
     (h : PollSpace base stop exports s process) (live : s.status = .Running)
     (target : WaitTarget base s mode) (single : mode = .immediate ∨ mode = .infinite)
     (response : ∀ api, PollBoundary base stop exports s api process →
-      ∃ r, PollReply poll process api r ∧ (pollDest poll = 180 →
+      ∃ r, r = choices.native api ∧ PollReply poll process api r ∧ (pollDest poll = 180 →
         ReadyLoans base stop exports (afterPoll base api poll choices.poll r)
           process choices.receive reply)) :
     ∃ trace out event, SingleRun base stop exports s process choices poll reply trace out ∧
@@ -43,7 +44,7 @@ theorem single_wait {base stop : Address} {s : State} {exports : String → Addr
   obtain ⟨api,front,linkToPoll,n,link,active,sp,args,frame,memory⟩ :=
     poll_prefix h.input h.record h.slide live target single
   have call : PollBoundary base stop exports s api process := ⟨link,active,sp,args,frame,memory⟩
-  obtain ⟨r,result,ready⟩ := response api call
+  obtain ⟨r,specific,result,ready⟩ := response api call
   obtain ⟨tr,m,branch,running,saved,kept,grants,safe,aligned⟩ :=
     poll_continuation choices.poll h call result
   let t := afterPoll base api poll choices.poll r
@@ -52,7 +53,7 @@ theorem single_wait {base stop : Address} {s : State} {exports : String → Addr
       aligned h.slide ready
   have eventReg : t.readReg64 (.gpr 21) = s.readReg64 (.gpr 21) := kept.event
   rw [eventReg] at image
-  refine ⟨_,out,event,⟨api,front,r,tr,tail,rfl,linkToPoll,result,branch,run⟩,?_,
+  refine ⟨_,out,event,⟨api,front,r,tr,tail,rfl,specific,linkToPoll,result,branch,run⟩,?_,
     saved.reload restored,image,done⟩
   rw [List.length_append,List.length_append]
   omega
