@@ -12,7 +12,7 @@ open Discv5.Bucket.RISCV64 (patchWord patch_word_outside slotAddress snapshot pu
 def DistinctSlots (p : Placement) (s : Machine) : Prop :=
   ∀ a b, (stack s).Contains a → (stack s).Contains b → p.physical a = p.physical b → a = b
 
-private theorem patch_word_byte (s : Machine) (physical value : Address) (i : Nat) (within : i < 8) :
+theorem patch_word_byte (s : Machine) (physical value : Address) (i : Nat) (within : i < 8) :
     (patchWord s physical value).mem[(physical + BitVec.ofNat 64 i).toNat]? =
       some ((value >>> (8 * i)).setWidth 8) := by
   let write := fun (m : Machine) (j : Nat) =>
