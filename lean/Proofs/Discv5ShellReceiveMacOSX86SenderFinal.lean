@@ -32,7 +32,9 @@ open Discv5.Zero.X86_64 (Grants)
 variable {req : ReceiveRequest}
 
 theorem sender_data {a : Val} {o : Access} (seen : SenderAccess s v o)
-    (space : ApartBytes v.regs.r12 a eventCapacity)
+    (space : ApartBytes v.regs.r12 a 56)
+    (tail : ∀ i < eventCapacity, 56 + v.regs.r14.toNat ≤ i →
+      v.regs.r12 + BitVec.ofNat 64 i ≠ a)
     (frame : ∀ i ≤ 6, WordApart (Discv5.Bucket.X86_64.spillAddress s i) a)
     (live : v.ms = none) : DataApart a o := by
   rcases seen with (head|pad|⟨w,pc,stack,active,exit⟩)|idle
@@ -44,27 +46,32 @@ theorem sender_data {a : Val} {o : Access} (seen : SenderAccess s v o)
     rcases wr with nil|length|size|kind
     · contradiction
     · cases length; exact part_frame space 48 8 (by decide)
-    · cases size; exact fun j hj => space j (by unfold eventCapacity;omega)
+    · cases size; exact fun j hj => space j (by omega)
     · cases kind; exact part_frame space 8 8 (by decide)
   · obtain ⟨rd,wr⟩ := pad
     refine ⟨?_,?_⟩
     · intro _ _ eq; rw [rd] at eq; contradiction
     intro _ _ eq
     rw [eq] at wr
-    rcases wr with nil|⟨j,hj,pos⟩
+    rcases wr with nil|⟨j,hj,past,pos⟩
     · contradiction
     cases pos
-    exact part_frame space j 1 (by omega)
+    intro i hi
+    have zero : i = 0 := by omega
+    subst i
+    rw [BitVec.add_zero]
+    exact (tail j hj past).symm
   · exact return_data frame pc stack active o exit
   · have header : HeaderApart (senderOutput s v).regs.r12 a :=
-      ⟨fun j hj => space j (by unfold eventCapacity;omega),
+      ⟨fun j hj => space j (by omega),
         part_frame space 8 8 (by decide),part_frame space 16 8 (by decide)⟩
     exact idle_data header live o idle
 
 theorem sender_final (h : LoadedAt s u exports l) (area : LoadArea watch s p) (output : ReceiveArea watch s p)
     (idle : IdleArea watch s) (loans : OutputLoans s u) (next : u.rip = LocalCall.link s.rip .endpoint)
     (live : u.ms = none)
-    (reply : NativeReceive req) (packet : Datagram) (transfer : reply.reply = .transferred packet)
+    (reply : NativeReceive req) (tailSpace : TailClear watch s.regs.rdx reply.value.toNat)
+    (packet : Datagram) (transfer : reply.reply = .transferred packet)
     (capacity : req.capacity = packetCapacity)
     (status : u.regs.rax = (reference packet.sender).1)
     (address : readEndpoint u.mem (s.regs.rdx+16) = (reference packet.sender).2)
@@ -83,9 +90,9 @@ theorem sender_final (h : LoadedAt s u exports l) (area : LoadArea watch s p) (o
   refine ⟨xs,out,n,run,?_,back,?_⟩
   · intro o m a ha
     refine ⟨run.fetch_apart (area.guardCode _ ha) o m,?_⟩
-    apply sender_data (safe o m) _ (idle.spills a (.inr ha)) (active.trans live)
-    rw [regs,event]
-    exact output.data a (.inr ha)
+    apply sender_data (safe o m) _ _ (idle.spills a (.inr ha)) (active.trans live)
+    · rw [regs,event];exact output.data.header a ha
+    · rw [regs,event,length];exact tailSpace a ha
   exact sender_image (t := changeBytes l.writes u) reply packet transfer capacity
     (by rw [regs,status]) ((h.sender output).trans address) len (by rw [regs,event])
     (h.payload output bound copy) mem

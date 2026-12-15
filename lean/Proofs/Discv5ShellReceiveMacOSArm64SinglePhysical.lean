@@ -46,7 +46,8 @@ theorem Execution.single_physical
     (wait : ABICompletion) (native : output.Matches poll)
     (receive lookup : ABICompletion) (reply : NativeReceive req)
     (ep : EndpointLayout s p) (child : ChildArea watch (context s exports p))
-    (payload : ReceiveArea watch (context s exports p)) (idle : IdleArea watch (context s exports p))
+    (payload : ReceiveArea watch (context s exports p))
+    (tailSpace : TailClear watch (s.readReg64 .x2) reply.value.toNat) (idle : IdleArea watch (context s exports p))
     (copy : pollDest poll = 180 → NativeCopy reply) :
     let c := context s exports p
     let k := l.advance c timebaseImport
@@ -91,7 +92,7 @@ theorem Execution.single_physical
   rw [fd] at cert
   obtain ⟨tail,events,z,event,n,steps,back,img,finish⟩ :=
     single_tail hv rfl safe response rfl stage.loaded area accessV payload child idle receive
-      lookup reply (fun ok => ready_grants e b ep (ready_frame wait header space boundary response ok)
+      lookup reply tailSpace (fun ok => ready_grants e b ep (ready_frame wait header space boundary response ok)
         receive reply (sender_copy _ _ (copy ok)))
   rw [binder] at steps
   have total := path.append steps.run

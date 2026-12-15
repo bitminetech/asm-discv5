@@ -54,7 +54,8 @@ theorem Execution.selected_datagram_physical {timer : Bool} {bitmap : Address}
     (room : NestedArea (context s exports p)) (write : NestedWrite (context s exports p) s.mem)
     (receive : ABICompletion) (reply : NativeReceive req)
     (ep : EndpointLayout s p) (native : NativeCopy reply) (child : ChildArea watch (context s exports p))
-    (payload : ReceiveArea watch (context s exports p)) (idle : IdleArea watch (context s exports p))
+    (payload : ReceiveArea watch (context s exports p))
+    (tailSpace : TailClear watch (s.readReg64 .x2) reply.value.toNat) (idle : IdleArea watch (context s exports p))
     (sep : SetSeparate s bitmap req q) :
     let c := context s exports p
     let k := l.advance c timebaseImport
@@ -102,7 +103,7 @@ theorem Execution.selected_datagram_physical {timer : Bool} {bitmap : Address}
   have binder : (((j.polled ctx).selected ctx).heapReleased ctx).binder = l.binder := choice.binder
   obtain ⟨tail,events,z,n,steps,back,img⟩ :=
     datagram_path frameV.stack frameV.event loaded area access payload child idle
-      receive f.abi.lookup reply grants
+      receive f.abi.lookup reply tailSpace grants
   rw [binder] at steps
   have total := path.append steps.run
   rw [List.append_assoc,List.append_assoc] at total

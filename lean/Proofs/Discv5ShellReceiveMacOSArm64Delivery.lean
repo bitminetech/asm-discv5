@@ -54,7 +54,7 @@ def emittedOutput (s : State) : State :=
 set_option maxRecDepth 6000 in
 set_option maxHeartbeats 3000000 in
 def SenderAccess (s : State) (o : Discv5.ShellSockaddr.ARM64.Observation) :=
-  PacketAccess (s.readReg64 (.gpr 21)) s.sp o ∨ o ∈ idleAccess (senderOutput s)
+  PacketAccess (s.readReg64 (.gpr 21)) s.sp (s.readReg64 (.gpr 22)).toNat o ∨ o ∈ idleAccess (senderOutput s)
 
 theorem sender_finished {base stop : Address} {s : State}
     (image : Loaded Linked.words base s.mem) (running : s.status = .Running)
@@ -147,7 +147,7 @@ theorem sender_finished {base stop : Address} {s : State}
       · exact .inl (.inl ⟨(quiet o head).1,.inl (quiet o head).2⟩)
       apply Or.inl
       have data := packet o tail
-      rw [output,sp] at data
+      rw [output,sp,length] at data
       exact data
     · rw [result]
       exact status

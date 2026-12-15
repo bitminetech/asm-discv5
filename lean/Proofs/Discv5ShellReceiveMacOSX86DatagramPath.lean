@@ -42,6 +42,7 @@ theorem datagram_path {g : Grants} (e : DatagramEntry s u p exports req)
     (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s)
     (output : ReceiveArea watch s p) (child : ChildArea watch s) (idle : IdleArea watch s)
     (abi lookup : NativeVolatile) (reply : NativeReceive req)
+    (tailSpace : TailClear watch s.regs.rdx reply.value.toNat)
     (sender : SenderReceipt (atReceive exports (datagramCall u)) reply)
     (entry : ∀ packet, reply.reply = .transferred packet → Discv5.ShellEndpoint.X86_64.Entry .macos g
       (senderChild (completedReceive exports p (datagramCall u) abi reply))) :
@@ -61,7 +62,7 @@ theorem datagram_path {g : Grants} (e : DatagramEntry s u p exports req)
     · rw [← result];exact img
   | transferred packet =>
     obtain ⟨xs,es,out,n,cert,back,img⟩ := transferred_path e h a b sep current
-      area socket output child idle abi reply packet result sender (entry packet result)
+      area socket output child idle abi reply tailSpace packet result sender (entry packet result)
     refine ⟨xs,es,out,n,?_,back,?_⟩
     · simp only [datagramChecks,result];exact cert
     · rw [← result];exact img

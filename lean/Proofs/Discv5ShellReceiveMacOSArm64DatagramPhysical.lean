@@ -56,7 +56,8 @@ theorem Execution.datagram_physical {x y : BitVec 16} {ready : x ≠ 0}
       (origin := samples.origin) x y ready))
     (receive : ABICompletion) (reply : NativeReceive req)
     (ep : EndpointLayout s p) (native : NativeCopy reply) (child : ChildArea watch (context s exports p))
-    (payload : ReceiveArea watch (context s exports p)) (idle : IdleArea watch (context s exports p))
+    (payload : ReceiveArea watch (context s exports p))
+    (tailSpace : TailClear watch (s.readReg64 .x2) reply.value.toNat) (idle : IdleArea watch (context s exports p))
     (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p))
     (socket : ∀ a, (Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a ∨ watch a) → Apart a (s.readReg64 .x0) 8) :
     let c := context s exports p
@@ -103,7 +104,7 @@ theorem Execution.datagram_physical {x y : BitVec 16} {ready : x ≠ 0}
   have binder : ((j.polled ctx).released ctx).binder = l.binder := choice.binder
   obtain ⟨tail,events,z,n,steps,back,img⟩ :=
     datagram_path frameV.stack frameV.event loaded area access payload child idle
-      receive abi.lookup reply grants
+      receive abi.lookup reply tailSpace grants
   rw [binder] at steps
   have total := path.append steps.run
   rw [List.append_assoc,List.append_assoc] at total

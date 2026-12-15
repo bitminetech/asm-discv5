@@ -36,12 +36,12 @@ variable {trace : Trace}
 
 theorem deliver (g : Loans i) (load : LoadGrants watch i l)
     (h : Execution i.s i.exports i.api c trace actions t) (last : ExternalPC i.s.rip t.rip)
-    (r : Response i c) (heap : r.heap watch) : Delivery watch r l trace := by
+    (r : Response i c) (heap : r.space watch) : Delivery watch r l trace := by
   cases r with
   | single mode poll out valid wait lookup udp =>
     obtain ⟨u,v,event,ys,events,d,guardRun,finish,_,_,frame,img,len,cert,path⟩ :=
       h.single_physical g.entry load.layout last load.initial load.area load.socket
-        mode wait valid udp.abi lookup udp.reply g.sender load.child load.apart load.payload load.idle
+        mode wait valid udp.abi lookup udp.reply g.sender load.child load.apart load.payload heap load.idle
         (fun _ _ _ => udp.copy)
     exact ⟨event,finish,u,v,ys,events,d,guardRun,frame,img,Nat.le_trans len (by decide),cert,path⟩
   | noQueue _ mode abi output failed =>
@@ -55,14 +55,14 @@ theorem deliver (g : Loans i) (load : LoadGrants watch i l)
         g.set.toCleanupTargets q.valid q.loc q.fresh g.socket out failed load.idle load.initial
         load.area load.handler
     exact ⟨nativeIdle err,rfl,u,v,ys,events,d,guardRun,frame,img,Nat.le_trans len (by decide),cert,path⟩
-  | pair _ mode r poll out ok udp => exact deliver_pair g load h last mode r poll out ok udp
+  | pair _ mode r poll out ok udp => exact deliver_pair g load h last mode r poll out ok udp heap
   | noSet _ mode r err ok =>
     obtain ⟨u,v,ys,events,d,guardRun,_,_,_,_,_,_,_,_,_,frame,img,len,cert,path⟩ :=
       h.no_set_physical (r.loans g) load.layout last mode r.fallback load.initial load.area load.handler load.socket
         err ok i.owners load.idle
     exact ⟨nativeIdle err,rfl,u,v,ys,events,d,guardRun,frame,img,Nat.le_trans len (by decide),cert,path⟩
   | selected _ mode r a result out udp =>
-    exact deliver_selected g load h last mode r a result out udp heap
+    exact deliver_selected g load h last mode r a result out udp heap.1 heap.2
 
 end Exchange
 

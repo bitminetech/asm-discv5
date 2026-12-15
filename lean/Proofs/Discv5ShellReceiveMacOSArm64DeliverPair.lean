@@ -39,7 +39,8 @@ theorem deliver_pair (g : Grants i) (load : LoadGrants watch i l)
     (h : Execution i.s i.exports i.api samples trace actions t) (last : ExternalPC i.s.pc t.pc)
     (mode : samples.wait i.s = .timer due)
     (r : TimerReceipt i samples due) (poll : PairPollResult due samples.origin)
-    (out : PairOutput poll) (terminal : Terminal poll) (udp : Datagram i.req) :
+    (out : PairOutput poll) (terminal : Terminal poll) (udp : Datagram i.req)
+    (tailSpace : TailClear watch (i.s.readReg64 .x2) udp.reply.value.toNat) :
     Delivery watch (i := i) (samples := samples) (.pair due mode r poll out terminal udp) l trace := by
   have idle (p : PairPollResult due samples.origin) (res : PairOutput p) (ok : Terminal p)
       (event : Event) (done : IdleResult p event) :
@@ -60,7 +61,7 @@ theorem deliver_pair (g : Grants i) (load : LoadGrants watch i l)
     obtain ⟨w,dest,j,checks,z,ys,more,pre,choice,_,_,_,_,_,_,_,_,frame,img,len,pc,args,beginning,scaled,cert,path⟩ :=
       h.datagram_physical g.entry load.layout last load.initial mode r.layout g.frame g.buffers
         g.apart r.fresh g.socket i.old r.abi r.valid r.result r.receipt r.wait out
-        udp.abi udp.reply g.endpoint udp.copy load.child load.payload load.idle
+        udp.abi udp.reply g.endpoint udp.copy load.child load.payload tailSpace load.idle
         load.area load.handler load.socket
     exact ⟨received .macos i.req udp.reply.reply,rfl,w,dest,j,checks,z,ys,more,pre,choice,frame,img,Nat.le_trans len (by decide),pc,args,beginning,scaled,cert,path⟩
 

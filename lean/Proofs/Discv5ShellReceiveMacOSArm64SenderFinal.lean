@@ -33,7 +33,9 @@ open Discv5.ShellNow.ARM64.System (Loaded)
 variable {req : ReceiveRequest}
 
 theorem sender_data {a : Address} {o : Observation} (seen : SenderAccess t o)
-    (space : Apart a (t.readReg64 (.gpr 21)) eventCapacity)
+    (space : Apart a (t.readReg64 (.gpr 21)) 56)
+    (tail : ∀ i < eventCapacity, 56 + (t.readReg64 (.gpr 22)).toNat ≤ i →
+      t.readReg64 (.gpr 21) + BitVec.ofNat 64 i ≠ a)
     (frame : Apart a t.sp 272) : DataApart a o := by
   rcases seen with (head|pad|⟨v,stack,exit⟩)|idle
   · obtain ⟨rd,wr⟩ := head
@@ -44,23 +46,27 @@ theorem sender_data {a : Address} {o : Observation} (seen : SenderAccess t o)
     rcases wr with nil|length|size|kind
     · contradiction
     · cases length; exact space.subspan 48 8 (by decide)
-    · cases size; exact fun j hj => space j (by unfold eventCapacity;omega)
+    · cases size; exact fun j hj => space j (by omega)
     · cases kind; exact space.subspan 8 8 (by decide)
   · obtain ⟨rd,wr⟩ := pad
     refine ⟨?_,?_⟩
     · intro _ _ eq; rw [rd] at eq; contradiction
     intro _ _ eq
     rw [eq] at wr
-    rcases wr with nil|⟨j,hj,pos⟩
+    rcases wr with nil|⟨j,hj,past,pos⟩
     · contradiction
     cases pos
-    exact space.subspan j 1 (by omega)
+    intro i hi
+    have zero : i = 0 := by omega
+    subst i
+    rw [BitVec.add_zero]
+    exact tail j hj past
   · exact return_data (s := v) (by rw [stack];exact frame) o exit
   · have unchanged : (senderOutput t).readReg64 (.gpr 21) = t.readReg64 (.gpr 21) :=
       (endpoint_status_not_clobbered Linked.base t).1
     apply idle_data _ o idle
     rw [unchanged]
-    exact fun j hj => space j (by unfold eventCapacity;omega)
+    exact fun j hj => space j (by omega)
 
 theorem sender_final (h : LoadedAt c t l) (area : LoadArea watch c) (output : ReceiveArea watch c)
     (distinct : SavedApart s c.process) (stack : s.sp = c.sp)
@@ -70,7 +76,8 @@ theorem sender_final (h : LoadedAt c t l) (area : LoadArea watch c) (output : Re
     (image : Loaded Linked.words c.base t.mem) (away : ∀ i : Slot, sitePC c.base i.val ≠ c.stop)
     (loans : OutputLoans c.base t) (next : t.pc = LocalCall.endpoint.link c.base)
     (live : t.status = .Running)
-    (reply : NativeReceive req) (packet : Datagram) (transfer : reply.reply = .transferred packet)
+    (reply : NativeReceive req) (tailSpace : TailClear watch c.event reply.value.toNat)
+    (packet : Datagram) (transfer : reply.reply = .transferred packet)
     (capacity : req.capacity = packetCapacity)
     (status : t.readReg64 .x0 = (reference packet.sender).1)
     (address : readEndpoint t.mem (c.event+16) = (reference packet.sender).2)
@@ -100,7 +107,11 @@ theorem sender_final (h : LoadedAt c t l) (area : LoadArea watch c) (output : Re
     refine ⟨by rw [loc];exact area.guardCode _ ha i,?_⟩
     apply sender_data (safe o m)
     · rw [show (changeBytes l.writes t).readReg64 (.gpr 21) = _ from ep]
-      exact output.data a (.inr ha)
+      exact output.data.header a ha
+    · change ∀ i < eventCapacity, 56 + (v.readReg64 (.gpr 22)).toNat ≤ i →
+        v.readReg64 (.gpr 21) + BitVec.ofNat 64 i ≠ a
+      rw [ep,len]
+      exact tailSpace a ha
     · rw [pos,sp,stack];exact (area.data a (.inr ha)).1
   have bound : (packet.bytes.take req.capacity).length ≤ packetCapacity := by
     rw [List.length_take,capacity];exact Nat.min_le_left ..

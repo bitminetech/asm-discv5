@@ -160,8 +160,13 @@ open Discv5.Action.ARM64 (slice_write)
 def packetPadded (s : State) : State :=
   padEnd (paddingEntry s) (tailPadding (s.readReg64 (.gpr 22)).toNat)
 
-def PacketAccess (out stack : Address) (o : Observation) :=
-  HeaderAccess out o ∨ PaddingAccess out eventCapacity o ∨
+/-- A padding store starts after the copied bytes. -/
+def TailAccess (event : Address) (len : Nat) (o : Observation) :=
+  o.read = none ∧ (o.write = none ∨
+    ∃ i < eventCapacity, 56 + len ≤ i ∧ o.write = some (event + BitVec.ofNat 64 i,1))
+
+def PacketAccess (out stack : Address) (len : Nat) (o : Observation) :=
+  HeaderAccess out o ∨ TailAccess out len o ∨
     ∃ t : State, t.sp = stack ∧ o ∈ returnAccess t
 
 set_option maxRecDepth 5000 in
@@ -181,7 +186,7 @@ theorem packet_return_segment {base stop : Address} {s : State}
     (saved : ∀ slot : Fin 8, s.mem.canRead (s.sp + BitVec.ofNat 64 (8 * slot.val)) 8 = true) :
     let out := s.readReg64 (.gpr 21)
     let length := s.readReg64 (.gpr 22)
-    ∃ trace, trace.length ≤ 45 ∧ (∀ o ∈ trace, PacketAccess out s.sp o) ∧
+    ∃ trace, trace.length ≤ 45 ∧ (∀ o ∈ trace, PacketAccess out s.sp length.toNat o) ∧
       Segment base stop s trace (returnState (packetPadded s)) ∧
       (returnState (packetPadded s)).mem =
         (((s.mem.write64 (out + 48) length).write64 out (rounded length)).write64 (out + 8) 1).writeBytes
@@ -288,7 +293,7 @@ theorem packet_return_segment {base stop : Address} {s : State}
       · exact .inl (fields o head)
       rcases padSafe o mid with ⟨rd,quiet|⟨i,hi,wr⟩⟩
       · exact .inr (.inl ⟨rd,.inl quiet⟩)
-      exact .inr (.inl ⟨rd,.inr ⟨_,inEvent i hi,by rw [wr,padAddress]⟩⟩)
+      exact .inr (.inl ⟨rd,.inr ⟨_,inEvent i hi,Nat.le_add_right _ _,by rw [wr,padAddress]⟩⟩)
     exact .inr (.inr ⟨_,paddedSP,last⟩)
   · change (packetPadded s).mem = _
     rw [paddedMem, headerMemory, start]

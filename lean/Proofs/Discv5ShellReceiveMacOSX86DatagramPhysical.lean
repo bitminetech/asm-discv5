@@ -49,7 +49,8 @@ theorem Execution.datagram_physical {g : Grants} {x y : BitVec 16} {ready : x â‰
     (ok : reg.copyout = some (registrationReceipt 0)) (out : PairOutput (PairPollResult.socket (due := due) (origin := c.value.toNat) x y ready))
     (receive : NativeVolatile) (reply : NativeReceive req)
     (ep : Sender.Layout s g) (native : NativeCopy reply) (child : ChildArea watch s)
-    (sep : SocketEventApart s) (payload : ReceiveArea watch s p) (idle : IdleArea watch s)
+    (sep : SocketEventApart s) (payload : ReceiveArea watch s p)
+    (tailSpace : TailClear watch s.regs.rdx reply.value.toNat) (idle : IdleArea watch s)
     (init : InitialLoader s exports l) (area : LoadArea watch s p)
     (handler : HandlerArea watch s p) (socket : SocketArea watch s) :
     let event := received .macos req reply.reply
@@ -77,7 +78,7 @@ theorem Execution.datagram_physical {g : Grants} {x y : BitVec 16} {ready : x â‰
     ep receive reply native
   obtain âŸ¨tail,more,z,n,steps,restored,imgâŸ© :=
     datagram_path entry point.toContext e.layout e.start.setup.receive sep loaded
-      area socket payload child idle receive abi.lookup reply grants.native grants.child
+      area socket payload child idle receive abi.lookup reply tailSpace grants.native grants.child
   have total := path.append steps.run
   rw [List.append_assoc] at total
   have nonzero : UInt16.ofBitVec x â‰  0 := fun eq => ready (congrArg UInt16.toBitVec eq)

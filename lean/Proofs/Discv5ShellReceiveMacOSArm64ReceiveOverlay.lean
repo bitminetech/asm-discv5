@@ -1,3 +1,4 @@
+import Proofs.Discv5ShellReceiveMacOSTailClear
 import Proofs.Discv5ShellReceiveMacOSArm64PayloadOverlay
 
 namespace Discv5.ShellReceive.MacOS.ARM64
@@ -29,8 +30,9 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 open Discv5.ShellReceive (packetCapacity senderCapacity eventCapacity)
 variable {edits : ByteEdits} {req : ReceiveRequest}
 
-def PayloadArea (watch : Address → Prop) (c : Context) :=
-  ∀ a, (Binding.LoaderByte (c.base-Linked.base) c.sp a ∨ watch a) → Apart a c.event eventCapacity
+structure PayloadArea (watch : Address → Prop) (c : Context) : Prop where
+  loader : ∀ a, Binding.LoaderByte (c.base-Linked.base) c.sp a → Apart a c.event eventCapacity
+  header : ∀ a, watch a → Apart a c.event 56
 
 theorem receive_addresses (args : request (.common .receive) s = receiveArg c req) :
     s.readReg64 .x1 = c.event+56 ∧ s.readReg64 (.gpr 4) = c.sp+64 ∧
@@ -48,7 +50,7 @@ theorem receive_overlay (reply : NativeReceive req) (cap : req.capacity = packet
   obtain ⟨x,y,z⟩ := receive_addresses a
   obtain ⟨x',y',z'⟩ := receive_addresses b
   have data : ∀ w ∈ edits, Apart w.1 (c.event+56) packetCapacity :=
-    fun w m => (payload _ (.inl (supported w m))).subspan 56 _ (by decide)
+    fun w m => (payload.loader _ (supported w m)).subspan 56 _ (by decide)
   have source : ∀ w ∈ edits, Apart w.1 (c.sp+64) senderCapacity :=
     fun w m => (area.data _ (.inl (supported w m))).1.subspan 64 _ (by decide)
   have size : ∀ w ∈ edits, Apart w.1 (c.sp+192) 4 :=

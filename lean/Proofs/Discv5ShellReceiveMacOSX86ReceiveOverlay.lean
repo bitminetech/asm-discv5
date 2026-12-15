@@ -1,3 +1,4 @@
+import Proofs.Discv5ShellReceiveMacOSTailClear
 import Proofs.Discv5ShellReceiveMacOSX86PayloadOverlay
 
 namespace Discv5.ShellReceive.MacOS.X86_64
@@ -28,8 +29,9 @@ open Discv5.ShellReceive (ReceiveRequest packetCapacity senderCapacity eventCapa
 open Discv5.ShellReceive.X86_64.Linux (writeBytes writePartial)
 variable {edits : ByteEdits} {req : ReceiveRequest}
 
-def PayloadArea (watch : Val → Prop) (s : Cpu) :=
-  ∀ a, (Binding.LoaderByte s.rip (sp s-8) a ∨ watch a) → ApartBytes s.regs.rdx a eventCapacity
+structure PayloadArea (watch : Val → Prop) (s : Cpu) : Prop where
+  loader : ∀ a, Binding.LoaderByte s.rip (sp s-8) a → ApartBytes s.regs.rdx a eventCapacity
+  header : ∀ a, watch a → ApartBytes s.regs.rdx a 56
 
 theorem receive_addresses (args : request .receive u = receiveArg s req) :
     u.regs.rsi = s.regs.rdx+56 ∧ u.regs.r8 = sp s+16 ∧ u.regs.r9 = sp s+144 := by
@@ -80,7 +82,7 @@ theorem receive_overlay (reply : NativeReceive req) (cap : req.capacity = packet
   obtain ⟨x,y,z⟩ := receive_addresses a
   obtain ⟨x',y',z'⟩ := receive_addresses b
   have data : ∀ w ∈ edits, ApartBytes (s.regs.rdx+56) w.1 packetCapacity :=
-    fun w m => part_frame (payload _ (.inl (supported w m))) 56 _ (by decide)
+    fun w m => part_frame (payload.loader _ (supported w m)) 56 _ (by decide)
   have source : ∀ w ∈ edits, ApartBytes (sp s+16) w.1 senderCapacity :=
     fun w m => part_frame (area.data _ (.inl (supported w m))).2.1 16 _ (by decide)
   have size : ∀ w ∈ edits, ApartBytes (sp s+144) w.1 4 :=

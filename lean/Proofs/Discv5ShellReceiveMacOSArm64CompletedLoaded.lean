@@ -47,7 +47,7 @@ def ResponseChecked (watch : Address → Prop) (r : Response i samples) (l : Loa
 
 theorem completed_loaded (g : Grants i) (load : LoadGrants watch i l)
     (outside : ExternalPC i.s.pc (i.s.readReg64 .lr))
-    (r : Response i samples) (heap : r.heap watch) : ResponseChecked watch r l := by
+    (r : Response i samples) (heap : r.space watch) : ResponseChecked watch r l := by
   obtain ⟨tr,v,event,path,finish,final,res,abi,safe,measured⟩ :=
     completed_replay g load.layout outside r
   obtain ⟨_,run,_⟩ := measured.2

@@ -45,7 +45,7 @@ def ResponseChecked (watch : Val → Prop) (r : Response i c) (l : Loader) :=
 
 theorem completed_loaded (g : Loans i) (load : LoadGrants watch i l)
     (outside : ExternalPC i.s.rip (continuation i.s))
-    (r : Response i c) (heap : r.heap watch) : ResponseChecked watch r l := by
+    (r : Response i c) (heap : r.space watch) : ResponseChecked watch r l := by
   obtain ⟨tr,v,event,path,finish,final,res,abi,measured⟩ :=
     completed_replay g load.layout outside r
   obtain ⟨_,run,_⟩ := measured.2

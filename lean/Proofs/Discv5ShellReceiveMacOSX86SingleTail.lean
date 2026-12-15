@@ -47,6 +47,7 @@ theorem single_tail {call : Cpu} {poll : SocketPoll mode} {g : Grants}
     (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s)
     (output : ReceiveArea watch s p) (child : ChildArea watch s) (idle : IdleArea watch s)
     (receive lookup : NativeVolatile) (reply : NativeReceive req)
+    (tailSpace : TailClear watch s.regs.rdx reply.value.toNat)
     (layout : RequestLayout s req) (ep : Sender.Layout s g)
     (copy : ∀ flags nz, poll = .ready flags nz → NativeCopy reply) :
     ∃ xs events out event, xs.length ≤ 78 ∧
@@ -75,7 +76,7 @@ theorem single_tail {call : Cpu} {poll : SocketPoll mode} {g : Grants}
       ⟨(h.receive_loans b).1,pc,h.live,h.event,fd,layout.size,layout.addressSize⟩
     have grants := sender_grants h pc b layout ep receive reply (copy flags nz rfl)
     obtain ⟨xs,events,out,n,cert,back,img⟩ := datagram_path entry h a b sep current area socket
-      output child idle receive lookup reply grants.native grants.child
+      output child idle receive lookup reply tailSpace grants.native grants.child
     exact ⟨xs,events,out,_,n,cert,back,img,rfl⟩
 
 end Timer

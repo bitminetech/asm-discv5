@@ -45,7 +45,7 @@ theorem LoadedAt.sender (h : LoadedAt s u exports l) (output : ReceiveArea watch
     apply read_word_unchanged
     intro i hi
     apply h.support.outside
-    exact fun m => part_frame (part_frame (output.data _ (.inl m)) 16 32 (by decide)) n 8 small i hi rfl
+    exact fun m => part_frame (part_frame (output.data.loader _ m) 16 32 (by decide)) n 8 small i hi rfl
   have first := same 0 (by decide)
   rw [BitVec.add_zero] at first
   unfold readEndpoint
@@ -56,7 +56,7 @@ theorem LoadedAt.payload {bs : List UInt8} (h : LoadedAt s u exports l) (output 
     PayloadBytes (changeBytes l.writes u).mem s.regs.rdx bs := by
   intro i hi
   have bound : 56+i < eventCapacity := by unfold packetCapacity at fit;unfold eventCapacity;omega
-  exact (h.support.outside u (fun m => output.data _ (.inl m) _ bound rfl)).trans (data i hi)
+  exact (h.support.outside u (fun m => output.data.loader _ m _ bound rfl)).trans (data i hi)
 
 end Timer
 

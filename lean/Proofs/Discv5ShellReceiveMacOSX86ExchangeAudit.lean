@@ -47,7 +47,7 @@ def PauseAudit (watch : Val → Prop) (p : Pause i c) (l : Loader) :=
 
 theorem complete_audit (g : Loans i) (load : LoadGrants watch i l)
     (outside : ExternalPC i.s.rip (continuation i.s))
-    (r : Response i c) (heap : r.heap watch) : CompleteAudit watch r l := by
+    (r : Response i c) (heap : r.space watch) : CompleteAudit watch r l := by
   obtain ⟨tr,v,event,path,finish,final,res,abi,measured,done,cancel⟩ :=
     completed_loaded g load outside r heap
   refine ⟨tr,v,event,path,finish,final,res,abi,measured,

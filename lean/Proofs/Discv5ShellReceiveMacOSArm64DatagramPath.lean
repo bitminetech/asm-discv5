@@ -42,6 +42,7 @@ theorem datagram_path (stack : s.sp = c.sp) (event : s.readReg64 (.gpr 21) = c.e
     (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
     (output : ReceiveArea watch c) (child : ChildArea watch c) (idle : IdleArea watch c)
     (abi lookup : ABICompletion) (reply : NativeReceive req)
+    (tailSpace : TailClear watch c.event reply.value.toNat)
     (loans : ReadyLoans c.base c.stop c.exports s c.process abi reply) :
     ∃ xs events out, xs.length ≤ 98 ∧
       Guarded (SafeAccess watch) (SafeBoundary watch c.base)
@@ -62,7 +63,7 @@ theorem datagram_path (stack : s.sp = c.sp) (event : s.readReg64 (.gpr 21) = c.e
         prev.x23,prev.x24,prev.fp,prev.link,prev.pc⟩
   | transferred packet =>
     obtain ⟨xs,es,out,n,cert,back,img⟩ := transferred_path loans.entry stack event current
-      area socket output child abi reply packet result loans.sender (loans.endpoint packet result)
+      area socket output child abi reply tailSpace packet result loans.sender (loans.endpoint packet result)
     refine ⟨xs,es,out,n,?_,back,?_⟩
     · simp only [datagramChecks,result];exact cert
     · rw [← result];exact img

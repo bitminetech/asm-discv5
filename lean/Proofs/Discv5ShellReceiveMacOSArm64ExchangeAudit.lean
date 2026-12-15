@@ -48,7 +48,7 @@ def PauseAudit (watch : Address → Prop) (p : Pause i samples) (l : Loader) :=
 
 theorem complete_audit (g : Grants i) (load : LoadGrants watch i l)
     (outside : ExternalPC i.s.pc (i.s.readReg64 .lr))
-    (r : Response i samples) (heap : r.heap watch) : CompleteAudit watch r l := by
+    (r : Response i samples) (heap : r.space watch) : CompleteAudit watch r l := by
   obtain ⟨tr,v,event,path,finish,final,res,abi,safe,measured,done,cancel⟩ :=
     completed_loaded g load outside r heap
   refine ⟨tr,v,event,path,finish,final,res,abi,safe,measured,

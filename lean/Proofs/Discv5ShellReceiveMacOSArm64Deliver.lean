@@ -38,13 +38,13 @@ variable {trace : Trace} {actions : List Action}
 
 theorem deliver (g : Grants i) (load : LoadGrants watch i l)
     (h : Execution i.s i.exports i.api samples trace actions t) (last : ExternalPC i.s.pc t.pc)
-    (r : Response i samples) (heap : r.heap watch) : Delivery watch r l trace := by
+    (r : Response i samples) (heap : r.space watch) : Delivery watch r l trace := by
   cases r with
   | single mode poll out valid wait lookup udp =>
     obtain ⟨w,dest,j,checks,z,event,ys,more,pre,choice,finish,_,_,frame,img,len,pc,args,beginning,scaled,cert,path⟩ :=
       h.single_physical g.entry.wait load.layout last load.initial load.area load.socket
         g.buffers mode g.entry.tls wait valid udp.abi lookup udp.reply g.endpoint load.child
-        load.payload load.idle (fun _ => udp.copy)
+        load.payload heap load.idle (fun _ => udp.copy)
     exact ⟨event,finish,w,dest,j,checks,z,ys,more,pre,choice,frame,img,Nat.le_trans len (by decide),pc,args,beginning,scaled,cert,path⟩
   | noQueue _ mode abi output failed =>
     obtain ⟨w,dest,j,checks,z,ys,more,pre,choice,_,_,_,frame,img,len,pc,args,beginning,scaled,cert,path⟩ :=
@@ -56,7 +56,7 @@ theorem deliver (g : Grants i) (load : LoadGrants watch i l)
       h.registration_failure_physical g.entry load.layout last load.initial mode q.layout g.frame
         q.fresh g.socket i.old q.abi q.valid out failed load.idle load.area load.handler
     exact ⟨nativeIdle err,rfl,w,dest,j,checks,z,ys,more,pre,choice,frame,img,Nat.le_trans len (by decide),pc,args,beginning,scaled,cert,path⟩
-  | pair _ mode r poll out ok udp => exact deliver_pair g load h last mode r poll out ok udp
+  | pair _ mode r poll out ok udp => exact deliver_pair g load h last mode r poll out ok udp heap
   | noSet _ mode r err ok =>
     obtain ⟨w,dest,j,checks,z,ys,more,pre,choice,_,_,_,_,_,_,_,_,_,frame,img,len,pc,args,beginning,scaled,cert,path⟩ :=
       h.no_set_physical g.entry load.layout last load.initial mode r.layout g.frame g.buffers
@@ -64,7 +64,7 @@ theorem deliver (g : Grants i) (load : LoadGrants watch i l)
         r.choice err ok i.owners load.idle load.area load.handler load.socket
     exact ⟨nativeIdle err,rfl,w,dest,j,checks,z,ys,more,pre,choice,frame,img,Nat.le_trans len (by decide),pc,args,beginning,scaled,cert,path⟩
   | selected _ mode r a result out udp =>
-    exact deliver_selected g load h last mode r a result out udp heap
+    exact deliver_selected g load h last mode r a result out udp heap.1 heap.2
 
 end Exchange
 

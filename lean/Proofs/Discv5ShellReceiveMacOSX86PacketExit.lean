@@ -31,8 +31,13 @@ theorem packet_jump {s t : Cpu} (pc : t.rip = pcAt s.rip 173) (live : t.ms = non
   rw [encoded, step_jmp_rel 30 live (by rw [delta]; exact target), delta] at one
   rw [encoded]; exact one
 
-def PacketAccess (s : Cpu) (event : Val) (o : Access) :=
-  HeaderAccess event o ∨ PaddingAccess event Discv5.ShellReceive.eventCapacity o ∨
+/-- A padding store starts after the copied bytes. -/
+def TailAccess (event : Val) (len : Nat) (o : Access) :=
+  o.read = none ∧ (o.write = none ∨
+    ∃ i < Discv5.ShellReceive.eventCapacity, 56 + len ≤ i ∧ o.write = some (event + BitVec.ofNat 64 i,1))
+
+def PacketAccess (s : Cpu) (event : Val) (len : Nat) (o : Access) :=
+  HeaderAccess event o ∨ TailAccess event len o ∨
     ∃ t : Cpu, t.rip = pcAt s.rip 179 ∧ t.regs.rsp = s.regs.rsp-264 ∧ t.ms = none ∧
       o ∈ epilogueAccess t
 
@@ -47,7 +52,7 @@ theorem packet_return {s u : Cpu}
     (target : canonical (s.rip + 896) = true)
     (valid : canonical (continuation s) = true) :
     ∃ trace t, Segment s.rip (continuation s) u trace t ∧
-      trace.length = 20 + padCount u.regs.r14 ∧ (∀ o ∈ trace, PacketAccess s u.regs.r12 o) ∧
+      trace.length = 20 + padCount u.regs.r14 ∧ (∀ o ∈ trace, PacketAccess s u.regs.r12 u.regs.r14.toNat o) ∧
       Restored s t ∧
       t.mem = deliveredMemory u.mem u.regs.r12 u.regs.r14 := by
   obtain ⟨first, n, fields, setup⟩ := packet_segment pc live stable outside free 9 (by decide)
@@ -93,7 +98,7 @@ theorem packet_return {s u : Cpu}
           rw [BitVec.toNat_sub_of_le lo,sum] at hi
           change u.regs.r14.toNat + 56 + i < 1336
           omega
-        refine .inr (.inl ⟨rd,.inr ⟨_,room,?_⟩⟩)
+        refine .inr (.inl ⟨rd,.inr ⟨_,room,by omega,?_⟩⟩)
         rw [wr,show (packetState u 9).regs.rdi = _ from ptr,BitVec.ofNat_add,BitVec.ofNat_add,
           BitVec.ofNat_toNat,BitVec.add_assoc]
         rfl

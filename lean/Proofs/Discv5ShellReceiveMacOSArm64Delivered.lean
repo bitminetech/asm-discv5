@@ -49,8 +49,11 @@ structure LoadGrants (watch : Address → Prop) (i : Input) (l : Loader) : Prop 
   nested : NestedArea (context i.s i.exports i.process)
   write : NestedWrite (context i.s i.exports i.process) i.s.mem
 
-def ResponseData.heap (watch : Address → Prop) : Response i samples → Prop
-  | .selected _ _ r a .. =>
+def ResponseData.space (watch : Address → Prop) : Response i samples → Prop
+  | .single _ _ _ _ _ _ udp | .pair _ _ _ _ _ _ udp =>
+    TailClear watch (i.s.readReg64 .x2) udp.reply.value.toNat
+  | .selected _ _ r a _ _ udp =>
+    TailClear watch (i.s.readReg64 .x2) udp.reply.value.toNat ∧
     BitmapArea watch (context i.s i.exports i.process) a.addr (readFD i.req) (timerFD r.queue)
   | _ => True
 

@@ -44,7 +44,8 @@ theorem Execution.single_physical {g : Grants}
     (select : NoTimer (waitPlan s c)) (wait : NativeVolatile) (native : out.Matches poll)
     (receive lookup : NativeVolatile) (reply : NativeReceive req)
     (ep : Sender.Layout s g) (child : ChildArea watch s)
-    (sep : SocketEventApart s) (payload : ReceiveArea watch s p) (idle : IdleArea watch s)
+    (sep : SocketEventApart s) (payload : ReceiveArea watch s p)
+    (tailSpace : TailClear watch s.regs.rdx reply.value.toNat) (idle : IdleArea watch s)
     (copy : ∀ flags nz, poll = .ready flags nz → NativeCopy reply) :
     ∃ u v event ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
@@ -64,7 +65,7 @@ theorem Execution.single_physical {g : Grants}
   obtain ⟨ys,events,bound,cert,path⟩ := stage.attach entry
   obtain ⟨tail,more,z,event,n,steps,restored,img,finish⟩ :=
     single_tail hv pc zero response mem e.layout e.start.setup.receive sep stage.loaded area socket
-      payload child idle receive lookup reply e.start.layout ep copy
+      payload child idle receive lookup reply tailSpace e.start.layout ep copy
   have total := path.append steps.run
   rw [List.append_assoc] at total
   have done : Completion req (waitPlan s c) c.value.toNat event :=

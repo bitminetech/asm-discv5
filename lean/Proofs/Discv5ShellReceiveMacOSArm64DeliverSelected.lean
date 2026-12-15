@@ -41,6 +41,7 @@ theorem deliver_selected (g : Grants i) (load : LoadGrants watch i l)
     (r : Retry i samples due) (a : Allocation i r.queue)
     (selection : SelectCompletion due samples.origin) (out : SelectOutput selection)
     (udp : Datagram i.req)
+    (tailSpace : TailClear watch (i.s.readReg64 .x2) udp.reply.value.toNat)
     (heap : BitmapArea watch (context i.s i.exports i.process) a.addr (readFD i.req) (timerFD r.queue)) :
     Delivery watch (i := i) (samples := samples) (.selected due mode r a selection out udp) l trace := by
   have idle (p : SelectCompletion due samples.origin) (res : SelectOutput p)
@@ -60,7 +61,7 @@ theorem deliver_selected (g : Grants i) (load : LoadGrants watch i l)
     obtain ⟨w,dest,j,checks,z,ys,more,pre,choice,_,_,_,_,_,_,_,_,frame,img,len,pc,args,beginning,scaled,cert,path⟩ :=
       h.selected_datagram_physical (g.select r a) load.layout last load.initial mode (r.fallback a)
         load.area load.handler load.socket heap out load.nested load.write
-        udp.abi udp.reply g.endpoint udp.copy load.child load.payload load.idle a.separate
+        udp.abi udp.reply g.endpoint udp.copy load.child load.payload tailSpace load.idle a.separate
     exact ⟨received .macos i.req udp.reply.reply,rfl,w,dest,j,checks,z,ys,more,pre,choice,frame,img,Nat.le_trans len (by decide),pc,args,beginning,scaled,cert,path⟩
 
 end Exchange

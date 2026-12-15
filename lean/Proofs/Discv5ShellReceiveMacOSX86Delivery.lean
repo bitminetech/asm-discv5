@@ -77,7 +77,7 @@ def senderMemory (u : Cpu) : Mem :=
   else deliveredMemory u.mem u.regs.r12 u.regs.r14
 
 def SenderAccess (s u : Cpu) (o : Access) :=
-  PacketAccess s u.regs.r12 o ∨ o ∈ idleAccess (senderOutput s u)
+  PacketAccess s u.regs.r12 u.regs.r14.toNat o ∨ o ∈ idleAccess (senderOutput s u)
 
 theorem sender_finished {s u : Cpu}
     (loans : OutputLoans s u) (pc : u.rip = LocalCall.link s.rip .endpoint)

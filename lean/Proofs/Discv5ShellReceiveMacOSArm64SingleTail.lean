@@ -45,6 +45,7 @@ theorem single_tail {api : State} {poll : SocketPoll mode}
     (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
     (output : ReceiveArea watch c) (child : ChildArea watch c) (idle : IdleArea watch c)
     (receive lookup : ABICompletion) (reply : NativeReceive req)
+    (tailSpace : TailClear watch c.event reply.value.toNat)
     (ready : pollDest poll = 180 → ReadyLoans c.base c.stop c.exports s c.process receive reply) :
     ∃ xs events out event, xs.length ≤ 98 ∧
       Guarded (SafeAccess watch) (SafeBoundary watch c.base)
@@ -73,7 +74,7 @@ theorem single_tail {api : State} {poll : SocketPoll mode}
     exact ⟨xs,events,_,nativeIdle errno,by omega,cert,move back _,idle_code_edits img stage.loaded idle,rfl⟩
   | ready flags nz =>
     obtain ⟨xs,events,out,n,cert,back,img⟩ := datagram_path h.stack h.event current area socket
-      output child idle receive lookup reply (ready rfl)
+      output child idle receive lookup reply tailSpace (ready rfl)
     exact ⟨xs,events,out,_,n,cert,back,img,rfl⟩
 
 end Timer

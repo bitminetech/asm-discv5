@@ -52,7 +52,8 @@ theorem Execution.selected_datagram_physical {g : Grants} {owners : Val → Opti
     (room : NestedArea s)
     (receive : NativeVolatile) (reply : NativeReceive req)
     (ep : Sender.Layout s g) (native : NativeCopy reply) (child : ChildArea watch s)
-    (sep : SocketEventApart s) (payload : ReceiveArea watch s p) (idle : IdleArea watch s) :
+    (sep : SocketEventApart s) (payload : ReceiveArea watch s p)
+    (tailSpace : TailClear watch s.regs.rdx reply.value.toNat) (idle : IdleArea watch s) :
     let event := received .macos req reply.reply
     ∃ u v ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
@@ -78,7 +79,7 @@ theorem Execution.selected_datagram_physical {g : Grants} {owners : Val → Opti
     ep receive reply native
   obtain ⟨tail,more,z,n,steps,restored,img⟩ :=
     datagram_path entry point.toContext e.entry.layout e.entry.start.setup.receive sep loaded
-      area socket payload child idle receive f.abi.lookup reply grants.native grants.child
+      area socket payload child idle receive f.abi.lookup reply tailSpace grants.native grants.child
   have total := path.append steps.run
   rw [List.append_assoc] at total
   exact ⟨u,z,ys ++ tail,events ++ more,d,guardRun,armed,kept,time,valid,free,owned,lifetime,

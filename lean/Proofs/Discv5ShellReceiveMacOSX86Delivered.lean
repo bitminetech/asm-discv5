@@ -49,8 +49,11 @@ structure LoadGrants (watch : Val → Prop) (i : Input) (l : Loader) : Prop wher
   nested : NestedArea i.s
   apart : SocketEventApart i.s
 
-def ResponseData.heap (watch : Val → Prop) : Response i c → Prop
-  | .selected _ _ r a .. =>
+def ResponseData.space (watch : Val → Prop) : Response i c → Prop
+  | .single _ _ _ _ _ _ udp | .pair _ _ _ _ _ _ udp =>
+    TailClear watch i.s.regs.rdx udp.reply.value.toNat
+  | .selected _ _ r a _ _ udp =>
+    TailClear watch i.s.regs.rdx udp.reply.value.toNat ∧
     BitmapArea watch i.s i.process a.ptr (socketWord i.s) r.q.fd.toBitVec
   | _ => True
 

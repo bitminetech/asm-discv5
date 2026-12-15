@@ -39,6 +39,7 @@ theorem deliver_selected (g : Loans i) (load : LoadGrants watch i l)
     (r : Retry i c due) (a : Allocation i.s i.process r.q i.owners)
     (selection : SelectCompletion due c.value.toNat) (out : SelectOutput selection)
     (udp : Datagram i.req)
+    (tailSpace : TailClear watch i.s.regs.rdx udp.reply.value.toNat)
     (heap : BitmapArea watch i.s i.process a.ptr (socketWord i.s) r.q.fd.toBitVec) :
     Delivery watch (i := i) (c := c) (.selected due mode r a selection out udp) l trace := by
   have idle (p : SelectCompletion due c.value.toNat) (res : SelectOutput p)
@@ -58,7 +59,7 @@ theorem deliver_selected (g : Loans i) (load : LoadGrants watch i l)
     obtain ⟨u,v,ys,events,d,guardRun,_,_,_,_,_,_,_,_,frame,img,len,cert,path⟩ :=
       h.selected_datagram_physical (r.loans g) load.layout last mode r.fallback
         load.initial load.area load.handler load.socket a heap out load.nested
-        udp.abi udp.reply g.sender udp.copy load.child load.apart load.payload load.idle
+        udp.abi udp.reply g.sender udp.copy load.child load.apart load.payload tailSpace load.idle
     exact ⟨received .macos i.req udp.reply.reply,rfl,u,v,ys,events,d,guardRun,frame,img,Nat.le_trans len (by decide),cert,path⟩
 
 end Exchange
