@@ -61,10 +61,12 @@ theorem single_run {s : Cpu} {exports : String → Val} {process : ProcessView} 
           SenderGrants (pollBranch (afterPoll exports v choices.poll returned))
             exports process choices.receive reply g) :
     ∃ tr out, SingleRun s api exports process c choices reply poll tr out ∧
-      tr.length ≤ 112 ∧ Restored s out ∧ EventImage s out event ∧
+      tr.length ≤ 112 ∧
+      (∀ obs ∈ tr.clock, Discv5.ShellNow.X86_64.MacOS.Granted rights api (clockChild s) obs) ∧
+      Restored s out ∧ EventImage s out event ∧
       Completion req (waitPlan s c) c.value.toNat event ∧
       (event = .idle 0 → Expiry intelScale (deadlineValue s).toNat c.value.toNat c.value.toNat) := by
-  obtain ⟨front, clock, branch, u, v, start, now, _, dispatch, n, decision⟩ :=
+  obtain ⟨front, clock, branch, u, v, start, now, granted, dispatch, n, decision⟩ :=
     entry_decision e.entry api rights c (Clock.clock_entry e.entry e.clock) e.infinite e.immediate
   obtain ⟨setup, w, k, run⟩ := single_prefix decision e.setup.call select
   have call : PollEntry s w exports (waitPlan s c) := by
@@ -77,7 +79,7 @@ theorem single_run {s : Cpu} {exports : String → Val} {process : ProcessView} 
     SocketPoll.refines req reply.reply reply.accepted poll finish
   refine ⟨⟨front, clock, branch, setup, last⟩, out,
     ⟨u, v, w, returned, start, now, dispatch, run, same, native, done⟩, ?_,
-    restored, image, result, ?_⟩
+    granted, restored, image, result, ?_⟩
   · dsimp only [PollTrace.length]; omega
   · intro zero
     subst event

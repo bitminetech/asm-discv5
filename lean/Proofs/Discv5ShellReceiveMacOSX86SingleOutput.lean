@@ -75,7 +75,9 @@ theorem completed_poll {s : Cpu} {exports : String → Val} {process : ProcessVi
     (finish : poll.finish req reply.reply = .returned event)
     (wait receive lookup : NativeVolatile) :
     ∃ tr out, SingleRun s api exports process c (r.calls process wait receive lookup) reply poll tr out ∧
-      tr.length ≤ 112 ∧ Restored s out ∧ EventImage s out event ∧
+      tr.length ≤ 112 ∧
+      (∀ obs ∈ tr.clock, Discv5.ShellNow.X86_64.MacOS.Granted rights api (clockChild s) obs) ∧
+      Restored s out ∧ EventImage s out event ∧
       Completion req (waitPlan s c) c.value.toNat event ∧
       (event = .idle 0 → Expiry intelScale (deadlineValue s).toNat c.value.toNat c.value.toNat) := by
   apply single_run e _ reply poll select finish g
