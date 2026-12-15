@@ -26,10 +26,23 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 open Cleanup (parcel bitmapWord descriptor callbackDest)
 
+/-- The cancellation record can remain in the interrupted frame while
+the binder uses the dispatcher stack. Only the two parcel fields are read. -/
+def ParcelReads (c : Context) (s : State) :=
+  ∀ a, Binding.LoaderByte (c.base-Linked.base) c.sp a →
+    Apart a (s.readReg64 .x0 + 56) 8 ∧ Apart a (s.readReg64 .x0) 4
+
+theorem parcel_frame (area : LoadArea c) (ptr : s.readReg64 .x0 = c.sp+208) :
+    ParcelReads c s := by
+  intro addr m
+  have frame := (area.data _ m).1
+  rw [ptr,BitVec.add_assoc]
+  exact ⟨frame.subspan 264 8 (by decide),frame.subspan 208 4 (by decide)⟩
+
 theorem parcel_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
     (bitmap : s.mem.canRead (s.readReg64 .x0 + 56) 8 = true)
     (queue : s.mem.canRead (s.readReg64 .x0) 4 = true)
-    (ptr : s.readReg64 .x0 = c.sp+208)
+    (ptr : ParcelReads c s)
     (current : LoadedAt c s l) (area : LoadArea c) :
     Stage c s (parcel s) l l 2 [] := by
   have first : (linkedProgram c.base).evalInst (.ldr .W64 .X64 false (.gpr 9) (.Offset .x0 56)) s =
@@ -57,21 +70,17 @@ theorem parcel_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
   apply Stage.segment (a.append b) current (current.same (f.trans g).memory) area
   intro addr m o ho
   simp only [List.singleton_append,List.mem_cons,List.not_mem_nil,or_false] at ho
-  have frame := (area.data _ m).1
   rcases ho with rfl | rfl
-  · apply DataApart.load
-    change Apart addr (s.readReg64 .x0 + 56) 8
-    rw [ptr,BitVec.add_assoc]
-    exact frame.subspan 264 8 (by decide)
+  · exact DataApart.load (ptr _ m).1
   · apply DataApart.load
     change Apart addr (s.readReg64 .x0 + 0#64) 4
-    rw [BitVec.add_zero,ptr]
-    exact frame.subspan 208 4 (by decide)
+    rw [BitVec.add_zero]
+    exact (ptr _ m).2
 
 theorem dispatch_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
     (bitmap : s.mem.canRead (s.readReg64 .x0 + 56) 8 = true)
     (queue : s.mem.canRead (s.readReg64 .x0) 4 = true)
-    (ptr : s.readReg64 .x0 = c.sp+208) (current : LoadedAt c s l) (area : LoadArea c) :
+    (ptr : ParcelReads c s) (current : LoadedAt c s l) (area : LoadArea c) :
     ∃ tr t, tr.length = 3 ∧ Segment c.base c.stop s tr t ∧ Cleanup.Stable s t ∧
       t.pc = sitePC c.base (callbackDest s) ∧ t.readReg64 (.gpr 9) = bitmapWord s ∧
       t.readReg64 (.gpr 10) = (descriptor s).zeroExtend 64 ∧ Stage c s t l l 3 [] := by

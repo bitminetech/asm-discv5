@@ -48,7 +48,7 @@ theorem direct_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
     (bitmap : s.mem.canRead (s.readReg64 .x0 + 56) 8 = true)
     (queue : s.mem.canRead (s.readReg64 .x0) 4 = true)
     (empty : Cleanup.bitmapWord s = 0) (abi : ABICompletion) (r : CloseResult)
-    (ptr : s.readReg64 .x0 = c.sp+208) (stack : s.sp = c.sp)
+    (ptr : ParcelReads c s) (stack : s.sp = c.sp)
     (current : LoadedAt c s l) (area : LoadArea c) :
     ∃ trace t, Cleanup.DirectRun c s abi r trace t ∧ trace.length = 8 ∧
       Cleanup.Restored s t ∧ t.mem = s.mem.write32 c.process.errnoAddress r.errno ∧
@@ -87,7 +87,7 @@ theorem close_direct_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.b
     obtain rfl := List.mem_singleton.mp m
     exact ⟨rfl,rfl⟩
   obtain ⟨trace,t,path,n,f,writes,last⟩ :=
-    direct_stage entry start bitmap fd empty abi r ptr (sp.trans h.stack) lead.loaded area
+    direct_stage entry start bitmap fd empty abi r (parcel_frame area ptr) (sp.trans h.stack) lead.loaded area
   rw [descriptor,ptr,mem,ret] at last
   rw [mem] at writes
   have args : Kept u t := ⟨f.saved 19 (by decide) (by decide),

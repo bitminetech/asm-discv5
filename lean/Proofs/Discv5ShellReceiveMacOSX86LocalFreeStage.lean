@@ -74,7 +74,7 @@ theorem buffer_call_stage (a : Layout s process) (t : CleanupTargets s) (area : 
     exact DataApart.store away
   obtain ⟨tail,v,body,n,post,write,last⟩ :=
     Cleanup.free_close_stage point ⟨a.outside,t.close,a.target⟩ scratch ptr nonzero fd free abi.close abi.result
-      arg top lead.loaded load room
+      (parcel_frame load arg) top lead.loaded load room
   have link : continuation (cleanupChild s u) = s.rip+640 := ret
   rw [link] at last
   rw [top,mem] at write

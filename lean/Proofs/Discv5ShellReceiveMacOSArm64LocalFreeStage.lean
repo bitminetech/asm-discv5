@@ -65,7 +65,7 @@ theorem local_free_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.bas
     obtain rfl := List.mem_singleton.mp m
     exact ⟨rfl,rfl⟩
   obtain ⟨trace,t,path,n,f,acc,writes,last⟩ := Cleanup.free_close_stage entry start bitmap fd p word buf.nonnull
-    access a align (by rw [bytes,stack];exact buf.scratch) free abi r ptr stack lead.loaded load room
+    access a align (by rw [bytes,stack];exact buf.scratch) free abi r (parcel_frame load ptr) stack lead.loaded load room
       (by rw [bytes];exact write)
   rw [Cleanup.descriptor,ptr,mem,ret] at last
   have args : Kept v t := ⟨f.saved 19 (by decide) (by decide),

@@ -36,15 +36,15 @@ theorem clear_pair {stack a : Address} (free : Binding.Clear stack a) :
   rw [BitVec.add_assoc,show (8 : Address) = BitVec.ofNat 64 8 from rfl,← BitVec.ofNat_add,
     Nat.add_sub_of_le (by omega : 8 ≤ i),eq]
 
-theorem free_run_stage (e : Entry c s) (pc : s.pc = sitePC c.base 226)
+theorem free_run_stage {top : Address} (e : Entry c s) (pc : s.pc = sitePC c.base 226)
     (a : Access c s.mem) (area : Area c) (align : s.spAligned = true)
     (scratch : Scratch c s.mem s.sp) (abi : FreeABI)
-    (pos : s.sp = c.sp) (current : LoadedAt c s l) (load : LoadArea c)
-    (room : NestedArea c) (write : NestedWrite c s.mem) :
+    (pos : s.sp = top) (current : LoadedAt (callbackContext c top) s l) (load : LoadArea (callbackContext c top))
+    (room : NestedArea (callbackContext c top)) (write : NestedWrite (callbackContext c top) s.mem) :
     ∃ tr t, FreeRun c s (s.readReg64 (.gpr 9)) abi tr t ∧ tr.length = 7 ∧ Entry c t ∧
       t.pc = sitePC c.base 230 ∧ Saved s t ∧ t.sp = s.sp ∧ t.readReg64 .lr = s.readReg64 .lr ∧
       t.readReg64 (.gpr 10) = s.readReg64 (.gpr 10) ∧ t.mem = afterFree c s abi ∧ Access c t.mem ∧
-      Stage c s t l (l.nested c freeSite.image) 15 [freeCheck c (s.readReg64 (.gpr 9)) abi] := by
+      Stage (callbackContext c top) s t l (l.nested (callbackContext c top) freeSite.image) 15 [freeCheck (callbackContext c top) (s.readReg64 (.gpr 9)) abi] := by
   obtain ⟨front,n,run,h,site,_,kept,writes,args⟩ := free_args e pc a align scratch
   let r := abi.reply c (freeArgs s).mem
   let v := Timer.next c freeSite (freeArgs s) abi.completion r
@@ -62,12 +62,15 @@ theorem free_run_stage (e : Entry c s) (pc : s.pc = sitePC c.base 226)
   obtain ⟨pop,live,dest,save,stack,same,lr,word⟩ := pop_pair awake post.pc aligned first second
   have regs : Saved (freeArgs s) v := post.kept
   obtain ⟨xs,len,lead⟩ := free_lead e pc a align scratch pos current load
-  have delta : Changes (Within (c.sp-16) 16) s.mem (freeArgs s).mem := by
+  have delta : Changes (Within (top-16) 16) s.mem (freeArgs s).mem := by
     rw [writes,← pos];exact spill_delta ..
-  have start : LoadedAt c (freeArgs s) l := current.spilled load delta
-  have grant := free_call_stage invoke h (show (freeArgs s).sp = c.sp-16 from
+  have start : LoadedAt (callbackContext c top) (freeArgs s) l := current.spilled load delta
+  have loadedCall : Invocation (callbackContext c top) freeSite (freeArgs s)
+      (.common (.release (s.readReg64 (.gpr 9)))) abi.completion r stub v :=
+    ⟨invoke.start,invoke.run,invoke.args,invoke.finish⟩
+  have grant := free_call_stage (free := abi) loadedCall (callback_entry_at h top) (show (freeArgs s).sp = top-16 from
     congrArg (fun x : Address => x-16) pos) (free_aligned s align) start load room (write.keep delta)
-  have endRun := LinkedRun.changes pop.block (edits := (l.nested c freeSite.image).writes) (by
+  have endRun := LinkedRun.changes pop.block (edits := (l.nested (callbackContext c top) freeSite.image).writes) (by
     intro w m o ho
     obtain rfl := List.mem_singleton.mp ho
     change Independent w.1 ⟨v.pc,some (v.sp,16),none⟩

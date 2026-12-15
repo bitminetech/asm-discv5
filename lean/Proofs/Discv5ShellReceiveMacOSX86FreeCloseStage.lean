@@ -28,7 +28,7 @@ theorem free_close_stage (h : Point s.rip exports u 916) (a : Code s.rip (contin
     (scratch : Scratch s.rip process u.regs.rsp) (ptr : u.mem.readSize .q (u.regs.rdi+48) = bitmap)
     (nonnull : bitmap ≠ 0) (fd : u.mem.readSize .d u.regs.rdi = q.fd.toBitVec)
     (free : FreeABI) (abi : NativeVolatile) (r : CloseResult)
-    (input : u.regs.rdi = sp s+160) (pos : u.regs.rsp = sp s-8)
+    (input : ParcelReads s u) (pos : u.regs.rsp = sp s-8)
     (current : LoadedAt s u exports l) (load : LoadArea s process) (room : NestedArea s) :
     ∃ tr v, FreeClose s.rip (continuation s) exports process u bitmap q.fd.toUInt32 free abi r tr v ∧
       tr.length = 11 ∧ Back u v ∧ Changes process u.regs.rsp u.mem v.mem ∧

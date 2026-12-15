@@ -25,8 +25,21 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 open Cleanup (Point Code loadPointer loadDescriptor load_pointer load_descriptor descriptor descriptor_low)
 variable {q : Queue} {bitmap : Val}
 
+/-- The parcel stays in the interrupted frame even if libSystem supplies
+a different stack for the callback. -/
+def ParcelReads (s u : Cpu) :=
+  ∀ a, Binding.LoaderByte s.rip (sp s-8) a →
+    ApartBytes (u.regs.rdi+48) a 8 ∧ ApartBytes u.regs.rdi a 4
+
+theorem parcel_frame (area : LoadArea s p) (arg : u.regs.rdi = sp s+160) :
+    ParcelReads s u := by
+  intro addr m
+  have frame := (area.data _ m).2.1
+  rw [arg,BitVec.add_assoc]
+  exact ⟨part_frame frame 208 8 (by decide),part_frame frame 160 4 (by decide)⟩
+
 theorem parcel_stage (h : Point s.rip exports u 916) (a : Code s.rip (continuation s))
-    (arg : u.regs.rdi = sp s+160) (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (arg : ParcelReads s u) (current : LoadedAt s u exports l) (area : LoadArea s p) :
     Stage s exports u (loadDescriptor (loadPointer u)) l l 2 [] := by
   have x := h.retire a 188 (by decide +kernel)
     ⟨.mov .q (.reg .rax) (.mem {base := some .rdi,disp := 48}),4⟩ (by decide +kernel)
@@ -41,12 +54,11 @@ theorem parcel_stage (h : Point s.rip exports u 916) (a : Code s.rip (continuati
   apply Stage.segment (x.append y) current (current.same rfl) area
   intro addr m o ho
   simp only [List.singleton_append,List.mem_cons,List.not_mem_nil,or_false] at ho
-  have frame := (area.data _ m).2.1
   change DataApart addr _
   rcases ho with rfl | rfl <;>
-    simp [observe,Ea.addr,Ea.offset,Regs.get,Size.bytes,loadPointer,arg,BitVec.add_assoc]
-  · exact DataApart.load (part_frame frame 208 8 (by decide))
-  · exact DataApart.load (part_frame frame 160 4 (by decide))
+    simp [observe,Ea.addr,Ea.offset,Regs.get,Size.bytes,loadPointer]
+  · exact DataApart.load (arg _ m).1
+  · exact DataApart.load (arg _ m).2
 
 theorem clean_route (h : Point s.rip exports u 922) (run : Segment s.rip (continuation s) u xs v)
     (len : xs.length = 2) : Silent xs := by
@@ -64,7 +76,7 @@ theorem clean_route (h : Point s.rip exports u 922) (run : Segment s.rip (contin
 theorem dispatch_stage (h : Point s.rip exports u 916) (a : Code s.rip (continuation s))
     (ptr : u.mem.readSize .q (u.regs.rdi+48) = bitmap)
     (fd : u.mem.readSize .d u.regs.rdi = q.fd.toBitVec)
-    (arg : u.regs.rdi = sp s+160) (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (arg : ParcelReads s u) (current : LoadedAt s u exports l) (area : LoadArea s p) :
     ∃ tr v, tr.length = 4 ∧ Segment s.rip (continuation s) u tr v ∧
       Point s.rip exports v (if bitmap = 0 then 937 else 927) ∧
       Cleanup.Saved u v ∧ v.regs.rsp = u.regs.rsp ∧ v.mem = u.mem ∧ v.regs.rax = bitmap ∧

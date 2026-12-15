@@ -26,19 +26,25 @@ namespace Cleanup
 open Timer
 variable {c : Context} {s : State} {l : Loader}
 
-theorem free_close_stage (e : Entry c s) (pc : s.pc = sitePC c.base 223)
+theorem finish_at_stack {t : State} {fd : UInt32} {abi : ABICompletion} {r : CloseResult}
+    {tr : List Observation} (path : FinishRun c s fd abi r tr t) (top : Address) :
+    FinishRun (callbackContext c top) s fd abi r tr t := by
+  obtain ⟨stub,eq,move,call⟩ := path
+  exact ⟨stub,eq,move,call.transfer,call.stub,call.named,call.argument,call.link,call.resume⟩
+
+theorem free_close_stage {top : Address} (e : Entry c s) (pc : s.pc = sitePC c.base 223)
     (bitmap : s.mem.canRead (s.readReg64 .x0 + 56) 8 = true)
     (queue : s.mem.canRead (s.readReg64 .x0) 4 = true)
     (p : Address) (ptr : bitmapWord s = p) (nonnull : p ≠ 0)
     (a : Access c s.mem) (area : Area c) (align : s.spAligned = true)
     (scratch : Scratch c s.mem s.sp) (free : FreeABI) (abi : ABICompletion) (r : CloseResult)
-    (arg : s.readReg64 .x0 = c.sp+208) (pos : s.sp = c.sp)
-    (current : LoadedAt c s l) (load : LoadArea c) (room : NestedArea c) (write : NestedWrite c s.mem) :
+    (arg : ParcelReads (callbackContext c top) s) (pos : s.sp = top)
+    (current : LoadedAt (callbackContext c top) s l) (load : LoadArea (callbackContext c top)) (room : NestedArea (callbackContext c top)) (write : NestedWrite (callbackContext c top) s.mem) :
     ∃ trace t, FreeClose c s p free abi r trace t ∧ trace.length = 15 ∧
       Restored s t ∧ Access c t.mem ∧ Changes (closeWrites c s.sp) s.mem t.mem ∧
-      Stage c s t l ((l.nested c freeSite.image).advance c closeImage) 31
-        [freeCheck c p free,closeCheck c (UInt32.ofBitVec (descriptor s)) (s.readReg64 .lr) abi r] := by
-  obtain ⟨front,v,n,run,f,site,addr,fd,lead⟩ := dispatch_stage e pc bitmap queue arg current load
+      Stage (callbackContext c top) s t l ((l.nested (callbackContext c top) freeSite.image).advance (callbackContext c top) closeImage) 31
+        [freeCheck (callbackContext c top) p free,closeCheck (callbackContext c top) (UInt32.ofBitVec (descriptor s)) (s.readReg64 .lr) abi r] := by
+  obtain ⟨front,v,n,run,f,site,addr,fd,lead⟩ := dispatch_stage (callback_entry_at e top) pc bitmap queue arg current load
   rw [callbackDest,ptr,if_neg nonnull] at site
   have frame : Scratch c v.mem v.sp := by rw [f.memory,f.stack]; exact scratch
   have aligned : v.spAligned = true := by unfold State.spAligned;rw [f.stack];exact align
@@ -47,7 +53,8 @@ theorem free_close_stage (e : Entry c s) (pc : s.pc = sitePC c.base 223)
       lead.loaded load room (by rw [f.memory];exact write)
   rw [addr,ptr] at release middle
   obtain ⟨tail,t,path,j,restored,writes⟩ := finish live atClose _ (descriptorWord.trans fd) abi r
-  have last := finish_stage live atClose (stack.trans (f.stack.trans pos)) path middle.loaded load
+  have last := finish_stage (callback_entry_at live top) atClose (stack.trans (f.stack.trans pos))
+    (finish_at_stack path top) middle.loaded load
   rw [link,f.link] at last
   have result : Restored v t :=
     ⟨save.trans restored.saved,restored.pc.trans link,restored.stack.trans stack,restored.live⟩

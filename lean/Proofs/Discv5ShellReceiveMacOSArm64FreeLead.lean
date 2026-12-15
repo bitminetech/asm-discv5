@@ -76,15 +76,23 @@ theorem saved_overlay (s : State) (edits : ByteEdits) :
     State.setMem,State.readReg64,Cleanup.spills] at eq ⊢
   rw [show 16#64 = (16 : Address) from rfl,eq]
 
-theorem free_lead (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 226)
+/-- Loader scratch follows the current callback stack. The original
+receive frame continues to supply the queue descriptor and bitmap. -/
+def callbackContext (c : Context) (top : Address) := { c with sp := top }
+
+theorem callback_entry_at (e : Cleanup.Entry c s) (top : Address) :
+    Cleanup.Entry (callbackContext c top) s :=
+  ⟨e.image,e.imports,e.slide,e.outside,e.live⟩
+
+theorem free_lead {top : Address} (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 226)
     (access : Access c s.mem) (aligned : s.spAligned = true) (space : Cleanup.Scratch c s.mem s.sp)
-    (pos : s.sp = c.sp) (h : LoadedAt c s l) (a : LoadArea c) :
+    (pos : s.sp = top) (h : LoadedAt (callbackContext c top) s l) (a : LoadArea (callbackContext c top)) :
     ∃ xs, xs.length = 2 ∧ LinkedRun c.base c.stop (changeBytes l.writes s) xs
-      (changeBytes (l.trimmed c).writes (freeArgs s)) := by
+      (changeBytes (l.trimmed (callbackContext c top)).writes (freeArgs s)) := by
   have physical : Cleanup.Scratch c (changeBytes l.writes s).mem (changeBytes l.writes s).sp := by
     rw [edited_state]
     exact space.keep (loader_changes h.support s.mem)
-  have push := save_step (h.image a e.image) (by rw [edited_state];exact e.live)
+  have push := save_step (c := c) (h.image a e.image) (by rw [edited_state];exact e.live)
     e.outside (by rw [edited_state];exact pc) (by rw [edited_state];exact aligned) physical
   rw [saved_overlay,pos] at push
   obtain ⟨_,after,next,_,_⟩ := Cleanup.push_pair e pc access aligned space
@@ -92,7 +100,7 @@ theorem free_lead (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 226)
   have move : (linkedProgram c.base).evalInst callbackFreeArg (savedCallback s) = freeArgs s :=
     Discv5.Action.ARM64.move_gpr c.base (savedCallback s) .x0 (.gpr 9)
   rw [move] at mov
-  have last := LinkedRun.changes mov.block (edits := (l.trimmed c).writes) (by
+  have last := LinkedRun.changes mov.block (edits := (l.trimmed (callbackContext c top)).writes) (by
     intro w m o ho
     rw [List.mem_singleton] at ho
     rw [ho]

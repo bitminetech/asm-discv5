@@ -29,7 +29,7 @@ theorem direct_stage (h : Cleanup.Point s.rip exports u 916) (a : Cleanup.Code s
     (ptr : u.mem.readSize .q (u.regs.rdi+48) = 0)
     (fd : u.mem.readSize .d u.regs.rdi = q.fd.toBitVec)
     (p : ProcessView) (abi : NativeVolatile) (r : CloseResult)
-    (arg : u.regs.rdi = sp s+160) (stack : u.regs.rsp = sp s-8)
+    (arg : ParcelReads s u) (stack : u.regs.rsp = sp s-8)
     (current : LoadedAt s u exports l) (area : LoadArea s p) :
     ∃ tr v, Cleanup.DirectRun s.rip (continuation s) exports p u q.fd.toUInt32 abi r tr v ∧ tr.length = 6 ∧
       Cleanup.Back u v ∧ v.mem = setErrno p u.mem r.errno ∧
@@ -72,7 +72,7 @@ theorem direct_call_stage (a : Layout s process) (t : CleanupTargets s)
     change u.regs.rsp-8 = _
     rw [show u.regs.rsp = sp s from h.stack]
   obtain ⟨tail,v,body,n,post,write,last⟩ :=
-    direct_stage point ⟨a.outside,t.close,a.target⟩ ptr fd process abi r arg childStack lead.loaded area
+    direct_stage point ⟨a.outside,t.close,a.target⟩ ptr fd process abi r (parcel_frame area arg) childStack lead.loaded area
   have link : continuation (cleanupChild s u) = s.rip+640 := ret
   rw [link] at last
   have same : v.mem = setErrno process (pushed s 635 u.mem) r.errno := by rw [write,mem]
