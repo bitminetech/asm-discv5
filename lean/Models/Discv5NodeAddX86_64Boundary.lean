@@ -159,7 +159,7 @@ structure Entry (g : Grants) (s : Cpu) (enr : EthLib.Networking.Enr.Enr) : Prop 
   payloadFit : (s.mem.readSize .q (recordBase s+8#64)).toNat+recordLength s ≤ recordSize s
   recordBound : 0 < recordLength s ∧ recordLength s ≤ 300
   provenance : CheckedProvenance (decodedRecord s enr)
-  endpointFields : ∃ ip ip6 udp udp6, Discv5.ENREndpoint.DecodedLayout enr
+  endpointFields : ∃ ip ip6 udp udp6, Discv5.NodeAdd.RoutingLayout enr
     (Discv5.ENREndpoint.X86_64.fields s.mem (enrBase s)) ip ip6 udp udp6
   sequence : s.mem.readSize .q (enrBase s+72#64) = BitVec.ofNat 64 enr.seq.toNat
   prefix4 : (view s).policy.ipv4Prefix.toNat ≤ 32

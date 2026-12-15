@@ -1311,7 +1311,7 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 
 ### Function does
 
-- Leaves out the local node and records with no UDP endpoint.
+- Leaves out the local node and records with no UDP endpoint. Each malformed optional address or port is treated as absent, as in ENR Decode. IPv4 takes priority. IPv6 inherits the IPv4 UDP port only when the IPv6 port is absent.
 - Updates a known node when the record is newer.
 - Leaves out a new node when `discv5_ip_fits` refuses its endpoint.
 - Keeps the old record of a known node when `discv5_ip_fits` refuses the endpoint of the newer record, with the node itself not counted.
@@ -1335,6 +1335,7 @@ discv5_node_add(scratch, enr, record) -> slot or 0
 
 ### Proofs
 
+- The [routing projection](../../lean/Proofs/Discv5NodeAddEthLib.lean) follows the four optional EthLib field reads independently. It preserves the result for inputs where every read succeeds, including absent keys and explicit zero ports.
 - ARM64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot, record bytes, routing policy, refresh timer, all 13 linked call sites, permitted concurrent accesses, and the public address trace. Every execution stays within 215,171 retired instructions and 224 private stack bytes and preserves the required integer, SIMD, floating-point and platform state, including `x18`. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddARM64.lean)
 - x86-64 Linux, Windows, and macOS. The `equal` proof covers the exact selected slot and record bytes, the routing decision, refresh timer, all 13 linked call sites, memory grants, permitted concurrent accesses, and the public address trace. It preserves the required machine state and checks the modular stack pointer update on return. Every execution stays within 256,970 modeled instructions and 192 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddX86_64.lean)
 - Linux RISC-V. The `equal` proof checks the returned slot, exact installed or refreshed record, rollback, refresh timer, and all 13 linked call sites. It proves memory grants and peer-write commutation at instruction prefixes, including inside callees. Branches and addresses depend on the declared public routing policy and slot metadata. Compressed keys and record bytes can vary. The proof preserves required integer, floating-point, vector, and platform state and bounds execution by 250,000 retired instructions and 256 private stack bytes. [Expected Lean statement](../../lean/Requirements/Discv5NodeAddRISCV64.lean)

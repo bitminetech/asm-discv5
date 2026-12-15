@@ -1,3 +1,4 @@
+import Reference.Discv5ENRDecodeEthLib
 import Reference.Discv5Bucket
 import Reference.Discv5ENREndpointEthLib
 import Reference.Discv5IPFits
@@ -12,13 +13,42 @@ abbrev NodeId := Discv5.LogDistance.NodeId
 open EthLib.Networking.Enr (Enr EnrError KEY_IP KEY_IP6 KEY_UDP KEY_UDP6 readAddress readPort)
 open Discv5.ENREndpoint (Endpoint projectEndpoints)
 
-/-- Routing uses only the ENR IP and UDP fields. TCP and QUIC values do not
-affect admission. A missing IPv6 UDP port inherits the IPv4 UDP port. -/
+open Discv5.ENRDecode (optionalField)
+open Discv5.ENREndpoint (RecordFields nativeIPv4 addressWord nativePort)
+
+/-- Each reader returns the slot published by the ENR decoder. Invalid
+optional entries leave that slot absent without hiding the other family. -/
+structure RoutingLayout (r : Enr) (f : RecordFields)
+    (ip : Option (Vector UInt8 4)) (ip6 : Option (Vector UInt8 16))
+    (udp udp6 : Option UInt16) : Prop where
+  readIp : optionalField (readAddress r KEY_IP 4) = ip
+  readIp6 : optionalField (readAddress r KEY_IP6 16) = ip6
+  readUdp : optionalField (readPort r KEY_UDP) = udp
+  readUdp6 : optionalField (readPort r KEY_UDP6) = udp6
+  hasIp : f.presence[0] = ip.isSome
+  hasIp6 : f.presence[2] = ip6.isSome
+  hasUdp : f.presence[1] = udp.isSome
+  hasUdp6 : f.presence[3] = udp6.isSome
+  valuesIp : ∀ a, ip = some a → f.ip4 = nativeIPv4 a
+  valuesIp6Low : ∀ a, ip6 = some a → f.ip6Low = addressWord a.toArray 0 8
+  valuesIp6High : ∀ a, ip6 = some a → f.ip6High = addressWord a.toArray 8 8
+  valuesUdp : ∀ p, udp = some p → f.port4 = nativePort p
+  valuesUdp6 : ∀ p, udp6 = some p → f.port6 = nativePort p
+
+/-- A malformed optional value is local to its field. Keep the EthLib
+success branch unchanged, and resume at the next field on failure. -/
+def routingRead (v : Except EnrError (Option α)) : Except EnrError (Option α) :=
+  match v with
+  | .ok x => .ok x
+  | .error _ => .ok none
+
+/-- TCP and QUIC do not affect admission. When the separate UDP6
+slot is absent, IPv6 inherits the IPv4 port, including a zero port. -/
 def udpProjection (record : Enr) : Except EnrError (Word × Endpoint) := do
-  let ip4 ← readAddress record KEY_IP 4
-  let ip6 ← readAddress record KEY_IP6 16
-  let udp4 ← readPort record KEY_UDP
-  let udp6 ← readPort record KEY_UDP6
+  let ip4 ← routingRead (readAddress record KEY_IP 4)
+  let ip6 ← routingRead (readAddress record KEY_IP6 16)
+  let udp4 ← routingRead (readPort record KEY_UDP)
+  let udp6 ← routingRead (readPort record KEY_UDP6)
   return projectEndpoints (ip4.map (⟨·, none, udp4, none⟩),
     ip6.map (⟨·, none, udp6.or udp4, none⟩))
 

@@ -109,7 +109,7 @@ structure Entry (p : Placement) (s : Machine) (base : Address) (enr : EthLib.Net
   payloadFit : (payloadOffset p s).toNat + recordLength p s ≤ recordSize p s
   recordBound : 0 < recordLength p s ∧ recordLength p s ≤ 300
   provenance : CheckedProvenance (decodedRecord p s enr)
-  endpointFields : ∃ ip ip6 udp udp6, Discv5.ENREndpoint.DecodedLayout enr
+  endpointFields : ∃ ip ip6 udp udp6, Discv5.NodeAdd.RoutingLayout enr
     (Discv5.ENREndpoint.RISCV64.fields (view p s) (enrBase s)) ip ip6 udp udp6
   sequence : mappedBytes (view p s) (enrBase s + 72#64) 8 = BitVec.ofNat 64 enr.seq.toNat
   prefix4 : (tableView p s).policy.ipv4Prefix.toNat ≤ 32

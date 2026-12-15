@@ -107,7 +107,7 @@ structure Entry (s : State) (enr : EthLib.Networking.Enr.Enr) : Prop where
   provenance : CheckedProvenance (decodedRecord s enr)
   decoded : EthLib.Networking.Enr.decode ⟨(recordData s).toArray⟩ = .ok enr
   sequence : s.mem.read64 (enrBase s+72#64) = BitVec.ofNat 64 enr.seq.toNat
-  endpointFields : ∃ ip ip6 udp udp6, Discv5.ENREndpoint.DecodedLayout enr
+  endpointFields : ∃ ip ip6 udp udp6, Discv5.NodeAdd.RoutingLayout enr
     (Discv5.ENREndpoint.ARM64.fields s.mem (enrBase s)) ip ip6 udp udp6
   prefix4 : (view s).policy.ipv4Prefix.toNat≤32
   prefix6 : (view s).policy.ipv6Prefix.toNat≤128
