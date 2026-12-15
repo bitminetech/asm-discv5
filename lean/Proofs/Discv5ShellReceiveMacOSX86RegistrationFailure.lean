@@ -37,36 +37,44 @@ inductive Failure : Registration origin due → UInt32 → Prop where
 theorem Failure.valid (h : Failure reg errno) : validError .macos errno := by
   cases h <;> assumption
 
-inductive FailureRun (s u : Cpu) (exports : String → Val) (p : ProcessView)
+inductive IdleExit (s u : Cpu) (exports : String → Val) (p : ProcessView)
     (old : CancelState) (q : Queue) (lookupABI : NativeVolatile) (abi : ReleaseABI) :
     List Access → Cpu → Prop where
   | syscall {front tail : List Access} {v out : Cpu}
       (read : LookupRun s u exports p Site.timerErrno lookupABI front v)
       (last : ReleaseIdle s v exports p old q abi tail out) :
-      FailureRun s u exports p old q lookupABI abi (front ++ tail) out
-  | receipt {tr : List Access} {out : Cpu}
+      IdleExit s u exports p old q lookupABI abi (front ++ tail) out
+  | direct {tr : List Access} {out : Cpu}
       (last : ReleaseIdle s u exports p old q abi tr out) :
-      FailureRun s u exports p old q lookupABI abi tr out
+      IdleExit s u exports p old q lookupABI abi tr out
+
+theorem lookup_idle (e : Entry s exports process api rights req) (t : CleanupTargets s)
+    (held : Held s process old q 0 u.mem) (clear : u.regs.r14 = 0) (site : At s exports u 590)
+    (read : u.mem.readSize .d process.errnoAddress = errno.toBitVec.zeroExtend 64)
+    (lookupABI : NativeVolatile) (abi : ReleaseABI) :
+    ∃ tr v, IdleExit s u exports process old q lookupABI abi tr v ∧ tr.length ≤ 37 ∧
+      Restored s v ∧ EventImage s v (nativeIdle errno) := by
+  obtain ⟨front,w,call,k,point,mem,value,ready⟩ :=
+    lookup site e.layout e.start.setup.receive Site.timerErrno 114 (by decide +kernel)
+      (by decide +kernel) errno read lookupABI
+  have keep : Held s process old q 0 w.mem := by
+    rw [mem]; exact held.keep ((QueueFrame.refl _ _ _).push e.layout 590)
+  obtain ⟨tail,v,last,n,back,event⟩ := release_idle e t point keep abi (ready.trans clear) errno value
+  exact ⟨_,v,.syscall call last,by simp [k,n],back,event⟩
 
 theorem error_exit (e : Entry s exports process api rights req) (t : CleanupTargets s)
     (held : Held s process old q 0 u.mem) (clear : u.regs.r14 = 0) (failed : Failure reg errno)
     (dest : RegistrationRoute s exports process u reg) (lookupABI : NativeVolatile) (abi : ReleaseABI) :
-    ∃ tr v, FailureRun s u exports process old q lookupABI abi tr v ∧ tr.length ≤ 37 ∧
+    ∃ tr v, IdleExit s u exports process old q lookupABI abi tr v ∧ tr.length ≤ 37 ∧
       Restored s v ∧ EventImage s v (nativeIdle errno) := by
   cases failed with
   | syscall err valid =>
     obtain ⟨site,read⟩ := dest
-    obtain ⟨front,w,call,k,point,mem,value,ready⟩ :=
-      lookup site e.layout e.start.setup.receive Site.timerErrno 114 (by decide +kernel)
-        (by decide +kernel) errno read lookupABI
-    have keep : Held s process old q 0 w.mem := by
-      rw [mem]; exact held.keep ((QueueFrame.refl _ _ _).push e.layout 590)
-    obtain ⟨tail,v,last,n,back,event⟩ := release_idle e t point keep abi (ready.trans clear) errno value
-    exact ⟨_,v,.syscall call last,by simp [k,n],back,event⟩
+    exact lookup_idle e t held clear site read lookupABI abi
   | receipt err valid =>
     obtain ⟨site,value⟩ := dest
     obtain ⟨tr,v,last,n,back,event⟩ := release_idle e t site held abi clear errno value
-    exact ⟨tr,v,.receipt last,by omega,back,event⟩
+    exact ⟨tr,v,.direct last,by omega,back,event⟩
 
 structure Released (old : CancelState) (table : DescriptorTable) (q : Queue) : Prop where
   pop : Ownership old ⟨.disabledForClose q,reserve table q,.disabled,q.handler⟩
@@ -94,7 +102,7 @@ def RegisterFailure (s : Cpu) (exports : String → Val) (p : ProcessView) (api 
     (response : RegisterOutput reg) (tr : Trace) (v : Cpu) :=
   ∃ front tail x w, tr.timed = front ++ tail ∧
     RegistrationRun s exports p api c old abi.timer r q response {tr with timed := front} x w ∧
-    FailureRun s w exports p old q abi.lookup abi.release tail v
+    IdleExit s w exports p old q abi.lookup abi.release tail v
 
 def Abort (old : CancelState) (table : DescriptorTable) (q : Queue) :=
   Ownership old ⟨.callable q,reserve table q,old,q.handler⟩
