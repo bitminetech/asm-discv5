@@ -526,7 +526,8 @@ def proof_order(claims):
 
 
 IDENTITY_SCOPES = {"id-verify": "arm64", "id-verify-x86_64": "x86_64", "id-verify-riscv64": "riscv64"}
-ENR_SCOPES = {"enr-decode": "arm64", "enr-decode-x86_64": "x86_64"}
+ENR_SCOPES = {"enr-decode": "arm64", "enr-decode-x86_64": "x86_64",
+              "enr-decode-riscv64": "riscv64"}
 EQUAL_SCOPES = ("arm64", "x86_64", "riscv64", *IDENTITY_SCOPES, *ENR_SCOPES)
 
 
@@ -614,6 +615,7 @@ def check_context(args, claims):
              "include", "docs/models", "tests/runner/heatmap.py", "tests/runner/panels.py",
              "tests/runner/check_ethlib.py",
              "tests/runner/check_enr_decode_arm64_image.py", "tests/runner/check_enr_decode_x86_image.py",
+             "tests/runner/check_enr_decode_riscv64_image.py",
              "lean/ImportedProofs/Discv5RLPDecode/validation/loader.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
              "tests/runner/check_id_verify_arm64.py", "tests/runner/check_id_verify_nonarm.py",
@@ -780,7 +782,8 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
             if root == "Equal" and name not in allowed_proofs:
                 raise ValueError(f"proof imported an unregistered equal module: {name}")
             if root in IMPORTED["RLP_ROOTS"]:
-                if (not allowed_proofs.intersection({"Equal.Discv5ENRDecodeARM64", "Equal.Discv5ENRDecodeX86_64"})
+                if (not allowed_proofs.intersection({"Equal.Discv5ENRDecodeARM64", "Equal.Discv5ENRDecodeX86_64",
+                                                     "Equal.Discv5ENRDecodeRISCV64"})
                     or not IDENTIFIER.fullmatch(name)
                     or not IMPORTED["rlp_source"](args.trusted, name).is_file()):
                     raise ValueError(f"unexpected RLP dependency {name}")
@@ -1175,7 +1178,7 @@ def verifier_image(args):
 def supplier_handoff(args):
     if args.stage_supplier is None and args.restore_supplier is None:
         return None, None
-    if args.scope != "id-verify-riscv64" or args.riscv_source is not None:
+    if args.scope not in ("id-verify-riscv64", "enr-decode-riscv64") or args.riscv_source is not None:
         raise ValueError("supplier transfer requires the pinned RISC-V identity scope")
     if args.stage_supplier is not None:
         if args.restore_supplier is not None:

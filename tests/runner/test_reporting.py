@@ -162,6 +162,11 @@ class Reporting(unittest.TestCase):
         needs = panels["needs_of"](ROOT / check["WORKFLOW"])
         self.assertIn("riscv-provider", needs["riscv-identity"])
         self.assertIn("riscv-identity", needs["equal"])
+        self.assertIn("riscv-enr-provider", needs["riscv-enr"])
+        self.assertIn("riscv-enr", needs["equal"])
+        self.assertIn("&& github.job != 'riscv-enr-provider'", workflow)
+        self.assertIn("needs.riscv-enr-provider.outputs.digest", workflow)
+        self.assertIn("needs.riscv-enr-provider.outputs.artifact", workflow)
         self.assertIn("equal-check", needs["equal"])
         self.assertIn("equal", needs["results"])
 
@@ -305,7 +310,8 @@ class Reporting(unittest.TestCase):
         local.touch()
         validate = check["check_pinned_dependencies"]
         with patch("subprocess.run"):
-            for proof in ("Equal.Discv5ENRDecodeARM64", "Equal.Discv5ENRDecodeX86_64"):
+            for proof in ("Equal.Discv5ENRDecodeARM64", "Equal.Discv5ENRDecodeX86_64",
+                          "Equal.Discv5ENRDecodeRISCV64"):
                 deps = f"DEPENDENCY {proof}\nDEPENDENCY Reference.Discv5ENRDecode\nDEPENDENCY RlpReference.Types"
                 validate(args, deps, {proof})
                 with self.assertRaisesRegex(ValueError, "unexpected RLP"):
@@ -334,6 +340,29 @@ class Reporting(unittest.TestCase):
         with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
             check["build_expected"](ROOT, scoped)
         for name in ("X86.Effects", "EthLib.Networking.Enr.Address", "EthLib.Networking.Enr.Record"):
+            self.assertIn(f"+{name}:olean", run.call_args.args[0])
+
+    def test_enr_riscv64_exact_scope_and_imports(self):
+        registered = check["read_claims"](ROOT)
+        claim, = check["owned_claims"](registered, "enr-decode-riscv64")
+        self.assertEqual(check["claim_key"](claim), ("discv5_enr_decode", "riscv64", None))
+        self.assertNotIn(claim, check["owned_claims"](registered, "riscv64"))
+        scoped = check["scoped_claims"](registered, "enr-decode-riscv64")
+        self.assertTrue(all(c["isa"] == "riscv64" for c in scoped))
+        self.assertEqual({c["function"] for c in scoped},
+                         {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_rlp_header", "discv5_hash"})
+        spec = check["imported_call"](claim)
+        leaves = check["IMPORTED"]["import_leaves"](spec)
+        self.assertEqual([item["offset"] for item in leaves], [98, 854, 986])
+        for bad in ({"localCalls": claim["localCalls"][:-1]}, {"executableExtent": 1096},
+                    {"importedCall": dict(spec, calls=leaves[:-1])},
+                    {"importedCall": dict(spec, calls=[dict(leaves[0], offset=102), *leaves[1:]])}):
+            with self.assertRaises(ValueError):
+                check["imported_call"]({**claim, **bad})
+        with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+            check["build_expected"](ROOT, scoped)
+        for name in ("EthLib.Networking.Enr.Address", "EthLib.Networking.Enr.Record"):
             self.assertIn(f"+{name}:olean", run.call_args.args[0])
 
     def test_results_depends_on_every_job(self):

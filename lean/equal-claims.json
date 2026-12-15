@@ -3763,6 +3763,104 @@
       "proofModule": "Equal.Discv5ENRDecodeX86_64"
     },
     {
+      "function": "discv5_enr_decode",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 1036,
+      "localCalls": [
+        {
+          "function": "discv5_zero",
+          "offset": 56
+        },
+        {
+          "function": "discv5_load_be",
+          "offset": 218
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 520
+        },
+        {
+          "function": "discv5_load_be",
+          "offset": 598
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 642
+        },
+        {
+          "function": "discv5_load_be",
+          "offset": 730
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 806
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 872
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 894
+        },
+        {
+          "function": "discv5_rlp_header",
+          "offset": 934
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 944
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 966
+        }
+      ],
+      "importedCall": {
+        "abi": "rv64gc-lp64d",
+        "calls": [
+          {
+            "repository": "asm-rlp",
+            "revision": "9ce1f14875ff9ec3f92aac6b10294ab85a12ef33",
+            "symbol": "rlp_decode",
+            "offset": 98,
+            "module": "ImportedProofs.Discv5RLPDecode.RISCV64",
+            "theorem": "Discv5.RLPDecode.RISCV64User.rlp_decode_equal",
+            "referenceTheorem": "Discv5.RLPDecode.Invocation.result_of_supplier",
+            "textSHA256": "bcfe4a87629491b516ae5b710c10b5822bd6ff341dd7eccb41fdc3a268c066cf"
+          },
+          {
+            "repository": "asm-crypto",
+            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "symbol": "crypto_secp256k1_decompress",
+            "offset": 854,
+            "module": "ImportedProofs.Secp256k1Decompress.RISCV64.Serial",
+            "theorem": "Discv5.Imported.Secp256k1Decompress.RISCV64.CallableEntry.serial",
+            "textSHA256": "beba72fbd83334c661ca8e262c3a4a8ca25eee441db8facc17db948096cf71bd",
+            "publicTheorem": "Discv5.Imported.Secp256k1Decompress.RISCV64.SamePublic.serial"
+          },
+          {
+            "repository": "asm-crypto",
+            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "module": "ImportedProofs.Secp256k1Verify.RISCV64.UserComplete",
+            "theorem": "Discv5.Imported.Secp256k1Verify.RISCV64.CallableEntry.serial_owned",
+            "requirements": "RISCV64.crypto_secp256k1_verify.requirements",
+            "publicTheorem": "Discv5.Imported.Secp256k1Verify.RISCV64.SamePublic.serial",
+            "symbol": "crypto_secp256k1_verify",
+            "abi": "rv64gc-lp64d",
+            "offset": 986,
+            "textSHA256": "c3e3a7d1fa2cf360fe2eeca461ef0df2a009913cbfb8b268cfd01ee880f7b85f"
+          }
+        ]
+      },
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5ENRDecodeRISCV64",
+      "requirements": "Discv5.ENRDecode.RISCV64.requirements",
+      "proofModule": "Equal.Discv5ENRDecodeRISCV64"
+    },
+    {
       "function": "discv5_id_verify",
       "isa": "arm64",
       "macosSymbol": "_discv5_id_verify",

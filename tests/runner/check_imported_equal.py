@@ -72,9 +72,12 @@ ENR_CHECK = runpy.run_path(str(Path(__file__).with_name("check_enr_decode_arm64_
 ENR_ARM64 = ENR_CHECK["SPEC"]
 ENR_X86_CHECK = runpy.run_path(str(Path(__file__).with_name("check_enr_decode_x86_image.py")))
 ENR_X86 = ENR_X86_CHECK["SPEC"]
-ENR = {"arm64": ENR_ARM64, "x86_64": ENR_X86}
+ENR_RV_CHECK = runpy.run_path(str(Path(__file__).with_name("check_enr_decode_riscv64_image.py")))
+ENR_RV = ENR_RV_CHECK["SPEC"]
+ENR = {"arm64": ENR_ARM64, "x86_64": ENR_X86, "riscv64": ENR_RV}
 ENR_SUPPORT = {"arm64": "ImportedProofs.Discv5ENRDecode.ARM64ProjectedRun",
-               "x86_64": "ImportedProofs.Discv5ENRDecode.X86PairedRun"}
+               "x86_64": "ImportedProofs.Discv5ENRDecode.X86PairedRun",
+               "riscv64": "ImportedProofs.Discv5ENRDecode.RISCV64.AdmissionPair"}
 
 
 def identity_import(spec):
@@ -111,6 +114,8 @@ def riscv_import(spec):
 
 
 def import_leaves(spec):
+    if spec == ENR_RV:
+        return ENR_RV_CHECK["IMPORTS"]
     if spec == ENR_X86:
         return ENR_X86_CHECK["IMPORTS"]
     if spec == ENR_ARM64:
@@ -136,6 +141,12 @@ def imported_call(claim):
             or claim.get("localData") or specification != ENR_X86 or claim.get("entryAlignment") != 1
             or claim.get("executableExtent") != ENR_X86_CHECK["EXTENT"]):
             raise ValueError("x86-64 ENR requires the exact local, RLP, decompression and verification calls")
+        return specification
+    if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_enr_decode", "riscv64", None):
+        if (claim["profile"] != PROFILE or claim.get("localCalls") != ENR_RV_CHECK["LOCAL_CALLS"]
+            or claim.get("localData") or specification != ENR_RV or claim.get("entryAlignment") != 4
+            or claim.get("executableExtent") != ENR_RV_CHECK["EXTENT"]):
+            raise ValueError("RISC-V ENR requires the exact local, RLP, decompression and verification calls")
         return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_enr_decode", "arm64", None):
         if (claim["profile"] != PROFILE or claim.get("localCalls") != ENR_CHECK["LOCAL_CALLS"]
@@ -394,7 +405,7 @@ def check_receipt(target, record, spec):
     if spec in ENR.values():
         if keys != {"importedCalls"}:
             raise ValueError(f"{target}: incomplete ENR evidence")
-        checker = ENR_CHECK if spec == ENR_ARM64 else ENR_X86_CHECK
+        checker = ENR_CHECK if spec == ENR_ARM64 else ENR_X86_CHECK if spec == ENR_X86 else ENR_RV_CHECK
         checker["check_receipt"](target, record)
         return
     if spec in ID_VERIFY_NONARM["VERIFY"].values():
@@ -540,6 +551,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.append("import ImportedProofs.Discv5HashARM64.Selection")
     if any(imported_call(claim) == ENR_X86 for claim in claims):
         examples.extend(("import Requirements.Discv5ENRDecodeX86_64", "import RlpModels.X86_64.Image"))
+    if any(imported_call(claim) == ENR_RV for claim in claims):
+        examples.extend(("import Requirements.Discv5ENRDecodeRISCV64", "import RlpModels.RISCV64.Image"))
     if any(imported_call(claim) == ENR_ARM64 for claim in claims):
         examples.extend(("import Models.Discv5ENRDecodeARM64Image", "import RlpModels.ARM64.Image"))
     if any(imported_call(claim) == VERIFY_ARM64 for claim in claims):
@@ -578,6 +591,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                     "open LeanRV64D Discv5.Reseed.RISCV64"]
     if any(imported_call(claim) == ENR_X86 for claim in claims):
         examples.extend(("set_option maxRecDepth 32000", "set_option maxHeartbeats 8000000"))
+    if any(imported_call(claim) == ENR_RV for claim in claims):
+        examples.extend(("set_option maxRecDepth 65536", "set_option maxHeartbeats 12000000"))
     for claim in claims:
         spec = imported_call(claim)
         if spec is None:
@@ -586,6 +601,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             check_receipt(target, record, spec)
             if spec in ID_VERIFY_NONARM["VERIFY"].values():
                 examples.extend(ID_VERIFY_NONARM["lean_bindings"](target, record))
+                continue
+            if spec == ENR_RV:
+                examples.extend(ENR_RV_CHECK["lean_bindings"](target, record))
                 continue
             if spec == ENR_X86:
                 examples.extend(ENR_X86_CHECK["lean_bindings"](target, record))

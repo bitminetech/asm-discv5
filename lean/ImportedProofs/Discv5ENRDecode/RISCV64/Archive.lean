@@ -19,7 +19,8 @@ def archiveInstruction (site : Nat) (ins : Encoding) : List (BitVec 8) :=
     else Encoding.bytes (.base word)
   | .compressed half =>
     if half &&& 0xe003 = 0xa001 then Encoding.bytes (.compressed (half &&& 0xe003))
-    else if half &&& 0xc003 = 0xc001 then Encoding.bytes (.compressed (half &&& 0xe383))
+    -- The backward C.BNEZ at +402 is already resolved in the object.
+    else if site = 858 ∨ site = 990 then Encoding.bytes (.compressed (half &&& 0xe383))
     else Encoding.bytes (.compressed half)
 
 def archiveFrom (linked : LinkedImage) : List UInt8 :=

@@ -253,8 +253,11 @@ def bind_local_calls(checked, expected, registry):
                         if kind == "archive" and registry["imported_call"](claim) == imports["RANDOM_RISCV64"]:
                             call_offset = imports["RANDOM_RV_HELPERS"]["ARCHIVE_COPY_OFFSET"]
                         if kind == "archive" and isa == "riscv64" and imports["identity_import"](registry["imported_call"](claim)):
-                            helper = imports["ID_VERIFY_NONARM"]
-                            call_offset = helper["archive_sites"](isa)[helper["CALL_SITES"][isa].index(offset)]
+                            if registry["imported_call"](claim) == imports["ENR_RV"]:
+                                call_offset = imports["ENR_RV_CHECK"]["UNRELAXED"][offset]
+                            else:
+                                helper = imports["ID_VERIFY_NONARM"]
+                                call_offset = helper["archive_sites"](isa)[helper["CALL_SITES"][isa].index(offset)]
                         instruction_pc = caller_pc + call_offset
                         if (linked["instruction"], linked["destination"]) != (hex(instruction_pc), hex(callee_pc)):
                             raise ValueError(f"{target}/{kind}: imported caller's {name} edge differs")
@@ -732,7 +735,12 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec == support["ENR_X86"]:
+            if spec == support["ENR_RV"]:
+                if riscv_source is None or identity_supplier is None:
+                    raise ValueError("missing the pinned RISC-V ENR providers")
+                artifacts = support["ENR_RV_CHECK"]["check_registered"](
+                    build, body, tools, Path(shutil.which("llvm-objdump")).parent, riscv_source, identity_supplier)
+            elif spec == support["ENR_X86"]:
                 if imported_source is None or keccak_source is None or identity_supplier is None:
                     raise ValueError("missing the pinned x86 ENR providers")
                 artifacts = support["ENR_X86_CHECK"]["check_registered"](
