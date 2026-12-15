@@ -307,9 +307,12 @@ discv5_shell_receive(context, until, event) -> status
 
 ### Reference
 
+- [macOS wait and receive reference](../../lean/Proofs/Discv5ShellReceiveMacOSReference.lean) and [native boundary assumptions](../models/macos-shell-receive.md).
 - Windows: [Causal wait and receive reference](../../lean/Reference/Discv5ShellReceiveWindowsWait.lean).
 
 ### Proofs
+
+- The macOS `equal` claims cover all 928 ARM64 bytes and 942 x86-64 bytes of Receive, the linked clock and endpoint calls, the pthread cleanup handler, and eager and lazy import paths. The bounds are 744 modeled observations on ARM64 and 511 on x86-64, with a separate allowance of 31 and 21 respectively for a cancellation callback. They exclude waiting and execution inside the native providers. The statements cover the returned event, deadline evidence, memory frame, private datagram bytes, and ownership at native waits and cancellation. See the [ARM64 requirements](../../lean/Requirements/Discv5ShellReceiveARM64MacOS.lean) and [x86-64 requirements](../../lean/Requirements/Discv5ShellReceiveX86_64MacOS.lean).
 
 - Linux x86-64 `equal` checks the emitted instructions, the registered `discv5_shell_now` and `discv5_shell_endpoint` calls, and the native `ppoll` and `recvfrom(MSG_DONTWAIT)` boundaries. It checks the exact event and padding, stack and output permissions, and compatible peer writes at caller and callee prefixes. It bounds a completing call by 171 modeled observations and five native receipts, with pending native wait boundaries reached within 49 or 88 observations. A zero-error IDLE requires a genuine clock sample at or beyond the original deadline. The public trace uses native status and sender metadata, lengths, addresses and clock inputs. Datagram bytes are confined to the event loan. Bounds exclude time inside the kernel. [Linux x86-64 requirements](../../lean/Requirements/Discv5ShellReceiveX86_64Linux.lean) [Receive reference](../../lean/Reference/Discv5ShellReceive.lean)
 

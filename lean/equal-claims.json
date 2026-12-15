@@ -801,6 +801,414 @@
       "proofModule": "Equal.Discv5ShellReceiveX86_64Windows"
     },
     {
+      "function": "discv5_shell_receive",
+      "isa": "arm64",
+      "os": "macos",
+      "profile": "linked-shell-macos-arm64-receive",
+      "environment": {
+        "operations": [
+          {
+            "operation": "mach_timebase_info",
+            "symbol": "_mach_timebase_info",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 48,
+            "binding": "lazy"
+          },
+          {
+            "operation": "mach_continuous_time",
+            "symbol": "_mach_continuous_time",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 92,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 172,
+            "binding": "lazy"
+          },
+          {
+            "operation": "kqueue",
+            "symbol": "_kqueue",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 176,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_self",
+            "symbol": "_pthread_self",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 188,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 236,
+            "binding": "lazy"
+          },
+          {
+            "operation": "kevent64",
+            "symbol": "_kevent64",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 308,
+            "binding": "lazy"
+          },
+          {
+            "operation": "poll",
+            "symbol": "_poll",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 360,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 396,
+            "binding": "lazy"
+          },
+          {
+            "operation": "calloc",
+            "symbol": "_calloc",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 428,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 500,
+            "binding": "lazy"
+          },
+          {
+            "operation": "select$DARWIN_EXTSN",
+            "symbol": "_select$DARWIN_EXTSN",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 524,
+            "binding": "lazy"
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 560,
+            "binding": "eager"
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 576,
+            "binding": "eager"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 596,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 628,
+            "binding": "lazy"
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 648,
+            "binding": "eager"
+          },
+          {
+            "operation": "poll",
+            "symbol": "_poll",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 700,
+            "binding": "lazy"
+          },
+          {
+            "operation": "recvfrom",
+            "symbol": "_recvfrom",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 752,
+            "binding": "lazy"
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 836,
+            "binding": "eager"
+          },
+          {
+            "operation": "free",
+            "symbol": "_free",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 912,
+            "binding": "lazy"
+          },
+          {
+            "operation": "close$NOCANCEL",
+            "symbol": "_close$NOCANCEL",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 924,
+            "binding": "lazy"
+          }
+        ],
+        "runtime": {
+          "macOSMinimum": "11.0"
+        },
+        "clock": "CLOCK_MONOTONIC_RAW",
+        "cancellation": "deferred-pthread",
+        "cleanup": {
+          "call": 616,
+          "entry": 892
+        }
+      },
+      "localCalls": [
+        {
+          "offset": 32,
+          "function": "discv5_shell_now"
+        },
+        {
+          "offset": 772,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 928,
+      "macosSymbol": "_discv5_shell_receive",
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellReceiveARM64MacOS",
+      "requirements": "Discv5.ShellReceive.MacOS.ARM64.Timer.Exchange.requirements",
+      "proofModule": "Equal.Discv5ShellReceiveARM64MacOS"
+    },
+    {
+      "function": "discv5_shell_receive",
+      "isa": "x86_64",
+      "os": "macos",
+      "profile": "linked-shell-macos-x86-64-receive",
+      "environment": {
+        "operations": [
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 80,
+            "binding": "lazy"
+          },
+          {
+            "operation": "kqueue",
+            "symbol": "_kqueue",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 85,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_self",
+            "symbol": "_pthread_self",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 105,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 194,
+            "binding": "lazy"
+          },
+          {
+            "operation": "kevent64",
+            "symbol": "_kevent64",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 304,
+            "binding": "lazy"
+          },
+          {
+            "operation": "poll",
+            "symbol": "_poll",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 383,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 433,
+            "binding": "lazy"
+          },
+          {
+            "operation": "calloc",
+            "symbol": "_calloc",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 476,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 523,
+            "binding": "lazy"
+          },
+          {
+            "operation": "select$DARWIN_EXTSN",
+            "symbol": "_select$DARWIN_EXTSN",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 547,
+            "binding": "lazy"
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 580,
+            "binding": "eager"
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 590,
+            "binding": "eager"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 602,
+            "binding": "lazy"
+          },
+          {
+            "operation": "pthread_setcancelstate",
+            "symbol": "_pthread_setcancelstate",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 649,
+            "binding": "lazy"
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 667,
+            "binding": "eager"
+          },
+          {
+            "operation": "poll",
+            "symbol": "_poll",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 719,
+            "binding": "lazy"
+          },
+          {
+            "operation": "recvfrom",
+            "symbol": "_recvfrom",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 783,
+            "binding": "lazy"
+          },
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 866,
+            "binding": "eager"
+          },
+          {
+            "operation": "free",
+            "symbol": "_free",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 931,
+            "binding": "lazy"
+          },
+          {
+            "operation": "close$NOCANCEL",
+            "symbol": "_close$NOCANCEL",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 937,
+            "binding": "lazy"
+          }
+        ],
+        "runtime": {
+          "macOSMinimum": "11.0"
+        },
+        "clock": "CLOCK_MONOTONIC_RAW",
+        "cancellation": "deferred-pthread",
+        "cleanup": {
+          "call": 635,
+          "entry": 916
+        }
+      },
+      "localCalls": [
+        {
+          "offset": 26,
+          "function": "discv5_shell_now"
+        },
+        {
+          "offset": 806,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 1,
+      "executableExtent": 942,
+      "macosSymbol": "_discv5_shell_receive",
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellReceiveX86_64MacOS",
+      "requirements": "Discv5.ShellReceive.MacOS.X86_64.Timer.Exchange.requirements",
+      "proofModule": "Equal.Discv5ShellReceiveX86_64MacOS"
+    },
+    {
       "function": "discv5_shell_send",
       "isa": "x86_64",
       "os": "linux",

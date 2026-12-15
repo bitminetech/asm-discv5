@@ -37,11 +37,12 @@ def readAt (a : Address) (s : State) := s.mem.cells a
 
 variable {a : Address} {watch : Address → Prop}
 
-theorem loaded_frame_rules (load : LoadGrants watch i l) (ha : watch a) :
+theorem frame_rules (layout : ExportLayout i.s.pc i.exports)
+    (loader : ExternalPC i.s.pc l.binder) (ha : watch a) :
     FrameRules (readAt a) (SafeAccess watch) (SafeBoundary watch i.s.pc)
       (LinkedStep i.s.pc (i.s.readReg64 .lr)) (Perform i.s.pc i.exports)
       (Binding.ResolveEvent i.s.pc l.binder i.exports) := by
-  refine ⟨Binding.rules load.binder load.layout,?_,?_⟩
+  refine ⟨Binding.rules loader layout,?_,?_⟩
   · intro u o v step safe
     exact step.frame (safe a ha).2.2
   intro u b ys v path bound
@@ -51,6 +52,12 @@ theorem loaded_frame_rules (load : LoadGrants watch i l) (ha : watch a) :
   apply write64_outside u.mem _ _ _
   rintro ⟨k,hk,eq⟩
   exact slot k hk eq.symm
+
+theorem loaded_frame_rules (load : LoadGrants watch i l) (ha : watch a) :
+    FrameRules (readAt a) (SafeAccess watch) (SafeBoundary watch i.s.pc)
+      (LinkedStep i.s.pc (i.s.readReg64 .lr)) (Perform i.s.pc i.exports)
+      (Binding.ResolveEvent i.s.pc l.binder i.exports) :=
+  frame_rules load.layout load.binder ha
 
 abbrev Keeps (i : Input) (a : Address) := FrameCheck (readAt a) (Perform i.s.pc i.exports)
 abbrev KeepsAll (i : Input) (a : Address) := FrameList (readAt a) (Perform i.s.pc i.exports)

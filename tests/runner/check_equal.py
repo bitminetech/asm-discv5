@@ -154,7 +154,40 @@ def macos_send_boundary(abi, send, error):
 
 MACOS_ARM64_SEND = macos_send_boundary("aapcs64", 116, 124)
 MACOS_X86_SEND = macos_send_boundary("sysv-x86-64", 111, 122)
+SHELL_MACOS_ARM64_RECEIVE = "linked-shell-macos-arm64-receive"
+SHELL_MACOS_X86_RECEIVE = "linked-shell-macos-x86-64-receive"
+
+
+def macos_receive_boundary(arm):
+    sites = [
+        (172, 80, "pthread_setcancelstate"), (176, 85, "kqueue"), (188, 105, "pthread_self"),
+        (236, 194, "pthread_setcancelstate"), (308, 304, "kevent64"), (360, 383, "poll"),
+        (396, 433, "pthread_setcancelstate"), (428, 476, "calloc"),
+        (500, 523, "pthread_setcancelstate"), (524, 547, "select$DARWIN_EXTSN"),
+        (560, 580, "__error"), (576, 590, "__error"), (596, 602, "pthread_setcancelstate"),
+        (628, 649, "pthread_setcancelstate"), (648, 667, "__error"), (700, 719, "poll"),
+        (752, 783, "recvfrom"), (836, 866, "__error"), (912, 931, "free"),
+        (924, 937, "close$NOCANCEL"),
+    ]
+    if arm:
+        sites = [(48, None, "mach_timebase_info"), (92, None, "mach_continuous_time")] + sites
+    return {
+        "operations": [
+            {"operation": name, "symbol": "_" + name, "library": "libSystem",
+             "apiAbi": "aapcs64" if arm else "sysv-x86-64", "offset": a if arm else x,
+             "binding": "eager" if name == "__error" else "lazy"}
+            for a, x, name in sites
+        ],
+        "runtime": {"macOSMinimum": "11.0"},
+        "clock": "CLOCK_MONOTONIC_RAW",
+        "cancellation": "deferred-pthread",
+        "cleanup": {"call": 616 if arm else 635, "entry": 892 if arm else 916},
+    }
+
+
 SHELL_ENVIRONMENT_TARGETS = {
+    SHELL_MACOS_ARM64_RECEIVE: (("discv5_shell_receive", "arm64", "macos"), macos_receive_boundary(True)),
+    SHELL_MACOS_X86_RECEIVE: (("discv5_shell_receive", "x86_64", "macos"), macos_receive_boundary(False)),
     SHELL_WINDOWS_ARM64_RECEIVE: (("discv5_shell_receive", "arm64", "windows"), WINDOWS_ARM64_RECEIVE),
     SHELL_WINDOWS_X86_RECEIVE: (("discv5_shell_receive", "x86_64", "windows"), WINDOWS_X86_RECEIVE),
     SHELL_WINDOWS_ARM64_CLOSE: (("discv5_shell_close", "arm64", "windows"), WINDOWS_ARM64_CLOSE),
@@ -235,6 +268,21 @@ def callee_key(claim, function):
 
 
 def load_only_proofs(claim):
+    # Mac receive shares Linux event models and the ARM proof imports
+    # Intel service types. CheckEqual excludes these theorems from its proof.
+    if claim["profile"] in (SHELL_MACOS_ARM64_RECEIVE, SHELL_MACOS_X86_RECEIVE):
+        isa = claim["isa"]
+        prefix = TARGETS[isa][0]
+        result = {
+            ("discv5_shell_now", isa, "linux"): f"Equal.Discv5ShellNow{prefix}Linux",
+            ("discv5_shell_endpoint", isa, "linux"): f"Equal.Discv5ShellEndpoint{prefix}Linux",
+        }
+        if isa == "arm64":
+            result.update({
+                ("discv5_shell_now", "x86_64", "macos"): "Equal.Discv5ShellNowX86_64MacOS",
+                ("discv5_shell_endpoint", "x86_64", "macos"): "Equal.Discv5ShellEndpointX86_64MacOS",
+            })
+        return result
     # Shared bucket and frame imports bring in both unrelated proofs.
     if claim_key(claim) == ("discv5_enr_decode", "arm64", None):
         return {("discv5_equal", "arm64", None): "Equal.Discv5ByteEqualARM64",
@@ -383,6 +431,13 @@ def shell_calls(claim):
             {"offset": 168, "function": "discv5_shell_now"},
             {"offset": 257, "function": "discv5_shell_endpoint"},
         ]
+    if claim["profile"] in (SHELL_MACOS_ARM64_RECEIVE, SHELL_MACOS_X86_RECEIVE):
+        arm = claim["isa"] == "arm64"
+        expected = [{"offset": 32 if arm else 26, "function": "discv5_shell_now"},
+                    {"offset": 772 if arm else 806, "function": "discv5_shell_endpoint"}]
+        if (claim.get("entryAlignment"), claim.get("executableExtent"), claim.get("macosSymbol")) != (
+                4 if arm else 1, 928 if arm else 942, "_discv5_shell_receive"):
+            raise ValueError("invalid macOS receive symbol geometry")
     windows_receive_offsets = {
         SHELL_WINDOWS_ARM64_RECEIVE: (36, 168, 236),
         SHELL_WINDOWS_X86_RECEIVE: (26, 195, 260),

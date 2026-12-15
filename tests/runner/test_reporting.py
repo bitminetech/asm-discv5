@@ -30,6 +30,37 @@ class Reporting(unittest.TestCase):
         self.doc.parent.mkdir(parents=True)
         self.entry = "## Function `f`\n\n- Role: L0.\n\n## Results\n\n" + ticks["MARKER"] + "\n\n"
 
+    def test_macos_receive_bindings(self):
+        claims = check["read_claims"](ROOT)
+        for arch, count in (("arm64", 22), ("x86_64", 20)):
+            key = "discv5_shell_receive", arch, "macos"
+            row = next(c for c in claims if check["claim_key"](c) == key)
+            paths = check["environment_boundary"](row)["operations"]
+            self.assertEqual(len(paths), count)
+            self.assertEqual([p["symbol"] for p in paths if p["binding"] == "eager"], ["___error"] * 4)
+            self.assertEqual(paths[-1]["symbol"], "_close$NOCANCEL")
+            calls = check["shell_calls"](row)
+            self.assertEqual([c["function"] for c in calls], ["discv5_shell_now", "discv5_shell_endpoint"])
+            with self.assertRaises(ValueError):
+                check["shell_calls"]({**row, "localCalls": calls[:-1]})
+            with self.assertRaises(ValueError):
+                check["environment_boundary"]({**row, "environment": {**row["environment"],
+                                                                       "operations": paths[:-1]}})
+            with self.assertRaises(ValueError):
+                check["shell_calls"]({**row, "executableExtent": row["executableExtent"] - 1})
+            self.assertTrue(all((call["function"], arch, "macos") not in check["load_only_proofs"](row)
+                                for call in calls))
+
+    def test_receive_cleanup_branch(self):
+        tools = runpy.run_path(str(RUNNER / "check_byte_helper_images.py"))
+        jump = bytes.fromhex("e9 00 01 00 00")
+        line = "  1000: e9 00 01 00 00    jmp 0x1105\n"
+        with patch("subprocess.check_output", return_value=line):
+            tools["check_x86_calls"]("node", 0x1000, jump, {}, tail_jump=(0, 0x1105))
+            for invalid in (None, (0, 0x1106), (1, 0x1105)):
+                with self.assertRaises(ValueError):
+                    tools["check_x86_calls"]("node", 0x1000, jump, {}, tail_jump=invalid)
+
     def test_direct_vectors_and_build(self):
         log = Path("results-linux-arm64.txt")
         log.write_text("FUNCTION caller PASS\nFUNCTION bad FAIL\nFUNCTION bad PASS\nFUNCTION f PASS extra\n")

@@ -124,7 +124,8 @@ def data_offset(isa, body, site):
 def relocation_width(kind, target):
     if kind == "R_RISCV_ALIGN":
         return int(target.removeprefix("*ABS*+"), 16)
-    if kind in {"ARM64_RELOC_BRANCH26", "IMAGE_REL_ARM64_BRANCH26"} or kind in X86_REL32:
+    if kind in {"ARM64_RELOC_BRANCH26", "IMAGE_REL_ARM64_BRANCH26",
+                "ARM64_RELOC_GOT_LOAD_PAGE21", "ARM64_RELOC_GOT_LOAD_PAGEOFF12"} or kind in X86_REL32:
         return 4
     return RISCV_BRANCHES.get(kind, (16,))[0]
 
@@ -323,7 +324,7 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
 
 
 def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=None, import_got=False,
-                    additional_syscalls=(), extra_got_calls=(), additional_imports=()):
+                    additional_syscalls=(), extra_got_calls=(), additional_imports=(), tail_jump=None):
     """Confirm instruction boundaries, direct calls and the approved Linux syscall."""
     end = start + len(body)
     disassembly = subprocess.check_output(
@@ -350,7 +351,12 @@ def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=Non
             calls.add(offset)
         elif mnemonic.startswith("j") or mnemonic.startswith("loop"):
             match = re.match(r"0x([0-9a-f]+)\b", operands)
-            if not match or not start <= int(match[1], 16) < end:
+            if tail_jump is not None and offset == tail_jump[0]:
+                if not (match and mnemonic in ("jmp", "jmpq") and encoded[:1] == b"\xe9"
+                        and len(encoded) == 5 and int(match[1], 16) == tail_jump[1] and next_ip == end):
+                    raise ValueError(f"{binary}: wrong cleanup tail jump")
+                tail_jump = None
+            elif not match or not start <= int(match[1], 16) < end:
                 raise ValueError(f"{binary}: unsupported x86-64 branch at {ip:#x}")
         elif mnemonic in {"syscall", "sysenter", "int", "int3", "into"}:
             if mnemonic != "syscall" or encoded != b"\x0f\x05":
@@ -359,7 +365,7 @@ def check_x86_calls(binary, start, body, bindings, syscall=None, import_call=Non
     expected_calls = set(bindings) | got_calls | set(additional_imports)
     if import_call is not None:
         expected_calls.add(import_call)
-    if next_ip != end or calls != expected_calls:
+    if next_ip != end or calls != expected_calls or tail_jump is not None:
         raise ValueError(f"{binary}: x86-64 decode or call offsets differ from the reviewed range")
     expected_syscalls = set(additional_syscalls)
     if syscall is not None:
@@ -416,7 +422,8 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                 executable_extent=None, entry_alignment=1, call_bindings=None, data_bindings=None, verify_leaf=False,
                 system_clock_import=None, x86_syscall=None, x86_import_call=None, x86_import_got=False,
                 arm64_pe_imports=(), x86_additional_syscalls=(), arm64_macho_imports=(),
-                x86_macho_imports=(), x86_pe_imports=(), x86_additional_imports=()):
+                x86_macho_imports=(), x86_pe_imports=(), x86_additional_imports=(),
+                raw_macho_relocations=()):
     section = "__text" if os_name == "macos" else ".text"
     if verify_loader:
         sections = subprocess.check_output(["llvm-objdump", "-h", binary], text=True)
@@ -447,6 +454,14 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
         else:
             remaining = relocations
             applied = []
+            if raw_macho_relocations:
+                if not archive or os_name != "macos" or calls or bindings:
+                    raise ValueError(f"{binary}: raw Mach-O records require an unrelocated archive image")
+                expected_relocs = sorted(r for r in raw_macho_relocations if address <= r[0] < address + len(expected))
+                observed = sorted(r for r in remaining if address <= r[0] < address + len(expected))
+                if not expected_relocs or observed != expected_relocs:
+                    raise ValueError(f"{binary}: unexpected relocations for {symbol}")
+                remaining = [r for r in remaining if r not in observed]
             if system_clock_import is not None:
                 if not archive or isa not in {"arm64", "x86_64"}:
                     raise ValueError(f"{artifact}: unsupported archived clock import")

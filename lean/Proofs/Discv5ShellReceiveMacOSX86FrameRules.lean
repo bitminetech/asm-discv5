@@ -35,11 +35,12 @@ def readAt (a : Val) (s : Cpu) := s.mem.read a
 
 variable {a : Val} {watch : Val → Prop}
 
-theorem loaded_frame_rules (load : LoadGrants watch i l) (ha : watch a) :
+theorem frame_rules (layout : ExportLayout i.s.rip i.exports)
+    (loader : ExternalPC i.s.rip l.binder) (ha : watch a) :
     FrameRules (readAt a) (SafeAccess watch) (SafeBoundary watch i.s.rip)
       (LinkedStep i.s.rip (continuation i.s)) (Perform i.s.rip i.exports)
       (Binding.ResolveEvent i.s.rip l.binder i.exports) := by
-  refine ⟨Binding.rules load.binder load.layout,?_,?_⟩
+  refine ⟨Binding.rules loader layout,?_,?_⟩
   · intro u o v step safe
     exact step.frame (safe a ha).2.2
   intro u b ys v path bound
@@ -47,6 +48,12 @@ theorem loaded_frame_rules (load : LoadGrants watch i l) (ha : watch a) :
   obtain ⟨_,_,_,_,_,rfl⟩ := path
   have slot := (bound a ha).1
   exact writeN_outside _ _ _ (i.exports j.symbol) 8 slot
+
+theorem loaded_frame_rules (load : LoadGrants watch i l) (ha : watch a) :
+    FrameRules (readAt a) (SafeAccess watch) (SafeBoundary watch i.s.rip)
+      (LinkedStep i.s.rip (continuation i.s)) (Perform i.s.rip i.exports)
+      (Binding.ResolveEvent i.s.rip l.binder i.exports) :=
+  frame_rules load.layout load.binder ha
 
 abbrev Keeps (i : Input) (a : Val) := FrameCheck (readAt a) (Perform i.s.rip i.exports)
 abbrev KeepsAll (i : Input) (a : Val) := FrameList (readAt a) (Perform i.s.rip i.exports)

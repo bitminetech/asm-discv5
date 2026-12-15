@@ -202,7 +202,9 @@ def bind_local_calls(checked, expected, registry):
             imports["CTR_PACKET_X86"],
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"],
         ) or imports["identity_import"](registry["imported_call"](claim))
-        if imported_copy:
+        if claim["profile"] in (registry["SHELL_MACOS_ARM64_RECEIVE"], registry["SHELL_MACOS_X86_RECEIVE"]):
+            branches = macos_receive_calls(isa, body[:claim["executableExtent"]], bindings, environment)
+        elif imported_copy:
             branches = None
         elif send_imports or macos_send_imports:
             extra = send_imports or (macos_send_imports if isa == "arm64" else ())
@@ -572,7 +574,10 @@ def _macho_lazy_record(path, index, slot, symbol, segment_offset):
     base, length = bind_info[0]
     # SET_SEGMENT_AND_OFFSET_ULEB, SET_DYLIB_ORDINAL_IMM(1),
     # SET_SYMBOL_TRAILING_FLAGS_IMM(0), DO_BIND, DONE.
-    offset_bytes = {0: b"\x00", 0x30: b"\x30", 0xd0: b"\xd0\x01"}[segment_offset]
+    if not 0 <= segment_offset < 0x4000:
+        raise ValueError(f"{path}: invalid two-byte lazy slot offset")
+    offset_bytes = bytes([segment_offset] if segment_offset < 128 else
+                         [0x80 | (segment_offset & 127), segment_offset >> 7])
     opcodes = b"\x73" + offset_bytes + b"\x11\x40" + symbol.encode("ascii") + b"\x00\x90\x00"
     if base + length > len(data) or not 0 <= index <= length - len(opcodes):
         raise ValueError(f"{path}: out of bounds lazy bind record")
@@ -597,14 +602,14 @@ def _a64_adrp(pc, word):
 
 
 def bind_macos_lazy_import(path, tools, environment, address, body, stub_image, helper_image, common_image,
-                           *, symbol, segment_offset):
+                           *, symbol, segment_offset, tail=False):
     """Bind the archive-resolved call, helper path, and named dyld services."""
     site = environment["offset"]
     instruction = address + site
     if environment["apiAbi"] == "aapcs64":
         word = int.from_bytes(body[site:site + 4], "little")
-        if word >> 26 != 0x25:
-            raise ValueError(f"{path}: import call is not BL")
+        if word >> 26 != (0x05 if tail else 0x25):
+            raise ValueError(f"{path}: import does not use the expected branch")
         stub = instruction + 4 * _signed(word & 0x3ffffff, 26)
         adrp, load, jump = struct.unpack("<III", stub_image)
         if adrp & 0x9f00001f != 0x90000010 or load & 0xffc003ff != 0xf9400210 or jump != 0xd61f0200:
@@ -623,7 +628,7 @@ def bind_macos_lazy_import(path, tools, environment, address, body, stub_image, 
         cookie = _a64_adrp(common, ca) + ((add >> 10) & 0xfff)
         binder = _a64_adrp(common + 12, ba) + 8 * ((bl >> 10) & 0xfff)
     else:
-        if body[site] != 0xe8 or stub_image[:2] != b"\xff\x25" or helper_image[:1] != b"\x68" or helper_image[5:6] != b"\xe9":
+        if body[site] != (0xe9 if tail else 0xe8) or stub_image[:2] != b"\xff\x25" or helper_image[:1] != b"\x68" or helper_image[5:6] != b"\xe9":
             raise ValueError(f"{path}: unexpected x86-64 import call, stub, or helper")
         if common_image[:3] != b"\x4c\x8d\x1d" or common_image[7:11] != b"\x41\x53\xff\x25":
             raise ValueError(f"{path}: unexpected x86-64 binder tail")
@@ -671,7 +676,149 @@ def bind_macos_lazy_import(path, tools, environment, address, body, stub_image, 
             "commonEncoding": common_image.hex(), "artifactSha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def macos_send_unwind(binary, address, extent, isa):
+def macos_receive_calls(isa, body, bindings, environment):
+    cleanup = environment["cleanup"]
+    sites = [*bindings, {"offset": cleanup["call"]}, *environment["operations"][:-1]]
+    calls = (arm64_calls if isa == "arm64" else x86_calls)(body, sites)
+    if calls[cleanup["call"]] != cleanup["entry"]:
+        raise ValueError("Receive does not enter the checked cleanup handler")
+    return calls
+
+
+def macos_receive_model(claim, image):
+    """Decode the appended Lean import images, with lengths checked independently."""
+    arm = claim["isa"] == "arm64"
+    extent = claim["executableExtent"]
+    base, common, cookie, binder = struct.unpack_from("<4Q", image, extent)
+    cursor = extent + 32
+    common_code = image[cursor:cursor + (24 if arm else 15)]
+    cursor += len(common_code)
+    ops = []
+    for op in claim["environment"]["operations"]:
+        site, stub, slot, helper, index, length = struct.unpack_from("<6Q", image, cursor)
+        cursor += 48
+        eager = op["binding"] == "eager"
+        stub_len = 12 if arm else 6
+        helper_len = 0 if eager else (12 if arm else 10)
+        if site != op["offset"] or (eager and (helper or index or length)) or (not eager and not length):
+            raise ValueError("unexpected Receive import geometry")
+        thunk = image[cursor:cursor + stub_len]
+        cursor += stub_len
+        resolution = image[cursor:cursor + helper_len]
+        cursor += helper_len
+        program = image[cursor:cursor + length]
+        cursor += length
+        ops.append(({**op, "stubDelta": stub - base, "slotDelta": slot - base,
+                     "helperDelta": helper - stub, "lazyBindIndex": index,
+                     "commonDelta": common - helper, "cookieDelta": cookie - base,
+                     "binderSlotDelta": binder - base}, thunk, resolution, program))
+    if cursor != len(image):
+        raise ValueError("incomplete or trailing Receive import data")
+    return base, common_code, ops
+
+
+def macos_receive_archive(archive, tools, claim, body, model, native_calls):
+    """Reconstruct shell.o's unrelocated bytes and check every relocation in the verified ranges."""
+    isa = claim["isa"]
+    arm = isa == "arm64"
+    symbol = claim["macosSymbol"]
+    members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
+    if members.count("shell.o") != 1:
+        raise ValueError(f"{archive}: expected exactly one shell.o")
+    with tempfile.TemporaryDirectory(prefix="discv5-receive-") as directory:
+        obj = Path(directory) / "shell.o"
+        obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "shell.o"]))
+        symbols = subprocess.check_output(["llvm-nm", "--defined-only", obj], text=True)
+        undefined = subprocess.check_output(
+            ["llvm-nm", "--undefined-only", "--format=just-symbols", obj], text=True).splitlines()
+        start = tools["symbol_address"](symbols, symbol)
+        thunk_name = ".Lshell_send_error" if arm else ".Lshell_receive_error"
+        thunk = tools["symbol_address"](symbols, thunk_name)
+        calls = macos_receive_calls(isa, body, claim["localCalls"], claim["environment"])
+        raw = bytearray(body)
+        relocs = []
+        for offset, name in native_calls.items():
+            if start + calls[offset] != tools["symbol_address"](symbols, name):
+                raise ValueError(f"{archive}: incorrect child address for {name}")
+            if not arm:
+                relocs.append((start + offset + 1, "X86_64_RELOC_BRANCH", name))
+                raw[offset + 1:offset + 5] = bytes(4)
+        for op, _, _, _ in model[2]:
+            site, name = op["offset"], op["symbol"]
+            tail = site == len(body) - (4 if arm else 5)
+            if undefined.count(name) != 1:
+                raise ValueError(f"{archive}: missing libSystem import {name}")
+            if op["binding"] == "eager":
+                if start + calls[site] != thunk:
+                    raise ValueError(f"{archive}: wrong errno thunk")
+                if arm:
+                    continue
+                name = thunk_name
+            if arm:
+                raw[site:site + 4] = struct.pack("<I", 0x14000000 if tail else 0x94000000)
+                relocs.append((start + site, "ARM64_RELOC_BRANCH26", name))
+            else:
+                raw[site + 1:site + 5] = bytes(4)
+                relocs.append((start + site + 1, "X86_64_RELOC_BRANCH", name))
+        if arm:
+            thunk_code = bytes.fromhex("10000090100240f900021fd6")
+            relocs.extend([(thunk, "ARM64_RELOC_GOT_LOAD_PAGE21", "___error"),
+                           (thunk + 4, "ARM64_RELOC_GOT_LOAD_PAGEOFF12", "___error")])
+        else:
+            thunk_code = bytes.fromhex("ff2500000000")
+            relocs.append((thunk + 2, "X86_64_RELOC_GOT", "___error@GOTPCREL"))
+        result = tools["check_image"](obj, "macos", isa, {symbol: raw, thunk_name: thunk_code},
+                                      archive=archive, verify_loader=True, raw_macho_relocations=relocs)
+        evidence = result[symbol]
+        evidence["member"] = "shell.o"
+        evidence["machoImportRelocations"] = [
+            {"relocation": hex(at), "type": kind, "symbol": name} for at, kind, name in sorted(relocs)]
+        evidence["errnoThunk"] = result[thunk_name]
+        return {symbol: evidence}
+
+
+def linked_macos_receive(binary, tools, claim, body, model, address):
+    base, common_code, ops = model
+    if address != base:
+        raise ValueError(f"{binary}: unexpected Receive link base")
+    arm = claim["isa"] == "arm64"
+    calls = macos_receive_calls(claim["isa"], body, claim["localCalls"], claim["environment"])
+    if not arm:
+        tools["check_x86_calls"](binary, base, body, calls,
+                                 tail_jump=(ops[-1][0]["offset"], base + ops[-1][0]["stubDelta"]))
+    imports = []
+    for op, thunk, helper, program in ops:
+        site = op["offset"]
+        tail = site == len(body) - (4 if arm else 5)
+        if op["binding"] == "lazy":
+            slot = base + op["slotDelta"]
+            record = bind_macos_lazy_import(
+                binary, tools, op, address, body, thunk, helper, common_code, symbol=op["symbol"],
+                segment_offset=slot - (0x100014000 if arm else 0x100010000), tail=tail)
+            if record["bindEncoding"] != program.hex():
+                raise ValueError(f"{binary}: lazy bind bytecode differs from the modeled program")
+        else:
+            stub = address + calls[site]
+            if arm:
+                adrp, load, jump = struct.unpack("<III", thunk)
+                if adrp & 0x9f00001f != 0x90000010 or load & 0xffc003ff != 0xf9400210 or jump != 0xd61f0200:
+                    raise ValueError(f"{binary}: invalid A64 errno thunk")
+                slot = _a64_adrp(stub, adrp) + 8 * ((load >> 10) & 0xfff)
+            else:
+                if thunk[:2] != b"\xff\x25":
+                    raise ValueError(f"{binary}: invalid Intel errno thunk")
+                slot = stub + 6 + int.from_bytes(thunk[2:], "little", signed=True)
+            if (stub, slot) != (base + op["stubDelta"], base + op["slotDelta"]):
+                raise ValueError(f"{binary}: wrong Receive errno binding")
+            _checked_code(binary, tools, "__text", stub, thunk)
+            macos_clock_slot(binary, op["library"], op["symbol"], slot)
+            record = {"instruction": hex(address + site), "stub": hex(stub), "slot": hex(slot),
+                      "symbol": op["symbol"], "stubEncoding": thunk.hex()}
+        imports.append(record)
+    return imports
+
+
+def macos_send_unwind(binary, address, extent, isa, *, receive=False):
     headers = subprocess.check_output(["llvm-objdump", "--macho", "--private-headers", binary], text=True)
     text = re.findall(r"^ *segname __TEXT\s*\n +vmaddr (0x[0-9a-f]+)$", headers, re.M | re.I)
     if len(text) != 1:
@@ -685,20 +832,25 @@ def macos_send_unwind(binary, address, extent, isa):
     unwind = subprocess.check_output(["llvm-objdump", "--macho", "--unwind-info", binary], text=True)
     encoding = re.findall(rf"function offset={offset:#010x}, encoding\[\d+\]=(0x[0-9a-f]+)", unwind, re.I)
     reviewed = 0x030014F8 if isa == "arm64" else 0x04001980
+    if receive:
+        reviewed = 0x03001538 if isa == "arm64" else 0x040019D8
     if [int(value, 16) for value in encoding] != [reviewed]:
-        raise ValueError(f"{binary}: expected the reviewed Send DWARF unwind entry")
+        raise ValueError(f"{binary}: expected the reviewed shell DWARF unwind entry")
     fde_offset = reviewed & 0xFFFFFF
     frames = subprocess.check_output(["llvm-objdump", "--macho", "--dwarf=frames", binary], text=True)
     records = re.findall(rf"^{fde_offset:08x} [^\n]+ FDE [^\n]+ pc=0*{address:x}\.\.\.0*{address + extent:x}\n"
                          r"((?: +[^\n]*\n)+)", frames, re.M | re.I)
     spills = ([(29, 192), (30, 184), (19, 176), (20, 168), (21, 160), (22, 152), (23, 144), (24, 136)]
               if isa == "arm64" else [(3, 16), (6, 24), (12, 32), (13, 40), (14, 48), (15, 56)])
-    if len(records) != 1 or "DW_CFA_def_cfa_offset: +192" not in records[0] or any(
+    frame = 272 if receive else 192
+    if receive and isa == "arm64":
+        spills = [(r, n + 80) for r, n in spills]
+    if len(records) != 1 or f"DW_CFA_def_cfa_offset: +{frame}" not in records[0] or any(
         not re.search(rf"DW_CFA_offset: reg{reg} -{off}$", records[0], re.M) for reg, off in spills
     ):
-        raise ValueError(f"{binary}: Send call frame does not match the reviewed CFA and spill slots")
+        raise ValueError(f"{binary}: Shell call frame does not match the reviewed CFA and spill slots")
     return {"functionOffset": hex(offset), "encoding": encoding[0], "fdeOffset": hex(fde_offset),
-            "frameCFA": 192, "minimumMacOS": "11.0"}
+            "frameCFA": frame, "minimumMacOS": "11.0"}
 
 
 def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None,
@@ -835,6 +987,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         winsock_stubs = ()
         macos_send_imports = registry["system_macos_send_imports"](claim)
         macos_send_thunks = ()
+        receive_model = None
         send_stubs = ()
         close_linked = None
         stub_image = None
@@ -847,7 +1000,11 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             shell_calls = registry["shell_calls"](claim)
             if environment is not None and clock_import is None and close_import is None and not (send_imports or macos_send_imports or winsock_imports):
                 syscall = environment.get("offset")
-            if winsock_imports:
+            if claim["profile"] in (registry["SHELL_MACOS_ARM64_RECEIVE"], registry["SHELL_MACOS_X86_RECEIVE"]):
+                receive_model = macos_receive_model(claim, body)
+                body = body[:claim["executableExtent"]]
+                macos_receive_calls(isa, body, shell_calls, environment)
+            elif winsock_imports:
                 extent = claim["executableExtent"]
                 stub_len = 6 if isa == "x86_64" else 12
                 if len(body) != extent + len(winsock_imports) * stub_len:
@@ -933,14 +1090,18 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 native_calls = {**native_calls, rng_import["offset"]: ".Lshell_clock_entropy"}
             image = {symbol: body}
             local_data = [expected_data[isa, fn, binding["name"]] for binding in claim.get("localData", [])]
-            archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
-                                             verify_loader=True, call_bindings={symbol: native_calls},
-                                             data_bindings={symbol: local_data},
-                                             member="shell.o" if shell else "discv5.o",
-                                             system_clock_import=close_import or (clock_import if os_name == "windows" or direct_got else None),
-                                             arm64_pe_imports=(send_imports or winsock_imports) if isa == "arm64" else (),
-                                             x86_pe_imports=winsock_imports if isa == "x86_64" else (),
-                                             x86_macho_imports=macos_send_imports if isa == "x86_64" else ())
+            if receive_model:
+                archive = macos_receive_archive(directory / "libasm-discv5.a", tools, claim, body,
+                                                receive_model, native_calls)
+            else:
+                archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
+                                                 verify_loader=True, call_bindings={symbol: native_calls},
+                                                 data_bindings={symbol: local_data},
+                                                 member="shell.o" if shell else "discv5.o",
+                                                 system_clock_import=close_import or (clock_import if os_name == "windows" or direct_got else None),
+                                                 arm64_pe_imports=(send_imports or winsock_imports) if isa == "arm64" else (),
+                                                 x86_pe_imports=winsock_imports if isa == "x86_64" else (),
+                                                 x86_macho_imports=macos_send_imports if isa == "x86_64" else ())
             if macos_send_thunks:
                 archive[symbol]["machoImportRelocations"] = [
                     macos_archive_clock(directory / "libasm-discv5.a", tools, archive[symbol], body, image,
@@ -985,9 +1146,10 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                         record["runnerAbsent"] = hashlib.sha256(binary.read_bytes()).hexdigest()
                         continue
                 record[name] = tools["check_image"](
-                    binary, os_name, isa, image, verify_loader=True, call_bindings={symbol: native_calls},
+                    binary, os_name, isa, image, verify_loader=True,
+                    call_bindings={} if receive_model else {symbol: native_calls},
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
-                    entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell,
+                    entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell and not receive_model,
                     x86_syscall=syscall if shell and isa == "x86_64" else None,
                     x86_import_call=(clock_import or close_import)["offset"]
                     if isa == "x86_64" and (clock_import or close_import) is not None else None,
@@ -1008,6 +1170,12 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 elif send_imports:
                     record[name]["winsockImports"] = linked_windows_arm64_send(
                         binary, tools, record[name], body, send_stubs, environment, shell_calls, send_imports)
+                if receive_model:
+                    address = int(record[name]["address"], 16)
+                    record[name]["macosReceiveImports"] = linked_macos_receive(
+                        binary, tools, claim, body, receive_model, address)
+                    record[name]["receiveUnwind"] = macos_send_unwind(
+                        binary, address, len(body), isa, receive=True)
                 if close_import is not None:
                     record[name]["closeImport"] = bind_macos_lazy_import(
                         binary, tools, environment, int(record[name]["address"], 16), body, *close_linked,
