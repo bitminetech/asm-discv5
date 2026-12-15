@@ -68,7 +68,7 @@ theorem Execution.opening (h : Execution s exports api c tr actions t)
   unfold Opening
   dsimp only
   by_cases noTimer : NoTimer (waitPlan s c)
-  · obtain ⟨v,rest,eq,ready,start,tail⟩ := h.poll e.start noTimer layout last
+  · obtain ⟨v,rest,eq,ready,_,start,tail⟩ := h.poll e.start noTimer layout last
     have shape : firstTrace s (waitPlan s c) = pollTrace s (waitPlan s c) ∧
         firstService (waitPlan s c) = .poll ∧
         firstRequest s (waitPlan s c) = .poll (sp s+152) 1
@@ -86,7 +86,7 @@ theorem Execution.opening (h : Execution s exports api c tr actions t)
     | timer due => exact ⟨due,rfl⟩
     | infinite => exact (noTimer (.inr eq)).elim
     | immediate => exact (noTimer (.inl eq)).elim
-  obtain ⟨_,rest,eq,_,_,pc,arg,_,start,tail⟩ := h.timer e mode layout last
+  obtain ⟨_,rest,eq,_,_,pc,arg,_,_,start,tail⟩ := h.timer e mode layout last
   rw [mode] at size ⊢
   refine ⟨_,rest,eq,size,pc,arg,start,tail,?_⟩
   intro a free

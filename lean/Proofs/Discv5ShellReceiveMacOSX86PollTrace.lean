@@ -18,6 +18,9 @@ namespace Timer
 
 variable {tr : Trace} {p : ProcessView} {rights : Clock.Rights} {req : ReceiveRequest}
 
+def toPoll (s : Cpu) (mode : WaitPlan) := guardTrace s ++ (timeoutTrace s.rip mode ++ recordTrace s) ++
+  [Access.mk (s.rip+719) 5 none (some (sp s-8,8))]
+
 def pollTrace (s : Cpu) (mode : WaitPlan) : List Access :=
   guardTrace s ++ (timeoutTrace s.rip mode ++ recordTrace s) ++
     [⟨s.rip+719,5,none,some (sp s-8,8)⟩,Binding.trampolineTrace s.rip pollImport]
@@ -27,6 +30,7 @@ theorem Execution.poll (h : Execution s exports api c tr actions t)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip) :
     ∃ v rest, tr.body = pollTrace s (waitPlan s c) ++ rest ∧
       PollEntry s v exports (waitPlan s c) ∧
+      Starts s api c tr (toPoll s (waitPlan s c)) (beforeService pollImport (singlePollCall v)) ∧
       Starts s api c tr (pollTrace s (waitPlan s c)) (pollAt exports v) ∧
       Replay s.rip (continuation s) exports (pollAt exports v) rest actions t := by
   obtain ⟨u,tail,eq,d,⟨_,now,headRun⟩,run⟩ := h.guard e layout last
@@ -42,12 +46,16 @@ theorem Execution.poll (h : Execution s exports api c tr actions t)
   rw [timeout_trace d mode choice n pc, record_trace start pc args m,
     invocation_access,if_neg (by decide +kernel : pollImport.callOffset ≠ 937),next,stack,start.stack] at lead
   obtain ⟨rest,cut,back⟩ := Series.localPrefix (replay_rules layout) run last.outside lead
-  refine ⟨v,rest,?_,⟨start,grant,called,called.2.2,?_,?_⟩,⟨_,now,?_⟩,back⟩
+  refine ⟨v,rest,?_,⟨start,grant,called,called.2.2,?_,?_⟩,⟨_,now,?_⟩,⟨_,now,?_⟩,back⟩
   · simp only [eq,cut,pollTrace,List.append_assoc,sp]
   · simp only [request,pollAt,regs,fds,count,wait,timeout]
     rfl
   · rw [pollAt,mem,stack]
     exact record_after_call (poll_record start) _
+  · have raw := (headRun.append (choice.append args).block).append called.1.block
+    rw [timeout_trace d mode choice n pc,record_trace start pc args m,invocation_access,
+      if_neg (by decide +kernel : pollImport.callOffset ≠ 937),next,stack,start.stack] at raw
+    exact raw
   · simpa only [pollTrace,sp,List.append_assoc] using (headRun.append lead)
 
 end Timer

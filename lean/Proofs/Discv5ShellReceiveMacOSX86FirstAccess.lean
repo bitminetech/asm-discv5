@@ -17,9 +17,11 @@ open Discv5.ShellReceive.MacOSWait (WaitPlan)
 
 namespace Timer
 
-structure FirstApart (s : Cpu) (a : Val) : Prop extends BeforeWait s a where
+structure UntilSlot (s : Cpu) (a : Val) : Prop extends BeforeWait s a where
   socket : ApartBytes s.regs.rdi a 4
   record : PollApart (sp s) a
+
+structure FirstApart (s : Cpu) (a : Val) : Prop extends UntilSlot s a where
   imports : ∀ i ∈ intelImages, Binding.StubApart s.rip i a
 
 variable {a : Val}
@@ -41,27 +43,27 @@ theorem independent_write {pc p : Val} {n k : Nat} (h : Binding.CodeApart a pc n
   cases eq
   exact d
 
-theorem FirstApart.linkWord (h : FirstApart s a) : ApartBytes (sp s - 8) a 8 := by
+theorem UntilSlot.linkWord (h : UntilSlot s a) : ApartBytes (sp s - 8) a 8 := by
   unfold sp
   rw [BitVec.sub_sub]
   exact h.link
 
-theorem FirstApart.timer (h : FirstApart s a) :
-    ∀ o ∈ timerTrace s, Independent a o := by
+theorem UntilSlot.timer (h : UntilSlot s a) :
+    ∀ o ∈ toDisable s, Independent a o := by
   intro o mem
+  rw [toDisable,List.append_assoc] at mem
   rcases List.mem_append.mp mem with front | last
   · exact h.toBeforeWait.guard o front
-  simp only [disableTrace,callTrace,List.cons_append,List.nil_append,
+  simp only [disableTrace,List.cons_append,List.nil_append,
     List.mem_cons,List.not_mem_nil,or_false] at last
-  rcases last with rfl | rfl | rfl | rfl | rfl
+  rcases last with rfl | rfl | rfl | rfl
   · exact independent_fetch (h.code.slice 63 7 (by decide +kernel))
   · exact independent_fetch (h.code.slice 70 2 (by decide +kernel))
   · exact independent_fetch (h.code.slice 72 8 (by decide +kernel))
   · exact independent_write (h.code.slice 80 5 (by decide +kernel)) h.linkWord
-  · exact (h.imports _ Site.disable.member).safe
 
-theorem FirstApart.poll (h : FirstApart s a) (mode : WaitPlan) :
-    ∀ o ∈ pollTrace s mode, Independent a o := by
+theorem UntilSlot.poll (h : UntilSlot s a) (mode : WaitPlan) :
+    ∀ o ∈ toPoll s mode, Independent a o := by
   intro o mem
   rcases List.mem_append.mp mem with pre | call
   · rcases List.mem_append.mp pre with front | setup
@@ -83,10 +85,34 @@ theorem FirstApart.poll (h : FirstApart s a) (mode : WaitPlan) :
     · exact independent_write (h.code.slice 695 11 (by decide +kernel)) h.record.flags
     · exact independent_fetch (h.code.slice 706 8 (by decide +kernel))
     · exact independent_fetch (h.code.slice 714 5 (by decide +kernel))
-  simp only [List.mem_cons,List.not_mem_nil,or_false] at call
-  rcases call with rfl | rfl
-  · exact independent_write (h.code.slice 719 5 (by decide +kernel)) h.linkWord
-  · exact (h.imports _ poll_member).safe
+  rw [List.mem_singleton] at call
+  rw [call]
+  exact independent_write (h.code.slice 719 5 (by decide +kernel)) h.linkWord
+
+theorem FirstApart.timer (h : FirstApart s a) :
+    ∀ o ∈ timerTrace s, Independent a o := by
+  have eq : timerTrace s = toDisable s ++ [Binding.trampolineTrace s.rip Site.disable.image] := by
+    simp only [timerTrace,toDisable,callTrace,List.append_assoc,List.cons_append,List.nil_append]
+    rfl
+  rw [eq]
+  intro o mem
+  rcases List.mem_append.mp mem with left | right
+  · exact h.toUntilSlot.timer o left
+  · rw [List.mem_singleton] at right
+    rw [right]
+    exact (h.imports _ Site.disable.member).safe
+
+theorem FirstApart.poll (h : FirstApart s a) (mode : WaitPlan) :
+    ∀ o ∈ pollTrace s mode, Independent a o := by
+  have eq : pollTrace s mode = toPoll s mode ++ [Binding.trampolineTrace s.rip pollImport] := by
+    simp only [pollTrace,toPoll,List.append_assoc,List.cons_append,List.nil_append]
+  rw [eq]
+  intro o mem
+  rcases List.mem_append.mp mem with left | right
+  · exact h.toUntilSlot.poll mode o left
+  · rw [List.mem_singleton] at right
+    rw [right]
+    exact (h.imports _ poll_member).safe
 
 end Timer
 

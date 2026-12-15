@@ -46,6 +46,9 @@ theorem disable_trace (d : Decision s exports c u) (mode : waitPlan s c = .timer
   rw [pos,pc]
   rfl
 
+def toDisable (s : Cpu) := guardTrace s ++ disableTrace s ++
+  [Access.mk (s.rip+80) 5 none (some (sp s-8,8))]
+
 def timerTrace (s : Cpu) := guardTrace s ++ (disableTrace s ++ callTrace s Site.disable)
 
 theorem Execution.timer (h : Execution s exports api c tr actions t)
@@ -56,6 +59,7 @@ theorem Execution.timer (h : Execution s exports api c tr actions t)
       u.rip = exports Service.cancellationState.symbol ∧
       request .cancellationState u = .cancelState 0 (sp s+168) ∧
       u.mem.readSize .q u.regs.rsp = s.rip + 85 ∧
+      Starts s api c tr (toDisable s) (beforeService Site.disable.image w) ∧
       Starts s api c tr (timerTrace s) u ∧
       Replay s.rip (continuation s) exports u rest actions t := by
   obtain ⟨v,tail,eq,d,⟨_,now,lead⟩,run⟩ := h.guard e.start layout last
@@ -66,8 +70,11 @@ theorem Execution.timer (h : Execution s exports api c tr actions t)
   unfold path at trace
   rw [disable_trace d mode pre size,trace] at prefixRun
   obtain ⟨rest,cut,back⟩ := Series.localPrefix (replay_rules layout) run last.outside prefixRun
-  refine ⟨w,rest,?_,ready,tick,call.symbol,call.arguments,call.value,⟨_,now,lead.append prefixRun⟩,back⟩
-  simp only [eq,cut,timerTrace,List.append_assoc]
+  refine ⟨w,rest,?_,ready,tick,call.symbol,call.arguments,call.value,⟨_,now,?_⟩,⟨_,now,lead.append prefixRun⟩,back⟩
+  · simp only [eq,cut,timerTrace,List.append_assoc]
+  · have raw := (lead.append pre.block).append call.steps.1.block
+    rw [disable_trace d mode pre size,invocation_access,if_neg Site.disable.normal,ready.stack,ready.site] at raw
+    exact raw
 
 end Timer
 
