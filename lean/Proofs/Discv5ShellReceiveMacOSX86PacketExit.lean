@@ -31,10 +31,10 @@ theorem packet_jump {s t : Cpu} (pc : t.rip = pcAt s.rip 173) (live : t.ms = non
   rw [encoded, step_jmp_rel 30 live (by rw [delta]; exact target), delta] at one
   rw [encoded]; exact one
 
-theorem packet_return {s u : Cpu} {exports : String → Val}
+theorem packet_return {s u : Cpu}
     (pc : u.rip = pcAt s.rip 163) (live : u.ms = none)
     (sp : u.regs.rsp = s.regs.rsp - 264) (forward : u.flags.df = false)
-    (stable : Stable s exports u.mem) (outside : ReturnOutside s)
+    (stable : ExitImage s u.mem) (outside : ReturnOutside s)
     (free : Excludes s (PacketApart u.regs.r12))
     (fit : u.regs.r14 ≤ 1280)
     (padding : Excludes s (fun a =>

@@ -55,8 +55,8 @@ theorem sender_transition {s u : Cpu}
   rw [show instruction 162 = senderStatus[2] from enc 2, final] at third
   exact ⟨_, rfl, first.append (second.append third)⟩
 
-structure OutputLoans (s u : Cpu) (exports : String → Val) : Prop where
-  stable : Stable s exports u.mem
+structure OutputLoans (s u : Cpu) : Prop where
+  stable : ExitImage s u.mem
   sp : u.regs.rsp = s.regs.rsp - 264
   forward : u.flags.df = false
   outside : ReturnOutside s
@@ -72,8 +72,8 @@ def senderMemory (u : Cpu) : Mem :=
   if u.regs.rax = 0 then idleMemory u.mem u.regs.r12 47
   else deliveredMemory u.mem u.regs.r12 u.regs.r14
 
-theorem sender_finished {s u : Cpu} {exports : String → Val}
-    (loans : OutputLoans s u exports) (pc : u.rip = LocalCall.link s.rip .endpoint)
+theorem sender_finished {s u : Cpu}
+    (loans : OutputLoans s u) (pc : u.rip = LocalCall.link s.rip .endpoint)
     (live : u.ms = none) (fit : u.regs.r14 ≤ 1280) :
     ∃ trace t, Segment s.rip (continuation s) u trace t ∧ trace.length ≤ 30 ∧
       Restored s t ∧ t.mem = senderMemory u := by

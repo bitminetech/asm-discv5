@@ -46,7 +46,7 @@ theorem payload_after_endpoint {s r t : Cpu} {bytes : List UInt8}
   rw [frame _ apart, mem, (loans i fit).link.read]
   exact copy i hi
 
-theorem transfer_readback {s u t out : Cpu} {req : ReceiveRequest}
+theorem transfer_payload {s u t : Cpu} {req : ReceiveRequest}
     {exports : String → Val} {process : ProcessView} (grant : DeliveryLoans s u process exports)
     (live : u.ms = none) (pc : u.rip = s.rip + 783)
     (volatile : NativeVolatile) (reply : NativeReceive req) (packet : Datagram)
@@ -54,12 +54,8 @@ theorem transfer_readback {s u t out : Cpu} {req : ReceiveRequest}
     (event : u.regs.r12 = s.regs.rdx) (ptr : u.regs.rsi = u.regs.r12 + 56)
     (size : u.regs.r9 = u.regs.rsp + 144) (apart : PayloadLoans u)
     (room : u.regs.r12.toNat + eventCapacity ≤ 2^64)
-    (frame : Frame (senderChild (completedReceive exports process u volatile reply)) t.mem)
-    (status : t.regs.rax = (reference packet.sender).1)
-    (address : readEndpoint t.mem (u.regs.r12 + 16) = (reference packet.sender).2)
-    (length : t.regs.r14 = reply.value) (base : t.regs.r12 = u.regs.r12)
-    (memory : out.mem = senderMemory t) :
-    EventImage s out (received .macos req reply.reply) := by
+    (frame : Frame (senderChild (completedReceive exports process u volatile reply)) t.mem) :
+    PayloadBytes t.mem s.regs.rdx (packet.bytes.take req.capacity) := by
   let h := grant.receive
   let r := completedReceive exports process u volatile reply
   obtain ⟨_, data, source, len, dest⟩ :=
@@ -86,6 +82,24 @@ theorem transfer_readback {s u t out : Cpu} {req : ReceiveRequest}
   have kept := payload_after_endpoint (s := s) (r := r) (t := t) rpc active grant.child
     bound (by rw [output]; exact room) safe dataIn frame
   rw [output, event] at kept
+  exact kept
+
+theorem transfer_readback {s u t out : Cpu} {req : ReceiveRequest}
+    {exports : String → Val} {process : ProcessView} (grant : DeliveryLoans s u process exports)
+    (live : u.ms = none) (pc : u.rip = s.rip + 783)
+    (volatile : NativeVolatile) (reply : NativeReceive req) (packet : Datagram)
+    (transfer : reply.reply = .transferred packet) (capacity : req.capacity = packetCapacity)
+    (event : u.regs.r12 = s.regs.rdx) (ptr : u.regs.rsi = u.regs.r12 + 56)
+    (size : u.regs.r9 = u.regs.rsp + 144) (apart : PayloadLoans u)
+    (room : u.regs.r12.toNat + eventCapacity ≤ 2^64)
+    (frame : Frame (senderChild (completedReceive exports process u volatile reply)) t.mem)
+    (status : t.regs.rax = (reference packet.sender).1)
+    (address : readEndpoint t.mem (u.regs.r12 + 16) = (reference packet.sender).2)
+    (length : t.regs.r14 = reply.value) (base : t.regs.r12 = u.regs.r12)
+    (memory : out.mem = senderMemory t) :
+    EventImage s out (received .macos req reply.reply) := by
+  have kept := transfer_payload (t := t) grant live pc volatile reply packet transfer capacity
+    event ptr size apart room frame
   rw [event] at address
   exact sender_image reply packet transfer capacity status address length (base.trans event) kept memory
 

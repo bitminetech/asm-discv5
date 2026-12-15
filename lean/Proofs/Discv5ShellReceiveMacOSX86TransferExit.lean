@@ -92,8 +92,8 @@ theorem receive_transferred_exit {s u : Cpu} {req : ReceiveRequest} {exports : S
     (by rw [ptr]; exact grant.fields)
     (by rw [show r.regs.rsp = _ from rsp]; exact h.buffers.map (fun _ x => x.link))
   have fit : t.regs.r14 ≤ 1280 := length ▸ (transferred_fits reply packet transferred capacity).1
-  have loans : OutputLoans s t exports :=
-    ⟨resumed, stack.trans h.sp, df.trans forward, h.outside, grant.unsupported,
+  have loans : OutputLoans s t :=
+    ⟨⟨resumed.image,resumed.saved⟩, stack.trans h.sp, df.trans forward, h.outside, grant.unsupported,
       grant.jump, h.valid, by rw [event]; exact grant.header, by rw [event]; exact grant.packet,
       by rw [event]; exact grant.padding _ fit⟩
   obtain ⟨tail, out, final, n, restored, bytes⟩ := sender_finished loans next preserved.1 fit

@@ -8,7 +8,7 @@ theorem Certified.empty {S O A B : Type} {step : S → O → S → Prop}
     (zero : checks = []) : es = [] := by
   induction h with
   | block => rfl
-  | call => contradiction
+  | call | child => contradiction
   | join _ _ left right =>
     obtain ⟨x,y⟩ := List.append_eq_nil_iff.mp zero
     rw [left x,right y];rfl
