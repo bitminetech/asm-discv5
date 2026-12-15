@@ -37,6 +37,48 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
+def AtPairPoll (s : State) (exports : String → Address) (api : Address) (samples : ClockSamples)
+    (l : Loader) (trace : Trace) (p : ProcessView) (req : ReceiveRequest)
+    (table : DescriptorTable) (q : Queue) (old : CancelState) (r : QueueOutput) (due : Nat)
+    (abi : TimerABI) (reg : Registration samples.origin due) (result : RegisterOutput reg) : Prop :=
+  let c := context s exports p
+  let k := l.advance c timebaseImport
+  let xs := firstPath s (l.flags timebaseImport.pointerSlot)
+  let events := l.events c timebaseImport
+  let out := savedBase s + 216
+  let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
+  ∃ w dest j checks v z ys more tail native,
+    BeforeImport s exports api samples trace w ∧ GuardChoice c samples k j checks ∧
+    (v.readReg64 (.gpr 24)).toNat = due ∧
+    z.mem = registerMemory c (timerRecord v.mem c.sp (v.readReg64 (.gpr 24))) reg ∧
+    Armed old table q due ∧ Owns (reserve table q) req.socket ∧
+    reg.timer.Due due ∧ reg.timer.ActivationValid samples.origin ∧
+    (old = .enabled → Ownership old ⟨.armed q due,reserve table q,old,q.handler⟩
+      ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
+    (xs ++ ys ++ tail).length ≤ 170 ∧
+    dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
+    Physical s exports api l.binder samples l.writes trace xs events dest ∧
+    Physical s exports api l.binder samples l.writes trace xs
+      (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
+    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
+      ys more (changeBytes ((j.setup c).advance c Service.installTimer.image).writes z)
+      (checks ++ (setupChecks c old abi.setup r ++ [registerCheck c v reg result abi.install])) ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys)
+      ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) (changeBytes ((j.setup c).advance c Service.installTimer.image).writes z) ∧
+    native.pc = exports (NativeService.common .poll).symbol ∧
+    request (.common .poll) native = .common (.poll (c.sp+200) 2 0xffffffff) ∧
+    PollArray c.sp (s.mem.read64 (s.readReg64 .x0)) (timerFD q) native.mem ∧
+    native.mem.read32 (c.sp+200) = readFD req ∧
+    CleanupReady c native.mem q 0 ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
+      (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) ++
+          ((j.setup c).advance c Service.installTimer.image).events c Service.pairPoll.image)
+      native
+
 theorem Execution.pair_physical (h : Execution s exports api samples trace actions t)
     (e : TimerLoans s api exports p) (layout : ExportLayout s.pc exports)
     (last : ExternalPC s.pc t.pc) (init : InitialLoader s exports p l)
@@ -49,43 +91,7 @@ theorem Execution.pair_physical (h : Execution s exports api samples trace actio
     (wait : ABICompletion)
     (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
     (socket : ∀ a, Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a → Apart a (s.readReg64 .x0) 8) :
-    let c := context s exports p
-    let k := l.advance c timebaseImport
-    let xs := firstPath s (l.flags timebaseImport.pointerSlot)
-    let events := l.events c timebaseImport
-    let out := savedBase s + 216
-    let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
-    ∃ w dest j checks v z ys more tail native,
-      BeforeImport s exports api samples trace w ∧ GuardChoice c samples k j checks ∧
-      (v.readReg64 (.gpr 24)).toNat = due ∧
-      z.mem = registerMemory c (timerRecord v.mem c.sp (v.readReg64 (.gpr 24))) reg ∧
-      Armed old table q due ∧ Owns (reserve table q) req.socket ∧
-      reg.timer.Due due ∧ reg.timer.ActivationValid samples.origin ∧
-      (old = .enabled → Ownership old ⟨.armed q due,reserve table q,old,q.handler⟩
-        ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
-      (xs ++ ys ++ tail).length ≤ 170 ∧
-      dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
-      Physical s exports api l.binder samples l.writes trace xs events dest ∧
-      Physical s exports api l.binder samples l.writes trace xs
-        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
-        (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
-        ys more (changeBytes ((j.setup c).advance c Service.installTimer.image).writes z)
-        (checks ++ (setupChecks c old abi.setup r ++ [registerCheck c v reg result abi.install])) ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys)
-        ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) (changeBytes ((j.setup c).advance c Service.installTimer.image).writes z) ∧
-      native.pc = exports (NativeService.common .poll).symbol ∧
-      request (.common .poll) native = .common (.poll (c.sp+200) 2 0xffffffff) ∧
-      PollArray c.sp (s.mem.read64 (s.readReg64 .x0)) (timerFD q) native.mem ∧
-      native.mem.read32 (c.sp+200) = readFD req ∧
-      CleanupReady c native.mem q 0 ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
-        (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) ++
-            ((j.setup c).advance c Service.installTimer.image).events c Service.pairPoll.image)
-        native := by
+    AtPairPoll s exports api samples l trace p req table q old r due abi reg result := by
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e.wait layout last init area
   obtain ⟨start,u,front,_,entry⟩ := timer_start e mode
   obtain ⟨j,checks,choice,first⟩ := decision_stage front pre entry.active loaded area

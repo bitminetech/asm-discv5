@@ -38,6 +38,50 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive (Event)
 
+def AtPairReceive (s : State) (exports : String → Address) (api : Address)
+    (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
+    (req : ReceiveRequest) (table : DescriptorTable) (q : Queue) (old : CancelState)
+    (r : QueueOutput) (due : Nat) (abi : TimerABI) (reg : Registration samples.origin due)
+    (result : RegisterOutput reg) (wait : ABICompletion) (x : BitVec 16) (y : BitVec 16)
+    (ready : x ≠ 0)
+    (output : PairOutput (PairPollResult.socket (due := due)
+      (origin := samples.origin) x y ready)) : Prop :=
+  let c := context s exports p
+  let k := l.advance c timebaseImport
+  let xs := firstPath s (l.flags timebaseImport.pointerSlot)
+  let events := l.events c timebaseImport
+  let out := savedBase s + 216
+  let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
+  ∃ w dest j checks z ys more tail native,
+    BeforeImport s exports api samples trace w ∧
+    GuardChoice c samples k j checks ∧
+    Armed old table q due ∧ Owns (reserve table q) req.socket ∧
+    reg.timer.Due due ∧ reg.timer.ActivationValid samples.origin ∧
+    Disarmed old table q due ∧ Owns table req.socket ∧
+    SavedFrame (Now.childState s) z ∧ ReadyFrame s z exports p ∧
+    LoadedAt c z ((j.polled c).released c) ∧
+    (xs ++ ys).length ≤ 226 ∧
+    dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
+    Physical s exports api l.binder samples l.writes trace xs events dest ∧
+    Physical s exports api l.binder samples l.writes trace xs
+      (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
+    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
+      ys more (changeBytes ((j.polled c).released c).writes z)
+      ((checks ++ pollChecks c old abi r reg result wait output) ++
+        releaseChecks c old q abi.release) ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys)
+      ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) (changeBytes ((j.polled c).released c).writes z) ∧
+    (xs ++ ys ++ tail).length ≤ 246 ∧ native.pc = exports (NativeService.common .receive).symbol ∧
+    request (.common .receive) native = receiveArg c req ∧
+    native.mem.read32 (c.sp+192) = BitVec.ofNat 32 req.addressCapacity ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
+      (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) ++ ((j.polled c).released c).events c receiveImport)
+      native
+
 theorem Execution.receiving_physical {x y : BitVec 16} {ready : x ≠ 0}
     (h : Execution s exports api samples trace actions t)
     (e : TimerLoans s api exports p) (layout : ExportLayout s.pc exports)
@@ -53,41 +97,7 @@ theorem Execution.receiving_physical {x y : BitVec 16} {ready : x ≠ 0}
     (receive : ABICompletion)
     (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
     (socket : ∀ a, Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a → Apart a (s.readReg64 .x0) 8) :
-    let c := context s exports p
-    let k := l.advance c timebaseImport
-    let xs := firstPath s (l.flags timebaseImport.pointerSlot)
-    let events := l.events c timebaseImport
-    let out := savedBase s + 216
-    let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
-    ∃ w dest j checks z ys more tail native,
-      BeforeImport s exports api samples trace w ∧
-      GuardChoice c samples k j checks ∧
-      Armed old table q due ∧ Owns (reserve table q) req.socket ∧
-      reg.timer.Due due ∧ reg.timer.ActivationValid samples.origin ∧
-      Disarmed old table q due ∧ Owns table req.socket ∧
-      SavedFrame (Now.childState s) z ∧ ReadyFrame s z exports p ∧
-      LoadedAt c z ((j.polled c).released c) ∧
-      (xs ++ ys).length ≤ 226 ∧
-      dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
-      Physical s exports api l.binder samples l.writes trace xs events dest ∧
-      Physical s exports api l.binder samples l.writes trace xs
-        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
-        (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
-        ys more (changeBytes ((j.polled c).released c).writes z)
-        ((checks ++ pollChecks c old abi r reg result wait output) ++
-          releaseChecks c old q abi.release) ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys)
-        ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) (changeBytes ((j.polled c).released c).writes z) ∧
-      (xs ++ ys ++ tail).length ≤ 246 ∧ native.pc = exports (NativeService.common .receive).symbol ∧
-      request (.common .receive) native = receiveArg c req ∧
-      native.mem.read32 (c.sp+192) = BitVec.ofNat 32 req.addressCapacity ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
-        (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) ++ ((j.polled c).released c).events c receiveImport)
-        native := by
+    AtPairReceive s exports api samples l trace p req table q old r due abi reg result wait x y ready output := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,armed,kept,time,valid,free,owned,saved,frameV,
     loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.socket_physical e layout last init mode head frame b apart fresh owner old abi opened

@@ -31,6 +31,29 @@ variable {tr : Trace}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
+def AtTimerEnable (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
+    (tr : Trace) (p : ProcessView) (req : ReceiveRequest) (table : DescriptorTable) (q : Queue)
+    (old : CancelState) (r : QueueOutput) (due : Nat) (abi : SetupABI) : Prop :=
+  let k := l.installed s exports
+  ∃ u v ys events tail dest, Decision s exports c u ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
+    v.regs.r15.toNat = due ∧ OwnsQueue old table q ∧ Owns (reserve table q) req.socket ∧
+    (old = .enabled → Ownership old ⟨.callable q,reserve table q,old,q.handler⟩
+      ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
+    (guardTrace s ++ ys ++ tail).length ≤ 52 ∧
+    Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
+        (changeBytes k.writes v) (installChecks s p old abi r) ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
+      (changeBytes k.writes v) ∧
+    dest.rip = exports Service.cancellationState.symbol ∧
+    request .cancellationState dest = .cancelState (cancelWord old) 0 ∧
+    Binding.SameBytes (Binding.overlay (k.advance s exports afterInstall.site.image).writes
+      (pushed s 194 v.mem)) dest.mem ∧
+    CleanupReady s exports p dest.mem old q 0 ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
+      (events ++ k.events s afterInstall.site.image) dest
+
 theorem Execution.enable_timer_physical (h : Execution s exports api c tr actions t)
     (e : Entry s exports p api rights req) (targets : CleanupTargets s)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip)
@@ -39,25 +62,7 @@ theorem Execution.enable_timer_physical (h : Execution s exports api c tr action
     (owner : Owns table req.socket)
     (init : InitialLoader s exports l) (area : LoadArea s p)
     (handler : HandlerArea s p) :
-    let k := l.installed s exports
-    ∃ u v ys events tail dest, Decision s exports c u ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
-      v.regs.r15.toNat = due ∧ OwnsQueue old table q ∧ Owns (reserve table q) req.socket ∧
-      (old = .enabled → Ownership old ⟨.callable q,reserve table q,old,q.handler⟩
-        ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
-      (guardTrace s ++ ys ++ tail).length ≤ 52 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
-        (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
-          (changeBytes k.writes v) (installChecks s p old abi r) ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
-        (changeBytes k.writes v) ∧
-      dest.rip = exports Service.cancellationState.symbol ∧
-      request .cancellationState dest = .cancelState (cancelWord old) 0 ∧
-      Binding.SameBytes (Binding.overlay (k.advance s exports afterInstall.site.image).writes
-        (pushed s 194 v.mem)) dest.mem ∧
-      CleanupReady s exports p dest.mem old q 0 ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
-        (events ++ k.events s afterInstall.site.image) dest := by
+    AtTimerEnable s exports api c l tr p req table q old r due abi := by
   obtain ⟨u,_,_,d,_,loaded,entry⟩ := h.loaded_guard e layout last init
   obtain ⟨_,v,_,_,ready,tick,held,first⟩ :=
     installed_stage e.layout d mode e.failed old abi opened loc loaded area handler

@@ -33,18 +33,22 @@ open Discv5.Zero.X86_64 (Grants)
 variable {rights : Clock.Rights} {tr : Trace} {poll : SocketPoll (waitPlan s c)}
     {out : PollOutput}
 
+def AtSinglePoll (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
+    (tr : Trace) : Prop :=
+  ∃ u tail native, Decision s exports c u ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧ (guardTrace s ++ tail).length ≤ 20 ∧
+    native.rip = exports Service.poll.symbol ∧
+    request .poll native = singleRequest s (waitPlan s c) ∧ SingleRecord s (sp s) native.mem ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ tail)
+      (l.events s pollImport) native
+
 theorem Execution.single_poll_physical
     (h : Execution s exports api c tr actions t)
     (e : Entry s exports p api rights req)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip)
     (init : InitialLoader s exports l) (area : LoadArea s p) (socket : SocketArea s)
     (select : NoTimer (waitPlan s c)) (wait : NativeVolatile) :
-    ∃ u tail native, Decision s exports c u ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧ (guardTrace s ++ tail).length ≤ 20 ∧
-      native.rip = exports Service.poll.symbol ∧
-      request .poll native = singleRequest s (waitPlan s c) ∧ SingleRecord s (sp s) native.mem ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ tail)
-        (l.events s pollImport) native := by
+    AtSinglePoll s exports api c l tr := by
   obtain ⟨u,_,_,d,_,loaded,entry⟩ := h.loaded_guard e layout last init
   obtain ⟨tail,native,n,enter,arg,data,run⟩ :=
     single_arrival d e.start.setup.call select e.layout loaded area socket wait

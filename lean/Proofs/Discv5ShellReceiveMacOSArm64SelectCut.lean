@@ -38,6 +38,47 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
+def AtSelectCall (s : State) (exports : String → Address) (api : Address)
+    (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
+    (req : ReceiveRequest) (table : DescriptorTable) (q : Queue) (due : Nat)
+    (f : Fallback samples due q) (bitmap : Address) : Prop :=
+  let c := context s exports p
+  let k := l.advance c timebaseImport
+  let xs := firstPath s (l.flags timebaseImport.pointerSlot)
+  let events := l.events c timebaseImport
+  let out := savedBase s + 216
+  let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
+  let x := readFD req
+  let y := timerFD q
+  ∃ w dest j checks z ys more tail native,
+    BeforeImport s exports api samples trace w ∧ GuardChoice c samples k j checks ∧
+    Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
+    f.reg.timer.Due due ∧ f.reg.timer.ActivationValid samples.origin ∧
+    (f.old = .enabled → Ownership f.old ⟨.armed q due,reserve table q,f.old,q.handler⟩
+      ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
+    (xs ++ ys ++ tail).length ≤ 255 ∧
+    dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
+    Physical s exports api l.binder samples l.writes trace xs events dest ∧
+    Physical s exports api l.binder samples l.writes trace xs
+      (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
+    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
+      ys more (changeBytes ((j.polled c).prepared c).writes z)
+      ((checks ++ pollChecks c f.old f.abi f.opened f.reg f.result f.wait f.output) ++
+        prepareChecks c f.old f.choice bitmap x y) ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys)
+      ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) (changeBytes ((j.polled c).prepared c).writes z) ∧
+    native.pc = exports (NativeService.common .select).symbol ∧
+    request (.common .select) native = waitSet bitmap x y ∧
+    SetImage native.mem bitmap x.toNat y.toNat ∧ SetSpace c native.mem bitmap x y ∧
+    (∃ size, PairBounds x y size) ∧ CleanupReady c native.mem q bitmap ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
+      (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) ++
+          ((j.polled c).prepared c).events c Service.selectWait.image) native
+
 theorem Execution.select_wait_physical {bitmap : Address}
     (h : Execution s exports api samples trace actions t)
     (e : SelectLoans s api exports p req table q bitmap)
@@ -46,42 +87,7 @@ theorem Execution.select_wait_physical {bitmap : Address}
     (mode : samples.wait s = .timer due) (f : Fallback samples due q)
     (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
     (socket : SocketBytes s) (heap : BitmapArea (context s exports p) bitmap (readFD req) (timerFD q)) :
-    let c := context s exports p
-    let k := l.advance c timebaseImport
-    let xs := firstPath s (l.flags timebaseImport.pointerSlot)
-    let events := l.events c timebaseImport
-    let out := savedBase s + 216
-    let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
-    let x := readFD req
-    let y := timerFD q
-    ∃ w dest j checks z ys more tail native,
-      BeforeImport s exports api samples trace w ∧ GuardChoice c samples k j checks ∧
-      Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
-      f.reg.timer.Due due ∧ f.reg.timer.ActivationValid samples.origin ∧
-      (f.old = .enabled → Ownership f.old ⟨.armed q due,reserve table q,f.old,q.handler⟩
-        ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
-      (xs ++ ys ++ tail).length ≤ 255 ∧
-      dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
-      Physical s exports api l.binder samples l.writes trace xs events dest ∧
-      Physical s exports api l.binder samples l.writes trace xs
-        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
-        (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
-        ys more (changeBytes ((j.polled c).prepared c).writes z)
-        ((checks ++ pollChecks c f.old f.abi f.opened f.reg f.result f.wait f.output) ++
-          prepareChecks c f.old f.choice bitmap x y) ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys)
-        ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) (changeBytes ((j.polled c).prepared c).writes z) ∧
-      native.pc = exports (NativeService.common .select).symbol ∧
-      request (.common .select) native = waitSet bitmap x y ∧
-      SetImage native.mem bitmap x.toNat y.toNat ∧ SetSpace c native.mem bitmap x y ∧
-      (∃ size, PairBounds x y size) ∧ CleanupReady c native.mem q bitmap ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
-        (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) ++
-            ((j.polled c).prepared c).events c Service.selectWait.image) native := by
+    AtSelectCall s exports api samples l trace p req table q due f bitmap := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,guard,⟨start,run⟩,saved,active,grant,memory,route,clear,
     resource,retained,time,valid,loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.poll_physical e.entry layout last init mode e.layout e.frame e.buffers e.apart e.fresh e.owner

@@ -35,6 +35,39 @@ variable {api : Address} {exports : String → Address} {p : ProcessView}
     {samples : ClockSamples} {trace : Trace} {actions : List Action}
     {poll : SocketPoll (samples.wait s)} {output : PollOutput}
 
+def AtSingleReceive (s : State) (exports : String → Address) (api : Address)
+    (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
+    (req : ReceiveRequest) (wait : ABICompletion) (output : PollOutput) : Prop :=
+  let c := context s exports p
+  let k := l.advance c timebaseImport
+  let xs := firstPath s (l.flags timebaseImport.pointerSlot)
+  let events := l.events c timebaseImport
+  let out := savedBase s + 216
+  let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
+  ∃ w dest j checks z ys more tail native,
+    BeforeImport s exports api samples trace w ∧ GuardChoice c samples k j checks ∧
+    ReadyFrame s z exports p ∧ (xs ++ ys ++ tail).length ≤ 96 ∧
+    dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
+    Physical s exports api l.binder samples l.writes trace xs events dest ∧
+    Physical s exports api l.binder samples l.writes trace xs
+      (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
+    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
+      ys more (changeBytes (j.advance c pollImport).writes z)
+      (checks ++ [singleCheck c ((s.mem.read64 (s.readReg64 .x0)).truncate 32)
+        (samples.wait s) wait output]) ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys)
+      ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) (changeBytes (j.advance c pollImport).writes z) ∧
+    native.pc = exports (NativeService.common .receive).symbol ∧
+    request (.common .receive) native = receiveArg c req ∧
+    native.mem.read32 (c.sp+192) = BitVec.ofNat 32 req.addressCapacity ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
+      (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) ++ (j.advance c pollImport).events c receiveImport)
+      native
+
 theorem Execution.single_receiving_physical
     (h : Execution s exports api samples trace actions t)
     (e : WaitLoans s api exports p) (layout : ExportLayout s.pc exports)
@@ -44,35 +77,7 @@ theorem Execution.single_receiving_physical
     (tls : ∀ i < 272, Apart (savedBase s + BitVec.ofNat 64 i) p.errnoAddress 4)
     (wait : ABICompletion) (native : output.Matches poll)
     (ready : pollDest poll = 180) (receive : ABICompletion) :
-    let c := context s exports p
-    let k := l.advance c timebaseImport
-    let xs := firstPath s (l.flags timebaseImport.pointerSlot)
-    let events := l.events c timebaseImport
-    let out := savedBase s + 216
-    let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
-    ∃ w dest j checks z ys more tail native,
-      BeforeImport s exports api samples trace w ∧ GuardChoice c samples k j checks ∧
-      ReadyFrame s z exports p ∧ (xs ++ ys ++ tail).length ≤ 96 ∧
-      dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
-      Physical s exports api l.binder samples l.writes trace xs events dest ∧
-      Physical s exports api l.binder samples l.writes trace xs
-        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
-        (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
-        ys more (changeBytes (j.advance c pollImport).writes z)
-        (checks ++ [singleCheck c ((s.mem.read64 (s.readReg64 .x0)).truncate 32)
-          (samples.wait s) wait output]) ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys)
-        ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) (changeBytes (j.advance c pollImport).writes z) ∧
-      native.pc = exports (NativeService.common .receive).symbol ∧
-      request (.common .receive) native = receiveArg c req ∧
-      native.mem.read32 (c.sp+192) = BitVec.ofNat 32 req.addressCapacity ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
-        (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) ++ (j.advance c pollImport).events c receiveImport)
-        native := by
+    AtSingleReceive s exports api samples l trace p req wait output := by
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e layout last init area
   obtain ⟨u,j,checks,choice,header,active,space,target,access,fd,first⟩ :=
     single_decision e pre loaded area socket b

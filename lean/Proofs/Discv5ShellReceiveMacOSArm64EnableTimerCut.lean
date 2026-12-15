@@ -37,6 +37,42 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
+def AtTimerEnable (s : State) (exports : String → Address) (api : Address)
+    (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
+    (req : ReceiveRequest) (table : DescriptorTable) (q : Queue) (old : CancelState)
+    (r : QueueOutput) (abi : SetupABI) : Prop :=
+  let c := context s exports p
+  let k := l.advance c timebaseImport
+  let xs := firstPath s (l.flags timebaseImport.pointerSlot)
+  let events := l.events c timebaseImport
+  let out := savedBase s + 216
+  let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
+  ∃ w dest j checks z ys more tail native,
+    BeforeImport s exports api samples trace w ∧ GuardChoice c samples k j checks ∧
+    OwnsQueue old table q ∧
+    Owns (reserve table q) req.socket ∧
+    (old = .enabled → Ownership old ⟨.callable q,reserve table q,old,q.handler⟩
+      ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
+    (xs ++ ys ++ tail).length ≤ 117 ∧
+    dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
+    Physical s exports api l.binder samples l.writes trace xs events dest ∧
+    Physical s exports api l.binder samples l.writes trace xs
+      (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
+    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
+      ys more (changeBytes (j.beforeEnable c).writes z) (checks ++ beforeEnableChecks c old abi r) ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys)
+      ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) (changeBytes (j.beforeEnable c).writes z) ∧
+    native.pc = exports (NativeService.common .cancellationState).symbol ∧
+    request (.common .cancellationState) native = .common (.cancelState (cancelWord old) 0) ∧
+    CleanupReady c native.mem q 0 ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
+      (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) ++ (j.beforeEnable c).events c Service.enableTimer.image)
+      native
+
 theorem Execution.enable_timer_physical (h : Execution s exports api samples trace actions t)
     (e : TimerLoans s api exports p) (layout : ExportLayout s.pc exports)
     (last : ExternalPC s.pc t.pc) (init : InitialLoader s exports p l)
@@ -45,37 +81,7 @@ theorem Execution.enable_timer_physical (h : Execution s exports api samples tra
     (fresh : Fresh table q) (owner : Owns table req.socket)
     (old : CancelState) (abi : SetupABI) (opened : r.opened q)
     (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p)) :
-    let c := context s exports p
-    let k := l.advance c timebaseImport
-    let xs := firstPath s (l.flags timebaseImport.pointerSlot)
-    let events := l.events c timebaseImport
-    let out := savedBase s + 216
-    let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
-    ∃ w dest j checks z ys more tail native,
-      BeforeImport s exports api samples trace w ∧ GuardChoice c samples k j checks ∧
-      OwnsQueue old table q ∧
-      Owns (reserve table q) req.socket ∧
-      (old = .enabled → Ownership old ⟨.callable q,reserve table q,old,q.handler⟩
-        ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
-      (xs ++ ys ++ tail).length ≤ 117 ∧
-      dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
-      Physical s exports api l.binder samples l.writes trace xs events dest ∧
-      Physical s exports api l.binder samples l.writes trace xs
-        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
-        (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
-        ys more (changeBytes (j.beforeEnable c).writes z) (checks ++ beforeEnableChecks c old abi r) ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys)
-        ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) (changeBytes (j.beforeEnable c).writes z) ∧
-      native.pc = exports (NativeService.common .cancellationState).symbol ∧
-      request (.common .cancellationState) native = .common (.cancelState (cancelWord old) 0) ∧
-      CleanupReady c native.mem q 0 ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
-        (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) ++ (j.beforeEnable c).events c Service.enableTimer.image)
-        native := by
+    AtTimerEnable s exports api samples l trace p req table q old r abi := by
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e.wait layout last init area
   obtain ⟨start,u,front,_,entry⟩ := timer_start e mode
   obtain ⟨j,checks,choice,first⟩ := decision_stage front pre entry.active loaded area

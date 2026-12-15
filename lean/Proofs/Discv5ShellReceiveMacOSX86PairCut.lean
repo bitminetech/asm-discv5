@@ -31,6 +31,30 @@ variable {tr : Trace}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
+def AtPairPoll (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
+    (tr : Trace) (p : ProcessView) (req : ReceiveRequest) (table : DescriptorTable) (q : Queue)
+    (old : CancelState) (r : QueueOutput) (due : Nat) (abi : PollABI)
+    (reg : Registration c.value.toNat due) (result : RegisterOutput reg) : Prop :=
+  let k := (l.setup s exports).advance s exports Site.arm.image
+  ∃ u w v ys events tail dest, Decision s exports c u ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
+    w.regs.r15.toNat = due ∧ v.mem = registerMemory s p (pushed s 304 (registerInput s w)) reg ∧
+    Armed old table q due ∧ Owns (reserve table q) req.socket ∧
+    reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
+    (old = .enabled → Ownership old ⟨.armed q due,reserve table q,old,q.handler⟩
+      ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
+    (guardTrace s ++ ys ++ tail).length ≤ 94 ∧
+    Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
+        (changeBytes k.writes v) (setupChecks s p old abi.timer.setup r ++
+          [registerCheck s p q result abi.timer.register]) ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
+      (changeBytes k.writes v) ∧
+    dest.rip = exports Service.poll.symbol ∧ request .poll dest = pairArgs s ∧
+    PairInput s q dest.mem ∧ CleanupReady s exports p dest.mem old q 0 ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
+      (events ++ k.events s Site.pair.image) dest
+
 theorem Execution.pair_physical (h : Execution s exports api c tr actions t)
     (e : Entry s exports p api rights req) (targets : Targets s)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip)
@@ -40,25 +64,7 @@ theorem Execution.pair_physical (h : Execution s exports api c tr actions t)
     (ok : reg.copyout = some (registrationReceipt 0)) (back : CleanupTargets s)
     (init : InitialLoader s exports l) (area : LoadArea s p)
     (handler : HandlerArea s p) (socket : SocketArea s) :
-    let k := (l.setup s exports).advance s exports Site.arm.image
-    ∃ u w v ys events tail dest, Decision s exports c u ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
-      w.regs.r15.toNat = due ∧ v.mem = registerMemory s p (pushed s 304 (registerInput s w)) reg ∧
-      Armed old table q due ∧ Owns (reserve table q) req.socket ∧
-      reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
-      (old = .enabled → Ownership old ⟨.armed q due,reserve table q,old,q.handler⟩
-        ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
-      (guardTrace s ++ ys ++ tail).length ≤ 94 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
-        (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
-          (changeBytes k.writes v) (setupChecks s p old abi.timer.setup r ++
-            [registerCheck s p q result abi.timer.register]) ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
-        (changeBytes k.writes v) ∧
-      dest.rip = exports Service.poll.symbol ∧ request .poll dest = pairArgs s ∧
-      PairInput s q dest.mem ∧ CleanupReady s exports p dest.mem old q 0 ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
-        (events ++ k.events s Site.pair.image) dest := by
+    AtPairPoll s exports api c l tr p req table q old r due abi reg result := by
   obtain ⟨u,_,_,d,_,loaded,entry⟩ := h.loaded_guard e layout last init
   obtain ⟨_,_,_,w,_,_,_,ready,tick,held,first⟩ :=
     setup_stage e.layout d mode e.failed old abi.timer.setup opened loc loaded area handler

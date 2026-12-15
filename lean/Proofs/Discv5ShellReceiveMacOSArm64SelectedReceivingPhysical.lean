@@ -41,6 +41,49 @@ open Discv5.ShellReceive.MacOSQueue (Ownership)
 
 open Discv5.ShellReceive (Event)
 
+def AtSelectedReceive (s : State) (exports : String → Address) (api : Address)
+    (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
+    (req : ReceiveRequest) (table : DescriptorTable) (q : Queue) (due : Nat)
+    (f : Fallback samples due q) (bitmap : Address) (timer : Bool)
+    (outcome : SelectOutput (SelectCompletion.socket (due := due)
+      (origin := samples.origin) timer)) : Prop :=
+  let c := context s exports p
+  let k := l.advance c timebaseImport
+  let xs := firstPath s (l.flags timebaseImport.pointerSlot)
+  let events := l.events c timebaseImport
+  let out := savedBase s + 216
+  let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
+  ∃ w dest j checks z ys more tail native,
+    BeforeImport s exports api samples trace w ∧
+    GuardChoice c samples k j checks ∧
+    Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
+    f.reg.timer.Due due ∧ f.reg.timer.ActivationValid samples.origin ∧
+    Disarmed f.old table q due ∧ Owns table req.socket ∧
+    SavedFrame (Now.childState s) z ∧ ReadyFrameFor s z exports p (heapWrites s p bitmap (readFD req) (timerFD q)) ∧
+    LoadedAt c z (((j.polled c).selected c).heapReleased c) ∧
+    (xs ++ ys).length ≤ 328 ∧
+    dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
+    Physical s exports api l.binder samples l.writes trace xs events dest ∧
+    Physical s exports api l.binder samples l.writes trace xs
+      (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
+    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
+      ys more (changeBytes (((j.polled c).selected c).heapReleased c).writes z)
+      (((checks ++ pollChecks c f.old f.abi f.opened f.reg f.result f.wait f.output) ++
+        selectChecks c f.old f.choice bitmap (readFD req) (timerFD q) outcome) ++
+        heapReleaseChecks c f.old q bitmap f.free f.abi.release) ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys)
+      ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) (changeBytes (((j.polled c).selected c).heapReleased c).writes z) ∧
+    (xs ++ ys ++ tail).length ≤ 348 ∧ native.pc = exports (NativeService.common .receive).symbol ∧
+    request (.common .receive) native = receiveArg c req ∧
+    native.mem.read32 (c.sp+192) = BitVec.ofNat 32 req.addressCapacity ∧
+    Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
+      (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+        samples.scale (copy dest.mem))]) ++ more) ++ (((j.polled c).selected c).heapReleased c).events c receiveImport)
+      native
+
 theorem Execution.selected_receiving_physical {timer : Bool} {bitmap : Address}
     (h : Execution s exports api samples trace actions t)
     (e : SelectLoans s api exports p req table q bitmap)
@@ -52,42 +95,7 @@ theorem Execution.selected_receiving_physical {timer : Bool} {bitmap : Address}
     (outcome : SelectOutput (SelectCompletion.socket (due := due) (origin := samples.origin) timer))
     (room : NestedArea (context s exports p)) (write : NestedWrite (context s exports p) s.mem)
     (receive : ABICompletion) (sep : SetSeparate s bitmap req q) :
-    let c := context s exports p
-    let k := l.advance c timebaseImport
-    let xs := firstPath s (l.flags timebaseImport.pointerSlot)
-    let events := l.events c timebaseImport
-    let out := savedBase s + 216
-    let copy := fun m => timebaseReturn m out samples.params.numerator samples.params.denominator
-    ∃ w dest j checks z ys more tail native,
-      BeforeImport s exports api samples trace w ∧
-      GuardChoice c samples k j checks ∧
-      Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
-      f.reg.timer.Due due ∧ f.reg.timer.ActivationValid samples.origin ∧
-      Disarmed f.old table q due ∧ Owns table req.socket ∧
-      SavedFrame (Now.childState s) z ∧ ReadyFrameFor s z exports p (heapWrites s p bitmap (readFD req) (timerFD q)) ∧
-      LoadedAt c z (((j.polled c).selected c).heapReleased c) ∧
-      (xs ++ ys).length ≤ 328 ∧
-      dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
-      Physical s exports api l.binder samples l.writes trace xs events dest ∧
-      Physical s exports api l.binder samples l.writes trace xs
-        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
-        (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
-        ys more (changeBytes (((j.polled c).selected c).heapReleased c).writes z)
-        (((checks ++ pollChecks c f.old f.abi f.opened f.reg f.result f.wait f.output) ++
-          selectChecks c f.old f.choice bitmap (readFD req) (timerFD q) outcome) ++
-          heapReleaseChecks c f.old q bitmap f.free f.abi.release) ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys)
-        ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) (changeBytes (((j.polled c).selected c).heapReleased c).writes z) ∧
-      (xs ++ ys ++ tail).length ≤ 348 ∧ native.pc = exports (NativeService.common .receive).symbol ∧
-      request (.common .receive) native = receiveArg c req ∧
-      native.mem.read32 (c.sp+192) = BitVec.ofNat 32 req.addressCapacity ∧
-      Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
-        (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-          samples.scale (copy dest.mem))]) ++ more) ++ (((j.polled c).selected c).heapReleased c).events c receiveImport)
-        native := by
+    AtSelectedReceive s exports api samples l trace p req table q due f bitmap timer outcome := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,armed,kept,time,valid,free,owned,saved,frameV,
     loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.selected_socket_physical e layout last init mode f area handler socket heap outcome room write

@@ -34,6 +34,25 @@ open Discv5.Zero.X86_64 (Grants)
 variable {rights : Clock.Rights} {tr : Trace} {poll : SocketPoll (waitPlan s c)}
     {out : PollOutput}
 
+def AtSingleReceive (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
+    (tr : Trace) (p : ProcessView) (req : ReceiveRequest) (wait : NativeVolatile)
+    (out : PollOutput) : Prop :=
+  let k := l.advance s exports pollImport
+  ∃ u v ys events tail dest, Decision s exports c u ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
+    At s exports v 741 ∧ v.regs.r13 = 0 ∧
+    (guardTrace s ++ ys ++ tail).length ≤ 38 ∧
+    Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
+        (changeBytes k.writes v) [singleCheck s p (waitPlan s c) wait out] ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
+      (changeBytes k.writes v) ∧
+    dest.rip = exports Service.receive.symbol ∧
+    request .receive dest = receiveArg s req ∧
+    dest.mem.readSize .d (sp s+144) = BitVec.ofNat 64 req.addressCapacity ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
+      (events ++ k.events s receiveImport) dest
+
 theorem Execution.single_receiving_physical
     (h : Execution s exports api c tr actions t)
     (e : Entry s exports p api rights req)
@@ -41,21 +60,7 @@ theorem Execution.single_receiving_physical
     (init : InitialLoader s exports l) (area : LoadArea s p) (socket : SocketArea s)
     (select : NoTimer (waitPlan s c)) (wait : NativeVolatile) (native : out.Matches poll)
     (ready : pollTarget s.rip poll = s.rip + 741) (receive : NativeVolatile) :
-    let k := l.advance s exports pollImport
-    ∃ u v ys events tail dest, Decision s exports c u ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
-      At s exports v 741 ∧ v.regs.r13 = 0 ∧
-      (guardTrace s ++ ys ++ tail).length ≤ 38 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
-        (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
-          (changeBytes k.writes v) [singleCheck s p (waitPlan s c) wait out] ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
-        (changeBytes k.writes v) ∧
-      dest.rip = exports Service.receive.symbol ∧
-      request .receive dest = receiveArg s req ∧
-      dest.mem.readSize .d (sp s+144) = BitVec.ofNat 64 req.addressCapacity ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
-        (events ++ k.events s receiveImport) dest := by
+    AtSingleReceive s exports api c l tr p req wait out := by
   obtain ⟨u,_,_,d,_,loaded,entry⟩ := h.loaded_guard e layout last init
   obtain ⟨v,call,r,hv,pc,zero,mem,response,stage⟩ :=
     single_poll_stage d e.layout e.start.setup select loaded area socket wait native

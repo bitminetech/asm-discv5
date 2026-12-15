@@ -32,6 +32,29 @@ variable {tr : Trace}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
+def AtSelectCall (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
+    (tr : Trace) (p : ProcessView) (req : ReceiveRequest) (table : DescriptorTable) (q : Queue)
+    (due : Nat) (f : Fallback c due q) (bitmap : Val) (abi : SelectABI) : Prop :=
+  let k := (l.polled s exports).prepared s exports
+  ∃ u v ys events tail dest, Decision s exports c u ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
+    Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
+    f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
+    (f.old = .enabled → Ownership f.old ⟨.armed q due,reserve table q,f.old,q.handler⟩
+      ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
+    (guardTrace s ++ ys ++ tail).length ≤ 152 ∧
+    Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
+        (changeBytes k.writes v) (pollChecks s p f.old q f.abi.poll f.opened f.result f.output ++
+          prepareChecks s p f.old f.choice abi.enable bitmap (socketWord s) q.fd.toBitVec) ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
+      (changeBytes k.writes v) ∧
+    dest.rip = exports Service.select.symbol ∧ request .select dest = waitSet bitmap (socketWord s) q.fd.toBitVec ∧
+    ReadySet s p f.old q bitmap (socketWord s) dest.mem ∧
+    (∃ size, PairBounds (socketWord s) q.fd.toBitVec size) ∧ CleanupReady s exports p dest.mem f.old q bitmap ∧
+    Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
+      (events ++ k.events s Site.selectWait.image) dest
+
 theorem Execution.select_wait_physical {bitmap : Val}
     (h : Execution s exports api c tr actions t)
     (e : RetryLoans s exports p api rights req table q)
@@ -41,25 +64,7 @@ theorem Execution.select_wait_physical {bitmap : Val}
     (handler : HandlerArea s p) (socket : SocketArea s)
     (space : SetSpace s p bitmap (socketWord s) q.fd.toBitVec)
     (heap : BitmapArea s p bitmap (socketWord s) q.fd.toBitVec) (abi : SelectABI) :
-    let k := (l.polled s exports).prepared s exports
-    ∃ u v ys events tail dest, Decision s exports c u ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
-      Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
-      f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
-      (f.old = .enabled → Ownership f.old ⟨.armed q due,reserve table q,f.old,q.handler⟩
-        ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
-      (guardTrace s ++ ys ++ tail).length ≤ 152 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
-        (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
-          (changeBytes k.writes v) (pollChecks s p f.old q f.abi.poll f.opened f.result f.output ++
-            prepareChecks s p f.old f.choice abi.enable bitmap (socketWord s) q.fd.toBitVec) ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
-        (changeBytes k.writes v) ∧
-      dest.rip = exports Service.select.symbol ∧ request .select dest = waitSet bitmap (socketWord s) q.fd.toBitVec ∧
-      ReadySet s p f.old q bitmap (socketWord s) dest.mem ∧
-      (∃ size, PairBounds (socketWord s) q.fd.toBitVec size) ∧ CleanupReady s exports p dest.mem f.old q bitmap ∧
-      Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
-        (events ++ k.events s Site.selectWait.image) dest := by
+    AtSelectCall s exports api c l tr p req table q due f bitmap abi := by
   obtain ⟨u,v,ys,events,size,d,guardRun,held,armed,kept,time,valid,point,err,zero,fd,b,loaded,len,cert,path⟩ :=
     h.retry_physical e layout last mode f init area handler socket
   obtain ⟨_,z,_,_,atCall,ready,_,_,args,stage⟩ :=
