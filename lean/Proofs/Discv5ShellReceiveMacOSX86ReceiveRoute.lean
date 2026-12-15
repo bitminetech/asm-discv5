@@ -128,14 +128,13 @@ theorem sender_call_state (s : Cpu) (live : s.ms = none) :
   simpa [senderCallState, testRet, Cpu.setRip, BitVec.add_assoc, BitVec.reduceAdd] using args
 
 set_option maxRecDepth 4096 in
-theorem native_sign_segment {base stop : Val} {s : Cpu}
+theorem sign_dispatch {base stop : Val} {s : Cpu}
     (live : s.ms = none) (image : loaded s.mem base linkedBody)
     (pc : s.rip = pcAt base 154)
     (before : pcAt base 154 ≠ stop) (during : pcAt base 155 ≠ stop)
-    (landing : canonical (s.rip + 3 + 2 + 73) = true)
-    (positive : s.regs.rax.msb = false) :
+    (landing : canonical (s.rip + 3 + 2 + 73) = true) :
     ∃ trace, trace.length = 2 ∧ Segment base stop s trace
-      ((testRet s .q .rax 3).setRip (s.rip + 5)) := by
+      ((testRet s .q .rax 3).setRip (if s.regs.rax.msb then s.rip + 78 else s.rip + 5)) := by
   let middle := step (instruction 154) s
   have first : middle = testRet s .q .rax 3 := by
     unfold middle
@@ -152,10 +151,34 @@ theorem native_sign_segment {base stop : Val} {s : Cpu}
   have start := actual_step live (pc ▸ before) image 154 pc
   have next := actual_step (s := middle) middleLive (middlePC ▸ during) (middleMem ▸ image) 155 middlePC
   have result := native_sign_execution s live landing
-  rw [positive] at result
-  simp only [Bool.false_eq_true, if_false] at result
   have destination : step (instruction 155) middle = _ := result
   exact ⟨_, rfl, destination ▸ start.append next⟩
+
+theorem native_sign_segment {base stop : Val} {s : Cpu}
+    (live : s.ms = none) (image : loaded s.mem base linkedBody)
+    (pc : s.rip = pcAt base 154)
+    (before : pcAt base 154 ≠ stop) (during : pcAt base 155 ≠ stop)
+    (landing : canonical (s.rip + 3 + 2 + 73) = true)
+    (positive : s.regs.rax.msb = false) :
+    ∃ trace, trace.length = 2 ∧ Segment base stop s trace
+      ((testRet s .q .rax 3).setRip (s.rip + 5)) := by
+  simpa only [positive, Bool.false_eq_true, if_false] using
+    sign_dispatch live image pc before during landing
+
+theorem negative_result_segment {base stop : Val} {s : Cpu}
+    (live : s.ms = none) (image : loaded s.mem base linkedBody)
+    (pc : s.rip = pcAt base 154)
+    (before : pcAt base 154 ≠ stop) (during : pcAt base 155 ≠ stop)
+    (target : canonical (base + 866) = true)
+    (negative : s.regs.rax.msb = true) :
+    ∃ trace, trace.length = 2 ∧ Segment base stop s trace
+      ((testRet s .q .rax 3).setRip (base + 866)) := by
+  have here : s.rip = base + 788 := pc
+  have location : s.rip + 78 = base + 866 := by rw [here, BitVec.add_assoc]; rfl
+  have landing : canonical (s.rip + 3 + 2 + 73) = true := by
+    simp only [here, BitVec.add_assoc, BitVec.reduceAdd]
+    exact target
+  simpa only [negative, if_true, location] using sign_dispatch live image pc before during landing
 
 set_option maxRecDepth 4096 in
 theorem sender_arguments_segment {base stop : Val} {s : Cpu}

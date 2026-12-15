@@ -96,8 +96,11 @@ theorem packet_setup_instruction (n : Nat) (fit : n < 9) :
   rcases choices with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 set_option linter.unusedSimpArgs false in
-theorem idle_step (u : Cpu) (live : u.ms = none) :
-    idleWritten u = {u with mem := idleMemory u.mem u.regs.r12 u.regs.r13, rip := u.rip + 22} := by
+theorem idle_prefix (u : Cpu) (live : u.ms = none) :
+    idleSized u = {u with mem := u.mem.writeSize .q u.regs.r12 24, rip := u.rip + 8} ∧
+    idleKinded u = {u with
+      mem := (idleSized u).mem.writeSize .q (u.regs.r12 + 8) 8
+      rip := u.rip + 17} := by
   have full (x : Val) : x &&& 18446744073709551615#64 = x := BitVec.and_allOnes
   have a : idleSized u = {u with mem := u.mem.writeSize .q u.regs.r12 24, rip := u.rip + 8} := by
     simp [idleSized, idleSize, step, Cpu.stopped, live, wellFormed2, Operand.isMem, Cpu.readOperand,
@@ -108,6 +111,12 @@ theorem idle_step (u : Cpu) (live : u.ms = none) :
     simp [idleKinded, idleKind, a, step, Cpu.stopped, live, wellFormed2, Operand.isMem, Cpu.readOperand,
       Cpu.writeOperand, Cpu.writeMem, Cpu.setRip, Ea.addr, Ea.offset, Regs.get, Value.trunc, Size.mask,
       full, BitVec.add_assoc]
+  exact ⟨a, b⟩
+
+theorem idle_step (u : Cpu) (live : u.ms = none) :
+    idleWritten u = {u with mem := idleMemory u.mem u.regs.r12 u.regs.r13, rip := u.rip + 22} := by
+  have full (x : Val) : x &&& 18446744073709551615#64 = x := BitVec.and_allOnes
+  obtain ⟨a, b⟩ := idle_prefix u live
   unfold idleWritten idleError
   rw [step_mov_mem_reg .q _ .r13 (by simpa [b]) rfl]
   simp [idleMemory, a, b, Ea.addr, Ea.offset, Regs.get, Cpu.getReg, Value.trunc, Size.mask,
