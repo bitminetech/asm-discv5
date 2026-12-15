@@ -66,8 +66,9 @@ theorem poll_changes (h : AtWait s u samples)
     · exact slot.part 206 2 (by decide)
   · exact fun i hi => .inr (.inr (.inl ⟨i,hi,rfl⟩))
 
-structure ReadyFrame (s t : State) (exports : String → Address) (process : ProcessView) : Prop where
-  memory : Changes (mutableByte s process) s.mem t.mem
+structure ReadyFrameFor (s t : State) (exports : String → Address) (process : ProcessView)
+    (allowed : Address → Prop) : Prop where
+  memory : Changes allowed s.mem t.mem
   stack : t.sp = savedBase s
   context : t.readReg64 (.gpr 19) = s.readReg64 .x0
   event : t.readReg64 (.gpr 21) = s.readReg64 .x2
@@ -75,6 +76,9 @@ structure ReadyFrame (s t : State) (exports : String → Address) (process : Pro
   active : t.status = .Running
   pc : t.pc = s.pc + 720
   aligned : t.spAligned = true
+
+abbrev ReadyFrame (s t : State) (exports : String → Address) (process : ProcessView) :=
+  ReadyFrameFor s t exports process (mutableByte s process)
 
 theorem ready_frame (abi : ABICompletion) (h : AtWait s u samples)
     (space : PollSpace s.pc (s.readReg64 .lr) exports u process)

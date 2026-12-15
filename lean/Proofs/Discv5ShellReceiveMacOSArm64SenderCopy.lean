@@ -37,21 +37,31 @@ variable {s t : State} {api : Address} {exports : String → Address}
 def senderResult (process : ProcessView) (t : State) (reply : NativeReceive req) :=
   rawAddress (receiveReturn process (datagramState t 8) reply).memory (t.sp + 64)
 
-theorem ready_grants (e : WaitLoans s api exports process) (b : Buffers s process req)
-    (layout : EndpointLayout s process) (f : ReadyFrame s t exports process)
+theorem ready_grants_for {allowed : Address → Prop} (e : WaitLoans s api exports process) (b : Buffers s process req)
+    (layout : EndpointLayout s process) (f : ReadyFrameFor s t exports process allowed)
+    (includes : ∀ a, mutableByte s process a → allowed a)
+    (fixed : ∀ i < 8, ¬allowed (s.readReg64 .x0 + BitVec.ofNat 64 i))
+    (stable : ∀ a, Within (LocalCall.endpoint.target s.pc) 136 a → ¬allowed a)
     (abi : ABICompletion) (reply : NativeReceive req)
     (copy : SenderCopy reply (senderResult process t reply)) :
     ReadyLoans s.pc (s.readReg64 .lr) exports t process abi reply := by
-  refine ⟨datagram_grant e b f, ⟨?_,?_,fun packet ok => (copy.transferred packet ok).2⟩,?_⟩
+  refine ⟨datagram_grant e b f fixed, ⟨?_,?_,fun packet ok => (copy.transferred packet ok).2⟩,?_⟩
   · intro byte _
     rw [b.addressSize]; exact byte.1.isLt
   · intro packet h
     rw [raw_view]
     exact RawAddress.agree (copy.transferred packet h).1
   · intro packet h
-    apply endpoint_grant layout b
-    · exact transferred_changes f b reply h
+    apply endpoint_grant layout b stable
+    · exact transferred_changes f includes b reply h
     · exact f.stack
     · exact f.event
+
+theorem ready_grants (e : WaitLoans s api exports process) (b : Buffers s process req)
+    (layout : EndpointLayout s process) (f : ReadyFrame s t exports process)
+    (abi : ABICompletion) (reply : NativeReceive req)
+    (copy : SenderCopy reply (senderResult process t reply)) :
+    ReadyLoans s.pc (s.readReg64 .lr) exports t process abi reply :=
+  ready_grants_for e b layout f (fun _ h => h) b.context layout.stable abi reply copy
 
 end Discv5.ShellReceive.MacOS.ARM64

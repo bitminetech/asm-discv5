@@ -50,12 +50,13 @@ theorem Buffers.separate (b : Buffers s process req) : SavedSeparate (savedBase 
   · rw [eq, BitVec.add_assoc]
     exact ⟨16+k,by unfold eventCapacity; omega,by rw [BitVec.ofNat_add]; rfl⟩
 
-theorem datagram_grant (e : WaitLoans s api exports process) (b : Buffers s process req)
-    (f : ReadyFrame s t exports process) :
+theorem datagram_grant {allowed : Address → Prop} (e : WaitLoans s api exports process) (b : Buffers s process req)
+    (f : ReadyFrameFor s t exports process allowed)
+    (fixed : ∀ i < 8, ¬allowed (s.readReg64 .x0 + BitVec.ofNat 64 i)) :
     DatagramEntry s.pc (s.readReg64 .lr) t exports process req := by
   have fd : t.mem.read64 (s.readReg64 .x0) = s.mem.read64 (s.readReg64 .x0) := by
     apply same_word
-    exact fun i hi => f.memory.cells _ (b.context i hi)
+    exact fun i hi => f.memory.cells _ (fixed i hi)
   refine ⟨⟨f.exit,f.aligned,?_,?_,?_,?_,?_,?_,e.err⟩,⟨?_,?_,?_,?_,f.aligned⟩,
     ?_,⟨?_,?_⟩,f.active,f.pc,e.slide,?_,b.size,b.addressSize⟩
   · rw [f.stack,f.memory.writable]

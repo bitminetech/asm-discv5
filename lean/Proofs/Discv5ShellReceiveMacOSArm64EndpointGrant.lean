@@ -29,8 +29,9 @@ structure EndpointLayout (s : State) (process : ProcessView) : Prop where
 
 variable {s t : State} {exports : String → Address} {process : ProcessView} {req : ReceiveRequest}
 
-theorem endpoint_grant (e : EndpointLayout s process) (b : Buffers s process req)
-    (writes : Changes (mutableByte s process) s.mem t.mem)
+theorem endpoint_grant {allowed : Address → Prop} (e : EndpointLayout s process) (b : Buffers s process req)
+    (stable : ∀ a, Within (LocalCall.endpoint.target s.pc) 136 a → ¬allowed a)
+    (writes : Changes allowed s.mem t.mem)
     (sp : t.sp = savedBase s) (event : t.readReg64 (.gpr 21) = s.readReg64 .x2) :
     SenderLoans s.pc t := by
   have sub (a : Address) (h : Within (s.readReg64 .x2 + 16) 32 a) :
@@ -44,7 +45,7 @@ theorem endpoint_grant (e : EndpointLayout s process) (b : Buffers s process req
     apply Discv5.ENREndpoint.ARM64.read32_same
     intro j hj
     apply writes.cells
-    apply e.stable
+    apply stable
     exact ⟨4*site.val+j,by have := site.isLt; omega,by
       rw [Discv5.ShellEndpoint.ARM64.sitePC, BitVec.add_assoc, BitVec.ofNat_add]⟩
   · rw [sp]; exact e.source
@@ -61,30 +62,34 @@ theorem endpoint_grant (e : EndpointLayout s process) (b : Buffers s process req
   · rw [writes.executable]; exact e.execute
   · rw [sp]; exact e.stack
 
-theorem transferred_changes (f : ReadyFrame s t exports process)
+theorem transferred_changes {allowed : Address → Prop} (f : ReadyFrameFor s t exports process allowed)
+    (includes : ∀ a, mutableByte s process a → allowed a)
     (b : Buffers s process req) (reply : NativeReceive req)
     {packet : Datagram} (transfer : reply.reply = .transferred packet) :
-    Changes (mutableByte s process) s.mem
+    Changes allowed s.mem
       (receiveReturn process (datagramState t 8) reply).memory := by
   let v := datagramState t 8
-  have slot := stack_allowed s process
+  have slot : Changes.Allows allowed (savedBase s) 272 :=
+    fun i hi => includes _ (stack_allowed s process i hi)
+  have event : Changes.Allows allowed (s.readReg64 .x2) eventCapacity :=
+    fun i hi => includes _ (event_allowed s process i hi)
   have len : v.readReg64 (.gpr 5) = savedBase s + 192 := congrArg (· + 192#64) f.stack
   have fromAddr : v.readReg64 (.gpr 4) = savedBase s + 64 := congrArg (· + 64#64) f.stack
   have toAddr : v.readReg64 .x1 = s.readReg64 .x2 + 56 := congrArg (· + 56#64) f.event
-  have prepared : Changes (mutableByte s process) s.mem v.mem := by
+  have prepared : Changes allowed s.mem v.mem := by
     change Changes _ _ (t.mem.write32 (t.sp + 192) 128)
     rw [f.stack]; exact f.memory.word _ (slot.part 192 4 (by decide))
   let data := (packet.bytes.take req.capacity).map UInt8.toBitVec
-  have payload : Changes (mutableByte s process) s.mem (v.mem.writeBytes (v.readReg64 .x1) data) := by
+  have payload : Changes allowed s.mem (v.mem.writeBytes (v.readReg64 .x1) data) := by
     apply prepared.bytes
     rw [toAddr]
-    apply (event_allowed s process).part 56
+    apply event.part 56
     simp only [data, List.length_map, List.length_take,b.size,packetCapacity,eventCapacity]
     omega
-  have source : Changes.Allows (mutableByte s process) (v.readReg64 (.gpr 4)) senderCapacity := by
+  have source : Changes.Allows allowed (v.readReg64 (.gpr 4)) senderCapacity := by
     rw [fromAddr]; exact slot.part 64 senderCapacity (by decide)
   have received := payload.sparse reply.senderBytes source
-  have size : Changes.Allows (mutableByte s process) (v.readReg64 (.gpr 5)) 4 := by
+  have size : Changes.Allows allowed (v.readReg64 (.gpr 5)) 4 := by
     rw [len]; exact slot.part 192 4 (by decide)
   simp only [receiveReturn, transfer, ordinaryReturn, Option.elim_none]
   cases reply.returnedLength with
