@@ -50,14 +50,9 @@ def pollIns (i : Fin 8) : Instr :=
 def pollMemory (sp socket : Address) (m : Memory) :=
   ((m.write32 (sp+200) (socket.truncate 32)).write32 (sp+204) 1).write32 (sp+212) 1
 
-theorem pair_setup (a : Area c) (x : WritePoint c s 82)
+theorem poll_block (a : Area c) (x : WritePoint c s 82)
     (read : s.mem.canRead (s.readReg64 (.gpr 19)) 8 = true) :
-    let t := pollArgs s 8
-    ∃ tr, tr.length = 8 ∧ Segment c.base c.stop s tr t ∧ WritePoint c t 90 ∧
-      Kept s t ∧ t.mem = pollMemory c.sp (pollSocket s) s.mem ∧
-      t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
-      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      request (.common .poll) t = .common (.poll (c.sp+200) 2 0xffffffff) := by
+    Block c.base 82 8 (pollArgs s) pollIns ∧ Access c (pollArgs s 5).mem := by
   have h := x.active
   have space (off : Nat) (fit : off+4 ≤ 272) : WritableSpan c.base (atOffset s.sp off) 4 := by
     rw [h.stack]; exact a.frame.subspan off 4 fit
@@ -100,6 +95,18 @@ theorem pair_setup (a : Area c) (x : WritePoint c s 82)
         simp [Program.evalInst,execInstWithSvc,State.writeReg,BitVec.shiftLeft_zero]
     · rintro ⟨n,hn⟩
       rcases datagramCases ⟨n,hn⟩ with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact ⟨rfl,rfl⟩
+  exact ⟨block,last⟩
+
+theorem pair_setup (a : Area c) (x : WritePoint c s 82)
+    (read : s.mem.canRead (s.readReg64 (.gpr 19)) 8 = true) :
+    let t := pollArgs s 8
+    ∃ tr, tr.length = 8 ∧ Segment c.base c.stop s tr t ∧ WritePoint c t 90 ∧
+      Kept s t ∧ t.mem = pollMemory c.sp (pollSocket s) s.mem ∧
+      t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
+      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
+      request (.common .poll) t = .common (.poll (c.sp+200) 2 0xffffffff) := by
+  have h := x.active
+  obtain ⟨block,last⟩ := poll_block a x read
   obtain ⟨tr,len,path,site,live⟩ := block.run h.loans.idle.outside 8 (by decide)
   have kept : Kept s (pollArgs s 8) := ⟨rfl,rfl,rfl⟩
   refine ⟨tr,len,path,⟨h.replace rfl kept live last.loans,site,last.frame⟩,kept,?_,rfl,rfl,?_⟩

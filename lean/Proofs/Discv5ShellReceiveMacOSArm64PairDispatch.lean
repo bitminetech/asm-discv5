@@ -23,13 +23,16 @@ open Discv5.Bucket.ARM64 (read64_write64 read64_write64_disjoint write64_outside
 def afterPair (s : State) : Nat :=
   if s.mem.read16 (s.sp+206) ≠ 0 ∨ s.mem.read16 (s.sp+214) = 1 then 147 else 97
 
-theorem pair_dispatch (h : Active c s) (pc : s.pc = sitePC c.base 92)
+def DispatchAccess (s : State) (o : Observation) :=
+  (o.read = none ∨ o.read = some (s.sp+206,2) ∨ o.read = some (s.sp+214,2)) ∧ o.write = none
+
+theorem pair_dispatch_access (h : Active c s) (pc : s.pc = sitePC c.base 92)
     (fd : s.mem.canRead (s.sp+206) 2 = true) (q : s.mem.canRead (s.sp+214) 2 = true) :
     let t := dispatch c.base s
     ∃ tr, tr.length ≤ 5 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧ Frame s t ∧
       t.pc = sitePC c.base (afterPair s) ∧
       t.readReg64 (.gpr 22) = (s.mem.read16 (s.sp+206)).zeroExtend 64 ∧
-      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) := by
+      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧ ∀ o ∈ tr, DispatchAccess s o := by
   have dest : (dispatch c.base s).pc = sitePC c.base (afterPair s) := by
     rw [dispatch_target _ _ h.aligned fd q,pc]
     unfold afterPair
@@ -71,17 +74,22 @@ theorem pair_dispatch (h : Active c s) (pc : s.pc = sitePC c.base 92)
   suffices ∃ tr, tr.length ≤ 5 ∧ Segment c.base c.stop s tr (dispatch c.base s) ∧
       Active c (dispatch c.base s) ∧ Frame s (dispatch c.base s) ∧
       (dispatch c.base s).readReg64 (.gpr 22) = w.zeroExtend 64 ∧
-      (dispatch c.base s).readReg64 (.gpr 23) = s.readReg64 (.gpr 23) by
-    obtain ⟨tr,n,p,l,f,r,b⟩ := this
-    exact ⟨tr,n,p,l,f,dest,r,b⟩
+      (dispatch c.base s).readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧ ∀ o ∈ tr, DispatchAccess s o by
+    obtain ⟨tr,n,p,l,f,r,b,safe⟩ := this
+    exact ⟨tr,n,p,l,f,dest,r,b,safe⟩
   unfold dispatch loadSocket
   dsimp only
   rw [load_halfword _ _ _ _ h.aligned fd,test]
   by_cases ready : w ≠ 0
   · rw [if_pos ready,if_neg ready]
     rw [if_neg ready] at second
-    exact ⟨_,by simp,first.append second,
-      h.keep ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ h.live,⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩,reg,rfl⟩
+    refine ⟨_,by simp,first.append second,
+      h.keep ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ h.live,⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩,reg,rfl,?_⟩
+    intro o m
+    simp only [List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,or_false] at m
+    rcases m with rfl | rfl
+    · exact ⟨.inr (.inl rfl),rfl⟩
+    · exact ⟨.inl rfl,rfl⟩
   have empty := Classical.not_not.mp ready
   rw [if_neg ready,if_pos empty]
   rw [if_pos empty] at second
@@ -108,7 +116,26 @@ theorem pair_dispatch (h : Active c s) (pc : s.pc = sitePC c.base 92)
   generalize eq : (linkedProgram c.base).evalInst checkQueue e = last
   change (if ConditionHolds .EQ e.pstate then e.setPC (e.pc+204) else e.advancePC) = last at eq
   rw [← eq]
-  split <;> exact ⟨h.keep ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ h.live,⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩,reg,rfl⟩
+  have safe : ∀ o ∈ [observe loadSocket s,observe checkSocket a,observe loadQueue b,
+      observe compareQueue d,observe checkQueue e], DispatchAccess s o := by
+    intro o m
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at m
+    rcases m with rfl | rfl | rfl | rfl | rfl
+    · exact ⟨.inr (.inl rfl),rfl⟩
+    · exact ⟨.inl rfl,rfl⟩
+    · exact ⟨.inr (.inr rfl),rfl⟩
+    all_goals exact ⟨.inl rfl,rfl⟩
+  split <;> exact ⟨h.keep ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ h.live,⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩,reg,rfl,safe⟩
+
+theorem pair_dispatch (h : Active c s) (pc : s.pc = sitePC c.base 92)
+    (fd : s.mem.canRead (s.sp+206) 2 = true) (q : s.mem.canRead (s.sp+214) 2 = true) :
+    let t := dispatch c.base s
+    ∃ tr, tr.length ≤ 5 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧ Frame s t ∧
+      t.pc = sitePC c.base (afterPair s) ∧
+      t.readReg64 (.gpr 22) = (s.mem.read16 (s.sp+206)).zeroExtend 64 ∧
+      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) := by
+  obtain ⟨tr,n,path,live,f,pos,ready,err,_⟩ := pair_dispatch_access h pc fd q
+  exact ⟨tr,n,path,live,f,pos,ready,err⟩
 
 end Timer
 
