@@ -33,7 +33,9 @@ theorem Execution.load_first (h : Execution s exports api samples tr actions t)
       let target := exports timebaseImport.symbol
       ThroughClock s api samples tr (guardTrace s) (changeBytes edits s) start ∧
       ∀ binder pending, Binding.SlotState s.pc binder target timebaseImport start pending →
-      ∃ dest xs, Binding.Transfer s.pc (s.readReg64 .lr) binder target timebaseImport pending start xs dest ∧
+      let dest := Binding.arrival s.pc binder target timebaseImport start pending
+      let xs := Binding.route s.pc timebaseImport start pending
+      Binding.Transfer s.pc (s.readReg64 .lr) binder target timebaseImport pending start xs dest ∧
         xs.length = (if pending then 11 else 3) ∧
         dest.pc = exports NativeService.timebase.symbol ∧ dest.sp = savedBase s ∧
         dest.readReg64 .lr = sitePC s.pc 13 ∧ request .timebase dest = .timebase (savedBase s+216) ∧
@@ -43,14 +45,14 @@ theorem Execution.load_first (h : Execution s exports api samples tr actions t)
           [] (resume w abi r) := by
   obtain ⟨w,pre⟩ := h.before_import e layout last
   refine ⟨w,pre,?_⟩
-  obtain ⟨start,_,arg,stack,link⟩ := pre
+  obtain ⟨start,_,arg,stack,link,_⟩ := pre
   intro edits safe
   refine ⟨Execution.edited e h start edits safe (fun d m => (safe d m).guard),?_⟩
   intro binder pending slot
   have site : serviceAt timebaseImport.callOffset = some .timebase := by decide +kernel
   obtain ⟨run,pc,same,value,call⟩ :=
     Binding.dispatch_edited (exports := exports) slot site (s.readReg64 .lr)
-  refine ⟨_,_,run,Binding.route_length _ _ _ _,pc,same.stack.trans stack,same.link.trans link,
+  refine ⟨run,Binding.route_length _ _ _ _,pc,same.stack.trans stack,same.link.trans link,
     (same.args _).trans arg,value,?_⟩
   intro abi r
   have reply := call abi r

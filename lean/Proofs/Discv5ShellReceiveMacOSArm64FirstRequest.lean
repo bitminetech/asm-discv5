@@ -37,7 +37,7 @@ theorem Execution.timebase (h : Execution s exports api samples tr actions t)
       u.readReg64 .lr = sitePC s.pc 13 ∧
       Starts s api samples tr (timebaseTrace s) u ∧
       Replay s.pc (s.readReg64 .lr) exports u rest actions t := by
-  obtain ⟨v,tail,eq,loans,pc,live,stack,_,⟨_,now,lead⟩,run⟩ := h.guard e layout last
+  obtain ⟨v,tail,eq,loans,pc,live,stack,_,_,⟨_,now,lead⟩,run⟩ := h.guard e layout last
   have member : timebaseImport ∈ armImages := List.getElem_mem (by decide : 0 < armImages.length)
   have call : (timebaseArgs v).pc = s.pc + BitVec.ofNat 64 timebaseImport.callOffset := by
     change v.pc + 4 + 4 + 4 = s.pc + 48#64

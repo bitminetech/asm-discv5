@@ -38,7 +38,7 @@ theorem Execution.guard {s t : State} {api : Address} {exports : String → Addr
     (layout : ExportLayout s.pc exports) (last : ExternalPC s.pc t.pc) :
     ∃ v rest, tr.body = guardTrace s ++ rest ∧
       ScaleLoans s.pc (s.readReg64 .lr) (s.readReg64 .x2) exports process v ∧
-      v.pc = sitePC s.pc 9 ∧ v.status = .Running ∧ v.sp = savedBase s ∧
+      v.pc = sitePC s.pc 9 ∧ v.status = .Running ∧ v.sp = savedBase s ∧ v.mem = Now.afterSaves s ∧
       v.readReg64 (.gpr 20) = s.readReg64 .x1 ∧
       Starts s api samples tr (guardTrace s) (beforeTimebase s.pc (timebaseArgs v)) ∧
       Replay s.pc (s.readReg64 .lr) exports (beforeTimebase s.pc (timebaseArgs v)) rest actions t := by
@@ -64,7 +64,7 @@ theorem Execution.guard {s t : State} {api : Address} {exports : String → Addr
     rfl
   rw [trace] at lead
   obtain ⟨rest,eq,tail⟩ := Series.localPrefix (replay_rules layout) body last.outside lead.block
-  exact ⟨v,rest,eq,loans,pc,live,stack,due,⟨_,clockRun,lead.block⟩,tail⟩
+  exact ⟨v,rest,eq,loans,pc,live,stack,memory,due,⟨_,clockRun,lead.block⟩,tail⟩
 
 end Timer
 

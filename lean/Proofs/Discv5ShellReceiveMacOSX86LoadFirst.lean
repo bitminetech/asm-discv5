@@ -33,7 +33,9 @@ theorem Execution.load_first (h : Execution s exports api c tr actions t)
       ThroughClock s api c tr (beforeSlot s mode) (changeBytes edits s) start ∧
       ∀ binder pending, Binding.SlotState s.rip binder target i start pending →
       (pending = true → ∀ j < 8, Binding.Outside s.rip i start (start.regs.rsp + BitVec.ofNat 64 j)) →
-      ∃ dest xs, Binding.Transfer s.rip (continuation s) binder target i pending start xs dest ∧
+      let dest := Binding.arrival s.rip target i start pending
+      let xs := Binding.route s.rip i start pending
+      Binding.Transfer s.rip (continuation s) binder target i pending start xs dest ∧
         xs.length = (if pending then 6 else 1) ∧
         dest.rip = exports op.symbol ∧ dest.regs.rsp = sp s-8 ∧
         Discv5.ShellEndpoint.X86_64.continuation dest = importLink s.rip i ∧
@@ -57,7 +59,7 @@ theorem Execution.load_first (h : Execution s exports api c tr actions t)
   obtain ⟨run,pc,same,value,call⟩ :=
     Binding.dispatch_edited (exports := exports) slot site.1 (continuation s)
       (fun eq => ⟨disjoint eq,fun a => (site.2.2 a).elim⟩) ready.target memory
-  refine ⟨_,_,run,Binding.route_length _ _ _ _,pc,same.stack.trans stack,same.link.trans link,
+  refine ⟨run,Binding.route_length _ _ _ _,pc,same.stack.trans stack,same.link.trans link,
     same.args.trans arg,value,?_⟩
   intro abi r
   have reply := call abi r
