@@ -68,6 +68,7 @@ theorem completed_poll {s : State} {api : Address} {exports : String → Address
     ∃ trace out event, PollRun s api exports process samples (r.calls process wait receive lookup)
       poll reply trace out ∧ trace.length ≤ 170 ∧ ReturnedFrame s out ∧
       EventImage out.mem (s.readReg64 .x2) event ∧
+      poll.finish req reply.reply = .returned event ∧
       Completion req (samples.wait s) samples.origin event ∧
       (event = .idle 0 → Expiry samples.params.scale (deadline s).toNat samples.before samples.origin) := by
   apply poll_run e samples _ poll reply single

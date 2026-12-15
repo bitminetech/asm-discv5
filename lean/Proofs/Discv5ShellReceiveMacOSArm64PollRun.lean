@@ -49,6 +49,7 @@ theorem poll_run {s : State} {api : Address} {exports : String → Address}
           process choices.receive reply)) :
     ∃ trace out event, PollRun s api exports process samples choices poll reply trace out ∧
       trace.length ≤ 170 ∧ ReturnedFrame s out ∧ EventImage out.mem (s.readReg64 .x2) event ∧
+      poll.finish req reply.reply = .returned event ∧
       Completion req (samples.wait s) samples.origin event ∧
       (event = .idle 0 → Expiry samples.params.scale (deadline s).toNat samples.before samples.origin) := by
   obtain ⟨front,u,run,k,target,live,space,saved,ctx,due,dest,writes⟩ := start_run e samples
@@ -58,7 +59,7 @@ theorem poll_run {s : State} {api : Address} {exports : String → Address}
   rw [dest] at image
   have result : Completion req (samples.wait s) samples.origin event :=
     SocketPoll.refines req reply.reply reply.accepted poll finish
-  refine ⟨⟨front,tail⟩,out,event,⟨u,run,steps⟩,?_,Now.restored_entry saved restored,image,result,?_⟩
+  refine ⟨⟨front,tail⟩,out,event,⟨u,run,steps⟩,?_,Now.restored_entry saved restored,image,finish,result,?_⟩
   · dsimp only [PollTrace.length]; omega
   · intro zero
     subst event
