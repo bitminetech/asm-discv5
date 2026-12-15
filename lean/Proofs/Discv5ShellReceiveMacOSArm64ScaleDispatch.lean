@@ -33,7 +33,8 @@ def ScaleRun (base stop : Address) (exports : String → Address) (s : State)
     trace = front ++ stub ++ suffix ∧ Segment base stop s front (beforeTimebase base v) ∧
     ImportedExec base (base - Linked.base) timebaseImport (beforeTimebase base v) stub api ∧
     api.pc = exports "_mach_timebase_info" ∧ request .timebase api = .timebase (s.sp + 216) ∧
-    Segment base stop ret suffix t
+    Segment base stop ret suffix t ∧ front.length = 4 ∧ suffix.length ≤ 10 ∧
+    ClockReads ret.sp suffix ∧ t.mem = ret.mem ∧ t.sp = ret.sp
 
 def scaleMemory (s : State) (params : ClockInputs) : Memory :=
   (timebaseReturn s.mem (s.sp + 216) params.numerator params.denominator).memory
@@ -64,7 +65,7 @@ theorem scale_run {base stop event : Address} {s : State} {exports : String → 
   have high : u.mem.read32 (u.sp + 220) = params.denominator := by rw [sp]; exact denominator
   have readable : u.mem.canRead (u.sp + 220) 4 = true := by rw [sp]; exact read _ _ h.high
   have aligned : u.spAligned = true := by unfold State.spAligned; rw [sp]; exact h.aligned
-  obtain ⟨math, six, evaluate, branchPC, running, memory, stack, maximum, _, now', deadline'⟩ :=
+  obtain ⟨math, six, evaluate, reads, branchPC, running, memory, stack, maximum, _, now', deadline'⟩ :=
     horizon_run params frame.idle.image ok afterPC outside aligned readable high
   let w := machinePrefix base u horizonBlock 6
   have sampleEq : w.readReg64 (.gpr 22) = s.readReg64 .x0 := now'.trans (now.trans sample)
@@ -73,9 +74,11 @@ theorem scale_run {base stop event : Address} {s : State} {exports : String → 
     change w.mem = u.mem at memory
     rw [memory]
     exact frame.idle.image
-  obtain ⟨t, tail, bound, choose, result, done, finalMem, finalSP, finalRegs⟩ :=
+  obtain ⟨t, tail, bound, choose, quiet, result, done, finalMem, finalSP, finalRegs⟩ :=
     first_guard_run params _ _ mapped running outside branchPC maximum dueEq sampleEq
-  refine ⟨t, _, ⟨_, _, _, rfl, args.append call, transfer, symbol, requestEq, evaluate.append choose⟩,
+  refine ⟨t, _, ⟨_, _, _, rfl, args.append call, transfer, symbol, requestEq, evaluate.append choose,
+      by simp [three],by rw [List.length_append];omega,reads.extend quiet,
+      finalMem.trans memory,finalSP.trans stack⟩,
     ?_, result, done, finalSP.trans (stack.trans sp), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [List.length_append, List.length_cons, List.length_nil, three, jumps, six]
     omega

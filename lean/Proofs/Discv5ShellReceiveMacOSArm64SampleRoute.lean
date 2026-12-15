@@ -38,11 +38,11 @@ theorem future_guard_run {base stop : Address} {s : State}
     (rounded : s.readReg64 (.gpr 12) = params.raw tick / params.units)
     (now : s.readReg64 (.gpr 22) = sample) (due : s.readReg64 (.gpr 23) = deadline)
     (value : s.readReg64 .x0 = tick) :
-    ∃ t trace, trace.length ≤ 11 ∧ Segment base stop s trace t ∧
+    ∃ t trace, trace.length ≤ 11 ∧ Segment base stop s trace t ∧ RegisterOnly trace ∧
       WaitTarget base t (futurePlan params deadline sample tick) ∧
       t.status = .Running ∧ t.mem = s.mem ∧ t.sp = s.sp ∧ Kept s t := by
   let u := guardState base s 12 22 .CC 548
-  obtain ⟨front,n,step,active,memory,stack,regs,_⟩ :=
+  obtain ⟨front,n,step,left,active,memory,stack,regs,_⟩ :=
     guard_segment image live outside ⟨30, by decide⟩ ⟨31, by decide⟩ rfl pc
       12 22 .CC 548 (by decide +kernel) (by decide +kernel)
   have jump : u.pc = if (s.readReg64 (.gpr 12)).toNat < (s.readReg64 (.gpr 22)).toNat
@@ -52,7 +52,7 @@ theorem future_guard_run {base stop : Address} {s : State}
   split
   · rename_i wrap
     rw [if_pos wrap] at jump
-    refine ⟨u,front,by omega,step,?_,active,memory,stack,Kept.of_regs regs⟩
+    refine ⟨u,front,by omega,step,left,?_,active,memory,stack,Kept.of_regs regs⟩
     change u.pc = sitePC base 168
     rw [jump]
     simp [sitePC, BitVec.add_assoc, BitVec.reduceAdd]
@@ -73,10 +73,10 @@ theorem future_guard_run {base stop : Address} {s : State}
       have nat := congrArg BitVec.toNat z
       rw [BitVec.zeroExtend, BitVec.toNat_setWidth_of_le (by decide : 32 ≤ 64)] at nat
       exact Nat.ne_of_gt params.numeratorPositive nat
-    obtain ⟨t,tail,m,run,goal,done,finalMem,finalSP,kept⟩ :=
+    obtain ⟨t,tail,m,run,right,goal,done,finalMem,finalSP,kept⟩ :=
       gap_route loaded active next outside positive
     rw [keepTick, keep, keep, keep, keep, due, units, raw, num] at goal
-    refine ⟨t, _, ?_, step.append run, goal, done, finalMem.trans memory, finalSP.trans stack,
+    refine ⟨t, _, ?_, step.append run, left.append right, goal, done, finalMem.trans memory, finalSP.trans stack,
       (Kept.of_regs regs).trans kept⟩
     rw [List.length_append,n]
     omega

@@ -23,7 +23,7 @@ theorem guard_segment {base stop : Address} {s : State}
     (cmp : decode Linked.words[i.val] = some (clockCompare lhs rhs))
     (jump : decode Linked.words[j.val] = some (.bCond cond off)) :
     let t := guardState base s lhs rhs cond off
-    ∃ trace, trace.length = 2 ∧ Segment base stop s trace t ∧
+    ∃ trace, trace.length = 2 ∧ Segment base stop s trace t ∧ RegisterOnly trace ∧
       t.status = .Running ∧ t.mem = s.mem ∧ t.sp = s.sp ∧ t.regs = s.regs ∧
       t.pc = (if ConditionHolds cond (AddWithCarry64 (s.readReg64 (.gpr lhs))
           (~~~(s.readReg64 (.gpr rhs))) true).2 then s.pc + (4 + off) else s.pc + 8) := by
@@ -41,7 +41,10 @@ theorem guard_segment {base stop : Address} {s : State}
   have loaded : Loaded Linked.words base v.mem := by rw [effect]; exact image
   have active : v.status = .Running := by rw [effect]; exact running
   have second := linked_step (stop := stop) loaded active (next ▸ outside j) j next jump
-  refine ⟨_, rfl, first.append second, ?_⟩
+  refine ⟨_, rfl, first.append second, by
+    intro o m
+    simp only [List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,or_false] at m
+    rcases m with rfl | rfl <;> exact ⟨rfl,rfl⟩, ?_⟩
   dsimp only [guardState]
   rw [branch_after_compare]
   exact ⟨running,rfl,rfl,rfl,rfl⟩

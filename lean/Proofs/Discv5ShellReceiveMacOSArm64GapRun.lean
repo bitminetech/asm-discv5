@@ -21,7 +21,7 @@ theorem gap_run {base stop : Address} {s : State}
     let threshold := s.readReg64 (.gpr 23) * s.readReg64 (.gpr 10)
     let raw := s.readReg64 (.gpr 11)
     let t := gapState base s
-    ∃ trace, trace.length = 3 ∧ Segment base stop s trace t ∧
+    ∃ trace, trace.length = 3 ∧ Segment base stop s trace t ∧ RegisterOnly trace ∧
       t.pc = (if threshold.toNat ≤ raw.toNat then sitePC base 168 else sitePC base 35) ∧
       t.readReg64 (.gpr 11) = threshold - raw ∧
       t.readReg64 (.gpr 9) = s.readReg64 (.gpr 9) ∧ t.readReg64 .x0 = s.readReg64 .x0 ∧
@@ -46,7 +46,10 @@ theorem gap_run {base stop : Address} {s : State}
     (pc'' ▸ outside ⟨34, by decide⟩) ⟨34, by decide⟩ pc''
     (instruction := .bCond .LS 536) (by decide +kernel)
   obtain ⟨target, diff, num, tick, memory, stack, active⟩ := gap_dispatch base s
-  refine ⟨_, rfl, first.append (second.append last), ?_, diff, num, tick, memory, stack, active.trans live⟩
+  refine ⟨_, rfl, first.append (second.append last), by
+    intro o m
+    simp only [List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,or_false] at m
+    rcases m with rfl | rfl | rfl <;> exact ⟨rfl,rfl⟩, ?_, diff, num, tick, memory, stack, active.trans live⟩
   dsimp only [gapState]
   rw [target, pc]
   simp [sitePC, BitVec.add_assoc, BitVec.reduceAdd]

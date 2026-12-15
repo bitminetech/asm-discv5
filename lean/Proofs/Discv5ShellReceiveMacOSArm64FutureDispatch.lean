@@ -21,7 +21,8 @@ def FutureRun (base stop : Address) (exports : String → Address) (s : State)
     Segment base stop s [observe ins s] (beforeContinuous base s) ∧
     ImportedExec base (base - Linked.base) continuousImport (beforeContinuous base s) stub api ∧
     api.pc = exports "_mach_continuous_time" ∧ request .continuous api = .continuous ∧
-    Segment base stop ret tail t
+    Segment base stop ret tail t ∧ tail.length ≤ 17 ∧ ClockReads ret.sp tail ∧
+    s.pc = sitePC base 23 ∧ s.status = .Running ∧ t.mem = s.mem ∧ t.sp = s.sp ∧ Kept s t
 
 theorem future_dispatch {base stop : Address} {s : State} {exports : String → Address}
     (params : ClockInputs) (abi : ABICompletion) (deadline sample : Address)
@@ -42,7 +43,7 @@ theorem future_dispatch {base stop : Address} {s : State} {exports : String → 
   obtain ⟨stub, call, transfer, count, symbol, requestEq, afterPC, active, sp, tick, memory,
       savedNow, savedDue⟩ :=
     continuous_call abi image live pc (pc ▸ outside ⟨23, by decide⟩) mapped slide
-  obtain ⟨math, n, evaluate, next, running, stable, stack, num, units, raw, rounded, first, last⟩ :=
+  obtain ⟨math, n, evaluate, reads, next, running, stable, stack, num, units, raw, rounded, first, last⟩ :=
     sampled_run (s := v) params image active afterPC outside aligned numRead denRead numValue denValue
   let w := machinePrefix base v sampledRawBlock 6
   have loaded : Loaded Linked.words base w.mem := by
@@ -53,14 +54,16 @@ theorem future_dispatch {base stop : Address} {s : State} {exports : String → 
     have load := sample_load base v params aligned numRead denRead numValue denValue
     simp only [w, machinePrefix, sampledRawBlock, List.take, List.foldl_cons, List.foldl_nil, load]
     rfl
-  obtain ⟨t, path, bound, run, result, done, finalMem, finalSP, kept⟩ :=
+  obtain ⟨t, path, bound, run, quiet, result, done, finalMem, finalSP, kept⟩ :=
     future_guard_run loaded running next outside params deadline sample (v.readReg64 .x0)
       num units raw rounded (first.trans (savedNow.trans now)) (last.trans (savedDue.trans due)) tickValue
   have args : Kept s w := by
     have load := sample_load base v params aligned numRead denRead numValue denValue
     simp only [w, machinePrefix, sampledRawBlock, List.take, List.foldl_cons, List.foldl_nil, load]
     exact ⟨rfl,rfl,rfl⟩
-  refine ⟨t, _, ⟨stub, _, rfl, call, transfer, symbol, requestEq, evaluate.append run⟩, ?_,
+  refine ⟨t, _, ⟨stub, _, rfl, call, transfer, symbol, requestEq, evaluate.append run,
+    by rw [List.length_append];omega,reads.extend quiet,pc,live,finalMem.trans (stable.trans memory),
+    finalSP.trans (stack.trans sp),args.trans kept⟩, ?_,
     result, done, finalMem.trans (stable.trans memory), finalSP.trans (stack.trans sp), args.trans kept⟩
   simp only [List.length_append, List.length_cons, List.length_nil, count, n]
   omega

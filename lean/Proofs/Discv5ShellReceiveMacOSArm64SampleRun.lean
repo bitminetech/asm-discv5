@@ -21,7 +21,7 @@ theorem sampled_run {base stop : Address} {s : State} (params : ClockInputs)
     (numValue : s.mem.read32 (s.sp + 216) = params.numerator)
     (denValue : s.mem.read32 (s.sp + 220) = params.denominator) :
     let t := machinePrefix base s sampledRawBlock 6
-    ∃ trace, trace.length = 6 ∧ Segment base stop s trace t ∧
+    ∃ trace, trace.length = 6 ∧ Segment base stop s trace t ∧ ClockReads s.sp trace ∧
       t.pc = sitePC base 30 ∧ t.status = .Running ∧ t.mem = s.mem ∧ t.sp = s.sp ∧
        t.readReg64 (.gpr 9) = params.numerator.zeroExtend 64 ∧
        t.readReg64 (.gpr 10) = params.units ∧
@@ -46,8 +46,12 @@ theorem sampled_run {base stop : Address} {s : State} (params : ClockInputs)
       rcases sixCases ⟨n,h⟩ with rfl | rfl | rfl | rfl | rfl | rfl <;>
         simp only [machinePrefix, sampledRawBlock, List.take, List.foldl_cons, List.foldl_nil, load] <;>
         exact ⟨rfl,rfl⟩
-  obtain ⟨tr,len,run,next,active⟩ := block.run outside 6 (by decide)
+  obtain ⟨tr,len,run,next,active,reads⟩ := block.accesses outside (ClockData s.sp) (by
+    rintro ⟨n,h⟩
+    rcases sixCases ⟨n,h⟩ with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact ⟨.inr (.inr rfl),rfl⟩
+    all_goals exact ⟨.inl rfl,rfl⟩) 6 (by decide)
   have values := sampled_raw_output base s params aligned numRead denRead numValue denValue
-  exact ⟨tr,len,run,next,active,values.2.2⟩
+  exact ⟨tr,len,run,reads,next,active,values.2.2⟩
 
 end Discv5.ShellReceive.MacOS.ARM64

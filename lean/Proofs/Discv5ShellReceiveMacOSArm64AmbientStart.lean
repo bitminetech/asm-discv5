@@ -25,14 +25,14 @@ theorem resume_ambient (s : State) (abi : ABICompletion) (reply : ServiceReturn)
     Ambient s (resume s abi reply) := native_ambient _ _ _
 
 theorem ScaleRun.ambient (h : ScaleRun base stop exports s params abi tr t) : Ambient s t := by
-  obtain ⟨_,_,_,_,front,stub,_,_,tail⟩ := h
+  obtain ⟨_,_,_,_,front,stub,_,_,tail,_⟩ := h
   have member : timebaseImport ∈ armImages := List.getElem_mem (by decide : 0 < armImages.length)
   exact front.ambient.trans ((stub.ambient member).trans
     ((resume_ambient _ abi (timebaseReturn (timebaseArgs s).mem ((timebaseArgs s).sp + 216)
       params.numerator params.denominator)).trans tail.ambient))
 
 theorem FutureRun.ambient (h : FutureRun base stop exports s abi tr t) : Ambient s t := by
-  obtain ⟨_,_,_,front,stub,_,_,tail⟩ := h
+  obtain ⟨_,_,_,front,stub,_,_,tail,_⟩ := h
   have member : continuousImport ∈ armImages := List.getElem_mem (by decide : 1 < armImages.length)
   exact front.ambient.trans ((stub.ambient member).trans ((native_ambient abi _ s.mem).trans tail.ambient))
 

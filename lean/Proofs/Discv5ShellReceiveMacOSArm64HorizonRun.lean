@@ -1,5 +1,5 @@
 import Proofs.Discv5ShellReceiveMacOSArm64ClockMachine
-import Proofs.Discv5ShellReceiveMacOSArm64BlockRun
+import Proofs.Discv5ShellReceiveMacOSArm64ClockReads
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
@@ -25,7 +25,7 @@ theorem horizon_run {base stop : Address} {s : State} (params : ClockInputs)
     (aligned : s.spAligned = true) (readable : s.mem.canRead (s.sp + 220) 4 = true)
     (denominator : s.mem.read32 (s.sp + 220) = params.denominator) :
     let t := machinePrefix base s horizonBlock 6
-    ∃ trace, trace.length = 6 ∧ Segment base stop s trace t ∧
+    ∃ trace, trace.length = 6 ∧ Segment base stop s trace t ∧ ClockReads s.sp trace ∧
       t.pc = sitePC base 19 ∧ t.status = .Running ∧ t.mem = s.mem ∧
       t.sp = s.sp ∧ t.readReg64 (.gpr 9) = params.high ∧ t.readReg64 (.gpr 10) = params.units ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
@@ -47,8 +47,12 @@ theorem horizon_run {base stop : Address} {s : State} (params : ClockInputs)
       rcases sixCases ⟨n,h⟩ with rfl | rfl | rfl | rfl | rfl | rfl <;>
         simp only [machinePrefix, horizonBlock, List.take, List.foldl_cons, List.foldl_nil, load] <;>
         exact ⟨rfl,rfl⟩
-  obtain ⟨tr,len,run,next,active⟩ := block.run outside 6 (by decide)
+  obtain ⟨tr,len,run,next,active,reads⟩ := block.accesses outside (ClockData s.sp) (by
+    rintro ⟨n,h⟩
+    rcases sixCases ⟨n,h⟩ with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact ⟨.inr (.inl rfl),rfl⟩
+    all_goals exact ⟨.inl rfl,rfl⟩) 6 (by decide)
   have values := horizon_output base s params aligned readable denominator
-  exact ⟨tr,len,run,next,active,values.2.2⟩
+  exact ⟨tr,len,run,reads,next,active,values.2.2⟩
 
 end Discv5.ShellReceive.MacOS.ARM64

@@ -19,7 +19,7 @@ theorem round_run {base stop : Address} {s : State}
     (pc : s.pc = sitePC base 35) (outside : ∀ i : Slot, sitePC base i.val ≠ stop)
     (positive : s.readReg64 (.gpr 9) ≠ 0) :
     let t := machinePrefix base s clockRoundBlock 4
-    ∃ trace, trace.length = 4 ∧ Segment base stop s trace t ∧
+    ∃ trace, trace.length = 4 ∧ Segment base stop s trace t ∧ RegisterOnly trace ∧
       t.pc = sitePC base 39 ∧ t.status = .Running ∧ t.mem = s.mem ∧ t.sp = s.sp ∧
       t.readReg64 .x0 = s.readReg64 .x0 ∧
       t.readReg64 (.gpr 12) = nativeRound (s.readReg64 (.gpr 11)) (s.readReg64 (.gpr 9)) := by
@@ -33,9 +33,12 @@ theorem round_run {base stop : Address} {s : State}
       rcases four n h with rfl | rfl | rfl | rfl <;> rfl
     · rintro ⟨n,h⟩
       rcases four n h with rfl | rfl | rfl | rfl <;> exact ⟨rfl,rfl⟩
-  obtain ⟨tr,len,run,next,active⟩ := block.run outside 4 (by decide)
+  obtain ⟨tr,len,run,next,active,quiet⟩ := block.accesses outside
+    (fun o => o.read = none ∧ o.write = none) (by
+      rintro ⟨n,h⟩
+      rcases four n h with rfl | rfl | rfl | rfl <;> exact ⟨rfl,rfl⟩) 4 (by decide)
   obtain ⟨_, memory, _, stack, tick, delta⟩ := clock_round_exact base s positive
-  exact ⟨tr,len,run,next,active,memory,stack,tick,delta⟩
+  exact ⟨tr,len,run,quiet,next,active,memory,stack,tick,delta⟩
 
 open Discv5.ShellReceive.MacOSAbsoluteClock (modulus)
 
@@ -44,7 +47,7 @@ theorem carry_run {base stop : Address} {s : State}
     (pc : s.pc = sitePC base 39) (outside : ∀ i : Slot, sitePC base i.val ≠ stop) :
     let tick := s.readReg64 .x0
     let delta := s.readReg64 (.gpr 12)
-    ∃ t trace, trace.length = 2 ∧ Segment base stop s trace t ∧
+    ∃ t trace, trace.length = 2 ∧ Segment base stop s trace t ∧ RegisterOnly trace ∧
       t.pc = (if modulus ≤ tick.toNat + delta.toNat then sitePC base 166 else sitePC base 41) ∧
       t.status = .Running ∧ t.mem = s.mem ∧ t.sp = s.sp ∧ t.readReg64 (.gpr 24) = tick + delta ∧ Kept s t := by
   have first := linked_step (stop := stop) image live (pc ▸ outside ⟨39, by decide⟩)
@@ -64,7 +67,10 @@ theorem carry_run {base stop : Address} {s : State}
       (afterAdd s).setPC (if modulus ≤ (s.readReg64 .x0).toNat + (s.readReg64 (.gpr 12)).toNat
       then s.pc + 0x1fc else s.pc + 8) := branch
   rw [jump] at last
-  refine ⟨_, _, rfl, first.append last, ?_, live, rfl, rfl, ?_, ⟨rfl,rfl,rfl⟩⟩
+  refine ⟨_, _, rfl, first.append last, by
+    intro o m
+    simp only [List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,or_false] at m
+    rcases m with rfl | rfl <;> exact ⟨rfl,rfl⟩, ?_, live, rfl, rfl, ?_, ⟨rfl,rfl,rfl⟩⟩
   · simp only [State.setPC, pc]
     simp [sitePC, BitVec.add_assoc, BitVec.reduceAdd]
   · have sum (a b : Address) : (AddWithCarry64 a b false).1 = a + b := by

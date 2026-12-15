@@ -27,18 +27,18 @@ theorem round_route {base stop : Address} {s : State}
     (pc : s.pc = sitePC base 35) (outside : ∀ i : Slot, sitePC base i.val ≠ stop)
     (positive : s.readReg64 (.gpr 9) ≠ 0) :
     let delta := nativeRound (s.readReg64 (.gpr 11)) (s.readReg64 (.gpr 9))
-    ∃ t trace, trace.length = 6 ∧ Segment base stop s trace t ∧
+    ∃ t trace, trace.length = 6 ∧ Segment base stop s trace t ∧ RegisterOnly trace ∧
       WaitTarget base t (clockDestination (s.readReg64 .x0) delta) ∧
       t.status = .Running ∧ t.mem = s.mem ∧ t.sp = s.sp ∧ Kept s t := by
-  obtain ⟨math, n, run, next, active, memory, stack, tick, rounded⟩ :=
+  obtain ⟨math, n, run, left, next, active, memory, stack, tick, rounded⟩ :=
     round_run image live pc outside positive
   let u := machinePrefix base s clockRoundBlock 4
   have loaded : Loaded Linked.words base u.mem := by
     change u.mem = _ at memory
     rwa [memory]
-  obtain ⟨t, test, m, branch, reached, done, finalMem, finalSP, result, kept⟩ :=
+  obtain ⟨t, test, m, branch, right, reached, done, finalMem, finalSP, result, kept⟩ :=
     carry_run loaded active next outside
-  refine ⟨t, _, ?_, run.append branch, ?_, done, finalMem.trans memory, finalSP.trans stack,
+  refine ⟨t, _, ?_, run.append branch, left.append right, ?_, done, finalMem.trans memory, finalSP.trans stack,
     Kept.trans (u := u) ⟨rfl,rfl,rfl⟩ kept⟩
   · rw [List.length_append,n,m]
   · rw [tick, rounded] at reached result
@@ -61,10 +61,10 @@ theorem gap_route {base stop : Address} {s : State}
     (positive : s.readReg64 (.gpr 9) ≠ 0) :
     let target := s.readReg64 (.gpr 23) * s.readReg64 (.gpr 10)
     let raw := s.readReg64 (.gpr 11)
-    ∃ t trace, trace.length ≤ 9 ∧ Segment base stop s trace t ∧
+    ∃ t trace, trace.length ≤ 9 ∧ Segment base stop s trace t ∧ RegisterOnly trace ∧
       WaitTarget base t (remainingPlan target raw (s.readReg64 .x0) (s.readReg64 (.gpr 9))) ∧
       t.status = .Running ∧ t.mem = s.mem ∧ t.sp = s.sp ∧ Kept s t := by
-  obtain ⟨front,n,prefixRun,reached,diff,num,tick,memory,stack,active⟩ :=
+  obtain ⟨front,n,prefixRun,left,reached,diff,num,tick,memory,stack,active⟩ :=
     gap_run image live pc outside
   have saved : Kept s (gapState base s) := by
     unfold gapState
@@ -75,14 +75,14 @@ theorem gap_route {base stop : Address} {s : State}
   split
   · rename_i expired
     rw [if_pos expired] at reached
-    exact ⟨_, front, by omega, prefixRun, reached, active, memory, stack, saved⟩
+    exact ⟨_, front, by omega, prefixRun, left, reached, active, memory, stack, saved⟩
   · rename_i ahead
     rw [if_neg ahead] at reached
     have loaded : Loaded Linked.words base (gapState base s).mem := by rwa [memory]
-    obtain ⟨t,tail,m,suffixRun,goal,done,finalMem,finalSP,kept⟩ :=
+    obtain ⟨t,tail,m,suffixRun,right,goal,done,finalMem,finalSP,kept⟩ :=
       round_route loaded active reached outside (num ▸ positive)
     rw [tick, diff, num] at goal
-    refine ⟨t, _, ?_, prefixRun.append suffixRun, goal, done, finalMem.trans memory, finalSP.trans stack,
+    refine ⟨t, _, ?_, prefixRun.append suffixRun, left.append right, goal, done, finalMem.trans memory, finalSP.trans stack,
       saved.trans kept⟩
     rw [List.length_append,n,m]
     decide

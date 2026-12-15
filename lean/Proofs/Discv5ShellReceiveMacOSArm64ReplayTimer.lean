@@ -24,7 +24,7 @@ variable {s t u v : State} {base stop api : Address} {exports : String → Addre
 
 theorem ScaleRun.recorded (h : ScaleRun base stop exports s params abi tr t) :
     Recorded base stop exports s tr t := by
-  obtain ⟨_,_,_,rfl,front,stub,pc,_,tail⟩ := h
+  obtain ⟨_,_,_,rfl,front,stub,pc,_,tail,_⟩ := h
   let v := timebaseArgs s
   have member : timebaseImport ∈ armImages := List.getElem_mem (by decide : 0 < armImages.length)
   exact ((front.recorded.append (stub.recorded member)).reply .timebase pc abi
@@ -32,7 +32,7 @@ theorem ScaleRun.recorded (h : ScaleRun base stop exports s params abi tr t) :
 
 theorem FutureRun.recorded (h : FutureRun base stop exports s abi tr t) :
     Recorded base stop exports s tr t := by
-  obtain ⟨_,_,rfl,front,stub,pc,_,tail⟩ := h
+  obtain ⟨_,_,rfl,front,stub,pc,_,tail,_⟩ := h
   have member : continuousImport ∈ armImages := List.getElem_mem (by decide : 1 < armImages.length)
   exact ((front.recorded.append (stub.recorded member)).reply .continuous pc abi
     ⟨abi.value,s.mem⟩).append tail.recorded
