@@ -67,7 +67,7 @@ theorem Parsed.ready (p : Parsed linked s input size u) (call : AtZero linked s 
   obtain ⟨blank, reads⟩ := p.blank call
   refine ⟨⟨reading, (p.wire call).local_store p.buffers 120 _ (by decide) mem, frame,
     (p.frozen call).local_store p.buffers 120 (by decide) _ mem,
-    (p.local_reads call).store _ _ mem, by rw [mem]; exact reads.store64 _ _⟩, ?_⟩
+    (p.local_reads call).store _ _ mem, by rw [mem]; exact reads.store64 _ _, p.permissions.store mem⟩, ?_⟩
   intro a hit
   have keep := p.buffers.local_outside (d := 120) (by decide) u.mem (rowBase s 1) a
     (fun h => p.buffers.outputStack a ⟨hit,h⟩)

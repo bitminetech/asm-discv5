@@ -23,6 +23,36 @@ variable {layout : TranslatedMemory} {ram : Addr → Prop} {m out : RegisterMach
   {ok : 0 < input.bytes.size ∧ input.bytes.size ≤ 300}
   {peers : List (Option (PeerWrite layout ram))}
 
+def KeepsReads (s u : CPU) : Prop :=
+  ∀ a, s.mem.canRead a 1 = true → u.mem.canRead a 1 = true
+
+theorem KeepsReads.store {a x : Addr} (h : KeepsReads s t) (mem : u.mem = t.mem.write64 a x) :
+    KeepsReads s u := by
+  intro p hp
+  rw [mem]
+  exact Crypto.ARM64.Imported.canRead_write64 _ _ _ _ _ (h p hp)
+
+private theorem clear_reads (u : CPU) (a : Addr) (before : u.mem.canRead a 1 = true) :
+    (clearMemory u).canRead a 1 = true := by
+  by_cases hit : (zeroRegion u).Contains a
+  · have same : (clearMemory u).cells a = (u.mem.write8 a 0).cells a := if_pos hit
+    rw [(cells_permit _ _ same).1]
+    exact Crypto.ARM64.Imported.canRead_write8 _ _ _ _ _ before
+  · rw [(cells_permit _ _ (clear_outside _ hit)).1]
+    exact before
+
+theorem ParseRun.keepsReads (run : ParseRun layout ram linked s input ok m t peers out u)
+    (args : ParserArgs linked s input t) (call : AtZero linked s (zeroStart linked s)) :
+    KeepsReads s u := by
+  intro a ha
+  rw [run.edits, args.memory]
+  apply edits_read
+  apply Crypto.ARM64.Imported.canRead_write64
+  have before : (zeroStart linked s).mem.canRead a 1 = true := by
+    rw [call.memory]
+    exact Crypto.HMACSHA256.ARM64.writeWords_canRead _ _ _ _ _ _ ha
+  exact clear_reads (zeroStart linked s) a before
+
 structure Parsed (linked : LinkedImage) (s : CPU) (input : ByteList) (size : Nat) (u : CPU) : Prop where
   buffers : Buffers s input size
   enough : 10240 ≤ size
@@ -36,6 +66,7 @@ structure Parsed (linked : LinkedImage) (s : CPU) (input : ByteList) (size : Nat
   payload : u.reg 20 = s.reg 10 + BitVec.ofNat 64 input.offset
   table : Readable u.mem (tableRegion s)
   result : (parseRequest s input admitted).resultAt u.mem.read8 (u.reg 10).toNat
+  permissions : KeepsReads s u
   kept : ∀ a, ¬(scratchBuffer s size).Contains a → u.mem.cells a = (cleared (zeroStart linked s)).mem.cells a
 
 theorem ParseRun.parsed (run : ParseRun layout ram linked s input ok m t peers out u)
@@ -47,7 +78,8 @@ theorem ParseRun.parsed (run : ParseRun layout ram linked s input ok m t peers o
   ⟨b, enough, ok, run.resident image b enough entryImage, run.pc, run.exit_frame args b enough call,
     (run.kept 9 (by decide)).trans args.record, (run.kept 18 (by decide)).trans args.scratch,
     (run.kept 19 (by decide)).trans args.output, (run.kept 20 (by decide)).trans args.bytes,
-    run.table_read args b enough call, run.semantic view observed, fun _ => run.intact args b enough⟩
+    run.table_read args b enough call, run.semantic view observed, run.keepsReads args call,
+    fun _ => run.intact args b enough⟩
 
 theorem parser_branch (p : Parsed linked s input size u) :
     Executed linked u .at102 (Block.at102.out linked u) := by

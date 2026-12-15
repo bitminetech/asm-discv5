@@ -39,13 +39,15 @@ structure ScanState (linked : LinkedImage) (s : CPU) (input : ByteList) (rows : 
   frozen : Frozen s u
   locals : LocalReads s u
   reads : Readable u.mem (outputBuffer s)
+  permissions : KeepsReads s u
 
 theorem ScanState.same (state : ScanState linked s input rows u)
     (reading : Reading linked s input rows v) (mem : v.mem = u.mem) :
     ScanState linked s input rows v :=
   ⟨reading, state.wire.keep mem, state.frame.keep
     (reading.cursor.stack.trans state.reading.cursor.stack.symm) mem,
-    state.frozen.same mem, state.locals.same mem, by rw [mem]; exact state.reads⟩
+    state.frozen.same mem, state.locals.same mem, by rw [mem]; exact state.reads,
+    by intro a h; rw [mem]; exact state.permissions a h⟩
 
 theorem ScanState.output (state : ScanState linked s input rows u)
     (b : Buffers s input size) (reading : Reading linked s input rows v)
@@ -53,7 +55,12 @@ theorem ScanState.output (state : ScanState linked s input rows u)
     ScanState linked s input rows v :=
   ⟨reading, frame.wire b state.wire, frame.exit b state.frame reading.cursor.stack,
     state.frozen.output b frame,
-    state.locals.outside b (fun a inside => frame a (fun hit => b.outputStack a ⟨hit, inside⟩)), reads⟩
+    state.locals.outside b (fun a inside => frame a (fun hit => b.outputStack a ⟨hit, inside⟩)), reads, by
+      intro a ha
+      by_cases hit : (outputBuffer s).Contains a
+      · exact reads.reads _ hit
+      · rw [(cells_permit _ _ (frame a hit)).1]
+        exact state.permissions a ha⟩
 
 theorem ScanState.cache (state : ScanState linked s input rows u)
     (b : Buffers s input size) (reading : Reading linked s input rows v)
@@ -62,7 +69,7 @@ theorem ScanState.cache (state : ScanState linked s input rows u)
   ⟨reading, state.wire.local_store b 112 _ (by decide) mem, state.frame.store
     (reading.cursor.stack.trans state.reading.cursor.stack.symm) 112 _ (by decide) mem,
     state.frozen.local_store b 112 (by decide) _ mem, state.locals.store _ _ mem,
-    by rw [mem]; exact state.reads.store64 _ _⟩
+    by rw [mem]; exact state.reads.store64 _ _, state.permissions.store mem⟩
 
 theorem Readable.store32 {mem : Memory} {r : Crypto.Baseline.Region}
     (rd : Readable mem r) (addr : Addr) (x : BitVec 32) : Readable (mem.write32 addr x) r :=
