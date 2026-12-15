@@ -79,7 +79,11 @@ theorem move_schedule (args : MoveArgs linked site src dst n u)
     ⟨applyHistory_view peers.reverse (g.map.view args here.view entry call),
       (here.system.trans (copy_system_stable kept)).trans (applyHistory_system _ _),
       (here.frame.trans stable).trans (applyHistory_frame _ _),
-      (here.effects.trans effects).trans (history_effects _ _), ?_⟩,
+      (here.effects.trans effects).trans (history_effects _ _), ?_,
+      here.fixed.trans (by
+        intro r h
+        rcases h with rfl | rfl <;>
+          exact move_reg here.view kept _ (by decide) (by decide) (by decide) (by decide))⟩,
     ⟨regs, rfl, fun r => move_reg here.view kept r⟩⟩
   intro a
   exact (here.perms a).trans (moved_perms a).symm

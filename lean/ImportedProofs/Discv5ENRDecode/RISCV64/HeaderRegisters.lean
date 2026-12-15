@@ -67,7 +67,7 @@ theorem sys (k : Kept m serial) : SystemRegistersAgree m serial := by
   apply k.protectedRegisters
   cases r <;> first | rfl | exact False.elim (by revert outside; decide)
 
-def saved : List Reg := [2,9,18,19,20,21,22,23,24]
+def saved : List Reg := [2,3,4,9,18,19,20,21,22,23,24]
 
 theorem unchanged (view : VirtualState layout m u) (k : Kept m serial) (mem : Memory)
     (r : Reg) (h : r ∈ saved) : (projectedCPU serial mem).reg r = u.reg r := by

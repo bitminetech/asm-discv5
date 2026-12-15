@@ -47,7 +47,9 @@ inductive DigestTrace (layout : TranslatedMemory) (ordinary : Addr → Prop)
     (ran : VirtualKeccakTrace layout (identitySchedule k.memory.scope.protected) schedule.keccak 0 k.code.length m k.view events final raw)
     (cost : events.length ≤ 2 * k.code.length)
     (observed : events = Crypto.Keccak256.RISCV64.observations k.code k.view)
-    (allowed : ∀ e ∈ events, Crypto.Baseline.CallAccess k.memory.scope (memoryEvent e)) :
+    (allowed : ∀ e ∈ events, Crypto.Baseline.CallAccess k.memory.scope (memoryEvent e))
+    (entryView : VirtualState layout m k.cpu)
+    (kept : ∀ r ∈ Crypto.Keccak256.RISCV64.savedRegisters, raw.reg r = k.cpu.reg r) :
     DigestTrace layout ordinary linked initial schedule k.cpu (keccakFootprint k) m (restorePermissions k raw) (events.flatMap nativeObservation) final
 
 theorem digest_run {layout : TranslatedMemory} {ordinary : Addr → Prop}
@@ -70,10 +72,10 @@ theorem digest_run {layout : TranslatedMemory} {ordinary : Addr → Prop}
     simpa only [hashReference,if_pos sha] using answer
   · obtain ⟨authority,access,platform,live⟩ := loans.keccak sha child native ready view sys frame
     let k := access.caller ready.message
-    obtain ⟨final,raw,events,trace,cost,observed,allowed,mapped,answer,stable,framed⟩ :=
+    obtain ⟨final,raw,events,trace,cost,observed,allowed,kept,mapped,answer,stable,framed⟩ :=
       keccak_child_run k platform schedule.keccak view
     refine ⟨final,restorePermissions k raw,keccakFootprint k,events.flatMap nativeObservation,
-      .keccak k sha rfl trace cost observed allowed,mapped,?_,live,sys.trans stable,frame.trans framed⟩
+      .keccak k sha rfl trace cost observed allowed view kept,mapped,?_,live,sys.trans stable,frame.trans framed⟩
     simpa only [hashReference,if_neg sha] using answer
 
 theorem complete_hash_run {linked : LinkedImage} {layout : TranslatedMemory} {ordinary : Addr → Prop}

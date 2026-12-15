@@ -62,7 +62,10 @@ theorem load_schedule (a : LoadArgs linked site n u) (g : LoadGrant layout linke
   rw [load_be_plan_trace_for a.small a.pc a.count a.reads] at path
   rw [load_pointer here.view] at result safe
   have run : LoadRun layout ram linked m u n peers final := ⟨path, safe⟩
-  refine ⟨_, run, ⟨view, here.system.trans stable, here.frame.trans frame, here.effects.trans run.effects, ?_⟩,
+  refine ⟨_, run, ⟨view, here.system.trans stable, here.frame.trans frame, here.effects.trans run.effects, ?_,
+    here.fixed.trans (by
+      intro r h
+      rcases h with rfl | rfl <;> exact load_be_preserves u _ _ (by decide) (by decide) (by decide) (by decide))⟩,
     result⟩
   intro addr
   rw [a.shape.2]

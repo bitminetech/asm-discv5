@@ -81,7 +81,9 @@ theorem Mapping.execute (g : Mapping layout ram p linked start s)
       (here.system.trans (sys k)).trans (applyHistory_system _ _),
       (here.frame.trans stable).trans (applyHistory_frame _ _),
       (here.effects.trans effects).trans (history_effects _ _),
-      fun x => (here.perms x).trans (HashCall.project_perm u _ x)⟩,
+      (fun x => (here.perms x).trans (HashCall.project_perm u _ x)), here.fixed.trans (by
+        intro r h
+        exact unchanged here.view k _ r (by rcases h with rfl | rfl <;> decide))⟩,
     ⟨?_, unchanged here.view k _, ?_, g.bytes a small entry complete, ?_, HashCall.project_reads u _⟩⟩
   · change (serial.regs.get? .PC).getD 0 = _
     rw [ret, a.ra, resumePC, callPC, BitVec.add_assoc]; rfl

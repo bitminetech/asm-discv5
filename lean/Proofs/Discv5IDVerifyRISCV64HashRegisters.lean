@@ -42,7 +42,7 @@ private theorem digest_entry_registers (linked : Discv5.Hash.RISCV64.LinkedImage
   obtain ⟨first, second⟩ := entered_abi_registers linked kind (afterSelector (digestArgs s))
   exact ⟨first.trans ((selector 3).trans (list_registers gp)), second.trans ((selector 4).trans (list_registers tp))⟩
 
-private theorem hash_restore_registers (linked : Discv5.Hash.RISCV64.LinkedImage) (kind : Target) (s : CPU) :
+theorem hash_restore_registers (linked : Discv5.Hash.RISCV64.LinkedImage) (kind : Target) (s : CPU) :
     (restored linked (restoreEntrance kind s)).reg 3 = s.reg 3 ∧
       (restored linked (restoreEntrance kind s)).reg 4 = s.reg 4 := by
   have gp : (restoreOps linked).all (fun i => preservesRegister 3 i.op) = true := by

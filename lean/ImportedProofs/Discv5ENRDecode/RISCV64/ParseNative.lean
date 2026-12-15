@@ -80,9 +80,12 @@ theorem parse_native {ok : 0 < input.bytes.size ∧ input.bytes.size ≤ 300}
   have permissions := parser_permissions path
   refine ⟨out, u, ⟨entry, live.view, budget, safe, stack, ⟨asts, path, count⟩, result, own, ?_, ?_,
     edits, saved, header⟩, view, live.system.trans sys, live.frame.trans frame, live.effects.trans effects,
-    fun a => (live.perms a).trans (permissions a)⟩
+    (fun a => (live.perms a).trans (permissions a)), live.fixed.trans ?_⟩
   · exact Option.some.inj (view.regs.pc.symm.trans pc)
   · intro r hr
+    exact Option.some.inj ((view.regs.gprs r).symm.trans ((kept r hr).trans (live.view.regs.gprs r)))
+  · intro r h
+    have hr : r ∈ 1#5 :: calleeSaved := by rcases h with rfl | rfl <;> decide
     exact Option.some.inj ((view.regs.gprs r).symm.trans ((kept r hr).trans (live.view.regs.gprs r)))
 
 end Discv5.ENRDecode.RISCV64

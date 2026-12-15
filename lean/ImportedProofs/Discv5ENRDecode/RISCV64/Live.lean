@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5ENRDecode.RISCV64.Invalid
+import ImportedProofs.Discv5ENRDecode.RISCV64.Fixed
 import ImportedProofs.Discv5ReseedRISCV64.WholeEffects
 
 namespace Discv5.ENRDecode.RISCV64
@@ -25,10 +25,11 @@ structure Live (layout : TranslatedMemory) (ram : Addr → Prop) (start : Regist
   frame : RAMFrame ram start m
   effects : NativeEffects start m
   perms : SamePermission initial s
+  fixed : PlatformRegs initial s
 
 theorem Live.first (view : VirtualState layout start initial) :
     Live layout ram start initial start initial :=
-  ⟨view, fun _ _ => rfl, .refl _ _, .refl _, fun _ => rfl⟩
+  ⟨view, fun _ _ => rfl, .refl _ _, .refl _, (fun _ => rfl), fun _ _ => rfl⟩
 
 theorem ScheduledLocal.effects {rows : List Site} {base : Addr}
     (steps : ScheduledLocal layout ram linked base m peers rows events out) : NativeEffects m out := by
@@ -49,7 +50,8 @@ theorem LocalRun.scheduled (path : LocalRun linked s n events t)
   obtain ⟨out, run, view, sys, frame⟩ := steps.scheduled platform here.view here.system here.perms
     here.frame peers (ticks.trans count.symm)
   exact ⟨out, ⟨rows, observed ▸ run⟩, view, here.system.trans sys, here.frame.trans frame,
-    here.effects.trans run.effects, fun a => (here.perms a).trans (steps.permissions a)⟩
+    here.effects.trans run.effects, (fun a => (here.perms a).trans (steps.permissions a)),
+    here.fixed.trans steps.fixed⟩
 
 theorem history_effects (peers : List (Option (PeerWrite layout ram))) (m : RegisterMachine) :
     NativeEffects m (applyHistory peers m) := by
@@ -71,6 +73,9 @@ theorem Live.after_zero (here : Live layout ram start initial m s)
     ∃ out, ZeroRun layout ram linked s m peers out ∧ Live layout ram start initial out (cleared s) := by
   obtain ⟨out, run, view, sys, frame⟩ := zero_schedule call here.view lease geo loaded env peers ticks
   exact ⟨out, run, view, here.system.trans sys, here.frame.trans frame,
-    here.effects.trans (zero_effects run), fun a => (here.perms a).trans (clear_permissions s a)⟩
+    here.effects.trans (zero_effects run), (fun a => (here.perms a).trans (clear_permissions s a)),
+    here.fixed.trans (by
+      intro r h
+      rcases h with rfl | rfl <;> exact cleared_reg _ _ (by decide) (by decide))⟩
 
 end Discv5.ENRDecode.RISCV64

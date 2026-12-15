@@ -15,7 +15,7 @@ open Discv5.Reseed.RISCV64
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace only_fetch)
 open Discv5.Imported.Secp256k1Decompress.RISCV64
-  (images fetchRegion linked_user_step linked_user_window scope)
+  (images fetchRegion linked_user_step linked_user_window scope platform_registers)
 
 
 set_option maxRecDepth 100000 in
@@ -59,7 +59,8 @@ theorem effectful_replay {base : Addr} {s serial initial : CPU}
       have effect := (applyPeer_effects m peer).trans effects
       obtain ⟨final, instructions, ran, last, endEffects⟩ :=
         ih (code.after_step permit) ⟨nextView, stable.trans nextSystem, kept.trans ordinaryFrame,
-          here.effects.trans effect, nextRights⟩ remaining (by simpa using ticks)
+          here.effects.trans effect, nextRights, here.fixed.trans
+            (fun r h => platform_registers (.step fetched permit (.nil _)) code r h)⟩ remaining (by simpa using ticks)
       exact ⟨final, ast :: instructions,
         .cons s op projected liveProfile fetch fetchExec (data _) projectedOp retired nextView nextFrame ran,
         last, effect.trans endEffects⟩

@@ -58,13 +58,14 @@ theorem keccak_child_run {layout : TranslatedMemory} {ordinary : Addr → Prop} 
       events.length ≤ 2 * call.code.length ∧
       events = Crypto.Keccak256.RISCV64.observations call.code call.view ∧
       (∀ e ∈ events, Crypto.Baseline.CallAccess call.memory.scope (memoryEvent e)) ∧
+      (∀ r ∈ Crypto.Keccak256.RISCV64.savedRegisters, out.reg r = call.cpu.reg r) ∧
       VirtualState layout final (restorePermissions call out) ∧
       ChildResult call.cpu (restorePermissions call out) (keccakFootprint call)
         (Crypto.Reference.keccak256 call.message) ∧
       SystemRegistersAgree m final ∧ RAMFrame ordinary m final := by
   obtain ⟨out,final,events,trace,cost,answer,granted,equal,mapped,stable,frame,_,outside⟩ :=
     actual_keccak_physical call platform peers (logical_keccak_view call view)
-  refine ⟨final,out,events,trace,cost,equal,granted,restored_keccak_view mapped outside,?_,stable,frame⟩
+  refine ⟨final,out,events,trace,cost,equal,granted,answer.abi,restored_keccak_view mapped outside,?_,stable,frame⟩
   exact ⟨answer.returns,answer.sp,answer.status,restored_keccak_digest answer outside,
     fun a offFrame offDigest => restored_keccak_cells call out a offFrame offDigest,
     restored_keccak_permissions call out⟩
