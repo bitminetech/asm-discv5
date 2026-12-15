@@ -1,4 +1,5 @@
 import ImportedProofs.Discv5ENRDecode.RISCV64.PointBranch
+import ImportedProofs.Discv5ENRDecode.RISCV64.CryptoRejoin
 
 namespace Discv5.ENRDecode.RISCV64
 
@@ -60,7 +61,7 @@ structure PointOutcome (linked : LinkedImage) (s v t : CPU) (input : ByteList) (
   state : ScanState linked s input rows t
   frame : AuthFrame s (pointEntry linked v) t
   countedAtCall : (pointEntry linked v).mem = counted s v.mem record
-  branch : (reference size input.bytes = .invalidRecord ∧ t.pc = linkedAddress linked + 1004#64) ∨
+  branch : (decompressKey key.data.toList = none ∧ reference size input.bytes = .invalidRecord ∧ t.pc = linkedAddress linked + 1004#64) ∨
     (t.pc = linkedAddress linked + 860#64 ∧
       ∃ bytes, decompressKey key.data.toList = some bytes ∧ octets t.mem (s.reg 11 + 376#64) 64 = bytes)
 
@@ -68,11 +69,15 @@ theorem Scanned.decompress (scan : Scanned linked s u v input rows)
     (res : ScanResult s v input rows u.mem record key)
     (env : ScanHost layout ram linked start s input size placement)
     (host : Point.Host layout linked s size) (here : Live layout ram start s m v) :
-    ∃ groups, groups.length ≤ stepBound ∧
+    ∃ groups, groups.length ≤ stepBound ∧ Point.Arguments linked s (pointEntry linked v) ∧
+      publishedKey s (pointEntry linked v).mem = key.data.toList ∧
+      Discv5.Imported.Secp256k1Decompress.RISCV64.CallableEntry (pointEntry linked v) ∧
       ∀ pre body post : List (Option (PeerWrite layout ram)), pre.length = 4 →
       body.length = groups.length → post.length = 1 →
       ∃ out t, PointStage layout ram linked s m (pre ++ body ++ post) groups out ∧
-        Live layout ram start s out t ∧ PointOutcome linked s v t input size rows record key := by
+        Live layout ram start s out t ∧ PointOutcome linked s v t input size rows record key ∧
+        ∀ other w, Point.Path (pointEntry linked v) other w →
+          other.length = groups.length ∧ PointStage layout ram linked s m (pre ++ body ++ post) other out := by
   obtain ⟨setup, st, mem, pc, link, src, dst, bytes, _, _⟩ :=
     scan.point_call res env.buffers env.enough here.perms
   have args : Point.Arguments linked s (pointEntry linked v) :=
@@ -81,7 +86,7 @@ theorem Scanned.decompress (scan : Scanned linked s u v input rows)
     fun a => (here.perms a).trans (setup.permissions a)
   have admitted := args.admit env.buffers env.enough host.mapped st.frozen perm st.permissions
   obtain ⟨groups, returned, path, result, bound⟩ := Point.complete admitted
-  refine ⟨groups, bound, ?_⟩
+  refine ⟨groups, bound, args, bytes, admitted, ?_⟩
   intro pre body post p q r
   obtain ⟨before, first, entered⟩ := LocalRun.scheduled setup env.platform here p
   obtain ⟨after, native, resumed⟩ := path.schedule env.platform.toPeerPlatform entered
@@ -89,11 +94,17 @@ theorem Scanned.decompress (scan : Scanned linked s u v input rows)
   have state := path.restore args env.buffers env.enough st env.entry resumed.perms result
   obtain ⟨last, done, same, branch⟩ := args.branch result res.required bytes state env.enough
   obtain ⟨out, final, live⟩ := LocalRun.scheduled last env.platform resumed r
+  have alt := fun other w (run : Point.Path (pointEntry linked v) other w) =>
+    path.rejoin env.platform.toPeerPlatform entered (host.covers args env.buffers env.enough) q native resumed run
   rw [link] at native
   refine ⟨out, _, ⟨before, after, pre, body, post, rfl, p, q, r, first, native, final⟩, live,
-    done, ?_, mem, branch⟩
-  intro a x y z
-  rw [same]
-  exact path.auth args env.buffers env.enough a x y z
+    ⟨done, ?_, mem, branch⟩, ?_⟩
+  · intro a x y z
+    rw [same]
+    exact path.auth args env.buffers env.enough a x y z
+  · intro other w run
+    obtain ⟨length, swapped⟩ := alt other w run
+    rw [link] at swapped
+    exact ⟨length, before, after, pre, body, post, rfl, p, q.trans length.symm, r, first, swapped, final⟩
 
 end Discv5.ENRDecode.RISCV64

@@ -63,7 +63,10 @@ theorem Digested.verify (h : Digested linked s t u input rows record)
       ∀ pre body post : List (Option (PeerWrite layout ram)), pre.length = 5 →
         body.length = groups.length → post.length = (d.plan linked s).steps →
         ∃ out v, VerifyStage layout ram linked s m (pre ++ body ++ post) groups d out ∧
-          Live layout ram start s out v ∧ AuthOutcome linked s a v input size rows record key := by
+          Live layout ram start s out v ∧ AuthOutcome linked s a v input size rows record key ∧
+          ∀ other z, Verifier.Path (verifyEntry linked u) other z →
+            other.length = groups.length ∧
+            VerifyStage layout ram linked s m (pre ++ body ++ post) other d out := by
   obtain ⟨setup, st, _, args⟩ := h.enter
   obtain ⟨data, encoded, eq⟩ := h.input_bytes id result env.buffers env.enough
   have perm : SamePermission s (verifyEntry linked u) :=
@@ -89,7 +92,13 @@ theorem Digested.verify (h : Digested linked s t u input rows record)
   obtain ⟨after, native, resumed⟩ := path.schedule env.platform.toPeerPlatform entered
     (host.covers args env.buffers env.enough) q
   obtain ⟨out, last, live⟩ := LocalRun.scheduled tail env.platform resumed r
-  rw [args.link] at native
-  exact ⟨out, final, ⟨before, after, pre, body, post, rfl, p, q, r, first, native, last⟩, live, answer⟩
+  have actual := native
+  rw [args.link] at actual
+  refine ⟨out, final, ⟨before, after, pre, body, post, rfl, p, q, r, first, actual, last⟩, live, answer, ?_⟩
+  intro other z alt
+  obtain ⟨length, swapped⟩ := path.rejoin env.platform.toPeerPlatform entered
+    (host.covers args env.buffers env.enough) q native resumed alt
+  rw [args.link] at swapped
+  exact ⟨length, before, after, pre, body, post, rfl, p, q.trans length.symm, r, first, swapped, last⟩
 
 end Discv5.ENRDecode.RISCV64

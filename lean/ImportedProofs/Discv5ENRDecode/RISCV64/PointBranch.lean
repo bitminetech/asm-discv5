@@ -51,7 +51,7 @@ theorem Point.Arguments.branch (args : Point.Arguments linked s u) (res : Result
     (enough : 10240 ≤ size) :
     let t := pointExit linked v
     Follows linked v (plan858 linked) t ∧ ScanState linked s input rows t ∧ t.mem = v.mem ∧
-      ((reference size input.bytes = .invalidRecord ∧ t.pc = linkedAddress linked + 1004#64) ∨
+      ((decompressKey key.data.toList = none ∧ reference size input.bytes = .invalidRecord ∧ t.pc = linkedAddress linked + 1004#64) ∨
       (t.pc = linkedAddress linked + 860#64 ∧
         ∃ bytes, decompressKey key.data.toList = some bytes ∧
           octets t.mem (s.reg 11 + 376#64) 64 = bytes)) := by
@@ -65,7 +65,7 @@ theorem Point.Arguments.branch (args : Point.Arguments linked s u) (res : Result
   · rw [trace858, pc]; rfl
   · cases result : decompressKey key.data.toList with
     | none =>
-      refine .inl ⟨required.invalid_point enough result, ?_⟩
+      refine .inl ⟨rfl, required.invalid_point enough result, ?_⟩
       rw [result] at status
       change v.reg 10#5 = 5#64 at status
       rw [pointExit, next, status, pc, if_pos (by decide), BitVec.add_assoc]
