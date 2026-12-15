@@ -39,6 +39,7 @@ structure DecodeLoad (l : Layout) (p : Placement) (base : Address) (s : Machine)
     (linked : LinkedImage) where
   address : childPC base .decode = linkedAddress linked
   even : (sitePC base 42).toNat % 2 = 0
+  recordApart : ∀ a, l.record.Contains a → ¬decoderRAM l p (p.physical a)
   ordinary : ∀ a, decoderRAM l p a → p.ordinary a
   mapped : ∀ t : Machine, Live p s t → Extends s t →
     (∀ addr : Address, (∀ a, l.workspace.Contains a → addr ≠ p.physical a) →
