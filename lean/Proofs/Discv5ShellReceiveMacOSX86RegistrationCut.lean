@@ -42,6 +42,7 @@ theorem Execution.registration_physical (h : Execution s exports api c tr action
     (handler : HandlerArea s p) :
     let k := l.setup s exports
     ∃ u v ys events tail dest, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       v.regs.r15.toNat = due ∧ OwnsQueue old table q ∧ Owns (reserve table q) req.socket ∧
       (old = .enabled → Ownership old ⟨.callable q,reserve table q,old,q.handler⟩
         ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
@@ -63,7 +64,7 @@ theorem Execution.registration_physical (h : Execution s exports api c tr action
   obtain ⟨ys,events,bound,cert,path⟩ := first.attach entry
   obtain ⟨tail,dest,n,pc,arg,mem,keep,run⟩ :=
     registration_arrival e.layout ready held first.loaded area handler install
-  exact ⟨u,v,ys,events,tail,dest,d,tick,owns_queue old fresh,
+  exact ⟨u,v,ys,events,tail,dest,d,entry,tick,owns_queue old fresh,
     MacOSQueue.reserve_preserves_socket table q req.socket fresh owner,
     fun enabled => Lifetime.cancel_before_arm enabled fresh,
     by simp only [List.length_append];have := guard_bound s;omega,

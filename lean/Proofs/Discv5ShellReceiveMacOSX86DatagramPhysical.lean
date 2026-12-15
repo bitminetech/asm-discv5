@@ -52,6 +52,7 @@ theorem Execution.datagram_physical {g : Grants} {x y : BitVec 16} {ready : x �
     (handler : HandlerArea s p) (socket : SocketArea s) :
     let event := received .macos req reply.reply
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
       reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
       Disarmed old table q due ∧ Owns table req.socket ∧
@@ -65,7 +66,7 @@ theorem Execution.datagram_physical {g : Grants} {x y : BitVec 16} {ready : x �
             datagramChecks s p receive abi.lookup reply) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
         v := by
-  obtain ⟨u,v,ys,events,d,armed,kept,time,valid,free,owned,point,_,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,d,guardRun,armed,kept,time,valid,free,owned,point,_,loaded,len,cert,path⟩ :=
     h.socket_physical e targets layout last mode old abi back opened loc fresh owner result ok out
       init area handler socket
   have entry := datagram_entry e point
@@ -77,7 +78,7 @@ theorem Execution.datagram_physical {g : Grants} {x y : BitVec 16} {ready : x �
   have total := path.append steps.run
   rw [List.append_assoc] at total
   have nonzero : UInt16.ofBitVec x ≠ 0 := fun eq => ready (congrArg UInt16.toBitVec eq)
-  exact ⟨u,z,ys ++ tail,events ++ more,d,armed,kept,time,valid,free,owned,
+  exact ⟨u,z,ys ++ tail,events ++ more,d,guardRun,armed,kept,time,valid,free,owned,
     .socket _ nonzero reply.reply reply.accepted,restored,img,
     by rw [← List.append_assoc,List.length_append];omega,cert.join steps,total⟩
 

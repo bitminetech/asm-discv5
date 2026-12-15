@@ -48,6 +48,7 @@ theorem Execution.selected_socket_physical {owners : Val → Option Nat} {timer 
     (room : NestedArea s) :
     let k := ((l.polled s exports).selected s exports).heapReleased s exports
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
       f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
       Disarmed f.old table q due ∧ Owns table req.socket ∧
@@ -60,7 +61,7 @@ theorem Execution.selected_socket_physical {owners : Val → Option Nat} {timer 
             heapReleaseChecks s p f.old q alloc.ptr alloc.free f.abi.release) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
         (changeBytes k.writes v) := by
-  obtain ⟨u,v,ys,events,d,armed,kept,time,valid,held,err,route,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,d,guardRun,armed,kept,time,valid,held,err,route,loaded,len,cert,path⟩ :=
     h.select_physical e layout last mode f init area handler socket alloc.space heap alloc.abi outcome
   have test : pairSocketReady v = true := by rw [pairSocketReady,route.2];rfl
   obtain ⟨_,z,_,_,point,clear,stage⟩ :=
@@ -69,7 +70,7 @@ theorem Execution.selected_socket_physical {owners : Val → Option Nat} {timer 
   obtain ⟨tail,more,n,steps⟩ := stage.path
   have total := path.append steps.run
   rw [List.append_assoc] at total
-  exact ⟨u,z,ys ++ tail,events ++ more,d,armed,kept,time,valid,⟨.exitPoll ..,released f.old e.fresh⟩,
+  exact ⟨u,z,ys ++ tail,events ++ more,d,guardRun,armed,kept,time,valid,⟨.exitPoll ..,released f.old e.fresh⟩,
     e.owner,alloc.lifetime f.old e,point,clear,stage.loaded,by rw [← List.append_assoc,List.length_append];omega,
     cert.join steps,total⟩
 

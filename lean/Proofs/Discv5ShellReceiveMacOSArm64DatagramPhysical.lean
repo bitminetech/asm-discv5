@@ -76,6 +76,9 @@ theorem Execution.datagram_physical {x y : BitVec 16} {ready : x ≠ 0}
       (xs ++ ys).length ≤ 324 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
@@ -85,7 +88,7 @@ theorem Execution.datagram_physical {x y : BitVec 16} {ready : x ≠ 0}
         ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) ++ more) z := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,armed,kept,time,valid,free,owned,saved,frameV,
-    loaded,len,pc,args,beginning,cert,path⟩ :=
+    loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.socket_physical e layout last init mode head frame b apart fresh owner old abi opened
       result receipt wait output area handler socket
   let ctx := context s exports p
@@ -106,7 +109,7 @@ theorem Execution.datagram_physical {x y : BitVec 16} {ready : x ≠ 0}
     .socket _ nonzero reply.reply reply.accepted
   refine ⟨w,dest,j,checks,z,ys ++ tail,more ++ events,pre,choice,armed,kept,time,valid,free,owned,
     done,?_,Now.restored_entry saved back,img,
-    by rw [← List.append_assoc,List.length_append];omega,pc,args,beginning,cert.join steps,total⟩
+    by rw [← List.append_assoc,List.length_append];omega,pc,args,beginning,scaled,cert.join steps,total⟩
   intro empty
   rw [empty] at done
   exact zero_idle_has_clock_evidence samples.ordered done

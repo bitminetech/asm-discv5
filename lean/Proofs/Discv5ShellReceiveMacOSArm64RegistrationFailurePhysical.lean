@@ -63,6 +63,9 @@ theorem Execution.registration_failure_physical {errno : UInt32} (h : Execution 
       (xs ++ ys).length ≤ 227 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
@@ -81,7 +84,7 @@ theorem Execution.registration_failure_physical {errno : UInt32} (h : Execution 
   exact ⟨w,dest,j,checks,_,ys,more,pre,choice,owns_queue old fresh,
     reserve_preserves_socket table q req.socket fresh owner,Ownership.abortRegistration _ _ errno failed.valid,
     detached old fresh,owner,.registrationError due mode errno failed.valid,native_idle_nonzero _ failed.valid,
-    returned_edits restored _,actual,by rw [List.length_append];omega,pc,args,beginning,cert,path⟩
+    returned_edits restored _,actual,by rw [List.length_append];omega,pc,args,beginning,scaled,cert,path⟩
 
 end Timer
 

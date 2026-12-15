@@ -45,6 +45,7 @@ theorem Execution.single_physical {g : Grants}
     (sep : SocketEventApart s) (payload : ReceiveArea s p) (idle : IdleArea s)
     (copy : ∀ flags nz, poll = .ready flags nz → NativeCopy reply) :
     ∃ u v event ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       poll.finish req reply.reply = .returned event ∧
       Completion req (waitPlan s c) c.value.toNat event ∧
       (event = .idle 0 → Expiry intelScale (deadlineValue s).toNat c.value.toNat c.value.toNat) ∧
@@ -65,7 +66,7 @@ theorem Execution.single_physical {g : Grants}
   rw [List.append_assoc] at total
   have done : Completion req (waitPlan s c) c.value.toNat event :=
     SocketPoll.refines req reply.reply reply.accepted poll finish
-  refine ⟨u,z,event,ys ++ tail,events ++ more,d,finish,done,?_,restored,img,
+  refine ⟨u,z,event,ys ++ tail,events ++ more,d,entry,finish,done,?_,restored,img,
     by simp only [List.length_append];have := guard_bound s;omega,cert.join steps,total⟩
   intro zero
   subst event

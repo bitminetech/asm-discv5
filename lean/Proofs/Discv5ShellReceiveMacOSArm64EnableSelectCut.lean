@@ -63,6 +63,9 @@ theorem Execution.enable_select_physical {bitmap : Address}
       (xs ++ ys ++ tail).length ≤ 238 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes ((j.polled c).allocating c).writes z)
@@ -80,7 +83,7 @@ theorem Execution.enable_select_physical {bitmap : Address}
           samples.scale (copy dest.mem))]) ++ more) ++
             ((j.polled c).allocating c).events c Service.enableSelect.image) native := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,guard,⟨start,run⟩,saved,active,grant,memory,route,clear,
-    resource,retained,time,valid,loaded,len,pc,args,beginning,cert,path⟩ :=
+    resource,retained,time,valid,loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.poll_physical e.entry layout last init mode e.layout e.frame e.buffers e.apart e.fresh e.owner
       f.old f.abi f.valid f.result f.receipt f.wait f.output area handler socket
   let ctx := context s exports p
@@ -119,7 +122,7 @@ theorem Execution.enable_select_physical {bitmap : Address}
   refine ⟨w,dest,j,checks,z,ys ++ mid,more ++ es,tail,native,pre,guard,resource,retained,time,valid,
     fun enabled => Lifetime.cancel_armed due enabled e.fresh,
     by rw [← List.append_assoc,List.length_append,List.length_append];omega,
-    pc,args,beginning,cert.join steps,total,enter,arg,data,space,⟨size,bounds⟩,?_,total.append arrive⟩
+    pc,args,beginning,scaled,cert.join steps,total,enter,arg,data,space,⟨size,bounds⟩,?_,total.append arrive⟩
   rw [mem]
   exact (clean.edited area handler (stage.loaded.support_after Service.enableSelect)).ready
     e.entry.area active.slide grant.tls

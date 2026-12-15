@@ -43,6 +43,7 @@ theorem Execution.no_set_physical (h : Execution s exports api c tr actions t)
     (err : UInt32) (positive : validError .macos err) (owners : Val → Option Nat) (idle : IdleArea s) :
     let event := nativeIdle err
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
       f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
       Disarmed f.old table q due ∧ Owns table req.socket ∧
@@ -54,7 +55,7 @@ theorem Execution.no_set_physical (h : Execution s exports api c tr actions t)
           v (pollChecks s p f.old q f.abi.poll f.opened f.result f.output ++
             noSetChecks s p f.old q f.choice (socketWord s) err f.abi.lookup f.abi.release) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events v := by
-  obtain ⟨u,v,ys,events,_,d,held,armed,kept,time,valid,point,_,zero,fd,b,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,_,d,guardRun,held,armed,kept,time,valid,point,_,zero,fd,b,loaded,len,cert,path⟩ :=
     h.retry_physical e layout last mode f init area handler socket
   obtain ⟨_,z,_,_,restored,img,stage⟩ :=
     no_set_stage e.entry e.set point held fd b zero err f.choice f.abi.lookup f.abi.release
@@ -62,7 +63,7 @@ theorem Execution.no_set_physical (h : Execution s exports api c tr actions t)
   obtain ⟨tail,more,n,steps⟩ := stage.path
   have total := path.append steps.run
   rw [List.append_assoc] at total
-  exact ⟨u,_,ys ++ tail,events ++ more,d,armed,kept,time,valid,
+  exact ⟨u,_,ys ++ tail,events ++ more,d,guardRun,armed,kept,time,valid,
     ⟨.exitPoll ..,released f.old e.fresh⟩,e.owner,Lifetime.no_buffer f.old owners e.fresh e.owner,
     .selectAllocationError due mode err positive,native_idle_nonzero err positive,
     returned_edits restored _,idle_code_edits img stage.loaded idle,

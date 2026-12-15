@@ -52,6 +52,9 @@ theorem Execution.single_poll_physical
       AtWait s u samples ∧ (xs ++ ys ++ tail).length ≤ 74 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes j.writes u) checks ∧
@@ -74,7 +77,7 @@ theorem Execution.single_poll_physical
   have binder : j.binder = l.binder := choice.binder
   rw [binder] at run
   exact ⟨w,dest,j,checks,u,ys,more,tail,native,pre,choice,header,
-    by simp only [List.length_append];omega,pc,args,beginning,cert,path,enter,arg,data,path.append run⟩
+    by simp only [List.length_append];omega,pc,args,beginning,scaled,cert,path,enter,arg,data,path.append run⟩
 
 end Timer
 

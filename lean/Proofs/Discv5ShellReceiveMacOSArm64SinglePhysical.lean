@@ -61,6 +61,9 @@ theorem Execution.single_physical
       (xs ++ ys).length ≤ 174 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
@@ -94,7 +97,7 @@ theorem Execution.single_physical
     SocketPoll.refines req reply.reply reply.accepted poll finish
   refine ⟨w,dest,j,checks,z,event,ys ++ tail,more ++ events,pre,choice,finish,done,?_,
     Now.restored_entry (saved_trans header.saved saved) back,img,
-    by simp only [List.length_append];omega,pc,args,beginning,cert.join steps,total⟩
+    by simp only [List.length_append];omega,pc,args,beginning,scaled,cert.join steps,total⟩
   intro zero
   subst event
   exact zero_idle_has_clock_evidence samples.ordered done

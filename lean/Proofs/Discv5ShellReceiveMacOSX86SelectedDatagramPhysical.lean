@@ -53,6 +53,7 @@ theorem Execution.selected_datagram_physical {g : Grants} {owners : Val → Opti
     (sep : SocketEventApart s) (payload : ReceiveArea s p) (idle : IdleArea s) :
     let event := received .macos req reply.reply
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
       f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
       Disarmed f.old table q due ∧ Owns table req.socket ∧
@@ -67,7 +68,7 @@ theorem Execution.selected_datagram_physical {g : Grants} {owners : Val → Opti
             datagramChecks s p receive f.abi.lookup reply) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
         v := by
-  obtain ⟨u,v,ys,events,d,armed,kept,time,valid,free,owned,lifetime,point,_,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,d,guardRun,armed,kept,time,valid,free,owned,lifetime,point,_,loaded,len,cert,path⟩ :=
     h.selected_socket_physical e layout last mode f init area handler socket alloc heap outcome room
   have entry := datagram_entry e.entry point
   have grants := sender_grants point.toContext point.site e.entry.start.setup.receive e.entry.start.layout
@@ -77,7 +78,7 @@ theorem Execution.selected_datagram_physical {g : Grants} {owners : Val → Opti
       area socket payload child idle receive f.abi.lookup reply grants.native grants.child
   have total := path.append steps.run
   rw [List.append_assoc] at total
-  exact ⟨u,z,ys ++ tail,events ++ more,d,armed,kept,time,valid,free,owned,lifetime,
+  exact ⟨u,z,ys ++ tail,events ++ more,d,guardRun,armed,kept,time,valid,free,owned,lifetime,
     .selectedSocket due mode reply.reply reply.accepted,restored,img,
     by rw [← List.append_assoc,List.length_append];omega,cert.join steps,total⟩
 

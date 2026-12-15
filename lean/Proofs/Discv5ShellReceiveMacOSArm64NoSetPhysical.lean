@@ -77,6 +77,9 @@ theorem Execution.no_set_physical {flags : BitVec 16} {nz : flags ≠ 0} {bad : 
       (xs ++ ys).length ≤ 274 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
@@ -86,7 +89,7 @@ theorem Execution.no_set_physical {flags : BitVec 16} {nz : flags ≠ 0} {bad : 
         ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) ++ more) z := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,guard,⟨_,run⟩,saved,act,space,memory,route,_,armed,kept,time,valid,
-    loaded,len,pc,args,beginning,cert,path⟩ :=
+    loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.poll_physical e layout last init mode head frame b apart fresh owner old abi opened
       result receipt wait output area handler socket
   have fd := memory.effect.readable _ _ (canRead_slice _ _ 200 4 _ (by decide) frame)
@@ -109,7 +112,7 @@ theorem Execution.no_set_physical {flags : BitVec 16} {nz : flags ≠ 0} {bad : 
     ⟨.exitPoll ..,detached old fresh⟩,owner,Lifetime.no_buffer old owners fresh owner,
     .selectAllocationError due mode err positive,native_idle_nonzero err positive,
     returned_edits (Now.restored_entry saved back) _,actual,
-    by rw [← List.append_assoc,List.length_append];omega,pc,args,beginning,cert.join steps,total⟩
+    by rw [← List.append_assoc,List.length_append];omega,pc,args,beginning,scaled,cert.join steps,total⟩
 
 end Timer
 

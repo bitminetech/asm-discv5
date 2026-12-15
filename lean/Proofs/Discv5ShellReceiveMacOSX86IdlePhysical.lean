@@ -43,6 +43,7 @@ theorem Execution.idle_physical {event : Event} (h : Execution s exports api c t
     (init : InitialLoader s exports l) (area : LoadArea s p)
     (handler : HandlerArea s p) (socket : SocketArea s) :
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
       reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
       Disarmed old table q due ∧ Owns table req.socket ∧
@@ -54,7 +55,7 @@ theorem Execution.idle_physical {event : Event} (h : Execution s exports api c t
             idlePairChecks s p old q poll abi.lookup abi.release) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
         v := by
-  obtain ⟨u,v,ys,events,d,held,armed,kept,time,valid,route,err,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,d,guardRun,held,armed,kept,time,valid,route,err,loaded,len,cert,path⟩ :=
     h.poll_physical e targets layout last mode old abi.poll opened loc fresh owner result ok out
       init area handler socket
   obtain ⟨_,z,_,_,restored,img,stage⟩ :=
@@ -62,7 +63,7 @@ theorem Execution.idle_physical {event : Event} (h : Execution s exports api c t
   obtain ⟨tail,more,n,steps⟩ := stage.path
   have total := path.append steps.run
   rw [List.append_assoc] at total
-  refine ⟨u,_,ys ++ tail,events ++ more,d,armed,kept,time,valid,
+  refine ⟨u,_,ys ++ tail,events ++ more,d,guardRun,armed,kept,time,valid,
     ⟨.exitPoll ..,released old fresh⟩,owner,?_,returned_edits restored _,
     idle_edits finish img stage.loaded idle,?_,cert.join steps,total⟩
   · cases finish with

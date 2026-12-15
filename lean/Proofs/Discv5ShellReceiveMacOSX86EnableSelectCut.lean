@@ -43,6 +43,7 @@ theorem Execution.enable_select_physical {bitmap : Val}
     (heap : BitmapArea s p bitmap (socketWord s) q.fd.toBitVec) (abi : SelectABI) :
     let k := (l.polled s exports).allocating s exports
     ∃ u v ys events tail dest, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
       f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
       (f.old = .enabled → Ownership f.old ⟨.armed q due,reserve table q,f.old,q.handler⟩
@@ -60,7 +61,7 @@ theorem Execution.enable_select_physical {bitmap : Val}
       (∃ size, PairBounds (socketWord s) q.fd.toBitVec size) ∧ CleanupReady s exports p dest.mem f.old q bitmap ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
         (events ++ k.events s afterBitmap.site.image) dest := by
-  obtain ⟨u,v,ys,events,size,d,held,armed,kept,time,valid,point,err,zero,fd,b,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,size,d,guardRun,held,armed,kept,time,valid,point,err,zero,fd,b,loaded,len,cert,path⟩ :=
     h.retry_physical e layout last mode f init area handler socket
   obtain ⟨_,z,_,_,atCall,ready,_,_,_,stage⟩ :=
     set_run_stage e.entry.layout e.set point held fd b space f.choice loaded area heap
@@ -71,7 +72,7 @@ theorem Execution.enable_select_physical {bitmap : Val}
     enable_arrival e.entry.layout atCall afterBitmap ready.queue abi.enable stage.loaded area handler
   have data := (ready.push e.entry.layout space 523).edited area handler heap
     (stage.loaded.support_after afterBitmap.site) mem
-  exact ⟨u,z,ys ++ mid,events ++ es,tail,dest,d,armed,kept,time,valid,
+  exact ⟨u,z,ys ++ mid,events ++ es,tail,dest,d,guardRun,armed,kept,time,valid,
     fun enabled => Lifetime.cancel_armed due enabled e.fresh,
     by rw [← List.append_assoc,List.length_append,List.length_append];omega,
     cert.join steps,total,pc,arg,data,⟨size,b⟩,data.queue.ready e.entry.layout e.set.toCleanupTargets e.loc,

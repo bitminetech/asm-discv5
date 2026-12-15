@@ -68,6 +68,9 @@ theorem Execution.selected_socket_physical {timer : Bool} {bitmap : Address}
       (xs ++ ys).length ≤ 328 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes (((j.polled c).selected c).heapReleased c).writes z)
@@ -78,7 +81,7 @@ theorem Execution.selected_socket_physical {timer : Bool} {bitmap : Address}
         ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) ++ more) (changeBytes (((j.polled c).selected c).heapReleased c).writes z) := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,armed,kept,time,valid,⟨_,run⟩,saved,act,space,
-    route,_,loaded,len,pc,args,beginning,cert,path⟩ :=
+    route,_,loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.select_physical e layout last init mode f area handler socket heap outcome
   obtain ⟨_,z,_,_,back,atReceive,stage⟩ :=
     heap_ready_stage e run act route.1 space route.2 loaded area handler room (run.nested_write write)
@@ -89,7 +92,7 @@ theorem Execution.selected_socket_physical {timer : Bool} {bitmap : Address}
   rw [List.append_assoc,List.append_assoc] at total
   exact ⟨w,dest,j,checks,z,ys ++ tail,more ++ events,pre,choice,armed,kept,time,valid,
     ⟨.exitPoll ..,detached f.old e.fresh⟩,e.owner,saved_trans saved back,atReceive,stage.loaded,
-    by rw [← List.append_assoc,List.length_append];omega,pc,args,beginning,cert.join steps,total⟩
+    by rw [← List.append_assoc,List.length_append];omega,pc,args,beginning,scaled,cert.join steps,total⟩
 
 end Timer
 

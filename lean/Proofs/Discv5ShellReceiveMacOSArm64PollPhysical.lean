@@ -66,6 +66,9 @@ theorem Execution.poll_physical (h : Execution s exports api samples trace actio
       (xs ++ ys).length ≤ 176 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes (j.polled c).writes z)
@@ -81,7 +84,7 @@ theorem Execution.poll_physical (h : Execution s exports api samples trace actio
       output first.loaded area handler socket
   obtain ⟨ys,more,bound,certified,run⟩ := (first.append path).attach scaled
   exact ⟨w,dest,j,checks,z,ys,more,pre,choice,⟨_,pollRun⟩,saved,active,space,memory,route,err,
-    armed,kept,time,valid,path.loaded,by rw [List.length_append];omega,pc,args,beginning,certified,run⟩
+    armed,kept,time,valid,path.loaded,by rw [List.length_append];omega,pc,args,beginning,scaled,certified,run⟩
 
 end Timer
 

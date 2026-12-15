@@ -46,6 +46,7 @@ theorem Execution.receiving_physical {x y : BitVec 16} {ready : x ≠ 0}
     (handler : HandlerArea s p) (socket : SocketArea s) :
     let k := (l.polled s exports).released s exports
     ∃ u v ys events tail native, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
       reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
       Disarmed old table q due ∧ Owns table req.socket ∧
@@ -62,13 +63,13 @@ theorem Execution.receiving_physical {x y : BitVec 16} {ready : x ≠ 0}
       native.mem.readSize .d (sp s+144) = BitVec.ofNat 64 req.addressCapacity ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
         (events ++ k.events s receiveImport) native := by
-  obtain ⟨u,v,ys,events,d,armed,kept,time,valid,free,owned,point,clear,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,d,guardRun,armed,kept,time,valid,free,owned,point,clear,loaded,len,cert,path⟩ :=
     h.socket_physical e targets layout last mode old abi back opened loc fresh owner result ok out
       init area handler socket
   have entry := datagram_entry e point
   obtain ⟨tail,native,n,enter,reqArg,size,_,run,_⟩ :=
     receive_arrival entry point.toContext e.layout loaded area socket receive
-  exact ⟨u,v,ys,events,tail,native,d,armed,kept,time,valid,free,owned,point,clear,loaded,len,cert,
+  exact ⟨u,v,ys,events,tail,native,d,guardRun,armed,kept,time,valid,free,owned,point,clear,loaded,len,cert,
     path,by rw [List.length_append];omega,enter,reqArg,size,path.append run⟩
 
 end Timer

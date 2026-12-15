@@ -43,7 +43,8 @@ theorem Execution.poll_physical (h : Execution s exports api c tr actions t)
     (init : InitialLoader s exports l) (area : LoadArea s p)
     (handler : HandlerArea s p) (socket : SocketArea s) :
     let k := l.polled s exports
-    ∃ u v ys events, Decision s exports c u ∧ Held s p old q 0 v.mem ∧
+    ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧ Held s p old q 0 v.mem ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
       reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
       PairRoute s exports p v poll ∧ v.regs.r13 = 0 ∧ LoadedAt s v exports k ∧
@@ -57,7 +58,7 @@ theorem Execution.poll_physical (h : Execution s exports api c tr actions t)
   obtain ⟨v,held,armed,kept,time,valid,route,err,path,_⟩ :=
     poll_stage e targets d mode old abi opened loc fresh owner result ok out loaded area handler socket
   obtain ⟨ys,events,bound,trace,run⟩ := path.attach entry
-  exact ⟨u,v,ys,events,d,held,armed,kept,time,valid,route,err,path.loaded,
+  exact ⟨u,v,ys,events,d,entry,held,armed,kept,time,valid,route,err,path.loaded,
     by rw [List.length_append]; have := guard_bound s;omega,trace,run⟩
 
 end Timer

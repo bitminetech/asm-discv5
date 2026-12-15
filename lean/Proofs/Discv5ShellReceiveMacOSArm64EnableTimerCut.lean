@@ -60,6 +60,9 @@ theorem Execution.enable_timer_physical (h : Execution s exports api samples tra
       (xs ++ ys ++ tail).length ≤ 117 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes (j.beforeEnable c).writes z) (checks ++ beforeEnableChecks c old abi r) ∧
@@ -94,7 +97,7 @@ theorem Execution.enable_timer_physical (h : Execution s exports api samples tra
   refine ⟨w,dest,j,checks,z,ys,more,tail,native,pre,choice,
     owns_queue old fresh,reserve_preserves_socket table q req.socket fresh owner,
     fun enabled => Lifetime.cancel_before_arm enabled fresh,by simp only [List.length_append];omega,
-    pc,args,beginning,cert,path,enter,arg,?_,path.append steps⟩
+    pc,args,beginning,scaled,cert,path,enter,arg,?_,path.append steps⟩
   rw [mem,← state.memory]
   exact (clean.edited area handler support).ready e.area state.active.slide space.tls
 

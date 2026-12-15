@@ -43,6 +43,7 @@ theorem Execution.single_receiving_physical
     (ready : pollTarget s.rip poll = s.rip + 741) (receive : NativeVolatile) :
     let k := l.advance s exports pollImport
     ∃ u v ys events tail dest, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       At s exports v 741 ∧ v.regs.r13 = 0 ∧
       (guardTrace s ++ ys ++ tail).length ≤ 38 ∧
       Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
@@ -62,7 +63,7 @@ theorem Execution.single_receiving_physical
   have point : At s exports v 741 := ⟨hv,pc.trans ready⟩
   obtain ⟨tail,dst,n,enter,arg,size,_,run,_⟩ :=
     receive_arrival (datagram_entry e point) hv e.layout stage.loaded area socket receive
-  exact ⟨u,v,ys,events,tail,dst,d,point,zero,
+  exact ⟨u,v,ys,events,tail,dst,d,entry,point,zero,
     by simp only [List.length_append];have := guard_bound s;omega,cert,path,
     enter,arg,size,path.append run⟩
 

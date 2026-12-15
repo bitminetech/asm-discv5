@@ -66,6 +66,9 @@ theorem Execution.pair_physical (h : Execution s exports api samples trace actio
       (xs ++ ys ++ tail).length ≤ 170 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes ((j.setup c).advance c Service.installTimer.image).writes z)
@@ -124,7 +127,7 @@ theorem Execution.pair_physical (h : Execution s exports api samples trace actio
   refine ⟨w,dest,j,checks,v,z,ys,more,tail,native,pre,choice,by rw [state.tick];exact entry.tick,
     mem,⟨owns_queue old fresh,.arm ..⟩,reserve_preserves_socket table q req.socket fresh owner,time,valid,
     fun enabled => Lifetime.cancel_armed due enabled fresh,by simp only [List.length_append];omega,
-    pc,args,beginning,cert,path,enter,arg,data,data.first.trans (congrArg UInt32.toBitVec b.fd),
+    pc,args,beginning,scaled,cert,path,enter,arg,data,data.first.trans (congrArg UInt32.toBitVec b.fd),
     ?_,path.append steps⟩
   rw [eq]
   exact (clean.edited area handler (second.loaded.support_after Service.pairPoll)).ready

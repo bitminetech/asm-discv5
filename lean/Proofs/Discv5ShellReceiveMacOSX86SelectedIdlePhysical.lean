@@ -52,6 +52,7 @@ theorem Execution.selected_idle_physical {owners : Val → Option Nat} {event : 
     {result : SelectCompletion due c.value.toNat} (outcome : SelectOutput result)
     (finish : SelectIdleResult result event) (idle : IdleArea s) (room : NestedArea s) :
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
       f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
       Disarmed f.old table q due ∧ Owns table req.socket ∧
@@ -64,14 +65,14 @@ theorem Execution.selected_idle_physical {owners : Val → Option Nat} {event : 
             selectedIdleChecks s p f.old q result alloc.ptr alloc.free f.abi.lookup f.abi.release) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
         v := by
-  obtain ⟨u,v,ys,events,d,armed,kept,time,valid,held,err,route,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,d,guardRun,armed,kept,time,valid,held,err,route,loaded,len,cert,path⟩ :=
     h.select_physical e layout last mode f init area handler socket alloc.space heap alloc.abi outcome
   obtain ⟨_,z,_,_,restored,img,stage⟩ :=
     idle_selected_stage e alloc held err finish route f.abi.lookup f.abi.release loaded area handler room idle
   obtain ⟨tail,more,n,steps⟩ := stage.path
   have total := path.append steps.run
   rw [List.append_assoc] at total
-  refine ⟨u,_,ys ++ tail,events ++ more,d,armed,kept,time,valid,
+  refine ⟨u,_,ys ++ tail,events ++ more,d,guardRun,armed,kept,time,valid,
     ⟨.exitPoll ..,released f.old e.fresh⟩,e.owner,alloc.lifetime f.old e,?_,returned_edits restored _,
     ?_,?_,cert.join steps,total⟩
   · cases finish with

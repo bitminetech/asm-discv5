@@ -43,6 +43,7 @@ theorem Execution.select_physical {bitmap : Val}
     {result : SelectCompletion due c.value.toNat} (outcome : SelectOutput result) :
     let k := (l.polled s exports).selected s exports
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
       f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
       Held s p f.old q bitmap v.mem ∧ v.regs.r13 = 0 ∧ SelectRoute s exports p v result ∧
@@ -53,7 +54,7 @@ theorem Execution.select_physical {bitmap : Val}
             selectChecks s p f.old q f.choice abi bitmap (socketWord s) outcome) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
         (changeBytes k.writes v) := by
-  obtain ⟨u,v,ys,events,size,d,held,armed,kept,time,valid,point,err,zero,fd,b,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,size,d,guardRun,held,armed,kept,time,valid,point,err,zero,fd,b,loaded,len,cert,path⟩ :=
     h.retry_physical e layout last mode f init area handler socket
   obtain ⟨_,z,_,_,post,code,route,stage⟩ :=
     select_run_stage e.entry.layout e.set e.targets point held fd b space zero f.choice abi outcome
@@ -61,7 +62,7 @@ theorem Execution.select_physical {bitmap : Val}
   obtain ⟨mid,es,m,steps⟩ := stage.path
   have total := path.append steps.run
   rw [List.append_assoc] at total
-  exact ⟨u,z,ys ++ mid,events ++ es,d,armed,kept,time,valid,post,code.trans err,route,stage.loaded,
+  exact ⟨u,z,ys ++ mid,events ++ es,d,guardRun,armed,kept,time,valid,post,code.trans err,route,stage.loaded,
     by rw [← List.append_assoc,List.length_append];omega,cert.join steps,total⟩
 
 end Timer

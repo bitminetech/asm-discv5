@@ -60,6 +60,9 @@ theorem Execution.allocation_failure_physical (h : Execution s exports api sampl
       (xs ++ ys).length ≤ 125 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
@@ -79,7 +82,7 @@ theorem Execution.allocation_failure_physical (h : Execution s exports api sampl
     ⟨.disable table head,.allocationFailure table head r.errno failed.2⟩,
     .allocationError due mode r.errno failed.2,native_idle_nonzero _ failed.2,
     returned_edits (Now.restored_entry entry.atWait.saved restored) _,actual,
-    by rw [List.length_append];omega,pc,args,beginning,cert,path⟩
+    by rw [List.length_append];omega,pc,args,beginning,scaled,cert,path⟩
 
 end Timer
 

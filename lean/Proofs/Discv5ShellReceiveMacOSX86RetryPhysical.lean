@@ -39,7 +39,8 @@ theorem Execution.retry_physical (h : Execution s exports api c tr actions t)
     (init : InitialLoader s exports l) (area : LoadArea s p)
     (handler : HandlerArea s p) (socket : SocketArea s) :
     let k := l.polled s exports
-    ∃ u v ys events size, Decision s exports c u ∧ Held s p f.old q 0 v.mem ∧
+    ∃ u v ys events size, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧ Held s p f.old q 0 v.mem ∧
       Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
       f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
       At s exports v 429 ∧ v.regs.r13 = 0 ∧ v.regs.r14 = 0 ∧
@@ -57,7 +58,7 @@ theorem Execution.retry_physical (h : Execution s exports api c tr actions t)
   obtain ⟨ys,events,bound,trace,run⟩ := path.attach entry
   obtain ⟨_,_,_,_,_,_,setup,_,_,written⟩ := body
   obtain ⟨size,live⟩ := e.capacity
-  refine ⟨u,v,ys,events,size,d,held,armed,kept,time,valid,route.1,err,route.2,?_,
+  refine ⟨u,v,ys,events,size,d,entry,held,armed,kept,time,valid,route.1,err,route.2,?_,
     pair_bounds e.entry.start.layout e.fresh e.owner live,path.loaded,
     by rw [List.length_append];have := guard_bound s;omega,trace,run⟩
   rw [written]

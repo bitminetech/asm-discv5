@@ -42,6 +42,7 @@ theorem Execution.pair_physical (h : Execution s exports api c tr actions t)
     (handler : HandlerArea s p) (socket : SocketArea s) :
     let k := (l.setup s exports).advance s exports Site.arm.image
     ∃ u w v ys events tail dest, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       w.regs.r15.toNat = due ∧ v.mem = registerMemory s p (pushed s 304 (registerInput s w)) reg ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
       reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
@@ -70,7 +71,7 @@ theorem Execution.pair_physical (h : Execution s exports api c tr actions t)
   have keep := (pair_frame e.layout kept).2.1.keep ((QueueFrame.refl _ _ _).push e.layout 383)
   have final := keep.edited area handler (second.loaded.support_after Site.pair) eq
   obtain ⟨time,valid⟩ := Registration.active_or_enqueued ok
-  exact ⟨u,w,v,ys,events,tail,z,d,tick,mem,⟨owns_queue old fresh,.arm ..⟩,
+  exact ⟨u,w,v,ys,events,tail,z,d,entry,tick,mem,⟨owns_queue old fresh,.arm ..⟩,
     MacOSQueue.reserve_preserves_socket table q req.socket fresh owner,time,valid,
     fun enabled => Lifetime.cancel_armed due enabled fresh,
     by simp only [List.length_append];have := guard_bound s;omega,

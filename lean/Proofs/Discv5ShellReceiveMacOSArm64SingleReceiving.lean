@@ -55,6 +55,9 @@ theorem Execution.single_receiving_physical
       ReadyFrame s z exports p ∧ (xs ++ ys ++ tail).length ≤ 96 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes (j.advance c pollImport).writes z)
@@ -90,7 +93,7 @@ theorem Execution.single_receiving_physical
     receive_arrival entry frame.stack frame.event stage.loaded area accessV receive
   rw [binder] at run
   exact ⟨w,dest,j,checks,v,ys,more,tail,dst,pre,choice,frame,
-    by simp only [List.length_append];omega,pc,args,beginning,cert,path,enter,arg,size,path.append run⟩
+    by simp only [List.length_append];omega,pc,args,beginning,scaled,cert,path,enter,arg,size,path.append run⟩
 
 end Timer
 

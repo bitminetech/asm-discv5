@@ -42,6 +42,7 @@ theorem Execution.registration_failure_physical {errno : UInt32} (h : Execution 
     (init : InitialLoader s exports l) (area : LoadArea s p)
     (handler : HandlerArea s p) :
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       OwnsQueue old table q ∧ Owns (reserve table q) req.socket ∧
       Abort old table q ∧ Released old table q ∧ Owns table req.socket ∧
       Completion req (waitPlan s c) c.value.toNat (nativeIdle errno) ∧ nativeIdle errno ≠ .idle 0 ∧
@@ -57,7 +58,7 @@ theorem Execution.registration_failure_physical {errno : UInt32} (h : Execution 
     loc result failed loaded area handler idle
   obtain ⟨ys,events,n,cert,path⟩ := stage.attach entry
   have actual := idle_code_edits (code := UInt64.ofNat errno.toNat) img stage.loaded idle
-  exact ⟨u,_,ys,events,d,owns_queue old fresh,MacOSQueue.reserve_preserves_socket table q req.socket fresh owner,
+  exact ⟨u,_,ys,events,d,entry,owns_queue old fresh,MacOSQueue.reserve_preserves_socket table q req.socket fresh owner,
     Ownership.abortRegistration _ _ errno failed.valid,released old fresh,owner,
     .registrationError due mode errno failed.valid,native_idle_nonzero _ failed.valid,
     returned_edits restored _,actual,by rw [List.length_append];have := guard_bound s;omega,cert,path⟩

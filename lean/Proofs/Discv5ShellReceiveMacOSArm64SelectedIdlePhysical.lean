@@ -87,6 +87,9 @@ theorem Execution.selected_idle_physical {event : Event} {bitmap : Address}
       (xs ++ ys).length ≤ 355 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
@@ -97,7 +100,7 @@ theorem Execution.selected_idle_physical {event : Event} {bitmap : Address}
         ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) ++ more) z := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,armed,kept,time,valid,⟨_,run⟩,saved,act,space,
-    route,err,loaded,len,pc,args,beginning,cert,path⟩ :=
+    route,err,loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.select_physical e layout last init mode f area handler socket heap outcome
   obtain ⟨_,z,_,_,back,img,stage⟩ :=
     idle_selected_stage e.entry.area act space e.entry.wait.event err finish route f.abi.lookup f.free
@@ -110,7 +113,7 @@ theorem Execution.selected_idle_physical {event : Event} {bitmap : Address}
   rw [List.append_assoc,List.append_assoc] at total
   have completed := finish.completion mode req
   refine ⟨w,dest,j,checks,_,ys ++ tail,more ++ events,pre,choice,armed,kept,time,valid,
-    ⟨.exitPoll ..,detached f.old e.fresh⟩,e.owner,completed,?_,returned_edits (Now.restored_entry saved back) _,actual,?_,pc,args,beginning,
+    ⟨.exitPoll ..,detached f.old e.fresh⟩,e.owner,completed,?_,returned_edits (Now.restored_entry saved back) _,actual,?_,pc,args,beginning,scaled,
     cert.join steps,total⟩
   · intro zero
     subst event

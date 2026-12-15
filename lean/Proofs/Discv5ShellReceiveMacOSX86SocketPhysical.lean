@@ -44,6 +44,7 @@ theorem Execution.socket_physical {x y : BitVec 16} {ready : x ≠ 0}
     (handler : HandlerArea s p) (socket : SocketArea s) :
     let k := (l.polled s exports).released s exports
     ∃ u v ys events, Decision s exports c u ∧
+      Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
       reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
       Disarmed old table q due ∧ Owns table req.socket ∧
@@ -55,7 +56,7 @@ theorem Execution.socket_physical {x y : BitVec 16} {ready : x ≠ 0}
             releaseChecks s p old q abi.release) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
         (changeBytes k.writes v) := by
-  obtain ⟨u,v,ys,events,d,held,armed,kept,time,valid,route,err,loaded,len,cert,path⟩ :=
+  obtain ⟨u,v,ys,events,d,guardRun,held,armed,kept,time,valid,route,err,loaded,len,cert,path⟩ :=
     h.poll_physical e targets layout last mode old abi.poll opened loc fresh owner result ok out
       init area handler socket
   obtain ⟨site,word⟩ := route
@@ -66,7 +67,7 @@ theorem Execution.socket_physical {x y : BitVec 16} {ready : x ≠ 0}
   obtain ⟨tail,more,n,steps⟩ := stage.path
   have total := path.append steps.run
   rw [List.append_assoc] at total
-  exact ⟨u,z,ys ++ tail,events ++ more,d,armed,kept,time,valid,⟨.exitPoll ..,released old fresh⟩,
+  exact ⟨u,z,ys ++ tail,events ++ more,d,guardRun,armed,kept,time,valid,⟨.exitPoll ..,released old fresh⟩,
     owner,point,clear,stage.loaded,by rw [← List.append_assoc,List.length_append];omega,
     cert.join steps,total⟩
 

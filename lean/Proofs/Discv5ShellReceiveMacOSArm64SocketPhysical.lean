@@ -68,6 +68,9 @@ theorem Execution.socket_physical {x y : BitVec 16} {ready : x ≠ 0}
       (xs ++ ys).length ≤ 226 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes ((j.polled c).released c).writes z)
@@ -77,7 +80,7 @@ theorem Execution.socket_physical {x y : BitVec 16} {ready : x ≠ 0}
         ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) ++ more) (changeBytes ((j.polled c).released c).writes z) := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,⟨_,pollRun⟩,saved,act,space,memory,route,_,armed,kept,time,valid,
-    loaded,len,pc,args,beginning,cert,path⟩ :=
+    loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.poll_physical e layout last init mode head frame b apart fresh owner old abi opened
       result receipt wait output area handler socket
   obtain ⟨_,z,_,_,back,atReceive,stage⟩ :=
@@ -90,7 +93,7 @@ theorem Execution.socket_physical {x y : BitVec 16} {ready : x ≠ 0}
   rw [List.append_assoc,List.append_assoc] at total
   exact ⟨w,dest,j,checks,z,ys ++ tail,more ++ events,pre,choice,armed,kept,time,valid,
     ⟨.exitPoll ..,detached old fresh⟩,owner,saved_trans saved back,atReceive,stage.loaded,
-    by rw [← List.append_assoc,List.length_append];omega,pc,args,beginning,cert.join steps,total⟩
+    by rw [← List.append_assoc,List.length_append];omega,pc,args,beginning,scaled,cert.join steps,total⟩
 
 end Timer
 

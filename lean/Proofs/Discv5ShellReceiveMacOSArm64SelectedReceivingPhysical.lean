@@ -69,6 +69,9 @@ theorem Execution.selected_receiving_physical {timer : Bool} {bitmap : Address}
       (xs ++ ys).length ≤ 328 ∧
       dest.pc = exports NativeService.timebase.symbol ∧ request .timebase dest = .timebase out ∧
       Physical s exports api l.binder samples l.writes trace xs events dest ∧
+      Physical s exports api l.binder samples l.writes trace xs
+        (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
+          samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more (changeBytes (((j.polled c).selected c).heapReleased c).writes z)
@@ -86,7 +89,7 @@ theorem Execution.selected_receiving_physical {timer : Bool} {bitmap : Address}
           samples.scale (copy dest.mem))]) ++ more) ++ (((j.polled c).selected c).heapReleased c).events c receiveImport)
         native := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,choice,armed,kept,time,valid,free,owned,saved,frameV,
-    loaded,len,pc,args,beginning,cert,path⟩ :=
+    loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.selected_socket_physical e layout last init mode f area handler socket heap outcome room write
   let ctx := context s exports p
   have entry := datagram_grant e.entry.wait e.buffers frameV
@@ -100,7 +103,7 @@ theorem Execution.selected_receiving_physical {timer : Bool} {bitmap : Address}
     receive_arrival entry frameV.stack frameV.event loaded area access receive
   rw [binder] at run
   exact ⟨w,dest,j,checks,v,ys,more,tail,native,pre,choice,armed,kept,time,valid,free,owned,saved,
-    frameV,loaded,len,pc,args,beginning,cert,path,by rw [List.length_append];omega,
+    frameV,loaded,len,pc,args,beginning,scaled,cert,path,by rw [List.length_append];omega,
     enter,reqArg,size,path.append run⟩
 
 end Timer
