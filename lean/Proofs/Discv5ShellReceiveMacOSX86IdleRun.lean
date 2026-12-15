@@ -32,10 +32,13 @@ theorem header_outside {event a : Val} (apart : HeaderApart event a) (m : Mem) (
 def TextApart (base event : Val) := ∀ i < linkedBody.length,
   HeaderApart event (base + BitVec.ofNat 64 i)
 
-theorem idle_segment {s u : Cpu} (pc : u.rip = pcAt s.rip 176) (live : u.ms = none)
+def idleAccess (u : Cpu) :=
+  [observe u idleSize, observe (idleSized u) idleKind, observe (idleKinded u) idleError]
+
+theorem idle_segment_exact {s u : Cpu} (pc : u.rip = pcAt s.rip 176) (live : u.ms = none)
     (image : loaded u.mem s.rip linkedBody) (outside : ReturnOutside s)
     (apart : TextApart s.rip u.regs.r12) :
-    ∃ trace, trace.length = 3 ∧ Segment s.rip (continuation s) u trace (idleWritten u) ∧
+    Segment s.rip (continuation s) u (idleAccess u) (idleWritten u) ∧
       loaded (idleWritten u).mem s.rip linkedBody ∧ (idleWritten u).rip = pcAt s.rip 179 := by
   obtain ⟨a, b⟩ := idle_prefix u live
   have c := idle_step u live
@@ -65,8 +68,15 @@ theorem idle_segment {s u : Cpu} (pc : u.rip = pcAt s.rip 176) (live : u.ms = no
   rw [show instruction 176 = idleSize by decide +kernel] at first
   rw [show instruction 177 = idleKind by decide +kernel] at second
   rw [show instruction 178 = idleError by decide +kernel] at third
-  refine ⟨_, rfl, first.append (second.append third), h3, ?_⟩
+  refine ⟨first.append (second.append third), h3, ?_⟩
   simp [c, pc, pcAt, o0, o3, BitVec.add_assoc]
+
+theorem idle_segment {s u : Cpu} (pc : u.rip = pcAt s.rip 176) (live : u.ms = none)
+    (image : loaded u.mem s.rip linkedBody) (outside : ReturnOutside s)
+    (apart : TextApart s.rip u.regs.r12) :
+    ∃ trace, trace.length = 3 ∧ Segment s.rip (continuation s) u trace (idleWritten u) ∧
+      loaded (idleWritten u).mem s.rip linkedBody ∧ (idleWritten u).rip = pcAt s.rip 179 :=
+  ⟨idleAccess u,rfl,idle_segment_exact pc live image outside apart⟩
 
 structure SavedFrame (s : Cpu) (m : Mem) : Prop where
   link : m.readSize .q s.regs.rsp = continuation s

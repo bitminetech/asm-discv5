@@ -18,8 +18,15 @@ private theorem idle_slot_decode (i : Fin 5) :
   have cases : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 := by omega
   rcases cases with rfl | rfl | rfl | rfl | rfl <;> decide +kernel +revert
 
+open Discv5.ShellSockaddr.ARM64 (observe Observation)
+
+def idleAccess (s : State) : List Observation :=
+  [observe idleBlock[0] s, observe idleBlock[1] (idleSize s),
+   observe idleBlock[2] (idleSized s), observe idleBlock[3] (idleKind s),
+   observe idleBlock[4] (idleKinded s)]
+
 set_option maxRecDepth 5000 in
-theorem idle_segment {base stop : Address} {s : State}
+theorem idle_segment_exact {base stop : Address} {s : State}
     (image : Loaded Linked.words base s.mem) (running : s.status = .Running)
     (pc : s.pc = sitePC base 212) (away : ∀ i : Fin 5, sitePC base (idleSlot i).val ≠ stop)
     (apart : ∀ (n : Nat), n + 8 ≤ 24 → ∀ a, Within base (4 * Linked.words.length) a →
@@ -27,7 +34,7 @@ theorem idle_segment {base stop : Address} {s : State}
     (grantSize : s.mem.canWrite (s.readReg64 (.gpr 21)) 8 = true)
     (grantKind : (idleSized s).mem.canWrite (s.readReg64 (.gpr 21) + 8) 8 = true)
     (grantError : (idleKinded s).mem.canWrite (s.readReg64 (.gpr 21) + 16) 8 = true) :
-    ∃ trace, trace.length = 5 ∧ Segment base stop s trace (idleWritten s) ∧
+    Segment base stop s (idleAccess s) (idleWritten s) ∧
       Loaded Linked.words base (idleWritten s).mem := by
   have a : (linkedProgram base).evalInst idleBlock[0] s = idleSize s := rfl
   have b : (linkedProgram base).evalInst idleBlock[1] (idleSize s) = idleSized s := by
@@ -82,14 +89,27 @@ theorem idle_segment {base stop : Address} {s : State}
   have done₂ := Eq.mp (congrArg (Segment base stop (idleSized s) _) c) step₂
   have done₃ := Eq.mp (congrArg (Segment base stop (idleKind s) _) d) step₃
   have done₄ := Eq.mp (congrArg (Segment base stop (idleKinded s) _) e) step₄
-  exact ⟨_, rfl, done₀.append (done₁.append (done₂.append (done₃.append done₄))), image₅⟩
+  exact ⟨done₀.append (done₁.append (done₂.append (done₃.append done₄))), image₅⟩
+
+theorem idle_segment {base stop : Address} {s : State}
+    (image : Loaded Linked.words base s.mem) (running : s.status = .Running)
+    (pc : s.pc = sitePC base 212) (away : ∀ i : Fin 5, sitePC base (idleSlot i).val ≠ stop)
+    (apart : ∀ (n : Nat), n + 8 ≤ 24 → ∀ a, Within base (4 * Linked.words.length) a →
+      ¬ Within (s.readReg64 (.gpr 21) + BitVec.ofNat 64 n) 8 a)
+    (grantSize : s.mem.canWrite (s.readReg64 (.gpr 21)) 8 = true)
+    (grantKind : (idleSized s).mem.canWrite (s.readReg64 (.gpr 21) + 8) 8 = true)
+    (grantError : (idleKinded s).mem.canWrite (s.readReg64 (.gpr 21) + 16) 8 = true) :
+    ∃ trace, trace.length = 5 ∧ Segment base stop s trace (idleWritten s) ∧
+      Loaded Linked.words base (idleWritten s).mem := by
+  obtain ⟨run,img⟩ := idle_segment_exact image running pc away apart grantSize grantKind grantError
+  exact ⟨idleAccess s,rfl,run,img⟩
 
 open Discv5.Action.ARM64 (slice_write)
 open Discv5.Bucket.ARM64 (write64_bytes write_bytes_preserves_read)
 
 set_option maxRecDepth 5000 in
 set_option maxHeartbeats 2000000 in
-theorem idle_return_segment {base stop : Address} {s : State}
+theorem idle_return_exact {base stop : Address} {s : State}
     (image : Loaded Linked.words base s.mem) (running : s.status = .Running)
     (pc : s.pc = sitePC base 212)
     (idleAway : ∀ i : Fin 5, sitePC base (idleSlot i).val ≠ stop)
@@ -99,7 +119,7 @@ theorem idle_return_segment {base stop : Address} {s : State}
     (event : s.mem.canWrite (s.readReg64 (.gpr 21)) 24 = true)
     (aligned : s.spAligned = true)
     (saved : ∀ slot : Fin 8, s.mem.canRead (s.sp + BitVec.ofNat 64 (8 * slot.val)) 8 = true) :
-    ∃ trace, trace.length = 11 ∧ Segment base stop s trace (returnState (idleWritten s)) ∧
+    Segment base stop s (idleAccess s ++ returnAccess (idleWritten s)) (returnState (idleWritten s)) ∧
       (returnState (idleWritten s)).mem =
         ((s.mem.write64 (s.readReg64 (.gpr 21)) 24).write64 (s.readReg64 (.gpr 21) + 8) 8).write64
           (s.readReg64 (.gpr 21) + 16) (s.readReg64 (.gpr 9)) ∧
@@ -123,8 +143,8 @@ theorem idle_return_segment {base stop : Address} {s : State}
     change ((s.mem.write64 out 24).write64 (out + 8) 8).canWrite (out + 16) 8 = true
     rw [writePermission, writePermission]
     exact grant 16 (by decide)
-  obtain ⟨front, frontCount, idle, returnedImage⟩ :=
-    idle_segment image running pc idleAway apart size kind error
+  obtain ⟨idle, returnedImage⟩ :=
+    idle_segment_exact image running pc idleAway apart size kind error
   have returnPC : (idleWritten s).pc = sitePC base 217 := by
     rw [(idle_effect s).2, pc]
     change base + 848#64 + 20#64 = base + 868#64
@@ -137,10 +157,27 @@ theorem idle_return_segment {base stop : Address} {s : State}
     rw [write64_bytes, write64_bytes, write64_bytes]
     exact write_bytes_preserves_read _ _ _ _ _ (write_bytes_preserves_read _ _ _ _ _
       (write_bytes_preserves_read _ _ _ _ _ (saved slot)))
-  obtain ⟨suffix, suffixCount, status⟩ :=
-    return_segment (s := idleWritten s) returnedImage running returnPC returnAway aligned retained
-  refine ⟨front ++ suffix, ?_, idle.append status, rfl, rfl⟩
-  rw [List.length_append, frontCount, suffixCount]
+  have status :=
+    return_segment_exact (s := idleWritten s) returnedImage running returnPC returnAway aligned retained
+  exact ⟨idle.append status,rfl,rfl⟩
+
+theorem idle_return_segment {base stop : Address} {s : State}
+    (image : Loaded Linked.words base s.mem) (running : s.status = .Running)
+    (pc : s.pc = sitePC base 212)
+    (idleAway : ∀ i : Fin 5, sitePC base (idleSlot i).val ≠ stop)
+    (returnAway : ∀ i : Fin 6, sitePC base (returnSlot i).val ≠ stop)
+    (apart : ∀ (n : Nat), n + 8 ≤ 24 → ∀ a, Within base (4 * Linked.words.length) a →
+      ¬ Within (s.readReg64 (.gpr 21) + BitVec.ofNat 64 n) 8 a)
+    (event : s.mem.canWrite (s.readReg64 (.gpr 21)) 24 = true)
+    (aligned : s.spAligned = true)
+    (saved : ∀ slot : Fin 8, s.mem.canRead (s.sp + BitVec.ofNat 64 (8 * slot.val)) 8 = true) :
+    ∃ trace, trace.length = 11 ∧ Segment base stop s trace (returnState (idleWritten s)) ∧
+      (returnState (idleWritten s)).mem =
+        ((s.mem.write64 (s.readReg64 (.gpr 21)) 24).write64 (s.readReg64 (.gpr 21) + 8) 8).write64
+          (s.readReg64 (.gpr 21) + 16) (s.readReg64 (.gpr 9)) ∧
+      (returnState (idleWritten s)).readReg64 .x0 = 0 :=
+  ⟨idleAccess s ++ returnAccess (idleWritten s),rfl,
+    idle_return_exact image running pc idleAway returnAway apart event aligned saved⟩
 
 
 end Discv5.ShellReceive.MacOS.ARM64

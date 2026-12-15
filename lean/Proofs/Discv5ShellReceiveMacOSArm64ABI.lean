@@ -254,14 +254,24 @@ private theorem return_slot_decode (i : Fin 6) :
   have cases : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 := by omega
   rcases cases with rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel +revert
 
+open Discv5.ShellSockaddr.ARM64 (observe Observation)
+
+def returnAccess (s : State) : List Observation :=
+  [observe returnBlock[0] s,
+   observe returnBlock[1] (returnStatus s),
+   observe returnBlock[2] (restored23 s),
+   observe returnBlock[3] (restored21 s),
+   observe returnBlock[4] (restored19 s),
+   observe returnBlock[5] (restoredLink s)]
+
 set_option maxRecDepth 5000 in
-theorem return_segment {base stop : Address} {s : State}
+theorem return_segment_exact {base stop : Address} {s : State}
     (image : Loaded Linked.words base s.mem)
     (running : s.status = .Running) (pc : s.pc = sitePC base 217)
     (away : ∀ i : Fin 6, sitePC base (returnSlot i).val ≠ stop)
     (aligned : s.spAligned = true)
     (saved : ∀ slot : Fin 8, s.mem.canRead (s.sp + BitVec.ofNat 64 (8 * slot.val)) 8 = true) :
-    ∃ trace, trace.length = 6 ∧ Segment base stop s trace (returnState s) := by
+    Segment base stop s (returnAccess s) (returnState s) := by
   have a : (linkedProgram base).evalInst returnBlock[0] s = returnStatus s := rfl
   have b : (linkedProgram base).evalInst returnBlock[1] (returnStatus s) = restored23 s :=
     load_offset base _ 48 _ _ aligned (saved 6) (by
@@ -320,6 +330,15 @@ theorem return_segment {base stop : Address} {s : State}
   have done₃ := Eq.mp (congrArg (Segment base stop (restored21 s) _) d) step₃
   have done₄ := Eq.mp (congrArg (Segment base stop (restored19 s) _) e) step₄
   have done₅ := Eq.mp (congrArg (Segment base stop (restoredLink s) _) f) step₅
-  exact ⟨_, rfl, done₀.append (done₁.append (done₂.append (done₃.append (done₄.append done₅))))⟩
+  exact done₀.append (done₁.append (done₂.append (done₃.append (done₄.append done₅))))
+
+theorem return_segment {base stop : Address} {s : State}
+    (image : Loaded Linked.words base s.mem)
+    (running : s.status = .Running) (pc : s.pc = sitePC base 217)
+    (away : ∀ i : Fin 6, sitePC base (returnSlot i).val ≠ stop)
+    (aligned : s.spAligned = true)
+    (saved : ∀ slot : Fin 8, s.mem.canRead (s.sp + BitVec.ofNat 64 (8 * slot.val)) 8 = true) :
+    ∃ trace, trace.length = 6 ∧ Segment base stop s trace (returnState s) :=
+  ⟨returnAccess s,rfl,return_segment_exact image running pc away aligned saved⟩
 
 end Discv5.ShellReceive.MacOS.ARM64
