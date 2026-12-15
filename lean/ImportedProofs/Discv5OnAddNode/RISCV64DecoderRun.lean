@@ -53,14 +53,19 @@ private theorem actual_kept {x : Lane linked (recordList l) 10240} {cpu : CPU}
     exact post.trans pre.symm
   exact done.live.system r (system_class r fixed a b)
 
-theorem decoder_run (site : DecodeSite l p base s u) (v : l.Valid) (h : HeaderEntry l p s base)
-    (small : l.wire.size ≤ 300) (loan : DecodeLoad l p base s linked) :
-    ∃ (x : Lane linked (recordList l) 10240) (t : Machine) (trace : Trace) (cpu : CPU),
-      x.start = u ∧ Nonempty (Entry x) ∧ x.s.regs[0] = 0#64 ∧ x.ram = decoderRAM l p ∧ (∀ i, x.env i = none) ∧
-      x.Scheduled 0 trace t cpu ∧ Finished x t cpu ∧ trace.steps ≤ decoderBound linked ∧
-      DecodeResume l p base s t := by
-  obtain ⟨x,⟨entry⟩,zeroSlot,rfl,ram,idle,ret,sp,out,back,_,_,_⟩ := decoder_invocation site v h small loan
-  obtain ⟨trace,t,cpu,path,done,bound⟩ := entry.complete 0
+structure Mapping (l : Layout) (p : Placement) (base : Address)
+    {linked : LinkedImage} (x : Lane linked (recordList l) 10240) : Prop where
+  ret : x.s.reg 1 = sitePC base 42
+  sp : x.s.reg 2 = l.childSP
+  out : x.s.reg 12 = l.output.base
+  back : ∀ a, writable l a → x.layout.observed a ∧ x.layout.backing a = p.physical a
+
+theorem decoder_resume {x : Lane linked (recordList l) 10240} {cpu : CPU} {trace : Trace}
+    (site : DecodeSite l p base s x.start) (v : l.Valid)
+    (small : l.wire.size ≤ 300) (loan : DecodeLoad l p base s linked)
+    (entry : Entry x) (ram : x.ram = decoderRAM l p) (mapping : Mapping l p base x)
+    (path : x.Scheduled 0 trace t cpu) (done : Finished x t cpu) : DecodeResume l p base s t := by
+  obtain ⟨ret,sp,out,back⟩ := mapping
   have f := done.live.frame
   rw [ram] at f
   have stable : Live p x.start t := ⟨actual_kept entry done,fun a k => f a (fun r => k (loan.ordinary a r))⟩
@@ -77,7 +82,7 @@ theorem decoder_run (site : DecodeSite l p base s u) (v : l.Valid) (h : HeaderEn
   rw [Option.map_id,done.kept 19 (by decide)] at record
   rw [Option.map_id,site.work] at beforeW
   rw [Option.map_id,site.record] at beforeR
-  refine ⟨x,t,trace,cpu,rfl,⟨entry⟩,zeroSlot,ram,idle,path,done,bound,path.2.2.1.trans (congrArg some ret),live,
+  refine ⟨path.2.2.1.trans (congrArg some ret),live,
     stack,workspace.trans beforeW.symm,record.trans beforeR.symm,?_,⟨_,reg,result⟩,?_⟩
   · apply site.bytes.preserve v small
     intro a hit
@@ -85,5 +90,17 @@ theorem decoder_run (site : DecodeSite l p base s u) (v : l.Valid) (h : HeaderEn
     exact congrArg (fun o : Option (BitVec 8) => o.getD 0) (f _ away)
   · intro addr away keep
     exact (f addr keep).trans (site.frame addr away (fun a hit eq => keep ⟨a,.inl hit,eq⟩))
+
+theorem decoder_run (site : DecodeSite l p base s u) (v : l.Valid) (h : HeaderEntry l p s base)
+    (small : l.wire.size ≤ 300) (loan : DecodeLoad l p base s linked) :
+    ∃ (x : Lane linked (recordList l) 10240) (t : Machine) (trace : Trace) (cpu : CPU),
+      x.start = u ∧ Nonempty (Entry x) ∧ x.s.regs[0] = 0#64 ∧ x.ram = decoderRAM l p ∧ (∀ i, x.env i = none) ∧
+      Mapping l p base x ∧ x.Scheduled 0 trace t cpu ∧ Finished x t cpu ∧ trace.steps ≤ decoderBound linked ∧
+      DecodeResume l p base s t := by
+  obtain ⟨x,⟨entry⟩,zeroSlot,rfl,ram,idle,ret,sp,out,back,_,_,_⟩ := decoder_invocation site v h small loan
+  obtain ⟨trace,t,cpu,path,done,bound⟩ := entry.complete 0
+  have mapping : Mapping l p base x := ⟨ret,sp,out,back⟩
+  exact ⟨x,t,trace,cpu,rfl,⟨entry⟩,zeroSlot,ram,idle,mapping,path,done,bound,
+    decoder_resume site v small loan entry ram mapping path done⟩
 
 end Discv5.OnAddNode.RISCV64

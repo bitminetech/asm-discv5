@@ -64,13 +64,23 @@ private theorem route_record (first : Front e bytes events u) (zero : u.regs.get
     first.bound count ?_
   simp only [History.steps,History.nested,first.copyCount,Nat.add_assoc,Nat.le_refl]
 
+def History.decoder : History → Option Trace
+  | .oversized => none
+  | .rejected _ tr | .routed _ tr _ => some tr
+
+theorem finish_front (first : Front e bytes events u) :
+    ∃ history t, Complete e history t ∧ history.decoder = some events := by
+  by_cases ok : u.regs.get? .x10 = some 0#64
+  · obtain ⟨nodes,t,run⟩ := route_record first ok
+    exact ⟨_,t,run,rfl⟩
+  · obtain ⟨t,run⟩ := drop_record first ok
+    exact ⟨_,t,run,rfl⟩
+
 theorem complete (e : Entry l p base s linked) : ∃ history t, Complete e history t := by
   rcases lt_or_ge 300 l.wire.size with large | small
   · exact ⟨.oversized,short e large⟩
   obtain ⟨bytes,events,u,⟨first⟩⟩ := front e small
-  by_cases ok : u.regs.get? .x10 = some 0#64
-  · obtain ⟨nodes,t,run⟩ := route_record first ok
-    exact ⟨_,t,run⟩
-  · exact ⟨_,drop_record first ok⟩
+  obtain ⟨history,t,run,_⟩ := finish_front first
+  exact ⟨history,t,run⟩
 
 end Discv5.OnAddNode.RISCV64

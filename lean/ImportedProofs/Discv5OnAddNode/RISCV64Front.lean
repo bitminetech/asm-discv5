@@ -57,6 +57,7 @@ structure Front (e : Entry l p base s linked) (bytes : List Copy.RISCV64.Access)
   zeroSlot : lane.s.regs[0] = 0#64
   ram : lane.ram = decoderRAM l p
   idle : ∀ i, lane.env i = none
+  mapping : Mapping l p base lane
   ran : lane.Scheduled 0 events u cpu
   done : Finished lane u cpu
   bound : events.steps ≤ decoderBound linked
@@ -66,9 +67,9 @@ theorem front (e : Entry l p base s linked) (small : l.wire.size ≤ 300) :
     ∃ bytes events u, Nonempty (Front e bytes events u) := by
   obtain ⟨a,b,start,bytes,setup,activation,before,copySite,ready,copied,count,next,site⟩ :=
     prelude RISCV64.discv5_copy.equal small e.input e.contiguous e.write e.copy e.scratch
-  obtain ⟨lane,u,events,cpu,cpuAt,entry,zeroSlot,ram,idle,path,done,bound,resume⟩ :=
+  obtain ⟨lane,u,events,cpu,cpuAt,entry,zeroSlot,ram,idle,mapping,path,done,bound,resume⟩ :=
     decoder_run site e.valid e.header small e.decoder
   exact ⟨bytes,events,u,⟨⟨a,b,start,setup,activation,small,before,copySite,ready,copied,count,next,site,
-    lane,cpu,cpuAt,entry,zeroSlot,ram,idle,path,done,bound,resume⟩⟩⟩
+    lane,cpu,cpuAt,entry,zeroSlot,ram,idle,mapping,path,done,bound,resume⟩⟩⟩
 
 end Discv5.OnAddNode.RISCV64
