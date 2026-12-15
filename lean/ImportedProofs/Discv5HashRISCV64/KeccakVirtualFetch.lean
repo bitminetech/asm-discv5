@@ -29,6 +29,14 @@ theorem siteOfDecoded {off : Nat} {op : Crypto.Keccak256.RISCV64.Op} (d : Crypto
   have same : entry = (off, op) := Prod.ext atOffset value
   exact decodedBytes sequence (same ▸ List.mem_of_find?_eq_some found)
 
+theorem virtual_valid {off : Nat} {op : Crypto.Keccak256.RISCV64.Op}
+    (decoded : Crypto.Keccak256.RISCV64.decodeAt off = some op) : validVirtualOp op = true := by
+  obtain ⟨site⟩ := siteOfDecoded decoded
+  have member : site.bytes ∈ instructions := (congrArg (site.bytes ∈ ·) site.partition).mpr
+    (List.mem_append_right _ List.mem_cons_self)
+  have checked := List.all_eq_true.mp checkedOperands site.bytes member
+  simpa only [site.decoded, Option.any_some] using checked
+
 theorem virtualKeccakFetched {layout : TranslatedMemory} {base : Addr} {s : CPU}
     {op : Crypto.Keccak256.RISCV64.Op} {m : RegisterMachine}
     (view : VirtualState layout m s) (profile : UserDecodeProfile m)
@@ -43,9 +51,7 @@ theorem virtualKeccakFetched {layout : TranslatedMemory} {base : Addr} {s : CPU}
   obtain ⟨site⟩ := siteOfDecoded decoded
   have member : site.bytes ∈ instructions := (congrArg (site.bytes ∈ ·) site.partition).mpr
     (List.mem_append_right _ List.mem_cons_self)
-  have valid : validVirtualOp op = true := by
-    have checked := List.all_eq_true.mp checkedOperands site.bytes member
-    simpa only [site.decoded, Option.any_some] using checked
+  have valid := virtual_valid decoded
   have atPC : s.pc = base + BitVec.ofNat 64 (s.pc - base).toNat := (address_reconstruct base s.pc).symm
   have idxBound := (Crypto.RISCV64.SailPort.DecodedBytes.live_chunk site image).1
   have certHere := keccak256instructionsDecodeAtStarts m profile _ (by

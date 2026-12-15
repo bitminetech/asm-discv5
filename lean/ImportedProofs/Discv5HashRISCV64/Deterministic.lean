@@ -80,9 +80,9 @@ theorem keccak_deterministic {layout : TranslatedMemory} {ordinary : Addr → Pr
     (b : VirtualKeccakTrace layout otherPlan peers tick count m t second right outB) : left = right := by
   induction a generalizing right second t outB with
   | nil => cases b; rfl
-  | cons _ peerA _ _ _ _ _ _ ran _ _ _ _ ih =>
+  | cons _ peerA _ _ _ _ _ _ ran _ _ _ _ _ ih =>
     cases b with
-    | cons _ peerB _ _ _ _ _ _ other _ _ _ rest =>
+    | cons _ peerB _ _ _ _ _ _ other _ _ _ _ rest =>
       rw [peerA] at ran
       rw [peerB] at other
       have same := (EStateM.Result.ok.inj (ran.symm.trans other)).2

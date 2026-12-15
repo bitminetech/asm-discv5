@@ -1,6 +1,7 @@
 import ImportedProofs.Discv5HashRISCV64.KeccakVirtualFetch
 import ImportedProofs.Discv5ReseedRISCV64.UserSHACall
 import ImportedProofs.Discv5ReseedRISCV64.Peer
+import ImportedProofs.Discv5ReseedRISCV64.ObservationGrant
 
 namespace Discv5.Hash.RISCV64
 
@@ -14,6 +15,40 @@ open Discv5.RISCV64.LinuxRAM (RAMFrame)
 
 set_option maxRecDepth 1000000
 set_option maxHeartbeats 20000000
+
+private theorem keccak_observations {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
+    {op : Keccak256.RISCV64.Op}
+    (valid : validVirtualOp op = true)
+    (fetch : FetchAuthority layout m s)
+    (data : VirtualData layout (setNextPC m (s.advance op.width).pc) s)
+    (exec : s.mem.canExec s.pc 4 = true)
+    (allowed : (op.observations s).all (Access.permitted s.mem) = true) :
+    ∀ a ∈ (op.observations s).flatMap nativeObservation, ObservationGranted layout m s op.width a := by
+  have onlyFetch (width : Nat) :
+      ∀ a ∈ [Access.fetch s.pc width].flatMap nativeObservation, ObservationGranted layout m s width a := by
+    simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil, nativeObservation] using
+      grantFullFetches (width := width) fetch exec
+  cases op with
+  | xorImmediate => exact onlyFetch _
+  | core i =>
+    cases i with
+    | scalar ins =>
+      intro a seen
+      change a ∈ (Access.fetch s.pc ins.bytes :: ins.op.accesses s).flatMap nativeObservation at seen
+      rw [List.flatMap_cons, List.mem_append] at seen
+      rcases seen with f | d
+      · exact grantFullFetches fetch exec _ f
+      obtain ⟨event, member, hit⟩ := List.mem_flatMap.mp d
+      have grant := grantData (op := ins.op) valid data
+        (fun e h => List.all_eq_true.mp allowed e (List.mem_cons_of_mem _ h)) event member
+      cases event with
+      | fetch pc width =>
+        generalize ins.op = op at member
+        cases op <;> simp [Op.accesses] at member
+      | read | write =>
+        simp only [nativeObservation, List.mem_singleton] at hit
+        exact hit ▸ grant
+    | _ => exact onlyFetch _
 
 private theorem executeFour {base : Addr} {s : CPU} {op : Keccak256.RISCV64.Op}
     (decoded : Keccak256.RISCV64.decodeAt (s.pc - base).toNat = some op)
@@ -52,6 +87,8 @@ inductive VirtualKeccakTrace (layout : TranslatedMemory) {P : Addr → Prop} (sc
       (ownWrites : RAMFrame layout.owned peer next)
       (ownEffects : NativeEffects peer next)
       (projected : keccakInstruction (op.width, ast) = some op)
+      (granted : ∀ a ∈ (op.observations (s.write (schedule.advance tick s))).flatMap nativeObservation,
+        ObservationGranted layout peer (s.write (schedule.advance tick s)) op.width a)
       (rest : VirtualKeccakTrace layout schedule physical (tick + 1) count next (op.step (s.write (schedule.advance tick s)))
         tail final out) :
     VirtualKeccakTrace layout schedule physical tick (count + 1) m s (op.observations (s.write (schedule.advance tick s)) ++ tail) final out
@@ -148,7 +185,9 @@ theorem execute_virtual_keccak {base : Addr} {P : Addr → Prop} {env : MemorySc
     obtain ⟨final,trace,finalView,endSys,endFrame,endEffects⟩ :=
       ih (startSystem.trans afterSystem) (fun a => (startPerms a).trans (op.mem_perm current a).symm)
         (startFrame.trans ordinaryWrites) afterView nextImage nextRO nextExec
-    exact ⟨final,.cons view actualPeer peerView peerSystem peerFrame peerEffects fetch (data _) fetched afterFrame afterEffects projection trace,finalView,
+    have granted := keccak_observations (virtual_valid decoded) fetch (data _) (executeFour decoded executable) grant
+    exact ⟨final,.cons view actualPeer peerView peerSystem peerFrame peerEffects fetch (data _) fetched
+      afterFrame afterEffects projection granted trace,finalView,
       peerSystem.trans (afterSystem.trans endSys),peerFrame.trans (ordinaryWrites.trans endFrame),
       peerEffects.trans (afterEffects.trans endEffects)⟩
 

@@ -22,7 +22,7 @@ theorem VirtualKeccakTrace.nativeEffects {layout : TranslatedMemory} {ordinary :
     (path : VirtualKeccakTrace layout schedule peers tick count m s events final out) : NativeEffects m final := by
   induction path with
   | nil => exact .refl _
-  | cons _ _ _ _ _ peer _ _ _ _ localEffects _ _ ih =>
+  | cons _ _ _ _ _ peer _ _ _ _ localEffects _ _ _ ih =>
     exact (peer.trans localEffects).trans ih
 
 theorem SetupTrace.nativeEffects {layout : TranslatedMemory} {ordinary : Addr → Prop}

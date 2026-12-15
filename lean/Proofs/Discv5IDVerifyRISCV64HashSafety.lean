@@ -10,7 +10,7 @@ open Discv5.Hash.RISCV64
   (LinkedImage HashSchedule HashNativeRun hashObservations wrappedAddress destination
     linkObservation digestKind wrapperFrame Target)
 
-private theorem hash_local_within {layout : TranslatedMemory} {ordinary : Addr → Prop}
+theorem hash_local_within {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {linked : LinkedImage} {base : Addr} {start final : RegisterMachine} {peers code events}
     (ran : Discv5.Hash.RISCV64.ScheduledLocal layout ordinary linked base start peers code events final) :
     ∀ a ∈ events, a.Within layout.observed := by
@@ -35,7 +35,7 @@ private theorem sha_within {layout : TranslatedMemory} {ordinary : Addr → Prop
     intro a member
     exact (List.mem_append.mp member).elim (fun h => observation_within (grant a h)) (ih a)
 
-private theorem fixed_hash_link (linked : LinkedImage) (kind : Target) {a : Access}
+theorem fixed_hash_link (linked : LinkedImage) (kind : Target) {a : Access}
     (member : a ∈ linkObservation linked kind) :
     ∃ offset width, a = .fetch (wrappedAddress linked + BitVec.ofNat 64 offset) width ∧ offset + width ≤ 102 := by
   cases kind with
@@ -62,7 +62,7 @@ private theorem fixed_hash_link (linked : LinkedImage) (kind : Target) {a : Acce
     obtain rfl := List.mem_singleton.mp member
     exact ⟨68, 4, rfl, by decide⟩
 
-private theorem canonical_copy_within {layout : TranslatedMemory} {base source dest : Addr} {n : Nat}
+theorem canonical_copy_within {layout : TranslatedMemory} {base source dest : Addr} {n : Nat}
     (fit : base.toNat + 20 ≤ 2^64) (aligned : base.toNat % 4 = 0)
     (code : ∀ p, (Discv5.Copy.RISCV64.codeRegion base).Contains p → layout.observed p)
     (input : ∀ i < n, layout.observed (source + BitVec.ofNat 64 i))
