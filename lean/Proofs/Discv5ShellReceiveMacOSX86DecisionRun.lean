@@ -23,6 +23,7 @@ def waitPlan (s : Cpu) (c : ClockReply) : WaitPlan :=
 
 structure Decision (s : Cpu) (exports : String → Val) (c : ClockReply) (t : Cpu) : Prop
     extends Context s exports t where
+  unchanged : ∀ p : Val, Unmodified s p → t.mem.readSize .q p = s.mem.readSize .q p
   next : t.rip = waitPC s.rip (waitPlan s c)
   deadline : t.regs.rdx = deadlineValue s
   time : t.regs.rax = c.value / 1000000
@@ -44,7 +45,7 @@ theorem wait_run {s u : Cpu} {exports : String → Val} {c : ClockReply}
   rw [deadlinePlan] at same
   by_cases large : maxMillisecond.toNat < (deadlineValue s).toNat
   · rw [if_pos large] at jump same
-    refine ⟨w, _, ?_, load.append guard, saved, ?_, deadline, sample.trans post.sample, ?_⟩
+    refine ⟨w, _, ?_, load.append guard, saved, post.unchanged, ?_, deadline, sample.trans post.sample, ?_⟩
     · rw [List.length_append, n, k]; decide
     · rw [same]; exact jump
     · intro due eq; rw [same] at eq; contradiction
@@ -53,7 +54,7 @@ theorem wait_run {s u : Cpu} {exports : String → Val} {c : ClockReply}
   let t := afterDeadline s.rip w
   have dx : w.regs.rdx = deadlineValue s := deadline
   have ax : w.regs.rax = u.regs.rax := sample
-  refine ⟨t, _, ?_, (load.append guard).append step, held, ?_, dx, ax.trans post.sample, ?_⟩
+  refine ⟨t, _, ?_, (load.append guard).append step, held, post.unchanged, ?_, dx, ax.trans post.sample, ?_⟩
   · rw [List.length_append, List.length_append, n, k, m]; decide
   · rw [same]
     change (if decide (w.regs.rdx.toNat ≤ w.regs.rax.toNat) then s.rip + 684 else s.rip + 63) = _

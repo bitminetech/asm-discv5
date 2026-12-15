@@ -29,6 +29,7 @@ structure Context (s : Cpu) (exports : String → Val) (t : Cpu) : Prop where
 
 structure ClockResult (s : Cpu) (exports : String → Val) (c : Discv5.ShellNow.X86_64.MacOS.Completion) (t : Cpu) : Prop
     extends Context s exports t where
+  unchanged : ∀ p : Val, Unmodified s p → t.mem.readSize .q p = s.mem.readSize .q p
   next : t.rip = pcAt s.rip 11
   argument : t.regs.rbp = s.regs.rsi
   deadline : t.mem.readSize .q t.regs.rbp = deadlineValue s
@@ -61,7 +62,7 @@ theorem clock_run {s : Cpu} {exports : String → Val}
   have keep : Context s exports t :=
     ⟨abi.1, abi.2.2.2.2.1.trans df, stable, sp, rb, (abi.2.2.2.1 .r12 (by simp)).trans event,
       by rw [rb]; exact same _ loans.socket⟩
-  refine ⟨_, body, t, first.append call, ?_, invoked, allowed, steps, keep, next, bp, ?_, value, ?_⟩
+  refine ⟨_, body, t, first.append call, ?_, invoked, allowed, steps, keep, same, next, bp, ?_, value, ?_⟩
   · rw [List.length_append, len]; rfl
   · rw [bp]; exact same _ loans.deadline
   · apply deadline_plan
