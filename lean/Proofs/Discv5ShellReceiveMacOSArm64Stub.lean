@@ -12,7 +12,7 @@ def stubPath (delta entryOffset : Address) : List Instr :=
 
 theorem stub_encoding {i : Image (BitVec 32)} (member : i ∈ armImages) :
     ∃ delta off, i.trampolineCode.map decode = (stubPath delta off).map some ∧
-      page i.trampoline + delta + off = i.lazyPointer := by
+      page i.trampoline + delta + off = i.pointerSlot := by
   have checked := List.all_eq_true.mp arm_trampolines _ member
   unfold armStubCheck at checked
   split at checked
@@ -84,14 +84,14 @@ theorem stub_execution (p : Program) (s : State) (delta offset destination : Add
 theorem stub_resolves_at_slide (p : Program) (s : State) (i : Image (BitVec 32))
     (inImage : i ∈ armImages) (slide destination : Address)
     (pc : s.pc = i.trampoline + slide) (aligned : slide &&& 0xfff#64 = 0#64)
-    (readable : s.mem.canRead (i.lazyPointer + slide) 8 = true)
-    (pointer : s.mem.read64 (i.lazyPointer + slide) = destination) :
+    (readable : s.mem.canRead (i.pointerSlot + slide) 8 = true)
+    (pointer : s.mem.read64 (i.pointerSlot + slide) = destination) :
     ∃ path : List Instr, i.trampolineCode.map decode = path.map some ∧
       path.foldl (fun state ins => p.evalInst ins state) s =
         (s.writeReg64 (.gpr 16) destination).setPC destination := by
   obtain ⟨delta, off, decoded, packed⟩ := stub_encoding inImage
   refine ⟨stubPath delta off, decoded, ?_⟩
-  have slot : page s.pc + delta + off = i.lazyPointer + slide := by
+  have slot : page s.pc + delta + off = i.pointerSlot + slide := by
     rw [pc, slide_page _ _ aligned, ← packed]
     ac_rfl
   exact stub_execution p s delta off destination (slot ▸ readable) (slot ▸ pointer)

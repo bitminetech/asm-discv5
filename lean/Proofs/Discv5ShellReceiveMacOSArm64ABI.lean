@@ -131,6 +131,28 @@ private theorem save_first (base : Address) (s : State) (aligned : s.spAligned =
   rw [← BitVec.sub_eq_add_neg]
   rfl
 
+def saveState (s : State) (n : Nat) : State :=
+  let u := ((save23 s).writeReg64 (.gpr 19) (s.readReg64 .x0)).advancePC
+  match n with
+  | 0 => s
+  | 1 => enterStack s
+  | 2 => enterFrame s
+  | 3 => save19 s
+  | 4 => save21 s
+  | 5 => save23 s
+  | 6 => u
+  | 7 => (u.writeReg64 (.gpr 20) (s.readReg64 .x1)).advancePC
+  | _ => entryState s
+
+def saveInstruction (i : Fin 8) := entryBlock[i.val]'i.isLt
+
+theorem saveCases (i : Fin 8) : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨
+    i.val = 4 ∨ i.val = 5 ∨ i.val = 6 ∨ i.val = 7 := by have := i.isLt; omega
+
+def SaveSteps (base : Address) (s : State) : Prop :=
+  ∀ i : Fin 8, (linkedProgram base).evalInst (saveInstruction i) (saveState s i.val) =
+    saveState s (i.val + 1)
+
 set_option maxHeartbeats 2400000 in
 theorem entry_execution (base : Address) (s : State)
     (entryAligned : s.spAligned = true) (frameAligned : (enterStack s).spAligned = true)
@@ -142,7 +164,7 @@ theorem entry_execution (base : Address) (s : State)
     (f21r : (save19 s).mem.canWrite ((save19 s).sp + 32 + 8) 8 = true)
     (f23l : (save21 s).mem.canWrite ((save21 s).sp + 48) 8 = true)
     (f23r : (save21 s).mem.canWrite ((save21 s).sp + 48 + 8) 8 = true) :
-    entryBlock.foldl (fun t i => (linkedProgram base).evalInst i t) s = entryState s := by
+    SaveSteps base s := by
   have a := save_first base s entryAligned firstLeft firstRight
   have b : (linkedProgram base).evalInst (.addSubImm .W64 .ADD (.gpr 29) .sp 0 false)
       (enterStack s) = enterFrame s := by
@@ -157,13 +179,20 @@ theorem entry_execution (base : Address) (s : State)
       (save19 s) = save21 s := save_offset base _ 32 _ _ frameAligned f21l f21r
   have e : (linkedProgram base).evalInst (.stp .W64 (.gpr 23) (.gpr 24) (.Offset .sp 48))
       (save21 s) = save23 s := save_offset base _ 48 _ _ frameAligned f23l f23r
-  simp only [entryBlock, List.foldl_cons, List.foldl_nil, a, b, c, d, e]
   have move (t : State) (dst src : Reg) :
       (linkedProgram base).evalInst (.logicalShift .W64 .ORR dst .xzr src .LSL 0) t =
         (t.writeReg64 dst (t.readReg64 src)).advancePC :=
     Discv5.Action.ARM64.move_gpr base t dst src
-  rw [move, move, move]
-  rfl
+  rintro ⟨n,h⟩
+  rcases saveCases ⟨n,h⟩ with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact a
+  · exact b
+  · exact c
+  · exact d
+  · exact e
+  · exact move (save23 s) (.gpr 19) .x0
+  · exact move (saveState s 6) (.gpr 20) .x1
+  · exact move (saveState s 7) (.gpr 21) .x2
 
 private theorem entry_alignment (s : State) (entryAligned : s.spAligned = true) :
     (enterStack s).spAligned = true := by
@@ -181,7 +210,7 @@ private theorem entry_alignment (s : State) (entryAligned : s.spAligned = true) 
 
 theorem entry_execution_from_grant (base : Address) (s : State)
     (aligned : s.spAligned = true) (frame : s.mem.canWrite (s.sp - 272#64) 272 = true) :
-    entryBlock.foldl (fun t i => (linkedProgram base).evalInst i t) s = entryState s := by
+    SaveSteps base s := by
   have slice (offset : Nat) (fits : offset + 8 ≤ 272) :
       s.mem.canWrite (s.sp - 272#64 + BitVec.ofNat 64 offset) 8 = true :=
     Discv5.Action.ARM64.slice_write _ _ _ _ _ frame fits

@@ -12,7 +12,7 @@ def ImportDisjoint (base slot : Val) : Prop :=
   (∀ i ∈ intelImages, ∀ n < i.trampolineCode.length, ∀ byte < 8,
     rebaseAddress base i.trampoline + BitVec.ofNat 64 n ≠ slot + BitVec.ofNat 64 byte) ∧
   (∀ i ∈ intelImages, ∀ n < 8, ∀ byte < 8,
-    rebaseAddress base i.lazyPointer + BitVec.ofNat 64 n ≠ slot + BitVec.ofNat 64 byte)
+    rebaseAddress base i.pointerSlot + BitVec.ofNat 64 n ≠ slot + BitVec.ofNat 64 byte)
 
 set_option maxRecDepth 6000 in
 theorem invocation_transfer {base stop : Val} {exports : String → Val} {s : Cpu}
@@ -28,7 +28,7 @@ theorem invocation_transfer {base stop : Val} {exports : String → Val} {s : Cp
     let out := beforeStub.setRip (exports i.symbol)
     Segment base stop s [observe s ins] beforeStub ∧
       ImportedExec base i beforeStub
-        [observe beforeStub (ripJump (i.lazyPointer - (i.trampoline + 6)))] out ∧
+        [observe beforeStub (ripJump (i.pointerSlot - (i.trampoline + 6)))] out ∧
       out.rip = exports i.symbol ∧ out.ms = none ∧
       (if i.callOffset = 937 then
         out.regs.rsp = s.regs.rsp ∧ out.mem = s.mem
@@ -84,7 +84,7 @@ theorem invocation_resume {base stop : Val} {exports : String → Val} {s : Cpu}
     ∃ service, serviceAt i.callOffset = some service ∧ service.symbol = i.symbol ∧
       Segment base stop s [observe s ins] beforeStub ∧
       ImportedExec base i beforeStub
-        [observe beforeStub (ripJump (i.lazyPointer - (i.trampoline + 6)))] atAPI ∧
+        [observe beforeStub (ripJump (i.pointerSlot - (i.trampoline + 6)))] atAPI ∧
       atAPI.rip = exports service.symbol ∧ resumed.regs.rax = value ∧ resumed.mem = memory ∧
       (if i.callOffset = 937 then
         resumed.rip = s.mem.readSize .q s.regs.rsp ∧ resumed.regs.rsp = s.regs.rsp + 8

@@ -89,7 +89,7 @@ theorem error_to_return {s u : Cpu} {exports : String → Val}
     ∃ trace,
       Segment s.rip (continuation s) u [observe u (importedCall errnoImport)] (beforeErrnoStub u) ∧
       ImportedExec s.rip errnoImport (beforeErrnoStub u)
-        [observe (beforeErrnoStub u) (ripJump (errnoImport.lazyPointer - (errnoImport.trampoline + 6)))]
+        [observe (beforeErrnoStub u) (ripJump (errnoImport.pointerSlot - (errnoImport.trampoline + 6)))]
         (atErrno exports u) ∧
       (atErrno exports u).rip = exports "___error" ∧
       trace.length = 13 ∧ Segment s.rip (continuation s) resumed trace out ∧ Restored s out ∧

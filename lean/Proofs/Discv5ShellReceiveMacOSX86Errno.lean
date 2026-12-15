@@ -38,7 +38,7 @@ theorem errno_native_segment {base stop : Val} {exports : String → Val}
     let resumed := completedErrno exports process s volatile
     Segment base stop s [observe s (importedCall errnoImport)] (beforeErrnoStub s) ∧
       ImportedExec base errnoImport (beforeErrnoStub s)
-        [observe (beforeErrnoStub s) (ripJump (errnoImport.lazyPointer - (errnoImport.trampoline + 6)))]
+        [observe (beforeErrnoStub s) (ripJump (errnoImport.pointerSlot - (errnoImport.trampoline + 6)))]
         api ∧
       api.rip = exports "___error" ∧ resumed.rip = pcAt base 175 ∧ resumed.regs.rsp = s.regs.rsp ∧
       resumed.ms = none ∧ resumed.regs.rax = process.errnoAddress ∧

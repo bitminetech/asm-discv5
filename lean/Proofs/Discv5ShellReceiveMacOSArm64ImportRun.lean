@@ -9,8 +9,8 @@ open Discv5.ShellSockaddr.ARM64 (observe Observation)
 def importSites (i : Image (BitVec 32)) : List (Address × BitVec 32) :=
   let sites (link : Address) (words : List (BitVec 32)) : List (Address × BitVec 32) :=
     words.zipIdx.map fun (word, index) => (link + BitVec.ofNat 64 (4 * index), word)
-  sites i.trampoline i.trampolineCode ++ sites i.helper (i.helperCode.take 2) ++
-    sites armCommon armCommonCode
+  sites i.trampoline i.trampolineCode ++
+    (if i.eager then [] else sites i.helper (i.helperCode.take 2) ++ sites armCommon armCommonCode)
 
 def importCodeValid (i : Image (BitVec 32)) : Bool :=
   (importSites i).all (fun (_, raw) => (decode raw).isSome)

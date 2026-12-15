@@ -11,8 +11,8 @@ structure ResolvedImports (slide : Address) (exports : String → Address) (memo
   executable : ∀ i ∈ armImages, ∀ n : Fin 3,
     let pc := i.trampoline + BitVec.ofNat 64 (4 * n.val) + slide
     pc.toNat % 4 = 0 ∧ memory.canExec pc 4 = true ∧ memory.read32 pc = i.trampolineCode[n.val]!
-  pointer : ∀ i ∈ armImages, memory.canRead (i.lazyPointer + slide) 8 = true ∧
-    memory.read64 (i.lazyPointer + slide) = exports i.symbol
+  pointer : ∀ i ∈ armImages, memory.canRead (i.pointerSlot + slide) 8 = true ∧
+    memory.read64 (i.pointerSlot + slide) = exports i.symbol
 
 private theorem stub_site_data {i : Image (BitVec 32)} (image : i ∈ armImages) :
     ∀ n : Fin 3,
@@ -47,7 +47,7 @@ theorem resolved_transfer {base slide : Address} {exports : String → Address} 
     ∃ trace, ImportedExec base slide i s trace ((s.writeReg64 (.gpr 16) (exports i.symbol)).setPC
       (exports i.symbol)) ∧ trace.length = 3 := by
   obtain ⟨delta, off, encoding, slot⟩ := stub_encoding image
-  have targetSlot : page s.pc + delta + off = i.lazyPointer + slide := by
+  have targetSlot : page s.pc + delta + off = i.pointerSlot + slide := by
     rw [pc, slide_page _ _ slideAligned, show page i.trampoline + slide + delta + off =
       (page i.trampoline + delta + off) + slide by ac_rfl, slot]
   let p := linkedProgram base
@@ -106,7 +106,7 @@ theorem imports_peer {slide : Address} {exports : String → Address} {m : Memor
     (mapped : ResolvedImports slide exports m) (a : Address) (byte : BitVec 8)
     (code : ∀ i ∈ armImages, ∀ n : Fin 3,
       Apart a (i.trampoline + BitVec.ofNat 64 (4 * n.val) + slide) 4)
-    (slots : ∀ i ∈ armImages, Apart a (i.lazyPointer + slide) 8) :
+    (slots : ∀ i ∈ armImages, Apart a (i.pointerSlot + slide) 8) :
     ResolvedImports slide exports (m.write8 a byte) := by
   constructor
   · intro i member n
@@ -117,7 +117,7 @@ theorem imports_peer {slide : Address} {exports : String → Address} {m : Memor
     exact ⟨aligned, grant, (patch_read32 m a pc byte (code i member n)).trans read⟩
   · intro i member
     obtain ⟨readable, pointer⟩ := mapped.pointer i member
-    exact ⟨(patch_readable m a (i.lazyPointer + slide) byte 8 (slots i member)).trans readable,
-      (patch_read64 m a (i.lazyPointer + slide) byte (slots i member)).trans pointer⟩
+    exact ⟨(patch_readable m a (i.pointerSlot + slide) byte 8 (slots i member)).trans readable,
+      (patch_read64 m a (i.pointerSlot + slide) byte (slots i member)).trans pointer⟩
 
 end Discv5.ShellReceive.MacOS.ARM64

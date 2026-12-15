@@ -71,7 +71,7 @@ theorem actual_call (base stop api : Address) (s : State) (c : Completion)
       Returned .macos (LocalCall.now.target base) api (LocalCall.now.link base) c child trace t ∧
       (∀ obs ∈ trace, Granted .macos api child obs) ∧ trace.length ≤ 19 ∧
       t.pc = LocalCall.now.link base ∧ t.sp = s.sp ∧ t.readReg64 .x0 = result .macos c.value ∧
-      OutsideFrame child t .macos := by
+      OutsideFrame child t .macos ∧ ABI child t := by
   let child := (linkedProgram base).evalInst (.bl LocalCall.now.displacement) s
   obtain ⟨wrapper, childPC, childLink, childSP, _, _, _, _⟩ := local_call .now base stop s pc live away image
   have linkedPC : child.pc = LocalCall.now.target base := childPC
@@ -84,7 +84,7 @@ theorem actual_call (base stop api : Address) (s : State) (c : Completion)
   have reached : t.pc = LocalCall.now.link base := abi.1.trans linkedReturn
   have body : Returned .macos (LocalCall.now.target base) api (LocalCall.now.link base) c child trace t := by
     simpa only [linkedPC, linkedReturn] using completion
-  exact ⟨t, trace, wrapper, body, safety.1, bound, reached, abi.2.2.1.trans childSP, resultEq, safety.2⟩
+  exact ⟨t, trace, wrapper, body, safety.1, bound, reached, abi.2.2.1.trans childSP, resultEq, safety.2, abi⟩
 
 end Now
 

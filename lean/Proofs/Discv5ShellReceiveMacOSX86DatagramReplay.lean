@@ -20,7 +20,7 @@ open Discv5.ShellReceive (received eventCapacity)
 open Discv5.ShellReceive.X86_64.Linux (EventImage idle_header_image)
 
 def stubTrace (u : Cpu) (i : Discv5.ShellReceive.MacOS.Imports.Image UInt8) :=
-  [observe u (ripJump (i.lazyPointer - (i.trampoline + 6)))]
+  [observe u (ripJump (i.pointerSlot - (i.trampoline + 6)))]
 
 /-- The primitive steps after recvfrom include either the errno import or
     a completed call of the independently checked endpoint implementation. -/

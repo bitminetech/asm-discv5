@@ -63,7 +63,7 @@ structure InitialImage (s : Cpu) (exports : String → Val) : Prop where
   code : ∀ i < linkedBody.length, SpillApart s (s.rip + BitVec.ofNat 64 i)
   stubs : ∀ i ∈ intelImages, ∀ n < i.trampolineCode.length,
     SpillApart s (rebaseAddress s.rip i.trampoline + BitVec.ofNat 64 n)
-  slots : ∀ i ∈ intelImages, ∀ n < 8, SpillApart s (rebaseAddress s.rip i.lazyPointer + BitVec.ofNat 64 n)
+  slots : ∀ i ∈ intelImages, ∀ n < 8, SpillApart s (rebaseAddress s.rip i.pointerSlot + BitVec.ofNat 64 n)
 
 theorem InitialImage.after {s : Cpu} {exports : String → Val} (h : InitialImage s exports)
     (n : Nat) (fit : n ≤ 6) : loaded (spills s n) s.rip linkedBody :=

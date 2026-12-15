@@ -62,7 +62,7 @@ structure Excludes (s : Cpu) (safe : Val → Prop) : Prop where
   stub : ∀ i ∈ intelImages, ∀ n < i.trampolineCode.length,
     safe (rebaseAddress s.rip i.trampoline + BitVec.ofNat 64 n)
   slot : ∀ i ∈ intelImages, ∀ n < 8,
-    safe (rebaseAddress s.rip i.lazyPointer + BitVec.ofNat 64 n)
+    safe (rebaseAddress s.rip i.pointerSlot + BitVec.ofNat 64 n)
 
 theorem Stable.preserved {s : Cpu} {exports : String → Val} {m m' : Mem} {safe : Val → Prop}
     (h : Stable s exports m) (grant : Excludes s safe)

@@ -288,6 +288,7 @@ discv5_shell_receive(context, until, event) -> status
 ### Effects
 
 - Windows waits for the native poll to complete with an empty result, a socket notification, or a native failure. A failed Winsock call is followed immediately by a read of the calling thread’s Winsock error. No operation retains the event or stack buffers after returning. [WSAGetLastError](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-wsagetlasterror)
+- On both macOS architectures, Receive reads the calling thread’s error through the `___error` import bound at launch. The four error paths use that slot directly through a local thunk, so first-use resolution cannot change the error between the failed call and the load.
 - The macOS wrapper writes the event, its private stack, the invoking thread’s cleanup chain, and the temporary read bitmap when allocated. Native calls also use runtime-owned state, including the invoking thread’s errno.
 - The macOS timed path installs a pthread cleanup record while cancellation is disabled. With the caller’s cancellation state restored, a wait can hand off cancellation without publishing an event. The cleanup callback frees any allocated bitmap and invokes noncancellable close on the private queue. Normal completion unlinks the record, runs the same resource cleanup, and restores the caller’s cancellation state.
 

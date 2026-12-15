@@ -16,16 +16,10 @@ def horizonBlock : List Instr :=
 theorem horizon_bytes : ((Linked.words.drop (52 / 4)).take 6).map decode =
     horizonBlock.map some := by decide +kernel
 
-set_option maxHeartbeats 1200000 in
-theorem horizon_output (base : Address) (s : State) (params : ClockInputs)
+theorem horizon_load (base : Address) (s : State) (params : ClockInputs)
     (aligned : s.spAligned = true) (readable : s.mem.canRead (s.sp + 220) 4 = true)
     (denominator : s.mem.read32 (s.sp + 220) = params.denominator) :
-    let t := horizonBlock.foldl (fun t i => (linkedProgram base).evalInst i t) s
-    t.pc = s.pc + 24 ∧ t.status = s.status ∧ t.mem = s.mem ∧
-      t.sp = s.sp ∧ t.readReg64 (.gpr 9) = params.high ∧ t.readReg64 (.gpr 10) = params.units ∧
-      t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
-      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) := by
-  have load : (linkedProgram base).evalInst (.ldr .W32 .W32 false (.gpr 9) (.Offset .sp 220)) s =
+    (linkedProgram base).evalInst (.ldr .W32 .W32 false (.gpr 9) (.Offset .sp 220)) s =
       (s.writeReg32 (.gpr 9) params.denominator).advancePC := by
     change (if !s.spAligned then _ else _) = _
     rw [aligned]
@@ -35,6 +29,17 @@ theorem horizon_output (base : Address) (s : State) (params : ClockInputs)
     have value : s.mem.read32 (s.readReg64 .sp + 220) = params.denominator := denominator
     rw [value]
     simp [State.writeReg, State.writeReg32, BitVec.truncate, BitVec.zeroExtend, BitVec.setWidth_setWidth_of_le]
+
+set_option maxHeartbeats 1200000 in
+theorem horizon_output (base : Address) (s : State) (params : ClockInputs)
+    (aligned : s.spAligned = true) (readable : s.mem.canRead (s.sp + 220) 4 = true)
+    (denominator : s.mem.read32 (s.sp + 220) = params.denominator) :
+    let t := horizonBlock.foldl (fun t i => (linkedProgram base).evalInst i t) s
+    t.pc = s.pc + 24 ∧ t.status = s.status ∧ t.mem = s.mem ∧
+      t.sp = s.sp ∧ t.readReg64 (.gpr 9) = params.high ∧ t.readReg64 (.gpr 10) = params.units ∧
+      t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
+      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) := by
+  have load := horizon_load base s params aligned readable denominator
   have positive : params.units ≠ 0 := by
     intro empty
     have zero := congrArg BitVec.toNat empty

@@ -45,7 +45,7 @@ theorem receive_native_segment {base stop : Val} {exports : String → Val}
     let resumed := completedReceive exports process s volatile received
     Segment base stop s [observe s (importedCall receiveImport)] (beforeReceiveStub s) ∧
       ImportedExec base receiveImport (beforeReceiveStub s)
-        [observe (beforeReceiveStub s) (ripJump (receiveImport.lazyPointer - (receiveImport.trampoline + 6)))]
+        [observe (beforeReceiveStub s) (ripJump (receiveImport.pointerSlot - (receiveImport.trampoline + 6)))]
         api ∧
       api.rip = exports "_recvfrom" ∧ resumed.rip = pcAt base 154 ∧ resumed.regs.rsp = s.regs.rsp ∧
       resumed.ms = none ∧ resumed.regs.rax = received.value ∧
@@ -109,7 +109,7 @@ theorem native_transfer_to_endpoint {base stop : Val} {exports : String → Val}
     ∃ front suffix t,
       Segment base stop s [observe s (importedCall receiveImport)] (beforeReceiveStub s) ∧
       ImportedExec base receiveImport (beforeReceiveStub s)
-        [observe (beforeReceiveStub s) (ripJump (receiveImport.lazyPointer - (receiveImport.trampoline + 6)))]
+        [observe (beforeReceiveStub s) (ripJump (receiveImport.pointerSlot - (receiveImport.trampoline + 6)))]
         (atReceive exports s) ∧
       (atReceive exports s).rip = exports "_recvfrom" ∧
       Segment base stop resumed front child ∧ front.length = 6 ∧

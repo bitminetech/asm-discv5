@@ -53,7 +53,7 @@ theorem receive_transferred_exit {s u : Cpu} {req : ReceiveRequest} {exports : S
     ∃ front suffix tail t out,
       Segment s.rip (continuation s) u [observe u (importedCall receiveImport)] (beforeReceiveStub u) ∧
       ImportedExec s.rip receiveImport (beforeReceiveStub u)
-        [observe (beforeReceiveStub u) (ripJump (receiveImport.lazyPointer - (receiveImport.trampoline + 6)))]
+        [observe (beforeReceiveStub u) (ripJump (receiveImport.pointerSlot - (receiveImport.trampoline + 6)))]
         api ∧ api.rip = exports "_recvfrom" ∧
       Segment s.rip (continuation s) r front child ∧ front.length = 6 ∧
       Completed .macos (LocalCall.target s.rip .endpoint) (LocalCall.link s.rip .endpoint) child suffix t ∧

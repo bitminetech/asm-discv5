@@ -17,7 +17,7 @@ def WritableSite (base a : Address) : Prop :=
   (∀ i : Slot, Apart a (sitePC base i.val) 4) ∧
   (∀ i ∈ armImages, ∀ n : Fin 3,
     Apart a (i.trampoline + BitVec.ofNat 64 (4 * n.val) + (base - Linked.base)) 4) ∧
-  ∀ i ∈ armImages, Apart a (i.lazyPointer + (base - Linked.base)) 8
+  ∀ i ∈ armImages, Apart a (i.pointerSlot + (base - Linked.base)) 8
 
 def WritableSpan (base p : Address) (n : Nat) :=
   ∀ j < n, WritableSite base (p + BitVec.ofNat 64 j)

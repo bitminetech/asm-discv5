@@ -10,10 +10,12 @@ open Discv5.Bucket.ARM64 (savePair)
 def helperPath (i : Image (BitVec 32)) : List Instr :=
   [.ldrLit .W32 false (.gpr 16) 8, .b (armCommon - (i.helper + 4))]
 
-theorem helper_encoding {i : Image (BitVec 32)} (member : i ∈ armImages) :
+theorem helper_encoding {i : Image (BitVec 32)} (member : i ∈ armImages)
+    (delayed : i.eager = false) :
     (i.helperCode.take 2).map decode = (helperPath i).map some ∧
       i.helperCode[2]?.map BitVec.toNat = some i.bindIndex := by
   have checked := List.all_eq_true.mp arm_helpers _ member
+  simp only [delayed, Bool.false_eq_true, if_false] at checked
   unfold armHelperCheck at checked
   split at checked
   · rename_i load branch data list

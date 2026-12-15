@@ -33,9 +33,9 @@ theorem imported_jump (s : Cpu) (disp value : Val) (live : s.ms = none)
 
 theorem imported_stub (base destination : Val) (i : Image UInt8) (s : Cpu) (live : s.ms = none)
     (pc : s.rip = rebaseAddress base i.trampoline)
-    (contents : s.mem.readSize .q (rebaseAddress base i.lazyPointer) = destination)
+    (contents : s.mem.readSize .q (rebaseAddress base i.pointerSlot) = destination)
     (target : canonical destination = true) :
-    step (ripJump (i.lazyPointer - (i.trampoline + 6))) s = s.setRip destination := by
+    step (ripJump (i.pointerSlot - (i.trampoline + 6))) s = s.setRip destination := by
   apply imported_jump s _ _ live _ target
   rwa [pc, rebase_displacement]
 

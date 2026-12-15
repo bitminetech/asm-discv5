@@ -41,11 +41,11 @@ theorem receive_failed_exit {s u : Cpu} {process : ProcessView} {exports : Strin
     ∃ front tail,
       Segment s.rip stop u [observe u (importedCall receiveImport)] (beforeReceiveStub u) ∧
       ImportedExec s.rip receiveImport (beforeReceiveStub u)
-        [observe (beforeReceiveStub u) (ripJump (receiveImport.lazyPointer - (receiveImport.trampoline + 6)))]
+        [observe (beforeReceiveStub u) (ripJump (receiveImport.pointerSlot - (receiveImport.trampoline + 6)))]
         (atReceive exports u) ∧ (atReceive exports u).rip = exports "_recvfrom" ∧
       Segment s.rip stop t front (beforeErrnoStub v) ∧
       ImportedExec s.rip errnoImport (beforeErrnoStub v)
-        [observe (beforeErrnoStub v) (ripJump (errnoImport.lazyPointer - (errnoImport.trampoline + 6)))]
+        [observe (beforeErrnoStub v) (ripJump (errnoImport.pointerSlot - (errnoImport.trampoline + 6)))]
         (atErrno exports v) ∧ (atErrno exports v).rip = exports "___error" ∧
       Segment s.rip stop (completedErrno exports process v lookup) tail out ∧
       front.length = 3 ∧ tail.length = 13 ∧ Restored s out ∧

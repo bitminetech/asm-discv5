@@ -84,8 +84,9 @@ theorem import_execution (base : Val) (i : Image UInt8) (s : Cpu)
     rfl
 
 def importCode (i : Image UInt8) : List (Val × List UInt8 × Instr) :=
-  [(i.trampoline, i.trampolineCode, ripJump (i.lazyPointer - (i.trampoline + 6))),
-   (i.helper, i.helperCode.take 5, ⟨.push .q (.imm (BitVec.ofNat 64 i.bindIndex)), 5⟩),
+  (i.trampoline, i.trampolineCode, ripJump (i.pointerSlot - (i.trampoline + 6))) ::
+   if i.eager then [] else
+   [(i.helper, i.helperCode.take 5, ⟨.push .q (.imm (BitVec.ofNat 64 i.bindIndex)), 5⟩),
    (i.helper + 5, i.helperCode.drop 5, ⟨.jmp (.rel (intelCommon - (i.helper + 10))), 5⟩),
    (intelCommon, intelCommonCode.take 7, ⟨.lea .q .r11
       {ripRel := true, disp := intelCookie - (intelCommon + 7)}, 7⟩),

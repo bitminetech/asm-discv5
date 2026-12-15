@@ -11,11 +11,11 @@ structure BinderEntry (slide binder : Address) (i : Image (BitVec 32)) (s : Stat
   cookie : s.mem.read64 (s.sp + 8) = armCookie + slide
 
 def binderReturn (slide api : Address) (i : Image (BitVec 32)) (s : State) : State :=
-  let resolved := s.setMem (s.mem.write64 (i.lazyPointer + slide) api)
+  let resolved := s.setMem (s.mem.write64 (i.pointerSlot + slide) api)
   (resolved.writeReg64 .sp (s.sp + 16)).setPC api
 
 theorem binder_resolves (slide api : Address) (i : Image (BitVec 32)) (s : State) :
-    (binderReturn slide api i s).mem.read64 (i.lazyPointer + slide) = api :=
+    (binderReturn slide api i s).mem.read64 (i.pointerSlot + slide) = api :=
   read64_write64 _ _ _
 
 theorem binder_registers (slide api : Address) (i : Image (BitVec 32)) (s : State) :
@@ -25,7 +25,7 @@ theorem binder_registers (slide api : Address) (i : Image (BitVec 32)) (s : Stat
   exact ⟨rfl, rfl, fun _ => rfl⟩
 
 theorem binder_preserves_word (slide api address : Address) (i : Image (BitVec 32)) (s : State)
-    (separate : ∀ j < 8, ¬Discv5.Zero.ARM64.Within (i.lazyPointer + slide) 8
+    (separate : ∀ j < 8, ¬Discv5.Zero.ARM64.Within (i.pointerSlot + slide) 8
       (address + BitVec.ofNat 64 j)) :
     (binderReturn slide api i s).mem.read64 address = s.mem.read64 address :=
   read64_write64_disjoint _ _ _ _ separate

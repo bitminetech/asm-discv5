@@ -7,7 +7,7 @@ open Discv5.ShellReceive.MacOS.Imports
 open Discv5.Bucket.X86_64 (read_write_word writeN_outside)
 
 def resolveSlot (base api : Val) (i : Image UInt8) (memory : Mem) : Mem :=
-  memory.writeSize .q (rebaseAddress base i.lazyPointer) api
+  memory.writeSize .q (rebaseAddress base i.pointerSlot) api
 
 structure BinderEntry (base binder : Val) (i : Image UInt8) (s : Cpu) : Prop where
   executing : s.rip = binder
@@ -25,7 +25,7 @@ def binderReturn (base api : Val) (i : Image UInt8) (s : Cpu) : Cpu :=
     mem := resolveSlot base api i s.mem}
 
 theorem binder_resolves (base api : Val) (i : Image UInt8) (s : Cpu) :
-    (binderReturn base api i s).mem.readSize .q (rebaseAddress base i.lazyPointer) = api :=
+    (binderReturn base api i s).mem.readSize .q (rebaseAddress base i.pointerSlot) = api :=
   read_write_word _ _ _
 
 theorem binder_arguments (base api : Val) (i : Image UInt8) (s : Cpu) :
@@ -40,7 +40,7 @@ theorem binder_arguments (base api : Val) (i : Image UInt8) (s : Cpu) :
 
 theorem binder_preserves_word (base api address : Val) (i : Image UInt8) (s : Cpu)
     (separate : ∀ j < 8, ∀ k < 8,
-      address + BitVec.ofNat 64 j ≠ rebaseAddress base i.lazyPointer + BitVec.ofNat 64 k) :
+      address + BitVec.ofNat 64 j ≠ rebaseAddress base i.pointerSlot + BitVec.ofNat 64 k) :
     (binderReturn base api i s).mem.readSize .q address = s.mem.readSize .q address := by
   apply Mem.readN_congr
   intro j within
