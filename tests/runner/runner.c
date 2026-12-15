@@ -268,11 +268,11 @@ static int case_packet(cursor *c, const char *name) {
     /* Encode from the fields. */
     if (encode) {
         int eok = ok;
-        /* Also place the record at the end of its ByteList, with a nonzero gap. */
-        int cases = flag == 2 && record.n < 300 ? 4 : 2;
+        /* Also test the last aligned record offset, with nonzero padding before it. */
+        int cases = flag == 2 && record.n <= 292 ? 4 : 2;
         for (int i = 0; i < cases; i++) {
             int small = i % 2;
-            size_t offset = i < 2 ? 24 : 324 - (size_t)record.n;
+            size_t offset = i < 2 ? 24 : (324 - (size_t)record.n) / 8 * 8;
             output hh = out_new(DISCV5_HDR_SIZE);
             header_fill(hh.p, flag, iv, nonce, src, idn, seq, sig, eph, record, offset);
             uint8_t before[DISCV5_HDR_SIZE];
