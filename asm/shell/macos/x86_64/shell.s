@@ -283,6 +283,16 @@ FUNCTION discv5_shell_open
     SLEAVE  152
 END_FUNCTION discv5_shell_open
 
+/* Keep first-use dyld work out of the interval between a failed system
+ * call and the load of its errno. The GOT slot is bound at launch. */
+.Lshell_receive_error:
+    jmp     *___error@GOTPCREL(%rip)
+
+.macro RECV_ERRNO reg
+    call    .Lshell_receive_error
+    mov     (%rax), \reg
+.endm
+
 /*
  * discv5_shell_send(context, action, event) -> status 0: sends a SEND action's
  * datagram. The SENT event holds 0, or the OS error.
@@ -454,10 +464,10 @@ FUNCTION discv5_shell_receive
     setc    %r14b
     jmp     Lrecv_release
 Lrecv_select_alloc_error:
-    ERRNO   %r13d
+    RECV_ERRNO %r13d
     jmp     Lrecv_release_disabled
 Lrecv_timed_error:
-    ERRNO   %r13d
+    RECV_ERRNO %r13d
 Lrecv_release:
     xor     %edi, %edi
     xor     %esi, %esi
@@ -477,7 +487,7 @@ Lrecv_restore_cancel:
     jmp     8f
 Lrecv_no_queue:
     xor     %r14d, %r14d
-    ERRNO   %r13d
+    RECV_ERRNO %r13d
     jmp     Lrecv_restore_cancel
 
 Lrecv_unarmed:
@@ -525,7 +535,7 @@ Lrecv_datagram:
     xor     %eax, %eax
     rep stosb
     jmp     9f
-7:  ERRNO   %r13d
+7:  RECV_ERRNO %r13d
 8:  movq    $DISCV5_EV_ERROR_SIZE, DISCV5_EV_SIZE(%r12)
     movq    $DISCV5_EVENT_IDLE, DISCV5_EV_KIND(%r12)
     mov     %r13, DISCV5_EV_ERROR(%r12)

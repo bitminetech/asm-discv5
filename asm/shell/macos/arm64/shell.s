@@ -267,6 +267,13 @@ FUNCTION discv5_shell_open
     SLEAVE  144
 END_FUNCTION discv5_shell_open
 
+/* Share send's launch-bound __error thunk so a first-use binder cannot
+ * overwrite the errno from receive's failed system call. */
+.macro RECV_ERRNO
+    bl      .Lshell_send_error
+    ldr     w0, [x0]
+.endm
+
 /*
  * discv5_shell_send(context, action, event) -> status 0: sends a SEND action's
  * datagram. The SENT event holds 0, or the OS error.
@@ -473,11 +480,11 @@ FUNCTION discv5_shell_receive
     and     w22, w12, #1
     b       Lrecv_release
 Lrecv_select_alloc_error:
-    ERRNO
+    RECV_ERRNO
     mov     w23, w0
     b       Lrecv_release_disabled
 Lrecv_timed_error:
-    ERRNO
+    RECV_ERRNO
     mov     w23, w0
 Lrecv_release:
     mov     w0, #0
@@ -498,7 +505,7 @@ Lrecv_restore_cancel:
     b       8f
 Lrecv_no_queue:
     mov     w22, #0
-    ERRNO
+    RECV_ERRNO
     mov     w23, w0
     b       Lrecv_restore_cancel
 
@@ -549,7 +556,7 @@ Lrecv_datagram:
     b.hs    9f
     strb    wzr, [x10], #1
     b       1b
-7:  ERRNO
+7:  RECV_ERRNO
     mov     w9, w0
 8:  mov     x10, #DISCV5_EV_ERROR_SIZE
     str     x10, [x21, #DISCV5_EV_SIZE]
