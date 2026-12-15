@@ -21,7 +21,8 @@ theorem receive_arguments (s : Cpu) (live : s.ms = none) :
     out.rip = s.rip + 42 ∧ out.mem = memory ∧ out.ms = none ∧
       out.regs.rdi = memory.readSize .q s.regs.rbx ∧ out.regs.rsi = s.regs.r12 + 56 ∧
       out.regs.rdx = 1280 ∧ out.regs.rcx = 128 ∧ out.regs.r8 = s.regs.rsp + 16 ∧
-      out.regs.r9 = s.regs.rsp + 144 := by
+      out.regs.r9 = s.regs.rsp + 144 ∧ out.regs.rsp = s.regs.rsp ∧
+      out.regs.r12 = s.regs.r12 ∧ out.flags.df = s.flags.df := by
   simp only [prepareDatagram, List.foldl_cons, List.foldl_nil]
   simp [step, Cpu.stopped, live, Cpu.setRip, Cpu.setReg, Cpu.readOperand, Cpu.writeOperand,
     Cpu.readMem, Cpu.writeMem, Value.writeView, wellFormed2, Operand.isMem, Regs.get, Regs.set,
