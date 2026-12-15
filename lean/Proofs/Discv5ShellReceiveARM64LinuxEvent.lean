@@ -31,7 +31,7 @@ theorem event_words_disjoint (m : Memory) (base : Address) (value : Address)
     Nat.mod_eq_of_lt (by omega : write + j < 2^64)] at ns
   omega
 
-private theorem idle_words (m : Memory) (dest errno : Address) :
+theorem idle_words (m : Memory) (dest errno : Address) :
     let endMem := ((m.write64 dest 24).write64 (dest + 8#64) 8).write64 (dest + 16#64) errno
     endMem.read64 dest = 24 ∧ endMem.read64 (dest + 8#64) = 8 ∧ endMem.read64 (dest + 16#64) = errno := by
   dsimp only

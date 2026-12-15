@@ -43,7 +43,7 @@ private theorem word_before_padding {table socket deadline s} (e : Entry table s
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   rw [address, read_before_padding e m off work (a+i) room (by omega)]
 
-private theorem header_payload_unchanged (m : Memory) (base len : Address) (a : Nat)
+theorem header_payload_unchanged (m : Memory) (base len : Address) (a : Nat)
     (lo : 56 ≤ a) (hi : a < eventCapacity) :
     (headerMemory m base len).read8 (base + BitVec.ofNat 64 a) =
       m.read8 (base + BitVec.ofNat 64 a) := by
@@ -63,18 +63,18 @@ private theorem header_payload_unchanged (m : Memory) (base len : Address) (a : 
   rw [write64_outside _ _ _ _ (outside 8 (by decide)), write64_outside _ _ _ _ zero,
     write64_outside _ _ _ _ (outside 48 (by decide))]
 
-private theorem size_word (m : Memory) (base len : Address) :
+theorem size_word (m : Memory) (base len : Address) :
     (headerMemory m base len).read64 base = rounded len := by
   have side := event_words_disjoint ((m.write64 (base + 48#64) len).write64 base (rounded len)) base 1
     0 8 (by decide) (by decide) (.inl (by decide))
   simp only [BitVec.add_zero] at side
   exact side.trans (read64_write64 (m.write64 (base + 48#64) len) base (rounded len))
 
-private theorem kind_word (m : Memory) (base len : Address) :
+theorem kind_word (m : Memory) (base len : Address) :
     (headerMemory m base len).read64 (base + 8#64) = 1 :=
   read64_write64 _ _ _
 
-private theorem endpoint_word (m : Memory) (base len : Address) (off : Nat)
+theorem endpoint_word (m : Memory) (base len : Address) (off : Nat)
     (lo : 16 ≤ off) (hi : off + 8 ≤ 48) :
     (headerMemory m base len).read64 (base + BitVec.ofNat 64 off) =
       m.read64 (base + BitVec.ofNat 64 off) := by

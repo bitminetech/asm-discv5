@@ -97,7 +97,8 @@ theorem native_transfer_to_endpoint {base stop : Address} {exports : String → 
       t.pc = LocalCall.endpoint.link base ∧ t.sp = s.sp ∧
       t.readReg64 .x0 = (reference packet.sender).1 ∧
       readEndpoint t.mem (resumed.readReg64 (.gpr 21) + 16) = (reference packet.sender).2 ∧
-      Frame child t ∧ Preserved child t ∧ t.readReg64 (.gpr 22) = received.value := by
+      Frame child t ∧ Preserved child t ∧ t.readReg64 (.gpr 22) = received.value ∧
+      t.readReg64 (.gpr 21) = resumed.readReg64 (.gpr 21) := by
   obtain ⟨stubTrace, caller, native, stubCount, target, resumedPC, resumedSP, resumedLive,
     resumedValue, resumedMem⟩ :=
     receive_native_segment image mapped slideAligned pc running away process abi received
@@ -107,10 +108,10 @@ theorem native_transfer_to_endpoint {base stop : Address} {exports : String → 
   have senderAddress : resumed.sp + 64 = s.readReg64 (.gpr 4) :=
     (congrArg (· + 64) resumedSP).trans pointer.symm
   obtain ⟨t, front, suffix, preparation, preparations, finished, grants, bound,
-    continued, stack, status, address, frame, abiPreserved, length, _⟩ :=
+    continued, stack, status, address, frame, abiPreserved, length, event⟩ :=
     transferred_endpoint_segment sender packet transferred capacity resumedValue resumedMem senderAddress
       loaded resumedLive resumedPC (resumedPC ▸ signAway) argsAway childAway child
   exact ⟨stubTrace, front, suffix, t, caller, native, stubCount, target, preparation, preparations,
-    finished, grants, bound, continued, stack.trans resumedSP, status, address, frame, abiPreserved, length⟩
+    finished, grants, bound, continued, stack.trans resumedSP, status, address, frame, abiPreserved, length, event⟩
 
 end Discv5.ShellReceive.MacOS.ARM64
