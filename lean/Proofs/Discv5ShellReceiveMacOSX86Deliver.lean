@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86DeliverSelected
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -32,9 +34,9 @@ variable {i : Input} {c : ClockReply} {due : Nat}
 open Discv5.ShellReceive (received)
 variable {trace : Trace}
 
-theorem deliver (g : Loans i) (load : LoadGrants i l)
+theorem deliver (g : Loans i) (load : LoadGrants watch i l)
     (h : Execution i.s i.exports i.api c trace actions t) (last : ExternalPC i.s.rip t.rip)
-    (r : Response i c) (heap : r.heap) : Delivery r l trace := by
+    (r : Response i c) (heap : r.heap watch) : Delivery watch r l trace := by
   cases r with
   | single mode poll out valid wait lookup udp =>
     obtain ⟨u,v,event,ys,events,d,guardRun,finish,_,_,frame,img,len,cert,path⟩ :=

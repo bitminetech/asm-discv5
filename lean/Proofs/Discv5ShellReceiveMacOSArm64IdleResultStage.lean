@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PollPhysical
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -37,7 +39,7 @@ theorem returned_edits (h : Now.ReturnedFrame s t) (edits : ByteEdits) :
     prev.x23,prev.x24,prev.fp,prev.link,prev.pc⟩
 
 theorem idle_code_edits {code : UInt64} (img : EventImage t.mem c.event (.idle code))
-    (loaded : LoadedAt c t l) (output : IdleArea c) :
+    (loaded : LoadedAt c t l) (output : IdleArea watch c) :
     EventImage (changeBytes l.writes t).mem c.event (.idle code) := by
   have kept (off : Nat) (fit : off+8 ≤ 24) :
       (changeBytes l.writes t).mem.read64 (c.event+BitVec.ofNat 64 off) =
@@ -46,7 +48,7 @@ theorem idle_code_edits {code : UInt64} (img : EventImage t.mem c.event (.idle c
     intro j hj
     apply loaded.support.outside
     intro m
-    exact ((output.output _ m).subspan off 8 fit) j hj rfl
+    exact ((output.output _ (.inl m)).subspan off 8 fit) j hj rfl
   have size := kept 0 (by decide)
   rw [BitVec.add_zero] at size
   have kind := kept 8 (by decide)
@@ -55,7 +57,7 @@ theorem idle_code_edits {code : UInt64} (img : EventImage t.mem c.event (.idle c
 
 theorem idle_edits {poll : PairPollResult due origin} {event : Event}
     (result : IdleResult poll event) (img : EventImage t.mem c.event event)
-    (loaded : LoadedAt c t l) (output : IdleArea c) :
+    (loaded : LoadedAt c t l) (output : IdleArea watch c) :
     EventImage (changeBytes l.writes t).mem c.event event := by
   cases result <;> exact idle_code_edits img loaded output
 

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64Silent
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -30,8 +32,8 @@ def disableCheck (c : Context) (old : CancelState) (abi : ABICompletion) : Contr
 
 theorem DisableRun.stage {old : CancelState}
     (run : DisableRun c s old abi tr t) (h : Active c s) (start : s.pc = sitePC c.base 41)
-    (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s t l (l.advance c Service.disableAcquire.image) 14 [disableCheck c old abi] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s t l (l.advance c Service.disableAcquire.image) 14 [disableCheck c old abi] := by
   obtain ⟨_,_,_,_,call⟩ := run
   obtain ⟨front,n,path,active,_,frame,_⟩ := disable_setup h start
   have lead := Stage.silent path current area frame.memory n (disable_silent h start path n)
@@ -45,8 +47,8 @@ def queueCheck (c : Context) (out : QueueOutput) (abi : ABICompletion) : Contrac
 
 theorem QueueRun.stage {out : QueueOutput}
     (a : Area c) (run : QueueRun c s out abi tr t) (h : Active c s) (current : LoadedAt c s l)
-    (area : LoadArea c) :
-    Stage c s t l (l.advance c Service.openQueue.image) 13 [queueCheck c out abi] := by
+    (area : LoadArea watch c) :
+    Stage watch c s t l (l.advance c Service.openQueue.image) 13 [queueCheck c out abi] := by
   obtain ⟨_,v,_,call,sign⟩ := run
   have enter := (call.open_visit h current area).stage
   obtain ⟨_,_,_,post⟩ := h.invoke call.start Service.openQueue abi (out.reply c s)

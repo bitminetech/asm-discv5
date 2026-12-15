@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86PayloadOverlay
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -26,8 +28,8 @@ open Discv5.ShellReceive (ReceiveRequest packetCapacity senderCapacity eventCapa
 open Discv5.ShellReceive.X86_64.Linux (writeBytes writePartial)
 variable {edits : ByteEdits} {req : ReceiveRequest}
 
-def PayloadArea (s : Cpu) :=
-  ∀ a, Binding.LoaderByte s.rip (sp s-8) a → ApartBytes s.regs.rdx a eventCapacity
+def PayloadArea (watch : Val → Prop) (s : Cpu) :=
+  ∀ a, (Binding.LoaderByte s.rip (sp s-8) a ∨ watch a) → ApartBytes s.regs.rdx a eventCapacity
 
 theorem receive_addresses (args : request .receive u = receiveArg s req) :
     u.regs.rsi = s.regs.rdx+56 ∧ u.regs.r8 = sp s+16 ∧ u.regs.r9 = sp s+144 := by
@@ -73,18 +75,18 @@ theorem receive_overlay (reply : NativeReceive req) (cap : req.capacity = packet
     (b : request .receive v = receiveArg s req)
     (mem : Binding.SameBytes (Binding.overlay edits u.mem) v.mem)
     (supported : Binding.Supported s.rip (sp s-8) edits)
-    (area : LoadArea s p) (payload : PayloadArea s) :
+    (area : LoadArea watch s p) (payload : PayloadArea watch s) :
     Binding.SameReply (Binding.replyWith edits (receiveReturn p u reply)) (receiveReturn p v reply) := by
   obtain ⟨x,y,z⟩ := receive_addresses a
   obtain ⟨x',y',z'⟩ := receive_addresses b
   have data : ∀ w ∈ edits, ApartBytes (s.regs.rdx+56) w.1 packetCapacity :=
-    fun w m => part_frame (payload _ (supported w m)) 56 _ (by decide)
+    fun w m => part_frame (payload _ (.inl (supported w m))) 56 _ (by decide)
   have source : ∀ w ∈ edits, ApartBytes (sp s+16) w.1 senderCapacity :=
-    fun w m => part_frame (area.data _ (supported w m)).2.1 16 _ (by decide)
+    fun w m => part_frame (area.data _ (.inl (supported w m))).2.1 16 _ (by decide)
   have size : ∀ w ∈ edits, ApartBytes (sp s+144) w.1 4 :=
-    fun w m => part_frame (area.data _ (supported w m)).2.1 144 _ (by decide)
+    fun w m => part_frame (area.data _ (.inl (supported w m))).2.1 144 _ (by decide)
   have error : ∀ w ∈ edits, ApartBytes p.errnoAddress w.1 4 :=
-    fun w m => (area.data _ (supported w m)).2.2
+    fun w m => (area.data _ (.inl (supported w m))).2.2
   have taken (bytes : List UInt8) :
       Binding.SameBytes (Binding.overlay edits (writeBytes u.mem (s.regs.rdx+56) (bytes.take req.capacity)))
         (writeBytes v.mem (s.regs.rdx+56) (bytes.take req.capacity)) := by

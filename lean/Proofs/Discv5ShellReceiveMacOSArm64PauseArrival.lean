@@ -12,6 +12,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64EnableSelectCut
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -40,31 +42,31 @@ namespace Exchange
 
 variable {i : Input} {samples : ClockSamples} {due : Nat}
 
-def PauseData.heap : Pause i samples → Prop
+def PauseData.heap (watch : Address → Prop) : Pause i samples → Prop
   | .selected _ _ r a | .selectedSocket _ _ r a .. =>
-    BitmapArea (context i.s i.exports i.process) a.addr (readFD i.req) (timerFD r.queue)
+    BitmapArea watch (context i.s i.exports i.process) a.addr (readFD i.req) (timerFD r.queue)
   | _ => True
 
 /-- Take the export-entry path for exactly the requested suspension.
 The two acquisitions also have an earlier cancellation point when the
 thread restores its initial cancellation mode with a live handler. -/
-def PauseData.arrival (l : Loader) (tr : Trace) : Pause i samples → Prop
-  | .single _ => AtSinglePoll i.s i.exports i.api samples l tr i.process
+def PauseData.arrival (watch : Address → Prop) (l : Loader) (tr : Trace) : Pause i samples → Prop
+  | .single _ => AtSinglePoll watch i.s i.exports i.api samples l tr i.process
   | .singleSocket _ _ _ out _ wait =>
-    AtSingleReceive i.s i.exports i.api samples l tr i.process i.req wait out
+    AtSingleReceive watch i.s i.exports i.api samples l tr i.process i.req wait out
   | .registration due _ q =>
-    AtRegisterCall i.s i.exports i.api samples l tr i.process i.req i.table q.queue i.old q.opened due q.abi.setup ∧
-    AtTimerEnable i.s i.exports i.api samples l tr i.process i.req i.table q.queue i.old q.opened q.abi.setup
+    AtRegisterCall watch i.s i.exports i.api samples l tr i.process i.req i.table q.queue i.old q.opened due q.abi.setup ∧
+    AtTimerEnable watch i.s i.exports i.api samples l tr i.process i.req i.table q.queue i.old q.opened q.abi.setup
   | .pair due _ r =>
-    AtPairPoll i.s i.exports i.api samples l tr i.process i.req i.table r.queue i.old r.opened due r.abi r.reg r.result
+    AtPairPoll watch i.s i.exports i.api samples l tr i.process i.req i.table r.queue i.old r.opened due r.abi r.reg r.result
   | .pairSocket due _ r x y ready out =>
-    AtPairReceive i.s i.exports i.api samples l tr i.process i.req i.table r.queue i.old r.opened due r.abi
+    AtPairReceive watch i.s i.exports i.api samples l tr i.process i.req i.table r.queue i.old r.opened due r.abi
       r.reg r.result r.wait x y ready out
   | .selected due _ r a =>
-    AtSelectCall i.s i.exports i.api samples l tr i.process i.req i.table r.queue due (r.fallback a) a.addr ∧
-    AtBitmapEnable i.s i.exports i.api samples l tr i.process i.req i.table r.queue due (r.fallback a) a.addr
+    AtSelectCall watch i.s i.exports i.api samples l tr i.process i.req i.table r.queue due (r.fallback a) a.addr ∧
+    AtBitmapEnable watch i.s i.exports i.api samples l tr i.process i.req i.table r.queue due (r.fallback a) a.addr
   | .selectedSocket due _ r a timer out =>
-    AtSelectedReceive i.s i.exports i.api samples l tr i.process i.req i.table r.queue due (r.fallback a)
+    AtSelectedReceive watch i.s i.exports i.api samples l tr i.process i.req i.table r.queue due (r.fallback a)
       a.addr timer out
 
 end Exchange

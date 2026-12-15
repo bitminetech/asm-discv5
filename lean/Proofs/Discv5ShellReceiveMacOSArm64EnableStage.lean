@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64InstallStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,8 +33,8 @@ theorem EnableRun.stage {old : CancelState} (run : EnableRun c s old abi tr t)
     (h : Active c s) (a : Area c) (pc : s.pc = sitePC c.base 48)
     (pthread : Thread c s) (thread : s.readReg64 .x0 = c.process.thread)
     (saved : SavedMode c s old) (writable : s.mem.canWrite c.sp 272 = true)
-    (current : LoadedAt c s l) (area : LoadArea c) (ha : HandlerArea c) :
-    Stage c s t l (l.advance c Service.enableTimer.image) 23 [enableCheck c old abi] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) (ha : HandlerArea watch c) :
+    Stage watch c s t l (l.advance c Service.enableTimer.image) 23 [enableCheck c old abi] := by
   obtain ⟨_,_,_,_,call⟩ := run
   obtain ⟨_,_,_,post⟩ := install_run h a pc pthread thread saved writable
   have lead := install_stage h a pc pthread thread saved writable current area ha

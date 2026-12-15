@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64NoQueueStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -43,8 +45,8 @@ theorem Execution.allocation_failure_physical (h : Execution s exports api sampl
     (mode : samples.wait s = .timer due)
     (old : CancelState) (abi : FailureABI) (failed : r.failed)
     (req : ReceiveRequest) (table : DescriptorTable) (head : UInt64)
-    (idle : IdleArea (context s exports p))
-    (area : LoadArea (context s exports p)) :
+    (idle : IdleArea watch (context s exports p))
+    (area : LoadArea watch (context s exports p)) :
     let c := context s exports p
     let k := l.advance c timebaseImport
     let xs := firstPath s (l.flags timebaseImport.pointerSlot)
@@ -63,7 +65,8 @@ theorem Execution.allocation_failure_physical (h : Execution s exports api sampl
       Physical s exports api l.binder samples l.writes trace xs
         (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
         (checks ++ failedOpenChecks c old abi r) ∧

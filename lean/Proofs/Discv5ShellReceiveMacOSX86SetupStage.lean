@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86EnableStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -44,10 +46,10 @@ def InstallBody (s u : Cpu) (exports : String → Val) (p : ProcessView)
 theorem installed_stage (a : Layout s p) (d : Decision s exports c u)
     (mode : waitPlan s c = .timer due) (valid : canonical (s.rip+664) = true)
     (old : CancelState) (abi : SetupABI) (opened : r.opened q) (loc : Location s p q)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (handler : HandlerArea s p) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (handler : HandlerArea watch s p) :
     ∃ tr v, InstallBody s u exports p old abi r tr v ∧ tr.length = 22 ∧
       At s exports v 185 ∧ v.regs.r15.toNat = due ∧ Held s p old q 0 v.mem ∧
-      Stage s exports u v l (l.installed s exports) 37 (installChecks s p old abi r) := by
+      Stage watch s exports u v l (l.installed s exports) 37 (installChecks s p old abi r) := by
   obtain ⟨start,y,run,n,point,tick,value,mem,first⟩ :=
     acquire_stage a d mode valid old abi.acquire r current area
   have saved : SavedMode s old y.mem := by rw [mem];exact acquired_mode a u old r
@@ -71,12 +73,12 @@ theorem installed_stage (a : Layout s p) (d : Decision s exports c u)
 theorem setup_stage (a : Layout s p) (d : Decision s exports c u)
     (mode : waitPlan s c = .timer due) (valid : canonical (s.rip+664) = true)
     (old : CancelState) (abi : SetupABI) (opened : r.opened q) (loc : Location s p q)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (handler : HandlerArea s p) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (handler : HandlerArea watch s p) :
     ∃ start w tail v, InstallBody s u exports p old abi r start w ∧
       RestoreRun s w exports p afterInstall old abi.enable tail v ∧
       (start ++ tail).length = 26 ∧ At s exports v 199 ∧ v.regs.r15.toNat = due ∧
       Held s p old q 0 v.mem ∧
-      Stage s exports u v l (l.setup s exports) 46 (setupChecks s p old abi r) := by
+      Stage watch s exports u v l (l.setup s exports) 46 (setupChecks s p old abi r) := by
   obtain ⟨start,w,run,n,point,tick,held,first⟩ :=
     installed_stage a d mode valid old abi opened loc current area handler
   obtain ⟨tail,v,call,k,post,mem,_,_,t,last⟩ :=

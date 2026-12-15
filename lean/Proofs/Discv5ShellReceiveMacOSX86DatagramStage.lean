@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SocketPhysical
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -42,8 +44,8 @@ theorem datagram_data {a : Val} (live : u.ms = none)
 
 theorem datagram_stage {req : ReceiveRequest} (e : DatagramEntry s u p exports req)
     (stack : u.regs.rsp = sp s) (fd : u.regs.rbx = s.regs.rdi)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s) :
-    Stage s exports u (datagramCall u) l l 7 [] := by
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s) :
+    Stage watch s exports u (datagramCall u) l l 7 [] := by
   have delta : Preserves s p u.mem (datagramLength u) := by
     unfold datagramLength
     rw [stack]

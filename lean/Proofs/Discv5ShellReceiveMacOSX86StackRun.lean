@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SetupStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -23,12 +25,12 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
 theorem Stage.fromBlock {start : Nat} {code : List Instr}
     (block : Block s.rip u code start) (outside : ReturnOutside s)
-    (area : LoadArea s p) (current : LoadedAt s u exports l)
+    (area : LoadArea watch s p) (current : LoadedAt s u exports l)
     (path : Segment s.rip (continuation s) u xs v) (len : xs.length = code.length)
     (delta : Preserves s p u.mem v.mem)
     (away : ∀ a, ApartBytes u.regs.rsp a 216 → ∀ i : Fin code.length,
       DataApart a (observe (prefixState u code i.val) code[i.val]))
-    (stack : u.regs.rsp = sp s) : Stage s exports u v l l code.length [] := by
+    (stack : u.regs.rsp = sp s) : Stage watch s exports u v l l code.length [] := by
   obtain ⟨_,n,ref⟩ := block.run outside
   have eq := (Retired.same_length (step := LinkedStep s.rip (continuation s))
     linked_unique ref.block path.block (n.trans len.symm)).2

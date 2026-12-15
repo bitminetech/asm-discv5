@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64IdleStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -32,11 +34,11 @@ theorem release_idle_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.b
     (safe : ∀ j < 64, Apart (c.sp + BitVec.ofNat 64 j) c.event 24)
     (noneReady : s.readReg64 (.gpr 22) = 0)
     (code : UInt64) (err : s.readReg64 (.gpr 23) = code.toBitVec)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c) (output : IdleArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c) (output : IdleArea watch c) :
     ∃ trace out, ReleaseIdle c s old q abi trace out ∧ trace.length = 39 ∧
       Reloaded s out ∧ out.mem = idleBytes (released c s.mem abi.result) c.event code.toBitVec ∧
       EventImage out.mem c.event (.idle code) ∧
-      Stage c s out l (l.released c) 63 (releaseChecks c old q abi) := by
+      Stage watch c s out l (l.released c) 63 (releaseChecks c old q abi) := by
   obtain ⟨front,v,path,n,act,site,saved,_,count,error,mem,_,first⟩ :=
     release_stage a h pc space abi current area handler
   have zero : v.readReg .W32 (.gpr 22) = 0 := by

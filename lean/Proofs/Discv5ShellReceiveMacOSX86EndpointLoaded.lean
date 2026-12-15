@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SenderChildStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -26,7 +28,7 @@ open Discv5.ShellEndpoint.X86_64 (input output outputRegion)
 open Discv5.ShellReceive (eventCapacity)
 open Discv5.Baseline (Region)
 
-theorem LoadedAt.event_write (h : LoadedAt s u exports l) (a : ReceiveArea s p)
+theorem LoadedAt.event_write (h : LoadedAt s u exports l) (a : ReceiveArea watch s p)
     (mem : ∀ z, ApartBytes s.regs.rdx z eventCapacity → v.mem.read z = u.mem.read z) :
     LoadedAt s v exports l := by
   refine ⟨h.table.frame (keep := receiveOutside s p)
@@ -42,7 +44,7 @@ theorem apart_region {q z : Val} {n : Nat} (away : ApartBytes q z n) :
   rw [BitVec.toNat_add,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega),Nat.mod_eq_of_lt (by omega)]
   omega
 
-theorem LoadedAt.endpoint (h : LoadedAt s u exports l) (a : ReceiveArea s p)
+theorem LoadedAt.endpoint (h : LoadedAt s u exports l) (a : ReceiveArea watch s p)
     (args : Action.endpoint (input u) (output u) u.regs.rsp = endpointAction s)
     (frame : Discv5.ShellEndpoint.X86_64.Frame u v.mem) : LoadedAt s v exports l := by
   have addr : output u = s.regs.rdx+16 := (Action.endpoint.inj args).2.1

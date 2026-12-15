@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReceiveSignStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -27,14 +29,14 @@ variable {req : ReceiveRequest}
 
 theorem failed_receive_stage (e : DatagramEntry s u p exports req) (h : Context s exports u)
     (a : Layout s p) (b : ReceiveSpace s p) (sep : SocketEventApart s)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s)
-    (output : ReceiveArea s p) (idle : IdleArea s)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s)
+    (output : ReceiveArea watch s p) (idle : IdleArea watch s)
     (abi lookup : NativeVolatile) (reply : NativeReceive req)
     {errno writes} (failed : reply.reply = .failed errno writes) :
     let v := datagramCall u
     let z := errorBranch s (completedReceive exports p v abi reply)
     let out := returnedError s z exports p lookup
-    Stage s exports u out l ((l.advance s exports receiveImport).advance s exports errnoImport)
+    Stage watch s exports u out l ((l.advance s exports receiveImport).advance s exports errnoImport)
       36 [receiveCheck s p abi reply,lookupCheck s p 866 lookup] := by
   let v := datagramCall u
   let w := completedReceive exports p v abi reply

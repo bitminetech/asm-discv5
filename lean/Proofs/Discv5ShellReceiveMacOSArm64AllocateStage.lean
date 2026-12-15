@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64AreaVisit
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -36,7 +38,7 @@ theorem allocate_stage (h : Active c s) (pc : s.pc = sitePC c.base 97)
     (first : s.mem.canRead (c.sp+200) 4 = true) (second : s.mem.canRead (c.sp+208) 4 = true)
     (old : CancelState) (abi : SetABI) (r : ServiceReturn)
     (loans : ErrorLoans c.base c.stop c.exports c.process c.sp c.event r.memory)
-    (current : LoadedAt c s l) (area : LoadArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c)
     {allowed : Address → Prop}
     (keep : ∀ j ∈ armImages, ∀ pending, (pending = true → j.eager = false) →
       Binding.Footprint (c.base-Linked.base) j pending (fun a => ¬ allowed a))
@@ -48,7 +50,7 @@ theorem allocate_stage (h : Active c s) (pc : s.pc = sitePC c.base 97)
       t.pc = sitePC c.base (if r.value = 0 then 140 else 109) ∧ Kept s t ∧ t.mem = r.memory ∧
       t.readReg64 .x0 = r.value ∧ t.readReg32 (.gpr 24) = highFD (socketFD c s) (queueFD c s) ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      Stage c s t l (l.allocating c) 34 (allocationChecks c old abi (countWords c s) effect) := by
+      Stage watch c s t l (l.allocating c) 34 (allocationChecks c old abi (countWords c s) effect) := by
   obtain ⟨front,u,path,n,a,site,f,high,ready,err,args,lead⟩ :=
     select_enter_stage h pc first second old abi.guard current area
   obtain ⟨stub,v,m,call,post⟩ := invoke Service.allocate a site _ args abi.allocate r
@@ -60,7 +62,7 @@ theorem allocate_stage (h : Active c s) (pc : s.pc = sitePC c.base 97)
   have tick : v.readReg64 (.gpr 24) = u.readReg64 (.gpr 24) := post.kept 24 (by decide) (by decide)
   have next := call.area_visit a lead.loaded area keep (by rw [f.memory];exact native)
     (effect := effect) (by rw [f.memory];exact output)
-  have last : Stage c v t (l.allocating c) (l.allocating c) 1 [] := by
+  have last : Stage watch c v t (l.allocating c) (l.allocating c) 1 [] := by
     apply Stage.silent test next.stage.loaded area g.memory rfl
     intro o m
     rw [List.mem_singleton] at m

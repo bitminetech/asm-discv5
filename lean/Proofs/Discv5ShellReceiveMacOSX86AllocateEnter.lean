@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86AllocateGuard
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -27,12 +29,12 @@ variable {process : ProcessView} {q : Queue} {old : CancelState} {x : Val} {size
 theorem select_enter_stage (a : Layout s process) (h : At s exports u 429)
     (held : Held s process old q 0 u.mem) (fd : u.mem.readSize .d (sp s+152) = x)
     (b : PairBounds x q.fd.toBitVec size) (guard : NativeVolatile)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, SelectEnter s u exports process old guard tr v ∧ tr.length = 11 ∧
       At s exports v 476 ∧ Held s process old q 0 v.mem ∧ v.mem = pushed s 433 u.mem ∧
       v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧ v.regs.r15 = high x q.fd.toBitVec ∧
       stackRequest .allocateSet v = allocRequest x q.fd.toBitVec ∧
-      Stage s exports u v l (l.advance s exports Site.disableAllocate.image) 16
+      Stage watch s exports u v l (l.advance s exports Site.disableAllocate.image) 16
         [allocateMaskCheck s process old guard] := by
   obtain ⟨front,w,call,k,point,keep,mem,e,f,lead⟩ := allocate_mask_stage a h held guard current area
   have word : w.mem.readSize .d (sp s+152) = x := by

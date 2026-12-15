@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86Silent
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -27,11 +29,11 @@ def disableCheck (s : Cpu) (p : ProcessView) (old : CancelState) (abi : NativeVo
 
 theorem disable_stage {c : ClockReply} {due : Nat} (a : Layout s process)
     (d : Decision s exports c u) (mode : waitPlan s c = .timer due) (old : CancelState)
-    (abi : NativeVolatile) (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (abi : NativeVolatile) (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, DisableRun s u exports process old abi tr v ∧ tr.length = 5 ∧ At s exports v 85 ∧
       v.regs.r15.toNat = due ∧
       v.mem = (pushed s 80 u.mem).writeSize .d (sp s+168) ((cancelWord old).toBitVec.zeroExtend 64) ∧
-      Stage s exports u v l (l.advance s exports Site.disable.image) 10 [disableCheck s process old abi] := by
+      Stage watch s exports u v l (l.advance s exports Site.disable.image) 10 [disableCheck s process old abi] := by
   obtain ⟨start,w,run,n,h,mem,tick,args⟩ := disable_setup a d mode
   have delta : Preserves s process w.mem (disableReturn s w process old).memory := by
     rw [disable_memory a]

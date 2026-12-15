@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64FreeFrame
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -40,7 +42,7 @@ noncomputable def Loader.nested (l : Loader) (c : Context) (i : Image (BitVec 32
   ⟨l.binder,Binding.trim c.sp l.writes ++ Binding.bindingWrites (c.base-Linked.base)
     (c.sp-16) (c.exports i.symbol) i (l.flags i.pointerSlot),clearSlot l.flags i.pointerSlot⟩
 
-theorem LoadedAt.trimmed (h : LoadedAt c s l) (a : LoadArea c) :
+theorem LoadedAt.trimmed (h : LoadedAt c s l) (a : LoadArea watch c) :
     LoadedAt c s (l.trimmed c) := by
   refine ⟨h.table.move (keep := Clear c.sp)
     (fun j m => a.stack j m _ (fun lazy => ((h.table j m).mapping lazy).lazySlot)) ?_ ?_,
@@ -51,13 +53,13 @@ theorem LoadedAt.trimmed (h : LoadedAt c s l) (a : LoadArea c) :
   intro test p n
   rw [changed_perm,changed_perm]
 
-theorem LoadedAt.nested (h : LoadedAt c s l) (a : LoadArea c) (room : NestedArea c)
+theorem LoadedAt.nested (h : LoadedAt c s l) (a : LoadArea watch c) (room : NestedArea c)
     {i : Image (BitVec 32)} (member : i ∈ armImages) :
     LoadedAt c s (l.nested c i) :=
   ⟨(h.trimmed a).table.step (Binding.table_space _ _ room) member,
     h.support.nested member _ _ (fun lazy => ((h.table i member).mapping lazy).lazySlot)⟩
 
-theorem LoadedAt.spilled (h : LoadedAt c s l) (a : LoadArea c)
+theorem LoadedAt.spilled (h : LoadedAt c s l) (a : LoadArea watch c)
     (chg : Changes (Within (c.sp-16) 16) s.mem t.mem) : LoadedAt c t l := by
   refine ⟨h.table.move (keep := Clear c.sp)
     (fun j m => a.stack j m _ (fun lazy => ((h.table j m).mapping lazy).lazySlot)) ?_ ?_,h.support⟩

@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86FreeSpace
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Bucket.X86_64 (spillAddress continuation read_word_unchanged writeN_outside)
 open Discv5.Action.X86_64 (Access)
@@ -50,17 +52,17 @@ variable {l : Loader}
 theorem buffer_call_stage (a : Layout s process) (t : CleanupTargets s) (area : FreeSpace s process)
     (h : At s exports u 635) (d : Detached s process old q p u.mem) (nonzero : p ≠ 0)
     (arg : u.regs.rdi = sp s+160) (free : Cleanup.FreeABI) (abi : ReleaseABI)
-    (current : LoadedAt s u exports l) (load : LoadArea s process) (room : NestedArea s) :
+    (current : LoadedAt s u exports l) (load : LoadArea watch s process) (room : NestedArea s) :
     ∃ tr v, BufferCall s u exports process q p free abi tr v ∧ tr.length = 12 ∧
       At s exports v 640 ∧ Detached s process old q p v.mem ∧
       v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧
-      Stage s exports u v l ((l.nested s exports Cleanup.freeImage).advance s exports Cleanup.closeImage) 22
+      Stage watch s exports u v l ((l.nested s exports Cleanup.freeImage).advance s exports Cleanup.closeImage) 22
         [freeCheck s process p free,closeCheck s process q.fd.toUInt32 (s.rip+640) abi.close abi.result] := by
   obtain ⟨pre,k,run,point,ptr,fd,ret,mem⟩ := cleanup_child a t h d arg
   have top : (cleanupChild s u).regs.rsp = sp s-8 := congrArg (fun z => z-8) h.stack
   have scratch : Cleanup.Scratch s.rip process (cleanupChild s u).regs.rsp := by
     rw [top];exact free_space a area
-  have lead : Stage s exports u (cleanupChild s u) l l 1 [] := by
+  have lead : Stage watch s exports u (cleanupChild s u) l l 1 [] := by
     rw [← k]
     apply Stage.segment run current (current.frame load (by rw [mem];exact pushed_frame _ _ _ _)) load
     obtain ⟨rest,rfl,zero,_⟩ := run.uncons 122 h.site (n := 0) k

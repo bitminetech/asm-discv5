@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PairIdle
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -45,10 +47,10 @@ theorem pair_idle_stage (a : Area c) (h : Active c s) (space : ReleaseSpace c s.
     (clear : s.readReg64 (.gpr 23) = 0)
     {p : PairPollResult due origin} {event : Event} (result : IdleResult p event)
     (route : PairRoute c s p) (get : ABICompletion) (abi : ReleaseABI)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c) (output : IdleArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c) (output : IdleArea watch c) :
     ∃ tr out, PairIdle c s old q get abi tr out ∧ tr.length ≤ 45 ∧ Reloaded s out ∧
       EventImage out.mem c.event event ∧
-      Stage c s out l (l.afterIdlePair c p) 77 (idlePairChecks c old q p get abi) := by
+      Stage watch c s out l (l.afterIdlePair c p) 77 (idlePairChecks c old q p get abi) := by
   cases result with
   | error err valid =>
     have val : err.toBitVec.zeroExtend 64 = (UInt64.ofNat err.toNat).toBitVec := by

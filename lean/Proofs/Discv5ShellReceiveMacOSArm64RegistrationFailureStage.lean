@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ErrorExitStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -50,11 +52,11 @@ theorem registration_failure_stage (e : TimerLoans s api exports p)
     (layout : HeadLayout s exports p q) (frame : s.mem.canRead (savedBase s) 272 = true)
     (old : CancelState) (abi : TimerABI) (opened : r.opened q)
     (reg : Registration samples.origin due) (result : RegisterOutput reg) (failed : Failure reg errno)
-    (current : LoadedAt (context s exports p) u l) (area : LoadArea (context s exports p))
-    (handler : HandlerArea (context s exports p)) (output : IdleArea (context s exports p)) :
+    (current : LoadedAt (context s exports p) u l) (area : LoadArea watch (context s exports p))
+    (handler : HandlerArea watch (context s exports p)) (output : IdleArea watch (context s exports p)) :
     let c := context s exports p
     ∃ z, Now.ReturnedFrame s z ∧ EventImage z.mem (s.readReg64 .x2) (nativeIdle errno) ∧
-      Stage c u z l (l.registrationFailed c reg) 173
+      Stage watch c u z l (l.registrationFailed c reg) 173
         (registrationFailureChecks c old q abi r reg result) := by
   let c := context s exports p
   obtain ⟨thread,_⟩ := layout.keep entry.atWait

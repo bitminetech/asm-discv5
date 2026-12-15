@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86DatagramPhysical
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -38,11 +40,11 @@ theorem Execution.single_physical {g : Grants}
     (h : Execution s exports api c tr actions t)
     (e : Entry s exports p api rights req)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip)
-    (init : InitialLoader s exports l) (area : LoadArea s p) (socket : SocketArea s)
+    (init : InitialLoader s exports l) (area : LoadArea watch s p) (socket : SocketArea watch s)
     (select : NoTimer (waitPlan s c)) (wait : NativeVolatile) (native : out.Matches poll)
     (receive lookup : NativeVolatile) (reply : NativeReceive req)
-    (ep : Sender.Layout s g) (child : ChildArea s)
-    (sep : SocketEventApart s) (payload : ReceiveArea s p) (idle : IdleArea s)
+    (ep : Sender.Layout s g) (child : ChildArea watch s)
+    (sep : SocketEventApart s) (payload : ReceiveArea watch s p) (idle : IdleArea watch s)
     (copy : ∀ flags nz, poll = .ready flags nz → NativeCopy reply) :
     ∃ u v event ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
@@ -51,7 +53,8 @@ theorem Execution.single_physical {g : Grants}
       (event = .idle 0 → Expiry intelScale (deadlineValue s).toNat c.value.toNat c.value.toNat) ∧
       Restored s v ∧ EventImage s v event ∧
       (guardTrace s ++ ys).length ≤ 102 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events v
         ([singleCheck s p (waitPlan s c) wait out] ++ singleTailChecks s p poll receive lookup reply) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events v := by

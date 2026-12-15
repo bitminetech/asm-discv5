@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86Interrupted
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -32,7 +34,7 @@ variable {tr : Trace}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
-def AtRegisterCall (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
+def AtRegisterCall (watch : Val → Prop) (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
     (tr : Trace) (p : ProcessView) (req : ReceiveRequest) (table : DescriptorTable) (q : Queue)
     (old : CancelState) (r : QueueOutput) (due : Nat) (abi : SetupABI) : Prop :=
   let k := l.setup s exports
@@ -42,7 +44,8 @@ def AtRegisterCall (s : Cpu) (exports : String → Val) (api : Val) (c : ClockRe
     (old = .enabled → Ownership old ⟨.callable q,reserve table q,old,q.handler⟩
       ⟨.cancelled,table,.enabled,q.previousHandler⟩) ∧
     (guardTrace s ++ ys ++ tail).length ≤ 74 ∧
-    Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
       (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
         (changeBytes k.writes v) (setupChecks s p old abi r) ∧
     Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events
@@ -52,7 +55,9 @@ def AtRegisterCall (s : Cpu) (exports : String → Val) (api : Val) (c : ClockRe
       (pushed s 304 (registerInput s v))) dest.mem ∧
     CleanupReady s exports p dest.mem old q 0 ∧
     Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
-      (events ++ k.events s Site.arm.image) dest
+      (events ++ k.events s Site.arm.image) dest ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ k.events s Site.arm.image, SafeBoundary watch s.rip e)
 
 theorem Execution.registration_physical (h : Execution s exports api c tr actions t)
     (e : Entry s exports p api rights req) (targets : CleanupTargets s)
@@ -60,20 +65,20 @@ theorem Execution.registration_physical (h : Execution s exports api c tr action
     (mode : waitPlan s c = .timer due) (old : CancelState) (abi : SetupABI) (install : NativeVolatile)
     (opened : r.opened q) (loc : Location s p q) (fresh : Fresh table q)
     (owner : Owns table req.socket)
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) :
-    AtRegisterCall s exports api c l tr p req table q old r due abi := by
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) :
+    AtRegisterCall watch s exports api c l tr p req table q old r due abi := by
   obtain ⟨u,_,_,d,_,loaded,entry⟩ := h.loaded_guard e layout last init
   obtain ⟨_,_,_,v,_,_,_,ready,tick,held,first⟩ :=
     setup_stage e.layout d mode e.failed old abi opened loc loaded area handler
   obtain ⟨ys,events,bound,cert,path⟩ := first.attach entry
-  obtain ⟨tail,dest,n,pc,arg,mem,keep,run⟩ :=
+  obtain ⟨tail,dest,n,pc,arg,mem,keep,run,tailSafe,bindSafe⟩ :=
     registration_arrival e.layout ready held first.loaded area handler install
   exact ⟨u,v,ys,events,tail,dest,d,entry,tick,owns_queue old fresh,
     MacOSQueue.reserve_preserves_socket table q req.socket fresh owner,
     fun enabled => Lifetime.cancel_before_arm enabled fresh,
     by simp only [List.length_append];have := guard_bound s;omega,
-    cert,path,pc,arg,mem,keep.ready e.layout targets loc,path.append run⟩
+    cert,path,pc,arg,mem,keep.ready e.layout targets loc,path.append run,tailSafe,bindSafe⟩
 
 end Timer
 

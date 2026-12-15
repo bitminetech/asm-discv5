@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86IdleResultStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -39,9 +41,9 @@ theorem Execution.idle_physical {event : Event} (h : Execution s exports api c t
     (opened : r.opened q) (loc : Location s p q) (fresh : Fresh table q)
     (owner : Owns table req.socket) (result : RegisterOutput reg)
     (ok : reg.copyout = some (registrationReceipt 0)) (out : PairOutput poll)
-    (finish : IdleResult poll event) (idle : IdleArea s)
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) (socket : SocketArea s) :
+    (finish : IdleResult poll event) (idle : IdleArea watch s)
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) (socket : SocketArea watch s) :
     ∃ u v ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
@@ -49,7 +51,8 @@ theorem Execution.idle_physical {event : Event} (h : Execution s exports api c t
       Disarmed old table q due ∧ Owns table req.socket ∧
       Completion req (waitPlan s c) c.value.toNat event ∧ Restored s v ∧ EventImage s v event ∧
       (guardTrace s ++ ys).length ≤ 158 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
           v (pollChecks s p old q abi.poll r result out ++
             idlePairChecks s p old q poll abi.lookup abi.release) ∧

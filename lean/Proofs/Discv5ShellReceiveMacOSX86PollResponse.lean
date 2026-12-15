@@ -94,7 +94,7 @@ theorem poll_response_segment {s v : Cpu} {exports : String → Val}
   have stable : Stable s exports u.mem := retained.preserved grant response.1
   have pc : u.rip = s.rip + 724 := by
     rw [show u.rip = _ from next, importLink, poll_location.1, BitVec.add_assoc]; rfl
-  obtain ⟨trace, k, run, target, active, same, regs, flags⟩ :=
+  obtain ⟨trace, k, _, run, target, active, same, regs, flags⟩ :=
     poll_branch_segment (s := s) (u := u) live pc stable.image outside error idle
   refine ⟨trace, run, k, ⟨active, flags.trans (df.trans context.forward), ?_, ?_, ?_, ?_, ?_⟩,
     target.trans (poll_response_target response value _), same.trans mem⟩

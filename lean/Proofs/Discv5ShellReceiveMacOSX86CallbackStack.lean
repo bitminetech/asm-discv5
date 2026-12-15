@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSX86LocalFreeStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -29,14 +31,14 @@ variable {m : Mem} {q : Queue} {old : CancelState} {bitmap : Val} {anchor : Cpu}
 
 /-- The callback may run at a different stack depth. The loader frame
 uses the callback stack while preserving the original code and stop PCs. -/
-structure CallbackLoad (s anchor u : Cpu) (exports : String → Val) (p : ProcessView)
+structure CallbackLoad (watch : Val → Prop) (s anchor u : Cpu) (exports : String → Val) (p : ProcessView)
     (l : Loader) : Prop where
   base : anchor.rip = s.rip
   stop : continuation anchor = continuation s
   stack : u.regs.rsp = sp anchor-8
   current : LoadedAt anchor u exports l
-  area : LoadArea anchor p
-  parcel : ParcelReads anchor u
+  area : LoadArea watch anchor p
+  parcel : ParcelReads watch anchor u
   room : NestedArea anchor
 
 def callbackChecks (anchor u : Cpu) (p : ProcessView) (q : Queue) (bitmap : Val)
@@ -46,10 +48,10 @@ def callbackChecks (anchor u : Cpu) (p : ProcessView) (q : Queue) (bitmap : Val)
 
 theorem Dispatch.loaded (d : Dispatch s exports p m u) (h : Held s p old q bitmap m)
     (a : Layout s p) (targets : CleanupTargets s) (loc : Location s p q)
-    (load : CallbackLoad s anchor u exports p l) (free : Cleanup.FreeABI) (abi : ReleaseABI) :
+    (load : CallbackLoad watch s anchor u exports p l) (free : Cleanup.FreeABI) (abi : ReleaseABI) :
     ∃ tr v k, CallbackRun s exports p u q bitmap free abi tr v ∧ tr.length ≤ 11 ∧
       CallbackExit s p u v q ∧
-      Stage anchor exports u v l k 21 (callbackChecks anchor u p q bitmap free abi) := by
+      Stage watch anchor exports u v l k 21 (callbackChecks anchor u p q bitmap free abi) := by
   obtain ⟨point,arg,ptr,fd⟩ := d.enter h loc
   have code : Cleanup.Code anchor.rip (continuation anchor) := by
     rw [load.base,load.stop]; exact ⟨a.outside,targets.close,a.target⟩

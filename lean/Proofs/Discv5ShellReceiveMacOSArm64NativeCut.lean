@@ -34,15 +34,17 @@ variable {trace : Trace} {binder stack link : Address} {edits : ByteEdits}
 
 /-- Stop before the export executes. The same trace includes every preceding
 contract and any stub and binder actions needed to reach the export. -/
-theorem Physical.native_cut (start : Physical s exports api binder samples edits trace xs schedule u)
+theorem Physical.native_cut {watch : BitVec 64 → Prop} (start : Physical s exports api binder samples edits trace xs schedule u)
     (loader : ExternalPC s.pc binder) (layout : ExportLayout s.pc exports)
-    (cert : Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    (cert : Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+      (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc binder exports) u ys used t checks)
     (split : checks = pre ++ expects op arg stack link abi effect :: post) :
     ∃ lead first w stub resolve v reply z tail rest,
       ys = lead ++ stub ++ [] ++ tail ∧
       used = first ++ resolve ++ [.inl (.native op arg stack link abi reply)] ++ rest ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+      (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc binder exports) u lead first w pre ∧
       (resolve = [] ∨ ∃ b, resolve = [.inr b]) ∧
       Binding.Run s.pc (s.readReg64 .lr) binder exports w stub resolve v ∧
@@ -52,16 +54,17 @@ theorem Physical.native_cut (start : Physical s exports api binder samples edits
       Discv5.ShellEndpoint.ARM64.continuation v = link ∧ effect v reply ∧
       Perform s.pc exports v (.native op arg stack link abi reply) [] z ∧
       Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
-        (Binding.ResolveEvent s.pc binder exports) z tail rest t post := by
+        (Binding.ResolveEvent s.pc binder exports) z tail rest t post ∧
+      (∀ o ∈ stub, SafeAccess watch o) ∧ (∀ e ∈ resolve, SafeBoundary watch s.pc e) := by
   obtain ⟨lead,first,w,stub,resolve,v,action,body,z,tail,rest,len,events,done,one,run,
-    ⟨args,reply,rfl,eff⟩,call,last⟩ := cert.cut (Binding.rules loader layout) split
+    ⟨args,reply,rfl,eff⟩,call,last,reads,actions⟩ := cert.take_visit (Binding.rules loader layout) split
   have path := (start.append done.run).append run
   have original := call
   cases call with
   | native pc =>
     exact ⟨lead,first,w,stub,resolve,v,reply,_,tail,rest,len,events,done,one,run,
       by rw [len];simp only [List.length_append,List.length_nil];omega,
-      path,pc,args,rfl,rfl,eff,original,last⟩
+      path,pc,args,rfl,rfl,eff,original,last,reads,actions⟩
 
 end Timer
 

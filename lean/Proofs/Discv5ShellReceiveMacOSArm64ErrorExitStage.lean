@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64IdleResultStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -45,11 +47,11 @@ theorem error_exit_stage (a : Area c) (h : Active c s) (space : ReleaseSpace c s
     (clear : s.readReg64 (.gpr 22) = 0)
     (r : Registration origin due) (failed : Failure r errno) (dest : RegistrationRoute c s r)
     (get : ABICompletion) (abi : ReleaseABI)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c) (output : IdleArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c) (output : IdleArea watch c) :
     ∃ tr out, FailureRun c s old q get abi tr out ∧ tr.length ≤ 45 ∧ Reloaded s out ∧
       out.mem = idleBytes (released c s.mem abi.result) c.event (UInt64.ofNat errno.toNat).toBitVec ∧
       EventImage out.mem c.event (nativeIdle errno) ∧
-      Stage c s out l (l.afterFailure c r) 77 (failureChecks c old q r get abi) := by
+      Stage watch c s out l (l.afterFailure c r) 77 (failureChecks c old q r get abi) := by
   have val : errno.toBitVec.zeroExtend 64 = (UInt64.ofNat errno.toNat).toBitVec := by
     apply BitVec.eq_of_toNat_eq
     simp [BitVec.toNat_setWidth]

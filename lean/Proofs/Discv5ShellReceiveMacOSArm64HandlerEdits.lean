@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PairArrival
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,20 +35,20 @@ theorem loader_changes {edits : ByteEdits} {slide stack : Address}
   exact prev.byte _ (supported w mem)
 
 theorem Handler.edited {m : Memory} {q : Queue} {bitmap : Address} {edits : ByteEdits}
-    (h : Handler c m q bitmap) (area : LoadArea c) (ha : HandlerArea c)
+    (h : Handler c m q bitmap) (area : LoadArea watch c) (ha : HandlerArea watch c)
     (supported : Binding.Supported (c.base-Linked.base) c.sp edits) :
     Handler c (Binding.overlay edits m) q bitmap := by
   have d := loader_changes supported m
   have kept (off : Nat) (fit : off+8 ≤ 272) :
       (Binding.overlay edits m).read64 (c.sp+BitVec.ofNat 64 off) =
         m.read64 (c.sp+BitVec.ofNat 64 off) :=
-    same_word fun i hi => d.cells _ (fun z => ((area.data _ z).1.subspan off 8 fit) i hi rfl)
+    same_word fun i hi => d.cells _ (fun z => ((area.data _ (.inl z)).1.subspan off 8 fit) i hi rfl)
   have head : (Binding.overlay edits m).read64 (c.process.thread+8) =
       m.read64 (c.process.thread+8) :=
-    same_word fun i hi => d.cells _ (fun z => ha.head _ z i hi rfl)
+    same_word fun i hi => d.cells _ (fun z => ha.head _ (.inl z) i hi rfl)
   have fd : (Binding.overlay edits m).read32 (c.sp+208) = m.read32 (c.sp+208) :=
     Discv5.ENREndpoint.ARM64.read32_same _ fun i hi =>
-      d.cells _ (fun z => ((area.data _ z).1.subspan 208 4 (by decide)) i hi rfl)
+      d.cells _ (fun z => ((area.data _ (.inl z)).1.subspan 208 4 (by decide)) i hi rfl)
   exact ⟨⟨d.readable _ _ h.record.readFn,d.readable _ _ h.record.readArg,
       (kept 232 (by decide)).trans h.record.callback,(kept 240 (by decide)).trans h.record.argument⟩,
     h.location,head.trans h.head,d.readable _ _ h.readHead,(d.writable _ _).trans h.writeHead,

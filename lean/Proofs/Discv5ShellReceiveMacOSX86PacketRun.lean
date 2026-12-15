@@ -56,22 +56,43 @@ theorem packet_prefix {s u : Cpu}
   · rw [apart.size.read, apart.length.read]
   exact packet_outside apart _ _
 
+def HeaderAccess (event : Val) (o : Access) :=
+  o.read = none ∧ (o.write = none ∨ o.write = some (event+48,8) ∨
+    o.write = some (event,8) ∨ o.write = some (event+8,8))
+
 theorem packet_segment {s u : Cpu}
     (pc : u.rip = pcAt s.rip 163) (live : u.ms = none)
     (stable : ExitImage s u.mem) (outside : ReturnOutside s)
     (free : Excludes s (PacketApart u.regs.r12))
     (n : Nat) (fit : n ≤ 9) :
-    ∃ trace, trace.length = n ∧ Segment s.rip (continuation s) u trace (packetState u n) := by
+    ∃ trace, trace.length = n ∧ (∀ o ∈ trace, HeaderAccess u.regs.r12 o) ∧ Segment s.rip (continuation s) u trace (packetState u n) := by
   induction n with
-  | zero => exact ⟨[], rfl, .done _⟩
+  | zero => exact ⟨[], rfl, by simp, .done _⟩
   | succ n ih =>
-    obtain ⟨front, k, before⟩ := ih (by omega)
+    obtain ⟨front, k, safe, before⟩ := ih (by omega)
     obtain ⟨next, active, _⟩ := packet_layout (s := s) pc live n (by omega)
     have saved := packet_prefix pc live stable free n (by omega)
     have last := actual_step active (next ▸ outside _) saved.image _ next
     rw [packet_setup_instruction n (by omega)] at last
-    refine ⟨_, ?_, before.append last⟩
-    rw [List.length_append, k]; rfl
+    refine ⟨_, ?_, ?_, before.append last⟩
+    · rw [List.length_append, k]; rfl
+    intro o m
+    rcases List.mem_append.mp m with prev|final
+    · exact safe o prev
+    obtain rfl := List.mem_singleton.mp final
+    have eq : (packetState u n).regs.r12 = u.regs.r12 := by
+      rw [(packet_layout (s := s) pc live n (by omega)).2.2.2.1]
+    have cases : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 ∨ n = 7 ∨ n = 8 := by omega
+    rcases cases with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+    · refine ⟨rfl,.inr (.inl ?_)⟩
+      simp [packetInstructions,writePacketLength,observe,Ea.addr,Ea.offset,Regs.get,Size.bytes,eq]
+    · exact ⟨rfl,.inl rfl⟩
+    · exact ⟨rfl,.inl rfl⟩
+    · refine ⟨rfl,.inr (.inr (.inl ?_))⟩
+      simp [packetInstructions,writeEventSize,observe,Ea.addr,Ea.offset,Regs.get,Size.bytes,eq]
+    · refine ⟨rfl,.inr (.inr (.inr ?_))⟩
+      simp [packetInstructions,writeDatagramKind,observe,Ea.addr,Ea.offset,Regs.get,Size.bytes,eq]
+    all_goals exact ⟨rfl,.inl rfl⟩
 
 theorem Excludes.map {s : Cpu} {p q : Val → Prop} (h : Excludes s p)
     (f : ∀ a, p a → q a) : Excludes s q :=
@@ -79,13 +100,26 @@ theorem Excludes.map {s : Cpu} {p q : Val → Prop} (h : Excludes s p)
    fun i hi n hn => f _ (h.stub i hi n hn), fun i hi n hn => f _ (h.slot i hi n hn),
    fun i hi => f _ (h.endpoint i hi)⟩
 
+/-- A padding iteration can write only the byte at the current cursor. -/
+def PaddingAccess (cursor : Val) (count : Nat) (o : Access) :=
+  o.read = none ∧ (o.write = none ∨ ∃ i < count, o.write = some (cursor + BitVec.ofNat 64 i,1))
+
+theorem PaddingAccess.next {cursor count o} (h : PaddingAccess (cursor+1) count o) :
+    PaddingAccess cursor (count+1) o := by
+  rcases h with ⟨rd,none|⟨i,hi,wr⟩⟩
+  · exact ⟨rd,.inl none⟩
+  refine ⟨rd,.inr ⟨1+i,by omega,?_⟩⟩
+  rw [wr,BitVec.ofNat_add,BitVec.add_assoc]
+  rfl
+
 theorem pad_segment {s u : Cpu}
     (pc : u.rip = pcAt s.rip 172) (live : u.ms = none)
     (stable : ExitImage s u.mem) (outside : ReturnOutside s)
     (forward : u.flags.df = false) (byte : u.regs.rax = 0)
     (n : Nat) (fit : n ≤ 7) (count : u.regs.rcx = BitVec.ofNat 64 n)
     (free : Excludes s (fun a => ApartBytes u.regs.rdi a n)) :
-    ∃ trace t, trace.length = n + 1 ∧ Segment s.rip (continuation s) u trace t ∧
+    ∃ trace t, trace.length = n + 1 ∧
+      (∀ o ∈ trace, PaddingAccess u.regs.rdi n o) ∧ Segment s.rip (continuation s) u trace t ∧
       t.mem = zeroBytes u.mem u.regs.rdi n ∧ t.rip = pcAt s.rip 173 ∧ t.ms = none ∧
       t.regs.rsp = u.regs.rsp ∧ t.flags.df = false ∧ ExitImage s t.mem := by
   have enc : instruction 172 = paddingInstruction := by decide +kernel
@@ -93,7 +127,12 @@ theorem pad_segment {s u : Cpu}
   | zero =>
     have one := actual_step live (pc ▸ outside _) stable.image 172 pc
     rw [enc, show step paddingInstruction u = _ from padding_zero live count] at one
-    refine ⟨_, _, rfl, one, rfl, ?_, live, rfl, forward, stable⟩
+    refine ⟨_, _, rfl, ?_, one, rfl, ?_, live, rfl, forward, stable⟩
+    · intro o m
+      obtain rfl := List.mem_singleton.mp m
+      refine ⟨rfl,.inl ?_⟩
+      change (if u.regs.rcx = 0 then _ else _) = _
+      rw [if_pos (show u.regs.rcx = 0 from count)]
     change u.rip + 2 = s.rip + 864#64
     rw [pc, show pcAt s.rip 172 = s.rip + 862 by rfl, BitVec.add_assoc]; rfl
   | succ n ih =>
@@ -120,9 +159,16 @@ theorem pad_segment {s u : Cpu}
       change u.regs.rcx - 1 = _
       rw [count, BitVec.ofNat_add]
       exact BitVec.add_sub_cancel _ _
-    obtain ⟨trace, t, len, run, mem, next, active, stack, df, saved⟩ :=
+    obtain ⟨trace, t, len, safe, run, mem, next, active, stack, df, saved⟩ :=
       ih (u := v) pc live same forward byte (by omega) dec rest
-    refine ⟨_, t, ?_, one.append run, mem, next, active, stack, df, saved⟩
-    rw [List.length_append, len]; simp [Nat.add_comm]
+    refine ⟨_, t, ?_, ?_, one.append run, mem, next, active, stack, df, saved⟩
+    · rw [List.length_append, len]; simp [Nat.add_comm]
+    intro o m
+    rcases List.mem_append.mp m with first | rest
+    · obtain rfl := List.mem_singleton.mp first
+      refine ⟨rfl,.inr ⟨0,by omega,?_⟩⟩
+      change (if u.regs.rcx = 0 then none else some (u.regs.rdi,1)) = _
+      rw [if_neg ne,BitVec.add_zero]
+    exact (safe o rest).next
 
 end Discv5.ShellReceive.MacOS.X86_64

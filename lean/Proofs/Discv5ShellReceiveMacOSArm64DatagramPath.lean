@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64FailedReceiveResult
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -37,12 +39,13 @@ def datagramChecks (c : Context) (abi lookup : ABICompletion) (reply : NativeRec
     | _ => endpointCheck c]
 
 theorem datagram_path (stack : s.sp = c.sp) (event : s.readReg64 (.gpr 21) = c.event)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s)
-    (output : ReceiveArea c) (child : ChildArea c) (idle : IdleArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
+    (output : ReceiveArea watch c) (child : ChildArea watch c) (idle : IdleArea watch c)
     (abi lookup : ABICompletion) (reply : NativeReceive req)
     (loans : ReadyLoans c.base c.stop c.exports s c.process abi reply) :
     ∃ xs events out, xs.length ≤ 98 ∧
-      Certified (LinkedStep c.base c.stop) (Perform c.base c.exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch c.base)
+        (LinkedStep c.base c.stop) (Perform c.base c.exports)
         (Binding.ResolveEvent c.base l.binder c.exports) (changeBytes l.writes s) xs events out
         (datagramChecks c abi lookup reply) ∧
       Reloaded s out ∧ EventImage out.mem c.event (received .macos req reply.reply) := by

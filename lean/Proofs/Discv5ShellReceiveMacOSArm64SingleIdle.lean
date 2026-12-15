@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64DatagramPath
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -32,8 +34,8 @@ open Discv5.ShellReceive (Event received)
 variable {req : ReceiveRequest}
 
 theorem single_timeout (h : Active c s) (pc : s.pc = sitePC c.base 178)
-    (safe : EventApart s) (current : LoadedAt c s l) (area : LoadArea c) (idle : IdleArea c) :
-    ∃ out, Stage c s out l l 13 [] ∧ Reloaded s out ∧ EventImage out.mem c.event (.idle 0) := by
+    (safe : EventApart s) (current : LoadedAt c s l) (area : LoadArea watch c) (idle : IdleArea watch c) :
+    ∃ out, Stage watch c s out l l 13 [] ∧ Reloaded s out ∧ EventImage out.mem c.event (.idle 0) := by
   let ins := Instr.moveWide .W64 .MOVZ (.gpr 9) 0 0
   let u := (linkedProgram c.base).evalInst ins s
   let v := (linkedProgram c.base).evalInst (.b 132) u
@@ -42,7 +44,7 @@ theorem single_timeout (h : Active c s) (pc : s.pc = sitePC c.base 178)
   have pos : u.pc = sitePC c.base 179 := advance pc
   have second := a.step pos (.b 132) (by decide) (by decide +kernel)
   have b : Active c v := h.keep ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ h.live
-  have start : Stage c s v l l 2 [] := by
+  have start : Stage watch c s v l l 2 [] := by
     apply Stage.silent (first.append second) current area rfl rfl
     intro o m
     simp only [List.singleton_append,List.mem_cons,List.not_mem_nil,or_false] at m
@@ -63,9 +65,9 @@ theorem single_timeout (h : Active c s) (pc : s.pc = sitePC c.base 178)
   exact idle_image _ _ 0
 
 theorem single_error (h : Active c s) (pc : s.pc = sitePC c.base 209)
-    (safe : EventApart s) (current : LoadedAt c s l) (area : LoadArea c) (idle : IdleArea c)
+    (safe : EventApart s) (current : LoadedAt c s l) (area : LoadArea watch c) (idle : IdleArea watch c)
     (lookup : ABICompletion) (errno : UInt32) (error : s.mem.read32 c.process.errnoAddress = errno.toBitVec) :
-    ∃ out, Stage c s out l (l.advance c errnoImport) 25 [lookupCheck c 209 lookup] ∧
+    ∃ out, Stage watch c s out l (l.advance c errnoImport) 25 [lookupCheck c 209 lookup] ∧
       Reloaded s out ∧ EventImage out.mem c.event (nativeIdle errno) := by
   have stage := error_to_return_stage h pc current area idle lookup
   have loans : IdleLoans c.base c.stop s.mem s.sp (s.readReg64 (.gpr 21)) := by

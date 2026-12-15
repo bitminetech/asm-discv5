@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86CallbackFacts
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -24,12 +26,13 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
 variable {m : Mem} {q : Queue} {old : CancelState} {bitmap : Val} {anchor : Cpu}
 
-def CallbackAudit (s anchor u : Cpu) (exports : String → Val) (p : ProcessView)
+def CallbackAudit (watch : Val → Prop) (s anchor u : Cpu) (exports : String → Val) (p : ProcessView)
     (q : Queue) (bitmap : Val) (l : Loader) (free : Cleanup.FreeABI) (abi : ReleaseABI) :=
   ∃ tr v k xs events, CallbackRun s exports p u q bitmap free abi tr v ∧ tr.length ≤ 11 ∧
     CallbackExit s p u v q ∧ k.binder = l.binder ∧
     LoadedAt anchor v exports k ∧ xs.length ≤ 21 ∧
-    Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
       (Binding.ResolveEvent s.rip l.binder exports)
       (changeBytes l.writes u) xs events (changeBytes k.writes v)
       (callbackChecks anchor u p q bitmap free abi) ∧
@@ -39,10 +42,10 @@ def CallbackAudit (s anchor u : Cpu) (exports : String → Val) (p : ProcessView
 
 theorem CleanupReady.audit (h : CleanupReady s exports p m old q bitmap) (d : Dispatch s exports p m u)
     (a : Layout s p) (targets : CleanupTargets s) (loc : Location s p q)
-    (load : CallbackLoad s anchor u exports p l) (sep : CallbackSeparation s anchor p)
+    (load : CallbackLoad watch s anchor u exports p l) (sep : CallbackSeparation s anchor p)
     (layout : ExportLayout s.rip exports) (loader : ExternalPC s.rip l.binder)
     (last : ExternalPC s.rip (continuation u)) (free : Cleanup.FreeABI) (abi : ReleaseABI) :
-    CallbackAudit s anchor u exports p q bitmap l free abi := by
+    CallbackAudit watch s anchor u exports p q bitmap l free abi := by
   obtain ⟨tr,v,k,run,n,back,stage⟩ := d.loaded h.1 a targets loc load free abi
   obtain ⟨xs,events,len,cert⟩ := stage.path
   have result := back.result load sep stage

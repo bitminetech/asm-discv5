@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectDatagram
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -35,10 +37,10 @@ theorem heap_socket_stage (e : Entry s exports process api rights req) (t : Clea
     (space : FreeSpace s process) (nz : bitmap ≠ 0) (free : Cleanup.FreeABI)
     (h : At s exports u 598) (held : Held s process old q bitmap u.mem) (abi : ReleaseABI)
     (ready : pairSocketReady u) (clear : u.regs.r13 = 0)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) (handler : HandlerArea s process) (room : NestedArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) (handler : HandlerArea watch s process) (room : NestedArea s) :
     ∃ tr v, HeapSocket s u exports process old q bitmap free abi tr v ∧ tr.length = 26 ∧
       At s exports v 741 ∧ v.regs.r13 = 0 ∧
-      Stage s exports u v l (l.heapReleased s exports) 46 (heapReleaseChecks s process old q bitmap free abi) := by
+      Stage watch s exports u v l (l.heapReleased s exports) 46 (heapReleaseChecks s process old q bitmap free abi) := by
   obtain ⟨front,w,run,k,point,d,err,flags,first⟩ :=
     heap_release_stage e.layout t space nz free h held abi current area handler room
   have test : pairSocketReady w = true := by rw [pairSocketReady,flags];exact ready

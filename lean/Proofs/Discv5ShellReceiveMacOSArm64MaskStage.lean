@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64LookupStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,12 +33,12 @@ def maskCheck (c : Context) (slot : Nat) (old : CancelState) (abi : ABICompletio
 
 theorem mask_stage {slot : Nat} (i : GuardSite slot) (h : Active c s)
     (pc : s.pc = sitePC c.base slot) (old : CancelState) (abi : ABICompletion)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, GuardRun i c s old abi trace t ∧ trace.length = 6 ∧ Active c t ∧
       t.pc = sitePC c.base (slot+3) ∧ Frame s t ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      Stage c s t l (l.advance c i.site.image) 14 [maskCheck c slot old abi] := by
+      Stage watch c s t l (l.advance c i.site.image) 14 [maskCheck c slot old abi] := by
   let u := (s.writeReg32 .x0 0).advancePC
   have first := h.step pc _ (by have := i.fit; omega) i.mode
   have a : Active c u := h.keep ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ h.live
@@ -48,7 +50,7 @@ theorem mask_stage {slot : Nat} (i : GuardSite slot) (h : Active c s)
   obtain ⟨stub,t,n,call,post⟩ := invoke i.site active site (.common (.cancelState 0 0)) rfl abi
     (setCancelReturn c.process s.mem 0 (cancelWord old))
   obtain ⟨live,f⟩ := active.unchanged post rfl
-  have lead : Stage c s (guardArgs s) l l 2 [] := by
+  have lead : Stage watch c s (guardArgs s) l l 2 [] := by
     apply Stage.silent (first.append second) current area rfl rfl
     intro o m
     simp only [List.singleton_append,List.mem_cons,List.not_mem_nil,or_false] at m

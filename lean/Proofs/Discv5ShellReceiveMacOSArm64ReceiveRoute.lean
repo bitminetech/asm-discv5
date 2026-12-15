@@ -234,7 +234,7 @@ theorem sender_status_segment {base stop : Address} {s : State}
     (image : Loaded Linked.words base s.mem) (running : s.status = .Running)
     (pc : s.pc = sitePC base 194)
     (away : ∀ i : Fin 2, sitePC base (senderStatusSlot i).val ≠ stop) :
-    ∃ trace, trace.length = 2 ∧
+    ∃ trace, trace.length = 2 ∧ (∀ o ∈ trace, o.read = none ∧ o.write = none) ∧
       Segment base stop s trace
         (senderStatus.foldl (fun t ins => (linkedProgram base).evalInst ins t) s) := by
   let mid := (s.writeReg64 (.gpr 9) 47).advancePC
@@ -246,7 +246,10 @@ theorem sender_status_segment {base stop : Address} {s : State}
     (by decide +kernel : decode Linked.words[(senderStatusSlot 0).val] = some senderStatus[0])
   have second := linked_step (s := mid) image running (pc₂ ▸ away 1) (senderStatusSlot 1) pc₂
     (by decide +kernel : decode Linked.words[(senderStatusSlot 1).val] = some senderStatus[1])
-  exact ⟨_, rfl, first.append second⟩
+  refine ⟨_, rfl, ?_, first.append second⟩
+  intro o ho
+  simp only [List.mem_append,List.mem_singleton] at ho
+  rcases ho with rfl|rfl <;> exact ⟨rfl,rfl⟩
 
 theorem endpoint_continuation_is_sender_status (base : Address) :
     LocalCall.endpoint.link base = sitePC base 194 := by

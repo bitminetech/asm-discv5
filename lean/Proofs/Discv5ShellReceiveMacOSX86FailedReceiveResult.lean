@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86IdleResultStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -29,12 +31,12 @@ variable {req : ReceiveRequest}
 
 theorem failed_receive_result (e : DatagramEntry s u p exports req) (h : Context s exports u)
     (a : Layout s p) (b : ReceiveSpace s p) (sep : SocketEventApart s)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s)
-    (output : ReceiveArea s p) (idle : IdleArea s)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s)
+    (output : ReceiveArea watch s p) (idle : IdleArea watch s)
     (abi lookup : NativeVolatile) (reply : NativeReceive req)
     {errno writes} (failed : reply.reply = .failed errno writes) :
     let k := (l.advance s exports receiveImport).advance s exports errnoImport
-    ∃ out, Stage s exports u out l k 36 [receiveCheck s p abi reply,lookupCheck s p 866 lookup] ∧
+    ∃ out, Stage watch s exports u out l k 36 [receiveCheck s p abi reply,lookupCheck s p 866 lookup] ∧
       Restored s (changeBytes k.writes out) ∧ validError .macos errno ∧
       EventImage s (changeBytes k.writes out) (received .macos req reply.reply) := by
   have stage := failed_receive_stage e h a b sep current area socket output idle abi lookup reply failed

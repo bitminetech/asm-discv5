@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceiveOverlay
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,8 +33,8 @@ variable {req : ReceiveRequest}
 def receiveWrite (c : Context) (a : Address) :=
   localWrite c a ∨ Within c.event eventCapacity a
 
-structure ReceiveArea (c : Context) : Prop where
-  data : PayloadArea c
+structure ReceiveArea (watch : Address → Prop) (c : Context) : Prop where
+  data : PayloadArea watch c
   keep : ∀ j ∈ armImages, ∀ pending, (pending = true → j.eager = false) →
     Binding.Footprint (c.base-Linked.base) j pending (fun a => ¬ receiveWrite c a)
 
@@ -67,8 +69,8 @@ theorem receive_changes (args : request (.common .receive) s = receiveArg c req)
     exact (prepare data).word _ tls
   | oversized _ => exact prepare (.refl _ _)
 
-theorem loaded_receive {v : State} (current : LoadedAt c v l) (area : LoadArea c)
-    (output : ReceiveArea c) (args : request (.common .receive) v = receiveArg c req)
+theorem loaded_receive {v : State} (current : LoadedAt c v l) (area : LoadArea watch c)
+    (output : ReceiveArea watch c) (args : request (.common .receive) v = receiveArg c req)
     (cap : req.capacity = packetCapacity) (reply : NativeReceive req) (abi : ABICompletion) :
     LoadedAt c (completedReceive c.base c.exports c.process v abi reply) (l.advance c receiveImport) := by
   refine ⟨current.table.after_call (Binding.table_space _ _ area.stack) receiveSite.member

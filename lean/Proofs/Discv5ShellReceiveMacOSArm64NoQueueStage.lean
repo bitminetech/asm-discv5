@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64IdleResultStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -38,11 +40,11 @@ theorem no_queue_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 
     (read : s.mem.canRead (c.sp + 224) 4 = true)
     (safe : ∀ j < 64, Apart (c.sp + BitVec.ofNat 64 j) c.event 24)
     (old : CancelState) (abi : FailureABI) (r : QueueOutput) (failed : r.failed)
-    (current : LoadedAt c s l) (area : LoadArea c) (output : IdleArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (output : IdleArea watch c) :
     ∃ trace out, NoQueueRun c s old abi r trace out ∧ trace.length = 39 ∧ Reloaded s out ∧
       out.mem = idleBytes (queueMemory c s old r) c.event (r.errno.toBitVec.zeroExtend 64) ∧
       EventImage out.mem c.event (nativeIdle r.errno) ∧
-      Stage c s out l (l.failedOpen c) 71 (failedOpenChecks c old abi r) := by
+      Stage watch c s out l (l.failedOpen c) 71 (failedOpenChecks c old abi r) := by
   obtain ⟨front,t,run,n,got,first⟩ := acquire_stage a h pc read old abi.acquire r current area
   have site := got.pc
   rw [queueDest,QueueOutput.sign failed,if_pos rfl] at site

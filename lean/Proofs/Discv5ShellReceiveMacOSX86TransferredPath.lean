@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SenderFinal
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -31,15 +33,16 @@ variable {req : ReceiveRequest}
 
 theorem transferred_path {g : Grants} (e : DatagramEntry s u p exports req)
     (h : Context s exports u) (a : Layout s p) (b : ReceiveSpace s p) (sep : SocketEventApart s)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s)
-    (output : ReceiveArea s p) (child : ChildArea s) (idle : IdleArea s)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s)
+    (output : ReceiveArea watch s p) (child : ChildArea watch s) (idle : IdleArea watch s)
     (abi : NativeVolatile) (reply : NativeReceive req) (packet : Datagram)
     (transfer : reply.reply = .transferred packet)
     (sender : SenderReceipt (atReceive exports (datagramCall u)) reply)
     (entry : Discv5.ShellEndpoint.X86_64.Entry .macos g
       (senderChild (completedReceive exports p (datagramCall u) abi reply))) :
     ∃ xs events out, xs.length ≤ 78 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) xs events out
         [receiveCheck s p abi reply,endpointCheck s] ∧
       Restored s out ∧ EventImage s out (received .macos req reply.reply) := by
@@ -87,11 +90,11 @@ theorem transferred_path {g : Grants} (e : DatagramEntry s u p exports req)
     · exact apart.link
   have kept := transfer_payload (t := t) grant' live pc abi reply packet transfer e.size event ptr size
     data (by rw [show v.regs.r12 = _ from event];exact grant.room) frame
-  obtain ⟨tail,out,m,final,restored,written⟩ :=
+  obtain ⟨tail,out,m,final,safe,restored,written⟩ :=
     sender_final endpoint.loaded area output idle last next preserved.1 reply packet transfer e.size
       status (by rw [← event];exact address) length (base.trans event) kept
   obtain ⟨xs,events,n,cert⟩ := (first.append endpoint).path
-  exact ⟨_,_,out,by rw [List.length_append];omega,cert.join (.block final.block),restored,written⟩
+  exact ⟨_,_,out,by rw [List.length_append];omega,cert.join (.block final.block safe),restored,written⟩
 
 end Timer
 

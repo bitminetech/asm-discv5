@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectCut
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -28,10 +30,10 @@ variable {m : Mem} {fdReady timerReady : Bool}
 
 theorem load_bits_stage (h : At s exports u 556) (a : Layout s process)
     (after : AfterSet s process old q p x u.mem) (b : PairBounds x q.fd.toBitVec size)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, tr.length = 2 ∧ Segment s.rip (continuation s) u tr v ∧ At s exports v 571 ∧
       v.mem = u.mem ∧ v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧
-      v.regs.rax = p ∧ v.regs.rcx = x ∧ Stage s exports u v l l 2 [] := by
+      v.regs.rax = p ∧ v.regs.rcx = x ∧ Stage watch s exports u v l l 2 [] := by
   have first := h.retire a.outside 105 (by decide +kernel)
     ⟨.mov .q (.reg .rax) (.mem (atStack 208)),8⟩ (by decide +kernel)
   rw [stack_load64 _ _ _ _ h.live,show u.regs.rsp = sp s from h.stack,after.queue.handler.pointer] at first
@@ -59,10 +61,10 @@ theorem socket_bit_stage (a : Layout s process) (t : Targets s) (h : At s export
     (b : PairBounds x y size) (space : SetSpace s process p x y)
     (ptr : u.regs.rax = p) (word : u.regs.rcx = x)
     (mem : u.mem = selected m p x y fdReady timerReady) (zero : u.regs.r14 = 0)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) (heap : BitmapArea s process p x y) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) (heap : BitmapArea watch s process p x y) :
     ∃ tr v, tr.length = 3 ∧ Segment s.rip (continuation s) u tr v ∧ At s exports v 598 ∧
       v.mem = u.mem ∧ v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = (if fdReady then 1 else 0) ∧
-      Stage s exports u v l l 3 [] := by
+      Stage watch s exports u v l l 3 [] := by
   have test := h.retire a.outside 107 (by decide +kernel) (bitsetAccess .bt) (by decide +kernel)
   obtain ⟨grant,cf⟩ := selected_bit b space h.live ptr word mem
   obtain ⟨kept,regs,pc,_⟩ := bt_effect u h.live grant

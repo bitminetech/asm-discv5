@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86AllocatedStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -39,13 +41,13 @@ theorem mark_bit_stage {off : Nat} (a : Layout s process) (b : SetSpace s proces
     (read : u.mem.readSize .d (sp s + BitVec.ofNat 64 off) = fd)
     (bound : fd.toNat < 2^31) (inside : fd.toNat/8 < bitmapBytes x y)
     (data : ContainsBytes p x y u.mem bytes) (current : LoadedAt s u exports l)
-    (area : LoadArea s process) (heap : BitmapArea s process p x y)
+    (area : LoadArea watch s process) (heap : BitmapArea watch s process p x y)
     (fit : off+4 ≤ 216) :
     ∃ tr v, tr.length = 2 ∧ Segment s.rip (continuation s) u tr v ∧ At s exports v (pc+10) ∧
       OnSet p x y u.mem v.mem ∧ v.regs.rax = p ∧ v.regs.r13 = u.regs.r13 ∧
       v.regs.r14 = u.regs.r14 ∧ v.regs.r15 = u.regs.r15 ∧
       ContainsBytes p x y v.mem (fun i => bytes i ||| descriptorMaskByte fd.toNat i) ∧
-      Stage s exports u v l l 2 [] := by
+      Stage watch s exports u v l l 2 [] := by
   have load := h.retire a.outside site.load site.first _ site.field
   rw [stack_load32 _ _ _ _ h.live,show u.regs.rsp = sp s from h.stack,read,trunc_fd bound] at load
   let w := {u with rip := u.rip+7,regs := u.regs.set .rcx fd}
@@ -67,7 +69,7 @@ theorem mark_bit_stage {off : Nat} (a : Layout s process) (b : SetSpace s proces
   have endAt : v.rip = s.rip + BitVec.ofNat 64 (pc+10) := by
     rw [show v.rip = _ from dest,point.site,BitVec.ofNat_add,BitVec.ofNat_add,
       BitVec.add_assoc,BitVec.add_assoc];rfl
-  have stage : Stage s exports u v l l 2 [] := by
+  have stage : Stage watch s exports u v l l 2 [] := by
     refine Stage.segment (load.append op) current
       (current.bitmap heap (fun a ha => delta a ha.2)) area ?_
     intro addr m o j

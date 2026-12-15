@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SenderEndpointStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -35,7 +37,7 @@ theorem exit_fields (u : Cpu) (edits : ByteEdits) :
   intro v same _ _
   exact ⟨same.1,same.2.1,same.2.2.1,same.2.2.2⟩
 
-theorem LoadedAt.sender (h : LoadedAt s u exports l) (output : ReceiveArea s p) :
+theorem LoadedAt.sender (h : LoadedAt s u exports l) (output : ReceiveArea watch s p) :
     readEndpoint (changeBytes l.writes u).mem (s.regs.rdx+16) = readEndpoint u.mem (s.regs.rdx+16) := by
   have same (n : Nat) (small : n+8 ≤ 32) :
       (changeBytes l.writes u).mem.readSize .q (s.regs.rdx+16+BitVec.ofNat 64 n) =
@@ -43,18 +45,18 @@ theorem LoadedAt.sender (h : LoadedAt s u exports l) (output : ReceiveArea s p) 
     apply read_word_unchanged
     intro i hi
     apply h.support.outside
-    exact fun m => part_frame (part_frame (output.data _ m) 16 32 (by decide)) n 8 small i hi rfl
+    exact fun m => part_frame (part_frame (output.data _ (.inl m)) 16 32 (by decide)) n 8 small i hi rfl
   have first := same 0 (by decide)
   rw [BitVec.add_zero] at first
   unfold readEndpoint
   rw [first,same 8 (by decide),same 16 (by decide),same 24 (by decide)]
 
-theorem LoadedAt.payload {bs : List UInt8} (h : LoadedAt s u exports l) (output : ReceiveArea s p)
+theorem LoadedAt.payload {bs : List UInt8} (h : LoadedAt s u exports l) (output : ReceiveArea watch s p)
     (fit : bs.length ≤ packetCapacity) (data : PayloadBytes u.mem s.regs.rdx bs) :
     PayloadBytes (changeBytes l.writes u).mem s.regs.rdx bs := by
   intro i hi
   have bound : 56+i < eventCapacity := by unfold packetCapacity at fit;unfold eventCapacity;omega
-  exact (h.support.outside u (fun m => output.data _ m _ bound rfl)).trans (data i hi)
+  exact (h.support.outside u (fun m => output.data _ (.inl m) _ bound rfl)).trans (data i hi)
 
 end Timer
 

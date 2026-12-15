@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SenderEndpointStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -36,7 +38,7 @@ theorem exit_fields (s : State) (edits : ByteEdits) :
   intro v same _ _
   exact ⟨same.1,same.2.1,same.2.2.1,fun r => same.2.2.2 r⟩
 
-theorem LoadedAt.sender (h : LoadedAt c t l) (output : ReceiveArea c) :
+theorem LoadedAt.sender (h : LoadedAt c t l) (output : ReceiveArea watch c) :
     readEndpoint (changeBytes l.writes t).mem (c.event+16) = readEndpoint t.mem (c.event+16) := by
   have same (n : Nat) (small : n+8 ≤ 32) :
       (changeBytes l.writes t).mem.read64 (c.event+16+BitVec.ofNat 64 n) =
@@ -44,20 +46,20 @@ theorem LoadedAt.sender (h : LoadedAt c t l) (output : ReceiveArea c) :
     apply same_word
     intro i hi
     apply h.support.outside
-    exact fun m => (((output.data _ m).subspan 16 32 (by decide)).subspan n 8 small) i hi rfl
+    exact fun m => (((output.data _ (.inl m)).subspan 16 32 (by decide)).subspan n 8 small) i hi rfl
   have first := same 0 (by decide)
   rw [BitVec.add_zero] at first
   unfold readEndpoint
   rw [first,same 8 (by decide),same 16 (by decide),same 24 (by decide)]
 
-theorem LoadedAt.payload {bs : List UInt8} (h : LoadedAt c t l) (output : ReceiveArea c)
+theorem LoadedAt.payload {bs : List UInt8} (h : LoadedAt c t l) (output : ReceiveArea watch c)
     (fit : bs.length ≤ packetCapacity) (data : PayloadBytes t.mem c.event bs) :
     PayloadBytes (changeBytes l.writes t).mem c.event bs := by
   intro i
   have bound : 56+i.val < eventCapacity := by
     have := i.isLt;unfold packetCapacity at fit;unfold eventCapacity;omega
   have same := h.support.outside t (a := c.event + BitVec.ofNat 64 (56+i.val))
-    (fun m => (output.data _ m) _ bound rfl)
+    (fun m => (output.data _ (.inl m)) _ bound rfl)
   unfold Memory.read8
   rw [same]
   exact data i

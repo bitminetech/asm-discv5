@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64DatagramPhysical
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -35,18 +37,18 @@ variable {api : Address} {exports : String → Address} {p : ProcessView}
     {samples : ClockSamples} {trace : Trace} {actions : List Action}
     {poll : SocketPoll (samples.wait s)} {out : PollOutput}
 
-def SocketBytes (s : State) :=
-  ∀ a, Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a → Apart a (s.readReg64 .x0) 8
+def SocketBytes (watch : Address → Prop) (s : State) :=
+  ∀ a, (Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a ∨ watch a) → Apart a (s.readReg64 .x0) 8
 
 theorem single_decision {w : State} (e : WaitLoans s api exports p)
     (pre : BeforeImport s exports api samples trace w)
     (current : LoadedAt (context s exports p) (afterScale s w samples) l)
-    (area : LoadArea (context s exports p)) (socket : SocketBytes s) (b : Buffers s p req) :
+    (area : LoadArea watch (context s exports p)) (socket : SocketBytes watch s) (b : Buffers s p req) :
     let c := context s exports p
     ∃ u j checks, GuardChoice c samples l j checks ∧ AtWait s u samples ∧
       Active c u ∧ PollSpace c.base c.stop exports u p ∧ WaitTarget s.pc u (samples.wait s) ∧
-      SocketArea c u ∧ pollSocket u = s.mem.read64 (s.readReg64 .x0) ∧
-      Stage c (afterScale s w samples) u l j 39 checks := by
+      SocketArea watch c u ∧ pollSocket u = s.mem.read64 (s.readReg64 .x0) ∧
+      Stage watch c (afterScale s w samples) u l j 39 checks := by
   obtain ⟨start,u,front,_,target,live,space,saved,ctx,due,event,writes⟩ := start_run e samples
   have header : AtWait s u samples := ⟨saved,ctx,due,event,writes⟩
   have stack : u.sp = savedBase s := saved.1

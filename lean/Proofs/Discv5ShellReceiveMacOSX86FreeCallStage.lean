@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86FreeStub
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -30,7 +32,7 @@ def freeCheck (s : Cpu) (p : ProcessView) (ptr : Val) (free : FreeABI) : Contrac
 
 theorem free_stub_slot (code : Cleanup.Code s.rip (continuation s))
     (e : Cleanup.Point s.rip exports u 927) (stack : u.regs.rsp = sp s-8)
-    (current : LoadedAt s u exports l) (a : LoadArea s p) (room : NestedArea s)
+    (current : LoadedAt s u exports l) (a : LoadArea watch s p) (room : NestedArea s)
     {w : Cpu} (same : Binding.SameBytes
       (Binding.overlay (Binding.trim u.regs.rsp l.writes) (freeStub u).mem) w.mem) :
     Binding.SlotMemory s.rip (freeStub u).regs.rsp l.binder (exports freeImage.symbol)
@@ -67,9 +69,9 @@ theorem free_call_stage {ptr : Val} {free : FreeABI}
     (e : Cleanup.Point s.rip exports u 927) (stack : u.regs.rsp = sp s-8)
     (space : Cleanup.Scratch s.rip p u.regs.rsp)
     (h : FreeRun s.rip (continuation s) exports p (freeArgs u) ptr free xs v)
-    (current : LoadedAt s u exports l) (a : LoadArea s p) (room : NestedArea s) :
-    Stage s exports u v l (l.nested s exports freeImage) 9 [freeCheck s p ptr free] := by
-  obtain ⟨front,n,lead⟩ := free_lead code e space current a
+    (current : LoadedAt s u exports l) (a : LoadArea watch s p) (room : NestedArea s) :
+    Stage watch s exports u v l (l.nested s exports freeImage) 9 [freeCheck s p ptr free] := by
+  obtain ⟨front,n,frontSafe,lead⟩ := free_lead code e space current a stack
   obtain ⟨live,source,same,mem⟩ := free_stub_overlay code e l.writes
   have ready := free_stub_ready code e space
   have slot := free_stub_slot code e stack current a room (w := freeStub (changeBytes l.writes u)) mem
@@ -95,7 +97,7 @@ theorem free_call_stage {ptr : Val} {free : FreeABI}
     (beforeService freeImage (freeArgs u)).mem from rfl] at final
   rw [argEq,rsp,link,← final] at done
   have inArg := Binding.stub_arguments (exports freeImage.symbol) (freeStub u) .releaseSet
-  refine ⟨rfl,after,_,_,?_,.call ?_ path ⟨args.args.trans (inArg.args.symm.trans h.call),_,rfl,?_⟩ done⟩
+  refine ⟨rfl,after,_,_,?_,⟨.call ?_ path ⟨args.args.trans (inArg.args.symm.trans h.call),_,rfl,?_⟩ done,?_,?_⟩⟩
   · simp only [List.length_append,n,Binding.route_length]
     split <;> decide
   · unfold Binding.events
@@ -107,11 +109,21 @@ theorem free_call_stage {ptr : Val} {free : FreeABI}
     dsimp only [Loader.nested] at support
     let value := free.errno.toBitVec.zeroExtend 64
     have write := Binding.overlay_write _ p.errnoAddress value 4 (freeStub u).mem
-      (fun w m => (a.data _ (support w m)).2.2)
+      (fun w m => (a.data _ (.inl (support w m))).2.2)
     have result := memory.writeN p.errnoAddress value 4
     unfold freeStub at write
     rw [write] at result
     exact result
+  · intro o m
+    rcases List.mem_append.mp m with first | memberPath
+    · exact frontSafe o first
+    have atStub : (freeStub (changeBytes l.writes u)).regs.rsp = sp s-8-16 := same.stack.trans pos
+    exact safe_route (fun a₀ ha => a.routes.nested a₀ ha _ free_member) atStub _ memberPath
+  · intro ev he
+    rcases List.mem_append.mp he with binding | last
+    · exact safe_resolve (fun a₀ ha => a.routes.nested a₀ ha _ free_member) _ binding
+    obtain rfl := List.mem_singleton.mp last
+    exact fun a₀ ha => ⟨a.routes.inner _ ha,fun eq => by contradiction⟩
 
 end Timer
 

@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectCut
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -38,7 +40,7 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
-def AtBitmapEnable (s : State) (exports : String → Address) (api : Address)
+def AtBitmapEnable (watch : Address → Prop) (s : State) (exports : String → Address) (api : Address)
     (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
     (req : ReceiveRequest) (table : DescriptorTable) (q : Queue) (due : Nat)
     (f : Fallback samples due q) (bitmap : Address) : Prop :=
@@ -62,7 +64,8 @@ def AtBitmapEnable (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace xs
       (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
       (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
       ys more (changeBytes ((j.polled c).allocating c).writes z)
       ((checks ++ pollChecks c f.old f.abi f.opened f.reg f.result f.wait f.output) ++
@@ -77,7 +80,9 @@ def AtBitmapEnable (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
       (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) ++ more) ++
-          ((j.polled c).allocating c).events c Service.enableSelect.image) native
+          ((j.polled c).allocating c).events c Service.enableSelect.image) native ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ ((j.polled c).allocating c).events c Service.enableSelect.image, SafeBoundary watch s.pc e)
 
 theorem Execution.enable_select_physical {bitmap : Address}
     (h : Execution s exports api samples trace actions t)
@@ -85,9 +90,9 @@ theorem Execution.enable_select_physical {bitmap : Address}
     (layout : ExportLayout s.pc exports) (last : ExternalPC s.pc t.pc)
     (init : InitialLoader s exports p l)
     (mode : samples.wait s = .timer due) (f : Fallback samples due q)
-    (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
-    (socket : SocketBytes s) (heap : BitmapArea (context s exports p) bitmap (readFD req) (timerFD q)) :
-    AtBitmapEnable s exports api samples l trace p req table q due f bitmap := by
+    (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p))
+    (socket : SocketBytes watch s) (heap : BitmapArea watch (context s exports p) bitmap (readFD req) (timerFD q)) :
+    AtBitmapEnable watch s exports api samples l trace p req table q due f bitmap := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,guard,⟨start,run⟩,saved,active,grant,memory,route,clear,
     resource,retained,time,valid,loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.poll_physical e.entry layout last init mode e.layout e.frame e.buffers e.apart e.fresh e.owner
@@ -109,7 +114,7 @@ theorem Execution.enable_select_physical {bitmap : Address}
     (set_frame32 e.entry.area access atCall.delta 224 (by decide)).trans grant.mode⟩
   obtain ⟨_,_,_,act,site,frame,arguments,_⟩ := enable_setup atCall.live savedMode atCall.site
   have lead := select_enable_lead atCall.live savedMode atCall.site stage.loaded area
-  obtain ⟨tail,native,n,enter,arg,mem,arrive⟩ :=
+  obtain ⟨tail,native,n,enter,arg,mem,arrive,tailSafe,bindSafe⟩ :=
     lead.arrive area act site Service.enableSelect arguments f.choice.enable
   rw [frame.memory] at mem
   have support := stage.loaded.support_after Service.enableSelect
@@ -128,7 +133,7 @@ theorem Execution.enable_select_physical {bitmap : Address}
   refine ⟨w,dest,j,checks,z,ys ++ mid,more ++ es,tail,native,pre,guard,resource,retained,time,valid,
     fun enabled => Lifetime.cancel_armed due enabled e.fresh,
     by rw [← List.append_assoc,List.length_append,List.length_append];omega,
-    pc,args,beginning,scaled,cert.join steps,total,enter,arg,data,space,⟨size,bounds⟩,?_,total.append arrive⟩
+    pc,args,beginning,scaled,cert.join steps,total,enter,arg,data,space,⟨size,bounds⟩,?_,total.append arrive,tailSafe,bindSafe⟩
   rw [mem]
   exact (clean.edited area handler (stage.loaded.support_after Service.enableSelect)).ready
     e.entry.area active.slide grant.tls

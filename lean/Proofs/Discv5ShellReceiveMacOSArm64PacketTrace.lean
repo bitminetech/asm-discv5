@@ -73,6 +73,10 @@ theorem packet_step_execution (base : Address) (s : State)
   · exact packet_add base _ _ _ _
   · exact packet_add base _ _ _ _
 
+def HeaderAccess (event : Address) (o : Observation) :=
+  o.read = none ∧ (o.write = none ∨ o.write = some (event+48,8) ∨
+    o.write = some (event,8) ∨ o.write = some (event+8,8))
+
 set_option maxRecDepth 5000 in
 set_option maxHeartbeats 2000000 in
 theorem packet_segment {base stop : Address} {s : State}
@@ -84,7 +88,7 @@ theorem packet_segment {base stop : Address} {s : State}
     (grantLength : s.mem.canWrite (s.readReg64 (.gpr 21) + 48) 8 = true)
     (grantSize : (packetRound s).mem.canWrite (s.readReg64 (.gpr 21)) 8 = true)
     (grantKind : (packetKind s).mem.canWrite (s.readReg64 (.gpr 21) + 8) 8 = true) :
-    ∃ trace, trace.length = 9 ∧ Segment base stop s trace (paddingEntry s) ∧
+    ∃ trace, trace.length = 9 ∧ (∀ o ∈ trace, HeaderAccess (s.readReg64 (.gpr 21)) o) ∧ Segment base stop s trace (paddingEntry s) ∧
       Loaded Linked.words base (paddingEntry s).mem := by
   have image₁ : Loaded Linked.words base (packetLength s).mem :=
     loaded_write_word image (s.readReg64 (.gpr 22)) (apart 48 (by simp))
@@ -120,19 +124,34 @@ theorem packet_segment {base stop : Address} {s : State}
     · exact image₆
     · exact image₆
   have run (n : Nat) (fit : n ≤ 9) :
-      ∃ trace, trace.length = n ∧ Segment base stop s trace (packetState s n) := by
+      ∃ trace, trace.length = n ∧ (∀ o ∈ trace, HeaderAccess (s.readReg64 (.gpr 21)) o) ∧ Segment base stop s trace (packetState s n) := by
     induction n with
-    | zero => exact ⟨[], rfl, .done _⟩
+    | zero => exact ⟨[], rfl, by simp, .done _⟩
     | succ n ih =>
-      obtain ⟨front, count, before⟩ := ih (by omega)
+      obtain ⟨front, count, safe, before⟩ := ih (by omega)
       let i : Fin 9 := ⟨n, by omega⟩
       have actual := linked_step (s := packetState s i.val) (loaded i) (active i)
         (location i ▸ away i) (packetSlot i) (location i) (packet_slot_decode i)
       have next := packet_step_execution base s grantLength grantSize grantKind i
       have after := Eq.mp (congrArg (Segment base stop (packetState s i.val) _) next) actual
-      exact ⟨_, by simp [count], before.append after⟩
-  obtain ⟨trace, count, done⟩ := run 9 (by decide)
-  exact ⟨trace, count, done, image₆⟩
+      refine ⟨_, by simp [count], ?_, before.append after⟩
+      intro o m
+      rcases List.mem_append.mp m with prev|last
+      · exact safe o prev
+      obtain rfl := List.mem_singleton.mp last
+      have cases : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 ∨ n = 7 ∨ n = 8 := by omega
+      rcases cases with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+      · exact ⟨rfl,.inr (.inl rfl)⟩
+      · exact ⟨rfl,.inl rfl⟩
+      · exact ⟨rfl,.inl rfl⟩
+      · refine ⟨rfl,.inr (.inr (.inl ?_))⟩
+        change some (s.readReg64 (.gpr 21)+0#64,8) = _
+        simp
+      · exact ⟨rfl,.inl rfl⟩
+      · exact ⟨rfl,.inr (.inr (.inr rfl))⟩
+      all_goals exact ⟨rfl,.inl rfl⟩
+  obtain ⟨trace, count, safe, done⟩ := run 9 (by decide)
+  exact ⟨trace, count, safe, done, image₆⟩
 
 open Discv5.ShellReceive (eventCapacity tailPadding padded_fit)
 open Discv5.Bucket.ARM64 (write64_bytes write_bytes_preserves_read)
@@ -140,6 +159,10 @@ open Discv5.Action.ARM64 (slice_write)
 
 def packetPadded (s : State) : State :=
   padEnd (paddingEntry s) (tailPadding (s.readReg64 (.gpr 22)).toNat)
+
+def PacketAccess (out stack : Address) (o : Observation) :=
+  HeaderAccess out o ∨ PaddingAccess out eventCapacity o ∨
+    ∃ t : State, t.sp = stack ∧ o ∈ returnAccess t
 
 set_option maxRecDepth 5000 in
 set_option maxHeartbeats 3000000 in
@@ -158,7 +181,8 @@ theorem packet_return_segment {base stop : Address} {s : State}
     (saved : ∀ slot : Fin 8, s.mem.canRead (s.sp + BitVec.ofNat 64 (8 * slot.val)) 8 = true) :
     let out := s.readReg64 (.gpr 21)
     let length := s.readReg64 (.gpr 22)
-    ∃ trace, trace.length ≤ 45 ∧ Segment base stop s trace (returnState (packetPadded s)) ∧
+    ∃ trace, trace.length ≤ 45 ∧ (∀ o ∈ trace, PacketAccess out s.sp o) ∧
+      Segment base stop s trace (returnState (packetPadded s)) ∧
       (returnState (packetPadded s)).mem =
         (((s.mem.write64 (out + 48) length).write64 out (rounded length)).write64 (out + 8) 1).writeBytes
           (out + 56 + length) (List.replicate (tailPadding length.toNat) 0) ∧
@@ -194,7 +218,7 @@ theorem packet_return_segment {base stop : Address} {s : State}
     change ((s.mem.write64 (out + 48) length).write64 out (rounded length)).canWrite (out + 8) 8 = true
     rw [canWriteWord, canWriteWord]
     exact offsetGrant 8 8 (by decide)
-  obtain ⟨header, headerCount, body, padImage⟩ :=
+  obtain ⟨header, headerCount, fields, body, padImage⟩ :=
     packet_segment image running pc headerAway headerSeparate lengthGrant sizeGrant kindGrant
   obtain ⟨headerMemory, headerPC, start, last⟩ := packet_effect s
   have padPC : p.pc = sitePC base 205 := by
@@ -228,7 +252,7 @@ theorem packet_return_segment {base stop : Address} {s : State}
       refine ⟨4 * slot.val + j, by have := slot.isLt; omega, ?_⟩
       rw [← hit, sitePC, BitVec.ofNat_add, BitVec.add_assoc]
     exact apart _ code ⟨_, inEvent i bound, rfl⟩
-  obtain ⟨padding, paddingCount, padRun, returnImage⟩ :=
+  obtain ⟨padding, paddingCount, padSafe, padRun, returnImage⟩ :=
     padding_segment (s := p) n padImage running padPC padAway exactly padGrant padSeparate
   obtain ⟨finishPC, _, finalMemory, finalSP, finalStatus⟩ := padding_execution p n exactly padGrant
   have returnPC : (packetPadded s).pc = sitePC base 217 := by
@@ -250,12 +274,22 @@ theorem packet_return_segment {base stop : Address} {s : State}
     rw [paddedSP, paddedMem, headerMemory, write64_bytes, write64_bytes, write64_bytes]
     exact write_bytes_preserves_read _ _ _ _ _ (write_bytes_preserves_read _ _ _ _ _
       (write_bytes_preserves_read _ _ _ _ _ (write_bytes_preserves_read _ _ _ _ _ (saved slot))))
-  obtain ⟨suffix, suffixCount, status⟩ :=
-    return_segment (s := packetPadded s) returnImage paddedStatus returnPC returnAway paddedAligned retained
-  refine ⟨header ++ padding ++ suffix, ?_, (body.append padRun).append status, ?_, rfl, paddedSP, paddedStatus⟩
+  let suffix := returnAccess (packetPadded s)
+  have suffixCount : suffix.length = 6 := rfl
+  have status :=
+    return_segment_exact (s := packetPadded s) returnImage paddedStatus returnPC returnAway paddedAligned retained
+  refine ⟨header ++ padding ++ suffix, ?_, ?_, (body.append padRun).append status, ?_, rfl, paddedSP, paddedStatus⟩
   · rw [List.length_append, List.length_append, headerCount, paddingCount, suffixCount]
     have count : n ≤ 7 := by rw [distance] at limited; exact limited
     omega
+  · intro o m
+    rcases List.mem_append.mp m with earlier|last
+    · rcases List.mem_append.mp earlier with head|mid
+      · exact .inl (fields o head)
+      rcases padSafe o mid with ⟨rd,quiet|⟨i,hi,wr⟩⟩
+      · exact .inr (.inl ⟨rd,.inl quiet⟩)
+      exact .inr (.inl ⟨rd,.inr ⟨_,inEvent i hi,by rw [wr,padAddress]⟩⟩)
+    exact .inr (.inr ⟨_,paddedSP,last⟩)
   · change (packetPadded s).mem = _
     rw [paddedMem, headerMemory, start]
 

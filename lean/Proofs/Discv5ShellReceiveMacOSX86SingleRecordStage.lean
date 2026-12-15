@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SingleChoiceStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -27,8 +29,8 @@ variable {mode : WaitPlan}
 
 theorem single_record_stage (h : At s exports u 686) (loans : PollLoans s)
     (a : Layout s p) (current : LoadedAt s u exports l)
-    (area : LoadArea s p) (socket : SocketArea s) :
-    At s exports (singlePollCall u) 719 ∧ Stage s exports u (singlePollCall u) l l 5 [] := by
+    (area : LoadArea watch s p) (socket : SocketArea watch s) :
+    At s exports (singlePollCall u) 719 ∧ Stage watch s exports u (singlePollCall u) l l 5 [] := by
   obtain ⟨xs,k,run,_,pc,live,stack,event,_⟩ := poll_setup_segment h.toContext loans.outside h.site
     (by rw [h.stack];exact loans.record)
   have writes : Preserves s p u.mem (singlePollCall u).mem := by

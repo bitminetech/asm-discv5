@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceiptStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -29,10 +31,10 @@ theorem data_route_stage (h : Active c s) (pc : s.pc = sitePC c.base 78)
     (read : s.mem.canRead (c.sp+128) 8 = true)
     (sign : (s.readReg .W32 .x0).getLsbD 31 = false)
     (value : Address) (data : s.mem.read64 (c.sp+128) = value)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, trace.length ≤ 4 ∧ Segment c.base c.stop s trace t ∧ Active c t ∧ Frame s t ∧
       t.readReg64 (.gpr 22) = 0 ∧ t.pc = sitePC c.base (if value = 0 then 82 else 147) ∧
-      t.readReg64 (.gpr 23) = value ∧ Stage c s t l l 4 [] := by
+      t.readReg64 (.gpr 23) = value ∧ Stage watch c s t l l 4 [] := by
   obtain ⟨front,v,n,test,a,f,site,clear⟩ := register_sign h pc
   rw [sign,if_neg (by decide : ¬false = true)] at site
   obtain ⟨tail,out,k,run,b,g,dest,count,val⟩ :=
@@ -45,9 +47,9 @@ theorem data_route_stage (h : Active c s) (pc : s.pc = sitePC c.base 78)
 
 theorem registration_route_stage (h : Active c s) (pc : s.pc = sitePC c.base 78)
     (read : s.mem.canRead (c.sp+128) 8 = true) (r : Registration origin due)
-    (checked : checkReceipt c s r) (current : LoadedAt c s l) (area : LoadArea c) :
+    (checked : checkReceipt c s r) (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, trace.length ≤ 4 ∧ Segment c.base c.stop s trace t ∧ Active c t ∧
-      Frame s t ∧ t.readReg64 (.gpr 22) = 0 ∧ RegistrationRoute c t r ∧ Stage c s t l l 4 [] := by
+      Frame s t ∧ t.readReg64 (.gpr 22) = 0 ∧ RegistrationRoute c t r ∧ Stage watch c s t l l 4 [] := by
   cases r with
   | systemError err valid =>
     obtain ⟨tr,v,n,test,a,f,site,clear⟩ := register_sign h pc

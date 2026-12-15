@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86RegistrationFailureStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -38,9 +40,9 @@ theorem Execution.registration_failure_physical {errno : UInt32} (h : Execution 
     (mode : waitPlan s c = .timer due) (old : CancelState) (abi : RegisterABI) (back : CleanupTargets s)
     (opened : r.opened q) (loc : Location s p q) (fresh : Fresh table q)
     (owner : Owns table req.socket) (result : RegisterOutput reg)
-    (failed : Failure reg errno) (idle : IdleArea s)
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) :
+    (failed : Failure reg errno) (idle : IdleArea watch s)
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) :
     ∃ u v ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       OwnsQueue old table q ∧ Owns (reserve table q) req.socket ∧
@@ -48,7 +50,8 @@ theorem Execution.registration_failure_physical {errno : UInt32} (h : Execution 
       Completion req (waitPlan s c) c.value.toNat (nativeIdle errno) ∧ nativeIdle errno ≠ .idle 0 ∧
       Restored s v ∧ EventImage s v (nativeIdle errno) ∧
       (guardTrace s ++ ys).length ≤ 137 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
           v (registrationFailureChecks s p old q abi r result) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events

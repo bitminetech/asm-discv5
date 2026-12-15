@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86UnlinkStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -33,8 +35,8 @@ theorem close_tail_stage {fd : UInt32} {res : CloseResult}
     (e : Cleanup.Point s.rip exports u 937) (code : Cleanup.Code s.rip (continuation s))
     (stack : u.regs.rsp = sp s-8)
     (h : Cleanup.CloseRun s.rip (continuation s) exports p u fd abi res xs v)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) :
-    Stage s exports u v l (l.advance s exports closeImage) 7
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
+    Stage watch s exports u v l (l.advance s exports closeImage) 7
       [closeCheck s p fd (continuation u) abi res] := by
   have stepEq : beforeService closeImage u = u.setRip (rebaseAddress s.rip closeImage.trampoline) := by
     rw [beforeService,import_execution s.rip closeImage u e.live e.site
@@ -71,7 +73,7 @@ theorem close_tail_stage {fd : UInt32} {res : CloseResult}
     Binding.SlotMemory.dispatch (exports := exports) ready slot name (continuation s)
       (fun _ eq => by contradiction) (by
         rw [pos]
-        exact fun w m => ⟨(area.data _ (current.support w m)).1,fun eq => by contradiction⟩)
+        exact fun w m => ⟨(area.data _ (.inl (current.support w m))).1,fun eq => by contradiction⟩)
   have path := Series.prepend lead run
   have done := Series.prepend lead (reply abi (res.reply p (serviceState closeImage exports u).mem))
   have argEq := h.call
@@ -91,7 +93,7 @@ theorem close_tail_stage {fd : UInt32} {res : CloseResult}
   rw [pos] at path memory done
   rw [mem] at memory
   rw [argEq,rsp,link,← final,mem] at done
-  refine ⟨rfl,after,_,_,?_,.call ?_ path ⟨args.args.trans h.call,_,rfl,?_⟩ done⟩
+  refine ⟨rfl,after,_,_,?_,⟨.call ?_ path ⟨args.args.trans h.call,_,rfl,?_⟩ done,?_,?_⟩⟩
   · simp only [List.length_append,List.length_cons,List.length_nil,Binding.route_length]
     split <;> decide
   · unfold Binding.events
@@ -103,10 +105,24 @@ theorem close_tail_stage {fd : UInt32} {res : CloseResult}
     dsimp only [Loader.advance] at supported
     let value := res.errno.toBitVec.zeroExtend 64
     have write := Binding.overlay_write _ p.errnoAddress value 4 u.mem
-      (fun w m => (area.data _ (supported w m)).2.2)
+      (fun w m => (area.data _ (.inl (supported w m))).2.2)
     have result := memory.writeN p.errnoAddress value 4
     rw [write] at result
     exact result
+  · intro o m
+    rcases List.mem_append.mp m with first | memberPath
+    · obtain rfl := List.mem_singleton.mp first
+      rw [invocation_access,if_pos (by rfl),e.site]
+      exact fun a ha => independent_fetch ((area.guardCode _ ha).slice 937 5 (by decide +kernel))
+    have atStub : (changeBytes l.writes (beforeService closeImage u)).regs.rsp = sp s-8 := by
+      exact ByteEdits.preserve (put := patch) (P := fun v : Cpu => v.regs.rsp = sp s-8)
+        pos (fun _ eq _ _ => eq)
+    exact safe_route (fun a₀ ha => area.routes.ordinary a₀ ha _ close_member) atStub _ memberPath
+  · intro ev he
+    rcases List.mem_append.mp he with binding | last
+    · exact safe_resolve (fun a₀ ha => area.routes.ordinary a₀ ha _ close_member) _ binding
+    obtain rfl := List.mem_singleton.mp last
+    exact fun a₀ ha => ⟨area.routes.link _ ha,fun eq => by contradiction⟩
 
 end Timer
 

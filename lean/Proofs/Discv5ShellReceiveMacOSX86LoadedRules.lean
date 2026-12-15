@@ -6,6 +6,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ExchangeABI
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -47,7 +49,7 @@ def Determinate (i : Input) (l : Loader) (c : ClockReply) (tr : Trace)
       ∃ suffix remaining, xs = ys ++ suffix ∧ schedule = used ++ remaining ∧
         Binding.Run i.s.rip (continuation i.s) l.binder i.exports v suffix remaining t)
 
-theorem determinate (g : Loans i) (load : LoadGrants i l)
+theorem determinate (g : Loans i) (load : LoadGrants watch i l)
     (h : Physical i.s i.exports i.api l.binder c l.writes trace xs schedule t)
     (last : ExternalPC i.s.rip t.rip) : Determinate i l c trace xs schedule t :=
   ⟨fun _ _ _ run endPC => Physical.unique g.entry.start.entry load.binder load.layout h run last endPC,
@@ -64,7 +66,7 @@ def PeerStable (i : Input) (l : Loader) (c : ClockReply) (tr : Trace)
       ∃ mid, PhysicalCut l.binder xs i.s i.exports i.api c tr (changeBytes l.writes i.s) n mid ∧
         PhysicalCut l.binder xs i.s i.exports i.api c tr (patch (changeBytes l.writes i.s) a b) n (patch mid a b)
 
-theorem peer_stable (g : Loans i) (load : LoadGrants i l)
+theorem peer_stable (g : Loans i) (load : LoadGrants watch i l)
     (h : Physical i.s i.exports i.api l.binder c l.writes trace xs schedule t) :
     PeerStable i l c trace xs schedule t := by
   have safe : ∀ w ∈ l.writes, Clock.Elsewhere (clockChild i.s) w.1 :=

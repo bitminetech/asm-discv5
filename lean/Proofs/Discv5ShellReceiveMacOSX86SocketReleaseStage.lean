@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86PairReceiving
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -31,10 +33,10 @@ variable {old : CancelState} {q : Queue} {process : ProcessView} {rights : Clock
 theorem release_socket_stage (e : Entry s exports process api rights req) (t : CleanupTargets s)
     (h : At s exports u 598) (held : Held s process old q 0 u.mem) (abi : ReleaseABI)
     (ready : pairSocketReady u) (clear : u.regs.r13 = 0)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) (handler : HandlerArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) (handler : HandlerArea watch s process) :
     ∃ tr v, ReleaseSocket s u exports process old q abi tr v ∧ tr.length = 21 ∧
       At s exports v 741 ∧ v.regs.r13 = 0 ∧
-      Stage s exports u v l (l.released s exports) 36 (releaseChecks s process old q abi) := by
+      Stage watch s exports u v l (l.released s exports) 36 (releaseChecks s process old q abi) := by
   obtain ⟨front,w,run,k,point,d,err,flags,first⟩ :=
     release_stage e.layout t h held abi current area handler
   have test : pairSocketReady w = true := by rw [pairSocketReady,flags];exact ready

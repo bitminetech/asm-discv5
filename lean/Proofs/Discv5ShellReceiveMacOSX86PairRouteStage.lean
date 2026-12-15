@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86PairFlagStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -26,10 +28,10 @@ variable {origin due : Nat} {process : ProcessView} {m : Mem}
 
 theorem flags_route_stage (a : Layout s process) (t : Targets s) (h : At s exports u 388)
     (sign : errorBit u = false) (mem : u.mem = reported s m socket flags)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, tr.length ≤ 7 ∧ Segment s.rip (continuation s) u tr v ∧ v.mem = u.mem ∧
       v.regs.r13 = u.regs.r13 ∧ At s exports v (if socket = 0 ∧ flags ≠ 1 then 429 else 598) ∧
-      v.regs.r14 = socket.zeroExtend 64 ∧ Stage s exports u v l l 7 [] := by
+      v.regs.r14 = socket.zeroExtend 64 ∧ Stage watch s exports u v l l 7 [] := by
   obtain ⟨pre,w,k,run,point,same,regs⟩ := h.sign a.outside 69 70 (by decide +kernel)
     (by decide +kernel) 194 6 590 396 (by decide +kernel) (by decide +kernel) (by decide) rfl t.lookup
   rw [sign] at point
@@ -56,9 +58,9 @@ theorem flags_route_stage (a : Layout s process) (t : Targets s) (h : At s expor
 theorem pair_route_stage (a : Layout s process) (t : Targets s) (h : At s exports u 388)
     (zero : u.regs.r14 = 0) (out : PairOutput poll)
     (value : u.regs.rax = out.value) (mem : u.mem = pairMemory s process m poll)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, tr.length ≤ 7 ∧ Segment s.rip (continuation s) u tr v ∧ v.mem = u.mem ∧
-      v.regs.r13 = u.regs.r13 ∧ PairRoute s exports process v poll ∧ Stage s exports u v l l 7 [] := by
+      v.regs.r13 = u.regs.r13 ∧ PairRoute s exports process v poll ∧ Stage watch s exports u v l l 7 [] := by
   have low : errorBit u = (out.value.truncate 32).getLsbD 31 := by
     rw [errorBit,value,BitVec.truncate,BitVec.getLsbD_setWidth]; rfl
   have word := out.low

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceiptRoute
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,12 +35,12 @@ def registerCheck (c : Context) (s : State) (r : Registration origin due)
 theorem registration_stage (a : Area c) (x : WritePoint c s 60)
     (fd : s.mem.canRead (c.sp+208) 4 = true) (data : s.mem.canRead (c.sp+128) 8 = true)
     (r : Registration origin due) (result : RegisterOutput r) (abi : ABICompletion)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, RegisterRun c s r result abi tr t ∧ tr.length ≤ 25 ∧
       Active c t ∧ SavedFrame s t ∧ Kept s t ∧ t.readReg64 (.gpr 22) = 0 ∧
       RegistrationRoute c t r ∧ t.mem.canWrite c.sp 272 = true ∧
       t.mem = registerMemory c (timerRecord s.mem c.sp (s.readReg64 (.gpr 24))) r ∧
-      Stage c s t l (l.advance c Service.installTimer.image) 33 [registerCheck c s r result abi] := by
+      Stage watch c s t l (l.advance c Service.installTimer.image) 33 [registerCheck c s r result abi] := by
   obtain ⟨front,u,run,n,y,args,mem,saved,kept⟩ := prepare a x fd
   have access : u.mem.canRead (c.sp+128) 8 = true := by
     rw [mem]; exact (record_changes ..).readable _ _ data

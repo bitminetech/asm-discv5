@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ParcelStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -29,10 +31,10 @@ open Cleanup (closeImage CloseResult descriptor closeArg Stable)
 theorem finish_stage {fd : UInt32} {res : CloseResult}
     (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 230) (stack : s.sp = c.sp)
     (h : Cleanup.FinishRun c s fd abi res tr t)
-    (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s t l (l.advance c closeImage) 13 [closeCheck c fd (s.readReg64 .lr) abi res] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s t l (l.advance c closeImage) 13 [closeCheck c fd (s.readReg64 .lr) abi res] := by
   obtain ⟨_,_,move,call⟩ := h
-  have lead : Stage c s (closeArg s) l l 1 [] := by
+  have lead : Stage watch c s (closeArg s) l l 1 [] := by
     apply Stage.silent move current area rfl rfl
     intro o m
     obtain rfl := List.mem_singleton.mp m
@@ -48,11 +50,11 @@ theorem direct_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
     (bitmap : s.mem.canRead (s.readReg64 .x0 + 56) 8 = true)
     (queue : s.mem.canRead (s.readReg64 .x0) 4 = true)
     (empty : Cleanup.bitmapWord s = 0) (abi : ABICompletion) (r : CloseResult)
-    (ptr : ParcelReads c s) (stack : s.sp = c.sp)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (ptr : ParcelReads watch c s) (stack : s.sp = c.sp)
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, Cleanup.DirectRun c s abi r trace t ∧ trace.length = 8 ∧
       Cleanup.Restored s t ∧ t.mem = s.mem.write32 c.process.errnoAddress r.errno ∧
-      Stage c s t l (l.advance c closeImage) 16
+      Stage watch c s t l (l.advance c closeImage) 16
         [closeCheck c (UInt32.ofBitVec (descriptor s)) (s.readReg64 .lr) abi r] := by
   obtain ⟨front,v,n,run,f,site,_,fd,first⟩ := dispatch_stage e pc bitmap queue ptr current area
   rw [Cleanup.callbackDest,if_pos empty] at site
@@ -64,12 +66,12 @@ theorem direct_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
 
 theorem close_direct_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 154)
     (arg : s.readReg64 .x0 = c.sp+208) (buf : CloseSpace c s.mem)
-    (abi : ABICompletion) (r : CloseResult) (current : LoadedAt c s l) (area : LoadArea c) :
+    (abi : ABICompletion) (r : CloseResult) (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, LocalRun c s abi r tr t ∧ tr.length = 9 ∧ Active c t ∧ t.pc = sitePC c.base 155 ∧
       Kept s t ∧ t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       t.mem = s.mem.write32 c.process.errnoAddress r.errno ∧
-      Stage c s t l (l.advance c closeImage) 17
+      Stage watch c s t l (l.advance c closeImage) 17
         [closeCheck c (UInt32.ofBitVec (s.mem.read32 (c.sp+208))) (sitePC c.base 155) abi r] := by
   obtain ⟨run,entry,start,ret,sp,mem,ptr,kept,count,error⟩ := child_call h pc arg
   let u := child c.base s
@@ -81,7 +83,7 @@ theorem close_direct_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.b
     rw [show u.readReg64 .x0 = _ from ptr,show u.mem = _ from mem]; exact buf.queue
   have empty : Cleanup.bitmapWord u = 0 := by
     rw [Cleanup.bitmapWord,addr,show u.mem = _ from mem]; exact buf.empty
-  have lead : Stage c s u l l 1 [] := by
+  have lead : Stage watch c s u l l 1 [] := by
     apply Stage.silent run current area mem rfl
     intro o m
     obtain rfl := List.mem_singleton.mp m

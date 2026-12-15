@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SingleIdle
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -40,12 +42,13 @@ def singleTailChecks (c : Context) (poll : SocketPoll mode) (receive lookup : AB
 theorem single_tail {api : State} {poll : SocketPoll mode}
     (h : Active c s) (pc : s.pc = sitePC c.base (pollDest poll)) (safe : EventApart s)
     (response : PollReply poll c.process api r) (mem : s.mem = r.memory)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s)
-    (output : ReceiveArea c) (child : ChildArea c) (idle : IdleArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
+    (output : ReceiveArea watch c) (child : ChildArea watch c) (idle : IdleArea watch c)
     (receive lookup : ABICompletion) (reply : NativeReceive req)
     (ready : pollDest poll = 180 → ReadyLoans c.base c.stop c.exports s c.process receive reply) :
     ∃ xs events out event, xs.length ≤ 98 ∧
-      Certified (LinkedStep c.base c.stop) (Perform c.base c.exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch c.base)
+        (LinkedStep c.base c.stop) (Perform c.base c.exports)
         (Binding.ResolveEvent c.base l.binder c.exports) (changeBytes l.writes s) xs events out
         (singleTailChecks c poll receive lookup reply) ∧
       Reloaded s out ∧ EventImage out.mem c.event event ∧

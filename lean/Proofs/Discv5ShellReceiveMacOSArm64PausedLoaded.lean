@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64Measured
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,13 +33,13 @@ namespace Exchange
 
 variable {i : Input} {samples : ClockSamples} {due : Nat}
 
-def PauseChecked (p : Pause i samples) (l : Loader) :=
+def PauseChecked (watch : Address → Prop) (p : Pause i samples) (l : Loader) :=
   ∃ tr v, p.path tr v ∧ Measured i.s i.exports i.api samples tr v 240 ∧ p.ownership v ∧
     StartSafe i.s i.api tr.start v ∧
-    p.arrival l tr
+    p.arrival watch l tr
 
-theorem paused_loaded (g : Grants i) (load : LoadGrants i l)
-    (p : Pause i samples) (heap : p.heap) : PauseChecked p l := by
+theorem paused_loaded (g : Grants i) (load : LoadGrants watch i l)
+    (p : Pause i samples) (heap : p.heap watch) : PauseChecked watch p l := by
   obtain ⟨tr,v,path,measured,owner,safe⟩ := paused_replay g load.layout p
   obtain ⟨_,run,_⟩ := measured.2
   obtain ⟨op,pc⟩ := pause_target p path

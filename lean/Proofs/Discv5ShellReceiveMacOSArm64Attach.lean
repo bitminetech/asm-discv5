@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64InitialLoader
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -27,10 +29,11 @@ variable {trace : Trace} {schedule : List Binding.Event} {k : Loader} {edits : B
     {checks : List Contract} {bound : Nat} {api : Address} {exports : String → Address}
     {samples : ClockSamples} {p : ProcessView} {u v : State}
 
-theorem Stage.attach (path : Stage (context s exports p) u v l k bound checks)
+theorem Stage.attach (path : Stage watch (context s exports p) u v l k bound checks)
     (front : Physical s exports api l.binder samples edits trace tr schedule (changeBytes l.writes u)) :
     ∃ ys events, ys.length ≤ bound ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes l.writes u) ys events
           (changeBytes k.writes v) checks ∧
       Physical s exports api l.binder samples edits trace (tr ++ ys) (schedule ++ events)
@@ -42,7 +45,7 @@ theorem Execution.loaded_scale {actions : List Action}
     (h : Execution s exports api samples trace actions t)
     (e : WaitLoans s api exports p) (layout : ExportLayout s.pc exports)
     (last : ExternalPC s.pc t.pc) (init : InitialLoader s exports p l)
-    (area : LoadArea (context s exports p)) :
+    (area : LoadArea watch (context s exports p)) :
     let c := context s exports p
     let k := l.advance c timebaseImport
     let xs := firstPath s (l.flags timebaseImport.pointerSlot)

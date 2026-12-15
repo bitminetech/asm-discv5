@@ -5,6 +5,8 @@ import Proofs.Discv5ShellReceiveMacOSX86HeapSocketStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -45,12 +47,12 @@ theorem Execution.selected_idle_physical {owners : Val → Option Nat} {event : 
     (e : RetryLoans s exports p api rights req table q)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip)
     (mode : waitPlan s c = .timer due) (f : Fallback c due q)
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) (socket : SocketArea s)
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) (socket : SocketArea watch s)
     (alloc : Allocation s p q owners)
-    (heap : BitmapArea s p alloc.ptr (socketWord s) q.fd.toBitVec)
+    (heap : BitmapArea watch s p alloc.ptr (socketWord s) q.fd.toBitVec)
     {result : SelectCompletion due c.value.toNat} (outcome : SelectOutput result)
-    (finish : SelectIdleResult result event) (idle : IdleArea s) (room : NestedArea s) :
+    (finish : SelectIdleResult result event) (idle : IdleArea watch s) (room : NestedArea s) :
     ∃ u v ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Armed f.old table q due ∧ Owns (reserve table q) req.socket ∧
@@ -58,7 +60,8 @@ theorem Execution.selected_idle_physical {owners : Val → Option Nat} {event : 
       Disarmed f.old table q due ∧ Owns table req.socket ∧
       alloc.Restored f.old table req ∧ Completion req (waitPlan s c) c.value.toNat event ∧ Restored s v ∧ EventImage s v event ∧
       (guardTrace s ++ ys).length ≤ 226 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
           v ((pollChecks s p f.old q f.abi.poll f.opened f.result f.output ++
             selectChecks s p f.old q f.choice alloc.abi alloc.ptr (socketWord s) outcome) ++

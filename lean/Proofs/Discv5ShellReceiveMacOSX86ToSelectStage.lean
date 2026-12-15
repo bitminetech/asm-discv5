@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectArgsStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -35,12 +37,12 @@ theorem to_select_stage (a : Layout s process) (t : SetTargets s) (h : At s expo
     (held : Held s process old q 0 u.mem) (fd : u.mem.readSize .d (sp s+152) = x)
     (b : PairBounds x q.fd.toBitVec size) (space : SetSpace s process p x q.fd.toBitVec)
     (abi : SetABI) (enable : NativeVolatile) (current : LoadedAt s u exports l)
-    (area : LoadArea s process) (heap : BitmapArea s process p x q.fd.toBitVec) :
+    (area : LoadArea watch s process) (heap : BitmapArea watch s process p x q.fd.toBitVec) :
     ∃ tr v, ToSelect s u exports process old q p x abi enable tr v ∧ tr.length = 29 ∧
       At s exports v 547 ∧ ReadySet s process old q p x v.mem ∧
       v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧
       stackRequest .select v = waitSet p x q.fd.toBitVec ∧
-      Stage s exports u v l (l.prepared s exports) 44
+      Stage watch s exports u v l (l.prepared s exports) 44
         (prepareChecks s process old abi enable p x q.fd.toBitVec) := by
   obtain ⟨front,w,run,n,point,ready,e,f,g,lead⟩ :=
     set_run_stage a t h held fd b space abi current area heap

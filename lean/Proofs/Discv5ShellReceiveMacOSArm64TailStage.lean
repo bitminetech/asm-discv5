@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64UnlinkStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -35,8 +37,8 @@ def closeCheck (c : Context) (fd : UInt32) (link : Address) (abi : ABICompletion
 theorem close_tail_stage {fd : UInt32} {res : CloseResult}
     (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 231) (stack : s.sp = c.sp)
     (h : Cleanup.CloseRun c s fd abi (res.reply c s) tr t)
-    (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s t l (l.advance c closeImage) 12 [closeCheck c fd (s.readReg64 .lr) abi res] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s t l (l.advance c closeImage) 12 [closeCheck c fd (s.readReg64 .lr) abi res] := by
   have member : closeImage ∈ armImages := List.getElem_mem (by decide : 21 < armImages.length)
   have ready := invocation_ready member e.imports e.slide
     (show s.pc = c.base + BitVec.ofNat 64 closeImage.callOffset from pc) e.live
@@ -80,7 +82,7 @@ theorem close_tail_stage {fd : UInt32} {res : CloseResult}
   have final := h.resume
   unfold Cleanup.closeAPI at final
   rw [← final] at done
-  refine ⟨rfl,after,_,_,?_,.call ?_ path ⟨(args.args _).trans h.argument,_,rfl,?_⟩ done⟩
+  refine ⟨rfl,after,_,_,?_,⟨.call ?_ path ⟨(args.args _).trans h.argument,_,rfl,?_⟩ done,?_,?_⟩⟩
   · simp only [List.length_append,List.length_cons,List.length_nil,Binding.route_length]
     split <;> decide
   · unfold Binding.events
@@ -90,8 +92,21 @@ theorem close_tail_stage {fd : UInt32} {res : CloseResult}
   · dsimp only [CloseResult.reply]
     have support := after.support
     dsimp only [Loader.advance] at support
-    rw [memory,Binding.overlay_dword _ _ _ _ (fun w m => (area.data _ (support w m)).2)]
+    rw [memory,Binding.overlay_dword _ _ _ _ (fun w m => (area.data _ (.inl (support w m))).2)]
     rfl
+  · intro o m
+    rcases List.mem_cons.mp m with rfl | memberPath
+    · rw [invocation_no_data,pc]
+      exact fun a ha => ⟨area.guardCode _ ha ⟨231,by decide⟩,by simp,by simp⟩
+    have atStub : (changeBytes l.writes (Cleanup.jump c s)).sp = c.sp :=
+      ByteEdits.preserve (put := patch) (P := fun v : State => v.sp = c.sp)
+        pos (fun _ eq _ _ => eq)
+    exact safe_route (fun a₀ ha => area.routes.ordinary a₀ ha _ member) atStub _ memberPath
+  · intro ev he
+    rcases List.mem_append.mp he with binding | last
+    · exact safe_resolve (fun a₀ ha => area.routes.ordinary a₀ ha _ member) _ binding
+    obtain rfl := List.mem_singleton.mp last
+    exact fun _ _ => trivial
 
 end Timer
 

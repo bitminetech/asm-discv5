@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SingleArrival
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -34,7 +36,7 @@ variable {api : Address} {exports : String → Address} {p : ProcessView}
     {samples : ClockSamples} {trace : Trace} {actions : List Action}
     {poll : SocketPoll (samples.wait s)} {out : PollOutput}
 
-def AtSinglePoll (s : State) (exports : String → Address) (api : Address)
+def AtSinglePoll (watch : Address → Prop) (s : State) (exports : String → Address) (api : Address)
     (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView) : Prop :=
   let c := context s exports p
   let k := l.advance c timebaseImport
@@ -50,7 +52,8 @@ def AtSinglePoll (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace xs
       (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
       (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
       ys more (changeBytes j.writes u) checks ∧
     Physical s exports api l.binder samples l.writes trace (xs ++ ys)
@@ -61,27 +64,29 @@ def AtSinglePoll (s : State) (exports : String → Address) (api : Address)
     pollRecord c ((s.mem.read64 (s.readReg64 .x0)).truncate 32) native.mem ∧
     Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
       (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
-        samples.scale (copy dest.mem))]) ++ more) ++ j.events c pollImport) native
+        samples.scale (copy dest.mem))]) ++ more) ++ j.events c pollImport) native ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ j.events c pollImport, SafeBoundary watch s.pc e)
 
 theorem Execution.single_poll_physical
     (h : Execution s exports api samples trace actions t)
     (e : WaitLoans s api exports p) (layout : ExportLayout s.pc exports)
     (last : ExternalPC s.pc t.pc) (init : InitialLoader s exports p l)
-    (area : LoadArea (context s exports p)) (socket : SocketBytes s) (b : Buffers s p req)
+    (area : LoadArea watch (context s exports p)) (socket : SocketBytes watch s) (b : Buffers s p req)
     (single : samples.wait s = .immediate ∨ samples.wait s = .infinite)
     (wait : ABICompletion) :
-    AtSinglePoll s exports api samples l trace p := by
+    AtSinglePoll watch s exports api samples l trace p := by
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e layout last init area
   obtain ⟨u,j,checks,choice,header,active,space,target,access,fd,first⟩ :=
     single_decision e pre loaded area socket b
   obtain ⟨ys,more,bound,cert,path⟩ := first.attach scaled
-  obtain ⟨tail,native,n,enter,arg,data,run⟩ :=
+  obtain ⟨tail,native,n,enter,arg,data,run,tailSafe,bindSafe⟩ :=
     single_arrival active target single space.record first.loaded area access wait
   rw [fd] at data
   have binder : j.binder = l.binder := choice.binder
   rw [binder] at run
   exact ⟨w,dest,j,checks,u,ys,more,tail,native,pre,choice,header,
-    by simp only [List.length_append];omega,pc,args,beginning,scaled,cert,path,enter,arg,data,path.append run⟩
+    by simp only [List.length_append];omega,pc,args,beginning,scaled,cert,path,enter,arg,data,path.append run,tailSafe,bindSafe⟩
 
 end Timer
 

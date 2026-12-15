@@ -75,7 +75,7 @@ theorem response_test {base stop : Address} {s : State}
     have spec := result.result
     cases poll <;> simp only at spec
     all_goals first | contradiction | rw [spec.1]; simp only [pollDest]; decide +kernel
-  obtain ⟨trace,n,run⟩ := poll_test (s := u) loaded active outside pc
+  obtain ⟨trace,n,_,run⟩ := poll_test (s := u) loaded active outside pc
   rw [branch] at run
   exact ⟨trace,n,run,active,rfl,sp,⟨kept.socket,kept.deadline,kept.event⟩⟩
 

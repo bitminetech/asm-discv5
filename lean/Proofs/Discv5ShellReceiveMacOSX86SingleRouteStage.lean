@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SenderExitLoans
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -54,17 +56,20 @@ theorem poll_edited (h : At s exports u 724) (b : ReceiveSpace s p) (edits : Byt
   exact join.2.2
 
 theorem single_route_stage (h : At s exports u 724) (b : ReceiveSpace s p)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) :
-    Stage s exports u (pollBranch u) l l 4 [] := by
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
+    Stage watch s exports u (pollBranch u) l l 4 [] := by
   obtain ⟨pc,_,live,_⟩ := exit_fields u l.writes
   have image : loaded (changeBytes l.writes u).mem s.rip linkedBody :=
     fun i hi => (current.support.outside u (fun m => area.code _ m i hi rfl)).trans (h.stable.image i hi)
-  obtain ⟨xs,n,run,_,_,_,_,_⟩ := poll_branch_segment (s := s) (u := changeBytes l.writes u)
+  obtain ⟨xs,n,quiet,run,_,_,_,_,_⟩ := poll_branch_segment (s := s) (u := changeBytes l.writes u)
     (live.trans h.live) (pc.trans h.site) image b.outside b.landing b.idle
   rw [poll_edited h b] at run
-  obtain ⟨_,_,_,_,_,mem,_,_⟩ := poll_branch_segment (s := s) (u := u)
+  obtain ⟨_,_,_,_,_,_,mem,_,_⟩ := poll_branch_segment (s := s) (u := u)
     h.live h.site h.stable.image b.outside b.landing b.idle
-  exact ⟨rfl,current.same mem,xs,[],n,.block run.block⟩
+  refine ⟨rfl,current.same mem,xs,[],n,.block run.block ?_⟩
+  intro o m a ha
+  obtain ⟨rd,wr⟩ := quiet o m
+  exact ⟨run.fetch_apart (area.guardCode _ ha) o m,by simp [ReadOutside,rd],by simp [WriteOutside,wr]⟩
 
 end Timer
 

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64AllocatedStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -30,12 +32,12 @@ variable {p : Address} {x y : BitVec 32} {old : CancelState} {q : Queue}
 
 theorem bitmap_mask_stage {slot : Nat} {off : Address} (i : MaskSite slot off)
     (h : Active c s) (pc : s.pc = sitePC c.base slot) (read : s.mem.canRead (c.sp+off) 4 = true)
-    (current : LoadedAt c s l) (area : LoadArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c)
     (offset : ∃ i : Nat, off = BitVec.ofNat 64 i ∧ i+4 ≤ 272) :
     let x := s.mem.read32 (c.sp+off)
     ∃ tr t, tr.length = 4 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧
       t.pc = sitePC c.base (slot+4) ∧ StableSet s t ∧ t.readReg32 (.gpr 10) = x >>> 5 ∧
-      t.readReg32 (.gpr 12) = maskWord x.toNat ∧ Stage c s t l l 4 [] := by
+      t.readReg32 (.gpr 12) = maskWord x.toNat ∧ Stage watch c s t l l 4 [] := by
   have fit := i.fit
   let x := s.mem.read32 (c.sp+off)
   let a := put32 s 9 x

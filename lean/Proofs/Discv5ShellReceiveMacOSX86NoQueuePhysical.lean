@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86NoQueueStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -36,8 +38,8 @@ theorem Execution.allocation_failure_physical (h : Execution s exports api c tr 
     (e : Entry s exports p api rights req)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip)
     (mode : waitPlan s c = .timer due) (old : CancelState) (abi : FailureABI)
-    (failed : r.failed) (table : DescriptorTable) (head : UInt64) (idle : IdleArea s)
-    (init : InitialLoader s exports l) (area : LoadArea s p) :
+    (failed : r.failed) (table : DescriptorTable) (head : UInt64) (idle : IdleArea watch s)
+    (init : InitialLoader s exports l) (area : LoadArea watch s p) :
     ∃ u v ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
       Ownership old ⟨.start,table,old,head⟩ ⟨.disabledForAcquire,table,.disabled,head⟩ ∧
@@ -45,7 +47,8 @@ theorem Execution.allocation_failure_physical (h : Execution s exports api c tr 
       Completion req (waitPlan s c) c.value.toNat (nativeIdle r.errno) ∧ nativeIdle r.errno ≠ .idle 0 ∧
       Restored s v ∧ EventImage s v (nativeIdle r.errno) ∧
       (guardTrace s ++ ys).length ≤ 59 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
           v (queueChecks s p old abi.acquire r ++ failedOpenChecks s p old abi) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events

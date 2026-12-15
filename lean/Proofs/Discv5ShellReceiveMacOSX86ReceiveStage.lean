@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReceiveFrameStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -31,19 +33,19 @@ def receiveCheck (s : Cpu) (p : ProcessView) (abi : NativeVolatile) (reply : Nat
       Binding.SameReply result (receiveReturn p dest reply))
 
 theorem receive_stage (e : DatagramEntry s u p exports req) (h : Context s exports u) (a : Layout s p)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s)
-    (output : ReceiveArea s p) (abi : NativeVolatile) (reply : NativeReceive req) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s)
+    (output : ReceiveArea watch s p) (abi : NativeVolatile) (reply : NativeReceive req) :
     let v := datagramCall u
     let t := completedReceive exports p v abi reply
-    Stage s exports u t l (l.advance s exports receiveImport) 14 [receiveCheck s p abi reply] := by
+    Stage watch s exports u t l (l.advance s exports receiveImport) 14 [receiveCheck s p abi reply] := by
   let v := datagramCall u
-  obtain ⟨xs,dest,n,_,args,len,mem,run,back⟩ := receive_arrival e h a current area socket abi
+  obtain ⟨xs,dest,n,_,args,len,mem,run,safe,_,back⟩ := receive_arrival e h a current area socket abi
   have lead := datagram_stage e h.stack h.socket current area socket
   obtain ⟨_,_,call⟩ := receive_call e h a abi (receiveReturn p (atReceive exports v) reply)
   have logical : request .receive (atReceive exports v) = receiveArg s req := call.call.arguments
   have loaded := loaded_receive lead.loaded area output logical call.call.memory e.size reply abi
   have effect := receive_overlay reply e.size logical args mem loaded.support area output.data
-  refine ⟨rfl,loaded,xs,_,n,.call ?_ run ⟨args,_,rfl,len,effect⟩ (back _)⟩
+  refine ⟨rfl,loaded,xs,_,n,⟨.call ?_ run ⟨args,_,rfl,len,effect⟩ (back _),safe,service_events (site := receiveSite) area.routes⟩⟩
   unfold Loader.events Binding.events
   split
   · exact .inr ⟨_,rfl⟩

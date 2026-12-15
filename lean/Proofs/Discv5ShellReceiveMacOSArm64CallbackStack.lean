@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64LocalFreeStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,10 +33,10 @@ variable {m : Memory} {q : Queue} {p : Address}
 /-- libSystem may deliver the callback on its own aligned stack. The
 dispatcher preserves the live record, and the loader's reserved bytes do
 not overlap its descriptor or bitmap. -/
-structure CallbackLoad (c : Context) (s : State) (l : Loader) : Prop where
+structure CallbackLoad (watch : Address → Prop) (c : Context) (s : State) (l : Loader) : Prop where
   current : LoadedAt (callbackContext c s.sp) s l
-  area : LoadArea (callbackContext c s.sp)
-  parcel : ParcelReads (callbackContext c s.sp) s
+  area : LoadArea watch (callbackContext c s.sp)
+  parcel : ParcelReads watch (callbackContext c s.sp) s
   room : NestedArea (callbackContext c s.sp)
   write : NestedWrite (callbackContext c s.sp) s.mem
 
@@ -47,9 +49,9 @@ def callbackChecks (c : Context) (s : State) (q : Queue) (p : Address) (free : C
 theorem Dispatch.loaded (d : Dispatch c m s) (h : Handler c m q p) (a : Area c)
     (slide : (c.base - Linked.base) &&& 0xfff#64 = 0)
     (tls : ∀ i < 8, Apart (c.process.thread+8+BitVec.ofNat 64 i) c.process.errnoAddress 4)
-    (load : CallbackLoad c s l) (free : Cleanup.FreeABI) (abi : ReleaseABI) :
+    (load : CallbackLoad watch c s l) (free : Cleanup.FreeABI) (abi : ReleaseABI) :
     ∃ trace t k, CallbackRun c s q p free abi trace t ∧ trace.length ≤ 15 ∧ CallbackExit c s t q ∧
-      Stage (callbackContext c s.sp) s t l k 31 (callbackChecks c s q p free abi) := by
+      Stage watch (callbackContext c s.sp) s t l k 31 (callbackChecks c s q p free abi) := by
   obtain ⟨entry,pc,arg⟩ := d.enter h slide
   obtain ⟨bitmap,fd,ptr,word⟩ := d.parcel h arg
   by_cases empty : p = 0

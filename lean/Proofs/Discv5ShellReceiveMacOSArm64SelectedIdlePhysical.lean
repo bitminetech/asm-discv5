@@ -5,6 +5,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64HeapSocketStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -54,7 +56,7 @@ theorem ThroughSelect.nested_write {bitmap : Address} {f : Fallback samples due 
 
 theorem selected_idle_edits {origin : Nat} {result : SelectCompletion due origin} {event : Event}
     (finish : SelectIdle result event) (img : EventImage t.mem c.event event)
-    (loaded : LoadedAt c t l) (output : IdleArea c) :
+    (loaded : LoadedAt c t l) (output : IdleArea watch c) :
     EventImage (changeBytes l.writes t).mem c.event event := by
   cases finish <;> exact idle_code_edits img loaded output
 
@@ -64,10 +66,10 @@ theorem Execution.selected_idle_physical {event : Event} {bitmap : Address}
     (layout : ExportLayout s.pc exports) (last : ExternalPC s.pc t.pc)
     (init : InitialLoader s exports p l)
     (mode : samples.wait s = .timer due) (f : Fallback samples due q)
-    (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
-    (socket : SocketBytes s) (heap : BitmapArea (context s exports p) bitmap (readFD req) (timerFD q))
+    (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p))
+    (socket : SocketBytes watch s) (heap : BitmapArea watch (context s exports p) bitmap (readFD req) (timerFD q))
     {result : SelectCompletion due samples.origin} (outcome : SelectOutput result)
-    (finish : SelectIdle result event) (idle : IdleArea (context s exports p))
+    (finish : SelectIdle result event) (idle : IdleArea watch (context s exports p))
     (room : NestedArea (context s exports p)) (write : NestedWrite (context s exports p) s.mem) :
     let c := context s exports p
     let k := l.advance c timebaseImport
@@ -90,7 +92,8 @@ theorem Execution.selected_idle_physical {event : Event} {bitmap : Address}
       Physical s exports api l.binder samples l.writes trace xs
         (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
         (((checks ++ pollChecks c f.old f.abi f.opened f.reg f.result f.wait f.output) ++

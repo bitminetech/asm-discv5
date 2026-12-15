@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectUnavailable
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -53,9 +55,9 @@ theorem Execution.no_set_physical {flags : BitVec 16} {nz : flags ≠ 0} {bad : 
     (wait : ABICompletion) (output : PairOutput (PairPollResult.unreliableQueue (due := due)
       (origin := samples.origin) flags nz bad))
     (choice : SetABI) (err : UInt32) (positive : validError .macos err) (owners : Address → Option Nat)
-    (idle : IdleArea (context s exports p))
-    (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
-    (socket : ∀ a, Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a → Apart a (s.readReg64 .x0) 8) :
+    (idle : IdleArea watch (context s exports p))
+    (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p))
+    (socket : ∀ a, (Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a ∨ watch a) → Apart a (s.readReg64 .x0) 8) :
     let c := context s exports p
     let k := l.advance c timebaseImport
     let xs := firstPath s (l.flags timebaseImport.pointerSlot)
@@ -80,7 +82,8 @@ theorem Execution.no_set_physical {flags : BitVec 16} {nz : flags ≠ 0} {bad : 
       Physical s exports api l.binder samples l.writes trace xs
         (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
         ((checks ++ pollChecks c old abi r reg result wait output) ++

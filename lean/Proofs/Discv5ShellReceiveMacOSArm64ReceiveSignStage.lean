@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceivePost
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -25,10 +27,10 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 
 theorem receive_sign_stage (h : Active c s) (pc : s.pc = sitePC c.base 189)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     let pos := if (s.readReg64 .x0).getLsbD 63 then 209 else 190
     let t := s.setPC (sitePC c.base pos)
-    Active c t ∧ Stage c s t l l 1 [] := by
+    Active c t ∧ Stage watch c s t l l 1 [] := by
   have sign := receive_sign_step (s := s) h.loans.idle.image h.live
     (pc ▸ h.loans.idle.outside receiveSignSlot) pc
   have skip : s.pc + 80 = sitePC c.base 209 := by

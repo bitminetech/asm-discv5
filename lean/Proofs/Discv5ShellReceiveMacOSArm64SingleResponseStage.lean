@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SingleRouteStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,10 +33,10 @@ theorem single_response_stage {u : State} {poll : SocketPoll mode}
     (h : Active c s) (space : PollSpace c.base c.stop c.exports s c.process)
     (call : PollBoundary c.base c.stop c.exports s u c.process)
     (response : PollReply poll c.process u r) (abi : ABICompletion)
-    (current : LoadedAt c (resume u abi r) l) (area : LoadArea c) :
+    (current : LoadedAt c (resume u abi r) l) (area : LoadArea watch c) :
     let v := afterPoll c.base u poll abi r
     Active c v ∧ SavedFrame s v ∧ Kept s v ∧ EventApart v ∧
-      Stage c (resume u abi r) v l l 2 [] := by
+      Stage watch c (resume u abi r) v l l 2 [] := by
   obtain ⟨_,_,_,live,saved,kept,grants,apart,_⟩ := poll_continuation abi space call response
   let v := afterPoll c.base u poll abi r
   have post : Active c v := by

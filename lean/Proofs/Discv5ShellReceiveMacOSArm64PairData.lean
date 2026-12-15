@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64RegistrationStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -23,8 +25,8 @@ namespace Timer
 variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Service.Site n op}
     {arg : Request} {abi : ABICompletion} {r : ServiceReturn} {tr : List Observation} {l : Loader}
 
-def SocketArea (c : Context) (s : State) :=
-  ∀ a, Binding.LoaderByte (c.base-Linked.base) c.sp a → Apart a (s.readReg64 (.gpr 19)) 8
+def SocketArea (watch : Address → Prop) (c : Context) (s : State) :=
+  ∀ a, (Binding.LoaderByte (c.base-Linked.base) c.sp a ∨ watch a) → Apart a (s.readReg64 (.gpr 19)) 8
 
 theorem poll_data {a : Address} (s : State) (frame : Apart a s.sp 272)
     (fd : Apart a (s.readReg64 (.gpr 19)) 8) (i : Fin 8) :
@@ -41,8 +43,8 @@ theorem poll_data {a : Address} (s : State) (frame : Apart a s.sp 272)
 
 theorem pair_setup_stage (a : Area c) (x : WritePoint c s 82)
     (read : s.mem.canRead (s.readReg64 (.gpr 19)) 8 = true)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s) :
-    Stage c s (pollArgs s 8) l l 8 [] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s) :
+    Stage watch c s (pollArgs s 8) l l 8 [] := by
   obtain ⟨block,_⟩ := poll_block a x read
   have delta : Changes (localWrite c) s.mem (pollArgs s 8).mem := by
     have frame : Changes.Allows (localWrite c) s.sp 272 := by

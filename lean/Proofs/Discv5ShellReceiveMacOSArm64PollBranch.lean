@@ -18,7 +18,7 @@ theorem poll_test {base stop : Address} {s : State}
     (outside : ∀ i : Slot, sitePC base i.val ≠ stop) (pc : s.pc = sitePC base 176) :
     let result := s.readReg .W32 .x0
     let dest := if result.getLsbD 31 then 209 else if result = 0 then 178 else 180
-    ∃ trace, trace.length ≤ 2 ∧ Segment base stop s trace (s.setPC (sitePC base dest)) := by
+    ∃ trace, trace.length ≤ 2 ∧ (∀ o ∈ trace, o.read = none ∧ o.write = none) ∧ Segment base stop s trace (s.setPC (sitePC base dest)) := by
   have first := linked_step (stop := stop) loaded running (pc ▸ outside ⟨176, by decide⟩)
     ⟨176, by decide⟩ pc (instruction := pollSign) (by decide +kernel)
   have sign : (linkedProgram base).evalInst pollSign s =
@@ -30,7 +30,8 @@ theorem poll_test {base stop : Address} {s : State}
   split
   · rename_i failed
     rw [if_pos failed, pc] at first
-    refine ⟨[observe pollSign s], by simp, ?_⟩
+    refine ⟨[observe pollSign s], by simp, ?_, ?_⟩
+    · intro o m; obtain rfl := List.mem_singleton.mp m; exact ⟨rfl,rfl⟩
     simpa [sitePC, BitVec.add_assoc, BitVec.reduceAdd] using first
   · rename_i ok
     rw [if_neg ok] at first
@@ -61,6 +62,9 @@ theorem poll_test {base stop : Address} {s : State}
         rw [pc]
         simp [sitePC, BitVec.add_assoc, BitVec.reduceAdd]
     rw [route] at second
-    exact ⟨_,by simp,first.append second⟩
+    refine ⟨_,by simp,?_,first.append second⟩
+    intro o m
+    simp only [List.mem_append,List.mem_singleton] at m
+    rcases m with rfl|rfl <;> exact ⟨rfl,rfl⟩
 
 end Discv5.ShellReceive.MacOS.ARM64

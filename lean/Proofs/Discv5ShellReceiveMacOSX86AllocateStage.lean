@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86AreaVisit
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -49,7 +51,7 @@ theorem allocate_stage (a : Layout s process) (h : At s exports u 429)
     (held : Held s process old q 0 u.mem) (fd : u.mem.readSize .d (sp s+152) = x)
     (b : PairBounds x q.fd.toBitVec size) (bad : canonical (s.rip+580) = true)
     (abi : SetABI) (reply : Return) (delta : Protect s exports (allocMem s u.mem) reply.memory)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
     {outside : Val → Prop}
     (keep : ∀ j ∈ intelImages, ∀ pending, (pending = true → j.eager = false) →
       Binding.Footprint s.rip j pending outside)
@@ -62,7 +64,7 @@ theorem allocate_stage (a : Layout s process) (h : At s exports u 429)
       At s exports v (if reply.value = 0 then 580 else 486) ∧ v.mem = reply.memory ∧
       v.regs.rax = reply.value ∧ v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧
       v.regs.r15 = high x q.fd.toBitVec ∧
-      Stage s exports u v l (l.allocating s exports) 25
+      Stage watch s exports u v l (l.allocating s exports) 25
         (allocationChecks s process old abi x q.fd.toBitVec effect) := by
   obtain ⟨front,w,run,n,point,_,mem,e,f,tick,args,lead⟩ :=
     select_enter_stage a h held fd b abi.guard current area

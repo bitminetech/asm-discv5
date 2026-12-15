@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64Attach
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -52,16 +54,16 @@ theorem poll_stage (e : TimerLoans s api exports p) (entry : Entry s u exports p
     (reg : Registration samples.origin due) (result : RegisterOutput reg)
     (receipt : reg.copyout = some (registrationReceipt 0))
     (wait : ABICompletion) (out : PairOutput poll)
-    (current : LoadedAt (context s exports p) u l) (area : LoadArea (context s exports p))
-    (handler : HandlerArea (context s exports p))
-    (socket : ∀ a, Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a → Apart a (s.readReg64 .x0) 8) :
+    (current : LoadedAt (context s exports p) u l) (area : LoadArea watch (context s exports p))
+    (handler : HandlerArea watch (context s exports p))
+    (socket : ∀ a, (Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a ∨ watch a) → Apart a (s.readReg64 .x0) 8) :
     let c := context s exports p
     ∃ timed z, ThroughPoll s api exports p samples due old abi r reg result wait poll out ⟨start,timed⟩ z ∧
       timed.length ≤ 74 ∧ SavedFrame (Now.childState s) z ∧ Active c z ∧
       ReleaseSpace c z.mem old q ∧ TimerMemory s z p ∧ PairRoute c z poll ∧ z.readReg64 (.gpr 23) = 0 ∧
       Armed old table q due ∧ Owns (reserve table q) req.socket ∧
       reg.timer.Due due ∧ reg.timer.ActivationValid samples.origin ∧
-      Stage c u z l (l.polled c) 122 (pollChecks c old abi r reg result wait out) := by
+      Stage watch c u z l (l.polled c) 122 (pollChecks c old abi r reg result wait out) := by
   let c := context s exports p
   obtain ⟨thread,_⟩ := layout.keep entry.atWait
   have writable := ((wait_changes p entry.atWait).writable _ _).trans e.wait.frame
@@ -79,7 +81,7 @@ theorem poll_stage (e : TimerLoans s api exports p) (entry : Entry s u exports p
   have effect := installed.effect (abi := abi) (state.args.trans args) mem
   have fd := effect.socket_word b apart
   obtain ⟨pc,clean⟩ := installed_timer dest receipt
-  have separate : SocketArea c v := by
+  have separate : SocketArea watch c v := by
     intro addr m
     rw [effect.socket];exact socket addr m
   obtain ⟨tail,z,path,j,live,saved,keep,route,err,delta,last⟩ :=

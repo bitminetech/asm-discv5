@@ -96,7 +96,7 @@ theorem receive_transferred_exit {s u : Cpu} {req : ReceiveRequest} {exports : S
     ⟨⟨resumed.image,resumed.saved⟩, stack.trans h.sp, df.trans forward, h.outside, grant.unsupported,
       grant.jump, h.valid, by rw [event]; exact grant.header, by rw [event]; exact grant.packet,
       by rw [event]; exact grant.padding _ fit⟩
-  obtain ⟨tail, out, final, n, restored, bytes⟩ := sender_finished loans next preserved.1 fit
+  obtain ⟨tail, out, final, n, _, restored, bytes⟩ := sender_finished loans next preserved.1 fit
   obtain ⟨childPC, childRet, _⟩ := sender_link rpc active grant.child
   exact ⟨front, suffix, tail, t, out, call, stub, name, setup, k, childPC, childRet, done, grants, bound, final,
     n, restored, frame, status, address, length, event, bytes⟩

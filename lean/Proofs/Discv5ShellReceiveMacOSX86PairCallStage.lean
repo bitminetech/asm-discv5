@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86PairData
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -25,11 +27,11 @@ variable {process : ProcessView} {old : CancelState} {q : Queue}
     {due origin : Nat} {poll : PairPollResult due origin}
 
 theorem pair_setup_stage (a : Layout s process) (h : At s exports u 334) (held : Held s process old q 0 u.mem)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) (socket : SocketArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) (socket : SocketArea watch s) :
     ∃ tr w, PairSetup s u q tr w ∧ tr.length = 7 ∧ At s exports w 383 ∧
       Held s process old q 0 w.mem ∧ w.mem = pairRecord s u.mem ∧
       w.regs.r13 = u.regs.r13 ∧ w.regs.r14 = u.regs.r14 ∧ stackRequest .poll w = pairArgs s ∧
-      Stage s exports u w l l 7 [] := by
+      Stage watch s exports u w l l 7 [] := by
   obtain ⟨pre,v,k,run,point,mem,e,f⟩ := pair_store a h held
   obtain ⟨body,w,n,path,post,same,e',f',arg⟩ := pair_arguments a point
   have write := same.trans mem
@@ -46,14 +48,14 @@ def pairCheck (s : Cpu) (p : ProcessView) (out : PairOutput poll) (abi : NativeV
 
 theorem pair_call_stage (a : Layout s p) (h : At s exports u 334)
     (held : Held s p old q 0 u.mem) (abi : NativeVolatile) (out : PairOutput poll)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s) :
     ∃ pre call x y, PairSetup s u q pre x ∧
       Invocation s exports Site.pair x (pairArgs s) abi (pairReply s p x.mem out) call y ∧
       (pre ++ call).length = 9 ∧ At s exports y 388 ∧ y.regs.rax = out.value ∧
       y.regs.r14 = u.regs.r14 ∧ y.regs.r13 = u.regs.r13 ∧
       x.mem = pairRecord s u.mem ∧ y.mem = pairMemory s p (pushed s 383 x.mem) poll ∧
       Held s p old q 0 y.mem ∧
-      Stage s exports u y l (l.advance s exports Site.pair.image) 14 [pairCheck s p out abi] := by
+      Stage watch s exports u y l (l.advance s exports Site.pair.image) 14 [pairCheck s p out abi] := by
   obtain ⟨pre,x,body,n,point,keep,mem,e,f,args,first⟩ :=
     pair_setup_stage a h held current area socket
   obtain ⟨delta,kept⟩ := pair_post a keep poll

@@ -35,7 +35,7 @@ theorem sender_transition {base stop : Address} {s : State}
     (image : Loaded Linked.words base s.mem) (running : s.status = .Running)
     (pc : s.pc = LocalCall.endpoint.link base)
     (away : ∀ i : Fin 2, sitePC base (senderStatusSlot i).val ≠ stop) :
-    ∃ trace, trace.length = 2 ∧ Segment base stop s trace (senderOutput s) := by
+    ∃ trace, trace.length = 2 ∧ (∀ o ∈ trace, o.read = none ∧ o.write = none) ∧ Segment base stop s trace (senderOutput s) := by
   rw [endpoint_continuation_is_sender_status] at pc
   exact sender_status_segment image running pc away
 
@@ -53,6 +53,9 @@ def emittedOutput (s : State) : State :=
 
 set_option maxRecDepth 6000 in
 set_option maxHeartbeats 3000000 in
+def SenderAccess (s : State) (o : Discv5.ShellSockaddr.ARM64.Observation) :=
+  PacketAccess (s.readReg64 (.gpr 21)) s.sp o ∨ o ∈ idleAccess (senderOutput s)
+
 theorem sender_finished {base stop : Address} {s : State}
     (image : Loaded Linked.words base s.mem) (running : s.status = .Running)
     (pc : s.pc = LocalCall.endpoint.link base)
@@ -65,7 +68,7 @@ theorem sender_finished {base stop : Address} {s : State}
     let out := s.readReg64 (.gpr 21)
     let length := s.readReg64 (.gpr 22)
     let result := emittedOutput s
-    ∃ trace, trace.length ≤ 47 ∧ Segment base stop s trace result ∧
+    ∃ trace, trace.length ≤ 47 ∧ (∀ o ∈ trace, SenderAccess s o) ∧ Segment base stop s trace result ∧
       result.readReg64 .x0 = 0 ∧ result.status = .Running ∧
       (if s.readReg64 .x0 = 0 then idleWritten (senderOutput s) else packetPadded (senderOutput s)).sp = s.sp ∧
       result.mem = if s.readReg64 .x0 = 0 then
@@ -75,7 +78,7 @@ theorem sender_finished {base stop : Address} {s : State}
           (out + 56 + length) (List.replicate (tailPadding length.toNat) 0) := by
   let begin := senderOutput s
   obtain ⟨next, memory, errno, output, length, alive, sp⟩ := sender_output_effect base s pc
-  obtain ⟨front, frontCount, prefixRun⟩ := sender_transition image running pc statusAway
+  obtain ⟨front, frontCount, quiet, prefixRun⟩ := sender_transition image running pc statusAway
   have loaded : Loaded Linked.words base begin.mem := memory ▸ image
   have active : begin.status = .Running := alive.trans running
   have stack : begin.spAligned = true := by
@@ -102,10 +105,18 @@ theorem sender_finished {base stop : Address} {s : State}
       have grant := Discv5.Action.ARM64.slice_write _ _ _ 0 24 loans.writable (by decide)
       change s.mem.canWrite (s.readReg64 (.gpr 21) + 0#64) 24 = true at grant
       rwa [BitVec.add_zero] at grant
-    obtain ⟨suffix, count, finished, writes, status⟩ :=
-      idle_return_segment loaded active next idleAway returnAway separate writable stack saved
+    let suffix := idleAccess begin ++ returnAccess (idleWritten begin)
+    have count : suffix.length = 11 := rfl
+    obtain ⟨finished, writes, status⟩ :=
+      idle_return_exact loaded active next idleAway returnAway separate writable stack saved
     have result : emittedOutput s = returnState (idleWritten begin) := by rw [emittedOutput, if_pos zero]
-    refine ⟨front ++ suffix, by simp [frontCount, count], result.symm ▸ prefixRun.append finished, ?_, ?_, ?_, ?_⟩
+    refine ⟨front ++ suffix, by simp [frontCount, count], ?_, result.symm ▸ prefixRun.append finished, ?_, ?_, ?_, ?_⟩
+    · intro o ho
+      rcases List.mem_append.mp ho with head|tail
+      · exact .inl (.inl ⟨(quiet o head).1,.inl (quiet o head).2⟩)
+      rcases List.mem_append.mp tail with idle|last
+      · exact .inr idle
+      exact .inl (.inr (.inr ⟨idleWritten begin,sp,last⟩))
     · rw [result]
       exact status
     · rw [result]
@@ -124,13 +135,20 @@ theorem sender_finished {base stop : Address} {s : State}
       rw [output]
       exact loans.nonWrapping
     have bounded : (begin.readReg64 (.gpr 22)).toNat ≤ 1280 := by rwa [length]
-    obtain ⟨suffix, count, finished, writes, status, paddedSP, paddedLive⟩ :=
+    obtain ⟨suffix, count, packet, finished, writes, status, paddedSP, paddedLive⟩ :=
       packet_return_segment loaded active next headerAway padAway returnAway separate writable bounded
         wraps stack saved
     have result : emittedOutput s = returnState (packetPadded begin) := by rw [emittedOutput, if_neg zero]
-    refine ⟨front ++ suffix, ?_, result.symm ▸ prefixRun.append finished, ?_, ?_, ?_, ?_⟩
+    refine ⟨front ++ suffix, ?_, ?_, result.symm ▸ prefixRun.append finished, ?_, ?_, ?_, ?_⟩
     · rw [List.length_append, frontCount]
       omega
+    · intro o ho
+      rcases List.mem_append.mp ho with head|tail
+      · exact .inl (.inl ⟨(quiet o head).1,.inl (quiet o head).2⟩)
+      apply Or.inl
+      have data := packet o tail
+      rw [output,sp] at data
+      exact data
     · rw [result]
       exact status
     · rw [result]

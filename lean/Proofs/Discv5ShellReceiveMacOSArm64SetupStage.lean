@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64EnableStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,9 +35,9 @@ theorem setup_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 41)
     (read : s.mem.canRead (c.sp+224) 4 = true) (frame : s.mem.canWrite c.sp 272 = true)
     (area : ThreadArea c s.mem) (old : CancelState) (abi : SetupABI)
     (r : QueueOutput) {q : Queue} (opened : r.opened q)
-    (current : LoadedAt c s l) (load : LoadArea c) (handler : HandlerArea c) :
+    (current : LoadedAt c s l) (load : LoadArea watch c) (handler : HandlerArea watch c) :
     ∃ trace t, SetupRun c s old abi r trace t ∧ trace.length = 31 ∧ Callable c s t old r ∧
-      Stage c s t l (l.setup c) 63 (setupChecks c old abi r) := by
+      Stage watch c s t l (l.setup c) 63 (setupChecks c old abi r) := by
   obtain ⟨a₁,v,path,n,f,first⟩ := acquire_stage a h pc read old abi.acquire r current load
   have site := f.pc
   rw [queueDest,QueueOutput.nonnegative opened] at site

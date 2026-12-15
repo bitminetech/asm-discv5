@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReceiptStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -25,9 +27,9 @@ variable {origin due : Nat} {process : ProcessView} {reg : Registration origin d
 
 theorem data_route_stage (h : At s exports u 309) (a : Layout s process) (t : Targets s)
     (sign : errorBit u = false) (value : Val) (data : u.mem.readSize .q (sp s+80) = value)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, tr.length = 6 ∧ Segment s.rip (continuation s) u tr v ∧ v.mem = u.mem ∧ v.regs.r14 = 0 ∧
-      At s exports v (if value = 0 then 334 else 598) ∧ v.regs.r13 = value ∧ Stage s exports u v l l 6 [] := by
+      At s exports v (if value = 0 then 334 else 598) ∧ v.regs.r13 = value ∧ Stage watch s exports u v l l 6 [] := by
   obtain ⟨front,w,k,run,point,mem,zero⟩ := sign_branch h a t.lookup
   rw [sign] at point
   obtain ⟨tail,v,n,body,post,keep,ready,code⟩ := receipt_branch point a t.release
@@ -38,9 +40,9 @@ theorem data_route_stage (h : At s exports u 309) (a : Layout s process) (t : Ta
 
 theorem registration_route_stage (h : At s exports u 309) (a : Layout s process)
     (t : Targets s) (f : checkReceipt s process u reg)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, tr.length ≤ 6 ∧ Segment s.rip (continuation s) u tr v ∧ v.mem = u.mem ∧
-      v.regs.r14 = 0 ∧ RegistrationRoute s exports process v reg ∧ Stage s exports u v l l 6 [] := by
+      v.regs.r14 = 0 ∧ RegistrationRoute s exports process v reg ∧ Stage watch s exports u v l l 6 [] := by
   cases reg with
   | systemError err valid =>
     obtain ⟨sign,read⟩ := f

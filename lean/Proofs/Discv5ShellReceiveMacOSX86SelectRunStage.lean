@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectRouteStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -38,11 +40,11 @@ theorem select_run_stage (a : Layout s process) (t : SetTargets s) (targets : Ta
     (h : At s exports u 429) (held : Held s process old q 0 u.mem) (fd : u.mem.readSize .d (sp s+152) = x)
     (b : PairBounds x q.fd.toBitVec size) (space : SetSpace s process p x q.fd.toBitVec)
     (zero : u.regs.r14 = 0) (choice : SetABI) (abi : SelectABI) (out : SelectOutput result)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (handler : HandlerArea s process) (heap : BitmapArea s process p x q.fd.toBitVec) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (handler : HandlerArea watch s process) (heap : BitmapArea watch s process p x q.fd.toBitVec) :
     ∃ tr v, SelectRun s u exports process old q p x choice abi out tr v ∧ tr.length ≤ 38 ∧
       Held s process old q p v.mem ∧ v.regs.r13 = u.regs.r13 ∧ SelectRoute s exports process v result ∧
-      Stage s exports u v l (l.selected s exports) 58 (selectChecks s process old q choice abi p x out) := by
+      Stage watch s exports u v l (l.selected s exports) 58 (selectChecks s process old q choice abi p x out) := by
   obtain ⟨pre,w,run,k,point,ready,e,f,args,lead⟩ :=
     to_select_stage a t h held fd b space choice abi.enable current area heap
   obtain ⟨safe,keep⟩ := selected_frame (exports := exports) a space ready result

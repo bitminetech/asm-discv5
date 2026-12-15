@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64Interrupted
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -38,7 +40,7 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
-def AtRegisterCall (s : State) (exports : String → Address) (api : Address)
+def AtRegisterCall (watch : Address → Prop) (s : State) (exports : String → Address) (api : Address)
     (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
     (req : ReceiveRequest) (table : DescriptorTable) (q : Queue) (old : CancelState)
     (r : QueueOutput) (due : Nat) (abi : SetupABI) : Prop :=
@@ -60,7 +62,8 @@ def AtRegisterCall (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace xs
       (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
       (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
       ys more (changeBytes (j.setup c).writes z) (checks ++ setupChecks c old abi r) ∧
     Physical s exports api l.binder samples l.writes trace (xs ++ ys)
@@ -74,7 +77,9 @@ def AtRegisterCall (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
       (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) ++ more) ++ (j.setup c).events c Service.installTimer.image)
-      native
+      native ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ (j.setup c).events c Service.installTimer.image, SafeBoundary watch s.pc e)
 
 theorem Execution.registration_physical (h : Execution s exports api samples trace actions t)
     (e : TimerLoans s api exports p) (layout : ExportLayout s.pc exports)
@@ -83,8 +88,8 @@ theorem Execution.registration_physical (h : Execution s exports api samples tra
     (head : HeadLayout s exports p q) (frame : s.mem.canRead (savedBase s) 272 = true)
     (fresh : Fresh table q) (owner : Owns table req.socket)
     (old : CancelState) (abi : SetupABI) (install : ABICompletion) (opened : r.opened q)
-    (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p)) :
-    AtRegisterCall s exports api samples l trace p req table q old r due abi := by
+    (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p)) :
+    AtRegisterCall watch s exports api samples l trace p req table q old r due abi := by
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e.wait layout last init area
   obtain ⟨start,u,front,_,entry⟩ := timer_start e mode
   obtain ⟨j,checks,choice,first⟩ := decision_stage front pre entry.active loaded area
@@ -97,7 +102,7 @@ theorem Execution.registration_physical (h : Execution s exports api samples tra
     ⟨front,entry,run,state⟩
   have space := setup.release head opened frame
   obtain ⟨ys,more,bound,cert,path⟩ := (first.append stage).attach scaled
-  obtain ⟨tail,native,m,enter,arg,mem,support,steps⟩ :=
+  obtain ⟨tail,native,m,enter,arg,mem,support,steps,tailSafe,bindSafe⟩ :=
     registration_arrival e.area ⟨state.active,state.pc,state.access⟩ space.close.queue stage.loaded area install
   rw [space.fd] at arg
   have effect := record_work ctx v.mem (v.readReg64 (.gpr 24))
@@ -108,7 +113,7 @@ theorem Execution.registration_physical (h : Execution s exports api samples tra
   refine ⟨w,dest,j,checks,v,ys,more,tail,native,pre,choice,by rw [state.tick];exact entry.tick,
     owns_queue old fresh,reserve_preserves_socket table q req.socket fresh owner,
     fun enabled => Lifetime.cancel_before_arm enabled fresh,by simp only [List.length_append];omega,
-    pc,args,beginning,scaled,cert,path,enter,arg,mem,?_,path.append steps⟩
+    pc,args,beginning,scaled,cert,path,enter,arg,mem,?_,path.append steps,tailSafe,bindSafe⟩
   rw [mem]
   exact (clean.edited area handler support).ready e.area state.active.slide space.tls
 

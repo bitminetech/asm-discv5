@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceivingPhysical
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -35,7 +37,7 @@ variable {api : Address} {exports : String → Address} {p : ProcessView}
     {samples : ClockSamples} {trace : Trace} {actions : List Action}
     {poll : SocketPoll (samples.wait s)} {output : PollOutput}
 
-def AtSingleReceive (s : State) (exports : String → Address) (api : Address)
+def AtSingleReceive (watch : Address → Prop) (s : State) (exports : String → Address) (api : Address)
     (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
     (req : ReceiveRequest) (wait : ABICompletion) (output : PollOutput) : Prop :=
   let c := context s exports p
@@ -52,7 +54,8 @@ def AtSingleReceive (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace xs
       (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
       (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
       ys more (changeBytes (j.advance c pollImport).writes z)
       (checks ++ [singleCheck c ((s.mem.read64 (s.readReg64 .x0)).truncate 32)
@@ -66,18 +69,20 @@ def AtSingleReceive (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
       (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) ++ more) ++ (j.advance c pollImport).events c receiveImport)
-      native
+      native ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ (j.advance c pollImport).events c receiveImport, SafeBoundary watch s.pc e)
 
 theorem Execution.single_receiving_physical
     (h : Execution s exports api samples trace actions t)
     (e : WaitLoans s api exports p) (layout : ExportLayout s.pc exports)
     (last : ExternalPC s.pc t.pc) (init : InitialLoader s exports p l)
-    (area : LoadArea (context s exports p)) (socket : SocketBytes s) (b : Buffers s p req)
+    (area : LoadArea watch (context s exports p)) (socket : SocketBytes watch s) (b : Buffers s p req)
     (single : samples.wait s = .immediate ∨ samples.wait s = .infinite)
     (tls : ∀ i < 272, Apart (savedBase s + BitVec.ofNat 64 i) p.errnoAddress 4)
     (wait : ABICompletion) (native : output.Matches poll)
     (ready : pollDest poll = 180) (receive : ABICompletion) :
-    AtSingleReceive s exports api samples l trace p req wait output := by
+    AtSingleReceive watch s exports api samples l trace p req wait output := by
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e layout last init area
   obtain ⟨u,j,checks,choice,header,active,space,target,access,fd,first⟩ :=
     single_decision e pre loaded area socket b
@@ -86,7 +91,7 @@ theorem Execution.single_receiving_physical
   obtain ⟨ys,more,bound,cert,path⟩ := (first.append stage).attach scaled
   let ctx := context s exports p
   let v := afterPoll s.pc call poll wait r
-  have accessV : SocketArea ctx v := by
+  have accessV : SocketArea watch ctx v := by
     intro a m
     rw [show v.readReg64 (.gpr 19) = s.readReg64 .x0 from kept.socket.trans header.context]
     exact socket a m
@@ -94,11 +99,11 @@ theorem Execution.single_receiving_physical
   rw [fd] at cert
   have frame := ready_frame wait header space boundary response ready
   have entry := datagram_grant e b frame b.context
-  obtain ⟨tail,dst,n,enter,arg,size,_,run,_⟩ :=
+  obtain ⟨tail,dst,n,enter,arg,size,_,run,tailSafe,bindSafe,_⟩ :=
     receive_arrival entry frame.stack frame.event stage.loaded area accessV receive
   rw [binder] at run
   exact ⟨w,dest,j,checks,v,ys,more,tail,dst,pre,choice,frame,
-    by simp only [List.length_append];omega,pc,args,beginning,scaled,cert,path,enter,arg,size,path.append run⟩
+    by simp only [List.length_append];omega,pc,args,beginning,scaled,cert,path,enter,arg,size,path.append run,tailSafe,bindSafe⟩
 
 end Timer
 

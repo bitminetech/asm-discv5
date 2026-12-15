@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64RegistrationCut
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -34,14 +36,16 @@ theorem enable_arrival (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 
     (read : s.mem.canRead (c.sp+224) 4 = true) (frame : s.mem.canWrite c.sp 272 = true)
     (area : ThreadArea c s.mem) (old : CancelState) (abi : SetupABI)
     (r : QueueOutput) {q : Queue} (opened : r.opened q)
-    (current : LoadedAt c s l) (load : LoadArea c) (handler : HandlerArea c) :
-    ∃ u xs dest, Stage c s u l (l.beforeEnable c) 40 (beforeEnableChecks c old abi r) ∧
+    (current : LoadedAt c s l) (load : LoadArea watch c) (handler : HandlerArea watch c) :
+    ∃ u xs dest, Stage watch c s u l (l.beforeEnable c) 40 (beforeEnableChecks c old abi r) ∧
       xs.length ≤ 23 ∧ dest.pc = c.exports (NativeService.common .cancellationState).symbol ∧
       request (.common .cancellationState) dest = .common (.cancelState (cancelWord old) 0) ∧
       dest.mem = Binding.overlay (l.setup c).writes (linkedMemory c (storedQueue c s old r)) ∧
       Binding.Supported (c.base-Linked.base) c.sp (l.setup c).writes ∧
       Binding.Run c.base c.stop l.binder c.exports (changeBytes (l.beforeEnable c).writes u) xs
-        ((l.beforeEnable c).events c Service.enableTimer.image) dest := by
+        ((l.beforeEnable c).events c Service.enableTimer.image) dest ∧
+      (∀ o ∈ xs, SafeAccess watch o) ∧
+      (∀ e ∈ (l.beforeEnable c).events c Service.enableTimer.image, SafeBoundary watch c.base e) := by
   obtain ⟨_,v,_,_,f,first⟩ := acquire_stage a h pc read old abi.acquire r current load
   have site := f.pc
   rw [queueDest,QueueOutput.nonnegative opened] at site

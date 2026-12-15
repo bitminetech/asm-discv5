@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64MaskStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -29,8 +31,8 @@ def restoreCheck (c : Context) (old : CancelState) (abi : ABICompletion) : Contr
     c.sp (sitePC c.base 158) abi (fun dest reply => reply = restoreReply c dest)
 
 theorem restore_lead {old : CancelState} (h : Active c s) (saved : SavedMode c s old)
-    (pc : s.pc = sitePC c.base 155) (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s (restoreArgs s) l l 2 [] := by
+    (pc : s.pc = sitePC c.base 155) (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s (restoreArgs s) l l 2 [] := by
   let ins : Instr := .ldr .W32 .W32 false .x0 (.Offset .sp 224)
   have first := h.step pc ins (by decide) (by decide +kernel)
   have effect : (linkedProgram c.base).evalInst ins s = loadMode s :=
@@ -50,12 +52,12 @@ theorem restore_lead {old : CancelState} (h : Active c s) (saved : SavedMode c s
 
 theorem restore_stage {old : CancelState} (h : Active c s) (saved : SavedMode c s old)
     (pc : s.pc = sitePC c.base 155) (abi : ABICompletion)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, RestoreRun c s old abi trace t ∧ trace.length = 6 ∧ Active c t ∧
       t.pc = sitePC c.base 158 ∧ Frame s t ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      Stage c s t l (l.advance c Service.restore.image) 14 [restoreCheck c old abi] := by
+      Stage watch c s t l (l.advance c Service.restore.image) 14 [restoreCheck c old abi] := by
   obtain ⟨front,n,path,active,site,frame,args,ready,err⟩ := restore_setup h saved pc
   obtain ⟨stub,t,m,call,post⟩ :=
     invoke Service.restore active site _ args abi (restoreReply c s)

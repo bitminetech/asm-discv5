@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SenderChildStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -28,7 +30,7 @@ open Discv5.ShellEndpoint.ARM64 (input output)
 open Discv5.ShellReceive (eventCapacity)
 open Discv5.ShellSockaddr.ARM64 (Within)
 
-theorem LoadedAt.event_write (h : LoadedAt c s l) (a : ReceiveArea c)
+theorem LoadedAt.event_write (h : LoadedAt c s l) (a : ReceiveArea watch c)
     (mem : ∀ p, ¬Within c.event eventCapacity p → t.mem.cells p = s.mem.cells p)
     (perm : ∀ p, t.mem.perm p = s.mem.perm p) : LoadedAt c t l := by
   refine ⟨h.table.move (keep := fun p => ¬receiveWrite c p)
@@ -41,7 +43,7 @@ theorem LoadedAt.event_write (h : LoadedAt c s l) (a : ReceiveArea c)
     | zero => rfl
     | succ n ih => simp only [Memory.allPerm,perm,ih]
 
-theorem LoadedAt.endpoint (h : LoadedAt c s l) (a : ReceiveArea c)
+theorem LoadedAt.endpoint (h : LoadedAt c s l) (a : ReceiveArea watch c)
     (args : Action.endpoint (input s) (output s) s.sp = endpointAction c)
     (frame : Discv5.ShellEndpoint.ARM64.Frame s t) : LoadedAt c t l := by
   have addr : output s = c.event+16 := (Action.endpoint.inj args).2.1

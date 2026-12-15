@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64IdleData
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -28,7 +30,7 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 open Discv5.ShellNow.ARM64.System (Loaded)
 open Discv5.ENREndpoint.ARM64 (allPerm_same canRead_same read32_same)
 
-theorem LoadedAt.exit_image (h : LoadedAt c t l) (area : LoadArea c)
+theorem LoadedAt.exit_image (h : LoadedAt c t l) (area : LoadArea watch c)
     (image : Loaded Linked.words c.base t.mem) :
     Loaded Linked.words c.base (changeBytes l.writes t).mem := by
   intro i
@@ -39,7 +41,7 @@ theorem LoadedAt.exit_image (h : LoadedAt c t l) (area : LoadArea c)
     h.support.outside _ (fun m => area.code _ m i k hk rfl)
   exact ⟨align,(allPerm_same _ _ _ kept).trans exec,(read32_same _ kept).trans word⟩
 
-theorem LoadedAt.exit_loans (h : LoadedAt c t l) (area : LoadArea c)
+theorem LoadedAt.exit_loans (h : LoadedAt c t l) (area : LoadArea watch c)
     (stack : t.sp = c.sp) (a : OutputLoans c.base t) :
     OutputLoans c.base (changeBytes l.writes t) := by
   obtain ⟨_,sp,_,regs⟩ := exit_fields t l.writes
@@ -54,7 +56,7 @@ theorem LoadedAt.exit_loans (h : LoadedAt c t l) (area : LoadArea c)
     intro j hj
     apply h.support.outside
     intro m
-    have frame := (area.data _ m).1
+    have frame := (area.data _ (.inl m)).1
     rw [← stack] at frame
     exact (frame.subspan (8*i.val) 8 (by have := i.isLt;omega)) j hj rfl
 

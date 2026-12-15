@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64Stage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -28,7 +30,7 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 theorem Invocation.nested_physical (h : Invocation c site s arg abi r tr t)
     (active : Cleanup.Entry c s) (stack : s.sp = c.sp-16) (aligned : s.spAligned = true)
-    (load : LoadedAt c s l) (a : LoadArea c) (room : NestedArea c) (write : NestedWrite c s.mem) :
+    (load : LoadedAt c s l) (a : LoadArea watch c) (room : NestedArea c) (write : NestedWrite c s.mem) :
     let i := site.image
     let target := c.exports i.symbol
     let stub := changeBytes (l.trimmed c).writes (Service.branch site c.base s)

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PairCallStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -30,11 +32,11 @@ theorem flags_route_stage (h : Active c s) (pc : s.pc = sitePC c.base 91)
     (sign : (s.readReg .W32 .x0).getLsbD 31 = false)
     (first : s.mem.canRead (c.sp+206) 2 = true) (second : s.mem.canRead (c.sp+214) 2 = true)
     {m : Memory} {x y : BitVec 16} (mem : s.mem = reported c m x y)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, tr.length ≤ 6 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧ Frame s t ∧
       t.pc = sitePC c.base (if x ≠ 0 ∨ y = 1 then 147 else 97) ∧
       t.readReg64 (.gpr 22) = x.zeroExtend 64 ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      Stage c s t l l 6 [] := by
+      Stage watch c s t l l 6 [] := by
   have step := pair_sign h pc
   dsimp only at step
   rw [sign,if_neg (by decide : ¬false = true)] at step
@@ -67,10 +69,10 @@ theorem pair_route_stage (h : Active c s) (pc : s.pc = sitePC c.base 91)
     (second : s.mem.canRead (c.sp+214) 2 = true)
     {m : Memory} (r : PairPollResult due origin) (out : PairOutput r)
     (value : s.readReg64 .x0 = out.value) (mem : s.mem = pairMemory c m r)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, tr.length ≤ 6 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧ Frame s t ∧
       PairRoute c t r ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      Stage c s t l l 6 [] := by
+      Stage watch c s t l l 6 [] := by
   have low : s.readReg .W32 .x0 = (out.value.truncate 32).zeroExtend 64 := by rw [← value]; rfl
   have word := out.low
   cases r with

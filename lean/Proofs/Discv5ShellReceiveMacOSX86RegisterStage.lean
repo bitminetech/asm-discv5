@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86StackRun
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -31,11 +33,11 @@ def registerCheck (s : Cpu) (p : ProcessView) (q : Queue)
 
 theorem register_stage (a : Layout s process) (h : At s exports u 199)
     (held : Held s process old q 0 u.mem) (result : RegisterOutput reg) (abi : NativeVolatile)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, RegisterRun s u exports process q result abi tr v ∧ tr.length = 17 ∧
       At s exports v 309 ∧ Held s process old q 0 v.mem ∧ checkReceipt s process v reg ∧
       v.mem = registerMemory s process (pushed s 304 (registerInput s u)) reg ∧
-      Stage s exports u v l (l.advance s exports Site.arm.image) 22
+      Stage watch s exports u v l (l.advance s exports Site.arm.image) 22
         [registerCheck s process q result abi] := by
   obtain ⟨pre,x,n,run,point,init,kept⟩ := write_timer a h held
   obtain ⟨args,w,k,prep,site,mem,keep,arg⟩ := arguments a point kept

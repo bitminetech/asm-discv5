@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64RecordStack
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -23,14 +25,14 @@ namespace Timer
 variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Service.Site n op}
     {arg : Request} {abi : ABICompletion} {r : ServiceReturn} {tr : List Observation} {l : Loader}
 
-theorem Stage.widen {k : Loader} {f : List Contract} {m : Nat} (h : Stage c s t l k n f)
-    (fit : n ≤ m) : Stage c s t l k m f := by
+theorem Stage.widen {k : Loader} {f : List Contract} {m : Nat} (h : Stage watch c s t l k n f)
+    (fit : n ≤ m) : Stage watch c s t l k m f := by
   obtain ⟨xs,events,bound,run⟩ := h.path
   exact ⟨h.binder,h.loaded,xs,events,Nat.le_trans bound fit,run⟩
 
 theorem receipt_sign_stage (h : Active c s) (pc : s.pc = sitePC c.base 78)
     (run : Segment c.base c.stop s tr t) (len : tr.length = 2) (mem : t.mem = s.mem)
-    (current : LoadedAt c s l) (area : LoadArea c) : Stage c s t l l 2 [] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) : Stage watch c s t l l 2 [] := by
   apply Stage.silent run current area mem len
   obtain ⟨tail,rfl,count,back⟩ := run.uncons ⟨78,by decide⟩ pc h.loans.idle.image
     (ins := .moveWide .W32 .MOVZ (.gpr 22) 0 0) (by decide +kernel) (n := 1) len
@@ -45,7 +47,7 @@ theorem receipt_sign_stage (h : Active c s) (pc : s.pc = sitePC c.base 78)
 theorem receipt_read_stage (h : Active c s) (pc : s.pc = sitePC c.base 80)
     (read : s.mem.canRead (c.sp+128) 8 = true)
     (run : Segment c.base c.stop s tr t) (len : tr.length = 2) (mem : t.mem = s.mem)
-    (current : LoadedAt c s l) (area : LoadArea c) : Stage c s t l l 2 [] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) : Stage watch c s t l l 2 [] := by
   rw [← len]
   apply Stage.segment run current (current.same mem) area
   obtain ⟨tail,rfl,count,back⟩ := run.uncons ⟨80,by decide⟩ pc h.loans.idle.image

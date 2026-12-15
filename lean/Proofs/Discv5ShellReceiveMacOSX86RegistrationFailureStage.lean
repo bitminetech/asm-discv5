@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ErrorExitStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -47,9 +49,9 @@ theorem registration_failure_stage (e : Entry s exports p api rights req) (t : T
     (back : CleanupTargets s) (d : Decision s exports c u) (mode : waitPlan s c = .timer due)
     (old : CancelState) (abi : RegisterABI) (opened : r.opened q) (loc : Location s p q)
     (result : RegisterOutput reg) (failed : Failure reg errno) (current : LoadedAt s u exports l)
-    (area : LoadArea s p) (handler : HandlerArea s p) (output : IdleArea s) :
+    (area : LoadArea watch s p) (handler : HandlerArea watch s p) (output : IdleArea watch s) :
     ∃ z, Restored s z ∧ EventImage s z (nativeIdle errno) ∧
-      Stage s exports u z l (l.registrationFailed s exports reg) 131
+      Stage watch s exports u z l (l.registrationFailed s exports reg) 131
         (registrationFailureChecks s p old q abi r result) := by
   obtain ⟨_,_,_,w,_,_,_,ready,_,held,first⟩ :=
     setup_stage e.layout d mode e.failed old abi.timer.setup opened loc current area handler

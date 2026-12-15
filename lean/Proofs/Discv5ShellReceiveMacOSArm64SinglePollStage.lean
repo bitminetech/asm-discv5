@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SingleResponseStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,13 +33,13 @@ theorem single_poll_stage {poll : SocketPoll mode} {out : PollOutput}
     (h : Active c s) (space : PollSpace c.base c.stop c.exports s c.process)
     (target : WaitTarget c.base s mode) (single : mode = .immediate ∨ mode = .infinite)
     (tls : ∀ i < 272, Apart (c.sp + BitVec.ofNat 64 i) c.process.errnoAddress 4)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
     (abi : ABICompletion) (native : out.Matches poll) :
     ∃ call r, PollBoundary c.base c.stop c.exports s call c.process ∧
       PollReply poll c.process call r ∧
       let v := afterPoll c.base call poll abi r
       Active c v ∧ SavedFrame s v ∧ Kept s v ∧ EventApart v ∧
-        Stage c s v l (l.advance c pollImport) 22
+        Stage watch c s v l (l.advance c pollImport) 22
           [singleCheck c ((pollSocket s).truncate 32) mode abi out] := by
   obtain ⟨v,act,pc,args,data,boundary,first⟩ :=
     single_setup_stage h target single space.record current area socket

@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64HeapRelease
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -38,14 +40,14 @@ def heapReleaseChecks (c : Context) (old : CancelState) (q : Queue) (p : Address
 
 theorem heap_release_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 147)
     (space : HeapSpace c s.mem old q p) (free : FreeABI) (abi : ReleaseABI)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c)
     (room : NestedArea c) (write : NestedWrite c s.mem) :
     ∃ tr t, HeapRelease c s old q p free abi tr t ∧ tr.length = 32 ∧ Active c t ∧
       t.pc = sitePC c.base 158 ∧ SavedFrame s t ∧ Kept s t ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       Changes (closeWrites c c.sp) (unlinked c s.mem) t.mem ∧
-      Stage c s t l (l.heapReleased c) 64 (heapReleaseChecks c old q p free abi) := by
+      Stage watch c s t l (l.heapReleased c) 64 (heapReleaseChecks c old q p free abi) := by
   obtain ⟨front,v,run,n,active,site,f,count,err,first⟩ := mask_stage releaseGuard h pc old abi.guard current area
   obtain ⟨path,k,pop,awake,atCall,arg,args,ready,code,writes⟩ :=
     unlink_run active site (by rw [f.memory]; exact space.pop)

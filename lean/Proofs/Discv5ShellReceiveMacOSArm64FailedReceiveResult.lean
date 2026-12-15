@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64IdleResultStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -30,12 +32,12 @@ variable {req : ReceiveRequest}
 
 theorem failed_receive_result (e : DatagramEntry c.base c.stop s c.exports c.process req)
     (stack : s.sp = c.sp) (event : s.readReg64 (.gpr 21) = c.event)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s)
-    (output : ReceiveArea c) (idle : IdleArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
+    (output : ReceiveArea watch c) (idle : IdleArea watch c)
     (abi lookup : ABICompletion) (reply : NativeReceive req)
     {errno writes} (failed : reply.reply = .failed errno writes) :
     let k := (l.advance c receiveImport).advance c errnoImport
-    ∃ out, Stage c s out l k 46 [receiveCheck c abi reply,lookupCheck c 209 lookup] ∧
+    ∃ out, Stage watch c s out l k 46 [receiveCheck c abi reply,lookupCheck c 209 lookup] ∧
       Reloaded s out ∧ validError .macos errno ∧
       EventImage (changeBytes k.writes out).mem c.event (received .macos req reply.reply) := by
   have stage := failed_receive_stage e stack event current area socket output idle abi lookup reply failed

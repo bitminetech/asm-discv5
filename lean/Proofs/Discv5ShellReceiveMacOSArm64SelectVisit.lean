@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectOverlay
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -39,8 +41,8 @@ def selectCheck (c : Context) (p : Address) (x y : BitVec 32) (abi : ABICompleti
 theorem Invocation.select_stage {out : SelectOutput result}
     (call : Invocation c Service.selectWait s (waitSet p x y) abi (waitReply c s p x y result out) tr t)
     (h : Active c s) (data : SetImage s.mem p x.toNat y.toNat) (space : SetSpace c s.mem p x y)
-    (current : LoadedAt c s l) (area : LoadArea c) (heap : BitmapArea c p x y) :
-    Stage c s t l (l.advance c Service.selectWait.image) 12 [selectCheck c p x y abi out] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
+    Stage watch c s t l (l.advance c Service.selectWait.image) 12 [selectCheck c p x y abi out] := by
   apply Visit.stage (site := Service.selectWait)
   apply call.area_visit h current area heap.keep (select_delta ..)
   intro writes support dest eq
@@ -51,15 +53,17 @@ theorem Invocation.select_stage {out : SelectOutput result}
   exact congrArg (ServiceReturn.mk out.value) (select_overlay s.mem area heap support result)
 
 theorem select_arrival {u : State} (pre : AtSelect c u s p x y)
-    (space : SetSpace c s.mem p x y) (current : LoadedAt c s l) (area : LoadArea c)
-    (heap : BitmapArea c p x y) (abi : ABICompletion) :
+    (space : SetSpace c s.mem p x y) (current : LoadedAt c s l) (area : LoadArea watch c)
+    (heap : BitmapArea watch c p x y) (abi : ABICompletion) :
     let writes := (l.advance c Service.selectWait.image).writes
     ∃ xs dest, xs.length ≤ 12 ∧ dest.pc = c.exports (NativeService.common .select).symbol ∧
       request (.common .select) dest = waitSet p x y ∧ SetImage dest.mem p x.toNat y.toNat ∧
       SetSpace c dest.mem p x y ∧ dest.mem = Binding.overlay writes s.mem ∧
       Binding.Run c.base c.stop l.binder c.exports (changeBytes l.writes s) xs
-        (l.events c Service.selectWait.image) dest := by
-  have start : Stage c s s l l 0 [] := ⟨rfl,current,[],[],by decide,.block (.done _)⟩
+        (l.events c Service.selectWait.image) dest ∧
+      (∀ o ∈ xs, SafeAccess watch o) ∧
+      (∀ e ∈ l.events c Service.selectWait.image, SafeBoundary watch c.base e) := by
+  have start : Stage watch c s s l l 0 [] := ⟨rfl,current,[],[],by decide,.block (.done _) (by simp)⟩
   obtain ⟨xs,dest,n,pc,args,mem,run⟩ :=
     start.arrive area pre.live pre.site Service.selectWait pre.args abi
   have support := current.support_after Service.selectWait

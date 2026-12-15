@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SocketPhysical
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -46,10 +48,10 @@ theorem Execution.datagram_physical {g : Grants} {x y : BitVec 16} {ready : x �
     (owner : Owns table req.socket) (result : RegisterOutput reg)
     (ok : reg.copyout = some (registrationReceipt 0)) (out : PairOutput (PairPollResult.socket (due := due) (origin := c.value.toNat) x y ready))
     (receive : NativeVolatile) (reply : NativeReceive req)
-    (ep : Sender.Layout s g) (native : NativeCopy reply) (child : ChildArea s)
-    (sep : SocketEventApart s) (payload : ReceiveArea s p) (idle : IdleArea s)
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) (socket : SocketArea s) :
+    (ep : Sender.Layout s g) (native : NativeCopy reply) (child : ChildArea watch s)
+    (sep : SocketEventApart s) (payload : ReceiveArea watch s p) (idle : IdleArea watch s)
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) (socket : SocketArea watch s) :
     let event := received .macos req reply.reply
     ∃ u v ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
@@ -59,7 +61,8 @@ theorem Execution.datagram_physical {g : Grants} {x y : BitVec 16} {ready : x �
       Completion req (waitPlan s c) c.value.toNat event ∧
       Restored s v ∧ EventImage s v event ∧
       (guardTrace s ++ ys).length ≤ 215 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
           v ((pollChecks s p old q abi.poll r result out ++
             releaseChecks s p old q abi.release) ++

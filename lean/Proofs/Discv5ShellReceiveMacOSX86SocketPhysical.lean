@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SocketReleaseStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -40,8 +42,8 @@ theorem Execution.socket_physical {x y : BitVec 16} {ready : x ≠ 0}
     (opened : r.opened q) (loc : Location s p q) (fresh : Fresh table q)
     (owner : Owns table req.socket) (result : RegisterOutput reg)
     (ok : reg.copyout = some (registrationReceipt 0)) (out : PairOutput (PairPollResult.socket (due := due) (origin := c.value.toNat) x y ready))
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) (socket : SocketArea s) :
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) (socket : SocketArea watch s) :
     let k := (l.polled s exports).released s exports
     ∃ u v ys events, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧
@@ -50,7 +52,8 @@ theorem Execution.socket_physical {x y : BitVec 16} {ready : x ≠ 0}
       Disarmed old table q due ∧ Owns table req.socket ∧
       At s exports v 741 ∧ v.regs.r13 = 0 ∧ LoadedAt s v exports k ∧
       (guardTrace s ++ ys).length ≤ 137 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
           (changeBytes k.writes v) (pollChecks s p old q abi.poll r result out ++
             releaseChecks s p old q abi.release) ∧

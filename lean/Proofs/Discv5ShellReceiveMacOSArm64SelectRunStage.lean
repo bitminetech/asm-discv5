@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectRouteStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -42,10 +44,10 @@ theorem select_run_stage (a : Area c) (point : WritePoint c s 97)
     (first : s.mem.canRead (c.sp+200) 4 = true) (release : ReleaseSpace c s.mem old q)
     (clear : s.readReg64 (.gpr 22) = 0) {limit : Nat} (bounds : PairBounds x y limit)
     (abi : SelectABI) (r : SelectCompletion due origin) (out : SelectOutput r)
-    (current : LoadedAt c s l) (load : LoadArea c) (heap : BitmapArea c p x y) :
+    (current : LoadedAt c s l) (load : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ tr t, SelectRun c s old abi p x y r out tr t ∧ tr.length ≤ 55 ∧
       AfterSelect c s t p x y ∧ SelectRoute c t r ∧
-      Stage c s t l (l.selected c) 87 (selectChecks c old abi p x y out) := by
+      Stage watch c s t l (l.selected c) 87 (selectChecks c old abi p x y out) := by
   obtain ⟨front,u,path,n,pre,lead⟩ :=
     to_select_stage a point space socket queue first release abi current load heap
   obtain ⟨stub,v,k,call,post⟩ :=

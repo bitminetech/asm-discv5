@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceiveSignStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -26,8 +28,8 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 
 theorem sender_args_stage (h : Active c s) (pc : s.pc = sitePC c.base 190)
-    (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s (senderArguments.foldl (fun t ins => (linkedProgram c.base).evalInst ins t) s) l l 3 [] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s (senderArguments.foldl (fun t ins => (linkedProgram c.base).evalInst ins t) s) l l 3 [] := by
   obtain ⟨xs,n,run⟩ := sender_argument_segment h.loans.idle.image h.live pc
     (fun i => h.loans.idle.outside (senderArgSlot i))
   have same := (sender_arguments_execution c.base s).2.1

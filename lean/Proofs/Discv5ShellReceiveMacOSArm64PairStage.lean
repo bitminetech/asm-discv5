@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PairRouteStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -30,11 +32,11 @@ theorem pair_stage (a : Area c) (x : WritePoint c s 82)
     (read : s.mem.canRead c.sp 272 = true)
     (zero : s.readReg64 (.gpr 22) = 0) (clean : s.readReg64 (.gpr 23) = 0)
     (r : PairPollResult due origin) (out : PairOutput r) (abi : ABICompletion)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s) :
     ∃ tr t, PairRun c s r out abi tr t ∧ tr.length ≤ 18 ∧ Active c t ∧
       SavedFrame s t ∧ Kept s t ∧ PairRoute c t r ∧ t.readReg64 (.gpr 23) = 0 ∧
       Changes (working c) s.mem t.mem ∧
-      Stage c s t l (l.advance c Service.pairPoll.image) 26 [pairCheck c out abi] := by
+      Stage watch c s t l (l.advance c Service.pairPoll.image) 26 [pairCheck c out abi] := by
   obtain ⟨front,stub,v,init,layout,call,len,live,site,k,value,count,err,writes,changes,first⟩ :=
     pair_call_stage a x fd abi out current area socket
   have load (off : Nat) (fit : off+2 ≤ 272) :=

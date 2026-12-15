@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64EnableArrival
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -37,7 +39,7 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
-def AtTimerEnable (s : State) (exports : String → Address) (api : Address)
+def AtTimerEnable (watch : Address → Prop) (s : State) (exports : String → Address) (api : Address)
     (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
     (req : ReceiveRequest) (table : DescriptorTable) (q : Queue) (old : CancelState)
     (r : QueueOutput) (abi : SetupABI) : Prop :=
@@ -59,7 +61,8 @@ def AtTimerEnable (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace xs
       (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
       (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
       ys more (changeBytes (j.beforeEnable c).writes z) (checks ++ beforeEnableChecks c old abi r) ∧
     Physical s exports api l.binder samples l.writes trace (xs ++ ys)
@@ -71,7 +74,9 @@ def AtTimerEnable (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
       (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) ++ more) ++ (j.beforeEnable c).events c Service.enableTimer.image)
-      native
+      native ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ (j.beforeEnable c).events c Service.enableTimer.image, SafeBoundary watch s.pc e)
 
 theorem Execution.enable_timer_physical (h : Execution s exports api samples trace actions t)
     (e : TimerLoans s api exports p) (layout : ExportLayout s.pc exports)
@@ -80,8 +85,8 @@ theorem Execution.enable_timer_physical (h : Execution s exports api samples tra
     (head : HeadLayout s exports p q) (frame : s.mem.canRead (savedBase s) 272 = true)
     (fresh : Fresh table q) (owner : Owns table req.socket)
     (old : CancelState) (abi : SetupABI) (opened : r.opened q)
-    (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p)) :
-    AtTimerEnable s exports api samples l trace p req table q old r abi := by
+    (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p)) :
+    AtTimerEnable watch s exports api samples l trace p req table q old r abi := by
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e.wait layout last init area
   obtain ⟨start,u,front,_,entry⟩ := timer_start e mode
   obtain ⟨j,checks,choice,first⟩ := decision_stage front pre entry.active loaded area
@@ -93,7 +98,7 @@ theorem Execution.enable_timer_physical (h : Execution s exports api samples tra
   have setup : Setup s api exports p samples due old abi r ⟨start,lead⟩ u v :=
     ⟨front,entry,run,state⟩
   have space := setup.release head opened frame
-  obtain ⟨z,tail,native,stage,m,enter,arg,mem,support,steps⟩ :=
+  obtain ⟨z,tail,native,stage,m,enter,arg,mem,support,steps,tailSafe,bindSafe⟩ :=
     enable_arrival e.area entry.active entry.site entry.read writable thread old abi r opened
       first.loaded area handler
   obtain ⟨ys,more,bound,cert,path⟩ := (first.append stage).attach scaled
@@ -103,7 +108,7 @@ theorem Execution.enable_timer_physical (h : Execution s exports api samples tra
   refine ⟨w,dest,j,checks,z,ys,more,tail,native,pre,choice,
     owns_queue old fresh,reserve_preserves_socket table q req.socket fresh owner,
     fun enabled => Lifetime.cancel_before_arm enabled fresh,by simp only [List.length_append];omega,
-    pc,args,beginning,scaled,cert,path,enter,arg,?_,path.append steps⟩
+    pc,args,beginning,scaled,cert,path,enter,arg,?_,path.append steps,tailSafe,bindSafe⟩
   rw [mem,← state.memory]
   exact (clean.edited area handler support).ready e.area state.active.slide space.tls
 

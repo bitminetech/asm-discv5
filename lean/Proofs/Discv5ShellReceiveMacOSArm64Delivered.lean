@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64NativeCut
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,27 +35,28 @@ variable {i : Input} {samples : ClockSamples} {due : Nat}
 
 /-- Loading, stack and separation obligations independent of the native
 replies. Heap storage is supplied only when an allocation succeeds. -/
-structure LoadGrants (i : Input) (l : Loader) : Prop where
+structure LoadGrants (watch : Address → Prop) (i : Input) (l : Loader) : Prop where
+  before : ∀ a, watch a → BeforeWait i.s a
   layout : ExportLayout i.s.pc i.exports
   binder : ExternalPC i.s.pc l.binder
   initial : InitialLoader i.s i.exports i.process l
-  area : LoadArea (context i.s i.exports i.process)
-  handler : HandlerArea (context i.s i.exports i.process)
-  socket : SocketBytes i.s
-  idle : IdleArea (context i.s i.exports i.process)
-  payload : ReceiveArea (context i.s i.exports i.process)
-  child : ChildArea (context i.s i.exports i.process)
+  area : LoadArea watch (context i.s i.exports i.process)
+  handler : HandlerArea watch (context i.s i.exports i.process)
+  socket : SocketBytes watch i.s
+  idle : IdleArea watch (context i.s i.exports i.process)
+  payload : ReceiveArea watch (context i.s i.exports i.process)
+  child : ChildArea watch (context i.s i.exports i.process)
   nested : NestedArea (context i.s i.exports i.process)
   write : NestedWrite (context i.s i.exports i.process) i.s.mem
 
-def ResponseData.heap : Response i samples → Prop
+def ResponseData.heap (watch : Address → Prop) : Response i samples → Prop
   | .selected _ _ r a .. =>
-    BitmapArea (context i.s i.exports i.process) a.addr (readFD i.req) (timerFD r.queue)
+    BitmapArea watch (context i.s i.exports i.process) a.addr (readFD i.req) (timerFD r.queue)
   | _ => True
 
 /-- The event named by the interaction reference is present at physical
 return. The loader, export calls and endpoint child share one schedule. -/
-def Delivered (r : Response i samples) (l : Loader) (trace : Trace) (event : Event) :=
+def Delivered (watch : Address → Prop) (r : Response i samples) (l : Loader) (trace : Trace) (event : Event) :=
   let s := i.s
   let exports := i.exports
   let api := i.api
@@ -72,15 +75,16 @@ def Delivered (r : Response i samples) (l : Loader) (trace : Trace) (event : Eve
     Physical s exports api l.binder samples l.writes trace xs
       (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
       (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
       ys more z (r.contracts checks) ∧
     Physical s exports api l.binder samples l.writes trace (xs ++ ys)
       ((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) ++ more) z
 
-def Delivery (r : Response i samples) (l : Loader) (trace : Trace) :=
-  ∃ event, r.finish = .returned event ∧ Delivered r l trace event
+def Delivery (watch : Address → Prop) (r : Response i samples) (l : Loader) (trace : Trace) :=
+  ∃ event, r.finish = .returned event ∧ Delivered watch r l trace event
 
 end Exchange
 

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SenderFinal
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -32,14 +34,15 @@ variable {req : ReceiveRequest}
 
 theorem transferred_path (e : DatagramEntry c.base c.stop s c.exports c.process req)
     (stack : s.sp = c.sp) (event : s.readReg64 (.gpr 21) = c.event)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s)
-    (output : ReceiveArea c) (child : ChildArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
+    (output : ReceiveArea watch c) (child : ChildArea watch c)
     (abi : ABICompletion) (reply : NativeReceive req) (packet : Datagram)
     (transfer : reply.reply = .transferred packet)
     (sender : SenderReceipt c.process (datagramState s 8) reply)
     (loans : SenderLoans c.base (completedReceive c.base c.exports c.process (datagramState s 8) abi reply)) :
     ∃ xs events out, xs.length ≤ 98 ∧
-      Certified (LinkedStep c.base c.stop) (Perform c.base c.exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch c.base)
+        (LinkedStep c.base c.stop) (Perform c.base c.exports)
         (Binding.ResolveEvent c.base l.binder c.exports) (changeBytes l.writes s) xs events out
         [receiveCheck c abi reply,endpointCheck c] ∧
       Reloaded s out ∧ EventImage out.mem c.event (received .macos req reply.reply) := by
@@ -77,12 +80,12 @@ theorem transferred_path (e : DatagramEntry c.base c.stop s c.exports c.process 
     rfl rfl rfl e.data
   have kept := payload_after_endpoint (r := r) (t := t) rpc frame
     (bytes := packet.bytes.take req.capacity) (by rw [List.length_take,e.size];exact Nat.min_le_left ..) data
-  obtain ⟨tail,out,m,final,restored,written⟩ :=
+  obtain ⟨tail,out,m,final,safe,restored,written⟩ :=
     sender_final endpoint.loaded area output e.saved stack (dir.trans active.event) event (stk.trans sp)
       spills mapped outside finish next preserved.1 reply packet transfer e.size status
       (by rw [← active.event];exact address) len (by rw [← event];exact kept)
   obtain ⟨xs,events,n,cert⟩ := (first.append endpoint).path
-  exact ⟨_,_,out,by rw [List.length_append];omega,cert.join (.block final.block),restored,written⟩
+  exact ⟨_,_,out,by rw [List.length_append];omega,cert.join (.block final.block safe),restored,written⟩
 
 end Timer
 

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64MarkStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -28,8 +30,8 @@ open Discv5.ShellSockaddr.ARM64 (Within)
 open Discv5.Zero.ARM64 (fill)
 variable {p : Address} {x y : BitVec 32} {old : CancelState} {q : Queue}
 
-theorem BitmapArea.word {a : Address} (heap : BitmapArea c p x y)
-    (loader : Binding.LoaderByte (c.base-Linked.base) c.sp a) {fd : BitVec 32}
+theorem BitmapArea.word {a : Address} (heap : BitmapArea watch c p x y)
+    (loader : Binding.LoaderByte (c.base-Linked.base) c.sp a ∨ watch a) {fd : BitVec 32}
     (ptr : s.readReg64 (.gpr 11) = p) (idx : s.readReg32 (.gpr 10) = fd >>> 5)
     (fit : 4*(fd.toNat/32)+4 ≤ bitmapBytes x y) :
     Apart a (evalAddrMode s setMode).1 4 := by
@@ -39,10 +41,10 @@ theorem BitmapArea.word {a : Address} (heap : BitmapArea c p x y)
 theorem store_socket_stage (h : Active c s) (pc : s.pc = sitePC c.base 111)
     (space : SetSpace c s.mem p x y) (ptr : s.readReg64 (.gpr 11) = p)
     (read : s.mem.canRead (c.sp+200) 4 = true) (socket : s.mem.read32 (c.sp+200) = x)
-    (current : LoadedAt c s l) (area : LoadArea c) (heap : BitmapArea c p x y) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ tr t, tr.length = 5 ∧ Segment c.base c.stop s tr t ∧ t.pc = sitePC c.base 116 ∧
       SetStep c s t p x y ∧ t.mem = putSet s.mem p (x.toNat/32) (maskWord x.toNat) ∧
-      Stage c s t l l 5 [] := by
+      Stage watch c s t l l 5 [] := by
   obtain ⟨tr,v,n,path,live,site,f,idx,mask,lead⟩ :=
     bitmap_mask_stage socket_mask h pc read current area ⟨200,rfl,by decide⟩
   rw [socket] at idx mask
@@ -63,10 +65,10 @@ theorem store_socket_stage (h : Active c s) (pc : s.pc = sitePC c.base 111)
 theorem store_queue_stage (h : Active c s) (pc : s.pc = sitePC c.base 116)
     (space : SetSpace c s.mem p x y) (ptr : s.readReg64 (.gpr 11) = p)
     (read : s.mem.canRead (c.sp+208) 4 = true) (queue : s.mem.read32 (c.sp+208) = y)
-    (current : LoadedAt c s l) (area : LoadArea c) (heap : BitmapArea c p x y) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ tr t, tr.length = 7 ∧ Segment c.base c.stop s tr t ∧ t.pc = sitePC c.base 123 ∧
       SetStep c s t p x y ∧ t.mem = insertQueue s.mem p y.toNat ∧
-      Stage c s t l l 7 [] := by
+      Stage watch c s t l l 7 [] := by
   obtain ⟨tr,v,n,path,live,site,f,idx,mask,lead⟩ :=
     bitmap_mask_stage queue_mask h pc read current area ⟨208,rfl,by decide⟩
   rw [queue] at idx mask

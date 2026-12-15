@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SingleResponseStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -28,11 +30,11 @@ variable {mode : WaitPlan}
 theorem single_poll_stage {poll : SocketPoll (waitPlan s c)} {out : PollOutput}
     (d : Decision s exports c u) (a : Layout s p) (space : PollSpace s p)
     (select : NoTimer (waitPlan s c)) (current : LoadedAt s u exports l)
-    (area : LoadArea s p) (socket : SocketArea s)
+    (area : LoadArea watch s p) (socket : SocketArea watch s)
     (abi : NativeVolatile) (native : out.Matches poll) :
     ∃ v call r, Context s exports v ∧ v.rip = pollTarget s.rip poll ∧ v.regs.r13 = 0 ∧
       v.mem = r.memory ∧ PollResponse poll p (sp s) call r ∧
-      Stage s exports u v l (l.advance s exports pollImport) 18
+      Stage watch s exports u v l (l.advance s exports pollImport) 18
         [singleCheck s p (waitPlan s c) abi out] := by
   obtain ⟨v,h,point,args,data,first⟩ := single_setup_stage d space.call select a current area socket
   have middle := single_visit point a args data first.loaded area abi out

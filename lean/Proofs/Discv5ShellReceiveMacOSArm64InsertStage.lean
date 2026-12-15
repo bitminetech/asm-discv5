@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64BitmapStoreStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -29,12 +31,12 @@ open Discv5.Zero.ARM64 (fill)
 variable {p : Address} {x y : BitVec 32} {old : CancelState} {q : Queue}
 
 theorem attach_stage (a : Area c) (point : WritePoint c s 109) (ptr : s.readReg64 .x0 = p)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, tr.length = 2 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧
       t.pc = sitePC c.base 111 ∧ Kept s t ∧ t.mem = s.mem.write64 (c.sp+264) p ∧
       t.readReg64 (.gpr 11) = p ∧ t.readReg32 (.gpr 24) = s.readReg32 (.gpr 24) ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      Stage c s t l l 2 [] := by
+      Stage watch c s t l l 2 [] := by
   have h := point.active
   have e : (linkedProgram c.base).evalInst (.str .X64 .x0 (.Offset .sp 264)) s =
       (s.setMem (s.mem.write64 (c.sp+264) p)).advancePC := by
@@ -66,10 +68,10 @@ theorem insert_bits_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.ba
     (space : SetSpace c s.mem p x y) (ptr : s.readReg64 (.gpr 11) = p)
     (first : s.mem.canRead (c.sp+200) 4 = true) (second : s.mem.canRead (c.sp+208) 4 = true)
     (socket : s.mem.read32 (c.sp+200) = x) (queue : s.mem.read32 (c.sp+208) = y)
-    (current : LoadedAt c s l) (area : LoadArea c) (heap : BitmapArea c p x y) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ tr t, tr.length = 12 ∧ Segment c.base c.stop s tr t ∧ t.pc = sitePC c.base 123 ∧
       SetStep c s t p x y ∧ t.mem = setBits s.mem p x.toNat y.toNat ∧
-      Stage c s t l l 12 [] := by
+      Stage watch c s t l l 12 [] := by
   obtain ⟨front,v,n,path,site,d,mem,lead⟩ :=
     store_socket_stage h pc space ptr first socket current area heap
   have fd := (set_frame32 a space (bitmap_change c d.delta) 208 (by decide)).trans queue

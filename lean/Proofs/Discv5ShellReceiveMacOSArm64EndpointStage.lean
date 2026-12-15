@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64EndpointChanges
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -30,15 +32,19 @@ def endpointAction (c : Context) : Action :=
 def endpointCheck (c : Context) : Contract :=
   fun _ act => act = endpointAction c
 
-def ChildArea (c : Context) :=
-  ∀ a, Binding.LoaderByte (c.base-Linked.base) c.sp a → (endpointAction c).apart c.base a
+def ChildArea (watch : Address → Prop) (c : Context) :=
+  ∀ a, (Binding.LoaderByte (c.base-Linked.base) c.sp a ∨ watch a) → (endpointAction c).apart c.base a
 
-theorem endpoint_stage (current : LoadedAt c s l) (after : LoadedAt c t l) (child : ChildArea c)
+theorem endpoint_stage (current : LoadedAt c s l) (after : LoadedAt c t l) (child : ChildArea watch c)
     (run : Perform c.base c.exports s (endpointAction c) tr t) (bound : tr.length ≤ 26) :
-    Stage c s t l l 26 [endpointCheck c] := by
+    Stage watch c s t l l 26 [endpointCheck c] := by
   have path := endpoint_changes (c := c) (edits := l.writes) run
-    (fun w m => child _ (current.support w m))
-  exact ⟨rfl,after,tr,_,bound,.child (a := endpointAction c) rfl path⟩
+    (fun w m => child _ (.inl (current.support w m)))
+  exact ⟨rfl,after,tr,_,bound,⟨.child (a := endpointAction c) rfl path,
+    fun o m a ha => run.access (child a (.inr ha)) o m,by
+      intro e mem a ha
+      obtain rfl := List.mem_singleton.mp mem
+      exact child a (.inr ha)⟩⟩
 
 end Timer
 

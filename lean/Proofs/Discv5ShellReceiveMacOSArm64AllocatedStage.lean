@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64BitmapArea
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -32,12 +34,12 @@ theorem got_set_stage (point : WritePoint c s 97)
     (space : SetSpace c s.mem p x y) (socket : socketFD c s = x) (queue : queueFD c s = y)
     (first : s.mem.canRead (c.sp+200) 4 = true) (second : s.mem.canRead (c.sp+208) 4 = true)
     (old : CancelState) (abi : SetABI) (current : LoadedAt c s l)
-    (area : LoadArea c) (heap : BitmapArea c p x y) :
+    (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ trace v, AllocateRun c s old abi (allocated c s p) trace v ∧ trace.length = 18 ∧
       WritePoint c v 109 ∧ Kept s v ∧ v.mem = fill s.mem p (bitmapBytes x y) ∧
       v.readReg64 .x0 = p ∧ v.readReg32 (.gpr 24) = highFD x y ∧
       v.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧ v.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      Stage c s v l (l.allocating c) 34 (setAllocationChecks c old abi p x y) := by
+      Stage watch c s v l (l.allocating c) 34 (setAllocationChecks c old abi p x y) := by
   have h := point.active
   have count : countWords c s = selectWords x.toNat y.toNat := by rw [countWords,socket,queue]
   have zero : (allocated c s p).memory = fill s.mem p (bitmapBytes x y) := by

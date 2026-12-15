@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64HandlerEdits
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -35,7 +37,7 @@ theorem edited_state (s : State) (edits : ByteEdits) :
   | nil => rfl
   | cons w ws ih => exact ih (patch s w.1 w.2)
 
-theorem LoadedAt.image (h : LoadedAt c s l) (a : LoadArea c)
+theorem LoadedAt.image (h : LoadedAt c s l) (a : LoadArea watch c)
     (code : Loaded Linked.words c.base s.mem) :
     Loaded Linked.words c.base (changeBytes l.writes s).mem := by
   refine ByteEdits.preserve (P := fun t : State => Loaded Linked.words c.base t.mem) code ?_
@@ -86,8 +88,8 @@ theorem callback_entry_at (e : Cleanup.Entry c s) (top : Address) :
 
 theorem free_lead {top : Address} (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 226)
     (access : Access c s.mem) (aligned : s.spAligned = true) (space : Cleanup.Scratch c s.mem s.sp)
-    (pos : s.sp = top) (h : LoadedAt (callbackContext c top) s l) (a : LoadArea (callbackContext c top)) :
-    ∃ xs, xs.length = 2 ∧ LinkedRun c.base c.stop (changeBytes l.writes s) xs
+    (pos : s.sp = top) (h : LoadedAt (callbackContext c top) s l) (a : LoadArea watch (callbackContext c top)) :
+    ∃ xs, xs.length = 2 ∧ (∀ o ∈ xs, SafeAccess watch o) ∧ LinkedRun c.base c.stop (changeBytes l.writes s) xs
       (changeBytes (l.trimmed (callbackContext c top)).writes (freeArgs s)) := by
   have physical : Cleanup.Scratch c (changeBytes l.writes s).mem (changeBytes l.writes s).sp := by
     rw [edited_state]
@@ -106,7 +108,21 @@ theorem free_lead {top : Address} (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.
     rw [ho]
     exact ⟨by change Apart w.1 (savedCallback s).pc 4; rw [next]; exact a.code _ ((h.trimmed a).support w m) ⟨227,by decide⟩,by simp [observe,callbackFreeArg],
       by simp [observe,callbackFreeArg]⟩)
-  exact ⟨_,rfl,push.block.append last⟩
+  refine ⟨_,rfl,?_,push.block.append last⟩
+  intro o ho d hd
+  rcases List.mem_append.mp ho with first | second
+  · obtain rfl := List.mem_singleton.mp first
+    rw [edited_state]
+    change Independent d ⟨s.pc,none,some (s.sp+(-16#64),16)⟩
+    rw [pc,pos,← BitVec.sub_eq_add_neg]
+    refine ⟨a.guardCode _ hd ⟨226,by decide⟩,by simp,?_⟩
+    intro p n eq
+    cases eq
+    exact (a.routes.ordinary _ hd _ Cleanup.freeSite.member).parcel
+  obtain rfl := List.mem_singleton.mp second
+  change Independent d ⟨(savedCallback s).pc,none,none⟩
+  rw [next]
+  exact ⟨a.guardCode _ hd ⟨227,by decide⟩,by simp,by simp⟩
 
 end Timer
 

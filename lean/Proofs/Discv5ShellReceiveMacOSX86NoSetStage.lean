@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86DropStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -41,11 +43,11 @@ theorem no_set_stage (e : Entry s exports process api rights req) (t : SetTarget
     (h : At s exports u 429) (held : Held s process old q 0 u.mem)
     (fd : u.mem.readSize .d (sp s+152) = x) (b : PairBounds x q.fd.toBitVec size)
     (clear : u.regs.r14 = 0) (err : UInt32) (choice : SetABI) (get : NativeVolatile) (abi : ReleaseABI)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (handler : HandlerArea s process) (output : IdleArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (handler : HandlerArea watch s process) (output : IdleArea watch s) :
     ∃ tr v, NoSet s u exports process old q x err choice get abi tr v ∧ tr.length = 49 ∧
       Restored s v ∧ EventImage s v (nativeIdle err) ∧
-      Stage s exports u v l (l.noSet s exports) 74 (noSetChecks s process old q choice x err get abi) := by
+      Stage watch s exports u v l (l.noSet s exports) 74 (noSetChecks s process old q choice x err get abi) := by
   let reply := setReply s process x q.fd.toBitVec u.mem none err
   have frame : Protect s exports (allocMem s u.mem) reply.memory :=
     Protect.frame e.layout ((Preserves.refl s process _).errno err)
@@ -55,7 +57,7 @@ theorem no_set_stage (e : Entry s exports process api rights req) (t : SetTarget
       (fun dest reply => Binding.SameReply reply
         (allocateSetReturn process dest.mem none (bitmapBytes x q.fd.toBitVec) err))
       (fun writes support dest mem =>
-        errno_overlay (p := process) mem (fun w m => (area.data _ (support w m)).2.2) 0 (some err))
+        errno_overlay (p := process) mem (fun w m => (area.data _ (.inl (support w m))).2.2) 0 (some err))
   have keep : Held s process old q 0 w.mem := by
     rw [mem]; exact held.keep ((alloc_kept e.layout _).errno e.layout err)
   have read : w.mem.readSize .d process.errnoAddress = err.toBitVec.zeroExtend 64 := by

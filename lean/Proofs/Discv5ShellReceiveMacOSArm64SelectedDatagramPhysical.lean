@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64DatagramPhysical
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -46,13 +48,13 @@ theorem Execution.selected_datagram_physical {timer : Bool} {bitmap : Address}
     (layout : ExportLayout s.pc exports) (last : ExternalPC s.pc t.pc)
     (init : InitialLoader s exports p l)
     (mode : samples.wait s = .timer due) (f : Fallback samples due q)
-    (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
-    (socket : SocketBytes s) (heap : BitmapArea (context s exports p) bitmap (readFD req) (timerFD q))
+    (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p))
+    (socket : SocketBytes watch s) (heap : BitmapArea watch (context s exports p) bitmap (readFD req) (timerFD q))
     (outcome : SelectOutput (SelectCompletion.socket (due := due) (origin := samples.origin) timer))
     (room : NestedArea (context s exports p)) (write : NestedWrite (context s exports p) s.mem)
     (receive : ABICompletion) (reply : NativeReceive req)
-    (ep : EndpointLayout s p) (native : NativeCopy reply) (child : ChildArea (context s exports p))
-    (payload : ReceiveArea (context s exports p)) (idle : IdleArea (context s exports p))
+    (ep : EndpointLayout s p) (native : NativeCopy reply) (child : ChildArea watch (context s exports p))
+    (payload : ReceiveArea watch (context s exports p)) (idle : IdleArea watch (context s exports p))
     (sep : SetSeparate s bitmap req q) :
     let c := context s exports p
     let k := l.advance c timebaseImport
@@ -76,7 +78,8 @@ theorem Execution.selected_datagram_physical {timer : Bool} {bitmap : Address}
       Physical s exports api l.binder samples l.writes trace xs
         (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
         ((((checks ++ pollChecks c f.old f.abi f.opened f.reg f.result f.wait f.output) ++
@@ -92,7 +95,7 @@ theorem Execution.selected_datagram_physical {timer : Bool} {bitmap : Address}
   have grants := ready_grants_for e.entry.wait e.buffers ep frameV (fun _ => Or.inl)
     (fun i hi hit => hit.elim (e.buffers.context i hi) (sep.context i hi))
     (fun a ha hit => hit.elim (ep.stable a ha) (sep.endpoint a ha)) receive reply (sender_copy _ _ native)
-  have access : SocketArea ctx v := by
+  have access : SocketArea watch ctx v := by
     intro a m
     rw [frameV.context]
     exact socket a m

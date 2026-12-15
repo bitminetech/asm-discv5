@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64MaskStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -25,8 +27,8 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 
 theorem unlink_stage (h : Active c s) (pc : s.pc = sitePC c.base 150) (p : PopSpace c s.mem)
-    (current : LoadedAt c s l) (area : LoadArea c) (ha : HandlerArea c) :
-    Stage c s (closeReady s) l l 4 [] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) (ha : HandlerArea watch c) :
+    Stage watch c s (closeReady s) l l 4 [] := by
   have finish : LoadedAt c (closeReady s) l := by
     apply current.handler ha
     change Changes (handlerWrite c) s.mem (restoredHead s).mem

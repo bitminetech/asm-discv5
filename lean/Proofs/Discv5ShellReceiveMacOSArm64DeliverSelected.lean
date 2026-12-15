@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64Delivered
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,17 +35,17 @@ variable {i : Input} {samples : ClockSamples} {due : Nat}
 open Discv5.ShellReceive (received)
 variable {trace : Trace} {actions : List Action}
 
-theorem deliver_selected (g : Grants i) (load : LoadGrants i l)
+theorem deliver_selected (g : Grants i) (load : LoadGrants watch i l)
     (h : Execution i.s i.exports i.api samples trace actions t) (last : ExternalPC i.s.pc t.pc)
     (mode : samples.wait i.s = .timer due)
     (r : Retry i samples due) (a : Allocation i r.queue)
     (selection : SelectCompletion due samples.origin) (out : SelectOutput selection)
     (udp : Datagram i.req)
-    (heap : BitmapArea (context i.s i.exports i.process) a.addr (readFD i.req) (timerFD r.queue)) :
-    Delivery (i := i) (samples := samples) (.selected due mode r a selection out udp) l trace := by
+    (heap : BitmapArea watch (context i.s i.exports i.process) a.addr (readFD i.req) (timerFD r.queue)) :
+    Delivery watch (i := i) (samples := samples) (.selected due mode r a selection out udp) l trace := by
   have idle (p : SelectCompletion due samples.origin) (res : SelectOutput p)
       (event : Event) (done : SelectIdle p event) :
-      Delivery (i := i) (samples := samples) (.selected due mode r a p res udp) l trace := by
+      Delivery watch (i := i) (samples := samples) (.selected due mode r a p res udp) l trace := by
     obtain ⟨w,dest,j,checks,z,ys,more,pre,choice,_,_,_,_,_,_,_,_,frame,img,len,pc,args,beginning,scaled,cert,path⟩ :=
       h.selected_idle_physical (g.select r a) load.layout last load.initial mode (r.fallback a)
         load.area load.handler load.socket heap res done load.idle load.nested load.write

@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReceiveSignStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -24,8 +26,8 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
 
 theorem sender_args_stage (h : At s exports u 793) (b : ReceiveSpace s p)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) :
-    Stage s exports u (senderArguments.foldl (fun t ins => step ins t) u) l l 3 [] := by
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
+    Stage watch s exports u (senderArguments.foldl (fun t ins => step ins t) u) l l 3 [] := by
   have live := h.live
   have pc : u.rip = pcAt s.rip 156 := h.site
   obtain ⟨xs,n,run⟩ := sender_arguments_segment live h.stable.image pc

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectArgsStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -38,9 +40,9 @@ def prepareChecks (c : Context) (old : CancelState) (abi : SelectABI)
 theorem to_select_stage (a : Area c) (point : WritePoint c s 97)
     (space : SetSpace c s.mem p x y) (socket : socketFD c s = x) (queue : queueFD c s = y)
     (first : s.mem.canRead (c.sp+200) 4 = true) (release : ReleaseSpace c s.mem old q)
-    (abi : SelectABI) (current : LoadedAt c s l) (area : LoadArea c) (heap : BitmapArea c p x y) :
+    (abi : SelectABI) (current : LoadedAt c s l) (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ trace t, ToSelect c s old abi p trace t ∧ trace.length = 43 ∧ AtSelect c s t p x y ∧
-      Stage c s t l (l.prepared c) 67 (prepareChecks c old abi p x y) := by
+      Stage watch c s t l (l.prepared c) 67 (prepareChecks c old abi p x y) := by
   obtain ⟨front,v,init,n,prepared,lead⟩ :=
     set_run_stage a point space socket queue first release.close.queue old abi.choice current area heap
   have mode : SavedMode c v old := ⟨prepared.delta.readable _ _ release.readable,

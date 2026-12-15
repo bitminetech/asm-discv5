@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReceiveOverlay
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -28,8 +30,8 @@ variable {req : ReceiveRequest}
 def receiveOutside (s : Cpu) (p : ProcessView) (a : Val) :=
   Outside s p a ∧ ApartBytes s.regs.rdx a eventCapacity
 
-structure ReceiveArea (s : Cpu) (p : ProcessView) : Prop where
-  data : PayloadArea s
+structure ReceiveArea (watch : Val → Prop) (s : Cpu) (p : ProcessView) : Prop where
+  data : PayloadArea watch s
   keep : ∀ j ∈ intelImages, ∀ pending, (pending = true → j.eager = false) →
     Binding.Footprint s.rip j pending (receiveOutside s p)
 
@@ -54,8 +56,8 @@ theorem receive_changes (args : request .receive u = receiveArg s req)
     have impossible : Discv5.ShellSockaddr.SockaddrABI.macos = .windows := valid.1
     cases impossible
 
-theorem loaded_receive (current : LoadedAt s u exports l) (area : LoadArea s p)
-    (output : ReceiveArea s p) (args : request .receive (atReceive exports u) = receiveArg s req)
+theorem loaded_receive (current : LoadedAt s u exports l) (area : LoadArea watch s p)
+    (output : ReceiveArea watch s p) (args : request .receive (atReceive exports u) = receiveArg s req)
     (mem : (atReceive exports u).mem = pushed s 783 u.mem)
     (cap : req.capacity = packetCapacity) (reply : NativeReceive req) (abi : NativeVolatile) :
     LoadedAt s (completedReceive exports p u abi reply) exports (l.advance s exports receiveImport) := by

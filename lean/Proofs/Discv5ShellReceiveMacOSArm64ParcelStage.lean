@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64TailStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -28,12 +30,12 @@ open Cleanup (parcel bitmapWord descriptor callbackDest)
 
 /-- The cancellation record can remain in the interrupted frame while
 the binder uses the dispatcher stack. Only the two parcel fields are read. -/
-def ParcelReads (c : Context) (s : State) :=
-  ∀ a, Binding.LoaderByte (c.base-Linked.base) c.sp a →
+def ParcelReads (watch : Address → Prop) (c : Context) (s : State) :=
+  ∀ a, (Binding.LoaderByte (c.base-Linked.base) c.sp a ∨ watch a) →
     Apart a (s.readReg64 .x0 + 56) 8 ∧ Apart a (s.readReg64 .x0) 4
 
-theorem parcel_frame (area : LoadArea c) (ptr : s.readReg64 .x0 = c.sp+208) :
-    ParcelReads c s := by
+theorem parcel_frame (area : LoadArea watch c) (ptr : s.readReg64 .x0 = c.sp+208) :
+    ParcelReads watch c s := by
   intro addr m
   have frame := (area.data _ m).1
   rw [ptr,BitVec.add_assoc]
@@ -42,9 +44,9 @@ theorem parcel_frame (area : LoadArea c) (ptr : s.readReg64 .x0 = c.sp+208) :
 theorem parcel_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
     (bitmap : s.mem.canRead (s.readReg64 .x0 + 56) 8 = true)
     (queue : s.mem.canRead (s.readReg64 .x0) 4 = true)
-    (ptr : ParcelReads c s)
-    (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s (parcel s) l l 2 [] := by
+    (ptr : ParcelReads watch c s)
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s (parcel s) l l 2 [] := by
   have first : (linkedProgram c.base).evalInst (.ldr .W64 .X64 false (.gpr 9) (.Offset .x0 56)) s =
       (s.writeReg64 (.gpr 9) (s.mem.read64 (s.readReg64 .x0 + 56))).advancePC := by
     change (if !s.mem.canRead (s.readReg64 .x0 + 56) 8 then _ else _) = _
@@ -80,10 +82,10 @@ theorem parcel_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
 theorem dispatch_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
     (bitmap : s.mem.canRead (s.readReg64 .x0 + 56) 8 = true)
     (queue : s.mem.canRead (s.readReg64 .x0) 4 = true)
-    (ptr : ParcelReads c s) (current : LoadedAt c s l) (area : LoadArea c) :
+    (ptr : ParcelReads watch c s) (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, tr.length = 3 ∧ Segment c.base c.stop s tr t ∧ Cleanup.Stable s t ∧
       t.pc = sitePC c.base (callbackDest s) ∧ t.readReg64 (.gpr 9) = bitmapWord s ∧
-      t.readReg64 (.gpr 10) = (descriptor s).zeroExtend 64 ∧ Stage c s t l l 3 [] := by
+      t.readReg64 (.gpr 10) = (descriptor s).zeroExtend 64 ∧ Stage watch c s t l l 3 [] := by
   obtain ⟨tr,n,path,f,p⟩ := Cleanup.read_parcel e pc bitmap queue
   let v := parcel s
   have b := (e.advance f).step p callbackRoute (by decide) (by decide +kernel)
@@ -97,7 +99,7 @@ theorem dispatch_stage (e : Cleanup.Entry c s) (pc : s.pc = sitePC c.base 223)
   change Segment _ _ _ _ ((linkedProgram c.base).evalInst callbackRoute v) at b
   rw [branch] at b
   have first := parcel_stage e pc bitmap queue ptr current area
-  have last : Stage c v t l l 1 [] := by
+  have last : Stage watch c v t l l 1 [] := by
     apply Stage.silent b first.loaded area rfl rfl
     intro o m
     obtain rfl := List.mem_singleton.mp m

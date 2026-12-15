@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PauseArrival
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,9 +35,9 @@ variable {i : Input} {samples : ClockSamples} {due : Nat}
 open Discv5.ShellReceive (received)
 variable {trace : Trace} {actions : List Action}
 
-theorem reach_pause (g : Grants i) (load : LoadGrants i l)
+theorem reach_pause (g : Grants i) (load : LoadGrants watch i l)
     (h : Execution i.s i.exports i.api samples trace actions t) (last : ExternalPC i.s.pc t.pc)
-    (p : Pause i samples) (heap : p.heap) : p.arrival l trace := by
+    (p : Pause i samples) (heap : p.heap watch) : p.arrival watch l trace := by
   cases p with
   | single mode =>
     exact h.single_poll_physical g.entry.wait load.layout last load.initial load.area load.socket g.buffers mode samples.first

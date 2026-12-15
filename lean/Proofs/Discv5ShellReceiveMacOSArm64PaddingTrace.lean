@@ -18,6 +18,18 @@ private theorem pad_slot_decode (i : Fin 4) :
 def padEnd (s : State) (n : Nat) : State :=
   (paddingPath n).foldl (fun t i => padProgram.evalInst i t) s
 
+/-- A padding iteration can write only the byte at the current cursor. -/
+def PaddingAccess (cursor : Address) (count : Nat) (o : Discv5.ShellSockaddr.ARM64.Observation) :=
+  o.read = none ∧ (o.write = none ∨ ∃ i < count, o.write = some (cursor + BitVec.ofNat 64 i,1))
+
+theorem PaddingAccess.next {cursor count o} (h : PaddingAccess (cursor+1) count o) :
+    PaddingAccess cursor (count+1) o := by
+  rcases h with ⟨rd,none|⟨i,hi,wr⟩⟩
+  · exact ⟨rd,.inl none⟩
+  refine ⟨rd,.inr ⟨1+i,by omega,?_⟩⟩
+  rw [wr,BitVec.ofNat_add,BitVec.add_assoc]
+  rfl
+
 set_option maxRecDepth 5000 in
 set_option maxHeartbeats 2000000 in
 theorem padding_segment {base stop : Address} {s : State} (n : Nat)
@@ -27,7 +39,8 @@ theorem padding_segment {base stop : Address} {s : State} (n : Nat)
     (grant : ∀ i < n, s.mem.canWrite (s.readReg64 (.gpr 10) + BitVec.ofNat 64 i) 1 = true)
     (separate : ∀ k < n, ∀ slot : Slot,
       Apart (s.readReg64 (.gpr 10) + BitVec.ofNat 64 k) (sitePC base slot.val) 4) :
-    ∃ trace, trace.length = 4 * n + 2 ∧ Segment base stop s trace (padEnd s n) ∧
+    ∃ trace, trace.length = 4 * n + 2 ∧
+      (∀ o ∈ trace, PaddingAccess (s.readReg64 (.gpr 10)) n o) ∧ Segment base stop s trace (padEnd s n) ∧
       Loaded Linked.words base (padEnd s n).mem := by
   induction n generalizing s with
   | zero =>
@@ -56,7 +69,10 @@ theorem padding_segment {base stop : Address} {s : State} (n : Nat)
       rfl
     have step₀ := Eq.mp (congrArg (Segment base stop s _) cmp) first
     have step₁ := Eq.mp (congrArg (Segment base stop (comparison s) _) link) second
-    exact ⟨_, rfl, step₀.append step₁, preserved ▸ image⟩
+    refine ⟨_, rfl, ?_, step₀.append step₁, preserved ▸ image⟩
+    intro o m
+    simp only [List.mem_append,List.mem_singleton] at m
+    rcases m with rfl|rfl <;> exact ⟨rfl,.inl rfl⟩
   | succ n ih =>
     have first := linked_step (s := s) image running (pc ▸ away 0) (padSlot 0) pc
       (pad_slot_decode 0)
@@ -128,7 +144,7 @@ theorem padding_segment {base stop : Address} {s : State} (n : Nat)
         (sitePC base slot.val) 4
       rw [← BitVec.ofNat_add, Nat.add_comm 1 i]
       exact separate (i + 1) (by omega) slot
-    obtain ⟨trace, count, tail, finalImage⟩ := ih (s := again) storeImage running pc nextOrdered
+    obtain ⟨trace, count, safe, tail, finalImage⟩ := ih (s := again) storeImage running pc nextOrdered
       nextGrant nextSeparate
     have step₀ := Eq.mp (congrArg (Segment base stop s _) cmp) first
     have step₁ := Eq.mp (congrArg (Segment base stop (comparison s) _) branch) second
@@ -145,8 +161,18 @@ theorem padding_segment {base stop : Address} {s : State} (n : Nat)
       rw [show padProgram.evalInst paddingInstructions[2] compared = paddingWrite compared from store]
       exact back
     rw [eval]
-    refine ⟨_, ?_, step₀.append (step₁.append (step₂.append (step₃.append tail))), finalImage⟩
-    simp [count]
-    omega
+    refine ⟨_, ?_, ?_, step₀.append (step₁.append (step₂.append (step₃.append tail))), finalImage⟩
+    · simp [count]
+      omega
+    intro o m
+    simp only [List.mem_append,List.mem_singleton] at m
+    rcases m with rfl|rfl|rfl|rfl|rest
+    · exact ⟨rfl,.inl rfl⟩
+    · exact ⟨rfl,.inl rfl⟩
+    · refine ⟨rfl,.inr ⟨0,by omega,?_⟩⟩
+      rw [BitVec.add_zero]
+      rfl
+    · exact ⟨rfl,.inl rfl⟩
+    exact (safe o rest).next
 
 end Discv5.ShellReceive.MacOS.ARM64

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReleaseStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -25,11 +27,11 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 open Discv5.Bucket.X86_64 (spillAddress)
 open Discv5.ShellReceive.X86_64.Linux (popState popInstruction)
 
-structure IdleArea (s : Cpu) : Prop where
+structure IdleArea (watch : Val → Prop) (s : Cpu) : Prop where
   keep : ∀ j ∈ intelImages, ∀ pending, (pending = true → j.eager = false) →
     Binding.Footprint s.rip j pending (HeaderApart s.regs.rdx)
-  output : ∀ a, Binding.LoaderByte s.rip (sp s-8) a → HeaderApart s.regs.rdx a
-  spills : ∀ a, Binding.LoaderByte s.rip (sp s-8) a →
+  output : ∀ a, (Binding.LoaderByte s.rip (sp s-8) a ∨ watch a) → HeaderApart s.regs.rdx a
+  spills : ∀ a, (Binding.LoaderByte s.rip (sp s-8) a ∨ watch a) →
     ∀ i ≤ 6, WordApart (spillAddress s i) a
 
 theorem pop_data {a : Val} (frame : ∀ i ≤ 6, WordApart (spillAddress s i) a)
@@ -71,7 +73,7 @@ theorem idle_data {a : Val} (output : HeaderApart u.regs.r12 a) (live : u.ms = n
   · exact DataApart.store output.kind
   · exact DataApart.store output.error
 
-theorem LoadedAt.idle {code : Val} (h : LoadedAt s u exports l) (a : IdleArea s)
+theorem LoadedAt.idle {code : Val} (h : LoadedAt s u exports l) (a : IdleArea watch s)
     (mem : v.mem = idleMemory u.mem s.regs.rdx code) : LoadedAt s v exports l := by
   refine ⟨h.table.frame (fun j m => a.keep j m _ (fun b => ((h.table j m).mapping b).lazySlot)) ?_,h.support⟩
   rw [mem]

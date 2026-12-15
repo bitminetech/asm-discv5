@@ -1,6 +1,9 @@
+import Proofs.Discv5ShellReceiveMacOSArm64SafeImport
 import Proofs.Discv5ShellReceiveMacOSArm64LoaderBytes
 
 namespace Discv5.ShellReceive.MacOS.ARM64
+
+variable {watch : BitVec 64 → Prop}
 
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
@@ -33,20 +36,22 @@ structure LoadedAt (c : Context) (s : State) (l : Loader) : Prop where
   table : Binding.Table (c.base-Linked.base) c.sp l.binder c.exports (changeBytes l.writes s) l.flags
   support : Binding.Supported (c.base-Linked.base) c.sp l.writes
 
-structure LoadArea (c : Context) : Prop where
+structure LoadArea (watch : Address → Prop) (c : Context) : Prop where
   stack : ∀ j ∈ armImages, ∀ pending, (pending = true → j.eager = false) →
     Binding.Footprint (c.base-Linked.base) j pending (Binding.Clear c.sp)
   keep : ∀ j ∈ armImages, ∀ pending, (pending = true → j.eager = false) →
     Binding.Footprint (c.base-Linked.base) j pending (fun a => ¬ localWrite c a)
+  guardCode : ∀ a, watch a → ∀ j : Slot, Apart a (sitePC c.base j.val) 4
+  routes : ImportSeparation watch c.base c.sp
   code : ∀ a, Binding.LoaderByte (c.base-Linked.base) c.sp a →
     ∀ k : Slot, Apart a (sitePC c.base k.val) 4
-  data : ∀ a, Binding.LoaderByte (c.base-Linked.base) c.sp a →
+  data : ∀ a, (Binding.LoaderByte (c.base-Linked.base) c.sp a ∨ watch a) →
     Apart a c.sp 272 ∧ Apart a c.process.errnoAddress 4
 
 variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Service.Site n op}
     {arg : Request} {abi : ABICompletion} {r : ServiceReturn} {tr : List Observation} {l : Loader}
 
-theorem LoadedAt.frame (h : LoadedAt c s l) (area : LoadArea c)
+theorem LoadedAt.frame (h : LoadedAt c s l) (area : LoadArea watch c)
     (mem : Changes (localWrite c) s.mem t.mem) : LoadedAt c t l := by
   refine ⟨h.table.frame ?_ mem,h.support⟩
   exact fun j m => area.keep j m _ (fun lazy => ((h.table j m).mapping lazy).lazySlot)
@@ -56,7 +61,7 @@ theorem LoadedAt.same (h : LoadedAt c s l) (mem : t.mem = s.mem) : LoadedAt c t 
   rw [Binding.edited_memory,Binding.edited_memory,mem]
 
 theorem Invocation.loaded (h : Invocation c site s arg abi r tr t)
-    (active : Active c s) (current : LoadedAt c s l) (area : LoadArea c)
+    (active : Active c s) (current : LoadedAt c s l) (area : LoadArea watch c)
     (native : Changes (localWrite c) s.mem r.memory) :
     SiteLoaded c s site l.binder l.writes (l.flags site.image.pointerSlot) ∧
       LoadedAt c t (l.advance c site.image) := by

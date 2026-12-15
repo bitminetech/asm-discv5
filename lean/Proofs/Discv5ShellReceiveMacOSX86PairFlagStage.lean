@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86PairCallStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -36,8 +38,8 @@ theorem pair_sign_silent (h : At s exports u 388) (run : Segment s.rip (continua
 
 theorem socket_stage (h : At s exports u 396)
     (run : Segment s.rip (continuation s) u xs v) (len : xs.length = 3)
-    (mem : v.mem = u.mem) (current : LoadedAt s u exports l) (area : LoadArea s p) :
-    Stage s exports u v l l 3 [] := by
+    (mem : v.mem = u.mem) (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
+    Stage watch s exports u v l l 3 [] := by
   rw [← len]
   apply Stage.segment run current (current.same mem) area
   obtain ⟨tail,rfl,count,back⟩ := run.uncons 71 h.site (n := 2) len
@@ -65,8 +67,8 @@ theorem socket_stage (h : At s exports u 396)
 
 theorem timer_stage (h : At s exports u 414)
     (run : Segment s.rip (continuation s) u xs v) (len : xs.length = 2)
-    (mem : v.mem = u.mem) (current : LoadedAt s u exports l) (area : LoadArea s p) :
-    Stage s exports u v l l 2 [] := by
+    (mem : v.mem = u.mem) (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
+    Stage watch s exports u v l l 2 [] := by
   rw [← len]
   apply Stage.segment run current (current.same mem) area
   have compare : instruction 74 = timerFlagCompare := by decide +kernel

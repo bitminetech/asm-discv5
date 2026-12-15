@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectAllocate
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -31,11 +33,11 @@ def allocateMaskCheck (s : Cpu) (p : ProcessView) (old : CancelState) (abi : Nat
 
 theorem allocate_mask_stage (a : Layout s process) (h : At s exports u 429)
     (held : Held s process old q bitmap u.mem) (abi : NativeVolatile)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, DisableSet s u exports process old abi tr v ∧ tr.length = 4 ∧ At s exports v 438 ∧
       Held s process old q bitmap v.mem ∧ v.mem = pushed s 433 u.mem ∧
       v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧
-      Stage s exports u v l (l.advance s exports Site.disableAllocate.image) 9
+      Stage watch s exports u v l (l.advance s exports Site.disableAllocate.image) 9
         [allocateMaskCheck s process old abi] := by
   have first := h.retire a.outside 76 (by decide +kernel)
     ⟨.bin .xor .d (.reg .rdi) (.reg .rdi),2⟩ (by decide +kernel)
@@ -52,7 +54,7 @@ theorem allocate_mask_stage (a : Layout s process) (h : At s exports u 429)
     (setCancelReturn process (pushed s 433 w.mem) 0 (cancelWord old)) (pushed_frame s 433 w.mem process)
   have mem : v.mem = pushed s 433 u.mem :=
     post.memory.trans (congrArg (pushed s 433) (g.mem.trans f.mem))
-  have lead : Stage s exports u w l l 2 [] := by
+  have lead : Stage watch s exports u w l l 2 [] := by
     apply Stage.silent (first.append second) current area (g.mem.trans f.mem) rfl
     intro o m
     simp only [List.singleton_append,List.mem_cons,List.not_mem_nil,or_false] at m

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86PauseArrival
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -31,9 +33,9 @@ variable {i : Input} {c : ClockReply} {due : Nat}
 open Discv5.ShellReceive (received)
 variable {trace : Trace}
 
-theorem reach_pause (g : Loans i) (load : LoadGrants i l)
+theorem reach_pause (g : Loans i) (load : LoadGrants watch i l)
     (h : Execution i.s i.exports i.api c trace actions t) (last : ExternalPC i.s.rip t.rip)
-    (p : Pause i c) (heap : p.heap) : p.arrival l trace := by
+    (p : Pause i c) (heap : p.heap watch) : p.arrival watch l trace := by
   -- These volatile values are used only to extend a prefix. The arrival
   -- predicates do not contain a reply from the suspended service.
   let scratch : NativeVolatile :=

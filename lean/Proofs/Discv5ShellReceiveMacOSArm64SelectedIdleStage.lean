@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectedIdle
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -46,10 +48,10 @@ theorem idle_selected_stage (a : Area c) (h : Active c s) (space : HeapSpace c s
     (clear : s.readReg64 (.gpr 23) = 0) {r : SelectCompletion due origin} {event : Event}
     (finish : SelectIdle r event) (route : SelectRoute c s r)
     (get : ABICompletion) (free : FreeABI) (abi : ReleaseABI)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c) (output : IdleArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c) (output : IdleArea watch c)
     (room : NestedArea c) (write : NestedWrite c s.mem) :
     ∃ tr out, IdleAfterSelect c s old q p get free abi tr out ∧ tr.length ≤ 52 ∧ Reloaded s out ∧
-      EventImage out.mem c.event event ∧ Stage c s out l (l.afterSelectedIdle c r) 92
+      EventImage out.mem c.event event ∧ Stage watch c s out l (l.afterSelectedIdle c r) 92
         (selectedIdleChecks c old q r p free get abi) := by
   cases finish with
   | error err valid =>

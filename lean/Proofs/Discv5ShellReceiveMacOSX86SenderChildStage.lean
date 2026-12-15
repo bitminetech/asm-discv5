@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SenderArgsStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -26,12 +28,12 @@ open Discv5.ShellEndpoint.X86_64 (input output)
 open Discv5.Bucket.X86_64 (call_effect)
 
 theorem sender_child_stage (h : At s exports u 788) (b : ReceiveSpace s p)
-    (ok : u.regs.rax.msb = false) (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (ok : u.regs.rax.msb = false) (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
     let v := senderChild u
     v.rip = LocalCall.target s.rip .endpoint ∧
       Discv5.ShellEndpoint.X86_64.continuation v = LocalCall.link s.rip .endpoint ∧
       Action.endpoint (input v) (output v) v.regs.rsp = endpointAction s ∧
-      Stage s exports u v l l 6 [] := by
+      Stage watch s exports u v l l 6 [] := by
   have sign := receive_sign_stage h b current area
   simp only [ok,Bool.false_eq_true,if_false] at sign
   have fall : s.rip + BitVec.ofNat 64 793 = u.rip + 5 := by
@@ -46,7 +48,7 @@ theorem sender_child_stage (h : At s exports u 788) (b : ReceiveSpace s p)
   have run := actual_step (s := senderCallState u) running
     (callPC ▸ b.outside LocalCall.endpoint.slot) (memory ▸ h.stable.image) LocalCall.endpoint.slot callPC
   have pos : (senderCallState u).regs.rsp = sp s := stack.trans h.stack
-  have last : Stage s exports (senderCallState u) (senderChild u) l l 1 [] := by
+  have last : Stage watch s exports (senderCallState u) (senderChild u) l l 1 [] := by
     have frame : Preserves s p (senderCallState u).mem (senderChild u).mem := by
       unfold senderChild
       rw [mem,pos]; exact (Preserves.refl s p _).call _

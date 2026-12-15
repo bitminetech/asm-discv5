@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSX86InstallStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -24,13 +26,13 @@ variable {process : ProcessView} {bitmap : Val} {l : Loader}
 
 theorem free_body_stage (a : Code s.rip (continuation s)) (h : Point s.rip exports u 927)
     (scratch : Scratch s.rip process u.regs.rsp) (ptr : u.regs.rax = bitmap) (abi : FreeABI)
-    (pos : u.regs.rsp = sp s-8) (current : LoadedAt s u exports l) (area : LoadArea s process)
+    (pos : u.regs.rsp = sp s-8) (current : LoadedAt s u exports l) (area : LoadArea watch s process)
     (room : NestedArea s) :
     ∃ tr v, FreeBody s.rip (continuation s) exports process u bitmap abi tr v ∧ tr.length = 5 ∧
       Point s.rip exports v 937 ∧ Saved u v ∧ v.regs.rsp = u.regs.rsp ∧
       descriptor v = descriptor u ∧ v.mem = afterFree s.rip process u abi ∧
       v.mem.readSize .q v.regs.rsp = u.mem.readSize .q u.regs.rsp ∧
-      Stage s exports u v l (l.nested s exports freeImage) 10 [freeCheck s process bitmap abi] := by
+      Stage watch s exports u v l (l.nested s exports freeImage) 10 [freeCheck s process bitmap abi] := by
   obtain ⟨front,n,run,point⟩ := free_args a h scratch
   obtain ⟨call,w,body,k,save,live,dest,stack,write⟩ := free_call a point scratch.disjoint process abi
   have mem : w.mem = afterFree s.rip process u abi := write
@@ -65,9 +67,15 @@ theorem free_body_stage (a : Code s.rip (continuation s)) (h : Point s.rip expor
   · rw [back,show (popped w).mem = _ from mem,link]
 
   obtain ⟨ys,es,len,steps⟩ := first.path
-  refine ⟨rfl,first.loaded.same rfl,_,_,?_,.join steps (.block last)⟩
-  simp only [List.length_append,List.length_cons,List.length_nil]
-  omega
+  refine ⟨rfl,first.loaded.same rfl,_,_,?_,.join steps (.block last ?_)⟩
+  · simp only [List.length_append,List.length_cons,List.length_nil]
+    omega
+  intro o ho d hd
+  obtain rfl := List.mem_singleton.mp ho
+  change Independent d ⟨w.rip,1,some (w.regs.rsp,8),none⟩
+  rw [dest,sptr,pos]
+  exact independent_read ((area.guardCode _ hd).slice 936 1 (by decide +kernel))
+    (area.routes.ordinary _ hd _ free_member).index
 
 end Cleanup
 

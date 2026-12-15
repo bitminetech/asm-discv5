@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86NestedLoader
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -24,7 +26,7 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
 open Binding (Clear Footprint SlotMemory)
 
-theorem LoadedAt.lower (h : LoadedAt s u exports l) (a : LoadArea s p) (room : NestedArea s)
+theorem LoadedAt.lower (h : LoadedAt s u exports l) (a : LoadArea watch s p) (room : NestedArea s)
     {i : Image UInt8} (member : i ∈ intelImages) :
     SlotMemory s.rip (sp s-8-16) l.binder (exports i.symbol) i
       (Binding.overlay l.writes u.mem) (l.flags i.pointerSlot) := by
@@ -38,7 +40,7 @@ theorem LoadedAt.lower (h : LoadedAt s u exports l) (a : LoadArea s p) (room : N
       fun j hj => (separate.binderSlot lazy j hj).1⟩
   exact fun _ j hj k hk eq => ((a.stack i member _ lazySlot).pointer k hk).1 j hj eq.symm
 
-theorem LoadArea.nested_clear (a : LoadArea s p) (l : Loader) (exports : String → Val)
+theorem LoadArea.nested_clear (a : LoadArea watch s p) (l : Loader) (exports : String → Val)
     {i : Image UInt8} (member : i ∈ intelImages)
     (lazy : l.flags i.pointerSlot = true → i.eager = false) :
     ∀ w ∈ (l.nested s exports i).writes, Clear (sp s-8) w.1 := by

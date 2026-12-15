@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86MarkStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -25,9 +27,9 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 variable {process : ProcessView} {p x y : Val} {old : CancelState} {q : Queue} {size : Nat}
 
 theorem save_pointer_stage (a : Layout s process) (h : At s exports u 486) (ptr : u.regs.rax = p)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, tr.length = 1 ∧ Segment s.rip (continuation s) u tr v ∧ At s exports v 494 ∧
-      v.mem = saveSet s u.mem p ∧ v.regs = u.regs ∧ Stage s exports u v l l 1 [] := by
+      v.mem = saveSet s u.mem p ∧ v.regs = u.regs ∧ Stage watch s exports u v l l 1 [] := by
   have run := h.retire a.outside 89 (by decide +kernel)
     ⟨.mov .q (.mem (atStack 208)) (.reg .rax),8⟩ (by decide +kernel)
   have full (x : Val) : Value.trunc .q x = x := BitVec.and_allOnes
@@ -37,7 +39,7 @@ theorem save_pointer_stage (a : Layout s process) (h : At s exports u 486) (ptr 
   have d : Preserves s process u.mem v.mem :=
     (Preserves.refl s process _).localWrite 208 .q p (by decide)
   have ctx := preserved_context a h.toContext d h.live rfl rfl rfl rfl
-  have stage : Stage s exports u v l l 1 [] := by
+  have stage : Stage watch s exports u v l l 1 [] := by
     refine Stage.segment run current (current.frame area d) area ?_
     intro addr m o j
     obtain rfl := List.mem_singleton.mp j

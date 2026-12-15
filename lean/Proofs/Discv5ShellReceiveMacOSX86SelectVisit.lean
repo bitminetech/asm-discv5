@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectOverlay
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -37,9 +39,9 @@ theorem Invocation.select_stage {out : SelectOutput result}
       (waitReply s process u.mem p x q.fd.toBitVec out) xs v)
     (h : At s exports u 547) (a : Layout s process) (ready : ReadySet s process old q p x u.mem)
     (space : SetSpace s process p x q.fd.toBitVec)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (ha : HandlerArea s process) (heap : BitmapArea s process p x q.fd.toBitVec) :
-    Stage s exports u v l (l.advance s exports Site.selectWait.image) 7
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (ha : HandlerArea watch s process) (heap : BitmapArea watch s process p x q.fd.toBitVec) :
+    Stage watch s exports u v l (l.advance s exports Site.selectWait.image) 7
       [selectCheck s process old q p x abi out] := by
   apply Visit.stage (site := Site.selectWait)
   apply call.area_visit h a current area heap.keep (select_delta s process u.mem p x q.fd.toBitVec result)
@@ -50,14 +52,16 @@ theorem Invocation.select_stage {out : SelectOutput result}
 theorem select_arrival (h : At s exports u 547) (a : Layout s process)
     (args : stackRequest .select u = waitSet p x q.fd.toBitVec)
     (ready : ReadySet s process old q p x u.mem) (space : SetSpace s process p x q.fd.toBitVec)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (ha : HandlerArea s process) (heap : BitmapArea s process p x q.fd.toBitVec)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (ha : HandlerArea watch s process) (heap : BitmapArea watch s process p x q.fd.toBitVec)
     (abi : NativeVolatile) :
     ∃ xs dest, xs.length ≤ 7 ∧ dest.rip = exports Service.select.symbol ∧
       request .select dest = waitSet p x q.fd.toBitVec ∧ ReadySet s process old q p x dest.mem ∧
       Binding.Run s.rip (continuation s) l.binder exports (changeBytes l.writes u) xs
-        (l.events s Site.selectWait.image) dest := by
-  have start : Stage s exports u u l l 0 [] := ⟨rfl,current,[],[],by decide,.block (.done _)⟩
+        (l.events s Site.selectWait.image) dest ∧
+      (∀ o ∈ xs, SafeAccess watch o) ∧
+      (∀ e ∈ l.events s Site.selectWait.image, SafeBoundary watch s.rip e) := by
+  have start : Stage watch s exports u u l l 0 [] := ⟨rfl,current,[],[],by decide,.block (.done _) (by simp)⟩
   obtain ⟨xs,dest,n,pc,arg,mem,run⟩ := start.arrive area h a Site.selectWait args abi
   exact ⟨xs,dest,n,pc,arg,(ready.push a space 547).edited area ha heap
     (current.support_after Site.selectWait) mem,run⟩

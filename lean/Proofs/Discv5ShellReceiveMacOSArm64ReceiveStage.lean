@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceiveFrameStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,19 +35,19 @@ def receiveCheck (c : Context) (abi : ABICompletion) (reply : NativeReceive req)
 
 theorem receive_stage (e : DatagramEntry c.base c.stop s c.exports c.process req)
     (stack : s.sp = c.sp) (event : s.readReg64 (.gpr 21) = c.event)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s)
-    (output : ReceiveArea c) (abi : ABICompletion) (reply : NativeReceive req) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
+    (output : ReceiveArea watch c) (abi : ABICompletion) (reply : NativeReceive req) :
     let v := datagramState s 8
     let t := completedReceive c.base c.exports c.process v abi reply
-    Stage c s t l (l.advance c receiveImport) 20 [receiveCheck c abi reply] := by
+    Stage watch c s t l (l.advance c receiveImport) 20 [receiveCheck c abi reply] := by
   let v := datagramState s 8
-  obtain ⟨xs,dest,n,_,args,len,mem,run,back⟩ := receive_arrival e stack event current area socket abi
+  obtain ⟨xs,dest,n,_,args,len,mem,run,safe,_,back⟩ := receive_arrival e stack event current area socket abi
   have lead := datagram_stage e stack current area socket
   obtain ⟨_,_,_,call⟩ := receive_call e stack event abi (receiveReturn c.process v reply)
   have logical : request (.common .receive) v = receiveArg c req := call.run.args.symm.trans call.args
   have loaded := loaded_receive lead.loaded area output logical e.size reply abi
   have effect := receive_overlay reply e.size logical args mem loaded.support area output.data
-  refine ⟨rfl,loaded,xs,_,n,.call ?_ run ⟨args,_,rfl,len,effect⟩ (back _)⟩
+  refine ⟨rfl,loaded,xs,_,n,⟨.call ?_ run ⟨args,_,rfl,len,effect⟩ (back _),safe,service_events (site := receiveSite) area.routes⟩⟩
   unfold Loader.events Binding.events
   split
   · exact .inr ⟨_,rfl⟩

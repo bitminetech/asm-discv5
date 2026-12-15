@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectedReadStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -44,11 +46,11 @@ theorem read_set_stage (a : Layout s process) (t : Targets s) (h : At s exports 
     (space : SetSpace s process p x q.fd.toBitVec)
     (sign : errorBit u = false) (zero : u.regs.r14 = 0)
     (mem : u.mem = selected m p x q.fd.toBitVec fdReady timerReady)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (heap : BitmapArea s process p x q.fd.toBitVec) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (heap : BitmapArea watch s process p x q.fd.toBitVec) :
     ∃ tr v, tr.length = 7 ∧ Segment s.rip (continuation s) u tr v ∧ At s exports v 598 ∧
       v.mem = u.mem ∧ v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = (if fdReady then 1 else 0) ∧
-      Stage s exports u v l l 7 [] := by
+      Stage watch s exports u v l l 7 [] := by
   obtain ⟨pre,w,k,run,point,same,regs⟩ := h.sign a.outside 103 104 (by decide +kernel)
     (by decide +kernel) 34 2 590 556 (by decide +kernel) (by decide +kernel) (by decide) rfl t.lookup
   rw [sign] at point
@@ -66,11 +68,11 @@ theorem select_route_stage (a : Layout s process) (t : Targets s) (h : At s expo
     (space : SetSpace s process p x q.fd.toBitVec) (zero : u.regs.r14 = 0)
     (out : SelectOutput result) (value : u.regs.rax = out.value)
     (mem : u.mem = selectedMem process m p x q.fd.toBitVec result)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (heap : BitmapArea s process p x q.fd.toBitVec) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (heap : BitmapArea watch s process p x q.fd.toBitVec) :
     ∃ tr v, tr.length ≤ 7 ∧ Segment s.rip (continuation s) u tr v ∧
       v.mem = u.mem ∧ v.regs.r13 = u.regs.r13 ∧ SelectRoute s exports process v result ∧
-      Stage s exports u v l l 7 [] := by
+      Stage watch s exports u v l l 7 [] := by
   have low : errorBit u = (out.value.truncate 32).getLsbD 31 := by
     rw [errorBit,value,BitVec.truncate,BitVec.getLsbD_setWidth];rfl
   have word := out.low

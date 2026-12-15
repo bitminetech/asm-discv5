@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SenderExitLoans
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -30,7 +32,7 @@ open Discv5.ShellEndpoint.ARM64 (readEndpoint)
 open Discv5.ShellNow.ARM64.System (Loaded)
 variable {req : ReceiveRequest}
 
-theorem sender_restored {v : State} (h : LoadedAt c t l) (area : LoadArea c)
+theorem sender_restored {v : State} (h : LoadedAt c t l) (area : LoadArea watch c)
     (distinct : SavedApart s c.process) (stack : s.sp = c.sp)
     (dest : t.readReg64 (.gpr 21) = s.readReg64 (.gpr 21))
     (sp : t.sp = s.sp) (v_eq : v = changeBytes l.writes t)
@@ -57,7 +59,7 @@ theorem sender_restored {v : State} (h : LoadedAt c t l) (area : LoadArea c)
   refine (sender_outside (t := changeBytes l.writes t) (by rw [regs,dest];exact free) fit).trans ?_
   refine Eq.trans (h.support.outside _ ?_) (saved (off+j) (by omega))
   intro m
-  have frame := (area.data _ m).1
+  have frame := (area.data _ (.inl m)).1
   rw [← stack] at frame
   exact frame (off+j) (by omega) rfl
 

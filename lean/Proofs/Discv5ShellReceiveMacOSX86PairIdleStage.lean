@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86PairIdle
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -45,11 +47,11 @@ theorem pair_idle_stage (e : Entry s exports process api rights req) (t : Cleanu
     (held : Held s process old q 0 u.mem) (clear : u.regs.r13 = 0)
     (result : IdleResult poll event) (dest : PairRoute s exports process u poll)
     (lookupABI : NativeVolatile) (abi : ReleaseABI)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (handler : HandlerArea s process) (output : IdleArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (handler : HandlerArea watch s process) (output : IdleArea watch s) :
     ∃ tr v, IdleExit s u exports process old q lookupABI abi tr v ∧ tr.length ≤ 37 ∧
       Restored s v ∧ EventImage s v event ∧
-      Stage s exports u v l (l.afterIdlePair s exports poll) 57
+      Stage watch s exports u v l (l.afterIdlePair s exports poll) 57
         (idlePairChecks s process old q poll lookupABI abi) := by
   cases result with
   | error err valid =>

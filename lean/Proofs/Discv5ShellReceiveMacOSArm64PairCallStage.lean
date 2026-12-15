@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PairData
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -32,7 +34,7 @@ def pairCheck (c : Context) (out : PairOutput poll) (abi : ABICompletion) : Cont
 theorem pair_call_stage (a : Area c) (x : WritePoint c s 82)
     (fd : s.mem.canRead (s.readReg64 (.gpr 19)) 8 = true)
     (abi : ABICompletion) (out : PairOutput poll)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s) :
     let u := pollArgs s 8
     ∃ front stub v, Segment c.base c.stop s front u ∧
       PollArray c.sp (pollSocket s) (s.mem.read32 (c.sp+208)) u.mem ∧
@@ -43,7 +45,7 @@ theorem pair_call_stage (a : Area c) (x : WritePoint c s 82)
       v.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       v.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       v.mem = pairMemory c u.mem poll ∧ Changes (working c) s.mem v.mem ∧
-      Stage c s v l (l.advance c Service.pairPoll.image) 20 [pairCheck c out abi] := by
+      Stage watch c s v l (l.advance c Service.pairPoll.image) 20 [pairCheck c out abi] := by
   obtain ⟨front,n,init,y,k,mem,f,g,args⟩ := pair_setup a x fd
   let u := pollArgs s 8
   obtain ⟨stub,v,m,call,post⟩ := invoke Service.pairPoll y.active y.pc _ args abi (pairReply c u poll out)

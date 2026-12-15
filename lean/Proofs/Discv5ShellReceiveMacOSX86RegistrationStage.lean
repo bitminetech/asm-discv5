@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReceiptRoute
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -25,12 +27,12 @@ variable {origin due : Nat} {old : CancelState} {q : Queue} {reg : Registration 
 
 theorem registration_stage (a : Layout s p) (t : Targets s) (h : At s exports u 199)
     (held : Held s p old q 0 u.mem) (result : RegisterOutput reg) (abi : NativeVolatile)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
     ∃ call w tail v, RegisterRun s u exports p q result abi call w ∧
       Segment s.rip (continuation s) w tail v ∧ (call ++ tail).length ≤ 23 ∧
       Held s p old q 0 v.mem ∧ v.regs.r14 = 0 ∧ RegistrationRoute s exports p v reg ∧
       v.mem = registerMemory s p (pushed s 304 (registerInput s u)) reg ∧
-      Stage s exports u v l (l.advance s exports Site.arm.image) 28
+      Stage watch s exports u v l (l.advance s exports Site.arm.image) 28
         [registerCheck s p q result abi] := by
   obtain ⟨call,w,body,n,site,kept,check,mem,first⟩ := register_stage a h held result abi current area
   obtain ⟨tail,v,j,branch,same,zero,route,last⟩ :=

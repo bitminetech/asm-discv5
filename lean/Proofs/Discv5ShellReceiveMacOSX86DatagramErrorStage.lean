@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSX86LookupStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -32,9 +34,9 @@ variable {process : ProcessView}
 
 theorem error_to_return_stage (h : At s exports u 866) (a : Layout s process) (b : ReceiveSpace s process)
     (code : UInt32) (read : u.mem.readSize .d process.errnoAddress = code.toBitVec.zeroExtend 64)
-    (abi : NativeVolatile) (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (output : IdleArea s) :
-    Stage s exports u (returnedError s u exports process abi) l (l.advance s exports errnoImport)
+    (abi : NativeVolatile) (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (output : IdleArea watch s) :
+    Stage watch s exports u (returnedError s u exports process abi) l (l.advance s exports errnoImport)
       20 [lookupCheck s process 866 abi] := by
   obtain ⟨front,w,call,k,post⟩ := invoke h a datagramErrorSite .errno rfl abi (lookupReply s u 866 process)
     (pushed_frame s 866 u.mem process)
@@ -48,7 +50,7 @@ theorem error_to_return_stage (h : At s exports u 866) (a : Layout s process) (b
   have f : Pure w v 3 {w.regs with r13 := code.toBitVec.zeroExtend 64} :=
     ⟨post.active.live,rfl,rfl,rfl,rfl⟩
   have first := (call.lookup_visit h a current area).stage
-  have last : Stage s exports w v (l.advance s exports errnoImport) (l.advance s exports errnoImport) 1 [] := by
+  have last : Stage watch s exports w v (l.advance s exports errnoImport) (l.advance s exports errnoImport) 1 [] := by
     apply Stage.segment load first.loaded (first.loaded.same rfl) area
     intro addr allowed o m
     obtain rfl := List.mem_singleton.mp m

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86PairRouteStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -26,11 +28,11 @@ variable {due origin : Nat} {old : CancelState} {q : Queue} {poll : PairPollResu
 theorem pair_stage (a : Layout s p) (t : Targets s) (h : At s exports u 334)
     (held : Held s p old q 0 u.mem) (zero : u.regs.r14 = 0) (clean : u.regs.r13 = 0)
     (abi : NativeVolatile) (out : PairOutput poll)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s) :
     ∃ tr v, PairRun s u exports p q abi out tr v ∧ tr.length ≤ 16 ∧
       Held s p old q 0 v.mem ∧ PairRoute s exports p v poll ∧ v.regs.r13 = 0 ∧
       v.mem = pairMemory s p (pushed s 383 (pairRecord s u.mem)) poll ∧
-      Stage s exports u v l (l.advance s exports Site.pair.image) 21 [pairCheck s p out abi] := by
+      Stage watch s exports u v l (l.advance s exports Site.pair.image) 21 [pairCheck s p out abi] := by
   obtain ⟨pre,call,x,y,body,run,n,point,value,f,e,mem,write,kept,first⟩ :=
     pair_call_stage a h held abi out current area socket
   obtain ⟨tail,v,k,branch,same,err,route,last⟩ :=

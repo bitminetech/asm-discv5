@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86TailStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -27,20 +29,20 @@ variable {q : Queue} {bitmap : Val}
 
 /-- The parcel stays in the interrupted frame even if libSystem supplies
 a different stack for the callback. -/
-def ParcelReads (s u : Cpu) :=
-  ∀ a, Binding.LoaderByte s.rip (sp s-8) a →
+def ParcelReads (watch : Val → Prop) (s u : Cpu) :=
+  ∀ a, (Binding.LoaderByte s.rip (sp s-8) a ∨ watch a) →
     ApartBytes (u.regs.rdi+48) a 8 ∧ ApartBytes u.regs.rdi a 4
 
-theorem parcel_frame (area : LoadArea s p) (arg : u.regs.rdi = sp s+160) :
-    ParcelReads s u := by
+theorem parcel_frame (area : LoadArea watch s p) (arg : u.regs.rdi = sp s+160) :
+    ParcelReads watch s u := by
   intro addr m
   have frame := (area.data _ m).2.1
   rw [arg,BitVec.add_assoc]
   exact ⟨part_frame frame 208 8 (by decide),part_frame frame 160 4 (by decide)⟩
 
 theorem parcel_stage (h : Point s.rip exports u 916) (a : Code s.rip (continuation s))
-    (arg : ParcelReads s u) (current : LoadedAt s u exports l) (area : LoadArea s p) :
-    Stage s exports u (loadDescriptor (loadPointer u)) l l 2 [] := by
+    (arg : ParcelReads watch s u) (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
+    Stage watch s exports u (loadDescriptor (loadPointer u)) l l 2 [] := by
   have x := h.retire a 188 (by decide +kernel)
     ⟨.mov .q (.reg .rax) (.mem {base := some .rdi,disp := 48}),4⟩ (by decide +kernel)
   rw [load_pointer u h.live] at x
@@ -76,11 +78,11 @@ theorem clean_route (h : Point s.rip exports u 922) (run : Segment s.rip (contin
 theorem dispatch_stage (h : Point s.rip exports u 916) (a : Code s.rip (continuation s))
     (ptr : u.mem.readSize .q (u.regs.rdi+48) = bitmap)
     (fd : u.mem.readSize .d u.regs.rdi = q.fd.toBitVec)
-    (arg : ParcelReads s u) (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (arg : ParcelReads watch s u) (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
     ∃ tr v, tr.length = 4 ∧ Segment s.rip (continuation s) u tr v ∧
       Point s.rip exports v (if bitmap = 0 then 937 else 927) ∧
       Cleanup.Saved u v ∧ v.regs.rsp = u.regs.rsp ∧ v.mem = u.mem ∧ v.regs.rax = bitmap ∧
-      descriptor v = q.fd.toUInt32 ∧ Stage s exports u v l l 4 [] := by
+      descriptor v = q.fd.toUInt32 ∧ Stage watch s exports u v l l 4 [] := by
   obtain ⟨pre,k,body,point,kept,sptr,mem,val,fdarg⟩ := Cleanup.parcel h a
   obtain ⟨tail,v,n,branch,post,saved,regs,same⟩ := Cleanup.route point a
   have first := parcel_stage h a arg current area

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SingleDecision
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -38,13 +40,13 @@ theorem Execution.single_physical
     (h : Execution s exports api samples trace actions t)
     (e : WaitLoans s api exports p) (layout : ExportLayout s.pc exports)
     (last : ExternalPC s.pc t.pc) (init : InitialLoader s exports p l)
-    (area : LoadArea (context s exports p)) (socket : SocketBytes s) (b : Buffers s p req)
+    (area : LoadArea watch (context s exports p)) (socket : SocketBytes watch s) (b : Buffers s p req)
     (single : samples.wait s = .immediate ∨ samples.wait s = .infinite)
     (tls : ∀ i < 272, Apart (savedBase s + BitVec.ofNat 64 i) p.errnoAddress 4)
     (wait : ABICompletion) (native : output.Matches poll)
     (receive lookup : ABICompletion) (reply : NativeReceive req)
-    (ep : EndpointLayout s p) (child : ChildArea (context s exports p))
-    (payload : ReceiveArea (context s exports p)) (idle : IdleArea (context s exports p))
+    (ep : EndpointLayout s p) (child : ChildArea watch (context s exports p))
+    (payload : ReceiveArea watch (context s exports p)) (idle : IdleArea watch (context s exports p))
     (copy : pollDest poll = 180 → NativeCopy reply) :
     let c := context s exports p
     let k := l.advance c timebaseImport
@@ -64,7 +66,8 @@ theorem Execution.single_physical
       Physical s exports api l.binder samples l.writes trace xs
         (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
           samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-      Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
         (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
         ys more z
         ((checks ++ [singleCheck c ((s.mem.read64 (s.readReg64 .x0)).truncate 32)
@@ -80,7 +83,7 @@ theorem Execution.single_physical
   obtain ⟨ys,more,bound,cert,path⟩ := (first.append stage).attach scaled
   let ctx := context s exports p
   let v := afterPoll s.pc call poll wait r
-  have accessV : SocketArea ctx v := by
+  have accessV : SocketArea watch ctx v := by
     intro a m
     rw [show v.readReg64 (.gpr 19) = s.readReg64 .x0 from kept.socket.trans header.context]
     exact socket a m

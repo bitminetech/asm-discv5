@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ClockStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -36,10 +38,10 @@ theorem decision_stage (front : StartRun s api exports samples start u)
     (pre : BeforeImport s exports api samples trace w)
     (finish : Active (context s exports p) u)
     (current : LoadedAt (context s exports p) (afterScale s w samples) l)
-    (area : LoadArea (context s exports p)) :
+    (area : LoadArea watch (context s exports p)) :
     let c := context s exports p
     ∃ k checks, GuardChoice c samples l k checks ∧
-      Stage c (afterScale s w samples) u l k 39 checks := by
+      Stage watch c (afterScale s w samples) u l k 39 checks := by
   obtain ⟨v,_,clock,_,_,_,_,scale,last⟩ := front
   have first := scale_stage (start := start) pre clock scale current area
   split at last

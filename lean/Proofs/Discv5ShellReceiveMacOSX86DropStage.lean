@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectError
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -36,11 +38,11 @@ def unmaskedChecks (s : Cpu) (p : ProcessView) (old : CancelState) (q : Queue) (
 
 theorem release_disabled_stage (a : Layout s process) (t : CleanupTargets s) (h : At s exports u 607)
     (held : Held s process old q 0 u.mem) (abi : ReleaseABI)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) (handler : HandlerArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) (handler : HandlerArea watch s process) :
     ∃ tr v, DisabledRun s u exports process old q abi tr v ∧ tr.length = 15 ∧
       At s exports v 654 ∧ Detached s process old q 0 v.mem ∧
       v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧
-      Stage s exports u v l (l.unmasked s exports) 25 (unmaskedChecks s process old q abi) := by
+      Stage watch s exports u v l (l.unmasked s exports) 25 (unmaskedChecks s process old q abi) := by
   obtain ⟨body,x,n,run,site,d,_,arg,e,f⟩ := unlink a h held
   obtain ⟨_,len,path⟩ := (unlink_block a h held).run a.outside
   rw [cleanup_unlink u h.live] at path
@@ -60,11 +62,11 @@ theorem drop_disabled_stage (e : Entry s exports process api rights req) (t : Se
     (h : At s exports u 580) (held : Held s process old q 0 u.mem) (clear : u.regs.r14 = 0)
     (err : UInt32) (read : u.mem.readSize .d process.errnoAddress = err.toBitVec.zeroExtend 64)
     (get : NativeVolatile) (abi : ReleaseABI)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (handler : HandlerArea s process) (output : IdleArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (handler : HandlerArea watch s process) (output : IdleArea watch s) :
     ∃ tr v, DropDisabled s u exports process old q get abi tr v ∧ tr.length = 34 ∧
       Restored s v ∧ EventImage s v (nativeIdle err) ∧
-      Stage s exports u v l ((l.advance s exports Site.allocationErrno.image).unmasked s exports) 49
+      Stage watch s exports u v l ((l.advance s exports Site.allocationErrno.image).unmasked s exports) 49
         ([lookupCheck s process 580 get] ++ unmaskedChecks s process old q abi) := by
   obtain ⟨front,x,call,n,point,mem,code,ready,first⟩ := lookup_stage h e.layout e.start.setup.receive
     Site.allocationErrno 111 (by decide +kernel) (by decide +kernel) err read get current area

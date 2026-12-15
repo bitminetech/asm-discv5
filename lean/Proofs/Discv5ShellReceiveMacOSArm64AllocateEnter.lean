@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64AllocateGuard
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -26,13 +28,13 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 theorem size_stage (h : Active c s) (pc : s.pc = sitePC c.base 104)
     {x y : BitVec 32} (fd : s.readReg32 (.gpr 24) = highFD x y)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, trace.length = 3 ∧ Segment c.base c.stop s trace t ∧ Active c t ∧
       t.pc = sitePC c.base 107 ∧ Frame s t ∧
       t.readReg32 (.gpr 24) = highFD x y ∧ t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       request (.common .allocateSet) t = .common (.allocate (setSize x y) 4) ∧
-      Stage c s t l l 3 [] := by
+      Stage watch c s t l l 3 [] := by
   let v := highFD x y >>> 5
   let a := put32 s 0 v
   let b := put32 a 0 (v+1)
@@ -60,13 +62,13 @@ theorem size_stage (h : Active c s) (pc : s.pc = sitePC c.base 104)
 theorem select_enter_stage (h : Active c s) (pc : s.pc = sitePC c.base 97)
     (first : s.mem.canRead (c.sp+200) 4 = true) (second : s.mem.canRead (c.sp+208) 4 = true)
     (old : CancelState) (guard : ABICompletion)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, SelectEnter c s old guard trace t ∧ trace.length = 13 ∧ Active c t ∧
       t.pc = sitePC c.base 107 ∧ Frame s t ∧
       t.readReg32 (.gpr 24) = highFD (socketFD c s) (queueFD c s) ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       request (.common .allocateSet) t = .common (.allocate (BitVec.ofNat 64 (countWords c s)) 4) ∧
-      Stage c s t l (l.advance c allocationGuard.site.image) 21 [maskCheck c 97 old guard] := by
+      Stage watch c s t l (l.advance c allocationGuard.site.image) 21 [maskCheck c 97 old guard] := by
   obtain ⟨front,v,run,n,a,site,f,ready,err,lead⟩ :=
     mask_stage allocationGuard h pc old guard current area
   obtain ⟨mid,w,k,path,live,atSize,g,fd,count,code,midStage⟩ := maximum_stage a site

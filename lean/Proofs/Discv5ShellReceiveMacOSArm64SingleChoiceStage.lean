@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceiveSignStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -29,9 +31,9 @@ variable {mode : WaitPlan}
 
 theorem poll_choice_stage (h : Active c s) (target : WaitTarget c.base s mode)
     (single : mode = .immediate ∨ mode = .infinite)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ v, Active c v ∧ Frame s v ∧ v.pc = sitePC c.base 169 ∧
-      v.readReg64 .x2 = pollTimeout mode ∧ Stage c s v l l 2 [] := by
+      v.readReg64 .x2 = pollTimeout mode ∧ Stage watch c s v l l 2 [] := by
   rcases single with rfl | rfl
   · change s.pc = sitePC c.base 168 at target
     have step := h.step target (.moveWide .W32 .MOVZ .x2 0 0) (by decide) (by decide +kernel)

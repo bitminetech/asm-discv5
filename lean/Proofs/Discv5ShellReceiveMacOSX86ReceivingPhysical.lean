@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86FailedReceiveResult
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -33,7 +35,7 @@ variable {tr : Trace}
 open Discv5.ShellReceive (Event)
 open Discv5.ShellReceive.X86_64.Linux (EventImage)
 
-def AtPairReceive (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
+def AtPairReceive (watch : Val → Prop) (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (l : Loader)
     (tr : Trace) (p : ProcessView) (req : ReceiveRequest) (table : DescriptorTable) (q : Queue)
     (old : CancelState) (r : QueueOutput) (due : Nat) (abi : ExitABI)
     (reg : Registration c.value.toNat due) (result : RegisterOutput reg) (x : BitVec 16)
@@ -48,7 +50,8 @@ def AtPairReceive (s : Cpu) (exports : String → Val) (api : Val) (c : ClockRep
     Disarmed old table q due ∧ Owns table req.socket ∧
     At s exports v 741 ∧ v.regs.r13 = 0 ∧ LoadedAt s v exports k ∧
     (guardTrace s ++ ys).length ≤ 137 ∧
-    Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
       (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
         (changeBytes k.writes v) (pollChecks s p old q abi.poll r result out ++
           releaseChecks s p old q abi.release) ∧
@@ -58,7 +61,9 @@ def AtPairReceive (s : Cpu) (exports : String → Val) (api : Val) (c : ClockRep
     request .receive native = receiveArg s req ∧
     native.mem.readSize .d (sp s+144) = BitVec.ofNat 64 req.addressCapacity ∧
     Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys ++ tail)
-      (events ++ k.events s receiveImport) native
+      (events ++ k.events s receiveImport) native ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ k.events s receiveImport, SafeBoundary watch s.rip e)
 
 theorem Execution.receiving_physical {x y : BitVec 16} {ready : x ≠ 0}
     (h : Execution s exports api c tr actions t)
@@ -69,17 +74,17 @@ theorem Execution.receiving_physical {x y : BitVec 16} {ready : x ≠ 0}
     (owner : Owns table req.socket) (result : RegisterOutput reg)
     (ok : reg.copyout = some (registrationReceipt 0)) (out : PairOutput (PairPollResult.socket (due := due) (origin := c.value.toNat) x y ready))
     (receive : NativeVolatile)
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) (socket : SocketArea s) :
-    AtPairReceive s exports api c l tr p req table q old r due abi reg result x y ready out := by
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) (socket : SocketArea watch s) :
+    AtPairReceive watch s exports api c l tr p req table q old r due abi reg result x y ready out := by
   obtain ⟨u,v,ys,events,d,guardRun,armed,kept,time,valid,free,owned,point,clear,loaded,len,cert,path⟩ :=
     h.socket_physical e targets layout last mode old abi back opened loc fresh owner result ok out
       init area handler socket
   have entry := datagram_entry e point
-  obtain ⟨tail,native,n,enter,reqArg,size,_,run,_⟩ :=
+  obtain ⟨tail,native,n,enter,reqArg,size,_,run,tailSafe,bindSafe,_⟩ :=
     receive_arrival entry point.toContext e.layout loaded area socket receive
   exact ⟨u,v,ys,events,tail,native,d,guardRun,armed,kept,time,valid,free,owned,point,clear,loaded,len,cert,
-    path,by rw [List.length_append];omega,enter,reqArg,size,path.append run⟩
+    path,by rw [List.length_append];omega,enter,reqArg,size,path.append run,tailSafe,bindSafe⟩
 
 end Timer
 

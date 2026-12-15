@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64FieldStack
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -60,7 +62,7 @@ theorem arguments_stack (x : WritePoint c s 70) (read : s.mem.canRead (c.sp+208)
 theorem prepare_stage (a : Area c) (x : WritePoint c s 60) (fd : s.mem.canRead (c.sp+208) 4 = true)
     (path : Segment c.base c.stop s tr t) (len : tr.length = 17)
     (mem : t.mem = timerRecord s.mem c.sp (s.readReg64 (.gpr 24)))
-    (current : LoadedAt c s l) (area : LoadArea c) : Stage c s t l l 17 [] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) : Stage watch c s t l l 17 [] := by
   obtain ⟨_,_,_,y,writes,_⟩ := write_record a x
   have read : (timerPairs (timerFFlags s)).mem.canRead (c.sp+208) 4 = true := by
     rw [writes]; exact (record_changes ..).readable _ _ fd

@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSX86DirectStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -28,11 +30,11 @@ theorem free_close_stage (h : Point s.rip exports u 916) (a : Code s.rip (contin
     (scratch : Scratch s.rip process u.regs.rsp) (ptr : u.mem.readSize .q (u.regs.rdi+48) = bitmap)
     (nonnull : bitmap ≠ 0) (fd : u.mem.readSize .d u.regs.rdi = q.fd.toBitVec)
     (free : FreeABI) (abi : NativeVolatile) (r : CloseResult)
-    (input : ParcelReads s u) (pos : u.regs.rsp = sp s-8)
-    (current : LoadedAt s u exports l) (load : LoadArea s process) (room : NestedArea s) :
+    (input : ParcelReads watch s u) (pos : u.regs.rsp = sp s-8)
+    (current : LoadedAt s u exports l) (load : LoadArea watch s process) (room : NestedArea s) :
     ∃ tr v, FreeClose s.rip (continuation s) exports process u bitmap q.fd.toUInt32 free abi r tr v ∧
       tr.length = 11 ∧ Back u v ∧ Changes process u.regs.rsp u.mem v.mem ∧
-      Stage s exports u v l ((l.nested s exports freeImage).advance s exports closeImage) 21
+      Stage watch s exports u v l ((l.nested s exports freeImage).advance s exports closeImage) 21
         [freeCheck s process bitmap free,closeCheck s process q.fd.toUInt32 (continuation u) abi r] := by
   obtain ⟨pre,x,k,body,point,saved,stack,mem,value,arg,lead⟩ := dispatch_stage h a ptr fd input current load
   rw [if_neg nonnull] at point

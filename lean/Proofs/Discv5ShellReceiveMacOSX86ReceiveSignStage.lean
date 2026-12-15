@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReceivePost
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -23,10 +25,10 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
 
 theorem receive_sign_stage (h : At s exports u 788) (b : ReceiveSpace s p)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
     let pos := if u.regs.rax.msb then 866 else 793
     let v := (testRet u .q .rax 3).setRip (s.rip + BitVec.ofNat 64 pos)
-    At s exports v pos ∧ Stage s exports u v l l 2 [] := by
+    At s exports v pos ∧ Stage watch s exports u v l l 2 [] := by
   have landing : canonical (u.rip + 3 + 2 + 73) = true := by
     rw [h.site,BitVec.add_assoc,BitVec.add_assoc,BitVec.add_assoc];exact b.landing
   obtain ⟨xs,n,run⟩ := sign_dispatch (s := u) h.live h.stable.image h.site

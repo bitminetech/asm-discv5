@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ParcelStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -29,11 +31,11 @@ theorem direct_stage (h : Cleanup.Point s.rip exports u 916) (a : Cleanup.Code s
     (ptr : u.mem.readSize .q (u.regs.rdi+48) = 0)
     (fd : u.mem.readSize .d u.regs.rdi = q.fd.toBitVec)
     (p : ProcessView) (abi : NativeVolatile) (r : CloseResult)
-    (arg : ParcelReads s u) (stack : u.regs.rsp = sp s-8)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (arg : ParcelReads watch s u) (stack : u.regs.rsp = sp s-8)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
     ∃ tr v, Cleanup.DirectRun s.rip (continuation s) exports p u q.fd.toUInt32 abi r tr v ∧ tr.length = 6 ∧
       Cleanup.Back u v ∧ v.mem = setErrno p u.mem r.errno ∧
-      Stage s exports u v l (l.advance s exports closeImage) 11
+      Stage watch s exports u v l (l.advance s exports closeImage) 11
         [closeCheck s p q.fd.toUInt32 (continuation u) abi r] := by
   obtain ⟨pre,w,k,body,point,saved,rsp,mem,_,desc,first⟩ := dispatch_stage h a ptr fd arg current area
   rw [if_pos rfl] at point
@@ -48,15 +50,15 @@ theorem direct_stage (h : Cleanup.Point s.rip exports u 916) (a : Cleanup.Code s
 theorem direct_call_stage (a : Layout s process) (t : CleanupTargets s)
     (h : At s exports u 635) (d : Detached s process old q 0 u.mem)
     (arg : u.regs.rdi = sp s+160) (abi : NativeVolatile) (r : Cleanup.CloseResult)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, DirectCall s u exports process q abi r tr v ∧ tr.length = 7 ∧
       At s exports v 640 ∧ Detached s process old q 0 v.mem ∧
       v.mem = setErrno process (pushed s 635 u.mem) r.errno ∧
       v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧
-      Stage s exports u v l (l.advance s exports closeImage) 12
+      Stage watch s exports u v l (l.advance s exports closeImage) 12
         [closeCheck s process q.fd.toUInt32 (s.rip+640) abi r] := by
   obtain ⟨pre,k,run,point,ptr,fd,ret,mem⟩ := cleanup_child a t h d arg
-  have lead : Stage s exports u (cleanupChild s u) l l 1 [] := by
+  have lead : Stage watch s exports u (cleanupChild s u) l l 1 [] := by
     rw [← k]
     apply Stage.segment run current (current.frame area (by rw [mem];exact pushed_frame _ _ _ _)) area
     obtain ⟨rest,rfl,zero,_⟩ := run.uncons 122 h.site (n := 0) k

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReceiveSignStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -28,14 +30,14 @@ variable {req : ReceiveRequest}
 
 theorem failed_receive_stage (e : DatagramEntry c.base c.stop s c.exports c.process req)
     (stack : s.sp = c.sp) (event : s.readReg64 (.gpr 21) = c.event)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s)
-    (output : ReceiveArea c) (idle : IdleArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s)
+    (output : ReceiveArea watch c) (idle : IdleArea watch c)
     (abi lookup : ABICompletion) (reply : NativeReceive req)
     {errno writes} (failed : reply.reply = .failed errno writes) :
     let v := datagramState s 8
     let z := atFailure c.base c.exports c.process v abi reply
     let out := returnedError c.base c.exports z lookup c.process
-    Stage c s out l ((l.advance c receiveImport).advance c errnoImport)
+    Stage watch c s out l ((l.advance c receiveImport).advance c errnoImport)
       46 [receiveCheck c abi reply,lookupCheck c 209 lookup] := by
   let v := datagramState s 8
   let u := completedReceive c.base c.exports c.process v abi reply

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SetStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,8 +35,8 @@ def selectEnableCheck (c : Context) (old : CancelState) (abi : ABICompletion) : 
     c.sp (sitePC c.base 126) abi (fun dest reply => reply = restoreReply c dest)
 
 theorem select_enable_lead {old : CancelState} (h : Active c s) (saved : SavedMode c s old)
-    (pc : s.pc = sitePC c.base 123) (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s (restoreArgs s) l l 2 [] := by
+    (pc : s.pc = sitePC c.base 123) (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s (restoreArgs s) l l 2 [] := by
   let ins : Instr := .ldr .W32 .W32 false .x0 (.Offset .sp 224)
   have first := h.step pc ins (by decide) (by decide +kernel)
   have effect : (linkedProgram c.base).evalInst ins s = loadMode s :=
@@ -54,13 +56,13 @@ theorem select_enable_lead {old : CancelState} (h : Active c s) (saved : SavedMo
 
 theorem select_enable_stage {old : CancelState} (h : Active c s) (saved : SavedMode c s old)
     (pc : s.pc = sitePC c.base 123) (abi : ABICompletion)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, EnableSelectRun c s old abi trace t ∧ trace.length = 6 ∧ Active c t ∧
       t.pc = sitePC c.base 126 ∧ Frame s t ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       t.readReg32 (.gpr 24) = s.readReg32 (.gpr 24) ∧
-      Stage c s t l (l.advance c Service.enableSelect.image) 14 [selectEnableCheck c old abi] := by
+      Stage watch c s t l (l.advance c Service.enableSelect.image) 14 [selectEnableCheck c old abi] := by
   obtain ⟨front,n,path,active,site,frame,args,ready,err,high⟩ := enable_setup h saved pc
   obtain ⟨stub,t,m,call,post⟩ :=
     invoke Service.enableSelect active site _ args abi (restoreReply c s)
@@ -75,11 +77,11 @@ theorem select_enable_stage {old : CancelState} (h : Active c s) (saved : SavedM
 
 theorem select_args_stage (h : Active c s) (pc : s.pc = sitePC c.base 126)
     (fd : s.readReg32 (.gpr 24) = highFD x y) (read : s.mem.canRead (c.sp+264) 8 = true)
-    (saved : s.mem.read64 (c.sp+264) = p) (current : LoadedAt c s l) (area : LoadArea c) :
+    (saved : s.mem.read64 (c.sp+264) = p) (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, trace.length = 5 ∧ Segment c.base c.stop s trace t ∧ Active c t ∧
       t.pc = sitePC c.base 131 ∧ Frame s t ∧ request (.common .select) t = waitSet p x y ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
-      Stage c s t l l 5 [] := by
+      Stage watch c s t l l 5 [] := by
   let a := put32 s 0 (highFD x y+1)
   let b := (a.writeReg64 .x1 p).advancePC
   let d := (b.writeReg64 .x2 0).advancePC

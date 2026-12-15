@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86RegistrationStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -21,15 +23,15 @@ variable {pc : Nat} {op : Service} {site : Site pc op} {arg : NativeRequest}
 
 open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
-def SocketArea (s : Cpu) :=
-  ∀ a, Binding.LoaderByte s.rip (sp s-8) a → WordApart s.regs.rdi a
+def SocketArea (watch : Val → Prop) (s : Cpu) :=
+  ∀ a, (Binding.LoaderByte s.rip (sp s-8) a ∨ watch a) → WordApart s.regs.rdi a
 
 theorem pair_store_stage {old : CancelState} {q : Queue} (a : Layout s p)
     (h : At s exports u 334) (held : Held s p old q 0 u.mem)
     (run : Segment s.rip (continuation s) u xs v) (len : xs.length = 4)
     (mem : v.mem = pairRecord s u.mem)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s) :
-    Stage s exports u v l l 4 [] := by
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s) :
+    Stage watch s exports u v l l 4 [] := by
   have delta : Preserves s p u.mem v.mem := by rw [mem];exact (pair_frame a held).1
   rw [← len]
   apply Stage.segment run current (current.frame area delta) area

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64IdleData
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -26,10 +28,10 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 theorem idle_dispatch_stage (h : Active c s) (pc : s.pc = sitePC c.base 158)
     (noneReady : s.readReg .W32 (.gpr 22) = 0)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, tr.length = 3 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧
       t.pc = sitePC c.base 212 ∧ Frame s t ∧ t.readReg64 (.gpr 9) = s.readReg64 (.gpr 23) ∧
-      Stage c s t l l 3 [] := by
+      Stage watch c s t l l 3 [] := by
   let u := s.setPC (sitePC c.base 159)
   have first := branch h pc
   dsimp only at first
@@ -46,7 +48,7 @@ theorem idle_dispatch_stage (h : Active c s) (pc : s.pc = sitePC c.base 158)
   have last := b.step vpc (.b 208) (by decide) (by decide +kernel)
   let t := (linkedProgram c.base).evalInst (.b 208) v
   have f : Frame s t := ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩
-  have stage : Stage c s t l l 3 [] := by
+  have stage : Stage watch c s t l l 3 [] := by
     apply Stage.silent ((first.append second).append last) current area f.memory rfl
     intro o m
     simp only [List.mem_append,List.mem_singleton] at m
@@ -59,10 +61,10 @@ theorem idle_exit_stage (h : Active c s) (pc : s.pc = sitePC c.base 158)
     (noneReady : s.readReg .W32 (.gpr 22) = 0)
     (safe : ∀ j < 64, Apart (c.sp + BitVec.ofNat 64 j) c.event 24)
     (code : UInt64) (value : s.readReg64 (.gpr 23) = code.toBitVec)
-    (current : LoadedAt c s l) (area : LoadArea c) (output : IdleArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (output : IdleArea watch c) :
     ∃ tr out, tr.length = 14 ∧ Segment c.base c.stop s tr out ∧ Reloaded s out ∧
       out.mem = idleBytes s.mem c.event code.toBitVec ∧ EventImage out.mem c.event (.idle code) ∧
-      Stage c s out l l 14 [] := by
+      Stage watch c s out l l 14 [] := by
   obtain ⟨front,t,n,path,a,site,f,reg,lead⟩ := idle_dispatch_stage h pc noneReady current area
   have loans : IdleLoans c.base c.stop t.mem t.sp (t.readReg64 (.gpr 21)) := by
     rw [a.stack,a.event]; exact a.loans.idle

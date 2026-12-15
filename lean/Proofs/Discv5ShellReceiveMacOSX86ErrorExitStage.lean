@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86IdleResultStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -43,11 +45,11 @@ def failureChecks (s : Cpu) (p : ProcessView) (old : CancelState) (q : Queue) (r
 theorem error_exit_stage (e : Entry s exports process api rights req) (t : CleanupTargets s)
     (held : Held s process old q 0 u.mem) (clear : u.regs.r14 = 0) (failed : Failure reg errno)
     (dest : RegistrationRoute s exports process u reg) (lookupABI : NativeVolatile) (abi : ReleaseABI)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (handler : HandlerArea s process) (output : IdleArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (handler : HandlerArea watch s process) (output : IdleArea watch s) :
     ∃ tr v, IdleExit s u exports process old q lookupABI abi tr v ∧ tr.length ≤ 37 ∧
       Restored s v ∧ EventImage s v (nativeIdle errno) ∧
-      Stage s exports u v l (l.afterFailure s exports reg) 57
+      Stage watch s exports u v l (l.afterFailure s exports reg) 57
         (failureChecks s process old q reg lookupABI abi) := by
   cases failed with
   | syscall err valid =>

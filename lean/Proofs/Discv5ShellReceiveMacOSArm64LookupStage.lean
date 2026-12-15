@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PollStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -30,13 +32,13 @@ def lookupCheck (c : Context) (n : Nat) (abi : ABICompletion) : Contract :=
 
 theorem errno_read_stage {slot : Nat} (access : Loads slot) (h : Active c s)
     (pc : s.pc = sitePC c.base (slot+1)) (ptr : s.readReg64 .x0 = c.process.errnoAddress)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     let t := storeError s
     ∃ tr, tr.length = 2 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧
       t.pc = sitePC c.base (slot+3) ∧ Frame s t ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = (s.mem.read32 c.process.errnoAddress).zeroExtend 64 ∧
-      Stage c s t l l 2 [] := by
+      Stage watch c s t l l 2 [] := by
   have first := h.step pc loadErrno (by have := access.fits; omega) access.load
   rw [load_errno_execution _ _ (by rw [ptr];exact h.loans.readable)] at first
   have act : Active c (readErrno s) := h.keep ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ h.live
@@ -58,11 +60,11 @@ theorem errno_read_stage {slot : Nat} (access : Loads slot) (h : Active c s)
 
 theorem lookup_stage {n : Nat} (i : ErrnoSite n) (access : Loads n) (h : Active c s)
     (pc : s.pc = sitePC c.base n) (abi : ABICompletion)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ trace t, LookupRun c i s abi trace t ∧ trace.length = 6 ∧ Active c t ∧
       t.pc = sitePC c.base (n+3) ∧ Frame s t ∧ t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = (s.mem.read32 c.process.errnoAddress).zeroExtend 64 ∧
-      Stage c s t l (l.advance c i.image) 14 [lookupCheck c n abi] := by
+      Stage watch c s t l (l.advance c i.image) 14 [lookupCheck c n abi] := by
   obtain ⟨stub,v,m,call,post⟩ := invoke i h pc (.common .errno) rfl abi (errnoPointer c s)
   obtain ⟨a,f⟩ := h.unchanged post rfl
   have first := (call.lookup_visit h current area).stage

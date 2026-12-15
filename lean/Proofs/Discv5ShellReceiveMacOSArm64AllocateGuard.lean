@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectAllocate
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -27,13 +29,13 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 theorem maximum_stage (h : Active c s) (pc : s.pc = sitePC c.base 100)
     (first : s.mem.canRead (c.sp+200) 4 = true) (second : s.mem.canRead (c.sp+208) 4 = true)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     let x := s.mem.read32 (c.sp+200)
     let y := s.mem.read32 (c.sp+208)
     ∃ trace t, trace.length = 4 ∧ Segment c.base c.stop s trace t ∧ Active c t ∧
       t.pc = sitePC c.base 104 ∧ Frame s t ∧
       t.readReg32 (.gpr 24) = highFD x y ∧ t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
-      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧ Stage c s t l l 4 [] := by
+      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧ Stage watch c s t l l 4 [] := by
   let x := s.mem.read32 (c.sp+200)
   let y := s.mem.read32 (c.sp+208)
   let a := put32 s 9 x

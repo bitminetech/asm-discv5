@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64NestedLoader
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -54,7 +56,7 @@ theorem LoadedAt.lower (h : LoadedAt c s l) (room : NestedArea c) (write : Neste
   · exact (changed_perm _ _ _ _ _).trans write.left
   exact (changed_perm _ _ _ _ _).trans write.right
 
-theorem LoadArea.nested_clear (a : LoadArea c) (l : Loader)
+theorem LoadArea.nested_clear (a : LoadArea watch c) (l : Loader)
     {i : Image (BitVec 32)} (member : i ∈ armImages)
     (lazy : l.flags i.pointerSlot = true → i.eager = false) :
     ∀ w ∈ (l.nested c i).writes, Clear c.sp w.1 := by

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64DropStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -39,10 +41,10 @@ theorem no_set_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 97
     (space : ReleaseSpace c s.mem old q) (safe : ∀ j < 64, Apart (c.sp + BitVec.ofNat 64 j) c.event 24)
     (clear : s.readReg64 (.gpr 22) = 0) (first : s.mem.canRead (c.sp+200) 4 = true)
     (err : UInt32) (choice : SetABI) (get : ABICompletion) (abi : ReleaseABI)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c) (output : IdleArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c) (output : IdleArea watch c) :
     ∃ trace out, NoSet c s old q err choice get abi trace out ∧ trace.length = 58 ∧
       Reloaded s out ∧ EventImage out.mem c.event (nativeIdle err) ∧
-      Stage c s out l (l.noSet c) 98 (noSetChecks c old q choice (countWords c s) err get abi) := by
+      Stage watch c s out l (l.noSet c) 98 (noSetChecks c old q choice (countWords c s) err get abi) := by
   have delta : Changes (localWrite c) s.mem (allocFailure c s err).memory :=
     (Changes.refl _ _).word err.toBitVec (a := c.process.errnoAddress) (fun j hj => .inr ⟨j,hj,rfl⟩)
   obtain ⟨front,v,alloc,n,live,site,_,mem,_,_,count,_,lead⟩ :=
@@ -53,7 +55,7 @@ theorem no_set_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 97
         intro writes support dest mem
         change Binding.replyWith writes (allocFailure c s err) =
           ⟨0,dest.mem.write32 c.process.errnoAddress err.toBitVec⟩
-        rw [mem,Binding.overlay_dword _ _ _ _ (fun w m => (area.data _ (support w m)).2)]
+        rw [mem,Binding.overlay_dword _ _ _ _ (fun w m => (area.data _ (.inl (support w m))).2)]
         rfl)
   have f : Changes (working c) s.mem v.mem := by
     rw [mem]

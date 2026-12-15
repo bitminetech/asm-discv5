@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64DirectStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -41,14 +43,14 @@ def releaseChecks (c : Context) (old : CancelState) (q : Queue) (abi : ReleaseAB
 
 theorem release_disabled_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 150)
     (space : ReleaseSpace c s.mem old q) (abi : ReleaseABI)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c) :
     ∃ tr t, DisabledRelease c s old q abi tr t ∧ tr.length = 19 ∧ Active c t ∧
       t.pc = sitePC c.base 158 ∧ SavedFrame s t ∧ Kept s t ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       t.mem = released c s.mem abi.result ∧
       t.mem.read64 (c.process.thread+8) = q.previousHandler.toBitVec ∧
-      Stage c s t l (l.detached c) 35 (detachChecks c old q abi) := by
+      Stage watch c s t l (l.detached c) 35 (detachChecks c old q abi) := by
   obtain ⟨path,k,pop,awake,atCall,arg,args,ready,code,writes⟩ :=
     unlink_run h pc space.pop
   obtain ⟨buf,fd,oldHead⟩ := space.unlinked
@@ -70,14 +72,14 @@ theorem release_disabled_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC
 
 theorem release_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 147)
     (space : ReleaseSpace c s.mem old q) (abi : ReleaseABI)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c) :
     ∃ tr t, ReleaseRun c s old q abi tr t ∧ tr.length = 25 ∧ Active c t ∧
       t.pc = sitePC c.base 158 ∧ SavedFrame s t ∧ Kept s t ∧
       t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       t.mem = released c s.mem abi.result ∧
       t.mem.read64 (c.process.thread+8) = q.previousHandler.toBitVec ∧
-      Stage c s t l (l.released c) 49 (releaseChecks c old q abi) := by
+      Stage watch c s t l (l.released c) 49 (releaseChecks c old q abi) := by
   obtain ⟨front,v,run,n,active,site,f,count,err,first⟩ :=
     mask_stage releaseGuard h pc old abi.guard current area
   obtain ⟨tail,t,last,k,act,dest,saved,args,flags,error,mem,head,lastStage⟩ :=

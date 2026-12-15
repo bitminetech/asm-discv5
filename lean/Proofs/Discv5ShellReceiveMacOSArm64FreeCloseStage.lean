@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64DirectStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -38,11 +40,11 @@ theorem free_close_stage {top : Address} (e : Entry c s) (pc : s.pc = sitePC c.b
     (p : Address) (ptr : bitmapWord s = p) (nonnull : p ≠ 0)
     (a : Access c s.mem) (area : Area c) (align : s.spAligned = true)
     (scratch : Scratch c s.mem s.sp) (free : FreeABI) (abi : ABICompletion) (r : CloseResult)
-    (arg : ParcelReads (callbackContext c top) s) (pos : s.sp = top)
-    (current : LoadedAt (callbackContext c top) s l) (load : LoadArea (callbackContext c top)) (room : NestedArea (callbackContext c top)) (write : NestedWrite (callbackContext c top) s.mem) :
+    (arg : ParcelReads watch (callbackContext c top) s) (pos : s.sp = top)
+    (current : LoadedAt (callbackContext c top) s l) (load : LoadArea watch (callbackContext c top)) (room : NestedArea (callbackContext c top)) (write : NestedWrite (callbackContext c top) s.mem) :
     ∃ trace t, FreeClose c s p free abi r trace t ∧ trace.length = 15 ∧
       Restored s t ∧ Access c t.mem ∧ Changes (closeWrites c s.sp) s.mem t.mem ∧
-      Stage (callbackContext c top) s t l ((l.nested (callbackContext c top) freeSite.image).advance (callbackContext c top) closeImage) 31
+      Stage watch (callbackContext c top) s t l ((l.nested (callbackContext c top) freeSite.image).advance (callbackContext c top) closeImage) 31
         [freeCheck (callbackContext c top) p free,closeCheck (callbackContext c top) (UInt32.ofBitVec (descriptor s)) (s.readReg64 .lr) abi r] := by
   obtain ⟨front,v,n,run,f,site,addr,fd,lead⟩ := dispatch_stage (callback_entry_at e top) pc bitmap queue arg current load
   rw [callbackDest,ptr,if_neg nonnull] at site

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64DisableStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,9 +33,9 @@ def queueChecks (c : Context) (old : CancelState) (abi : QueueABI) (out : QueueO
 
 theorem acquire_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 41)
     (read : s.mem.canRead (c.sp + 224) 4 = true) (old : CancelState) (abi : QueueABI)
-    (r : QueueOutput) (current : LoadedAt c s l) (area : LoadArea c) :
+    (r : QueueOutput) (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, AcquireRun c s old abi r tr t ∧ tr.length = 11 ∧ Acquired c s t old r ∧
-      Stage c s t l (l.acquire c) 27 (queueChecks c old abi r) := by
+      Stage watch c s t l (l.acquire c) 27 (queueChecks c old abi r) := by
   obtain ⟨front,v,path,m,active,site,kept,tick,mem⟩ := disable a h pc old abi.disable
   obtain ⟨tail,t,run,n,last,dest,args,due,writes,val⟩ := queue_call a active site r abi.openQueue
   have save := path.stage h pc current area

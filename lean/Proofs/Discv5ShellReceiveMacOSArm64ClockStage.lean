@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PollStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -28,8 +30,8 @@ variable {api : Address} {exports : String → Address} {p : ProcessView}
 
 theorem clock_segment (path : Segment c.base c.stop s tr t)
     (data : ClockReads s.sp tr) (stack : s.sp = c.sp) (mem : t.mem = s.mem)
-    (limit : tr.length ≤ n) (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s t l l n [] := by
+    (limit : tr.length ≤ n) (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s t l l n [] := by
   apply Stage.widen _ limit
   apply Stage.segment path current (current.same mem) area
   intro a m o ho
@@ -51,8 +53,8 @@ def continuousCheck (c : Context) (abi : ABICompletion) : Contract :=
     (fun dest reply => reply.value = abi.value ∧ reply.memory = dest.mem)
 
 theorem future_stage (h : FutureRun c.base c.stop c.exports s abi tr t)
-    (finish : Active c t) (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s t l (l.advance c continuousImport) 29 [continuousCheck c abi] := by
+    (finish : Active c t) (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s t l (l.advance c continuousImport) 29 [continuousCheck c abi] := by
   obtain ⟨_,_,_,_,_,_,_,run,len,reads,pc,live,mem,sp,kept⟩ := h
   have active := finish.replace (t := s) sp.symm
     ⟨kept.socket.symm,kept.deadline.symm,kept.event.symm⟩ live (by rw [← mem];exact finish.loans)
@@ -69,8 +71,8 @@ theorem scale_stage {start : StartTrace}
       (LocalCall.now.link s.pc) samples.first (Now.childState s) start.clock v)
     (h : ScaleRun s.pc (s.readReg64 .lr) exports v samples.params samples.scale tr u)
     (current : LoadedAt (context s exports p) (afterScale s w samples) l)
-    (area : LoadArea (context s exports p)) :
-    Stage (context s exports p) (afterScale s w samples) u l l 10 [] := by
+    (area : LoadArea watch (context s exports p)) :
+    Stage watch (context s exports p) (afterScale s w samples) u l l 10 [] := by
   obtain ⟨_,_,_,_,path,_,_,_,tail,n,len,reads,mem,_⟩ := h
   obtain ⟨⟨x,now,lead⟩,_,_,sp,_⟩ := pre
   rw [(now.unique clock).1] at lead

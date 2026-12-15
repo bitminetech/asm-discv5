@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86DisableStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -47,11 +49,11 @@ theorem queue_silent (h : At s exports u 90) (run : Segment s.rip (continuation 
 theorem acquire_stage {c : ClockReply} {due : Nat} (a : Layout s process)
     (d : Decision s exports c u) (mode : waitPlan s c = .timer due)
     (valid : canonical (s.rip+664) = true) (old : CancelState) (abi : AcquireABI) (r : QueueOutput)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, AcquireRun s u exports process old abi r tr v ∧ tr.length = 9 ∧
       At s exports v r.dest ∧ v.regs.r15.toNat = due ∧ v.regs.rax = r.value ∧
       v.mem = queueMemory s u process old r ∧
-      Stage s exports u v l (l.acquire s exports) 19 (queueChecks s process old abi r) := by
+      Stage watch s exports u v l (l.acquire s exports) 19 (queueChecks s process old abi r) := by
   obtain ⟨start,x,setup,k,h,tick,mem,save⟩ := disable_stage a d mode old abi.disable current area
   obtain ⟨call,y,openRun,j,post⟩ := invoke h a Site.openQueue .queue rfl abi.queue
     (queueReturn s x process r) ((pushed_frame s 85 x.mem process).errno r.errno)

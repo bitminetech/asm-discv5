@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64AcquireStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -29,8 +31,8 @@ def threadCheck (c : Context) (abi : ABICompletion) : Contract :=
 
 theorem ThreadRun.stage (run : ThreadRun c s abi tr t)
     (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 46)
-    (writable : s.mem.canWrite c.sp 272 = true) (current : LoadedAt c s l) (area : LoadArea c) :
-    Stage c s t l (l.advance c Service.thread.image) 13 [threadCheck c abi] := by
+    (writable : s.mem.canWrite c.sp 272 = true) (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Stage watch c s t l (l.advance c Service.thread.image) 13 [threadCheck c abi] := by
   obtain ⟨_,_,_,_,call⟩ := run
   have grant : Access c s.mem := ⟨h.loans,writable⟩
   have write : s.mem.canWrite (s.sp+208) 4 = true := by

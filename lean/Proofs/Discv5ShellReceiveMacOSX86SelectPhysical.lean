@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectRunStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -36,10 +38,10 @@ theorem Execution.select_physical {bitmap : Val}
     (e : RetryLoans s exports p api rights req table q)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip)
     (mode : waitPlan s c = .timer due) (f : Fallback c due q)
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) (socket : SocketArea s)
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) (socket : SocketArea watch s)
     (space : SetSpace s p bitmap (socketWord s) q.fd.toBitVec)
-    (heap : BitmapArea s p bitmap (socketWord s) q.fd.toBitVec) (abi : SelectABI)
+    (heap : BitmapArea watch s p bitmap (socketWord s) q.fd.toBitVec) (abi : SelectABI)
     {result : SelectCompletion due c.value.toNat} (outcome : SelectOutput result) :
     let k := (l.polled s exports).selected s exports
     ∃ u v ys events, Decision s exports c u ∧
@@ -48,7 +50,8 @@ theorem Execution.select_physical {bitmap : Val}
       f.reg.timer.Due due ∧ f.reg.timer.ActivationValid c.value.toNat ∧
       Held s p f.old q bitmap v.mem ∧ v.regs.r13 = 0 ∧ SelectRoute s exports p v result ∧
       LoadedAt s v exports k ∧ (guardTrace s ++ ys).length ≤ 159 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
           (changeBytes k.writes v) (pollChecks s p f.old q f.abi.poll f.opened f.result f.output ++
             selectChecks s p f.old q f.choice abi bitmap (socketWord s) outcome) ∧

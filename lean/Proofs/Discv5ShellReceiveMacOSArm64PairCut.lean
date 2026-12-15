@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64RegistrationCut
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -37,7 +39,7 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
-def AtPairPoll (s : State) (exports : String → Address) (api : Address) (samples : ClockSamples)
+def AtPairPoll (watch : Address → Prop) (s : State) (exports : String → Address) (api : Address) (samples : ClockSamples)
     (l : Loader) (trace : Trace) (p : ProcessView) (req : ReceiveRequest)
     (table : DescriptorTable) (q : Queue) (old : CancelState) (r : QueueOutput) (due : Nat)
     (abi : TimerABI) (reg : Registration samples.origin due) (result : RegisterOutput reg) : Prop :=
@@ -61,7 +63,8 @@ def AtPairPoll (s : State) (exports : String → Address) (api : Address) (sampl
     Physical s exports api l.binder samples l.writes trace xs
       (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
       (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
       ys more (changeBytes ((j.setup c).advance c Service.installTimer.image).writes z)
       (checks ++ (setupChecks c old abi.setup r ++ [registerCheck c v reg result abi.install])) ∧
@@ -77,7 +80,9 @@ def AtPairPoll (s : State) (exports : String → Address) (api : Address) (sampl
       (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) ++ more) ++
           ((j.setup c).advance c Service.installTimer.image).events c Service.pairPoll.image)
-      native
+      native ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ ((j.setup c).advance c Service.installTimer.image).events c Service.pairPoll.image, SafeBoundary watch s.pc e)
 
 theorem Execution.pair_physical (h : Execution s exports api samples trace actions t)
     (e : TimerLoans s api exports p) (layout : ExportLayout s.pc exports)
@@ -89,9 +94,9 @@ theorem Execution.pair_physical (h : Execution s exports api samples trace actio
     (old : CancelState) (abi : TimerABI) (opened : r.opened q)
     (result : RegisterOutput reg) (receipt : reg.copyout = some (registrationReceipt 0))
     (wait : ABICompletion)
-    (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
-    (socket : ∀ a, Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a → Apart a (s.readReg64 .x0) 8) :
-    AtPairPoll s exports api samples l trace p req table q old r due abi reg result := by
+    (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p))
+    (socket : ∀ a, (Binding.LoaderByte (s.pc-Linked.base) (savedBase s) a ∨ watch a) → Apart a (s.readReg64 .x0) 8) :
+    AtPairPoll watch s exports api samples l trace p req table q old r due abi reg result := by
   obtain ⟨w,dest,pre,len,pc,args,beginning,scaled,loaded⟩ := h.loaded_scale e.wait layout last init area
   obtain ⟨start,u,front,_,entry⟩ := timer_start e mode
   obtain ⟨j,checks,choice,first⟩ := decision_stage front pre entry.active loaded area
@@ -111,11 +116,11 @@ theorem Execution.pair_physical (h : Execution s exports api samples trace actio
   have grant := installed.release e head opened frame mem
   have effect := installed.effect (abi := abi) (state.args.trans kept) mem
   have fd := effect.socket_word b apart
-  have separate : SocketArea ctx z := by
+  have separate : SocketArea watch ctx z := by
     intro addr m
     rw [effect.socket];exact socket addr m
   obtain ⟨ys,more,bound,cert,path⟩ := (first.append (stage.append second)).attach scaled
-  obtain ⟨tail,native,m,enter,arg,data,eq,steps⟩ :=
+  obtain ⟨tail,native,m,enter,arg,data,eq,steps,tailSafe,bindSafe⟩ :=
     pair_arrival e.area ⟨active,(installed_timer route receipt).1,write⟩ (effect.socket_read e)
       second.loaded area separate wait
   rw [grant.fd,fd] at data
@@ -134,7 +139,7 @@ theorem Execution.pair_physical (h : Execution s exports api samples trace actio
     mem,⟨owns_queue old fresh,.arm ..⟩,reserve_preserves_socket table q req.socket fresh owner,time,valid,
     fun enabled => Lifetime.cancel_armed due enabled fresh,by simp only [List.length_append];omega,
     pc,args,beginning,scaled,cert,path,enter,arg,data,data.first.trans (congrArg UInt32.toBitVec b.fd),
-    ?_,path.append steps⟩
+    ?_,path.append steps,tailSafe,bindSafe⟩
   rw [eq]
   exact (clean.edited area handler (second.loaded.support_after Service.pairPoll)).ready
     e.area active.slide grant.tls

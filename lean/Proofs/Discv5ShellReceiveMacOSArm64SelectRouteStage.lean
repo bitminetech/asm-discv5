@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectedReadStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -33,11 +35,11 @@ variable {m : Memory} {origin due : Nat}
 theorem select_success_stage (h : Active c s) (pc : s.pc = sitePC c.base 132)
     (sign : (s.readReg .W32 .x0).getLsbD 31 = false) (access : AccessSet c s p x y)
     (socket timer : Bool) (memory : s.mem = m.writeBytes p (selectedBytes x y socket timer))
-    (current : LoadedAt c s l) (area : LoadArea c) (heap : BitmapArea c p x y) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ tr t, tr.length = 8 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧
       Frame s t ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       t.pc = sitePC c.base 147 ∧ t.readReg32 (.gpr 22) = (if socket then 1 else 0) ∧
-      Stage c s t l l 8 [] := by
+      Stage watch c s t l l 8 [] := by
   have step := select_sign h pc
   rw [sign,if_neg (by decide : ¬false = true)] at step
   let v := s.setPC (sitePC c.base 133)
@@ -62,10 +64,10 @@ theorem select_route_stage (h : Active c s) (pc : s.pc = sitePC c.base 132)
     (zero : s.readReg64 (.gpr 22) = 0) (access : AccessSet c s p x y)
     (r : SelectCompletion due origin) (out : SelectOutput r) (value : s.readReg64 .x0 = out.value)
     (mem : s.mem = selectedMem c m p x y r)
-    (current : LoadedAt c s l) (area : LoadArea c) (heap : BitmapArea c p x y) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ tr t, tr.length ≤ 8 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧
       Frame s t ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧ SelectRoute c t r ∧
-      Stage c s t l l 8 [] := by
+      Stage watch c s t l l 8 [] := by
   have low : s.readReg .W32 .x0 = (out.value.truncate 32).zeroExtend 64 := by rw [← value]; rfl
   have word := out.low
   cases r with

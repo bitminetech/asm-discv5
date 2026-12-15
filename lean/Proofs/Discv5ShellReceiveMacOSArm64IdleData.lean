@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64ReleaseStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -26,10 +28,10 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 open Discv5.ShellSockaddr.ARM64 (Within)
 
-structure IdleArea (c : Context) : Prop where
+structure IdleArea (watch : Address → Prop) (c : Context) : Prop where
   keep : ∀ j ∈ armImages, ∀ pending, (pending = true → j.eager = false) →
     Binding.Footprint (c.base-Linked.base) j pending (fun a => ¬ Within c.event 24 a)
-  output : ∀ a, Binding.LoaderByte (c.base-Linked.base) c.sp a → Apart a c.event 24
+  output : ∀ a, (Binding.LoaderByte (c.base-Linked.base) c.sp a ∨ watch a) → Apart a c.event 24
 
 theorem return_data {a : Address} (frame : Apart a s.sp 272)
     (o : Observation) (m : o ∈ returnAccess s) : DataApart a o := by
@@ -54,7 +56,7 @@ theorem idle_data {a : Address} (output : Apart a (s.readReg64 (.gpr 21)) 24)
   · exact DataApart.store (output.subspan 8 8 (by decide))
   · exact DataApart.store (output.subspan 16 8 (by decide))
 
-theorem LoadedAt.idle {code : Address} (h : LoadedAt c s l) (a : IdleArea c)
+theorem LoadedAt.idle {code : Address} (h : LoadedAt c s l) (a : IdleArea watch c)
     (mem : t.mem = idleBytes s.mem c.event code) : LoadedAt c t l := by
   refine ⟨h.table.frame (fun j m => a.keep j m _ (fun b => ((h.table j m).mapping b).lazySlot)) ?_,h.support⟩
   rw [mem]
@@ -65,8 +67,8 @@ theorem LoadedAt.idle {code : Address} (h : LoadedAt c s l) (a : IdleArea c)
   exact quad second code (safe.part 16 8 (by decide))
 
 theorem idle_return_stage (h : Active c s) (pc : s.pc = sitePC c.base 212)
-    (current : LoadedAt c s l) (area : LoadArea c) (output : IdleArea c) :
-    Stage c s (returnState (idleWritten s)) l l 11 [] := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) (output : IdleArea watch c) :
+    Stage watch c s (returnState (idleWritten s)) l l 11 [] := by
   have loans : IdleLoans c.base c.stop s.mem s.sp (s.readReg64 (.gpr 21)) := by
     rw [h.stack,h.event]; exact h.loans.idle
   obtain ⟨path,mem,_⟩ := idle_return_exact (s := s) loans.image h.live pc

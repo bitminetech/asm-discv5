@@ -27,7 +27,7 @@ theorem single_poll_segment {s u : Cpu}
     (live : u.ms = none) (pc : u.rip = s.rip + 727)
     (image : loaded u.mem s.rip linkedBody) (outside : ReturnOutside s)
     (error : canonical (s.rip + 866) = true) :
-    ∃ trace, trace.length ≤ 3 ∧ Segment s.rip (continuation s) u trace (singlePollDispatch u) := by
+    ∃ trace, trace.length ≤ 3 ∧ (∀ o ∈ trace, o.read = none ∧ o.write = none) ∧ Segment s.rip (continuation s) u trace (singlePollDispatch u) := by
   let v := testRet u .d .rax 2
   have start : u.rip = pcAt s.rip 143 := pc
   have mid : v.rip = pcAt s.rip 144 := by
@@ -48,7 +48,11 @@ theorem single_poll_segment {s u : Cpu}
   rw [run]
   cases neg : errorBit u with
   | true =>
-    rw [if_pos rfl]; exact ⟨_, by simp, first.append second⟩
+    rw [if_pos rfl]
+    refine ⟨_, by simp, ?_, first.append second⟩
+    intro o m
+    simp only [List.mem_append,List.mem_singleton] at m
+    rcases m with rfl|rfl <;> exact ⟨rfl,rfl⟩
   | false =>
     have missed : w = v.setRip (v.rip + 6#64) := by
       unfold w
@@ -64,26 +68,34 @@ theorem single_poll_segment {s u : Cpu}
       simp [pc, BitVec.add_assoc]
     have last := actual_step (s := w) (by rw [missed]; exact live) (next ▸ outside _)
       (by rw [missed]; exact image) _ next
-    exact ⟨_, by simp, first.append (second.append last)⟩
+    refine ⟨_, by simp, ?_, first.append (second.append last)⟩
+    intro o m
+    simp only [List.mem_append,List.mem_singleton] at m
+    rcases m with rfl|rfl|rfl <;> exact ⟨rfl,rfl⟩
 
 theorem poll_branch_segment {s u : Cpu}
     (live : u.ms = none) (pc : u.rip = s.rip + 724)
     (image : loaded u.mem s.rip linkedBody) (outside : ReturnOutside s)
     (error : canonical (s.rip + 866) = true) (idle : canonical (s.rip + 874) = true) :
     let t := pollBranch u
-    ∃ trace, trace.length ≤ 4 ∧ Segment s.rip (continuation s) u trace t ∧
+    ∃ trace, trace.length ≤ 4 ∧ (∀ o ∈ trace, o.read = none ∧ o.write = none) ∧ Segment s.rip (continuation s) u trace t ∧
       t.rip = (if errorBit u then s.rip + 866 else if zeroResponse u then s.rip + 874 else s.rip + 741) ∧
       t.ms = none ∧ t.mem = u.mem ∧ t.regs = {u.regs with r13 := 0} ∧ t.flags.df = u.flags.df := by
   have start : u.rip = pcAt s.rip 142 := pc
   have first := actual_step live (start ▸ outside _) image _ start
   obtain ⟨rip, mem, regs, active, df⟩ := poll_reset u live
   have p : (pollZero u).rip = s.rip + 727 := by rw [rip, pc, BitVec.add_assoc]; rfl
-  obtain ⟨trace, k, run⟩ := single_poll_segment active p (by rw [mem]; exact image) outside error
+  obtain ⟨trace, k, quiet, run⟩ := single_poll_segment active p (by rw [mem]; exact image) outside error
   have final := single_poll_dispatch _ active
     (by simpa only [p, BitVec.add_assoc, BitVec.reduceAdd] using error)
     (by simpa only [p, BitVec.add_assoc, BitVec.reduceAdd] using idle)
-  refine ⟨_, ?_, first.append run, ?_⟩
+  refine ⟨_, ?_, ?_, first.append run, ?_⟩
   · rw [List.length_append, List.length_singleton]; omega
+  · intro o m
+    rcases List.mem_append.mp m with head|tail
+    · obtain rfl := List.mem_singleton.mp head
+      exact ⟨rfl,rfl⟩
+    exact quiet o tail
   · rw [pollBranch, final]
     refine ⟨?_, active, mem, regs, df⟩
     change singlePollTarget (pollZero u) = _

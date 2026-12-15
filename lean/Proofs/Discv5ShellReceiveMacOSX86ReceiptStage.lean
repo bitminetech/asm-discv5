@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86RegisterStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -22,13 +24,13 @@ variable {pc : Nat} {op : Service} {site : Site pc op} {arg : NativeRequest}
 open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
 theorem Stage.widen {k : Loader} {f : List Contract} {m n : Nat}
-    (h : Stage s exports u v l k n f) (fit : n ≤ m) : Stage s exports u v l k m f := by
+    (h : Stage watch s exports u v l k n f) (fit : n ≤ m) : Stage watch s exports u v l k m f := by
   obtain ⟨xs,events,bound,run⟩ := h.path
   exact ⟨h.binder,h.loaded,xs,events,Nat.le_trans bound fit,run⟩
 
 theorem receipt_sign_stage (h : At s exports u 309)
     (run : Segment s.rip (continuation s) u xs v) (len : xs.length = 3) (mem : v.mem = u.mem)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) : Stage s exports u v l l 3 [] := by
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) : Stage watch s exports u v l l 3 [] := by
   apply Stage.silent run current area mem len
   obtain ⟨tail,rfl,count,back⟩ := run.uncons 55 h.site (n := 2) len
   have clear : instruction 55 = ⟨.bin .xor .d (.reg .r14) (.reg .r14),3⟩ := by decide +kernel
@@ -48,7 +50,7 @@ theorem receipt_sign_stage (h : At s exports u 309)
 
 theorem receipt_read_stage (h : At s exports u 320)
     (run : Segment s.rip (continuation s) u xs v) (len : xs.length = 3) (mem : v.mem = u.mem)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) : Stage s exports u v l l 3 [] := by
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) : Stage watch s exports u v l l 3 [] := by
   rw [← len]
   apply Stage.segment run current (current.same mem) area
   obtain ⟨tail,rfl,count,back⟩ := run.uncons 58 h.site (n := 2) len

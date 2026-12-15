@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86Attach
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -41,12 +43,12 @@ theorem poll_stage (e : Entry s exports p api rights req) (t : Targets s)
     (old : CancelState) (abi : PollABI) (opened : r.opened q) (loc : Location s p q)
     (fresh : Fresh table q) (owner : Owns table req.socket)
     (result : RegisterOutput reg) (ok : reg.copyout = some (registrationReceipt 0))
-    (out : PairOutput poll) (current : LoadedAt s u exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) (socket : SocketArea s) :
+    (out : PairOutput poll) (current : LoadedAt s u exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) (socket : SocketArea watch s) :
     ∃ v, Held s p old q 0 v.mem ∧ Armed old table q due ∧ Owns (reserve table q) req.socket ∧
       reg.timer.Due due ∧ reg.timer.ActivationValid c.value.toNat ∧
       PairRoute s exports p v poll ∧ v.regs.r13 = 0 ∧
-      Stage s exports u v l (l.polled s exports) 95 (pollChecks s p old q abi r result out) ∧
+      Stage watch s exports u v l (l.polled s exports) 95 (pollChecks s p old q abi r result out) ∧
       ∃ w x y, w.regs.r15.toNat = due ∧ Held s p old q 0 w.mem ∧
         x.mem = registerMemory s p (pushed s 304 (registerInput s w)) reg ∧
         v.mem = pairMemory s p (pushed s 383 (pairRecord s x.mem)) poll ∧

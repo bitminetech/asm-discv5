@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSCertifiedEmpty
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -27,7 +29,7 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 theorem receive_arrival {req : ReceiveRequest} (e : DatagramEntry c.base c.stop s c.exports c.process req)
     (stack : s.sp = c.sp) (event : s.readReg64 (.gpr 21) = c.event)
-    (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s) (abi : ABICompletion) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s) (abi : ABICompletion) :
     let v := datagramState s 8
     let logical := atReceive c.base c.exports v
     let next := l.advance c receiveImport
@@ -37,6 +39,8 @@ theorem receive_arrival {req : ReceiveRequest} (e : DatagramEntry c.base c.stop 
       dest.mem.read32 (c.sp+192) = BitVec.ofNat 32 req.addressCapacity ∧
       dest.mem = Binding.overlay next.writes v.mem ∧
       Binding.Run c.base c.stop l.binder c.exports (changeBytes l.writes s) xs calls dest ∧
+      (∀ o ∈ xs, SafeAccess watch o) ∧
+      (∀ e ∈ calls, SafeBoundary watch c.base e) ∧
       ∀ reply, Binding.Run c.base c.stop l.binder c.exports (changeBytes l.writes s) xs
         (calls ++ [.inl (.native (.common .receive) (receiveArg c req) c.sp (sitePC c.base 189)
           abi (Binding.replyWith next.writes reply))]) (changeBytes next.writes (resume logical abi reply)) := by
@@ -47,13 +51,18 @@ theorem receive_arrival {req : ReceiveRequest} (e : DatagramEntry c.base c.stop 
   have initial : (datagramState s 8).mem.read32 (c.sp+192) = BitVec.ofNat 32 req.addressCapacity := by
     rw [← h.run.memory];exact size
   obtain ⟨lead,events,n,cert⟩ := setup.path
-  have empty := cert.empty rfl
+  have empty := cert.certificate.empty rfl
   subst events
-  refine ⟨lead ++ _,_,?_,pc,args,?_,mem,cert.run.append front,?_⟩
+  refine ⟨lead ++ _,_,?_,pc,args,?_,mem,cert.run.append front,?_,?_,?_⟩
   · rw [List.length_append,List.length_cons,Binding.route_length]
     split <;> omega
   · rw [mem]
     exact (sender_length area (setup.loaded.support_after receiveSite) _).trans initial
+  · intro o ho
+    rcases List.mem_append.mp ho with first | service
+    · exact cert.readsWrites o first
+    exact h.safe_path active area.guardCode area.routes o service
+  · exact safe_resolve (fun a ha => area.routes.ordinary a ha _ receiveSite.member)
   · intro reply
     obtain ⟨_,_,_,call⟩ := receive_call e stack event abi reply
     exact cert.run.append (call.physical active grant).2.2.2.2

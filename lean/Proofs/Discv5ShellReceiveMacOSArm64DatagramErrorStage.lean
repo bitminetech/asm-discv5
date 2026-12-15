@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64LookupStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -32,8 +34,8 @@ def datagramErrorSite : ErrnoSite 209 :=
 
 theorem errno_exit_stage (h : Active c s) (pc : s.pc = sitePC c.base 210)
     (ptr : s.readReg64 .x0 = c.process.errnoAddress)
-    (current : LoadedAt c s l) (area : LoadArea c) (output : IdleArea c) :
-    Stage c s (exitErrno s) l l (2+11) ([]++[]) := by
+    (current : LoadedAt c s l) (area : LoadArea watch c) (output : IdleArea watch c) :
+    Stage watch c s (exitErrno s) l l (2+11) ([]++[]) := by
   have first := h.step pc loadErrno (by decide) (by decide +kernel)
   rw [load_errno_execution _ _ (by rw [ptr];exact h.loans.readable)] at first
   have act : Active c (readErrno s) := h.keep ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩ h.live
@@ -55,8 +57,8 @@ theorem errno_exit_stage (h : Active c s) (pc : s.pc = sitePC c.base 210)
 
 
 theorem error_to_return_stage (h : Active c s) (pc : s.pc = sitePC c.base 209)
-    (current : LoadedAt c s l) (area : LoadArea c) (output : IdleArea c) (abi : ABICompletion) :
-    Stage c s (returnedError c.base c.exports s abi c.process) l (l.advance c errnoImport)
+    (current : LoadedAt c s l) (area : LoadArea watch c) (output : IdleArea watch c) (abi : ABICompletion) :
+    Stage watch c s (returnedError c.base c.exports s abi c.process) l (l.advance c errnoImport)
       25 [lookupCheck c 209 abi] := by
   obtain ⟨_,v,_,call,post⟩ := invoke datagramErrorSite h pc (.common .errno) rfl abi (errnoPointer c s)
   have first := (call.lookup_visit h current area).stage

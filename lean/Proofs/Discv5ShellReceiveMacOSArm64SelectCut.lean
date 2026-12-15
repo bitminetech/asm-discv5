@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectPending
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -38,7 +40,7 @@ variable {trace : Trace} {actions : List Action}
 
 open Discv5.ShellReceive.MacOSQueue (Ownership)
 
-def AtSelectCall (s : State) (exports : String → Address) (api : Address)
+def AtSelectCall (watch : Address → Prop) (s : State) (exports : String → Address) (api : Address)
     (samples : ClockSamples) (l : Loader) (trace : Trace) (p : ProcessView)
     (req : ReceiveRequest) (table : DescriptorTable) (q : Queue) (due : Nat)
     (f : Fallback samples due q) (bitmap : Address) : Prop :=
@@ -62,7 +64,8 @@ def AtSelectCall (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace xs
       (events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) (changeBytes k.writes (afterScale s w samples)) ∧
-    Certified (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.pc)
+        (LinkedStep s.pc (s.readReg64 .lr)) (Perform s.pc exports)
       (Binding.ResolveEvent s.pc l.binder exports) (changeBytes k.writes (afterScale s w samples))
       ys more (changeBytes ((j.polled c).prepared c).writes z)
       ((checks ++ pollChecks c f.old f.abi f.opened f.reg f.result f.wait f.output) ++
@@ -77,7 +80,9 @@ def AtSelectCall (s : State) (exports : String → Address) (api : Address)
     Physical s exports api l.binder samples l.writes trace (xs ++ ys ++ tail)
       (((events ++ [.inl (.native .timebase (.timebase out) (savedBase s) (sitePC s.pc 13)
         samples.scale (copy dest.mem))]) ++ more) ++
-          ((j.polled c).prepared c).events c Service.selectWait.image) native
+          ((j.polled c).prepared c).events c Service.selectWait.image) native ∧
+    (∀ o ∈ tail, SafeAccess watch o) ∧
+    (∀ e ∈ ((j.polled c).prepared c).events c Service.selectWait.image, SafeBoundary watch s.pc e)
 
 theorem Execution.select_wait_physical {bitmap : Address}
     (h : Execution s exports api samples trace actions t)
@@ -85,9 +90,9 @@ theorem Execution.select_wait_physical {bitmap : Address}
     (layout : ExportLayout s.pc exports) (last : ExternalPC s.pc t.pc)
     (init : InitialLoader s exports p l)
     (mode : samples.wait s = .timer due) (f : Fallback samples due q)
-    (area : LoadArea (context s exports p)) (handler : HandlerArea (context s exports p))
-    (socket : SocketBytes s) (heap : BitmapArea (context s exports p) bitmap (readFD req) (timerFD q)) :
-    AtSelectCall s exports api samples l trace p req table q due f bitmap := by
+    (area : LoadArea watch (context s exports p)) (handler : HandlerArea watch (context s exports p))
+    (socket : SocketBytes watch s) (heap : BitmapArea watch (context s exports p) bitmap (readFD req) (timerFD q)) :
+    AtSelectCall watch s exports api samples l trace p req table q due f bitmap := by
   obtain ⟨w,dest,j,checks,v,ys,more,pre,guard,⟨start,run⟩,saved,active,grant,memory,route,clear,
     resource,retained,time,valid,loaded,len,pc,args,beginning,scaled,cert,path⟩ :=
     h.poll_physical e.entry layout last init mode e.layout e.frame e.buffers e.apart e.fresh e.owner
@@ -105,7 +110,7 @@ theorem Execution.select_wait_physical {bitmap : Address}
   rw [binder] at steps
   have total := path.append steps.run
   rw [List.append_assoc,List.append_assoc] at total
-  obtain ⟨tail,native,n,enter,arg,data,space,mem,arrive⟩ :=
+  obtain ⟨tail,native,n,enter,arg,data,space,mem,arrive,tailSafe,bindSafe⟩ :=
     select_arrival atCall (access.keep atCall.delta) stage.loaded area heap f.choice.wait
   have bound : ((j.polled ctx).prepared ctx).binder = l.binder := guard.binder
   rw [bound] at arrive
@@ -119,7 +124,7 @@ theorem Execution.select_wait_physical {bitmap : Address}
   refine ⟨w,dest,j,checks,z,ys ++ mid,more ++ es,tail,native,pre,guard,resource,retained,time,valid,
     fun enabled => Lifetime.cancel_armed due enabled e.fresh,
     by rw [← List.append_assoc,List.length_append,List.length_append];omega,
-    pc,args,beginning,scaled,cert.join steps,total,enter,arg,data,space,⟨size,bounds⟩,?_,total.append arrive⟩
+    pc,args,beginning,scaled,cert.join steps,total,enter,arg,data,space,⟨size,bounds⟩,?_,total.append arrive,tailSafe,bindSafe⟩
   rw [mem]
   exact (clean.edited area handler (stage.loaded.support_after Service.selectWait)).ready
     e.entry.area active.slide grant.tls

@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64FirstChecked
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -35,7 +37,7 @@ structure InitialLoader (s : State) (exports : String → Address) (p : ProcessV
     (fun z => ¬ SaveByte s z)
 
 theorem InitialLoader.first (init : InitialLoader s exports p l)
-    (area : LoadArea (context s exports p)) :
+    (area : LoadArea watch (context s exports p)) :
     Loading s exports l.binder l.writes (l.flags timebaseImport.pointerSlot) := by
   have member : timebaseImport ∈ armImages := List.getElem_mem (by decide : 0 < armImages.length)
   have slot := init.loaded.table timebaseImport member
@@ -43,14 +45,14 @@ theorem InitialLoader.first (init : InitialLoader s exports p l)
   have support := init.loaded.support.step member (exports timebaseImport.symbol) _
     (fun lazy => (slot.mapping lazy).lazySlot)
   intro d m
-  exact (area.data _ (support d m)).1.subspan 216 8 (by decide)
+  exact (area.data _ (.inl (support d m))).1.subspan 216 8 (by decide)
 
 def afterScale (s w : State) (samples : ClockSamples) : State :=
   resume w samples.scale (timebaseReturn w.mem (savedBase s+216)
     samples.params.numerator samples.params.denominator)
 
 theorem InitialLoader.scale (init : InitialLoader s exports p l)
-    (area : LoadArea (context s exports p)) (before : BeforeImport s exports api samples trace w) :
+    (area : LoadArea watch (context s exports p)) (before : BeforeImport s exports api samples trace w) :
     LoadedAt (context s exports p) (afterScale s w samples)
       (l.advance (context s exports p) timebaseImport) := by
   let c := context s exports p

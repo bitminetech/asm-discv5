@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SetRun
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -28,12 +30,12 @@ variable {process : ProcessView} {p x y : Val} {old : CancelState} {q : Queue} {
 def setOutside (s : Cpu) (process : ProcessView) (p x y a : Val) :=
   Outside s process a ∧ ApartBytes p a (bitmapBytes x y)
 
-structure BitmapArea (s : Cpu) (process : ProcessView) (p x y : Val) : Prop where
-  data : ∀ a, Binding.LoaderByte s.rip (sp s-8) a → ApartBytes p a (bitmapBytes x y)
+structure BitmapArea (watch : Val → Prop) (s : Cpu) (process : ProcessView) (p x y : Val) : Prop where
+  data : ∀ a, (Binding.LoaderByte s.rip (sp s-8) a ∨ watch a) → ApartBytes p a (bitmapBytes x y)
   keep : ∀ j ∈ intelImages, ∀ pending, (pending = true → j.eager = false) →
     Binding.Footprint s.rip j pending (setOutside s process p x y)
 
-theorem LoadedAt.bitmap (h : LoadedAt s u exports l) (heap : BitmapArea s process p x y)
+theorem LoadedAt.bitmap (h : LoadedAt s u exports l) (heap : BitmapArea watch s process p x y)
     (mem : ∀ a, setOutside s process p x y a → v.mem.read a = u.mem.read a) :
     LoadedAt s v exports l := by
   refine ⟨h.table.frame ?_ mem,h.support⟩

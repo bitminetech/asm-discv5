@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SenderArgsStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -28,11 +30,11 @@ open Discv5.ShellEndpoint.ARM64 (input output continuation)
 
 theorem sender_child_stage (h : Active c s) (pc : s.pc = sitePC c.base 189)
     (ok : (s.readReg64 .x0).getLsbD 63 = false)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     let v := senderChild c.base s
     v.pc = LocalCall.target c.base .endpoint ∧ continuation v = LocalCall.link c.base .endpoint ∧
       Action.endpoint (input v) (output v) v.sp = endpointAction c ∧
-      Stage c s v l l 5 [] := by
+      Stage watch c s v l l 5 [] := by
   have sign := receive_sign_stage h pc current area
   simp only [ok,Bool.false_eq_true,if_false] at sign
   have fall : s.setPC (sitePC c.base 190) = s.advancePC :=
@@ -43,7 +45,7 @@ theorem sender_child_stage (h : Active c s) (pc : s.pc = sitePC c.base 189)
   obtain ⟨run,code,link,stack,mem,_,x₀,x₁⟩ :=
     local_call .endpoint c.base c.stop (senderCallState c.base s) callPC (running.trans h.live)
       (callPC ▸ h.loans.idle.outside LocalCall.endpoint.slot) (memory ▸ h.loans.idle.image)
-  have last : Stage c (senderCallState c.base s) (senderChild c.base s) l l 1 [] := by
+  have last : Stage watch c (senderCallState c.base s) (senderChild c.base s) l l 1 [] := by
     apply Stage.silent run args.loaded area mem rfl
     intro o m
     obtain rfl := List.mem_singleton.mp m

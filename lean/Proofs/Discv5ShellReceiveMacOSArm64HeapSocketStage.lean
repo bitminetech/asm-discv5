@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectedReady
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellNow.ARM64.System (Loaded sitePC)
 open Discv5.ShellSockaddr.ARM64 (Within observe Observation)
@@ -51,13 +53,13 @@ theorem heap_ready_stage (e : SelectLoans s api exports process req table q p)
     (h : Active (context s exports process) t) (pc : t.pc = sitePC s.pc 147)
     (space : HeapSpace (context s exports process) t.mem f.old q p)
     (ready : t.readReg32 (.gpr 22) = 1)
-    (current : LoadedAt (context s exports process) t l) (area : LoadArea (context s exports process))
-    (handler : HandlerArea (context s exports process)) (room : NestedArea (context s exports process))
+    (current : LoadedAt (context s exports process) t l) (area : LoadArea watch (context s exports process))
+    (handler : HandlerArea watch (context s exports process)) (room : NestedArea (context s exports process))
     (write : NestedWrite (context s exports process) t.mem) :
     ∃ path z, HeapToDatagram (context s exports process) t f.old q p f.free f.abi.release path z ∧
       path.length = 33 ∧ SavedFrame t z ∧
       ReadyFrameFor s z exports process (heapWrites s process p (readFD req) (timerFD q)) ∧
-      Stage (context s exports process) t z l (l.heapReleased (context s exports process)) 65
+      Stage watch (context s exports process) t z l (l.heapReleased (context s exports process)) 65
         (heapReleaseChecks (context s exports process) f.old q p f.free f.abi.release) := by
   obtain ⟨front,v,body,k,act,site,saved,args,count,_,change,first⟩ :=
     heap_release_stage e.entry.area h pc space f.free f.abi.release current area handler room write

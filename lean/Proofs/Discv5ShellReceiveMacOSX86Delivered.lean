@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86NativeCut
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -33,27 +35,28 @@ open Discv5.ShellReceive.X86_64.Linux (EventImage)
 
 /-- Loading, stack and separation obligations independent of the native
 replies. Heap storage is supplied only when an allocation succeeds. -/
-structure LoadGrants (i : Input) (l : Loader) : Prop where
+structure LoadGrants (watch : Val → Prop) (i : Input) (l : Loader) : Prop where
+  before : ∀ a, watch a → BeforeWait i.s a
   layout : ExportLayout i.s.rip i.exports
   binder : ExternalPC i.s.rip l.binder
   initial : InitialLoader i.s i.exports l
-  area : LoadArea i.s i.process
-  handler : HandlerArea i.s i.process
-  socket : SocketArea i.s
-  idle : IdleArea i.s
-  payload : ReceiveArea i.s i.process
-  child : ChildArea i.s
+  area : LoadArea watch i.s i.process
+  handler : HandlerArea watch i.s i.process
+  socket : SocketArea watch i.s
+  idle : IdleArea watch i.s
+  payload : ReceiveArea watch i.s i.process
+  child : ChildArea watch i.s
   nested : NestedArea i.s
   apart : SocketEventApart i.s
 
-def ResponseData.heap : Response i c → Prop
+def ResponseData.heap (watch : Val → Prop) : Response i c → Prop
   | .selected _ _ r a .. =>
-    BitmapArea i.s i.process a.ptr (socketWord i.s) r.q.fd.toBitVec
+    BitmapArea watch i.s i.process a.ptr (socketWord i.s) r.q.fd.toBitVec
   | _ => True
 
 /-- The event named by the interaction reference is present at physical
 return. The loader, export calls and endpoint child share one schedule. -/
-def Delivered (r : Response i c) (l : Loader) (trace : Trace) (event : Event) :=
+def Delivered (watch : Val → Prop) (r : Response i c) (l : Loader) (trace : Trace) (event : Event) :=
   let s := i.s
   let exports := i.exports
   let api := i.api
@@ -61,12 +64,13 @@ def Delivered (r : Response i c) (l : Loader) (trace : Trace) (event : Event) :=
     Physical s exports api l.binder c l.writes trace (guardTrace s) [] (changeBytes l.writes u) ∧
     Restored s v ∧ EventImage s v event ∧
     (guardTrace s ++ ys).length ≤ 283 ∧
-    Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
       (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events v r.contracts ∧
     Physical s exports api l.binder c l.writes trace (guardTrace s ++ ys) events v
 
-def Delivery (r : Response i c) (l : Loader) (trace : Trace) :=
-  ∃ event, r.finish = .returned event ∧ Delivered r l trace event
+def Delivery (watch : Val → Prop) (r : Response i c) (l : Loader) (trace : Trace) :=
+  ∃ event, r.finish = .returned event ∧ Delivered watch r l trace event
 
 end Exchange
 

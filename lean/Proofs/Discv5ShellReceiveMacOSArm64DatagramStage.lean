@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SocketPhysical
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -25,8 +27,8 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 
 theorem datagram_stage {req : ReceiveRequest} (e : DatagramEntry c.base c.stop s c.exports c.process req)
-    (stack : s.sp = c.sp) (current : LoadedAt c s l) (area : LoadArea c) (socket : SocketArea c s) :
-    Stage c s (datagramState s 8) l l 8 [] := by
+    (stack : s.sp = c.sp) (current : LoadedAt c s l) (area : LoadArea watch c) (socket : SocketArea watch c s) :
+    Stage watch c s (datagramState s 8) l l 8 [] := by
   have after := e.loans.exit.word e.loans.size 128
   have block := datagram_block e.live e.pc e.loans.aligned e.loans.length
     e.loans.preserved.2 e.loans.exit.idle.image after.idle.image

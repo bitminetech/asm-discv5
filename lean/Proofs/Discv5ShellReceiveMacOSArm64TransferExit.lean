@@ -102,7 +102,7 @@ theorem receive_transferred_exit {base stop : Address} {exports : String → Add
     change min 1280 packet.bytes.length % 2^64 ≤ 1280
     have := Nat.min_le_left 1280 packet.bytes.length
     omega
-  obtain ⟨tail, m, final, status, returned, paddedSP, bytes⟩ := sender_finished mapped preserved.1 next
+  obtain ⟨tail, m, _, final, status, returned, paddedSP, bytes⟩ := sender_finished mapped preserved.1 next
     (fun i => outside (senderStatusSlot i)) (fun i => outside (idleSlot i))
     (fun i => outside (packetSlot i)) (fun i => outside (padSlot i))
     (fun i => outside (returnSlot i)) finish fit

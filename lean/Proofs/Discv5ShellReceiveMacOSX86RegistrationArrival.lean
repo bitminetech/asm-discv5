@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86HandlerEdits
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -24,7 +26,7 @@ open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
 theorem registration_arrival {old : CancelState} {q : Queue}
     (a : Layout s p) (h : At s exports u 199) (held : Held s p old q 0 u.mem)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (ha : HandlerArea s p)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (ha : HandlerArea watch s p)
     (abi : NativeVolatile) :
     let writes := (l.advance s exports Site.arm.image).writes
     ∃ xs dest, xs.length ≤ 22 ∧ dest.rip = exports Service.armQueue.symbol ∧
@@ -32,7 +34,9 @@ theorem registration_arrival {old : CancelState} {q : Queue}
       Binding.SameBytes (Binding.overlay writes (pushed s 304 (registerInput s u))) dest.mem ∧
       Held s p old q 0 dest.mem ∧
       Binding.Run s.rip (continuation s) l.binder exports (changeBytes l.writes u) xs
-        (l.events s Site.arm.image) dest := by
+        (l.events s Site.arm.image) dest ∧
+      (∀ o ∈ xs, SafeAccess watch o) ∧
+      (∀ e ∈ l.events s Site.arm.image, SafeBoundary watch s.rip e) := by
   obtain ⟨pre,x,n,run,point,init,kept⟩ := write_timer a h held
   obtain ⟨args,w,k,prep,site,mem,keep,arg⟩ := arguments a point kept
   have start := Stage.fromBlock (write_block a h) a.outside area current run n

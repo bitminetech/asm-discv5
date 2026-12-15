@@ -18,7 +18,8 @@ theorem sender_transition {s u : Cpu}
     (pc : u.rip = LocalCall.link s.rip .endpoint) (live : u.ms = none)
     (image : loaded u.mem s.rip linkedBody) (outside : ReturnOutside s)
     (landing : canonical (s.rip + 874) = true) :
-    ∃ trace, trace.length = 3 ∧ Segment s.rip (continuation s) u trace (senderOutput s u) := by
+    ∃ trace, trace.length = 3 ∧ (∀ o ∈ trace, o.read = none ∧ o.write = none) ∧
+      Segment s.rip (continuation s) u trace (senderOutput s u) := by
   have start : u.rip = pcAt s.rip 160 := by rw [pc]; rfl
   have pos : u.rip = s.rip + 811 := start
   let v := setUnsupported u
@@ -53,7 +54,10 @@ theorem sender_transition {s u : Cpu}
     simp only [BitVec.add_assoc, BitVec.reduceAdd, idle, packet]
     rfl
   rw [show instruction 162 = senderStatus[2] from enc 2, final] at third
-  exact ⟨_, rfl, first.append (second.append third)⟩
+  refine ⟨_, rfl, ?_, first.append (second.append third)⟩
+  intro o ho
+  simp only [List.mem_append,List.mem_singleton] at ho
+  rcases ho with rfl|rfl|rfl <;> exact ⟨rfl,rfl⟩
 
 structure OutputLoans (s u : Cpu) : Prop where
   stable : ExitImage s u.mem
@@ -72,32 +76,53 @@ def senderMemory (u : Cpu) : Mem :=
   if u.regs.rax = 0 then idleMemory u.mem u.regs.r12 47
   else deliveredMemory u.mem u.regs.r12 u.regs.r14
 
+def SenderAccess (s u : Cpu) (o : Access) :=
+  PacketAccess s u.regs.r12 o ∨ o ∈ idleAccess (senderOutput s u)
+
 theorem sender_finished {s u : Cpu}
     (loans : OutputLoans s u) (pc : u.rip = LocalCall.link s.rip .endpoint)
     (live : u.ms = none) (fit : u.regs.r14 ≤ 1280) :
     ∃ trace t, Segment s.rip (continuation s) u trace t ∧ trace.length ≤ 30 ∧
-      Restored s t ∧ t.mem = senderMemory u := by
-  obtain ⟨front, n, run⟩ :=
+      (∀ o ∈ trace, SenderAccess s u o) ∧ Restored s t ∧ t.mem = senderMemory u := by
+  obtain ⟨front, n, quiet, run⟩ :=
     sender_transition pc live loans.stable.image loans.outside loans.landing
   let v := senderOutput s u
   have start : v.rip = if u.regs.rax = 0 then pcAt s.rip 176 else pcAt s.rip 163 := rfl
   by_cases zero : u.regs.rax = 0
   · rw [if_pos zero] at start
-    obtain ⟨trace, k, tail, restored, mem⟩ := idle_return (s := s) (u := v)
+    obtain ⟨_, _, _, restored, mem⟩ := idle_return (s := s) (u := v)
       start loans.sp live loans.stable.image loans.outside loans.header.text loans.header.registers
       loans.stable.saved loans.valid
-    refine ⟨_, _, run.append tail, ?_, restored, mem.trans ?_⟩
-    · rw [List.length_append, n, k]; decide
+    obtain ⟨stores,image,pcEnd⟩ := idle_segment_exact (s := s) (u := v)
+      start live loans.stable.image loans.outside loans.header.text
+    have final := idle_step v live
+    have sp : (idleWritten v).regs.rsp = s.regs.rsp-264 := by rw [final]; exact loans.sp
+    have active : (idleWritten v).ms = none := by rw [final]; exact live
+    have saved : SavedFrame s (idleWritten v).mem := by
+      rw [final];exact loans.stable.saved.header loans.header.registers _
+    have ret := epilogue_segment_exact pcEnd sp active image loans.outside saved.link loans.valid
+    refine ⟨_, _, run.append (stores.append ret), ?_, ?_, restored, mem.trans ?_⟩
+    · rw [List.length_append, n]; change 3 + 12 ≤ 30; decide
+    · intro o ho
+      rcases List.mem_append.mp ho with head|tail
+      · exact .inl (.inl ⟨(quiet o head).1,.inl (quiet o head).2⟩)
+      rcases List.mem_append.mp tail with idle|last
+      · exact .inr idle
+      exact .inl (.inr (.inr ⟨idleWritten v,pcEnd,sp,active,last⟩))
     · rw [senderMemory, if_pos zero]; rfl
   · rw [if_neg zero] at start
-    obtain ⟨trace, t, tail, k, restored, mem⟩ := packet_return (s := s) (u := v)
+    obtain ⟨trace, t, tail, k, safe, restored, mem⟩ := packet_return (s := s) (u := v)
       start live loans.sp loans.forward loans.stable loans.outside loans.packet fit loans.padding
       loans.target loans.valid
-    refine ⟨_, t, run.append tail, ?_, restored, mem.trans ?_⟩
+    refine ⟨_, t, run.append tail, ?_, ?_, restored, mem.trans ?_⟩
     · rw [List.length_append, n, k]
       have bound : padCount v.regs.r14 ≤ 7 :=
         (Discv5.ShellReceive.X86_64.Linux.event_words _ fit).2.2.1
       omega
+    · intro o ho
+      rcases List.mem_append.mp ho with head|tail
+      · exact .inl (.inl ⟨(quiet o head).1,.inl (quiet o head).2⟩)
+      exact .inl (safe o tail)
     · rw [senderMemory, if_neg zero]; rfl
 
 end Discv5.ShellReceive.MacOS.X86_64

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86MaskStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -26,8 +28,8 @@ variable {old : CancelState} {q : Queue} {bitmap : Val}
 
 theorem unlink_stage (a : Layout s p) (h : At s exports u 607)
     (held : Held s p old q bitmap u.mem) (current : LoadedAt s u exports l)
-    (area : LoadArea s p) (ha : HandlerArea s p) :
-    Stage s exports u (restoredCleanup u) l l 4 [] := by
+    (area : LoadArea watch s p) (ha : HandlerArea watch s p) :
+    Stage watch s exports u (restoredCleanup u) l l 4 [] := by
   have stack : u.regs.rsp = sp s := h.stack
   have finish : LoadedAt s (restoredCleanup u) exports l := by
     apply current.frame area

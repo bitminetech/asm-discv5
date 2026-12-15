@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86AcquireStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -27,8 +29,8 @@ def threadCheck (s : Cpu) (p : ProcessView) (abi : NativeVolatile) : Contract :=
 
 theorem store_queue_stage {q : Queue} (h : At s exports u 98)
     (store : Segment s.rip (continuation s) u xs v) (len : xs.length = 1)
-    (mem : v.mem = fdStore s u.mem q) (current : LoadedAt s u exports l) (area : LoadArea s p) :
-    Stage s exports u v l l 1 [] := by
+    (mem : v.mem = fdStore s u.mem q) (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
+    Stage watch s exports u v l l 1 [] := by
   have frame : Preserves s p u.mem v.mem := by
     rw [mem];exact (Preserves.refl s p _).localWrite 160 .d q.fd.toBitVec (by decide)
   rw [← len]
@@ -49,11 +51,11 @@ theorem store_queue_stage {q : Queue} (h : At s exports u 98)
 
 theorem thread_stage {q : Queue} (h : At s exports u 98) (a : Layout s p)
     (fd : Value.trunc .d u.regs.rax = q.fd.toBitVec) (abi : NativeVolatile)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
     ∃ tr v, ThreadRun s u exports p abi tr v ∧ tr.length = 3 ∧ At s exports v 110 ∧
       v.mem = pushed s 105 (fdStore s u.mem q) ∧ v.regs.rax = p.thread ∧
       v.regs.r15 = u.regs.r15 ∧
-      Stage s exports u v l (l.advance s exports Site.thread.image) 8 [threadCheck s p abi] := by
+      Stage watch s exports u v l (l.advance s exports Site.thread.image) 8 [threadCheck s p abi] := by
   obtain ⟨pre,w,k,store,point,mem,tick⟩ := store_queue h a fd
   obtain ⟨tail,v,call,n,post⟩ := invoke point a Site.thread .self rfl abi (threadReply s w p)
     (pushed_frame s 105 w.mem p)

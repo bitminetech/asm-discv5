@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86Retry
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -36,8 +38,8 @@ theorem Execution.retry_physical (h : Execution s exports api c tr actions t)
     (e : RetryLoans s exports p api rights req table q)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip)
     (mode : waitPlan s c = .timer due) (f : Fallback c due q)
-    (init : InitialLoader s exports l) (area : LoadArea s p)
-    (handler : HandlerArea s p) (socket : SocketArea s) :
+    (init : InitialLoader s exports l) (area : LoadArea watch s p)
+    (handler : HandlerArea watch s p) (socket : SocketArea watch s) :
     let k := l.polled s exports
     ∃ u v ys events size, Decision s exports c u ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s) [] (changeBytes l.writes u) ∧ Held s p f.old q 0 v.mem ∧
@@ -46,7 +48,8 @@ theorem Execution.retry_physical (h : Execution s exports api c tr actions t)
       At s exports v 429 ∧ v.regs.r13 = 0 ∧ v.regs.r14 = 0 ∧
       v.mem.readSize .d (sp s+152) = socketWord s ∧ PairBounds (socketWord s) q.fd.toBitVec size ∧
       LoadedAt s v exports k ∧ (guardTrace s ++ ys).length ≤ 101 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) ys events
           (changeBytes k.writes v) (pollChecks s p f.old q f.abi.poll f.opened f.result f.output) ∧
       Physical s exports api l.binder c l.writes tr (guardTrace s ++ ys) events

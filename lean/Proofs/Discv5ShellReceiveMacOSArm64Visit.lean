@@ -1,6 +1,10 @@
+import Proofs.Discv5ShellReceiveMacOSArm64SafeInvocation
+import Proofs.Discv5ShellReceiveMacOSGuarded
 import Proofs.Discv5ShellReceiveMacOSArm64LoadedAt
 
 namespace Discv5.ShellReceive.MacOS.ARM64
+
+variable {watch : BitVec 64 → Prop}
 
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
@@ -26,7 +30,7 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 def Loader.events (l : Loader) (c : Context) (i : Image (BitVec 32)) :=
   Binding.events i (c.sp-16) (l.flags i.pointerSlot)
 
-def Visit (c : Context) (site : Service.Site n op) (s : State) (arg : Request)
+def Visit (watch : Address → Prop) (c : Context) (site : Service.Site n op) (s : State) (arg : Request)
     (abi : ABICompletion) (r : ServiceReturn) (t : State) (l : Loader)
     (effect : State → ServiceReturn → Prop) :=
   let next := l.advance c site.image
@@ -38,18 +42,22 @@ def Visit (c : Context) (site : Service.Site n op) (s : State) (arg : Request)
       Binding.Run c.base c.stop l.binder c.exports (changeBytes l.writes s) xs calls dest ∧
       dest.pc = c.exports op.symbol ∧ request op dest = arg ∧ effect dest reply ∧
       Binding.Run c.base c.stop l.binder c.exports (changeBytes l.writes s) xs
-        (calls ++ [.inl action]) (changeBytes next.writes t)
+        (calls ++ [.inl action]) (changeBytes next.writes t) ∧
+      (∀ o ∈ xs, SafeAccess watch o) ∧
+      ∀ e ∈ calls ++ [.inl action], SafeBoundary watch c.base e
 
 theorem Invocation.visit (h : Invocation c site s arg abi r tr t) (active : Active c s)
-    (current : LoadedAt c s l) (area : LoadArea c)
+    (current : LoadedAt c s l) (area : LoadArea watch c)
     (native : Changes (localWrite c) s.mem r.memory)
     {effect : State → ServiceReturn → Prop}
     (output : ∀ writes, Binding.Supported (c.base-Linked.base) c.sp writes →
       ∀ u : State, u.mem = Binding.overlay writes s.mem → effect u (Binding.replyWith writes r)) :
-    Visit c site s arg abi r t l effect := by
+    Visit watch c site s arg abi r t l effect := by
   obtain ⟨grant,after⟩ := h.loaded active current area native
   obtain ⟨front,pc,args,mem,run⟩ := h.physical active grant
-  refine ⟨after,clear_here _ _,_,_,?_,front,pc,args,output _ after.support _ mem,run⟩
+  refine ⟨after,clear_here _ _,_,_,?_,front,pc,args,output _ after.support _ mem,run,
+    h.safe_path active area.guardCode area.routes,
+    service_events (site := site) area.routes⟩
   rw [List.length_cons,Binding.route_length]
   split <;> rfl
 

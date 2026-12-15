@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64LocalFree
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellNow.ARM64.System (Loaded sitePC)
 open Discv5.ShellSockaddr.ARM64 (Within observe Observation)
@@ -40,11 +42,11 @@ variable {l : Loader}
 theorem local_free_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 154)
     (arg : s.readReg64 .x0 = c.sp+208) (buf : HeapClose c s.mem p)
     (free : FreeABI) (abi : ABICompletion) (r : CloseResult)
-    (current : LoadedAt c s l) (load : LoadArea c) (room : NestedArea c) (write : NestedWrite c s.mem) :
+    (current : LoadedAt c s l) (load : LoadArea watch c) (room : NestedArea c) (write : NestedWrite c s.mem) :
     ∃ tr t, LocalFree c s p free abi r tr t ∧ tr.length = 16 ∧ Active c t ∧ t.pc = sitePC c.base 155 ∧
       Kept s t ∧ t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
       t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧ Changes (closeWrites c c.sp) s.mem t.mem ∧
-      Stage c s t l ((l.nested c Cleanup.freeSite.image).advance c Cleanup.closeImage) 32
+      Stage watch c s t l ((l.nested c Cleanup.freeSite.image).advance c Cleanup.closeImage) 32
         [freeCheck c p free, closeCheck c (UInt32.ofBitVec (s.mem.read32 (c.sp+208))) (sitePC c.base 155) abi r] := by
   obtain ⟨run,entry,start,ret,sp,mem,ptr,kept,count,error⟩ := child_call h pc arg
   let v := child c.base s
@@ -59,7 +61,7 @@ theorem local_free_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.bas
   have word : Cleanup.bitmapWord v = p := by rw [Cleanup.bitmapWord,addr,bytes];exact buf.pointer
   have access : Access c v.mem := by rw [bytes]; exact ⟨h.loans,buf.frame⟩
   have align : v.spAligned = true := by unfold State.spAligned;rw [sp];exact h.aligned
-  have lead : Stage c s v l l 1 [] := by
+  have lead : Stage watch c s v l l 1 [] := by
     apply Stage.silent run current load mem rfl
     intro o m
     obtain rfl := List.mem_singleton.mp m

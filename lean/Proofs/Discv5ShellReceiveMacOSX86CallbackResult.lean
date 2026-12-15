@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSX86HandlerEdits
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -39,8 +41,8 @@ structure CallbackResult (s : Cpu) (p : ProcessView) (u v : Cpu) (q : Queue) : P
   removed : (unlinked s p v.mem).readSize .q (p.thread+8) = q.previousHandler.toBitVec
 
 theorem CallbackExit.result {cs : List Contract} {n : Nat} (h : CallbackExit s p u v q)
-    (load : CallbackLoad s anchor u exports p l)
-    (sep : CallbackSeparation s anchor p) (stage : Stage anchor exports u v l k n cs) :
+    (load : CallbackLoad watch s anchor u exports p l)
+    (sep : CallbackSeparation s anchor p) (stage : Stage watch anchor exports u v l k n cs) :
     CallbackResult s p (changeBytes l.writes u) (changeBytes k.writes v) q := by
   obtain ⟨_,_,_,steps⟩ := stage.path
   have ambient := binding_ambient steps.run
@@ -49,7 +51,7 @@ theorem CallbackExit.result {cs : List Contract} {n : Nat} (h : CallbackExit s p
     (Binding.overlay_away _ _ _ 8 (fun w m => sep.record _ (stage.loaded.support w m))).trans h.previous
   have link : (Binding.overlay l.writes u.mem).readSize .q u.regs.rsp = u.mem.readSize .q u.regs.rsp := by
     rw [load.stack]
-    exact Binding.overlay_away _ _ _ 8 (fun w m => (load.area.data _ (load.current.support w m)).1)
+    exact Binding.overlay_away _ _ _ 8 (fun w m => (load.area.data _ (.inl (load.current.support w m))).1)
   have b := h.restored
   refine ⟨⟨⟨b.bx,b.bp,b.event,b.error,b.ready,b.tick,b.df⟩,b.live,b.pc.trans link.symm,b.stack⟩,
     ambient,?_,prior,?_⟩

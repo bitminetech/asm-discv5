@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86IdleStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -30,11 +32,11 @@ variable {old : CancelState} {q : Queue} {process : ProcessView} {rights : Clock
 theorem release_idle_stage (e : Entry s exports process api rights req) (t : CleanupTargets s)
     (h : At s exports u 598) (held : Held s process old q 0 u.mem) (abi : ReleaseABI)
     (empty : u.regs.r14 = 0) (code : UInt32) (value : u.regs.r13 = code.toBitVec.zeroExtend 64)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (handler : HandlerArea s process) (output : IdleArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (handler : HandlerArea watch s process) (output : IdleArea watch s) :
     ∃ tr v, ReleaseIdle s u exports process old q abi tr v ∧ tr.length = 34 ∧
       Restored s v ∧ EventImage s v (nativeIdle code) ∧
-      Stage s exports u v l (l.released s exports) 49 (releaseChecks s process old q abi) := by
+      Stage watch s exports u v l (l.released s exports) 49 (releaseChecks s process old q abi) := by
   obtain ⟨front,w,run,k,point,d,err,ready,first⟩ :=
     release_stage e.layout t h held abi current area handler
   have mapped : w.regs.r13 = (UInt64.ofNat code.toNat).toBitVec := by
@@ -51,11 +53,11 @@ theorem lookup_idle_stage (e : Entry s exports process api rights req) (t : Clea
     (held : Held s process old q 0 u.mem) (clear : u.regs.r14 = 0) (site : At s exports u 590)
     (read : u.mem.readSize .d process.errnoAddress = errno.toBitVec.zeroExtend 64)
     (lookupABI : NativeVolatile) (abi : ReleaseABI)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (handler : HandlerArea s process) (output : IdleArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (handler : HandlerArea watch s process) (output : IdleArea watch s) :
     ∃ tr v, IdleExit s u exports process old q lookupABI abi tr v ∧ tr.length ≤ 37 ∧
       Restored s v ∧ EventImage s v (nativeIdle errno) ∧
-      Stage s exports u v l ((l.advance s exports Site.timerErrno.image).released s exports) 57
+      Stage watch s exports u v l ((l.advance s exports Site.timerErrno.image).released s exports) 57
         (lookupCheck s process 590 lookupABI :: releaseChecks s process old q abi) := by
   obtain ⟨front,w,call,k,point,mem,value,ready,first⟩ :=
     lookup_stage site e.layout e.start.setup.receive Site.timerErrno 114 (by decide +kernel)

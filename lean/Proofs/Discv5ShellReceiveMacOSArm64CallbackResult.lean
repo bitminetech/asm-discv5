@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64HandlerEdits
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -43,7 +45,7 @@ structure CallbackResult (c : Context) (s t : State) (q : Queue) : Prop where
   removed : (unlinked c t.mem).read64 (c.process.thread+8) = q.previousHandler.toBitVec
 
 theorem CallbackExit.result {cs : List Contract} (h : CallbackExit c s t q)
-    (sep : CallbackSeparation c s) (stage : Stage (callbackContext c s.sp) s t l k n cs) :
+    (sep : CallbackSeparation c s) (stage : Stage watch (callbackContext c s.sp) s t l k n cs) :
     CallbackResult c (changeBytes l.writes s) (changeBytes k.writes t) q := by
   obtain ⟨_,_,_,steps⟩ := stage.path
   have ambient := binding_ambient steps.run

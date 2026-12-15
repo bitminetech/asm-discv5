@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectCut
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -32,11 +34,11 @@ theorem read_selected_stage (h : Active c s) (pc : s.pc = sitePC c.base 133)
     (slot : s.mem.canRead (c.sp+264) 8 = true) (ptr : s.mem.read64 (c.sp+264) = p)
     (read : s.mem.canRead (c.sp+200) 4 = true) (fd : s.mem.read32 (c.sp+200) = x)
     (word : s.mem.canRead (setAddress p (x.toNat/32)) 4 = true)
-    (current : LoadedAt c s l) (area : LoadArea c) (heap : BitmapArea c p x y) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ tr t, tr.length = 4 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧
       t.pc = sitePC c.base 137 ∧ Frame s t ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       t.readReg32 (.gpr 9) = x ∧ t.readReg32 (.gpr 12) = readSet s.mem p (x.toNat/32) ∧
-      Stage c s t l l 4 [] := by
+      Stage watch c s t l l 4 [] := by
   let a := (s.writeReg64 (.gpr 11) p).advancePC
   let b := put32 a 9 x
   let d := put32 b 10 (x >>> 5)
@@ -77,11 +79,11 @@ theorem read_selected_stage (h : Active c s) (pc : s.pc = sitePC c.base 133)
   · exact DataApart.load (heap.word m (show d.readReg64 (.gpr 11) = p from rfl) index (x_fit x y))
 
 theorem test_selected_stage (h : Active c s) (pc : s.pc = sitePC c.base 137)
-    (current : LoadedAt c s l) (area : LoadArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) :
     ∃ tr t, tr.length = 3 ∧ Segment c.base c.stop s tr t ∧ Active c t ∧
       t.pc = sitePC c.base 147 ∧ Frame s t ∧ t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
       t.readReg32 (.gpr 22) =
-        (if (s.readReg32 (.gpr 12)).getLsbD ((s.readReg32 (.gpr 9)).toNat % 32) then 1 else 0) ∧ Stage c s t l l 3 [] := by
+        (if (s.readReg32 (.gpr 12)).getLsbD ((s.readReg32 (.gpr 9)).toNat % 32) then 1 else 0) ∧ Stage watch c s t l l 3 [] := by
   let a := (linkedProgram c.base).evalInst shiftResult s
   let b := (linkedProgram c.base).evalInst testResult a
   let t := b.setPC (b.pc+32)

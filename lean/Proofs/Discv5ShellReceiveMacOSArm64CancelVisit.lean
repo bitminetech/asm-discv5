@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64Visit
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -27,9 +29,9 @@ theorem Invocation.cancel_visit {site : Service.Site n (.common .cancellationSta
     {old : CancelState} {mode : UInt32} {ptr : Address}
     (h : Invocation c site s (.common (.cancelState mode ptr)) abi
       (setCancelReturn c.process s.mem ptr (cancelWord old)) tr t)
-    (active : Active c s) (current : LoadedAt c s l) (area : LoadArea c)
+    (active : Active c s) (current : LoadedAt c s l) (area : LoadArea watch c)
     (pointer : ptr = 0 ∨ ptr = c.sp+224) :
-    Visit c site s (.common (.cancelState mode ptr)) abi
+    Visit watch c site s (.common (.cancelState mode ptr)) abi
       (setCancelReturn c.process s.mem ptr (cancelWord old)) t l
       (fun dest reply => reply = setCancelReturn c.process dest.mem ptr (cancelWord old)) := by
   apply h.visit active current area
@@ -51,12 +53,12 @@ theorem Invocation.cancel_visit {site : Service.Site n (.common .cancellationSta
     rfl
   rw [pointer.resolve_left null]
   exact (Binding.cancel_reply _ _ _ _ _ (fun w m =>
-    (area.data w.1 (supported w m)).1.subspan 224 4 (by decide))).symm
+    (area.data w.1 (.inl (supported w m))).1.subspan 224 4 (by decide))).symm
 
 theorem Invocation.fixed_visit {value : Address}
     (h : Invocation c site s arg abi ⟨value,s.mem⟩ tr t)
-    (active : Active c s) (current : LoadedAt c s l) (area : LoadArea c) :
-    Visit c site s arg abi ⟨value,s.mem⟩ t l
+    (active : Active c s) (current : LoadedAt c s l) (area : LoadArea watch c) :
+    Visit watch c site s arg abi ⟨value,s.mem⟩ t l
       (fun dest reply => reply.value = value ∧ reply.memory = dest.mem) :=
   h.visit active current area (Changes.refl _ _) (fun _ _ _ mem => ⟨rfl,mem.symm⟩)
 

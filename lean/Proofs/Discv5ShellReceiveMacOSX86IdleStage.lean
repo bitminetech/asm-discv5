@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86IdleData
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -26,8 +28,8 @@ open Discv5.ShellReceive.X86_64.Linux (EventImage idle_header_image)
 variable {process : ProcessView}
 
 theorem idle_return_stage (h : At s exports u 874) (space : ReceiveSpace s process)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) (output : IdleArea s) :
-    Stage s exports u (returned s (epilogueState (idleWritten u))) l l 12 [] := by
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) (output : IdleArea watch s) :
+    Stage watch s exports u (returned s (epilogueState (idleWritten u))) l l 12 [] := by
   obtain ⟨loans,_⟩ := h.toContext.receive_loans space
   obtain ⟨run,loaded,pc⟩ := idle_segment_exact (s := s) (u := u)
     h.site h.live h.stable.image space.outside loans.code
@@ -63,16 +65,16 @@ theorem restore_silent (h : At s exports u 654) (run : Segment s.rip (continuati
 theorem finish_idle_stage (h : At s exports u 654) (space : ReceiveSpace s process)
     (landing : canonical (s.rip+741) = true) (empty : pairSocketReady u = false)
     (code : UInt64) (err : u.regs.r13 = code.toBitVec)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) (output : IdleArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) (output : IdleArea watch s) :
     ∃ tr t, tr.length = 15 ∧ Segment s.rip (continuation s) u tr t ∧ Restored s t ∧
-      EventImage s t (.idle code) ∧ Stage s exports u t l l 15 [] := by
+      EventImage s t (.idle code) ∧ Stage watch s exports u t l l 15 [] := by
   obtain ⟨front,v,n,run,atV,same,regs⟩ := after_restore h space.outside landing
   rw [empty] at atV
   have x : At s exports v 659 := atV
   obtain ⟨mid,k,path,y⟩ := x.branch space.outside 128 (by decide +kernel) 210 5 874
     (by decide +kernel) (by decide) space.idle
   have first := Stage.silent run current area same n (restore_silent h run n)
-  have middle : Stage s exports v (v.setRip (s.rip+874)) l l 1 [] := by
+  have middle : Stage watch s exports v (v.setRip (s.rip+874)) l l 1 [] := by
     apply Stage.silent path first.loaded area rfl k
     obtain ⟨rest,rfl,zero,_⟩ := path.uncons 128 x.site (n := 0) k
     rw [List.eq_nil_of_length_eq_zero zero]

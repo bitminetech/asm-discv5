@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64InsertStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -34,9 +36,9 @@ theorem set_run_stage (a : Area c) (point : WritePoint c s 97)
     (space : SetSpace c s.mem p x y) (socket : socketFD c s = x) (queue : queueFD c s = y)
     (first : s.mem.canRead (c.sp+200) 4 = true) (second : s.mem.canRead (c.sp+208) 4 = true)
     (old : CancelState) (abi : SetABI) (current : LoadedAt c s l)
-    (load : LoadArea c) (heap : BitmapArea c p x y) :
+    (load : LoadArea watch c) (heap : BitmapArea watch c p x y) :
     ∃ trace t, SetRun c s old abi p trace t ∧ trace.length = 32 ∧ PreparedSet c s t p x y ∧
-      Stage c s t l (l.allocating c) 48 (setAllocationChecks c old abi p x y) := by
+      Stage watch c s t l (l.allocating c) 48 (setAllocationChecks c old abi p x y) := by
   obtain ⟨front,v,path,n,live,kept,mem,val,high,ready,err,lead⟩ :=
     got_set_stage point space socket queue first second old abi current load heap
   have changed : Changes (Within p (bitmapBytes x y)) s.mem v.mem := by

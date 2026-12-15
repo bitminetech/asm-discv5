@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSX86AccessCut
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -23,21 +25,23 @@ variable {pc : Nat} {op : Service} {site : Site pc op} {arg : NativeRequest}
 open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
 
 theorem Stage.segment (h : Segment s.rip (continuation s) u xs v) (current : LoadedAt s u exports l)
-    (finish : LoadedAt s v exports l) (area : LoadArea s p)
-    (data : ∀ a, Binding.LoaderByte s.rip (sp s-8) a → ∀ o ∈ xs,
+    (finish : LoadedAt s v exports l) (area : LoadArea watch s p)
+    (data : ∀ a, (Binding.LoaderByte s.rip (sp s-8) a ∨ watch a) → ∀ o ∈ xs,
       ReadOutside a o ∧ WriteOutside a o) :
-    Stage s exports u v l l xs.length [] := by
-  refine ⟨rfl,finish,xs,[],Nat.le_refl _,.block (h.block.changes ?_)⟩
-  intro w hw o ho
-  have support := current.support w hw
-  exact ⟨h.fetch_apart (area.code _ support) o ho,data _ support o ho⟩
+    Stage watch s exports u v l l xs.length [] := by
+  refine ⟨rfl,finish,xs,[],Nat.le_refl _,.block (h.block.changes ?_) ?_⟩
+  · intro w hw o ho
+    have support := current.support w hw
+    exact ⟨h.fetch_apart (area.code _ support) o ho,data _ (.inl support) o ho⟩
+  intro o ho a ha
+  exact ⟨h.fetch_apart (area.guardCode _ ha) o ho,data _ (.inr ha) o ho⟩
 
 def Silent (xs : List Access) := ∀ o ∈ xs, o.read = none ∧ o.write = none
 
 theorem Stage.silent {n : Nat} (h : Segment s.rip (continuation s) u xs v)
-    (current : LoadedAt s u exports l) (area : LoadArea s p)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p)
     (mem : v.mem = u.mem) (len : xs.length = n) (quiet : Silent xs) :
-    Stage s exports u v l l n [] := by
+    Stage watch s exports u v l l n [] := by
   rw [← len]
   apply Stage.segment h current (current.same mem) area
   intro a _ o ho

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SingleChoiceStage
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -29,8 +31,8 @@ variable {mode : WaitPlan}
 
 theorem single_record_stage (h : Active c s) (pc : s.pc = sitePC c.base 169)
     (grant : RecordLoans c.base s) (current : LoadedAt c s l)
-    (area : LoadArea c) (socket : SocketArea c s) :
-    Stage c s (recordState s 6) l l 6 [] := by
+    (area : LoadArea watch c) (socket : SocketArea watch c s) :
+    Stage watch c s (recordState s 6) l l 6 [] := by
   have loans : ErrorLoans c.base c.stop c.exports c.process s.sp c.event s.mem := by
     rw [h.stack];exact h.loans
   have block := single_record_block loans grant pc h.live

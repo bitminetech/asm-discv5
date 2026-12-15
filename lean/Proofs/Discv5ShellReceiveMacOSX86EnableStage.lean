@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86InstallStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -29,8 +31,8 @@ def restoreCheck (s : Cpu) (p : ProcessView) (pc : Nat) (old : CancelState)
 
 theorem restore_lead (h : At s exports u pc) (r : RestoreAt pc)
     (path : Segment s.rip (continuation s) u xs v) (len : xs.length = 2)
-    (mem : v.mem = u.mem) (current : LoadedAt s u exports l) (area : LoadArea s p) :
-    Stage s exports u v l l 2 [] := by
+    (mem : v.mem = u.mem) (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
+    Stage watch s exports u v l l 2 [] := by
   rw [← len]
   apply Stage.segment path current (current.same mem) area
   have pos : u.rip = pcAt s.rip r.first := by rw [pcAt,r.firstPC];exact h.site
@@ -51,11 +53,11 @@ variable {old : CancelState} {process : ProcessView}
 
 theorem restore_stage (h : At s exports u pc) (a : Layout s process)
     (r : RestoreAt pc) (saved : SavedMode s old u.mem) (abi : NativeVolatile)
-    (current : LoadedAt s u exports l) (area : LoadArea s process) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process) :
     ∃ tr v, RestoreRun s u exports process r old abi tr v ∧ tr.length = 4 ∧ At s exports v (pc+14) ∧
       v.mem = pushed s (pc+9) u.mem ∧ v.regs.r13 = u.regs.r13 ∧ v.regs.r14 = u.regs.r14 ∧
       v.regs.r15 = u.regs.r15 ∧
-      Stage s exports u v l (l.advance s exports r.site.image) 9 [restoreCheck s process pc old abi] := by
+      Stage watch s exports u v l (l.advance s exports r.site.image) 9 [restoreCheck s process pc old abi] := by
   obtain ⟨front,w,k,init,point,mem,err,ready,tick,args⟩ := restore_setup h a r saved
   obtain ⟨tail,v,call,n,post⟩ := invoke point a r.site _ args abi (modeReply s w pc process)
     (pushed_frame s (pc+9) w.mem process)

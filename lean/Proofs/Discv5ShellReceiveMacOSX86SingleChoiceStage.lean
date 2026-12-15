@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86ReceiveSignStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -26,9 +28,9 @@ open Discv5.ShellReceive.MacOSWait (WaitPlan)
 variable {mode : WaitPlan}
 
 theorem poll_choice_stage (d : Decision s exports c u) (loans : PollLoans s)
-    (select : NoTimer (waitPlan s c)) (current : LoadedAt s u exports l) (area : LoadArea s p) :
+    (select : NoTimer (waitPlan s c)) (current : LoadedAt s u exports l) (area : LoadArea watch s p) :
     ∃ v, At s exports v 686 ∧ v.regs.rdx = pollTimeout (waitPlan s c) ∧
-      Stage s exports u v l l 2 [] := by
+      Stage watch s exports u v l l 2 [] := by
   obtain ⟨xs,v,n,run,h,pc,timeout⟩ := clock_to_poll d loans.outside select loans.landing
   have quiet : Silent xs := by
     rw [timeout_trace d select run n pc]

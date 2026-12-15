@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64PairReceiving
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -36,12 +38,12 @@ theorem release_ready_stage (e : TimerLoans s api exports process) (layout : Hea
     (space : ReleaseSpace (context s exports process) t.mem old q)
     (before : TimerMemory s t process) (raw : HeadPerm s t process)
     (ready : t.readReg .W32 (.gpr 22) ≠ 0) (abi : ReleaseABI)
-    (current : LoadedAt (context s exports process) t l) (area : LoadArea (context s exports process))
-    (handler : HandlerArea (context s exports process)) :
+    (current : LoadedAt (context s exports process) t l) (area : LoadArea watch (context s exports process))
+    (handler : HandlerArea watch (context s exports process)) :
     let c := context s exports process
     ∃ tr z, ToDatagram (context s exports process) t old q abi tr z ∧ tr.length = 26 ∧
       SavedFrame t z ∧ ReadyFrame s z exports process ∧
-      Stage c t z l (l.released c) 50 (releaseChecks c old q abi) := by
+      Stage watch c t z l (l.released c) 50 (releaseChecks c old q abi) := by
   obtain ⟨front,v,path,n,act,site,saved,args,count,_,mem,head,first⟩ :=
     release_stage e.area h pc space abi current area handler
   have low : v.readReg .W32 (.gpr 22) ≠ 0 := by

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86IdleResultStage
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -40,11 +42,11 @@ theorem failed_queue_stage (a : Layout s process) (space : ReceiveSpace s proces
     (h : At s exports u 664) (saved : SavedMode s old u.mem)
     (read : u.mem.readSize .d process.errnoAddress = r.errno.toBitVec.zeroExtend 64)
     (back : canonical (s.rip+640) = true) (socket : canonical (s.rip+741) = true)
-    (abi : FailureABI) (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (output : IdleArea s) :
+    (abi : FailureABI) (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (output : IdleArea watch s) :
     ∃ tr t, FailedQueue s u exports process old abi tr t ∧ tr.length = 24 ∧ Restored s t ∧
       EventImage s t (nativeIdle r.errno) ∧
-      Stage s exports u t l (l.failedOpen s exports) 34 (failedOpenChecks s process old abi) := by
+      Stage watch s exports u t l (l.failedOpen s exports) 34 (failedOpenChecks s process old abi) := by
   have clear := h.retire a.outside 129 (by decide +kernel)
     ⟨.bin .xor .d (.reg .r14) (.reg .r14),3⟩ (by decide +kernel)
   let x := clearReg u .r14 3

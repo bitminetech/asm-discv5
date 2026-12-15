@@ -3,6 +3,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64SelectError
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -31,10 +33,10 @@ theorem drop_disabled_stage (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.
     (space : ReleaseSpace c s.mem old q) (safe : ∀ j < 64, Apart (c.sp + BitVec.ofNat 64 j) c.event 24)
     (clear : s.readReg64 (.gpr 22) = 0) (err : UInt32) (value : s.mem.read32 c.process.errnoAddress = err.toBitVec)
     (get : ABICompletion) (abi : ReleaseABI)
-    (current : LoadedAt c s l) (area : LoadArea c) (handler : HandlerArea c) (output : IdleArea c) :
+    (current : LoadedAt c s l) (area : LoadArea watch c) (handler : HandlerArea watch c) (output : IdleArea watch c) :
     ∃ trace out, DropDisabled c s old q get abi trace out ∧ trace.length = 40 ∧
       Reloaded s out ∧ EventImage out.mem c.event (nativeIdle err) ∧
-      Stage c s out l ((l.advance c Service.allocationErrno.image).detached c) 64
+      Stage watch c s out l ((l.advance c Service.allocationErrno.image).detached c) 64
         ([lookupCheck c 140 get] ++ detachChecks c old q abi) := by
   obtain ⟨front,v,call,n,act,site,f,flags,code,first⟩ :=
     lookup_stage Service.allocationErrno loads_alloc h pc get current area

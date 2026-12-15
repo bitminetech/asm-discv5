@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSArm64CallbackFacts
 
 namespace Discv5.ShellReceive.MacOS.ARM64
 
+variable {watch : BitVec 64 → Prop}
+
 open Arm64 Discv5.Baseline
 open Discv5.ShellReceive.MacOS.Imports
 open Discv5.ShellSockaddr.ARM64 (observe Observation)
@@ -26,12 +28,13 @@ variable {c : Context} {s t : State} {n : Nat} {op : NativeService} {site : Serv
 
 variable {q : Queue} {p : Address} {m : Memory}
 
-def CallbackAudit (c : Context) (s : State) (q : Queue) (p : Address) (l : Loader)
+def CallbackAudit (watch : Address → Prop) (c : Context) (s : State) (q : Queue) (p : Address) (l : Loader)
     (free : Cleanup.FreeABI) (abi : ReleaseABI) :=
   ∃ tr t k xs events, CallbackRun c s q p free abi tr t ∧ tr.length ≤ 15 ∧
     CallbackExit c s t q ∧ k.binder = l.binder ∧
     LoadedAt (callbackContext c s.sp) t k ∧ xs.length ≤ 31 ∧
-    Certified (LinkedStep c.base c.stop) (Perform c.base c.exports)
+    Guarded (SafeAccess watch) (SafeBoundary watch c.base)
+        (LinkedStep c.base c.stop) (Perform c.base c.exports)
       (Binding.ResolveEvent c.base l.binder c.exports)
       (changeBytes l.writes s) xs events (changeBytes k.writes t) (callbackChecks c s q p free abi) ∧
     CallbackResult c (changeBytes l.writes s) (changeBytes k.writes t) q ∧
@@ -41,10 +44,10 @@ def CallbackAudit (c : Context) (s : State) (q : Queue) (p : Address) (l : Loade
 theorem CleanupReady.audit (h : CleanupReady c m q p) (d : Dispatch c m s)
     (a : Area c) (slide : (c.base - Linked.base) &&& 0xfff#64 = 0)
     (tls : ∀ i < 8, Apart (c.process.thread+8+BitVec.ofNat 64 i) c.process.errnoAddress 4)
-    (load : CallbackLoad c s l) (sep : CallbackSeparation c s)
+    (load : CallbackLoad watch c s l) (sep : CallbackSeparation c s)
     (layout : ExportLayout c.base c.exports) (loader : ExternalPC c.base l.binder)
     (last : ExternalPC c.base (s.readReg64 .lr)) (free : Cleanup.FreeABI) (abi : ReleaseABI) :
-    CallbackAudit c s q p l free abi := by
+    CallbackAudit watch c s q p l free abi := by
   obtain ⟨tr,t,k,run,n,back,stage⟩ := d.loaded h.1 a slide tls load free abi
   obtain ⟨xs,events,len,cert⟩ := stage.path
   have result := back.result sep stage

@@ -4,6 +4,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SelectIdle
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Bucket.X86_64 (spillAddress continuation read_word_unchanged writeN_outside)
 open Discv5.Action.X86_64 (Access)
@@ -65,10 +67,10 @@ theorem idle_selected_stage (e : RetryLoans s exports process api rights req tab
     (a : Allocation s process q owners) (held : Held s process old q a.ptr u.mem)
     (clear : u.regs.r13 = 0) (finish : SelectIdleResult result event)
     (dest : SelectRoute s exports process u result) (get : NativeVolatile) (abi : ReleaseABI)
-    (current : LoadedAt s u exports l) (area : LoadArea s process)
-    (handler : HandlerArea s process) (room : NestedArea s) (output : IdleArea s) :
+    (current : LoadedAt s u exports l) (area : LoadArea watch s process)
+    (handler : HandlerArea watch s process) (room : NestedArea s) (output : IdleArea watch s) :
     ∃ tr v, SelectIdle s u exports process old q a get abi tr v ∧ tr.length ≤ 42 ∧
-      Restored s v ∧ EventImage s v event ∧ Stage s exports u v l (l.afterSelectedIdle s exports result) 67
+      Restored s v ∧ EventImage s v event ∧ Stage watch s exports u v l (l.afterSelectedIdle s exports result) 67
         (selectedIdleChecks s process old q result a.ptr a.free get abi) := by
   cases finish with
   | error err valid =>

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86Delivered
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -31,15 +33,15 @@ variable {i : Input} {c : ClockReply} {due : Nat}
 open Discv5.ShellReceive (received)
 variable {trace : Trace}
 
-theorem deliver_pair (g : Loans i) (load : LoadGrants i l)
+theorem deliver_pair (g : Loans i) (load : LoadGrants watch i l)
     (h : Execution i.s i.exports i.api c trace actions t) (last : ExternalPC i.s.rip t.rip)
     (mode : waitPlan i.s c = .timer due)
     (r : Receipt i c due) (poll : PairPollResult due c.value.toNat)
     (out : PairOutput poll) (terminal : Terminal poll) (udp : Datagram i.req) :
-    Delivery (i := i) (c := c) (.pair due mode r poll out terminal udp) l trace := by
+    Delivery watch (i := i) (c := c) (.pair due mode r poll out terminal udp) l trace := by
   have idle (p : PairPollResult due c.value.toNat) (res : PairOutput p) (ok : Terminal p)
       (event : Event) (done : IdleResult p event) :
-      Delivery (i := i) (c := c) (.pair due mode r p res ok udp) l trace := by
+      Delivery watch (i := i) (c := c) (.pair due mode r p res ok udp) l trace := by
     obtain ⟨u,v,ys,events,d,guardRun,_,_,_,_,_,_,_,frame,img,len,cert,path⟩ :=
       h.idle_physical g.entry g.targets load.layout last mode i.old r.abi g.set.toCleanupTargets
         r.valid r.loc r.fresh g.socket r.result r.ok res done load.idle

@@ -2,6 +2,8 @@ import Proofs.Discv5ShellReceiveMacOSX86SingleIdle
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
+variable {watch : BitVec 64 → Prop}
+
 open X86
 open Discv5.Action.X86_64 (Access)
 open Discv5.Bucket.X86_64 (continuation)
@@ -42,13 +44,14 @@ theorem single_tail {call : Cpu} {poll : SocketPoll mode} {g : Grants}
     (h : Context s exports u) (pc : u.rip = pollTarget s.rip poll) (zero : u.regs.r13 = 0)
     (response : PollResponse poll p (sp s) call r) (mem : u.mem = r.memory)
     (a : Layout s p) (b : ReceiveSpace s p) (sep : SocketEventApart s)
-    (current : LoadedAt s u exports l) (area : LoadArea s p) (socket : SocketArea s)
-    (output : ReceiveArea s p) (child : ChildArea s) (idle : IdleArea s)
+    (current : LoadedAt s u exports l) (area : LoadArea watch s p) (socket : SocketArea watch s)
+    (output : ReceiveArea watch s p) (child : ChildArea watch s) (idle : IdleArea watch s)
     (receive lookup : NativeVolatile) (reply : NativeReceive req)
     (layout : RequestLayout s req) (ep : Sender.Layout s g)
     (copy : ∀ flags nz, poll = .ready flags nz → NativeCopy reply) :
     ∃ xs events out event, xs.length ≤ 78 ∧
-      Certified (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
+      Guarded (SafeAccess watch) (SafeBoundary watch s.rip)
+        (LinkedStep s.rip (continuation s)) (Perform s.rip exports)
         (Binding.ResolveEvent s.rip l.binder exports) (changeBytes l.writes u) xs events out
         (singleTailChecks s p poll receive lookup reply) ∧
       Restored s out ∧ EventImage s out event ∧
