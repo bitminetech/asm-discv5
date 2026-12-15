@@ -42,16 +42,11 @@ structure RecordLoans (base : Address) (s : State) : Prop where
   space : WritableSpan base (s.sp + 200) 8
   aligned : s.spAligned = true
 
-theorem single_record {base stop event : Address} {s : State} {exports : String → Address}
+theorem single_record_block {base stop event : Address} {s : State} {exports : String → Address}
     {process : ProcessView}
     (h : ErrorLoans base stop exports process s.sp event s.mem) (loans : RecordLoans base s)
     (pc : s.pc = sitePC base 169) (live : s.status = .Running) :
-    let t := recordState s 6
-    ∃ trace, trace.length = 6 ∧ Segment base stop s trace t ∧ t.pc = sitePC base 175 ∧
-      t.status = .Running ∧ t.sp = s.sp ∧ Kept s t ∧
-      ErrorLoans base stop exports process s.sp event t.mem ∧
-      t.readReg64 .x0 = s.sp + 200 ∧ t.readReg64 .x1 = 1 ∧ t.readReg64 .x2 = s.readReg64 .x2 ∧
-      t.mem.read32 (s.sp + 200) = (pollSocket s).truncate 32 ∧ t.mem.read32 (s.sp + 204) = 1 := by
+    Block base 169 6 (recordState s) recordIns := by
   have first : WritableSpan base (s.sp + 200) 4 := fun i hi => loans.space i (by omega)
   have last : WritableSpan base (s.sp + 204) 4 := by
     have p := loans.space.subspan 4 4 (by decide)
@@ -91,6 +86,26 @@ theorem single_record {base stop event : Address} {s : State} {exports : String 
       · rfl
     · rintro ⟨n,h'⟩
       rcases sixCases ⟨n,h'⟩ with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨rfl,rfl⟩
+  exact block
+
+theorem single_record {base stop event : Address} {s : State} {exports : String → Address}
+    {process : ProcessView}
+    (h : ErrorLoans base stop exports process s.sp event s.mem) (loans : RecordLoans base s)
+    (pc : s.pc = sitePC base 169) (live : s.status = .Running) :
+    let t := recordState s 6
+    ∃ trace, trace.length = 6 ∧ Segment base stop s trace t ∧ t.pc = sitePC base 175 ∧
+      t.status = .Running ∧ t.sp = s.sp ∧ Kept s t ∧
+      ErrorLoans base stop exports process s.sp event t.mem ∧
+      t.readReg64 .x0 = s.sp + 200 ∧ t.readReg64 .x1 = 1 ∧ t.readReg64 .x2 = s.readReg64 .x2 ∧
+      t.mem.read32 (s.sp + 200) = (pollSocket s).truncate 32 ∧ t.mem.read32 (s.sp + 204) = 1 := by
+  have first : WritableSpan base (s.sp + 200) 4 := fun i hi => loans.space i (by omega)
+  have last : WritableSpan base (s.sp + 204) 4 := by
+    have p := loans.space.subspan 4 4 (by decide)
+    rw [BitVec.add_assoc] at p
+    exact p
+  have left := h.word first ((pollSocket s).truncate 32)
+  have both := left.word last 1
+  have block := single_record_block h loans pc live
   obtain ⟨tr,len,run,site,active⟩ := block.run h.idle.outside 6 (by decide)
   refine ⟨tr,len,run,site,active,rfl,⟨rfl,rfl,rfl⟩,both,rfl,rfl,rfl,?_,?_⟩
   · let a := s.sp + 200
