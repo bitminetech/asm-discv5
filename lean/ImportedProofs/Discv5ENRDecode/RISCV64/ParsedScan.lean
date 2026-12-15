@@ -52,7 +52,8 @@ theorem Parsed.scan (p : Parsed linked s input size u)
     (time : peers.length = ticks (parsedScript linked s input rows)) :
     ∃ out v, ScanPath layout ram linked start s m peers (parsedScript linked s input rows) out v ∧
       peers.length ≤ 1112803 ∧ Resident linked v ∧ ExitFrame s v ∧ Frozen s v ∧
-      ((reference size input.bytes = .invalidRecord ∧ v.pc = linkedAddress linked + 1004#64) ∨
+      ((reference size input.bytes = .invalidRecord ∧ v.pc = linkedAddress linked + 1004#64 ∧
+        ¬(acceptedPrefix input.bytes rows ∧ ∃ record point, RequiredRecord input.bytes rows record point)) ∨
        Scanned linked s u v input rows) := by
   obtain ⟨t, first, read, frame, result⟩ := p.prefix_check parsed here.perms call
   have cost := prefix_bound linked s input rows
@@ -68,13 +69,16 @@ theorem Parsed.scan (p : Parsed linked s input size u)
       ending.reading.image, ending.frame, ending.frozen, ?_⟩
     rw [mem] at walk
     cases yes with
-    | false => exact .inl ⟨walk.reject parsed p.enough, dst⟩
+    | false =>
+      refine .inl ⟨walk.reject parsed p.enough, dst, ?_⟩
+      intro possible
+      cases (walk.iff_required parsed ok p.admitted.2).mpr possible.2
     | true => exact .inr ⟨ok, ending, dst, walk, walk.record parsed ok p.admitted.2⟩
   · simp only [parsedScript, if_neg bad] at time ⊢
     rw [single_parent] at time
     obtain ⟨out, path⟩ := first.scan env.platform here time
     refine ⟨_, _, path, by omega, read.image, frame, ?_,
-      .inl ⟨Portable.badRecordPrefixReference p.enough parsed bad, pc⟩⟩
+      .inl ⟨Portable.badRecordPrefixReference p.enough parsed bad, pc, fun h => bad h.1⟩⟩
     rcases mem with same | stored
     · exact (p.frozen call).same same
     · exact (p.ready call read frame stored).1.frozen

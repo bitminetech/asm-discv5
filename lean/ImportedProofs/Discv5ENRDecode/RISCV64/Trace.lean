@@ -53,21 +53,26 @@ inductive Chain (layout : TranslatedMemory) (ram : Addr → Prop) (linked : Link
       (run : ScanRun layout ram linked m (peerWindow env i (ticks script)) script out) :
       Chain layout ram linked env i m (.scan script) out
   | zero {i m u out}
-      (run : ZeroRun layout ram linked u m (peerWindow env i 16042) out) :
+      (run : ZeroRun layout ram linked u m (peerWindow env i 16042) out)
+      (mapped : ∃ p, ZeroMap layout p (zeroAddress linked) u) :
       Chain layout ram linked env i m (.zero (zeroTrace linked u)) out
   | parse {i s input ok m u out v}
       (run : ParseRun layout ram linked s input ok m u
-        (peerWindow env i (parseTrace linked s input).length) out v) :
+        (peerWindow env i (parseTrace linked s input).length) out v)
+      (mapped : ∀ a, (parsePlace linked s).footprint (parseRequest s input ok).call a → layout.observed a) :
       Chain layout ram linked env i m (.parse (parseTrace linked s input)) out
   | point {i s m gs out}
       (run : PointStage layout ram linked s m (peerWindow env i (4 + gs.length + 1)) gs out) :
       Chain layout ram linked env i m (.point (pointPlan linked s) gs (plan858 linked)) out
   | hash {i u m events out}
-      (run : HashCall.Run (HashCall.binding linked) u env i m events out) :
+      (run : HashCall.Run (HashCall.binding linked) u env i m events out)
+      (safe : ∀ a ∈ events, a.Within layout.observed) :
       Chain layout ram linked env i m (.hash (HashCall.cost (HashCall.binding linked) u) events) out
   | header {i p m out}
       (run : HeaderCall.Receipt layout ram p linked m
-        (peerWindow env i (Discv5.RLPHeader.RISCV64.callTrace m (headerAddress linked)).length) out) :
+        (peerWindow env i (Discv5.RLPHeader.RISCV64.callTrace m (headerAddress linked)).length) out)
+      (code : ∀ a, (Discv5.RLPHeader.RISCV64.textRegion (headerAddress linked)).Contains a → layout.observed a)
+      (data : ∀ a, (Discv5.RLPHeader.RISCV64.output m).Contains a → layout.observed a) :
       Chain layout ram linked env i m
         (.header (Discv5.RLPHeader.RISCV64.callTrace m (headerAddress linked))) out
   | verify {i s m gs d out}
@@ -95,9 +100,10 @@ theorem Chain.move {src dst : Addr}
 
 theorem Chain.digest {which : HashCall.Purpose} {es : List Access}
     (site : HashCall.At linked s which n u)
-    (run : HashCall.Run (HashCall.binding linked) u env tick m es out) :
+    (run : HashCall.Run (HashCall.binding linked) u env tick m es out)
+    (safe : ∀ a ∈ es, a.Within layout.observed) :
     Chain layout ram linked env tick m (.hash (HashCall.time linked n) es) out := by
   rw [← site.duration]
-  exact .hash run
+  exact .hash run safe
 
 end Discv5.ENRDecode.RISCV64

@@ -37,7 +37,7 @@ def scratchPtr (s : CPU) (d : Nat) := s.reg 11 + BitVec.ofNat 64 d
 theorem MoveRun.end_pointer (run : MoveRun layout ram linked src dst n m peers out)
     (args : MoveArgs linked site src dst n u) (before : VirtualState layout m u)
     (after : VirtualState layout out v) : v.reg 10 = dst + BitVec.ofNat 64 n := by
-  obtain ⟨p, serial, entry, call, _, _, finish, _⟩ := run
+  obtain ⟨p, serial, entry, _, _, _, call, _, _, finish, _⟩ := run
   have last := (_root_.RISCV64.discv5_copy.equal.reference _ _ _ _ _ entry call).2
   obtain ⟨ptr, _, size, _⟩ := args.params before
   have endReg := x10_of_view after.regs

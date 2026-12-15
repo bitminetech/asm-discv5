@@ -40,6 +40,8 @@ def MoveRun (layout : TranslatedMemory) (ram : Addr → Prop) (linked : LinkedIm
     (peers : List (Option (PeerWrite layout ram))) (out : RegisterMachine) : Prop :=
   let obs := moveEvents linked src dst n
   ∃ p serial, Entry p (copyAddress linked) m ∧
+    MoveMap layout ram p linked src dst n ∧
+    (Region.mk src n).Valid ∧ (Region.mk dst n).Valid ∧
     Call (copyAddress linked) m serial obs ∧ MoveSafe p (copyAddress linked) m obs ∧
     RAMFrame layout.owned m serial ∧ out = applyHistory peers.reverse serial ∧
     ScheduledCopyPath layout ram (copyAddress linked) m peers obs out
@@ -73,7 +75,7 @@ theorem move_schedule (args : MoveArgs linked site src dst n u)
     rw [ret, ra]; rfl
   have stable : RAMFrame ram m serial := fun a h => frame a (fun inside => h (platform.ownsOrdinary a inside))
   have effects : NativeEffects m serial := ⟨kept.effects, kept.tags, kept.choice, kept.counter⟩
-  refine ⟨_, v, ⟨p, serial, entry, call, ⟨fetch, read, write⟩, frame, rfl, path⟩,
+  refine ⟨_, v, ⟨p, serial, entry, g.map, args.source, args.destination, call, ⟨fetch, read, write⟩, frame, rfl, path⟩,
     ⟨applyHistory_view peers.reverse (g.map.view args here.view entry call),
       (here.system.trans (copy_system_stable kept)).trans (applyHistory_system _ _),
       (here.frame.trans stable).trans (applyHistory_frame _ _),

@@ -45,6 +45,7 @@ structure AuthHost (x : Lane linked input size) where
   moves : ScratchMoves x.layout x.ram linked x.start x.s input placement
   header : HeaderCall.Mapping x.layout x.ram headerPlacement linked x.start x.s
   image : HashCall.Image linked x.s
+  hashText : ∀ i < 102, x.layout.observed (hashAddress linked + BitVec.ofNat 64 i)
   node : HashCall.Mapping x.layout x.ram hashPlacement linked x.start x.s .nodeID 64
   digest : ∀ len, len ≤ 238 →
     HashCall.Mapping x.layout x.ram hashPlacement linked x.start x.s .signedContent len
