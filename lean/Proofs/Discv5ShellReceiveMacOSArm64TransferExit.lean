@@ -78,7 +78,7 @@ theorem receive_transferred_exit {base stop : Address} {exports : String → Add
       readEndpoint t.mem (s.readReg64 (.gpr 21) + 16) = (reference packet.sender).2 ∧
       Frame child t ∧ t.readReg64 (.gpr 22) = reply.value ∧
       t.readReg64 (.gpr 21) = s.readReg64 (.gpr 21) ∧ t.sp = s.sp ∧
-      (emittedOutput t).readReg64 .x0 = 0 ∧
+      (emittedOutput t).readReg64 .x0 = 0 ∧ (emittedOutput t).status = .Running ∧
       (if t.readReg64 .x0 = 0 then idleWritten (senderOutput t) else packetPadded (senderOutput t)).sp = t.sp ∧
       (emittedOutput t).mem = senderMemory t := by
   let r := completedReceive base exports process s abi reply
@@ -102,11 +102,11 @@ theorem receive_transferred_exit {base stop : Address} {exports : String → Add
     change min 1280 packet.bytes.length % 2^64 ≤ 1280
     have := Nat.min_le_left 1280 packet.bytes.length
     omega
-  obtain ⟨tail, m, final, status, paddedSP, bytes⟩ := sender_finished mapped preserved.1 next
+  obtain ⟨tail, m, final, status, returned, paddedSP, bytes⟩ := sender_finished mapped preserved.1 next
     (fun i => outside (senderStatusSlot i)) (fun i => outside (idleSlot i))
     (fun i => outside (packetSlot i)) (fun i => outside (padSlot i))
     (fun i => outside (returnSlot i)) finish fit
   exact ⟨stub, front, suffix, tail, t, call, enter, k, name, setup, n, body, legal, bound,
-    final, m, result, address, frame, len, event, stack, status, paddedSP, bytes⟩
+    final, m, result, address, frame, len, event, stack, status, returned, paddedSP, bytes⟩
 
 end Discv5.ShellReceive.MacOS.ARM64

@@ -111,6 +111,7 @@ theorem failure_spills {req : ReceiveRequest} {s : State} {process : ProcessView
     omega
 
 structure Reloaded (s out : State) : Prop where
+  live : out.status = .Running
   stack : out.sp = s.sp + 272
   status : out.readReg64 .x0 = 0
   x19 : out.readReg64 (.gpr 19) = s.mem.read64 (s.sp + 16)
@@ -123,7 +124,7 @@ structure Reloaded (s out : State) : Prop where
   link : out.readReg64 .lr = s.mem.read64 (s.sp + 8)
   pc : out.pc = s.mem.read64 (s.sp + 8)
 
-theorem reloaded_of_spills {s t : State} (stack : t.sp = s.sp)
+theorem reloaded_of_spills {s t : State} (live : t.status = .Running) (stack : t.sp = s.sp)
     (spills : ∀ off : Nat, off + 8 ≤ 64 → t.mem.read64 (s.sp + BitVec.ofNat 64 off) =
       s.mem.read64 (s.sp + BitVec.ofNat 64 off)) :
     Reloaded s (returnState t) := by
@@ -131,13 +132,13 @@ theorem reloaded_of_spills {s t : State} (stack : t.sp = s.sp)
   rw [stack] at sp r19 r20 r21 r22 r23 r24 fp link pc
   have zero := spills 0 (by decide)
   rw [show BitVec.ofNat 64 0 = 0#64 by rfl, BitVec.add_zero] at zero
-  exact ⟨sp, ok, r19.trans (spills 16 (by decide)), r20.trans (spills 24 (by decide)),
+  exact ⟨live, sp, ok, r19.trans (spills 16 (by decide)), r20.trans (spills 24 (by decide)),
     r21.trans (spills 32 (by decide)), r22.trans (spills 40 (by decide)),
     r23.trans (spills 48 (by decide)), r24.trans (spills 56 (by decide)), fp.trans zero,
     link.trans (spills 8 (by decide)), pc.trans (spills 8 (by decide))⟩
 
 theorem failure_reloaded {req : ReceiveRequest} {s : State} {process : ProcessView}
-    (distinct : SavedApart s process) (reply : NativeReceive req) {errno writes}
+    (live : s.status = .Running) (distinct : SavedApart s process) (reply : NativeReceive req) {errno writes}
     (failed : reply.reply = .failed errno writes)
     (base : Address) (exports : String → Address) (abi lookup : ABICompletion)
     (memory : (returnedError base exports
@@ -147,7 +148,7 @@ theorem failure_reloaded {req : ReceiveRequest} {s : State} {process : ProcessVi
       (atFailure base exports process (datagramState s 8) abi reply) lookup process) := by
   let v := atFailure base exports process (datagramState s 8) abi reply
   let t := idleWritten (errorOutput (resumedErrno base exports v lookup process))
-  apply reloaded_of_spills (s := s) (t := t) rfl
+  apply reloaded_of_spills (s := s) (t := t) live rfl
   intro off fit
   change t.mem = _ at memory
   rw [memory]

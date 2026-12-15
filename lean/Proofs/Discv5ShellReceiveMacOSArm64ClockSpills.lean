@@ -35,6 +35,7 @@ theorem held_over_clock {s t : State} (sp : t.sp = savedBase s)
   omega
 
 structure ReturnedFrame (s out : State) : Prop where
+  live : out.status = .Running
   stack : out.sp = s.sp
   status : out.readReg64 .x0 = 0
   x19 : out.readReg64 (.gpr 19) = s.readReg64 (.gpr 19)
@@ -57,7 +58,7 @@ theorem restored_entry {s t out : State}
   obtain ⟨x23,x24⟩ := saved_words s 3 (by decide)
   change (childState s).mem.read64 (savedBase s + 0#64) = _ at fp
   rw [BitVec.add_zero] at fp
-  refine ⟨r.stack.trans ?_,r.status,r.x19.trans x19,r.x20.trans x20,r.x21.trans x21,
+  refine ⟨r.live,r.stack.trans ?_,r.status,r.x19.trans x19,r.x20.trans x20,r.x21.trans x21,
     r.x22.trans x22,r.x23.trans x23,r.x24.trans x24,r.fp.trans fp,r.link.trans link,
     r.pc.trans link⟩
   exact BitVec.sub_add_cancel s.sp 272#64

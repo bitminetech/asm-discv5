@@ -1,0 +1,155 @@
+import Proofs.Discv5ShellReceiveMacOSArm64AmbientPacket
+
+namespace Discv5.ShellReceive.MacOS.ARM64
+
+open Arm64 Discv5.Baseline
+open Discv5.ShellReceive.MacOS.Imports
+open Discv5.ShellSockaddr.ARM64 (observe Observation)
+
+set_option maxRecDepth 8192
+set_option maxHeartbeats 4500000
+
+open Discv5.ShellReceive.MacOS.X86_64 (ProcessView NativeReceive)
+open Discv5.ShellReceive (ReceiveRequest)
+open Discv5.ShellReceive.MacOSQueue (Queue CancelState)
+
+open Discv5.ShellReceive.MacOS.X86_64 (PairPollResult)
+open Now (savedBase)
+
+theorem Service.Call.ambient {n : Nat} {op : NativeService} {i : Service.Site n op}
+    {base stop : Address} {exports : String → Address} {s : State} {tr : List Observation}
+    (h : Service.Call i base stop exports s tr) : Ambient s (Service.platform i base exports s) :=
+  h.transfer.ambient.trans (h.stub.ambient i.member)
+
+namespace Timer
+
+variable {origin due : Nat}
+
+theorem Invocation.ambient {n : Nat} {op : NativeService} {i : Service.Site n op}
+    {c : Context} {s t : State} {arg : Request} {abi : ABICompletion} {r : ServiceReturn}
+    {trace : List Observation} (h : Invocation c i s arg abi r trace t) : Ambient s t := by
+  rw [h.finish]
+  exact h.run.ambient.trans (resume_ambient _ abi r)
+
+theorem DisableRun.ambient {c : Context} {s : State} {old : CancelState} {abi : ABICompletion}
+    {trace : List Observation} {t : State}
+    (h : DisableRun c s old abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem ThreadRun.ambient {c : Context} {s : State} {abi : ABICompletion} {tr : List Observation} {t : State}
+    (h : ThreadRun c s abi tr t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem QueueRun.ambient {c : Context} {s : State} {r : QueueOutput} {abi : ABICompletion}
+    {trace : List Observation} {t : State}
+    (h : QueueRun c s r abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem AcquireRun.ambient {c : Context} {s : State} {old : CancelState} {abi : QueueABI}
+    {r : QueueOutput} {tr : List Observation} {t : State}
+    (h : AcquireRun c s old abi r tr t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem RestoreRun.ambient {c : Context} {s : State} {old : CancelState} {abi : ABICompletion}
+    {trace : List Observation} {t : State}
+    (h : RestoreRun c s old abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem GuardRun.ambient {slot : Nat} {i : GuardSite slot} {c : Context} {s : State} {old : CancelState}
+    {abi : ABICompletion} {trace : List Observation} {t : State}
+    (h : GuardRun i c s old abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem EnableRun.ambient {c : Context} {s : State} {old : CancelState} {abi : ABICompletion}
+    {trace : List Observation} {t : State}
+    (h : EnableRun c s old abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem RegisterRun.ambient {c : Context} {s : State} {r : Registration origin due} {result : RegisterOutput r}
+    {abi : ABICompletion} {trace : List Observation} {t : State}
+    (h : RegisterRun c s r result abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,_,_,a,_,b,d⟩ := h
+  exact (a.ambient.trans b.ambient).trans d.ambient
+
+theorem PairRun.ambient {c : Context} {s : State} {r : PairPollResult due origin} {out : PairOutput r}
+    {abi : ABICompletion} {trace : List Observation} {t : State}
+    (h : PairRun c s r out abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,_,_,a,_,b,d,_⟩ := h
+  exact (a.ambient.trans b.ambient).trans d.ambient
+
+theorem LookupRun.ambient {n : Nat} {c : Context} {i : ErrnoSite n} {s : State}
+    {abi : ABICompletion} {trace : List Observation} {t : State}
+    (h : LookupRun c i s abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem NoQueueRun.ambient {c : Context} {s : State} {old : CancelState} {abi : FailureABI}
+    {r : QueueOutput} {trace : List Observation} {out : State}
+    (h : NoQueueRun c s old abi r trace out) :
+    Ambient s out := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,a,b,d,e,f,g⟩ := h
+  exact ((((a.ambient.trans b.ambient).trans d.ambient).trans e.ambient).trans f.ambient).trans g.ambient
+
+theorem SelectEnter.ambient {c : Context} {s : State} {old : CancelState} {guard : ABICompletion}
+    {trace : List Observation} {t : State}
+    (h : SelectEnter c s old guard trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem AllocateRun.ambient {c : Context} {s : State} {old : CancelState} {abi : SetABI}
+    {r : ServiceReturn} {trace : List Observation} {t : State}
+    (h : AllocateRun c s old abi r trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,_,a,b,d⟩ := h
+  exact (a.ambient.trans b.ambient).trans d.ambient
+
+theorem SetRun.ambient {c : Context} {s : State} {old : CancelState} {abi : SetABI}
+    {p : Address} {trace : List Observation} {t : State}
+    (h : SetRun c s old abi p trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem EnableSelectRun.ambient {c : Context} {s : State} {old : CancelState} {abi : ABICompletion}
+    {trace : List Observation} {t : State}
+    (h : EnableSelectRun c s old abi trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,a,b⟩ := h
+  exact a.ambient.trans b.ambient
+
+theorem ToSelect.ambient {c : Context} {s : State} {old : CancelState} {abi : SelectABI} {p : Address}
+    {trace : List Observation} {t : State}
+    (h : ToSelect c s old abi p trace t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,_,_,a,b,d⟩ := h
+  exact (a.ambient.trans b.ambient).trans d.ambient
+
+theorem SelectRun.ambient {c : Context} {s : State} {old : CancelState} {abi : SelectABI} {p : Address}
+    {x y : BitVec 32} {r : SelectCompletion due origin} {out : SelectOutput r}
+    {tr : List Observation} {t : State}
+    (h : SelectRun c s old abi p x y r out tr t) :
+    Ambient s t := by
+  obtain ⟨_,_,_,_,_,_,a,_,b,d⟩ := h
+  exact (a.ambient.trans b.ambient).trans d.ambient
+
+end Timer
+
+end Discv5.ShellReceive.MacOS.ARM64

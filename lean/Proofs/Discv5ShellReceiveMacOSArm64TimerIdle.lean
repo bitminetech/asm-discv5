@@ -80,7 +80,7 @@ theorem idle_exit (h : Active c s) (pc : s.pc = sitePC c.base 158)
     loans.separate loans.writable a.aligned loans.saved
   rw [reg,value] at memory
   have apart : EventApart t := by unfold EventApart; rw [a.stack,a.event]; exact safe
-  have rest := f.saved.reload (idle_reloaded (t := idleWritten t) (code := code.toBitVec) rfl apart memory)
+  have rest := f.saved.reload (idle_reloaded (t := idleWritten t) (code := code.toBitVec) a.live rfl apart memory)
   rw [a.event,f.memory] at memory
   refine ⟨_,_,?_,path.append run,rest,memory,?_⟩
   · simp [n,k]

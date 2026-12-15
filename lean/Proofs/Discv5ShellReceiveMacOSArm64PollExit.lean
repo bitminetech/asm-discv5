@@ -62,7 +62,7 @@ theorem poll_exit {base stop : Address} {s api : State} {exports : String → Ad
     let u := resumedErrno base exports s lookup process
     have stored : (idleWritten (errorOutput u)).mem = idleBytes s.mem (s.readReg64 (.gpr 21))
         ((s.mem.read32 process.errnoAddress).zeroExtend 64) := writes
-    have restored := idle_reloaded (s := s) (t := idleWritten (errorOutput u)) rfl safe stored
+    have restored := idle_reloaded (s := s) (t := idleWritten (errorOutput u)) live rfl safe stored
     refine ⟨_,_,nativeIdle errno,.failed (.lookupError call transfer name run),?_,restored,?_,rfl⟩
     · simp only [List.length_append, List.length_cons, List.length_nil]; omega
     · have code : errno.toBitVec.zeroExtend 64 = (UInt64.ofNat errno.toNat).toBitVec := by

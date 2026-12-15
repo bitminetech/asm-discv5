@@ -66,7 +66,7 @@ theorem sender_finished {base stop : Address} {s : State}
     let length := s.readReg64 (.gpr 22)
     let result := emittedOutput s
     ∃ trace, trace.length ≤ 47 ∧ Segment base stop s trace result ∧
-      result.readReg64 .x0 = 0 ∧
+      result.readReg64 .x0 = 0 ∧ result.status = .Running ∧
       (if s.readReg64 .x0 = 0 then idleWritten (senderOutput s) else packetPadded (senderOutput s)).sp = s.sp ∧
       result.mem = if s.readReg64 .x0 = 0 then
         ((s.mem.write64 out 24).write64 (out + 8) 8).write64 (out + 16) 47
@@ -105,9 +105,11 @@ theorem sender_finished {base stop : Address} {s : State}
     obtain ⟨suffix, count, finished, writes, status⟩ :=
       idle_return_segment loaded active next idleAway returnAway separate writable stack saved
     have result : emittedOutput s = returnState (idleWritten begin) := by rw [emittedOutput, if_pos zero]
-    refine ⟨front ++ suffix, by simp [frontCount, count], result.symm ▸ prefixRun.append finished, ?_, ?_, ?_⟩
+    refine ⟨front ++ suffix, by simp [frontCount, count], result.symm ▸ prefixRun.append finished, ?_, ?_, ?_, ?_⟩
     · rw [result]
       exact status
+    · rw [result]
+      exact active
     · rw [if_pos zero]; exact sp
     · rw [result, writes, if_pos zero, memory, output, errno]
   · rw [if_neg zero] at next
@@ -122,15 +124,17 @@ theorem sender_finished {base stop : Address} {s : State}
       rw [output]
       exact loans.nonWrapping
     have bounded : (begin.readReg64 (.gpr 22)).toNat ≤ 1280 := by rwa [length]
-    obtain ⟨suffix, count, finished, writes, status, paddedSP⟩ :=
+    obtain ⟨suffix, count, finished, writes, status, paddedSP, paddedLive⟩ :=
       packet_return_segment loaded active next headerAway padAway returnAway separate writable bounded
         wraps stack saved
     have result : emittedOutput s = returnState (packetPadded begin) := by rw [emittedOutput, if_neg zero]
-    refine ⟨front ++ suffix, ?_, result.symm ▸ prefixRun.append finished, ?_, ?_, ?_⟩
+    refine ⟨front ++ suffix, ?_, result.symm ▸ prefixRun.append finished, ?_, ?_, ?_, ?_⟩
     · rw [List.length_append, frontCount]
       omega
     · rw [result]
       exact status
+    · rw [result]
+      exact paddedLive
     · rw [if_neg zero]; exact paddedSP.trans sp
     · rw [result, writes, if_neg zero, memory, output, length]
 

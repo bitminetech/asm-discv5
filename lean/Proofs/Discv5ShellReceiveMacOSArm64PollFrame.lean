@@ -19,11 +19,11 @@ def SavedFrame (s t : State) :=
 theorem SavedFrame.reload {s t out : State} (h : SavedFrame s t)
     (ok : Reloaded t out) : Reloaded s out := by
   obtain ⟨stack,values⟩ := h
-  obtain ⟨sp,status,x19,x20,x21,x22,x23,x24,fp,lr,pc⟩ := ok
+  obtain ⟨live,sp,status,x19,x20,x21,x22,x23,x24,fp,lr,pc⟩ := ok
   rw [stack] at sp x19 x20 x21 x22 x23 x24 fp lr pc
   have zero := values 0 (by decide)
   rw [show BitVec.ofNat 64 0 = 0#64 by rfl, BitVec.add_zero] at zero
-  exact ⟨sp,status,x19.trans (values 16 (by decide)),x20.trans (values 24 (by decide)),
+  exact ⟨live,sp,status,x19.trans (values 16 (by decide)),x20.trans (values 24 (by decide)),
     x21.trans (values 32 (by decide)),x22.trans (values 40 (by decide)),x23.trans (values 48 (by decide)),
     x24.trans (values 56 (by decide)),fp.trans zero,lr.trans (values 8 (by decide)),
     pc.trans (values 8 (by decide))⟩

@@ -70,6 +70,7 @@ theorem transferred_reloaded {base : Address} {s t r : State} {req : ReceiveRequ
     {process : ProcessView} (distinct : SavedApart s process)
     (reply : NativeReceive req) (packet : Datagram) (transfer : reply.reply = .transferred packet)
     (size : req.capacity = packetCapacity) (pc : r.pc = sitePC base receiveSignSlot.val)
+    (returned : (emittedOutput t).status = .Running)
     (paddedSP : (if t.readReg64 .x0 = 0 then idleWritten (senderOutput t)
       else packetPadded (senderOutput t)).sp = t.sp)
     (stack : t.sp = s.sp) (event : t.readReg64 (.gpr 21) = s.readReg64 (.gpr 21))
@@ -82,7 +83,7 @@ theorem transferred_reloaded {base : Address} {s t r : State} {req : ReceiveRequ
   let begin := senderOutput t
   let u := if t.readReg64 .x0 = 0 then idleWritten begin else packetPadded begin
   have sp : u.sp = s.sp := paddedSP.trans stack
-  apply reloaded_of_spills (s := s) (t := u) sp
+  apply reloaded_of_spills (s := s) (t := u) returned sp
   intro off small
   change u.mem = _ at memory
   rw [memory]

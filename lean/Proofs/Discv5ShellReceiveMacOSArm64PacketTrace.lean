@@ -162,7 +162,8 @@ theorem packet_return_segment {base stop : Address} {s : State}
       (returnState (packetPadded s)).mem =
         (((s.mem.write64 (out + 48) length).write64 out (rounded length)).write64 (out + 8) 1).writeBytes
           (out + 56 + length) (List.replicate (tailPadding length.toNat) 0) ∧
-      (returnState (packetPadded s)).readReg64 .x0 = 0 ∧ (packetPadded s).sp = s.sp := by
+      (returnState (packetPadded s)).readReg64 .x0 = 0 ∧ (packetPadded s).sp = s.sp ∧
+      (packetPadded s).status = .Running := by
   let out := s.readReg64 (.gpr 21)
   let length := s.readReg64 (.gpr 22)
   let n := tailPadding length.toNat
@@ -251,7 +252,7 @@ theorem packet_return_segment {base stop : Address} {s : State}
       (write_bytes_preserves_read _ _ _ _ _ (write_bytes_preserves_read _ _ _ _ _ (saved slot))))
   obtain ⟨suffix, suffixCount, status⟩ :=
     return_segment (s := packetPadded s) returnImage paddedStatus returnPC returnAway paddedAligned retained
-  refine ⟨header ++ padding ++ suffix, ?_, (body.append padRun).append status, ?_, rfl, paddedSP⟩
+  refine ⟨header ++ padding ++ suffix, ?_, (body.append padRun).append status, ?_, rfl, paddedSP, paddedStatus⟩
   · rw [List.length_append, List.length_append, headerCount, paddingCount, suffixCount]
     have count : n ≤ 7 := by rw [distance] at limited; exact limited
     omega

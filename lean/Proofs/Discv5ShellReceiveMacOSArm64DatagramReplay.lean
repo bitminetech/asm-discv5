@@ -28,6 +28,10 @@ inductive ReceiveTail (base stop : Address) (exports : String → Address)
       ReceiveTail base stop exports process lookup r (front ++ stub ++ tail) out
   | endpoint {child t out : State} {front suffix tail : List Observation}
       (call : Segment base stop r front child)
+      (grant : Discv5.ShellEndpoint.ARM64.Entry .macos child)
+      (target : child.pc = LocalCall.endpoint.target base)
+      (link : child.readReg64 .lr = LocalCall.endpoint.link base)
+      (access : ∀ obs ∈ suffix, Granted child obs)
       (done : Completed .macos (LocalCall.endpoint.target base) (LocalCall.endpoint.link base)
         child suffix t)
       (ret : Segment base stop t tail out) :
@@ -80,7 +84,7 @@ theorem datagram_replay {base stop : Address} {s : State} {exports : String → 
     obtain ⟨front, first, second, tail, call, enter, target, args, initial, fetch, pointer,
       name, done, n, _, _, mem, _, _⟩ :=
       datagram_failure reply e.loans e.live e.pc e.slide e.fd e.size e.addressSize abi lookup result
-    have restored := failure_reloaded e.saved reply result base exports abi lookup mem
+    have restored := failure_reloaded e.live e.saved reply result base exports abi lookup mem
     refine ⟨_, _, ⟨_, _, _, call, enter, target, args, initial, .lookupError fetch pointer name done,
         rfl⟩, ?_, restored, ?_⟩
     · simp only [List.length_append, List.length_cons, List.length_nil]; omega
@@ -100,21 +104,29 @@ theorem datagram_replay {base stop : Address} {s : State} {exports : String → 
       unfold Memory.write32 Memory.canWrite
       rw [patch_allPerm, patch_allPerm, patch_allPerm, patch_allPerm]
       exact e.output.writable
-    obtain ⟨stub, front, suffix, tail, t, call, enter, n, name, setup, steps, body, _, bound,
-        final, m, status, address, frame, len, dest, stack, _, paddedSP, memory⟩ :=
+    obtain ⟨stub, front, suffix, tail, t, call, enter, n, name, setup, steps, body, legal, bound,
+        final, m, status, address, frame, len, dest, stack, _, returned, paddedSP, memory⟩ :=
       receive_transferred_exit abi packet result sender e.size rfl e.slide pc live before copy
         grant (endpoint packet result)
     have away : v.pc ≠ stop := by
       rw [show v.pc = _ from pc]; exact before.idle.outside ⟨188, by rw [Linked.length]; decide⟩
-    obtain ⟨_, _, _, _, _, rpc, _, _, _, native⟩ :=
+    obtain ⟨_, _, _, _, _, rpc, _, active, _, native⟩ :=
       receive_native_segment before.idle.image before.imports e.slide pc live away process abi reply
+    have post := transferred_copyout reply packet result e.size before copy
+    have mapped : Loaded Linked.words base r.mem := by rw [show r.mem = _ from native]; exact post.idle.image
+    have entry := sender_entry (endpoint packet result) mapped active rpc
+      (before.idle.outside LocalCall.endpoint.slot)
+    obtain ⟨callPC,callMem,callLive,_⟩ := sender_call_state base r rpc
+    obtain ⟨_,childPC,link,_⟩ := local_call .endpoint base stop (senderCallState base r) callPC
+      (callLive.trans active) (callPC ▸ before.idle.outside LocalCall.endpoint.slot)
+      (callMem ▸ mapped)
     have fit : (t.readReg64 (.gpr 22)).toNat ≤ packetCapacity := by
       rw [len, X86_64.NativeReceive.value, result, e.size]
       change min 1280 packet.bytes.length % 2^64 ≤ 1280
       have := Nat.min_le_left 1280 packet.bytes.length
       omega
     have restored := transferred_reloaded (r := r) e.saved reply packet result e.size rpc
-      paddedSP (stack.trans sp) (dest.trans event) rfl native frame fit memory
+      returned paddedSP (stack.trans sp) (dest.trans event) rfl native frame fit memory
     have data := transfer_data v process reply packet result e.size (s.readReg64 (.gpr 21))
       rfl rfl rfl e.data
     have kept := payload_after_endpoint (r := r) (t := t) rpc frame
@@ -123,7 +135,7 @@ theorem datagram_replay {base stop : Address} {s : State} {exports : String → 
     have written := sender_image (t := t) reply packet result e.size status
       (by rw [dir]; exact address) len (by rw [dir]; exact kept) memory
     rw [result, dir] at written
-    refine ⟨_, _, ⟨_, _, _, run.append call, enter, name, ?_, ?_, .endpoint setup body final, rfl⟩,
+    refine ⟨_, _, ⟨_, _, _, run.append call, enter, name, ?_, ?_, .endpoint setup entry childPC link legal body final, rfl⟩,
       ?_, restored, written⟩
     · rw [args, e.fd, e.size]; rfl
     · rw [e.addressSize]; exact read_errno_write s.mem (s.sp + 192) 128

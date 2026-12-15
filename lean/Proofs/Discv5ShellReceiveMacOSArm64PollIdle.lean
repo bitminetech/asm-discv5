@@ -14,10 +14,11 @@ set_option maxHeartbeats 2400000
 def EventApart (s : State) : Prop :=
   ∀ j < 64, Apart (s.sp + BitVec.ofNat 64 j) (s.readReg64 (.gpr 21)) 24
 
-theorem idle_reloaded {s t : State} {code : Address} (stack : t.sp = s.sp) (safe : EventApart s)
+theorem idle_reloaded {s t : State} {code : Address} (live : t.status = .Running)
+    (stack : t.sp = s.sp) (safe : EventApart s)
     (memory : t.mem = idleBytes s.mem (s.readReg64 (.gpr 21)) code) :
     Reloaded s (returnState t) := by
-  apply reloaded_of_spills stack
+  apply reloaded_of_spills live stack
   intro n within
   rw [memory]
   apply same_word
@@ -53,7 +54,7 @@ theorem timeout_return {base stop : Address} {s : State}
       (fun i => h.outside (idleSlot i)) (fun i => h.outside (returnSlot i))
       h.separate h.writable aligned h.saved
   have writes : (idleWritten v).mem = idleBytes s.mem (s.readReg64 (.gpr 21)) 0 := memory
-  refine ⟨_,_,?_, (first.append second).append run, idle_reloaded rfl safe writes, writes, ?_⟩
+  refine ⟨_,_,?_, (first.append second).append run, idle_reloaded live rfl safe writes, writes, ?_⟩
   · simp [n]
   · change EventImage (idleWritten v).mem _ _
     rw [writes]
