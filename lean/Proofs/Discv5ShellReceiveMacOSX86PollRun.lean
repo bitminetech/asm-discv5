@@ -33,7 +33,7 @@ def SingleRun (s : Cpu) (api : Val) (exports : String → Val) (process : Proces
     (c : ClockReply) (choices : PollReplies) {req : ReceiveRequest} (reply : NativeReceive req)
     (poll : SocketPoll (waitPlan s c)) (tr : PollTrace) (out : Cpu) : Prop :=
   ∃ u v w returned, Segment s.rip (continuation s) s tr.entry (clockChild s) ∧
-    Clock.Run api (LocalCall.link s.rip .now) c (clockChild s) tr.clock u ∧
+    Clock.Returned api (LocalCall.link s.rip .now) c (clockChild s) tr.clock u ∧
     Segment s.rip (continuation s) u tr.dispatch v ∧
     PollPrefix s v w exports (waitPlan s c) tr.setup ∧
     returned = choices.native w.regs.rsp (pollAt exports w) ∧

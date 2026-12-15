@@ -36,6 +36,11 @@ inductive ReceiveTail (s : Cpu) (exports : String → Val) (process : ProcessVie
         (first ++ stubTrace (beforeErrnoStub v) errnoImport ++ last) t
   | endpoint {child t out : Cpu} {first suffix last : List Access}
       (front : Segment s.rip (continuation s) r first child)
+      {g : Grants}
+      (entry : Entry .macos g child)
+      (target : child.rip = LocalCall.target s.rip .endpoint)
+      (link : Discv5.ShellEndpoint.X86_64.continuation child = LocalCall.link s.rip .endpoint)
+      (access : ∀ obs ∈ suffix, EventGranted .macos g child obs)
       (body : Completed .macos (LocalCall.target s.rip .endpoint) (LocalCall.link s.rip .endpoint)
         child suffix t)
       (tail : Segment s.rip (continuation s) t last out) :
@@ -104,7 +109,7 @@ theorem datagram_replay {s u : Cpu} {exports : String → Val} {process : Proces
        by rw [show v.regs.r12 = _ from event]; exact grant.header,
        by rw [show v.regs.r12 = _ from event]; exact grant.packet,
        by rw [show v.regs.r12 = _ from event]; exact grant.padding⟩
-    obtain ⟨front, suffix, tail, t, out, call, enter, target, before, k, body, _, bound, final,
+    obtain ⟨front, suffix, tail, t, out, call, enter, target, before, k, childPC, childRet, body, access, bound, final,
         m, restored, frame, status, address, length, base, memory⟩ :=
       receive_transferred_exit grant' live pc volatile reply packet result sender e.size g (endpoint packet result)
     have data : PayloadLoans v := by
@@ -119,7 +124,8 @@ theorem datagram_replay {s u : Cpu} {exports : String → Val} {process : Proces
     have written := transfer_readback grant' live pc volatile reply packet result e.size event ptr size
       data (by rw [show v.regs.r12 = _ from event]; exact grant.room) frame status address length base memory
     rw [result] at written
-    refine ⟨_, out, ⟨_, _, setup.append call, enter, target, args, .endpoint before body final, rfl⟩,
+    refine ⟨_, out, ⟨_, _, setup.append call, enter, target, args, .endpoint before
+        (endpoint packet result) childPC childRet access body final, rfl⟩,
       ?_, restored, written⟩
     simp only [List.length_append, stubTrace, List.length_singleton, k, n]
     omega

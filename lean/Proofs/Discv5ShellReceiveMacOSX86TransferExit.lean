@@ -56,6 +56,8 @@ theorem receive_transferred_exit {s u : Cpu} {req : ReceiveRequest} {exports : S
         [observe (beforeReceiveStub u) (ripJump (receiveImport.pointerSlot - (receiveImport.trampoline + 6)))]
         api ∧ api.rip = exports "_recvfrom" ∧
       Segment s.rip (continuation s) r front child ∧ front.length = 6 ∧
+      child.rip = LocalCall.target s.rip .endpoint ∧
+      Discv5.ShellEndpoint.X86_64.continuation child = LocalCall.link s.rip .endpoint ∧
       Completed .macos (LocalCall.target s.rip .endpoint) (LocalCall.link s.rip .endpoint) child suffix t ∧
       (∀ obs ∈ suffix, EventGranted .macos g child obs) ∧ suffix.length ≤ 28 ∧
       Segment s.rip (continuation s) t tail out ∧ tail.length ≤ 30 ∧ Restored s out ∧
@@ -95,7 +97,8 @@ theorem receive_transferred_exit {s u : Cpu} {req : ReceiveRequest} {exports : S
       grant.jump, h.valid, by rw [event]; exact grant.header, by rw [event]; exact grant.packet,
       by rw [event]; exact grant.padding _ fit⟩
   obtain ⟨tail, out, final, n, restored, bytes⟩ := sender_finished loans next preserved.1 fit
-  exact ⟨front, suffix, tail, t, out, call, stub, name, setup, k, done, grants, bound, final,
+  obtain ⟨childPC, childRet, _⟩ := sender_link rpc active grant.child
+  exact ⟨front, suffix, tail, t, out, call, stub, name, setup, k, childPC, childRet, done, grants, bound, final,
     n, restored, frame, status, address, length, event, bytes⟩
 
 end Discv5.ShellReceive.MacOS.X86_64

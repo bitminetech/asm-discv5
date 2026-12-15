@@ -66,18 +66,22 @@ theorem wait_run {s u : Cpu} {exports : String → Val} {c : ClockReply}
     · contradiction
     · exact (congrArg (fun a : Val => (a * 1000000).toNat) dx).trans (WaitPlan.timer.inj eq)
 
+def Clock.Returned (api stop : Val) (c : ClockReply) (s : Cpu)
+    (body : List Discv5.ShellNow.X86_64.MacOS.Observation) (u : Cpu) :=
+  Discv5.ShellNow.X86_64.MacOS.Replay api stop c s body u ∧ u.rip = stop
+
 theorem entry_decision {s : Cpu} {exports : String → Val}
     (loans : EntryLoans s exports) (api : Val) (g : Grants) (c : ClockReply)
     (grant : Entry g api (clockChild s))
     (infinite : canonical (s.rip + 677) = true) (immediate : canonical (s.rip + 684) = true) :
     ∃ front body tail u t,
       Segment s.rip (continuation s) s front (clockChild s) ∧
-      Replay api (LocalCall.link s.rip .now) c (clockChild s) body u ∧
+      Clock.Returned api (LocalCall.link s.rip .now) c (clockChild s) body u ∧
       (∀ obs ∈ body, Granted g api (clockChild s) obs) ∧
       Segment s.rip (continuation s) u tail t ∧
       front.length + body.length + tail.length ≤ 26 ∧ Decision s exports c t := by
   obtain ⟨front, body, u, start, k, now, safe, m, post⟩ := clock_run loans api g c grant
   obtain ⟨t, tail, n, finish, dest⟩ := wait_run post loans.outside infinite immediate
-  exact ⟨front, body, tail, u, t, start, now, safe, finish, by omega, dest⟩
+  exact ⟨front, body, tail, u, t, start, ⟨now,post.next⟩, safe, finish, by omega, dest⟩
 
 end Discv5.ShellReceive.MacOS.X86_64

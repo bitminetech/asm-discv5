@@ -26,7 +26,12 @@ inductive Walk (base stop : Val) (exports : String → Val) : Cpu → List Acces
   | body {s t tr} (run : Segment base stop s tr t) : Walk base stop exports s tr t
   | stub {s t tr} {i : Image UInt8} (member : i ∈ intelImages)
       (run : ImportedExec base i s tr t) : Walk base stop exports s tr t
-  | endpoint {s t tr} (run : Discv5.ShellEndpoint.X86_64.Completed .macos
+  | endpoint {s t tr} {g : Discv5.Zero.X86_64.Grants}
+      (entry : Discv5.ShellEndpoint.X86_64.Entry .macos g s)
+      (target : s.rip = LocalCall.target base .endpoint)
+      (link : Discv5.ShellEndpoint.X86_64.continuation s = LocalCall.link base .endpoint)
+      (access : ∀ obs ∈ tr, Discv5.ShellEndpoint.X86_64.EventGranted .macos g s obs)
+      (run : Discv5.ShellEndpoint.X86_64.Completed .macos
       (LocalCall.target base .endpoint) (LocalCall.link base .endpoint) s tr t) :
       Walk base stop exports s tr t
   | native {s : Cpu} (op : Service) (site : s.rip = exports op.symbol)
@@ -38,7 +43,7 @@ theorem Walk.ambient (path : Walk base stop exports s tr u) : Ambient s u := by
   induction path with
   | body run => exact run.ambient
   | stub member run => exact run.ambient member
-  | endpoint run => exact endpoint_ambient run
+  | endpoint _ _ _ _ run => exact endpoint_ambient run
   | native => exact ambient_native _ _ _ _
   | append _ _ a b => exact a.trans b
 
@@ -71,12 +76,12 @@ theorem Invocation.walk {site : Site pc op} {arg : NativeRequest}
 
 def Journey (s : Cpu) (exports : String → Val) (api : Val) (c : ClockReply) (t : Trace) (v : Cpu) :=
   ∃ x y, Segment s.rip (continuation s) s t.entry (clockChild s) ∧
-    Clock.Run api (LocalCall.link s.rip .now) c (clockChild s) t.clock x ∧
+    Clock.Returned api (LocalCall.link s.rip .now) c (clockChild s) t.clock x ∧
     Segment s.rip (continuation s) x t.dispatch y ∧ Walk s.rip (continuation s) exports y t.timed v
 
 theorem Journey.ambient {t : Trace} (h : Journey s exports api c t v) : Ambient s v := by
   obtain ⟨_,_,front,now,dispatch,last⟩ := h
-  exact front.ambient.trans ((clock_ambient now).trans (dispatch.ambient.trans last.ambient))
+  exact front.ambient.trans ((clock_ambient now.1).trans (dispatch.ambient.trans last.ambient))
 
 theorem Journey.append {t : Trace} {front tail : List Access}
     (h : Journey s exports api c {t with timed := front} u) (eq : t.timed = front ++ tail)

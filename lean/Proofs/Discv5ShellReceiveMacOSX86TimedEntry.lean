@@ -45,7 +45,7 @@ def StartRun (s : Cpu) (exports : String → Val) (p : ProcessView) (api : Val)
     (c : ClockReply) (old : CancelState) (abi : AcquireABI) (r : QueueOutput) (tr : Trace)
     (u v : Cpu) :=
   ∃ t, Segment s.rip (continuation s) s tr.entry (clockChild s) ∧
-    Clock.Run api (LocalCall.link s.rip .now) c (clockChild s) tr.clock t ∧
+    Clock.Returned api (LocalCall.link s.rip .now) c (clockChild s) tr.clock t ∧
     Segment s.rip (continuation s) t tr.dispatch u ∧ AcquireRun s u exports p old abi r tr.timed v
 
 def ClockGranted (s : Cpu) (api : Val) (rights : Clock.Rights) (trace : Clock.Trace) :=

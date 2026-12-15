@@ -18,7 +18,7 @@ open Discv5.Bucket.X86_64 (continuation)
 
 def Waiting (i : Input) (c : ClockReply) (tr : Trace) (w : Cpu) : Prop :=
   ∃ u v, Segment i.s.rip (continuation i.s) i.s tr.entry (clockChild i.s) ∧
-    Clock.Run i.api (LocalCall.link i.s.rip .now) c (clockChild i.s) tr.clock u ∧
+    Clock.Returned i.api (LocalCall.link i.s.rip .now) c (clockChild i.s) tr.clock u ∧
     Segment i.s.rip (continuation i.s) u tr.dispatch v ∧
     PollPrefix i.s v w i.exports (waitPlan i.s c) tr.timed
 

@@ -33,8 +33,8 @@ theorem ReceiveTail.walk (h : ReceiveTail s exports process lookup u tr v) :
   | lookupError front stub symbol tail =>
     exact (((Walk.body front).append (.stub errno_member stub)).finish
       .errnoPointer symbol lookup ⟨process.errnoAddress,_⟩).append tail.walk
-  | endpoint front body tail =>
-    exact ((Walk.body front).append (.endpoint body)).append tail.walk
+  | endpoint front entry target link access body tail =>
+    exact ((Walk.body front).append (.endpoint entry target link access body)).append tail.walk
 
 theorem DatagramReplay.walk (h : DatagramReplay s u exports process receive lookup reply tr v) :
     Walk s.rip (continuation s) exports u tr v := by

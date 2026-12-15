@@ -15,7 +15,7 @@ open Discv5.ShellReceive (ReceiveRequest)
 def AtPoll (s : Cpu) (api : Val) (exports : String → Val) (c : ClockReply)
     (tr : PollTrace) (v : Cpu) : Prop :=
   ∃ u w, Segment s.rip (continuation s) s tr.entry (clockChild s) ∧
-    Clock.Run api (LocalCall.link s.rip .now) c (clockChild s) tr.clock u ∧
+    Clock.Returned api (LocalCall.link s.rip .now) c (clockChild s) tr.clock u ∧
     Segment s.rip (continuation s) u tr.dispatch w ∧
     PollPrefix s w v exports (waitPlan s c) tr.setup
 
