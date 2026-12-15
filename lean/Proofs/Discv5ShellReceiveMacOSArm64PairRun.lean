@@ -29,7 +29,8 @@ def PairRun (c : Context) (s : State) (r : PairPollResult due origin) (out : Pai
     Segment c.base c.stop s front u ∧
     PollArray c.sp (pollSocket s) (s.mem.read32 (c.sp+208)) u.mem ∧
     Invocation c Service.pairPoll u (.common (.poll (c.sp+200) 2 0xffffffff)) abi
-      (pairReply c u r out) stub v ∧ Segment c.base c.stop v tail t
+      (pairReply c u r out) stub v ∧ Segment c.base c.stop v tail t ∧
+    t.mem = pairMemory c u.mem r
 
 theorem pair_run (a : Area c) (x : WritePoint c s 82)
     (fd : s.mem.canRead (s.readReg64 (.gpr 19)) 8 = true)
@@ -59,7 +60,7 @@ theorem pair_run (a : Area c) (x : WritePoint c s 82)
   have delta : Changes (working c) s.mem t.mem := by rw [frame.memory]; exact changes
   have layout : PollArray c.sp (pollSocket s) (s.mem.read32 (c.sp+208)) u.mem := by
     rw [show u.mem = _ from mem]; exact poll_array a _ _
-  refine ⟨_,t,⟨front,stub,tail,u,v,rfl,init,layout,call,path⟩,?_,b,working_saved a x.active b delta,
+  refine ⟨_,t,⟨front,stub,tail,u,v,rfl,init,layout,call,path,frame.memory.trans writes⟩,?_,b,working_saved a x.active b delta,
     (k.trans post.args).trans frame.args,route,ok.trans err,delta⟩
   simp only [List.length_append,List.length_singleton]; omega
 

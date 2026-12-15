@@ -25,17 +25,46 @@ structure ReleaseABI where
   result : Cleanup.CloseResult
   restore : ABICompletion
 
-def ReleaseRun (c : Context) (s : State) (old : CancelState) (q : Queue) (abi : ReleaseABI)
+def DisabledRelease (c : Context) (s : State) (old : CancelState) (q : Queue) (abi : ReleaseABI)
     (tr : List Observation) (t : State) :=
-  ∃ g p k a v w,
-    tr = g ++ p ++ k ++ a ∧ GuardRun releaseGuard c s old abi.guard g v ∧
-    Segment c.base c.stop v p (closeReady v) ∧
-    (closeReady v).mem.read64 (c.process.thread+8) = q.previousHandler.toBitVec ∧
-    (closeReady v).mem.read32 (c.sp+208) = q.fd.toBitVec.truncate 32 ∧
-    LocalRun c (closeReady v) abi.close abi.result k w ∧
+  ∃ p k a w,
+    tr = p ++ k ++ a ∧
+    Segment c.base c.stop s p (closeReady s) ∧
+    (closeReady s).mem.read64 (c.process.thread+8) = q.previousHandler.toBitVec ∧
+    (closeReady s).mem.read32 (c.sp+208) = q.fd.toBitVec.truncate 32 ∧
+    LocalRun c (closeReady s) abi.close abi.result k w ∧
     RestoreRun c w old abi.restore a t
 
+def ReleaseRun (c : Context) (s : State) (old : CancelState) (q : Queue) (abi : ReleaseABI)
+    (tr : List Observation) (t : State) :=
+  ∃ front tail v, tr = front ++ tail ∧ GuardRun releaseGuard c s old abi.guard front v ∧
+    DisabledRelease c v old q abi tail t
+
 variable {old : CancelState} {q : Queue}
+
+theorem release_disabled (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 150)
+    (space : ReleaseSpace c s.mem old q) (abi : ReleaseABI) :
+    ∃ tr t, DisabledRelease c s old q abi tr t ∧ tr.length = 19 ∧ Active c t ∧
+      t.pc = sitePC c.base 158 ∧ SavedFrame s t ∧ Kept s t ∧
+      t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22) ∧
+      t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23) ∧
+      t.mem = released c s.mem abi.result ∧
+      t.mem.read64 (c.process.thread+8) = q.previousHandler.toBitVec := by
+  obtain ⟨path,k,pop,awake,atCall,arg,args,ready,code,writes⟩ :=
+    unlink_run h pc space.pop
+  obtain ⟨buf,fd,oldHead⟩ := space.unlinked
+  rw [← writes] at buf fd oldHead
+  obtain ⟨tail,w,body,m,ok,restorePC,kept,ready',code',mem⟩ :=
+    close_direct a awake atCall arg buf abi.close abi.result
+  rw [writes] at mem
+  have mode := released_mode a space abi.result (t := w) mem
+  obtain ⟨final,t,back,l,act,dest,frame,flags,error⟩ := restore ok mode restorePC abi.restore
+  have result : t.mem = released c s.mem abi.result := frame.memory.trans mem
+  refine ⟨_,t,⟨path,tail,final,w,rfl,pop,oldHead,fd,body,back⟩,?_,act,dest,
+    released_saved a h act space abi.result result,(args.trans kept).trans frame.args,
+    flags.trans (ready'.trans ready),error.trans (code'.trans code),result,?_⟩
+  · simp [k,m,l]
+  · rw [result]; exact released_head space abi.result
 
 theorem release_run (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 147)
     (space : ReleaseSpace c s.mem old q) (abi : ReleaseABI) :
@@ -46,22 +75,11 @@ theorem release_run (a : Area c) (h : Active c s) (pc : s.pc = sitePC c.base 147
       t.mem = released c s.mem abi.result ∧
       t.mem.read64 (c.process.thread+8) = q.previousHandler.toBitVec := by
   obtain ⟨front,v,run,n,active,site,f,count,err⟩ := guard_run releaseGuard h pc old abi.guard
-  obtain ⟨path,k,pop,awake,atCall,arg,args,ready,code,writes⟩ :=
-    unlink_run active site (by rw [f.memory]; exact space.pop)
-  rw [f.memory] at writes
-  obtain ⟨buf,fd,oldHead⟩ := space.unlinked
-  rw [← writes] at buf fd oldHead
-  obtain ⟨tail,w,body,m,ok,restorePC,kept,ready',code',mem⟩ :=
-    close_direct a awake atCall arg buf abi.close abi.result
-  rw [writes] at mem
-  have mode := released_mode a space abi.result (t := w) mem
-  obtain ⟨final,t,back,l,act,dest,frame,flags,error⟩ := restore ok mode restorePC abi.restore
-  have result : t.mem = released c s.mem abi.result := frame.memory.trans mem
-  refine ⟨_,t,⟨front,path,tail,final,v,w,rfl,run,pop,oldHead,fd,body,back⟩,?_,act,dest,
-    released_saved a h act space abi.result result,((f.args.trans args).trans kept).trans frame.args,
-    flags.trans (ready'.trans (ready.trans count)),error.trans (code'.trans (code.trans err)),result,?_⟩
-  · simp [n,k,m,l]
-  · rw [result]; exact released_head space abi.result
+  obtain ⟨tail,t,last,k,act,dest,saved,args,flags,error,mem,head⟩ :=
+    release_disabled a active site (by rw [f.memory]; exact space) abi
+  rw [f.memory] at mem
+  exact ⟨_,t,⟨front,tail,v,rfl,run,last⟩,by simp [n,k],act,dest,saved_trans f.saved saved,
+    f.args.trans args,flags.trans count,error.trans err,mem,head⟩
 
 def ReleaseIdle (c : Context) (s : State) (old : CancelState) (q : Queue) (abi : ReleaseABI)
     (trace : List Observation) (out : State) :=
