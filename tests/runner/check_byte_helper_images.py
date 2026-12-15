@@ -125,7 +125,8 @@ def relocation_width(kind, target):
     if kind == "R_RISCV_ALIGN":
         return int(target.removeprefix("*ABS*+"), 16)
     if kind in {"ARM64_RELOC_BRANCH26", "IMAGE_REL_ARM64_BRANCH26",
-                "ARM64_RELOC_GOT_LOAD_PAGE21", "ARM64_RELOC_GOT_LOAD_PAGEOFF12"} or kind in X86_REL32:
+                "ARM64_RELOC_GOT_LOAD_PAGE21", "ARM64_RELOC_GOT_LOAD_PAGEOFF12",
+                "R_AARCH64_CALL26", "R_X86_64_PLT32"} or kind in X86_REL32:
         return 4
     return RISCV_BRANCHES.get(kind, (16,))[0]
 
@@ -215,13 +216,21 @@ def relocate_riscv_data(source, normalized, address, symbols, relocations, calls
     return applied, consumed, targets
 
 
-def relocate_text(body, address, isa, symbols, relocations, calls, translate=None):
+def relocate_text(body, address, isa, symbols, relocations, calls, translate=None, *, elf=False):
     applied = []
     for site, kind, target in relocations:
         width = relocation_width(kind, target)
         if site >= address + len(body) or site + width <= address:
             continue
-        if isa == "arm64" and kind == "IMAGE_REL_ARM64_BRANCH26":
+        # Direct ELF calls to the global decoder must resolve to the
+        # registered definition in this member. For x86-64 the explicit
+        # RELA addend accounts for the four bytes after the call opcode.
+        if kind in {"R_AARCH64_CALL26", "R_X86_64_PLT32"}:
+            expected = "discv5_enr_decode" + ("-0x4" if kind == "R_X86_64_PLT32" else "")
+            if not elf or target != expected or relocations.count((site, kind, target)) != 1:
+                raise ValueError(f"unexpected ELF direct call at {site:#x} to {target}")
+            target = "discv5_enr_decode"
+        if isa == "arm64" and kind in {"IMAGE_REL_ARM64_BRANCH26", "R_AARCH64_CALL26"}:
             index = site - address
             if (calls.get(index) != target or index < 0 or index + 4 > len(body)
                 or int.from_bytes(body[index:index + 4], "little") != 0x94000000):
@@ -234,7 +243,7 @@ def relocate_text(body, address, isa, symbols, relocations, calls, translate=Non
             body[index:index + 4] = word.to_bytes(4, "little")
             applied.append({"offset": index, "type": kind, "targetSymbol": target})
             continue
-        if isa == "x86_64" and kind in X86_REL32:
+        if isa == "x86_64" and (kind in X86_REL32 or kind == "R_X86_64_PLT32"):
             # These PC-relative relocations start at the operand after E8.
             index = site - address
             if (index < 1 or index + 4 > len(body) or calls.get(index - 1) != target
@@ -519,7 +528,8 @@ def check_image(binary, os_name, isa, images, archive=None, verify_loader=False,
                     import_relocations.append(entry)
             if archive and isa == "x86_64" and bindings:
                 applied, remaining = relocate_x86_data(actual, address, symbols, relocations, bindings, os_name)
-            applied.extend(relocate_text(actual, address, isa, symbols, remaining, calls))
+            applied.extend(relocate_text(actual, address, isa, symbols, remaining, calls,
+                                         elf=bool(archive) and os_name == "linux"))
         if actual != expected:
             raise ValueError(f"{artifact}: bytes at {symbol} differ from the modeled image")
         if isa == "x86_64" and (calls or verify_leaf) and not archive:

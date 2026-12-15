@@ -51,6 +51,27 @@ class Reporting(unittest.TestCase):
             self.assertTrue(all((call["function"], arch, "macos") not in check["load_only_proofs"](row)
                                 for call in calls))
 
+    def test_elf_enr_decode_local_target(self):
+        relocate = runpy.run_path(str(RUNNER / "check_byte_helper_images.py"))["relocate_text"]
+        name = "discv5_enr_decode"
+        symbols = f"0000000000001000 T {name}\n"
+        for isa, raw, site, kind, suffix, linked in (
+            ("arm64", "00000094", 0x2000, "R_AARCH64_CALL26", "", "00fcff97"),
+            ("x86_64", "e800000000", 0x2001, "R_X86_64_PLT32", "-0x4", "e8fbefffff"),
+        ):
+            edge = (site, kind, name + suffix)
+            body = bytearray.fromhex(raw)
+            applied = relocate(body, 0x2000, isa, symbols, [edge], {0: name}, elf=True)
+            self.assertEqual(body.hex(), linked)
+            self.assertEqual(applied[0]["targetSymbol"], name)
+            for entries in ([edge, edge], [(site, kind, name + "-0x8")], [(site, kind, "other" + suffix)]):
+                with self.assertRaises(ValueError):
+                    relocate(bytearray.fromhex(raw), 0x2000, isa, symbols, entries, {0: name}, elf=True)
+            with self.assertRaises(ValueError):
+                relocate(bytearray.fromhex(raw), 0x2000, isa, symbols, [edge], {0: name})
+            with self.assertRaises(ValueError):
+                relocate(bytearray.fromhex(raw), 0x2000, isa, symbols, [edge], {0: "other"}, elf=True)
+
     def test_receive_cleanup_branch(self):
         tools = runpy.run_path(str(RUNNER / "check_byte_helper_images.py"))
         jump = bytes.fromhex("e9 00 01 00 00")
