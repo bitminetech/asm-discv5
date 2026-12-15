@@ -2874,6 +2874,53 @@
       "proofModule": "Equal.Discv5NodeAddRISCV64"
     },
     {
+      "function": "discv5_on_add_node",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 176,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 88},
+        {"function": "discv5_enr_decode", "offset": 120},
+        {"function": "discv5_node_add", "offset": 144}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnAddNodeARM64",
+      "requirements": "Discv5.OnAddNode.ARM64.requirements",
+      "proofModule": "Equal.Discv5OnAddNodeARM64"
+    },
+    {
+      "function": "discv5_on_add_node",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 146,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 74},
+        {"function": "discv5_enr_decode", "offset": 103},
+        {"function": "discv5_node_add", "offset": 126}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnAddNodeX86_64",
+      "requirements": "Discv5.OnAddNode.X86_64.requirements",
+      "proofModule": "Equal.Discv5OnAddNodeX86_64"
+    },
+    {
+      "function": "discv5_on_add_node",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 170,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 82},
+        {"function": "discv5_enr_decode", "offset": 116},
+        {"function": "discv5_node_add", "offset": 136}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnAddNodeRISCV64",
+      "requirements": "Discv5.OnAddNode.RISCV64.requirements",
+      "proofModule": "Equal.Discv5OnAddNodeRISCV64"
+    },
+    {
       "function": "discv5_request_match",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

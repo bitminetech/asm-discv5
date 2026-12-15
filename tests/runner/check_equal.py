@@ -586,18 +586,23 @@ ENR_SCOPES = {"enr-decode": "arm64", "enr-decode-x86_64": "x86_64",
 EQUAL_SCOPES = ("arm64", "x86_64", "riscv64", *IDENTITY_SCOPES, *ENR_SCOPES)
 
 
+def enr_caller(claim):
+    return claim["function"] == "discv5_on_add_node"
+
+
 def owned_claims(claims, scope):
     if scope == "all":
         return claims
     if scope in ENR_SCOPES:
-        return [claim for claim in claims if claim_key(claim) == ("discv5_enr_decode", ENR_SCOPES[scope], None)]
+        return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
+                and (claim["function"] == "discv5_enr_decode" or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
         return [claim for claim in claims if claim["function"] == "discv5_id_verify"
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
     return [claim for claim in claims if claim["isa"] == scope and claim["function"] != "discv5_id_verify"
-            and claim["function"] != "discv5_enr_decode"]
+            and claim["function"] != "discv5_enr_decode" and not enr_caller(claim)]
 
 
 def scoped_claims(claims, scope):
@@ -728,8 +733,19 @@ def build_expected(trusted, claims):
     has_riscv = any(IMPORTED["riscv_import"](imported_call(claim)) for claim in claims)
     imported_claims = [claim for claim in claims if imported_call(claim)]
     challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
-    claims = [claim for claim in claims if imported_call(claim) is None and not challenge_new(claim)]
+    callers = [claim for claim in claims if enr_caller(claim)]
+    claims = [claim for claim in claims if imported_call(claim) is None
+              and not challenge_new(claim) and not enr_caller(claim)]
     targets = {claim["expectedModule"] for claim in claims}
+    for caller in callers:
+        # Prepare the native wrapper and its local callees with Lake. Only
+        # the joint ENR environment can build the authenticated call proof.
+        suffix = TARGETS[caller["isa"]][0]
+        root = f"Proofs.Discv5OnAddNode{suffix}"
+        targets.update((f"Equal.Discv5NodeAdd{suffix}", "Proofs.Discv5OnAddNodeCapacity",
+                        "Proofs.Discv5OnAddNodePublication", "Proofs.Discv5OnAddNodeSnapshot",
+                        "Proofs.Discv5OnAddNodeProvenance", root + "Prelude", root + "Return",
+                        root + "Run", root + ("NodeArgs" if suffix == "RISCV64" else "NodeLoad")))
     targets.update(name for claim in claims for name in claim.get("supportModules", []))
     parser = trusted / "tests/runner/lean/EqualImports.lean"
     pinned_proofs = [trusted / "lean" / module_path(claim["proofModule"]) for claim in claims]
@@ -1108,7 +1124,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     for index, (claim, dependencies) in enumerate(ordered):
         module = claim["proofModule"]
         specification = imported_call(claim)
-        identity = IMPORTED["identity_import"](specification)
+        identity = IMPORTED["identity_import"](specification) or enr_caller(claim)
         if identity:
             path, providers = identity_providers[claim["isa"]]
         elif IMPORTED["riscv_overlay"](claim):
@@ -1139,20 +1155,22 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             decoder_audits[child_module] = check_theorem(
                 args, child, image, lean, path, work / f"packet-decode-load-be-{claim['isa']}", {}, (), providers)
             proof_audits = {**audits, **decoder_audits}
-        if identity and claim["isa"] == "x86_64":
-            # The original Copy and Hash remain uniquely checked in their own
-            # scope. Repeat their source audit in the verified decoder overlay
-            # to use that environment's matching objects for the nested calls.
+        if identity and (claim["isa"] == "x86_64" or enr_caller(claim)):
+            # Repeat the source and statement audits in the exact joint provider.
+            # The native routing contract now uses the decoder's digest provider.
+            # Keep the original, independently checked claims for their own scope.
             for child, children in ordered:
                 child_module = child["proofModule"]
                 if child not in dependencies or child_module in identity_audits:
                     continue
-                directory = work / f"identity-x86-dependency-{child_module}"
+                directory = work / f"identity-dependency-{child_module}"
                 identity_audits[child_module] = check_theorem(
                     args, child, image, lean, path, directory, identity_audits, children, providers)
             proof_audits = {**audits, **identity_audits}
         audits[module] = check_theorem(args, claim, image, lean, path, work / str(index),
                                       proof_audits, dependencies, providers)
+        if identity:
+            identity_audits[module] = audits[module]
 
     if not split and riscv_path is None and gcm_path is None and not ctr_providers and not identity_providers:
         replay_target(args, claims, image, lean, overlay_path, audits, work, ordered)
@@ -1160,7 +1178,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
 
     # The local and imported Keccak modules have different declarations.
     # Replay and export each named closure with its exact provider.
-    ordinary = [claim for claim in claims if not imported_call(claim) and not challenge_new(claim)]
+    ordinary = [claim for claim in claims if not imported_call(claim)
+                and not challenge_new(claim) and not enr_caller(claim)]
     imported = [claim for claim in claims
                 if (challenge_new(claim) and not IMPORTED["riscv_overlay"](claim)) or
                 (imported_call(claim) and not IMPORTED["gcm_import"](imported_call(claim))
@@ -1176,7 +1195,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     groups = [(ordinary, lean_path, "ordinary"), (imported, overlay_path, "imported"),
               (riscv, riscv_path, "riscv"), (gcm, gcm_path, "gcm")]
     for isa, (path, _) in identity_providers.items():
-        group = [claim for claim in claims if claim["isa"] == isa and IMPORTED["identity_import"](imported_call(claim))]
+        group = [claim for claim in claims if claim["isa"] == isa
+                 and (IMPORTED["identity_import"](imported_call(claim)) or enr_caller(claim))]
         groups.append((group, path, f"identity-{isa}"))
     for isa, (_, path) in ctr_providers.items():
         group = [claim for claim in claims if claim["isa"] == isa and IMPORTED["ctr_import"](imported_call(claim))]
@@ -1188,15 +1208,20 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             local_audits = {name: audit for name, audit in decoder_audits.items()
                             if name.endswith(TARGETS[group[0]["isa"]][0])}
             proof_audits = {**audits, **local_audits} if label.startswith("ctr-") else audits
-            if label == "identity-x86_64":
-                proof_audits = {**proof_audits, **identity_audits}
             supporting = ()
+            replay = group
             if label.startswith("identity-"):
+                proof_audits = {**proof_audits, **identity_audits}
+                if any(enr_caller(c) for c in group):
+                    # Explicitly replay the re-audited routing specification in
+                    # the combined environment. Export each artifact only once.
+                    replay = [*group, next(c for c in claims if claim_key(c) ==
+                                           ("discv5_node_add", group[0]["isa"], None))]
                 if any(c["function"] == "discv5_id_verify" for c in group):
                     supporting = identity_support(args, group[0]["isa"], path)
                 if any(imported_call(c) in IMPORTED["ENR"].values() for c in group):
                     supporting = [*supporting, IMPORTED["ENR_SUPPORT"][group[0]["isa"]]]
-            replay_target(args, group, image, lean, path, proof_audits, scope, ordered, supporting)
+            replay_target(args, replay, image, lean, path, proof_audits, scope, ordered, supporting)
             exports.append(export_images(args, group, image, lean, path, scope))
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"
     modeled.write_bytes(b"".join(images.read_bytes() for images, _ in exports))
@@ -1310,6 +1335,7 @@ def issue(args):
                 support = list(support_plan[isa]) if verify_id else []
                 if enr:
                     support.append(IMPORTED["ENR_SUPPORT"][isa])
+                    support.extend(c["expectedModule"] for c in claims if enr_caller(c) and c["isa"] == isa)
                 inherited, native, provider, provider_sources = (
                     (riscv_path, riscv_source, riscv_source, (riscv_source,)) if isa == "riscv64"
                     else (overlay_path, imported_source, keccak_source, sources))

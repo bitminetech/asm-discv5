@@ -2781,17 +2781,26 @@ discv5_on_add_node(scratch, event) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `event` | input | `AddNodeEvent` |
 
+### Caller must
+
+- Pass an aligned `StepScratch` of at least 65,536 bytes and a kind-2 `AddNodeEvent` with room for the indicated record. Establish the accessible extents independently and set the size fields to those extents. The record may be malformed or longer than 300 bytes.
+- Set up the step context, including the aligned 245,392-byte state and current time. Keep exclusive ownership of the state, workspace and private stack until return. Keep the event stable and separate from those regions. Other calls may use disjoint storage.
+- Establish the core ABI, stable loader bindings, verified ENR decoder environment and executable return path. Supply 2,064 bytes below entry SP on ARM64, 1,984 bytes plus a readable caller return slot on x86-64, or 2,176 bytes on RISC-V. Provide ordinary, nonaliasing RAM on RISC-V and map the final four-byte fetch window, including two bytes beyond the last compressed instruction.
+- Treat event bytes and length, placement, initial register context and routing decision inputs as public. On ARM64 the decoder's immutable transport includes the record staging area, including unused bytes. Reserve that area for public data. Keep other temporary storage private and control invocation timing and publication of results.
+
 ### Function does
 
-- Adds a valid record with a UDP endpoint; ignores anything else.
+- Ignores oversized records without decoding them. Otherwise copies the event bytes, validates the ENR and submits the authenticated record to the routing policy on success. A rejected record leaves the state unchanged.
+- Applies the same endpoint, slot selection, record and timer rules as [`discv5_node_add`](#function-discv5_node_add). Returns without a status.
 
 ### Function never
 
-- Makes an OS call.
+- Makes an OS call, retains the event or changes state outside the routing table and refresh timer.
 
 ### Limits
 
-- Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Stack of its own including the incoming return address on x86-64 is 64 bytes on x86-64, 96 bytes on ARM64 and 112 bytes on RISC-V.
+- In addition to the linked ENR decoder bound, the instruction limits are 259,111 on x86-64, 217,317 on ARM64 and 252,166 on RISC-V.
 
 ### ABI
 
@@ -2799,6 +2808,14 @@ discv5_on_add_node(scratch, event) -> nothing
 - Symbol: `discv5_on_add_node`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `event`.
+
+### Proofs
+
+The `equal` proofs connect the [pinned ENR check and routing reference](../../lean/Reference/Discv5OnAddNode.lean) to the linked code. They cover the early return, rejected records, successful routing, call and return conventions, memory permissions, concurrent loans and confinement of writes. The timing model charges the observed wrapper and nested instruction traces. The only public state changes are those authorized by the routing decision.
+
+- [ARM64 expected statement](../../lean/Requirements/Discv5OnAddNodeARM64.lean) for Linux, macOS and Windows.
+- [x86-64 expected statement](../../lean/Requirements/Discv5OnAddNodeX86_64.lean) for Linux, macOS and Windows.
+- [RISC-V expected statement](../../lean/Requirements/Discv5OnAddNodeRISCV64.lean) for Linux.
 
 ## Function `discv5_record_change`
 
