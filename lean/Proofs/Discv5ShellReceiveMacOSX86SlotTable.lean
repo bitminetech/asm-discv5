@@ -40,9 +40,9 @@ theorem Table.move {keep : Val → Prop} (h : Table base stack binder exports m 
     (same : ∀ z, keep z → n.read z = m.read z) :
     Table base stack binder exports n flags := fun j hj => (h j hj).move (space j hj) same
 
-theorem Table.publish (h : Table base stack binder exports m flags)
-    (space : TableSpace base stack) (member : i ∈ intelImages)
-    (same : ∀ z, Untouched base stack i z → n.read z = m.read z)
+theorem Table.publish {scratch : Val} (h : Table base stack binder exports m flags)
+    (space : TableSpace base scratch) (member : i ∈ intelImages)
+    (same : ∀ z, Untouched base scratch i z → n.read z = m.read z)
     (updated : n.readSize .q (rebaseAddress base i.pointerSlot) = exports i.symbol) :
     Table base stack binder exports n (clearSlot flags i.pointerSlot) := by
   intro j hj
@@ -58,19 +58,19 @@ theorem Table.publish (h : Table base stack binder exports m flags)
   · rename_i ne
     exact old.move (space.rest i member j hj (Ne.symm ne) _ (fun lazy => (old.mapping lazy).lazySlot)) same
 
-theorem Table.step (h : Table base stack binder exports (overlay edits m) flags)
-    (space : TableSpace base stack) (member : i ∈ intelImages) :
-    let writes := edits ++ bindingWrites base stack (exports i.symbol) i (flags i.pointerSlot)
+theorem Table.step {scratch : Val} (h : Table base stack binder exports (overlay edits m) flags)
+    (space : TableSpace base scratch) (member : i ∈ intelImages) :
+    let writes := edits ++ bindingWrites base scratch (exports i.symbol) i (flags i.pointerSlot)
     Table base stack binder exports (overlay writes m) (clearSlot flags i.pointerSlot) := by
   cases eq : flags i.pointerSlot with
   | false =>
     simp only [bindingWrites,Bool.false_eq_true,if_false,List.append_nil,clear_done eq]
     exact h
   | true =>
-    let first := (overlay edits m).writeN (stack-8) (BitVec.ofNat 64 i.bindIndex) 8
-    let second := first.writeN (stack-16) (rebaseAddress base intelCookie) 8
+    let first := (overlay edits m).writeN (scratch-8) (BitVec.ofNat 64 i.bindIndex) 8
+    let second := first.writeN (scratch-16) (rebaseAddress base intelCookie) 8
     let last := second.writeN (rebaseAddress base i.pointerSlot) (exports i.symbol) 8
-    let writes := edits ++ bindingWrites base stack (exports i.symbol) i true
+    let writes := edits ++ bindingWrites base scratch (exports i.symbol) i true
     have cells : SameBytes (overlay writes m) last := by
       simp only [writes,bindingWrites,if_true,overlay_append]
       apply SameBytes.stored

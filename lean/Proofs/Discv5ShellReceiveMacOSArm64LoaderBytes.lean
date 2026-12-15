@@ -37,12 +37,16 @@ theorem stores_member {p : Address} {bs : List (BitVec 8)} {w}
 def SlotByte (slide : Address) (a : Address) :=
   ∃ i ∈ armImages, i.eager = false ∧ Within (i.pointerSlot+slide) 8 a
 
+def ScratchByte (stack : Address) (a : Address) :=
+  Within (stack-16) 8 a ∨ Within (stack-16+8) 8 a
+
+/-- The cleanup callback saves two words before entering the nested free stub. -/
 def LoaderByte (slide stack : Address) (a : Address) :=
-  SlotByte slide a ∨ Within (stack-16) 8 a ∨ Within (stack-16+8) 8 a
+  SlotByte slide a ∨ ScratchByte stack a ∨ ScratchByte (stack-16) a
 
 theorem binding_writes_mem (member : i ∈ armImages) (api : Address) (pending : Bool)
     (lazy : pending = true → i.eager = false) :
-    ∀ w ∈ bindingWrites slide stack api i pending, LoaderByte slide stack w.1 := by
+    ∀ w ∈ bindingWrites slide stack api i pending, SlotByte slide w.1 ∨ ScratchByte stack w.1 := by
   intro w hw
   cases pending with
   | false => contradiction
@@ -59,7 +63,8 @@ def Supported (slide stack : Address) (edits : ByteEdits) :=
 theorem Supported.step (h : Supported slide stack edits) (member : i ∈ armImages)
     (api : Address) (pending : Bool) (lazy : pending = true → i.eager = false) :
     Supported slide stack (edits ++ bindingWrites slide stack api i pending) :=
-  fun w m => (List.mem_append.mp m).elim (h w) (binding_writes_mem member api pending lazy w)
+  fun w m => (List.mem_append.mp m).elim (h w) (fun write =>
+    (binding_writes_mem member api pending lazy w write).elim Or.inl (fun slot => .inr (.inl slot)))
 
 theorem Supported.outside (h : Supported slide stack edits) (s : State) {a : Address}
     (away : ¬ LoaderByte slide stack a) : (changeBytes edits s).mem.cells a = s.mem.cells a := by

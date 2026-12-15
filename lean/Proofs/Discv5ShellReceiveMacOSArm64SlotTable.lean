@@ -46,9 +46,9 @@ theorem Table.move {keep : Address → Prop} (h : Table slide stack binder expor
     (perm : ∀ test p n, t.mem.allPerm test p n = s.mem.allPerm test p n) :
     Table slide stack binder exports t flags := fun j m => (h j m).move (space j m) same perm
 
-theorem Table.publish (h : Table slide stack binder exports s flags)
-    (space : TableSpace slide stack) (member : i ∈ armImages)
-    (same : ∀ z, Untouched slide stack i z → t.mem.cells z = s.mem.cells z)
+theorem Table.publish {scratch : Address} (h : Table slide stack binder exports s flags)
+    (space : TableSpace slide scratch) (member : i ∈ armImages)
+    (same : ∀ z, Untouched slide scratch i z → t.mem.cells z = s.mem.cells z)
     (perm : ∀ test p n, t.mem.allPerm test p n = s.mem.allPerm test p n)
     (read : ∀ p n, s.mem.canRead p n = true → t.mem.canRead p n = true)
     (updated : t.mem.read64 (i.pointerSlot+slide) = exports i.symbol) :
@@ -69,10 +69,10 @@ theorem Table.publish (h : Table slide stack binder exports s flags)
   · rename_i ne
     exact old.move (space.rest i member j m (Ne.symm ne) _ (fun lazy => (old.mapping lazy).lazySlot)) same perm
 
-theorem Table.step
+theorem Table.step {scratch : Address}
     (h : Table slide stack binder exports (changeBytes edits s) flags)
-    (space : TableSpace slide stack) (member : i ∈ armImages) :
-    let writes := edits ++ bindingWrites slide stack (exports i.symbol) i (flags i.pointerSlot)
+    (space : TableSpace slide scratch) (member : i ∈ armImages) :
+    let writes := edits ++ bindingWrites slide scratch (exports i.symbol) i (flags i.pointerSlot)
     Table slide stack binder exports (changeBytes writes s) (clearSlot flags i.pointerSlot) := by
   cases eq : flags i.pointerSlot with
   | false =>

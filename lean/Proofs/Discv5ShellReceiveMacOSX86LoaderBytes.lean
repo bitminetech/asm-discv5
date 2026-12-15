@@ -34,13 +34,17 @@ theorem stores_member {p v : Val} {n : Nat} {w}
 def SlotByte (base : Val) (a : Val) :=
   ∃ i ∈ intelImages, i.eager = false ∧ ∃ j < 8, a = rebaseAddress base i.pointerSlot + BitVec.ofNat 64 j
 
-def LoaderByte (base stack : Val) (a : Val) :=
-  SlotByte base a ∨ (∃ j < 8, a = stack-8 + BitVec.ofNat 64 j) ∨
+def ScratchByte (stack : Val) (a : Val) :=
+  (∃ j < 8, a = stack-8 + BitVec.ofNat 64 j) ∨
     ∃ j < 8, a = stack-16 + BitVec.ofNat 64 j
+
+/-- The cleanup callback saves two words before entering the nested free stub. -/
+def LoaderByte (base stack : Val) (a : Val) :=
+  SlotByte base a ∨ ScratchByte stack a ∨ ScratchByte (stack-16) a
 
 theorem binding_writes_mem (member : i ∈ intelImages) (api : Val) (pending : Bool)
     (lazy : pending = true → i.eager = false) :
-    ∀ w ∈ bindingWrites base stack api i pending, LoaderByte base stack w.1 := by
+    ∀ w ∈ bindingWrites base stack api i pending, SlotByte base w.1 ∨ ScratchByte stack w.1 := by
   intro w hw
   cases pending with
   | false => contradiction
@@ -57,7 +61,8 @@ def Supported (base stack : Val) (edits : ByteEdits) :=
 theorem Supported.step (h : Supported base stack edits) (member : i ∈ intelImages)
     (api : Val) (pending : Bool) (lazy : pending = true → i.eager = false) :
     Supported base stack (edits ++ bindingWrites base stack api i pending) :=
-  fun w m => (List.mem_append.mp m).elim (h w) (binding_writes_mem member api pending lazy w)
+  fun w m => (List.mem_append.mp m).elim (h w) (fun write =>
+    (binding_writes_mem member api pending lazy w write).elim Or.inl (fun slot => .inr (.inl slot)))
 
 theorem Supported.outside (h : Supported base stack edits) (s : Cpu) {a : Val}
     (away : ¬ LoaderByte base stack a) : (changeBytes edits s).mem.read a = s.mem.read a := by
