@@ -42,8 +42,16 @@ clang --target=$target $march -I"$rlp/include" -I"$rlp/platform/linux" \
 deps="$deps $out/rlp.o"
 
 # Test runner and conformance node (C), linked statically so QEMU user mode needs no target libraries.
-clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
-    "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/linux" "$root/tests/runner/abi_$isa.s" \
-    "$out/libasm-discv5.a" $deps -o "$out/runner"
+# Keep the linked proof runner stable while testing nondefault ByteList offsets.
+link_vector_runner() {
+    name=$1
+    shift
+    clang --target=$target $march "$@" -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
+        "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/linux" "$root/tests/runner/abi_$isa.s" \
+        "$out/libasm-discv5.a" $deps -o "$out/$name"
+}
+
+link_vector_runner runner
+link_vector_runner packet-offsets -DDISCV5_TEST_PACKET_OFFSETS
 clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
     "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -o "$out/node"

@@ -39,9 +39,17 @@ clang --target=$target $march -I"$rlp/include" -I"$rlp/platform/windows" \
     -c "$rlp/asm/core/$isa/rlp.s" -o "$out/rlp.o"
 deps="$deps $out/rlp.o"
 
-/opt/llvm-mingw/bin/$mingw-clang $march -std=c11 -O2 -Wall -Wextra -Werror -static \
-    "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/windows" "$root/tests/runner/abi_$isa.s" \
-    "$out/libasm-discv5.a" $deps -o "$out/runner.exe"
+# Keep the linked proof runner stable while testing nondefault ByteList offsets.
+link_vector_runner() {
+    name=$1
+    shift
+    /opt/llvm-mingw/bin/$mingw-clang $march "$@" -std=c11 -O2 -Wall -Wextra -Werror -static \
+        "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/windows" "$root/tests/runner/abi_$isa.s" \
+        "$out/libasm-discv5.a" $deps -o "$out/$name.exe"
+}
+
+link_vector_runner runner
+link_vector_runner packet-offsets -DDISCV5_TEST_PACKET_OFFSETS
 /opt/llvm-mingw/bin/$mingw-clang $march -std=c11 -O2 -Wall -Wextra -Werror -static \
     "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -lws2_32 -lbcrypt -lmincore -o "$out/node.exe"
 /opt/llvm-mingw/bin/$mingw-clang $march -std=c11 -O2 -Wall -Wextra -Werror -static \

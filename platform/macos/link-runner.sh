@@ -15,8 +15,16 @@ case "$isa" in
 esac
 
 deps="$out/crypto-sha256.o $out/crypto-keccak.o $out/crypto-hmac.o $out/crypto-aes.o $out/crypto-secp256k1.o $out/rlp.o"
-clang -arch $arch -mmacosx-version-min=11.0 -std=c11 -O2 -Wall -Wextra -Werror \
-    "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/macos" "$root/tests/runner/abi_$isa.s" \
-    "$out/libasm-discv5.a" $deps -o "$out/runner"
+# Keep the linked proof runner stable while testing nondefault ByteList offsets.
+link_vector_runner() {
+    name=$1
+    shift
+    clang -arch $arch -mmacosx-version-min=11.0 "$@" -std=c11 -O2 -Wall -Wextra -Werror \
+        "$root/tests/runner/runner.c" "$root/tests/runner/step.c" -I"$root/platform/macos" "$root/tests/runner/abi_$isa.s" \
+        "$out/libasm-discv5.a" $deps -o "$out/$name"
+}
+
+link_vector_runner runner
+link_vector_runner packet-offsets -DDISCV5_TEST_PACKET_OFFSETS
 clang -arch $arch -mmacosx-version-min=11.0 -std=c11 -O2 -Wall -Wextra -Werror \
     "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -o "$out/node"

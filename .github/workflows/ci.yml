@@ -75,6 +75,8 @@ jobs:
         run: |
           set -o pipefail
           chmod +x build/linux-${{ matrix.isa }}/runner build/linux-${{ matrix.isa }}/node devp2p/*
+          chmod +x build/linux-${{ matrix.isa }}/packet-offsets
+          ${{ matrix.qemu }} build/linux-${{ matrix.isa }}/packet-offsets vectors packet.bin
           ${{ matrix.qemu }} build/linux-${{ matrix.isa }}/runner vectors | tee results-linux-${{ matrix.isa }}.txt
       - name: Run the conformance suite
         run: |
@@ -109,6 +111,8 @@ jobs:
       - name: Run vectors
         shell: pwsh
         run: |
+          & "build/windows-${{ matrix.isa }}/packet-offsets.exe" vectors packet.bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "build/windows-${{ matrix.isa }}/runner.exe" vectors | Tee-Object results-windows-${{ matrix.isa }}.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check Windows open outcomes and Winsock mode
@@ -181,6 +185,7 @@ jobs:
       - name: Run vectors
         run: |
           set -o pipefail
+          build/macos-${{ matrix.isa }}/packet-offsets vectors packet.bin
           build/macos-${{ matrix.isa }}/runner vectors | tee results-macos-${{ matrix.isa }}.txt
       - name: Run the conformance suite
         run: |
