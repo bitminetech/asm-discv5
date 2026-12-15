@@ -59,17 +59,21 @@ theorem guard_trace (post : ClockResult s exports c u) (outside : ReturnOutside 
 
 namespace Timer
 
+def Starts (s : Cpu) (api : Val) (c : ClockReply) (tr : Trace) (xs : List Access) (v : Cpu) :=
+  ∃ x, Clock.Returned api (LocalCall.link s.rip .now) c (clockChild s) tr.clock x ∧
+    LinkedRun s.rip (continuation s) x xs v
+
 theorem Execution.guard {tr : Trace} {p : ProcessView} {rights : Clock.Rights} {req : ReceiveRequest}
     (h : Execution s exports api c tr actions t) (e : SingleEntry s exports p api rights req)
     (layout : ExportLayout s.rip exports) (last : ExternalPC s.rip t.rip) :
     ∃ v rest, tr.body = guardTrace s ++ rest ∧ Decision s exports c v ∧
-      Replay s.rip (continuation s) exports v rest actions t := by
+      Starts s api c tr (guardTrace s) v ∧ Replay s.rip (continuation s) exports v rest actions t := by
   obtain ⟨_,_,clock,body⟩ := h
   obtain ⟨_,_,_,_,_,now,_,_,post⟩ := clock_run e.entry api rights c (Clock.clock_entry e.entry e.clock)
   obtain ⟨rfl,_⟩ := clock.1.unique now clock.2 post.next
   obtain ⟨v,run,decision⟩ := guard_trace post e.entry.outside e.infinite e.immediate
   obtain ⟨rest,eq,tail⟩ := Series.localPrefix (replay_rules layout) body last.outside run.block
-  exact ⟨v,rest,eq,decision,tail⟩
+  exact ⟨v,rest,eq,decision,⟨_,clock,run.block⟩,tail⟩
 
 end Timer
 

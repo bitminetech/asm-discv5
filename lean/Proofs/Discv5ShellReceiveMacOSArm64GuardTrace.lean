@@ -26,6 +26,12 @@ def guardTrace (s : State) : List Observation :=
 
 namespace Timer
 
+def Starts (s : State) (api : Address) (samples : ClockSamples) (tr : Trace)
+    (xs : List Observation) (v : State) :=
+  ∃ x, Discv5.ShellNow.ARM64.System.Returned .macos (LocalCall.now.target s.pc) api
+    (LocalCall.now.link s.pc) samples.first (childState s) tr.start.clock x ∧
+    LinkedRun s.pc (s.readReg64 .lr) x xs v
+
 theorem Execution.guard {s t : State} {api : Address} {exports : String → Address}
     {tr : Trace} {actions : List Action} {process : ProcessView} {samples : ClockSamples}
     (h : Execution s exports api samples tr actions t) (e : WaitLoans s api exports process)
@@ -34,6 +40,7 @@ theorem Execution.guard {s t : State} {api : Address} {exports : String → Addr
       ScaleLoans s.pc (s.readReg64 .lr) (s.readReg64 .x2) exports process v ∧
       v.pc = sitePC s.pc 9 ∧ v.status = .Running ∧ v.sp = savedBase s ∧
       v.readReg64 (.gpr 20) = s.readReg64 .x1 ∧
+      Starts s api samples tr (guardTrace s) (beforeTimebase s.pc (timebaseArgs v)) ∧
       Replay s.pc (s.readReg64 .lr) exports (beforeTimebase s.pc (timebaseArgs v)) rest actions t := by
   obtain ⟨_,_,clockRun,body⟩ := h
   have entry := Now.clock_grant e.clock e.live e.ordinary.idle.image e.save
@@ -42,7 +49,7 @@ theorem Execution.guard {s t : State} {api : Address} {exports : String → Addr
       (Discv5.Bucket.ARM64.sp_aligned e.clock.aligned) e.frame e.live e.ordinary.idle.outside entry
   have memory := Now.returned_memory entry invoke
   obtain ⟨loans,poll,deadlineEq,_⟩ := after_clock_loans e stack memory ctx due event
-  rw [(clockRun.unique invoke).1] at body
+  rw [(clockRun.unique invoke).1] at body clockRun
   have outside := loans.frame.idle.outside
   obtain ⟨pre,three,args,atCall,active,arg,_⟩ :=
     timebase_args loans.frame.idle.image live pc loans.deadline outside
@@ -57,7 +64,7 @@ theorem Execution.guard {s t : State} {api : Address} {exports : String → Addr
     rfl
   rw [trace] at lead
   obtain ⟨rest,eq,tail⟩ := Series.localPrefix (replay_rules layout) body last.outside lead.block
-  exact ⟨v,rest,eq,loans,pc,live,stack,due,tail⟩
+  exact ⟨v,rest,eq,loans,pc,live,stack,due,⟨_,clockRun,lead.block⟩,tail⟩
 
 end Timer
 
