@@ -51,6 +51,7 @@ theorem single_prefix {s u : Cpu} {exports : String → Val} {c : ClockReply}
   omega
 
 structure PollReplies where
+  native : Val → Cpu → Return
   poll : NativeVolatile
   receive : NativeVolatile
   lookup : NativeVolatile

@@ -57,7 +57,7 @@ def writePairPoll (memory : Mem) (fds : Val) (socket queue : BitVec 16) : Mem :=
   (memory.writeSize .w (fds + 6) (socket.zeroExtend 64)).writeSize
     .w (fds + 14) (queue.zeroExtend 64)
 
-private theorem read_poll_word (memory : Mem) (address : Val) (word : BitVec 16) :
+theorem read_poll_word (memory : Mem) (address : Val) (word : BitVec 16) :
     (memory.writeSize .w address (word.zeroExtend 64)).readSize .w address =
       word.zeroExtend 64 := by
   have byte0 : (memory.writeN address (word.zeroExtend 64) 2).read address =

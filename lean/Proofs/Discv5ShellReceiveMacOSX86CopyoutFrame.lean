@@ -1,4 +1,6 @@
 import Proofs.Discv5ShellReceiveMacOSX86ErrorExit
+import Proofs.Discv5ShellReceiveMacOSX86LocalCalls
+import Models.Discv5ShellEndpointX86_64
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
@@ -51,10 +53,26 @@ theorem native_failed_outside {req : ReceiveRequest} {u : Cpu} {process : Proces
     exact (writeN_outside m _ _ (errno.toBitVec.zeroExtend 64) 4 free.errno).trans
       ((writeN_outside sender _ _ (len.toBitVec.zeroExtend 64) 4 free.length).trans saved)
 
+def EndpointProtected (s : Cpu) (safe : Val → Prop) :=
+  ∀ i < (Discv5.ShellEndpoint.X86_64.image .macos).length,
+    safe (LocalCall.target s.rip .endpoint + BitVec.ofNat 64 i)
+
+def EndpointImage (s : Cpu) (m : Mem) :=
+  Discv5.ShellEndpoint.X86_64.ImageLoaded .macos (LocalCall.target s.rip .endpoint) m
+
+theorem EndpointImage.preserved {s : Cpu} {m n : Mem} (h : EndpointImage s m)
+    (frame : EndpointProtected s (fun a => n.read a = m.read a)) : EndpointImage s n := by
+  apply Eq.trans _ h
+  unfold Discv5.ShellEndpoint.X86_64.memoryImage
+  apply List.map_congr_left
+  intro i hi
+  exact congrArg UInt8.ofBitVec (frame i (List.mem_range.mp hi))
+
 structure Stable (s : Cpu) (exports : String → Val) (m : Mem) : Prop where
   image : loaded m s.rip linkedBody
   saved : SavedFrame s m
   imports : ResolvedImports s.rip exports m
+  endpoint : EndpointImage s m
 
 structure Excludes (s : Cpu) (safe : Val → Prop) : Prop where
   text : ∀ i < linkedBody.length, safe (s.rip + BitVec.ofNat 64 i)
@@ -63,6 +81,8 @@ structure Excludes (s : Cpu) (safe : Val → Prop) : Prop where
     safe (rebaseAddress s.rip i.trampoline + BitVec.ofNat 64 n)
   slot : ∀ i ∈ intelImages, ∀ n < 8,
     safe (rebaseAddress s.rip i.pointerSlot + BitVec.ofNat 64 n)
+
+  endpoint : EndpointProtected s safe
 
 theorem Stable.preserved {s : Cpu} {exports : String → Val} {m m' : Mem} {safe : Val → Prop}
     (h : Stable s exports m) (grant : Excludes s safe)
@@ -75,7 +95,8 @@ theorem Stable.preserved {s : Cpu} {exports : String → Val} {m m' : Mem} {safe
   exact ⟨fun i hi => (frame _ (grant.text i hi)).trans (h.image i hi),
     ⟨link.trans h.saved.link, fun k hk => (words _ hk).trans (h.saved.regs k hk)⟩,
     imports_preserved h.imports (fun i hi n hn => frame _ (grant.stub i hi n hn))
-      (fun i hi n hn => frame _ (grant.slot i hi n hn))⟩
+      (fun i hi n hn => frame _ (grant.slot i hi n hn)),
+    h.endpoint.preserved fun i hi => frame _ (grant.endpoint i hi)⟩
 
 variable {s u : Cpu} {process : ProcessView} {exports : String → Val} {req : ReceiveRequest}
 

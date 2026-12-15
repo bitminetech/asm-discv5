@@ -36,6 +36,7 @@ def SingleRun (s : Cpu) (api : Val) (exports : String → Val) (process : Proces
     Clock.Run api (LocalCall.link s.rip .now) c (clockChild s) tr.clock u ∧
     Segment s.rip (continuation s) u tr.dispatch v ∧
     PollPrefix s v w exports (waitPlan s c) tr.setup ∧
+    returned = choices.native w.regs.rsp (pollAt exports w) ∧
     PollResponse poll process w.regs.rsp (pollAt exports w) returned ∧
     PollSuffix s w exports process choices reply returned tr.finish out
 
@@ -54,7 +55,8 @@ theorem single_run {s : Cpu} {exports : String → Val} {process : ProcessView} 
     (reply : NativeReceive req) (poll : SocketPoll (waitPlan s c)) (select : NoTimer (waitPlan s c))
     (finish : poll.finish req reply.reply = .returned event) (g : Grants)
     (responses : ∀ v, PollEntry s v exports (waitPlan s c) →
-      ∃ returned, PollResponse poll process v.regs.rsp (pollAt exports v) returned ∧
+      ∃ returned, returned = choices.native v.regs.rsp (pollAt exports v) ∧
+        PollResponse poll process v.regs.rsp (pollAt exports v) returned ∧
         ∀ flags nonzero, poll = .ready flags nonzero →
           SenderGrants (pollBranch (afterPoll exports v choices.poll returned))
             exports process choices.receive reply g) :
@@ -68,13 +70,13 @@ theorem single_run {s : Cpu} {exports : String → Val} {process : ProcessView} 
   have call : PollEntry s w exports (waitPlan s c) := by
     obtain ⟨_, _, call, _⟩ := run
     exact call
-  obtain ⟨returned, native, sender⟩ := responses w call
+  obtain ⟨returned, same, native, sender⟩ := responses w call
   obtain ⟨last, out, done, m, restored, image⟩ := single_suffix choices reply e.setup e.layout
     call returned native finish g sender
   have result : Completion req (waitPlan s c) c.value.toNat event :=
     SocketPoll.refines req reply.reply reply.accepted poll finish
   refine ⟨⟨front, clock, branch, setup, last⟩, out,
-    ⟨u, v, w, returned, start, now, dispatch, run, native, done⟩, ?_,
+    ⟨u, v, w, returned, start, now, dispatch, run, same, native, done⟩, ?_,
     restored, image, result, ?_⟩
   · dsimp only [PollTrace.length]; omega
   · intro zero

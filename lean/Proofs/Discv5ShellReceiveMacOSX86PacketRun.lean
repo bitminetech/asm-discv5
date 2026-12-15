@@ -59,7 +59,8 @@ theorem packet_segment {s u : Cpu} {exports : String → Val}
 theorem Excludes.map {s : Cpu} {p q : Val → Prop} (h : Excludes s p)
     (f : ∀ a, p a → q a) : Excludes s q :=
   ⟨fun i hi => f _ (h.text i hi), fun k hk i hi => f _ (h.registers k hk i hi),
-   fun i hi n hn => f _ (h.stub i hi n hn), fun i hi n hn => f _ (h.slot i hi n hn)⟩
+   fun i hi n hn => f _ (h.stub i hi n hn), fun i hi n hn => f _ (h.slot i hi n hn),
+   fun i hi => f _ (h.endpoint i hi)⟩
 
 theorem pad_segment {s u : Cpu} {exports : String → Val}
     (pc : u.rip = pcAt s.rip 172) (live : u.ms = none)

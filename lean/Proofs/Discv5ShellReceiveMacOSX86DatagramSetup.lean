@@ -74,7 +74,8 @@ theorem receive_setup {s u : Cpu} {process : ProcessView} {exports : String → 
     · exact ⟨fun i h => safe _ (loans.buffers.text i h),
         fun k hk i h => safe _ (loans.buffers.registers k hk i h),
         fun i hi n h => safe _ (loans.buffers.stub i hi n h),
-        fun i hi n h => safe _ (loans.buffers.slot i hi n h)⟩
+        fun i hi n h => safe _ (loans.buffers.slot i hi n h),
+        fun i hi => safe _ (loans.buffers.endpoint i hi)⟩
   · change (datagramCall u).regs.rdi = (datagramLength u).readSize .q u.regs.rbx at socket
     unfold request
     dsimp only

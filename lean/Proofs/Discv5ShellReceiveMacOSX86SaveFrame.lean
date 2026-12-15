@@ -58,6 +58,8 @@ theorem spills_saved (s : Cpu) (n : Nat) (fit : n ≤ 6) :
     exact (earlier_slot s n (i+1) fit (by omega)).trans (saved i (by omega))
 
 structure InitialImage (s : Cpu) (exports : String → Val) : Prop where
+  endpoint : EndpointImage s s.mem
+  protectedEndpoint : EndpointProtected s (SpillApart s)
   body : loaded s.mem s.rip linkedBody
   imports : ResolvedImports s.rip exports s.mem
   code : ∀ i < linkedBody.length, SpillApart s (s.rip + BitVec.ofNat 64 i)
@@ -76,6 +78,7 @@ theorem InitialImage.stable {s : Cpu} {exports : String → Val} (h : InitialIma
   exact ⟨h.after 6 (by decide), ⟨link, regs⟩,
     imports_preserved h.imports
       (fun i hi n hn => spills_frame (h.stubs i hi n hn) 6 (by decide))
-      (fun i hi n hn => spills_frame (h.slots i hi n hn) 6 (by decide))⟩
+      (fun i hi n hn => spills_frame (h.slots i hi n hn) 6 (by decide)),
+    h.endpoint.preserved fun i hi => spills_frame (h.protectedEndpoint i hi) 6 (by decide)⟩
 
 end Discv5.ShellReceive.MacOS.X86_64
