@@ -50,18 +50,22 @@ theorem local_external (call : LocalCall) (external : call ≠ .cleanup) :
     · exact test.2 diff
 
 inductive Action where
-  | native (op : NativeService) (abi : ABICompletion) (result : ServiceReturn)
-  | endpoint
+  | native (op : NativeService) (arg : Request) (sp link : Address)
+      (abi : ABICompletion) (result : ServiceReturn)
+  | endpoint (sender output sp : Address)
 
 inductive Perform (base : Address) (exports : String → Address) :
     State → Action → List Observation → State → Prop where
   | native {s : State} {op : NativeService} {abi : ABICompletion} {result : ServiceReturn}
       (pc : s.pc = exports op.symbol) :
-      Perform base exports s (.native op abi result) [] (resume s abi result)
+      Perform base exports s (.native op (request op s) s.sp (Discv5.ShellEndpoint.ARM64.continuation s) abi result) [] (resume s abi result)
   | endpoint {s t xs} (pc : s.pc = LocalCall.target base .endpoint)
+      (entry : Discv5.ShellEndpoint.ARM64.Entry .macos s)
+      (link : Discv5.ShellEndpoint.ARM64.continuation s = LocalCall.link base .endpoint)
       (done : Discv5.ShellEndpoint.ARM64.Completed .macos
         (LocalCall.target base .endpoint) (LocalCall.link base .endpoint) s xs t) :
-      Perform base exports s .endpoint xs t
+      Perform base exports s
+        (.endpoint (Discv5.ShellEndpoint.ARM64.input s) (Discv5.ShellEndpoint.ARM64.output s) s.sp) xs t
 
 abbrev Replay (base stop : Address) (exports : String → Address) :=
   Series (LinkedStep base stop) (Perform base exports)
@@ -77,9 +81,9 @@ theorem replay_rules (layout : ExportLayout base exports) :
   · intro v e left right w z h g
     cases h with
     | native => cases g; exact ⟨rfl,rfl⟩
-    | endpoint _ done =>
+    | endpoint _ _ _ done =>
       cases g with
-      | endpoint _ other => exact (done.unique other).symm
+      | endpoint _ _ _ other => exact (done.unique other).symm
 
 def Recorded (base stop : Address) (exports : String → Address) (s : State) (xs : List Observation) (t : State) :=
   ∃ actions, Replay base stop exports s xs actions t

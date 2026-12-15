@@ -18,7 +18,7 @@ theorem Walk.recorded (h : Walk base stop exports s xs t) : Recorded base stop e
   induction h with
   | body run => exact run.recorded
   | stub member run => exact ⟨_, .finish (run.block member)⟩
-  | endpoint _ target _ _ run => exact ⟨_,Series.one (.endpoint target run)⟩
+  | endpoint entry target link _ run => exact ⟨_,Series.one (.endpoint target entry link run)⟩
   | native op pc abi r => exact ⟨_,Series.one (.native (op := op) (abi := abi) (result := r) pc)⟩
   | append _ _ a b => exact a.append b
 

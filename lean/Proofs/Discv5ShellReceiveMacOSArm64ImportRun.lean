@@ -26,6 +26,16 @@ theorem import_decodes {i : Image (BitVec 32)} (image : i ∈ armImages)
   | none => simp [outcome] at found
   | some ins => exact ⟨ins, rfl⟩
 
+/-- The lazy helper reads the 32-bit bind index as PC-relative data. -/
+def importObserve (ins : Instr) (s : State) : Observation :=
+  match ins with
+  | .ldrLit .W32 false _ offset => ⟨s.pc,some (s.pc + offset,4),none⟩
+  | _ => observe ins s
+
+theorem ordinary_observation {ins : Instr} (supported : supportedKind ins = true) (s : State) :
+    importObserve ins s = observe ins s := by
+  cases ins <;> first | rfl | contradiction
+
 /-- The local dyld stub and helper observe precisely the linked instruction
 words; the helper literal occupies a data word and is read by LDR. -/
 inductive ImportedExec (base slide : Address) (i : Image (BitVec 32)) :
@@ -37,7 +47,7 @@ inductive ImportedExec (base slide : Address) (i : Image (BitVec 32)) :
       (dec : decode word = some ins)
       (loaded : (linkedProgram base).fetchMem s.mem s.pc = some ins)
       (rest : ImportedExec base slide i ((linkedProgram base).evalInst ins s) trace t) :
-      ImportedExec base slide i s (observe ins s :: trace) t
+      ImportedExec base slide i s (importObserve ins s :: trace) t
 
 theorem import_retire {base slide : Address} {i : Image (BitVec 32)}
     {s t : State} {trace : List Observation} {address : Address} {word : BitVec 32} {ins : Instr}
@@ -47,7 +57,7 @@ theorem import_retire {base slide : Address} {i : Image (BitVec 32)}
     (aligned : s.pc.toNat % 4 = 0) (execute : s.mem.canExec s.pc 4 = true)
     (contents : s.mem.read32 s.pc = word)
     (rest : ImportedExec base slide i ((linkedProgram base).evalInst ins s) trace t) :
-    ImportedExec base slide i s (observe ins s :: trace) t := by
+    ImportedExec base slide i s (importObserve ins s :: trace) t := by
   have external : (linkedProgram base).externAt? s.pc = none := rfl
   have fetched : (linkedProgram base).fetchMem s.mem s.pc = some ins := by
     simp only [Program.fetchMem, external, Option.isSome_none, Bool.false_eq_true, if_false,

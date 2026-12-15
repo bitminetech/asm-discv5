@@ -99,7 +99,7 @@ theorem local_form_peer (s : Cpu) (ins : Instr) (address : Val) (byte : BitVec 8
       [Cpu.halt, Cpu.setRipChecked, patch, address_eq, Regs.get, read, write]) | rfl)
   all_goals split <;> rfl
 
-private theorem bit_word_byte (s : Cpu) :
+theorem bit_word_byte (s : Cpu) :
     ∃ lane < 4, byteAddress s = bitWordAddress s bitsetBase .rcx (s.rip + 3) + BitVec.ofNat 64 lane := by
   let index := Value.sext .d (s.getReg .d .rcx false)
   let lane := index.ushiftRight 3 &&& 3#64

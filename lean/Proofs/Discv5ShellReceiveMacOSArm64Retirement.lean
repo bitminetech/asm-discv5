@@ -20,7 +20,7 @@ def ImportStep (base slide : Address) (i : Image (BitVec 32)) (s : State)
     (o : Observation) (t : State) :=
   ∃ address word ins, (address,word) ∈ importSites i ∧ s.status = .Running ∧
     s.pc = address + slide ∧ decode word = some ins ∧ (linkedProgram base).fetchMem s.mem s.pc = some ins ∧
-    o = observe ins s ∧ t = (linkedProgram base).evalInst ins s
+    o = importObserve ins s ∧ t = (linkedProgram base).evalInst ins s
 
 theorem wrapper_unique : Retired.Unique (WrapperStep base stop) := by
   rintro _ _ _ _ _ ⟨_,_,_,_,_,_,a,rfl,rfl⟩ ⟨_,_,_,_,_,_,b,rfl,rfl⟩

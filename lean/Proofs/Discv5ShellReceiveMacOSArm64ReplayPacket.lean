@@ -36,8 +36,8 @@ theorem ReceiveTail.recorded (h : ReceiveTail base stop exports process lookup s
     have member : errnoImport ∈ armImages := List.getElem_mem (by decide : 19 < armImages.length)
     exact ((front.recorded.append (stub.recorded member)).reply
       (.common .errnoPointer) pc lookup ⟨process.errnoAddress,v.mem⟩).append tail.recorded
-  | endpoint front _ target _ _ done tail =>
-    exact (front.recorded.append ⟨_,Series.one (.endpoint target done)⟩).append tail.recorded
+  | endpoint front entry target link _ done tail =>
+    exact (front.recorded.append ⟨_,Series.one (.endpoint target entry link done)⟩).append tail.recorded
 
 theorem DatagramReplay.recorded (h : DatagramReplay base stop s exports process abi lookup reply tr t) :
     Recorded base stop exports s tr t := by

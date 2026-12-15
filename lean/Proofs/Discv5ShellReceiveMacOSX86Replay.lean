@@ -46,18 +46,22 @@ theorem local_external (call : LocalCall) (external : call ≠ .cleanup) :
     · exact test.2 diff
 
 inductive Action where
-  | native (op : Service) (abi : NativeVolatile) (result : Return)
-  | endpoint
+  | native (op : Service) (arg : NativeRequest) (sp link : Val)
+      (abi : NativeVolatile) (result : Return)
+  | endpoint (sender output sp : Val)
 
 inductive Perform (base : Val) (exports : String → Val) :
     Cpu → Action → List Access → Cpu → Prop where
   | native {s : Cpu} {op : Service} {abi : NativeVolatile} {result : Return}
       (pc : s.rip = exports op.symbol) :
-      Perform base exports s (.native op abi result) [] (resume s abi result)
-  | endpoint {s t xs} (pc : s.rip = LocalCall.target base .endpoint)
+      Perform base exports s (.native op (request op s) s.regs.rsp (Discv5.ShellEndpoint.X86_64.continuation s) abi result) [] (resume s abi result)
+  | endpoint {s t xs} {g : Discv5.Zero.X86_64.Grants} (pc : s.rip = LocalCall.target base .endpoint)
+      (entry : Discv5.ShellEndpoint.X86_64.Entry .macos g s)
+      (link : Discv5.ShellEndpoint.X86_64.continuation s = LocalCall.link base .endpoint)
       (done : Discv5.ShellEndpoint.X86_64.Completed .macos
         (LocalCall.target base .endpoint) (LocalCall.link base .endpoint) s xs t) :
-      Perform base exports s .endpoint xs t
+      Perform base exports s
+        (.endpoint (Discv5.ShellEndpoint.X86_64.input s) (Discv5.ShellEndpoint.X86_64.output s) s.regs.rsp) xs t
 
 abbrev Replay (base stop : Val) (exports : String → Val) :=
   Series (LinkedStep base stop) (Perform base exports)
@@ -73,9 +77,9 @@ theorem replay_rules (layout : ExportLayout base exports) :
   · intro v e left right w z h g
     cases h with
     | native => cases g; exact ⟨rfl,rfl⟩
-    | endpoint _ done =>
+    | endpoint _ _ _ done =>
       cases g with
-      | endpoint _ other => exact (done.unique other).symm
+      | endpoint _ _ _ other => exact (done.unique other).symm
 
 def Recorded (base stop : Val) (exports : String → Val) (s : Cpu) (xs : List Access) (t : Cpu) :=
   ∃ actions, Replay base stop exports s xs actions t

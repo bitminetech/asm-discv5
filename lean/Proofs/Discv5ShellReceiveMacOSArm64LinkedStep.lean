@@ -44,9 +44,12 @@ theorem ImportedExec.block (run : ImportedExec base (base - Linked.base) i s xs 
   | next h _ ih => exact .next (.inr ⟨i,m,h⟩) ih
 
 private theorem fetched_step {o : Observation} (h : LinkedStep base stop s o t) :
-    ∃ ins, (linkedProgram base).fetchMem s.mem s.pc = some ins ∧ o = observe ins s ∧
+    ∃ ins, (linkedProgram base).fetchMem s.mem s.pc = some ins ∧ o = importObserve ins s ∧
       t = (linkedProgram base).evalInst ins s := by
-  rcases h with ⟨ins,_,_,_,_,_,rest⟩ | ⟨_,_,_,_,ins,_,_,_,_,rest⟩ <;> exact ⟨ins,rest⟩
+  rcases h with ⟨ins,slot,_,_,_,dec,fetch,obs,ret⟩ | ⟨_,_,_,_,ins,_,_,_,_,rest⟩
+  · have kind := linked_supported (List.getElem_mem slot.isLt) dec
+    exact ⟨ins,fetch,obs.trans (ordinary_observation kind s).symm,ret⟩
+  · exact ⟨ins,rest⟩
 
 theorem linked_unique : Retired.Unique (LinkedStep base stop) := by
   intro _ _ _ _ _ a b
