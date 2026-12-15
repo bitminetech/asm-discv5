@@ -54,13 +54,13 @@ structure Post (base : Address) (slot : Nat) (s t : State) (reply : ServiceRetur
   value : t.readReg64 .x0 = reply.value
   kept : ∀ i : BitVec 5, 18 ≤ i.toNat → i ≠ 30 → t.regs.read i = s.regs.read i
 
-theorem invoke (i : Site slot op) (abi : ABICompletion) (reply : ServiceReturn)
+theorem enter (i : Site slot op)
     (image : Loaded Linked.words base s.mem) (outside : ∀ j : Slot, sitePC base j.val ≠ stop)
     (mapped : ResolvedImports (base - Linked.base) exports s.mem)
     (slide : (base - Linked.base) &&& 0xfff#64 = 0)
     (pc : s.pc = sitePC base slot) (live : s.status = .Running) :
     ∃ tr, tr.length = 3 ∧ Call i base stop exports s tr ∧
-      Post base slot s (returned i base exports s abi reply) reply := by
+      (platform i base exports s).status = .Running := by
   have site : s.pc = base + BitVec.ofNat 64 i.image.callOffset := by rw [i.offset]; exact pc
   obtain ⟨tr,path,stub,n,target,stack,memory,running,link⟩ := invocation_transfer
     i.member image mapped slide site live (pc ▸ outside ⟨slot,i.fits⟩ : s.pc ≠ stop)
@@ -71,15 +71,24 @@ theorem invoke (i : Site slot op) (abi : ABICompletion) (reply : ServiceReturn)
     rw [i.ordinary,pc] at link
     rw [sitePC,Nat.mul_add,BitVec.ofNat_add,← BitVec.add_assoc]
     exact link
-  obtain ⟨resumePC,sp,value,mem,status,regs⟩ :=
-    native_return_aapcs {abi with value := reply.value} (platform i base exports s) reply.memory
-  refine ⟨tr,n,⟨path,stub,?_,?_,memory,stack,lr⟩,
-    ⟨resumePC.trans lr,status.trans (running.trans live),sp.trans stack,mem,value,?_⟩⟩
+  refine ⟨tr,n,⟨path,stub,?_,?_,memory,stack,lr⟩,running.trans live⟩
   · exact target.trans (congrArg exports symbol.symm)
   · simp only [platform,branch,invocationInstruction,i.ordinary,Bool.false_eq_true,if_false]
     cases op with
     | common f => cases f <;> rfl
     | _ => rfl
+
+theorem invoke (i : Site slot op) (abi : ABICompletion) (reply : ServiceReturn)
+    (image : Loaded Linked.words base s.mem) (outside : ∀ j : Slot, sitePC base j.val ≠ stop)
+    (mapped : ResolvedImports (base - Linked.base) exports s.mem)
+    (slide : (base - Linked.base) &&& 0xfff#64 = 0)
+    (pc : s.pc = sitePC base slot) (live : s.status = .Running) :
+    ∃ tr, tr.length = 3 ∧ Call i base stop exports s tr ∧
+      Post base slot s (returned i base exports s abi reply) reply := by
+  obtain ⟨tr,n,call,running⟩ := enter i image outside mapped slide pc live
+  obtain ⟨resumePC,sp,value,mem,status,regs⟩ :=
+    native_return_aapcs {abi with value := reply.value} (platform i base exports s) reply.memory
+  refine ⟨tr,n,call,⟨resumePC.trans call.link,status.trans running,sp.trans call.stack,mem,value,?_⟩⟩
   · intro j hj ne
     refine (regs j hj ne).trans ?_
     change j ≠ 30#5 at ne
