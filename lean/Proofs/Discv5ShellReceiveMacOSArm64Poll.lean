@@ -21,7 +21,7 @@ def dispatch (base : Address) (s : State) : State :=
   if s.mem.read16 (s.sp + 206) ≠ 0 then branch
   else p.evalInst checkQueue (p.evalInst compareQueue (p.evalInst loadQueue branch))
 
-private theorem load_halfword (base : Address) (s : State) (off : Address) (dst : Reg)
+theorem load_halfword (base : Address) (s : State) (off : Address) (dst : Reg)
     (aligned : s.spAligned = true) (readable : s.mem.canRead (s.sp + off) 2 = true) :
     (linkedProgram base).evalInst (.ldr .W32 .H16 false dst (.Offset .sp off)) s =
       (s.writeReg .W32 dst ((s.mem.read16 (s.sp + off)).zeroExtend 64)).advancePC := by
@@ -139,7 +139,7 @@ private theorem byte_write (m : Memory) (a b : Address) (value : BitVec 8) :
   by_cases same : b = a <;> simp [Memory.read8, Memory.write8, same]
 
 set_option maxHeartbeats 1000000 in
-private theorem two_poll_words (memory : Memory) (base : Address) (socket queue : BitVec 16) :
+theorem two_poll_words (memory : Memory) (base : Address) (socket queue : BitVec 16) :
     let m := (memory.write16 (base + 6) socket).write16 (base + 14) queue
     m.read16 (base + 6) = socket ∧ m.read16 (base + 14) = queue := by
   simp only [Memory.read16, Memory.write16, byte_write, BitVec.add_zero, BitVec.add_assoc,
