@@ -38,7 +38,8 @@ def beforeCommon (i : Image (BitVec 32)) (slide : Address) (s : State) :=
 theorem helper_steps (base : Address) (a : Mapping slide i s.mem) (live : s.status = .Running)
     (pc : s.pc = i.helper + slide) (readable : s.mem.canRead (s.pc+8#64) 4 = true)
     (value : s.mem.read32 (s.pc+8) = BitVec.ofNat 32 i.bindIndex) :
-    Steps base slide i s (beforeCommon i slide s) 2 := by
+    ImportedExec base slide i s
+      [⟨s.pc,some (s.pc+8,4),none⟩,⟨s.pc+4,none,none⟩] (beforeCommon i slide s) := by
   let loaded := (s.writeReg64 (.gpr 16) ((BitVec.ofNat 32 i.bindIndex).zeroExtend 64)).advancePC
   let p := linkedProgram base
   have effect : p.evalInst (.ldrLit .W32 false (.gpr 16) 8) s = loaded := by
@@ -53,10 +54,10 @@ theorem helper_steps (base : Address) (a : Mapping slide i s.mem) (live : s.stat
     exact run
   obtain ⟨f,d⟩ := a.helper 0
   obtain ⟨g,e⟩ := a.helper 1
-  refine Steps.prepend a f d live ?_ effect ?_
+  refine retire_cons a f d live ?_ effect rfl ?_
   · change s.pc = i.helper + 0#64 + slide
     rw [BitVec.add_zero,pc]
-  refine Steps.prepend (s := loaded) a g e live ?_ branch ⟨[],.done _,rfl⟩
+  refine retire_cons (s := loaded) a g e live ?_ branch rfl (.done _)
   change s.pc + 4#64 = i.helper + 4#64 + slide
   rw [pc]
   ac_rfl

@@ -19,7 +19,9 @@ theorem common_preparation (base : Address) (a : Mapping slide i s.mem)
     (aligned : s.spAligned = true)
     (stackLeft : s.mem.canWrite (s.sp - 16) 8 = true)
     (stackRight : s.mem.canWrite (s.sp - 16 + 8) 8 = true) :
-    Steps base slide i s ((binderParcel s).setPC (s.pc+12)) 3 := by
+    ImportedExec base slide i s
+      [⟨s.pc,none,none⟩, ⟨s.pc+4,none,none⟩, ⟨s.pc+4+4,none,some (s.sp-16,16)⟩]
+      ((binderParcel s).setPC (s.pc+12)) := by
   let p := linkedProgram base
   let pageSet := (s.writeReg64 (.gpr 17) (page s.pc + 0x9000)).advancePC
   let cookieSet := ((s.writeReg64 (.gpr 17) (commonCookie s)).advancePC).advancePC
@@ -56,18 +58,22 @@ theorem common_preparation (base : Address) (a : Mapping slide i s.mem)
   obtain ⟨f,d⟩ := a.common 0
   obtain ⟨g,e⟩ := a.common 1
   obtain ⟨h,k⟩ := a.common 2
-  refine Steps.prepend a f d live ?_ pageStep ?_
+  refine retire_cons a f d live ?_ pageStep rfl ?_
   · change s.pc = armCommon + 0#64 + slide
     rw [BitVec.add_zero,pc]
-  refine Steps.prepend (s := pageSet) a g e live ?_ cookieStep ?_
+  refine retire_cons (s := pageSet) a g e live ?_ cookieStep rfl ?_
   · change s.pc + 4#64 = armCommon + 4#64 + slide
     rw [pc]
     ac_rfl
-  refine Steps.prepend (s := cookieSet) a h k live ?_ stacked ⟨[],.done _,rfl⟩
-  change s.pc + 4#64 + 4#64 = armCommon + 8#64 + slide
-  rw [pc,BitVec.add_assoc (armCommon+slide)]
-  change armCommon + slide + 8#64 = _
-  ac_rfl
+  refine retire_cons (s := cookieSet) a h k live ?_ stacked ?_ (.done _)
+  · change s.pc + 4#64 + 4#64 = armCommon + 8#64 + slide
+    rw [pc,BitVec.add_assoc (armCommon+slide)]
+    change armCommon + slide + 8#64 = _
+    ac_rfl
+  change Observation.mk (s.pc+4+4) none (some (s.sp + (-16#64),16)) =
+    ⟨s.pc+4+4,none,some (s.sp-16,16)⟩
+  rw [BitVec.sub_eq_add_neg]
+  rfl
 
 theorem Mapping.parcel (a : Mapping slide i s.mem)
     (left : Separate slide i (s.sp-16)) (right : Separate slide i (s.sp-16+8)) :

@@ -34,8 +34,20 @@ def Resolve (base binder api : Val) (i : Image UInt8) (s : Cpu) (tr : List Acces
   ∃ w, ImportedExec base i s tr w ∧ w.ms = none ∧ BinderEntry base binder i w ∧
     t = binderReturn base api i w
 
+def trampolineTrace (base : Val) (i : Image UInt8) : Access :=
+  ⟨rebaseAddress base i.trampoline,6,some (rebaseAddress base i.pointerSlot,8),none⟩
+
+theorem trampoline_access (pc : u.rip = rebaseAddress base i.trampoline) :
+    observe u (ripJump (i.pointerSlot - (i.trampoline + 6))) = trampolineTrace base i := by
+  rw [jump_access,pc,rebase_displacement]
+  rfl
+
+def firstTrace (base sp : Val) (i : Image UInt8) : List Access :=
+  trampolineTrace base i :: helperTrace base (rebaseAddress base i.helper) sp
+
 theorem first_use (h : FirstUse base binder i u) (api : Val) :
-    ∃ tr, Resolve base binder api i u tr (boundState base api i u) ∧ tr.length = 6 ∧
+    Resolve base binder api i u (firstTrace base u.regs.rsp i) (boundState base api i u) ∧
+      (firstTrace base u.regs.rsp i).length = 6 ∧
       (boundState base api i u).mem.readSize .q (rebaseAddress base i.pointerSlot) = api := by
   let s := u.setRip (rebaseAddress base i.helper)
   have branch := imported_stub base _ i u h.live h.pc h.pending h.target
@@ -43,11 +55,11 @@ theorem first_use (h : FirstUse base binder i u) (api : Val) :
     helper_steps (s := s) h.mapping h.live rfl h.index h.cookie
   have first : (i.trampoline,i.trampolineCode,ripJump (i.pointerSlot-(i.trampoline+6))) ∈
       importCode i := List.mem_cons_self ..
-  obtain ⟨tr,path,n⟩ := Steps.prepend h.mapping first h.live h.pc branch run
+  have path := retire_cons h.mapping first h.live h.pc branch (trampoline_access h.pc) run
   have eq : boundState base api i u = binderReturn base api i (endHelper i s) := by
     rw [effect]
     simp [binderReturn,boundState,staged,s,Cpu.setRip,lazyStack,BitVec.sub_add_cancel]
-  exact ⟨tr,⟨_,path,live,entry,eq⟩,n,Discv5.Bucket.X86_64.read_write_word _ _ _⟩
+  exact ⟨⟨_,path,live,entry,eq⟩,rfl,Discv5.Bucket.X86_64.read_write_word _ _ _⟩
 
 def Outside (base : Val) (i : Image UInt8) (s : Cpu) (z : Val) :=
   (∀ j < 8, z ≠ rebaseAddress base i.pointerSlot + BitVec.ofNat 64 j) ∧

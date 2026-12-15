@@ -40,20 +40,17 @@ theorem Mapping.common (a : Mapping slide i m) (j : Fin 6) :
     decide +kernel
   exact ⟨of_decide_eq_true (List.all_eq_true.mp all i a.image) a.lazySlot j,decoded j⟩
 
-def Steps (base slide : Address) (i : Image (BitVec 32)) (s t : State) (count : Nat) :=
-  ∃ tr, ImportedExec base slide i s tr t ∧ tr.length = count
-
-theorem Steps.prepend {address : Address} {word : BitVec 32} {ins : Instr} {count : Nat}
+theorem retire_cons {address : Address} {word : BitVec 32} {ins : Instr} {o : Observation} {tr : List Observation}
     (a : Mapping slide i s.mem) (site : (address,word) ∈ importSites i)
     (dec : decode word = some ins) (live : s.status = .Running) (pc : s.pc = address + slide)
     (effect : (linkedProgram base).evalInst ins s = u)
-    (tail : Steps base slide i u t count) : Steps base slide i s t (count+1) := by
+    (access : importObserve ins s = o)
+    (tail : ImportedExec base slide i u tr t) : ImportedExec base slide i s (o :: tr) t := by
   obtain ⟨align,exec,raw⟩ := a.executable address word site
-  obtain ⟨tr,path,n⟩ := tail
-  refine ⟨_,import_retire site live pc dec (pc.symm ▸ align) (pc.symm ▸ exec)
-    (pc.symm ▸ raw) ?_,by rw [List.length_cons,n]⟩
+  rw [← access]
+  refine import_retire site live pc dec (pc.symm ▸ align) (pc.symm ▸ exec) (pc.symm ▸ raw) ?_
   rw [effect]
-  exact path
+  exact tail
 
 theorem concat {first last : List Observation}
     (left : ImportedExec base slide i s first u) (right : ImportedExec base slide i u last t) :

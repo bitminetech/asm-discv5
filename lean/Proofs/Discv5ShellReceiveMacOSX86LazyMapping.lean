@@ -44,22 +44,13 @@ theorem rebase_add (base a n : Val) :
   simp only [rebaseAddress,BitVec.sub_eq_add_neg,BitVec.add_assoc]
   rw [BitVec.add_comm n]
 
-def Steps (base : Val) (i : Image UInt8) (u v : Cpu) (count : Nat) :=
-  ∃ tr, ImportedExec base i u tr v ∧ tr.length = count
-
-theorem Steps.prepend {count : Nat} {address : Val} {bytes : List UInt8} {ins : Instr}
+theorem retire_cons {o : Access} {tr : List Access} {address : Val} {bytes : List UInt8} {ins : Instr}
     (a : Mapping base binder i u.mem) (code : (address,bytes,ins) ∈ importCode i)
     (live : u.ms = none) (pc : u.rip = rebaseAddress base address)
-    (stepEq : step ins u = w) (tail : Steps base i w v count) : Steps base i u v (count+1) := by
-  obtain ⟨tr,run,n⟩ := tail
-  exact ⟨_,import_retire a.member code live pc (a.image _ _ _ code) (stepEq.symm ▸ run),
-    by rw [List.length_cons,n]⟩
-
-theorem Steps.last {address : Val} {bytes : List UInt8} {ins : Instr}
-    (a : Mapping base binder i u.mem) (code : (address,bytes,ins) ∈ importCode i)
-    (live : u.ms = none) (pc : u.rip = rebaseAddress base address)
-    (stepEq : step ins u = v) : Steps base i u v 1 :=
-  Steps.prepend a code live pc stepEq (count := 0) ⟨[],.done _,rfl⟩
+    (stepEq : step ins u = w) (access : observe u ins = o)
+    (tail : ImportedExec base i w tr v) : ImportedExec base i u (o :: tr) v := by
+  rw [← access]
+  exact import_retire a.member code live pc (a.image _ _ _ code) (stepEq.symm ▸ tail)
 
 end Binding
 

@@ -34,7 +34,12 @@ private theorem stub_decodes {i : Image (BitVec 32)} {delta off : Address}
   exact sub
 
 set_option maxHeartbeats 2400000 in
-theorem trampoline_transfer {base slide : Address} {target : Address} {s : State}
+def trampolineTrace (slide : Address) (i : Image (BitVec 32)) : List Observation :=
+  [⟨i.trampoline + slide, none, none⟩,
+   ⟨i.trampoline + slide + 4, some (i.pointerSlot + slide, 8), none⟩,
+   ⟨i.trampoline + slide + 4 + 4, none, none⟩]
+
+theorem trampoline_exact {base slide : Address} {target : Address} {s : State}
     {i : Image (BitVec 32)}
     (executable : ∀ n : Fin 3,
       let pc := i.trampoline + BitVec.ofNat 64 (4 * n.val) + slide
@@ -44,8 +49,8 @@ theorem trampoline_transfer {base slide : Address} {target : Address} {s : State
     (image : i ∈ armImages) (live : s.status = .Running)
     (slideAligned : slide &&& 0xfff#64 = 0)
     (pc : s.pc = i.trampoline + slide) :
-    ∃ trace, ImportedExec base slide i s trace ((s.writeReg64 (.gpr 16) target).setPC
-      target) ∧ trace.length = 3 := by
+    ImportedExec base slide i s (trampolineTrace slide i) ((s.writeReg64 (.gpr 16) target).setPC
+      target) := by
   obtain ⟨delta, off, encoding, slot⟩ := stub_encoding image
   have targetSlot : page s.pc + delta + off = i.pointerSlot + slide := by
     rw [pc, slide_page _ _ slideAligned, show page i.trampoline + slide + delta + off =
@@ -87,7 +92,12 @@ theorem trampoline_transfer {base slide : Address} {target : Address} {s : State
   have begin := stub_decodes encoding 0
   have middle := stub_decodes encoding 1
   have endInsn := stub_decodes encoding 2
-  refine ⟨[observe adr s, observe ldr t, observe br u], ?_, rfl⟩
+  have accesses : trampolineTrace slide i = [observe adr s, observe ldr t, observe br u] := by
+    change trampolineTrace slide i = [⟨s.pc, none, none⟩, ⟨s.pc + 4, some (page s.pc + delta + off, 8), none⟩,
+      ⟨s.pc + 4 + 4, none, none⟩]
+    rw [targetSlot, pc]
+    rfl
+  rw [accesses]
   apply import_retire (stub_site_data image 0) live pc0 begin
     (pc0.symm ▸ align0) (pc0.symm ▸ exec0) (pc0.symm ▸ raw0)
   change ImportedExec base slide i (p.evalInst adr s) _ v
@@ -101,5 +111,19 @@ theorem trampoline_transfer {base slide : Address} {target : Address} {s : State
   change ImportedExec base slide i (p.evalInst br u) [] v
   rw [final]
   exact .done _
+
+theorem trampoline_transfer {base slide : Address} {target : Address} {s : State}
+    {i : Image (BitVec 32)}
+    (executable : ∀ n : Fin 3,
+      let pc := i.trampoline + BitVec.ofNat 64 (4 * n.val) + slide
+      pc.toNat % 4 = 0 ∧ s.mem.canExec pc 4 = true ∧ s.mem.read32 pc = i.trampolineCode[n.val]!)
+    (pointer : s.mem.canRead (i.pointerSlot + slide) 8 = true ∧
+      s.mem.read64 (i.pointerSlot + slide) = target)
+    (image : i ∈ armImages) (live : s.status = .Running)
+    (slideAligned : slide &&& 0xfff#64 = 0)
+    (pc : s.pc = i.trampoline + slide) :
+    ∃ trace, ImportedExec base slide i s trace ((s.writeReg64 (.gpr 16) target).setPC
+      target) ∧ trace.length = 3 := by
+  exact ⟨_, trampoline_exact executable pointer image live slideAligned pc, rfl⟩
 
 end Discv5.ShellReceive.MacOS.ARM64

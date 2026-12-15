@@ -24,10 +24,19 @@ def staged (base binder : Val) (i : Image UInt8) (s : Cpu) :=
     mem := lazyStack base i s
     regs := {s.regs with rsp := s.regs.rsp-16, r11 := rebaseAddress base intelCookie}}
 
+theorem jump_access (u : Cpu) (disp : Val) :
+    observe u (ripJump disp) = ⟨u.rip,6,some (u.rip+6+disp,8),none⟩ := by
+  simp [observe, ripJump, Ea.addr, Ea.offset]
+
+def helperTrace (base pc sp : Val) : List Access :=
+  let common := rebaseAddress base intelCommon
+  [⟨pc,5,none,some (sp-8,8)⟩, ⟨pc+5,5,none,none⟩, ⟨common,7,none,none⟩,
+   ⟨common+7,2,none,some (sp-16,8)⟩, ⟨common+9,6,some (rebaseAddress base intelBinderSlot,8),none⟩]
+
 theorem helper_steps {s : Cpu} (a : Mapping base binder i s.mem)
     (live : s.ms = none) (pc : s.rip = rebaseAddress base i.helper)
     (one : Separate base i (s.regs.rsp-8)) (two : Separate base i (s.regs.rsp-16)) :
-    Steps base i s (endHelper i s) 5 ∧ (endHelper i s).ms = none ∧
+    ImportedExec base i s (helperTrace base s.rip s.regs.rsp) (endHelper i s) ∧ (endHelper i s).ms = none ∧
       BinderEntry base binder i (endHelper i s) ∧ endHelper i s = staged base binder i s := by
   have common := a.common
   let first := (s.push .q (BitVec.ofNat 64 i.bindIndex)).setRip (s.rip + 5)
@@ -82,22 +91,30 @@ theorem helper_steps {s : Cpu} (a : Mapping base binder i s.mem)
     refine result.trans ?_
     simp [staged,ready,cookie,jump,first,lazyStack,Cpu.push,Cpu.setReg,Cpu.setRip,Cpu.writeMem,
       Value.writeView,Regs.get,Regs.set,BitVec.sub_sub]
-  refine (congrArg (fun v => Steps base i s v 5) result).mpr ?_
-  refine Steps.prepend a (address := i.helper) (bytes := i.helperCode.take 5)
-    (by simp [importCode,a.lazySlot]) live pc (lazy_index s i live) ?_
-  refine Steps.prepend firstMap (address := i.helper+5) (bytes := i.helperCode.drop 5)
-    (by simp [importCode,a.lazySlot]) firstLive ?_ firstJump ?_
+  refine (congrArg (fun v => ImportedExec base i s (helperTrace base s.rip s.regs.rsp) v) result).mpr ?_
+  refine retire_cons a (address := i.helper) (bytes := i.helperCode.take 5)
+    (by simp [importCode,a.lazySlot]) live pc (lazy_index s i live) rfl ?_
+  refine retire_cons firstMap (address := i.helper+5) (bytes := i.helperCode.drop 5)
+    (by simp [importCode,a.lazySlot]) firstLive ?_ firstJump rfl ?_
   · change s.rip + 5 = _
     rw [pc,rebase_add]
-  refine Steps.prepend (u := jump) (binder := binder) (show Mapping base binder i jump.mem from firstMap)
+  refine retire_cons (u := jump) (binder := binder) (show Mapping base binder i jump.mem from firstMap)
     (address := intelCommon) (bytes := intelCommonCode.take 7)
-    (by simp [importCode,a.lazySlot]) jumpLive rfl (lazy_cookie base jump jumpLive rfl) ?_
-  refine Steps.prepend (u := cookie) (show Mapping base binder i cookie.mem from firstMap)
+    (by simp [importCode,a.lazySlot]) jumpLive rfl (lazy_cookie base jump jumpLive rfl) rfl ?_
+  refine retire_cons (u := cookie) (show Mapping base binder i cookie.mem from firstMap)
     (address := intelCommon+7) (bytes := (intelCommonCode.drop 7).take 2)
     (by simp [importCode,a.lazySlot]) cookieLive (rebase_add _ _ _).symm
-    (lazy_push_cookie cookie cookieLive) ?_
-  exact Steps.last finalMap (address := intelCommon+9) (bytes := intelCommonCode.drop 9)
-    (by simp [importCode,a.lazySlot]) readyLive (readyPC.trans (rebase_add _ _ _).symm) transfer
+    (lazy_push_cookie cookie cookieLive) ?_ ?_
+  · change Access.mk _ _ none (some (s.regs.rsp - 8#64 - 8#64, 8)) = _
+    rw [BitVec.sub_sub]
+    rfl
+  refine retire_cons finalMap (address := intelCommon+9) (bytes := intelCommonCode.drop 9)
+    (by simp [importCode,a.lazySlot]) readyLive (readyPC.trans (rebase_add _ _ _).symm) transfer ?_ (.done _)
+  rw [jump_access, readyPC]
+  have offset : rebaseAddress base intelCommon + 9 + 6 = rebaseAddress base intelCommon + 15 := by
+    rw [BitVec.add_assoc]
+    rfl
+  rw [offset, rebase_displacement]
 
 end Binding
 

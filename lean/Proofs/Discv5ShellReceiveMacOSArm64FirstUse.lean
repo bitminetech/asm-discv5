@@ -45,12 +45,17 @@ theorem Mapping.stub (a : Mapping slide i m) (n : Fin 3) :
     decide +kernel
   exact a.executable _ _ (of_decide_eq_true (List.all_eq_true.mp all i a.image) n)
 
+def firstTrace (slide sp : Address) (i : Image (BitVec 32)) : List Observation :=
+  let pc := i.helper + slide
+  trampolineTrace slide i ++ [⟨pc,some (pc+8,4),none⟩,⟨pc+4,none,none⟩] ++ commonTrace slide sp
+
 theorem first_use (base api : Address) (h : FirstUse slide binder i s) :
     let w := beforeBinder slide binder i s
-    ∃ tr, Resolve base slide binder api i s tr (binderReturn slide api i w) ∧ tr.length = 11 ∧
+    Resolve base slide binder api i s (firstTrace slide s.sp i) (binderReturn slide api i w) ∧
+      (firstTrace slide s.sp i).length = 11 ∧
       (binderReturn slide api i w).mem.read64 (i.pointerSlot + slide) = api := by
-  have front : Steps base slide i s (helperState slide i s) 3 :=
-    trampoline_transfer h.mapping.stub h.pointer h.mapping.image h.live h.aligned h.pc
+  have front : ImportedExec base slide i s (trampolineTrace slide i) (helperState slide i s) :=
+    trampoline_exact h.mapping.stub h.pointer h.mapping.image h.live h.aligned h.pc
   have values : armImages.all (fun i => decide (i.eager = false →
       i.helperCode[2]! = BitVec.ofNat 32 i.bindIndex)) = true := by decide +kernel
   have literal := h.literal.2.trans
@@ -65,8 +70,8 @@ theorem first_use (base api : Address) (h : FirstUse slide binder i s) :
     simp [w,beforeCommon,State.readReg64,State.writeReg64,State.setPC,RegFile.read,RegFile.write]
   obtain ⟨tail,entry,live⟩ :=
     common_steps (s := w) base h.mapping h.live rfl h.aligned area index
-  obtain ⟨tr,run,n⟩ := (front.append mid).append tail
-  refine ⟨tr,⟨_,run,live,entry,?_,rfl⟩,n,binder_resolves _ _ _ _⟩
+  have run := concat (concat front mid) tail
+  refine ⟨⟨_,run,live,entry,?_,rfl⟩,rfl,binder_resolves _ _ _ _⟩
   let prep := w.writeReg64 (.gpr 17) (commonCookie w)
   change ((w.mem.write64 (w.sp-16) (prep.readReg64 (.gpr 16))).write64
     (w.sp-16+8) (prep.readReg64 (.gpr 17))).canWrite _ 8 = true
