@@ -245,10 +245,28 @@ structure Edit (p : Placement) (base : Address) (initial : Machine) where
 def Edit.atState {p : Placement} {base : Address} {initial : Machine}
     (d : Edit p base initial) (s : Machine) : Machine := {s with mem := d.update s.mem}
 
+/-- A caller with a complete register file can still read every slot after the call. -/
+def PreservesSlots (s t : Machine) : Prop :=
+  ∀ r, (s.regs.get? r).isSome = true → (t.regs.get? r).isSome = true
+
+theorem PreservesSlots.trans {s t u : Machine}
+    (a : PreservesSlots s t) (b : PreservesSlots t u) : PreservesSlots s u :=
+  fun r live => b r (a r live)
+
+private theorem put_slots (s : Machine) (r : Register) (x : RegisterType r) :
+    PreservesSlots s (put s r x) := by
+  intro q h
+  by_cases eq : q = r
+  · subst q
+    rw [read_put]
+    rfl
+  · rw [read_put_other _ _ _ _ eq]
+    exact h
+
 inductive Spine (p : Placement) (base : Address) (initial : Machine) :
     Machine → List Access → Machine → Prop where
   | done (s) : Spine p base initial s [] s
-  | one {s t ev} (step : ∀ d : Edit p base initial,
+  | one {s t ev} (slots : PreservesSlots s t) (step : ∀ d : Edit p base initial,
       Retires p base (d.atState s) [ev] (d.atState t)) : Spine p base initial s [ev] t
   | trans {s t u a b} (first : Spine p base initial s a t)
       (second : Spine p base initial t b u) : Spine p base initial s (a ++ b) u
@@ -257,7 +275,14 @@ theorem Spine.serial {p : Placement} {base : Address} {initial s t : Machine} {e
     (h : Spine p base initial s events t) : Retires p base s events t := by
   induction h with
   | done => exact .done _
-  | one step => exact step ⟨id, fun _ h => h, fun _ _ _ _ => rfl⟩
+  | one _ step => exact step ⟨id, fun _ h => h, fun _ _ _ _ => rfl⟩
+  | trans _ _ a b => exact a.trans b
+
+theorem Spine.slots {p : Placement} {base : Address} {initial s t : Machine} {events : List Access}
+    (h : Spine p base initial s events t) : PreservesSlots s t := by
+  induction h with
+  | done => exact fun _ h => h
+  | one slots _ => exact slots
   | trans _ _ a b => exact a.trans b
 
 private theorem uniform_linear {layout : Placement} {initial s : Machine} {base : Address}
@@ -273,6 +298,7 @@ private theorem uniform_linear {layout : Placement} {initial s : Machine} {base 
       .ok (.Retire_Success ()) (put (put (d.atState s) .nextPC next) r value)) :
     Spine layout base initial s [event base index] (advance s next r value) := by
   apply Spine.one
+  · exact ((put_slots _ _ _).trans (put_slots _ _ _)).trans (put_slots _ _ _)
   intro d
   exact linear entry (d.stable _ ctx) index pc next r value allowed notNext atPC sitePC
     increment known noOutput (execute d)
@@ -288,6 +314,9 @@ private theorem uniform_branch_step {layout : Placement} {initial s : Machine} {
       .ok (.Retire_Success ()) (if take then put (put (d.atState s) .nextPC fall) .nextPC target else put (d.atState s) .nextPC fall)) :
     Spine layout base initial s [event base index] (branched s fall target take) := by
   apply Spine.one
+  · cases take
+    · exact (put_slots _ _ _).trans (put_slots _ _ _)
+    · exact ((put_slots _ _ _).trans (put_slots _ _ _)).trans (put_slots _ _ _)
   intro d
   have eq : d.atState (branched s fall target take) = branched (d.atState s) fall target take := by
     cases take <;> rfl
@@ -307,6 +336,7 @@ private theorem uniform_store_step {layout : Placement} {base : Address} {initia
       .ok (.Retire_Success ()) (patchRAM (put (d.atState s) .nextPC next) (layout.physical addr) value)) :
     Spine layout base initial s [event base index addr value] (storePost layout s next addr value) := by
   apply Spine.one
+  · exact (put_slots s .nextPC next).trans (put_slots _ .PC next)
   intro d
   have eq : d.atState (storePost layout s next addr value) =
       storePost layout (d.atState s) next addr value := by

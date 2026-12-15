@@ -41,7 +41,8 @@ structure Run (layout : TranslatedMemory) (ram : Address → Prop) (p : Placemen
     out = applyHistory peers.reverse last
 
 theorem execute (entry : Entry p s base) (auth : Authority layout ram p base s) :
-    ∃ last, Completed p base s last (callTrace s base) ∧ (callTrace s base).length ≤ 74 ∧
+    ∃ last, Completed p base s last (callTrace s base) ∧ PreservesSlots s last ∧
+      (callTrace s base).length ≤ 74 ∧
       ∀ peers : List (Option (PeerWrite layout ram)), peers.length = (callTrace s base).length →
         Run layout ram p base s peers (applyHistory peers.reverse last) := by
   obtain ⟨last, path, ret, _⟩ := uniform_replay entry
@@ -49,7 +50,7 @@ theorem execute (entry : Entry p s base) (auth : Authority layout ram p base s) 
     ⟨path.serial, ret, fun ev seen eq => entry.linkOutside (eq ▸ pcs entry.codeExtent path.serial ev seen)⟩
   obtain ⟨_, _, _, bound, unique⟩ :=
     _root_.RISCV64.discv5_rlp_header.equal.termination p s base entry
-  refine ⟨last, complete, (unique _ _ complete).2.symm ▸ bound, ?_⟩
+  refine ⟨last, complete, path.slots, (unique _ _ complete).2.symm ▸ bound, ?_⟩
   intro peers count
   refine ⟨entry, ?_, last, complete, rfl⟩
   simpa only [List.append_nil, applyHistory] using path.schedule auth peers [] count

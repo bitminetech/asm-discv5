@@ -43,7 +43,7 @@ theorem Spine.schedule (run : Spine p base initial s events t)
     have empty : peers = [] := by simpa using count
     subst peers
     exact .nil _
-  | @one m next event step =>
+  | @one m next event _ step =>
     match peers with
     | [] => simp at count
     | [peer] =>
