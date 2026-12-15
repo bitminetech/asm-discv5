@@ -295,6 +295,24 @@ class Reporting(unittest.TestCase):
             run(list(imports), imports, broken)
         self.assertNotIn("d", done)
 
+    def test_enr_pinned_rlp_dependencies(self):
+        args = SimpleNamespace(trusted=Path.cwd(), candidate=ROOT, revision="HEAD", commit="HEAD")
+        source = check["IMPORTED"]["rlp_source"](args.trusted, "RlpReference.Types")
+        source.parent.mkdir(parents=True)
+        source.touch()
+        local = args.trusted / "lean/Reference/Discv5ENRDecode.lean"
+        local.parent.mkdir(parents=True)
+        local.touch()
+        validate = check["check_pinned_dependencies"]
+        with patch("subprocess.run"):
+            for proof in ("Equal.Discv5ENRDecodeARM64", "Equal.Discv5ENRDecodeX86_64"):
+                deps = f"DEPENDENCY {proof}\nDEPENDENCY Reference.Discv5ENRDecode\nDEPENDENCY RlpReference.Types"
+                validate(args, deps, {proof})
+                with self.assertRaisesRegex(ValueError, "unexpected RLP"):
+                    validate(args, deps + "Missing", {proof})
+            with self.assertRaisesRegex(ValueError, "unexpected RLP"):
+                validate(args, "DEPENDENCY RlpReference.Types", {"Equal.Discv5LoadBEX86_64"})
+
     def test_enr_x86_exact_scope_and_imports(self):
         registered = check["read_claims"](ROOT)
         claim, = check["owned_claims"](registered, "enr-decode-x86_64")
