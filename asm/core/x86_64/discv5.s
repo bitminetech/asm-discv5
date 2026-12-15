@@ -928,11 +928,10 @@ FUNCTION discv5_packet_encode
     cmp     $DISCV5_MAX_RECORD, %rcx
     ja      98f
     add     $(34 + 64 + 33), %rcx
-3:  lea     DISCV5_HEADER_START(%rcx), %rax
-    mov     %rax, PE_HLEN(%rsp)
+3:  lea     DISCV5_HEADER_START(%rcx), %rcx
+    mov     %rcx, PE_HLEN(%rsp)
 
     /* Sizes: the header, then the sealed message unless this is WHOAREYOU. */
-    mov     %rax, %rcx
     cmp     $DISCV5_FLAG_WHOAREYOU, %r15
     je      7f
     mov     DISCV5_BL_COUNT(%r13), %rdx
@@ -990,7 +989,8 @@ FUNCTION discv5_packet_encode
     mov     $33, %edx
     call    discv5_copy
     mov     %rax, %rdi
-    lea     DISCV5_HDR_RECORD+DISCV5_BL_FIXED(%rbx), %rsi
+    mov     DISCV5_HDR_RECORD+DISCV5_BL_OFFSET(%rbx), %rsi
+    lea     DISCV5_HDR_RECORD(%rbx,%rsi), %rsi
     mov     DISCV5_HDR_RECORD+DISCV5_BL_COUNT(%rbx), %rdx
     call    discv5_copy
     jmp     6f
@@ -1007,7 +1007,7 @@ FUNCTION discv5_packet_encode
     movq    $DISCV5_BL_FIXED, DISCV5_HDR_HEADER+DISCV5_BL_OFFSET(%rbx)
 
     /* Mask: AES-CTR with the first 16 bytes of the destination ID, the IV as counter. */
-    mov     PE_HLEN(%rsp), %rcx
+    mov     %rax, %rcx
     sub     $DISCV5_MASKED_START, %rcx
     BYTELIST %rsp, PE_IN, 520, %rcx
     BYTELIST %rsp, PE_OUT, 520, $0

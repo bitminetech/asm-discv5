@@ -1055,13 +1055,11 @@ FUNCTION discv5_packet_encode
     addi    a1, s1, DISCV5_HDR_NONCE
     li      a2, 12
     call    discv5_copy
-    mv      s9, a0
     addi    t0, s7, -DISCV5_HEADER_START
     srli    t1, t0, 8
-    sb      t1, 0(s9)
-    sb      t0, 1(s9)
-    addi    s9, s9, 2
-    mv      a0, s9
+    sb      t1, 0(a0)
+    sb      t0, 1(a0)
+    addi    a0, a0, 2
     BEQI    s6, DISCV5_FLAG_WHOAREYOU, 5f
     addi    a1, s1, DISCV5_HDR_SRC_ID
     li      a2, 32
@@ -1078,7 +1076,9 @@ FUNCTION discv5_packet_encode
     addi    a1, s1, DISCV5_HDR_EPH_KEY
     li      a2, 33
     call    discv5_copy
-    addi    a1, s1, DISCV5_HDR_RECORD+DISCV5_BL_FIXED
+    ld      a1, DISCV5_HDR_RECORD+DISCV5_BL_OFFSET(s1)
+    add     a1, a1, s1
+    addi    a1, a1, DISCV5_HDR_RECORD
     ld      a2, DISCV5_HDR_RECORD+DISCV5_BL_COUNT(s1)
     call    discv5_copy
     j       6f

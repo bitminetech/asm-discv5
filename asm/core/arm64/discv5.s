@@ -979,12 +979,10 @@ FUNCTION discv5_packet_encode
     add     x1, x19, #DISCV5_HDR_NONCE
     mov     x2, #12
     bl      discv5_copy
-    mov     x27, x0
     sub     x9, x25, #DISCV5_HEADER_START
     lsr     x10, x9, #8
-    strb    w10, [x27], #1
-    strb    w9, [x27], #1
-    mov     x0, x27
+    strb    w10, [x0], #1
+    strb    w9, [x0], #1
     cmp     x24, #DISCV5_FLAG_WHOAREYOU
     b.eq    5f
     add     x1, x19, #DISCV5_HDR_SRC_ID
@@ -1002,7 +1000,9 @@ FUNCTION discv5_packet_encode
     add     x1, x19, #DISCV5_HDR_EPH_KEY
     mov     x2, #33
     bl      discv5_copy
-    add     x1, x19, #DISCV5_HDR_RECORD + DISCV5_BL_FIXED
+    ldr     x1, [x19, #DISCV5_HDR_RECORD + DISCV5_BL_OFFSET]
+    add     x1, x19, x1
+    add     x1, x1, #DISCV5_HDR_RECORD
     ldr     x2, [x19, #DISCV5_HDR_RECORD + DISCV5_BL_COUNT]
     bl      discv5_copy
     b       6f
