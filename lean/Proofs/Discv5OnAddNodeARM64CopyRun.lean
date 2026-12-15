@@ -1,4 +1,4 @@
-import Proofs.Discv5OnAddNodeARM64CopyLoan
+import Proofs.Discv5OnAddNodeARM64Eager
 
 namespace Discv5.OnAddNode.ARM64
 
@@ -15,6 +15,7 @@ structure CopyResume (l : Layout) (s t : State) : Prop where
   bytes : RecordAt (recordView l t.mem.read8) l.wire
   frame : ∀ a, ¬l.record.Contains a → t.mem.cells a = (spilled s).cells a
   perm : ∀ a, t.mem.perm a = s.mem.perm a
+  eager : ∀ a, s.mem.isLazyFree a = false → t.mem.isLazyFree a = false
 
 theorem copy_run (proof : Equal Copy.ARM64.requirements)
     {l : Layout} {s t : State} (v : l.Valid) (h : HeaderEntry l s)
@@ -37,7 +38,7 @@ theorem copy_run (proof : Equal Copy.ARM64.requirements)
     by have eq := congrArg NodeFind.ARM64.keptMachine kept; exact eq
   refine ⟨u,trace,done,steps,done.2.1.trans site.ret,done.2.2,sp.trans site.sp,
     work.trans site.work,record.trans site.record,x18.trans site.x18,platform.trans site.platform,
-    raw,?_,fun a => (perm a).trans (site.perm a)⟩
+    raw,?_,fun a => (perm a).trans (site.perm a),copy_eager site entry done⟩
   intro a out
   exact (frame a (fun hit => out ((Layout.record_payload v small).2 a hit))).trans (site.frame a out)
 

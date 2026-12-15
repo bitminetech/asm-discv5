@@ -14,6 +14,7 @@ set_option maxRecDepth 20000
 set_option maxHeartbeats 1500000
 
 structure CopySite (l : Layout) (p : Placement) (base : Address) (s t : Machine) : Prop where
+  domain : Extends s t
   pc : t.regs.get? .PC = some (childPC base .copy)
   ret : t.regs.get? .x1 = some (sitePC base 31)
   live : Live p s t
@@ -79,7 +80,7 @@ theorem arrived (v : l.Valid) (h : HeaderEntry l p s base) (small : l.wire.size 
     rw [kt.outside addr out]
     change (checked l p s base).mem[addr.toNat]? = _
     rw [mem]
-  refine ⟨t,path.append run,dest,ret,trans kt.live,?_,dst,input,n,workspace,record,header,?_,frame⟩
+  refine ⟨t,path.append run,(Extends.check l p s base).trans kt.domain,dest,ret,trans kt.live,?_,dst,input,n,workspace,record,header,?_,frame⟩
   · apply stackEq.trans
     apply sp.trans
     apply congrArg some

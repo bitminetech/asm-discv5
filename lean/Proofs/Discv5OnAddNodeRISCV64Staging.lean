@@ -1,4 +1,4 @@
-import Proofs.Discv5OnAddNodeRISCV64Prepare
+import Proofs.Discv5OnAddNodeRISCV64Registers
 
 namespace Discv5.OnAddNode.RISCV64
 open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
@@ -12,6 +12,7 @@ set_option maxRecDepth 12000
 set_option maxHeartbeats 1200000
 
 structure Staged (l : Layout) (p : Placement) (s t : Machine) : Prop where
+  domain : Extends s t
   live : Live p s t
   outside : ∀ physical : Address, (∀ a, l.record.Contains a → physical ≠ p.physical a) →
     t.mem[physical.toNat]? = s.mem[physical.toNat]?
@@ -30,11 +31,11 @@ structure HeaderAccess (l : Layout) (p : Placement) (s : Machine) (base stop : A
 variable {l : Layout} {p : Placement} {s t : Machine} {base stop : Address}
 
 theorem Staged.refl (l : Layout) (p : Placement) (s : Machine) : Staged l p s s :=
-  ⟨⟨.refl _,.same rfl⟩,fun _ _ => rfl⟩
+  ⟨.refl _,⟨.refl _,.same rfl⟩,fun _ _ => rfl⟩
 
 theorem Staged.putReg (h : Staged l p s t) (r : Register) (val : RegisterType r) (ok : volatile r = true) :
     Staged l p s (put t r val) :=
-  ⟨⟨kept_put h.live.1 r val ok,h.live.2.trans (.same rfl)⟩,h.outside⟩
+  ⟨h.domain.putReg r val,⟨kept_put h.live.1 r val ok,h.live.2.trans (.same rfl)⟩,h.outside⟩
 
 theorem Staged.advance (h : Staged l p s t) (pc : Address) (r : Register)
     (v : RegisterType r) (ok : volatile r = true) : Staged l p s (advanceData t pc r v) :=
@@ -61,7 +62,7 @@ theorem Staged.patch (h : Staged l p s t) (access : HeaderAccess l p s base stop
       exact access.normal _ (store_inside access.valid fits fit))
   have regs : Kept t u := ⟨fun _ _ => by unfold u; rw [word_regs],rfl,rfl,rfl,rfl⟩
   obtain ⟨stored,outer⟩ := store_effect access.valid p t off fits x cont access.distinct
-  exact ⟨⟨⟨h.live.1.trans regs,h.live.2.trans memory⟩,
+  exact ⟨⟨h.domain.patch _ _,⟨h.live.1.trans regs,h.live.2.trans memory⟩,
     fun a away => (outer a away).trans (h.outside a away)⟩,stored⟩
 
 theorem Staged.store (h : Staged l p s t) (access : HeaderAccess l p s base stop)

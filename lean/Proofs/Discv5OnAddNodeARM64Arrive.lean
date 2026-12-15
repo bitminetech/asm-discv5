@@ -26,6 +26,7 @@ structure CopySite (l : Layout) (s t : State) : Prop where
   event : EventBytes l t.mem.read8
   frame : ∀ a, ¬l.record.Contains a → t.mem.cells a = (spilled s).cells a
   perm : ∀ a, t.mem.perm a = s.mem.perm a
+  memory : t.mem = preparedMemory l (spilled s)
 
 variable {l : Layout} {s : State}
 
@@ -65,7 +66,7 @@ theorem arrived (v : l.Valid) (h : HeaderEntry l s) (small : l.wire.size ≤ 300
   have cells (a : Address) (out : ¬l.record.Contains a) : t.mem.cells a = (spilled s).cells a := by
     rw [post,mem]
     exact frame a out
-  refine ⟨t,path.append run,rfl,rfl,cursor.live,?_,?_,rfl,rfl,work,rfl,rfl,rfl,?_,?_,cells,?_⟩
+  refine ⟨t,path.append run,rfl,rfl,cursor.live,?_,?_,rfl,rfl,work,rfl,rfl,rfl,?_,?_,cells,?_,by rw [post,mem]⟩
   · have sp : t.sp = (stack s).base := next.sp
     rw [sp,saved_region h,Layout.saved,Layout.childSP,h.target]; rfl
   · rw [record_offset]; rfl

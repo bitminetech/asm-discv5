@@ -11,6 +11,7 @@ open Discv5.NodeAdd.RISCV64 (copyPlacement copy_child_kept)
 open Discv5.Copy.RISCV64 (pointer sourcePointer count output outputBacking)
 
 structure CopyResume (l : Layout) (p : Placement) (base : Address) (s t : Machine) : Prop where
+  domain : ∀ r, Copy.RISCV64.WritableRegister r = false → Present s r → Present t r
   pc : t.regs.get? .PC = some (sitePC base 31)
   live : Live p s t
   sp : t.regs.get? .x2 = some l.childSP
@@ -39,7 +40,11 @@ theorem copy_run (proof : Equal Copy.RISCV64.requirements)
   simp only [Copy.RISCV64.requirements] at safety
   have ram := (safety _ _ _ _ _ entry done).2.2.2.2
   have live : Live p s u := ⟨site.live.1.trans (copy_child_kept kept), site.live.2.trans ram⟩
-  refine ⟨u,trace,done,steps,done.returns.trans (congrArg some ret),live,
+  have domain (r) (fixed : Copy.RISCV64.WritableRegister r = false) (found : Present s r) : Present u r := by
+    unfold Present
+    rw [kept.protectedRegisters r fixed]
+    exact site.domain r found
+  refine ⟨u,trace,done,steps,domain,done.returns.trans (congrArg some ret),live,
     (kept.protectedRegisters _ rfl).trans site.sp,(kept.protectedRegisters _ rfl).trans site.work,
     (kept.protectedRegisters _ rfl).trans site.record,raw,?_⟩
   intro physical away

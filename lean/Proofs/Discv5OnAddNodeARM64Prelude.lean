@@ -24,6 +24,7 @@ structure DecodeSite (l : Layout) (s u : State) : Prop where
   capacity : u.mem.read64 l.decoder.base = 10240#64
   frame : ∀ a, ¬l.record.Contains a → ¬l.decoder.Contains a → u.mem.cells a = (spilled s).cells a
   perm : ∀ a, u.mem.perm a = s.mem.perm a
+  eager : ∀ a, s.mem.isLazyFree a = false → u.mem.isLazyFree a = false
 
 variable {l : Layout} {s t : State}
 
@@ -44,7 +45,8 @@ theorem decoder_site (post : CopyResume l s t) (v : l.Valid)
   have perm (a : Address) : u.mem.perm a = s.mem.perm a := by
     rw [mem,write64_bytes,writeBytes_perm,post.perm]
   exact ⟨rfl,rfl,post.live,post.sp,rfl,rfl,rfl,post.work,post.record,post.x18,post.platform,bytes,cap,
-    fun a w d => (frame a d).trans (post.frame a w),perm⟩
+    fun a w d => (frame a d).trans (post.frame a w),perm,
+    fun a hit => eager_word t.mem l.decoder.base 10240 a (post.eager a hit)⟩
 
 theorem prelude (proof : Equal Copy.ARM64.requirements)
     (v : l.Valid) (h : HeaderEntry l s) (small : l.wire.size ≤ 300)

@@ -16,6 +16,7 @@ def invokeTrace (l : Layout) (base : Address) : List Access :=
    mark base 37,mark base 38,mark base 39,mark base 40,mark base 41]
 
 structure DecodeSite (l : Layout) (p : Placement) (base : Address) (s u : Machine) : Prop where
+  domain : Extends s u
   pc : u.regs.get? .PC = some (childPC base .decode)
   ret : u.regs.get? .x1 = some (sitePC base 42)
   live : Live p s u
@@ -138,7 +139,25 @@ theorem invoke_run {l : Layout} {p : Placement} {s t : Machine} {base : Address}
       (ku.outside (p.physical addr) (fun b hit => loan.apart addr b inside hit))
   have capacity : mappedBytes (view p u) l.decoder.base 8 = 10240#64 :=
     patched_word p (put e .nextPC (fallPC base 36)) _ _ loan.contiguous
-  refine ⟨u,path,read_put _ _ _,(read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),
+  have dz : Extends t z := by
+    have de : Extends t e :=
+      (((((Extends.refl t).advance _ .x17 _).advance _ .x17 _).advance _ .x11 _).advance _ .x5 _).advance _ .x5 _
+    have df : Extends t f := ((de.putReg .nextPC _).patch _ _).putReg .PC _
+    exact (((df.advance _ .x10 _).advance _ .x17 _).advance _ .x17 _).advance _ .x12 _
+  have dom : Extends s u := by
+    have du : Extends t u := ((dz.putReg .nextPC _).putReg .x1 _).putReg .PC _
+    refine Extends.after_copy post.domain du ⟨_,read_put _ _ _⟩
+      ⟨_,(read_put_other _ _ _ _ (by decide)).trans ((read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _))⟩
+      ⟨10240#64,?_⟩ ⟨l.record.base,?_⟩ ⟨l.decoder.base,?_⟩ ⟨l.output.base,?_⟩
+    all_goals
+      unfold u called z k j g f e d c b a
+      rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide),
+        read_put_other _ _ _ _ (by decide)]
+      repeat first
+        | rw [store_other _ _ _ _ _ _ _ (by decide) (by decide)]
+        | rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+      exact advance_value _ _ _ _ (by decide)
+  refine ⟨u,path,dom,read_put _ _ _,(read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),
     ku.live,?_,?_,?_,?_,?_,?_,bytes,capacity,
     fun addr away out => (ku.outside addr out).trans (post.frame addr away)⟩
   all_goals
