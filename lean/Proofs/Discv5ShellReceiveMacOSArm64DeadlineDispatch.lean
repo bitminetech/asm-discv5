@@ -29,8 +29,9 @@ theorem deadline_dispatch {base stop event : Address} {s : State} {exports : Str
     (h : ScaleLoans base stop event exports process s) :
     ∃ t trace, DecisionRun base stop exports s params scale clock trace t ∧ trace.length ≤ 38 ∧
       WaitTarget base t (plan params.scale (currentDeadline s).toNat (s.readReg64 .x0).toNat epoch) ∧
-      t.status = .Running ∧ t.sp = s.sp ∧ ErrorLoans base stop exports process s.sp event t.mem ∧ Kept s t := by
-  obtain ⟨v,front,native,n,site,active,stack,frame,now,due,den,num,args,read⟩ :=
+      t.status = .Running ∧ t.sp = s.sp ∧ ErrorLoans base stop exports process s.sp event t.mem ∧
+      Kept s t ∧ t.mem = scaleMemory s params := by
+  obtain ⟨v,front,native,n,site,active,stack,frame,now,due,den,num,args,stores,read⟩ :=
     scale_run params scale start live h
   let deadline := currentDeadline s
   let sample := s.readReg64 .x0
@@ -44,12 +45,12 @@ theorem deadline_dispatch {base stop event : Address} {s : State} {exports : Str
       future_dispatch params clock deadline sample frame.idle.image active site frame.idle.outside
         frame.imports h.slide aligned low high (by rw [stack]; exact num) (by rw [stack]; exact den)
         now due
-    refine ⟨t, front ++ tail, ⟨v,front,tail,rfl,native,?_⟩, ?_, ?_,done,sp.trans stack,?_,args.trans kept⟩
+    refine ⟨t, front ++ tail, ⟨v,front,tail,rfl,native,?_⟩, ?_, ?_,done,sp.trans stack,?_,args.trans kept,memory.trans stores⟩
     · rw [if_pos later]; exact run
     · rw [List.length_append]; omega
     · rw [future_plan params deadline sample clock.value later]; exact goal
     · rw [memory]; exact frame
-  · refine ⟨v, front ++ [], ⟨v,front,[],rfl,native,?_⟩, ?_, ?_,active,stack,frame,args⟩
+  · refine ⟨v, front ++ [], ⟨v,front,[],rfl,native,?_⟩, ?_, ?_,active,stack,frame,args,stores⟩
     · rw [if_neg later]; exact ⟨rfl,rfl⟩
     · rw [List.append_nil]; omega
     · change WaitTarget base v (deadlinePlan params deadline sample clock.value)

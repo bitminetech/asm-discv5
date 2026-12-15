@@ -1,4 +1,4 @@
-import Proofs.Discv5ShellReceiveMacOSX86SingleWait
+import Proofs.Discv5ShellReceiveMacOSX86ClockEntry
 
 namespace Discv5.ShellReceive.MacOS.X86_64
 
@@ -18,14 +18,6 @@ open Discv5.ShellReceive (ReceiveRequest Event packetCapacity senderCapacity)
 open Discv5.ShellReceive.X86_64.Linux (EventImage idle_header_image)
 open Discv5.ShellEndpoint.X86_64 (Entry)
 open Discv5.Zero.X86_64 (Grants)
-
-namespace Clock
-open Discv5.ShellNow.X86_64.MacOS
-abbrev Rights := Discv5.ShellNow.X86_64.MacOS.Grants
-abbrev Enabled := Discv5.ShellNow.X86_64.MacOS.Entry
-abbrev Trace := List Discv5.ShellNow.X86_64.MacOS.Observation
-abbrev Run := Discv5.ShellNow.X86_64.MacOS.Replay
-end Clock
 
 structure PollTrace where
   entry : List Access
@@ -52,7 +44,7 @@ structure SingleEntry (s : Cpu) (exports : String → Val) (process : ProcessVie
   entry : EntryLoans s exports
   setup : PollSpace s process
   layout : RequestLayout s req
-  imported : Clock.Enabled rights api (clockChild s)
+  clock : Clock.Mapping s api rights
   infinite : canonical (s.rip + 677) = true
   immediate : canonical (s.rip + 684) = true
 
@@ -71,7 +63,7 @@ theorem single_run {s : Cpu} {exports : String → Val} {process : ProcessView} 
       Completion req (waitPlan s c) c.value.toNat event ∧
       (event = .idle 0 → Expiry intelScale (deadlineValue s).toNat c.value.toNat c.value.toNat) := by
   obtain ⟨front, clock, branch, u, v, start, now, _, dispatch, n, decision⟩ :=
-    entry_decision e.entry api rights c e.imported e.infinite e.immediate
+    entry_decision e.entry api rights c (Clock.clock_entry e.entry e.clock) e.infinite e.immediate
   obtain ⟨setup, w, k, run⟩ := single_prefix decision e.setup.call select
   have call : PollEntry s w exports (waitPlan s c) := by
     obtain ⟨_, _, call, _⟩ := run

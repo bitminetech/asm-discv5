@@ -35,6 +35,9 @@ def ScaleRun (base stop : Address) (exports : String → Address) (s : State)
     api.pc = exports "_mach_timebase_info" ∧ request .timebase api = .timebase (s.sp + 216) ∧
     Segment base stop ret suffix t
 
+def scaleMemory (s : State) (params : ClockInputs) : Memory :=
+  (timebaseReturn s.mem (s.sp + 216) params.numerator params.denominator).memory
+
 theorem scale_run {base stop event : Address} {s : State} {exports : String → Address}
     {process : ProcessView} (params : ClockInputs) (abi : ABICompletion)
     (start : s.pc = sitePC base 9) (live : s.status = .Running)
@@ -46,7 +49,7 @@ theorem scale_run {base stop event : Address} {s : State} {exports : String → 
       t.readReg64 (.gpr 22) = s.readReg64 .x0 ∧ t.readReg64 (.gpr 23) = currentDeadline s ∧
       t.mem.read32 (s.sp + 220) = params.denominator ∧
       t.mem.read32 (s.sp + 216) = params.numerator ∧
-      Kept s t ∧ ∀ p n, s.mem.canRead p n = true → t.mem.canRead p n = true := by
+      Kept s t ∧ t.mem = scaleMemory s params ∧ ∀ p n, s.mem.canRead p n = true → t.mem.canRead p n = true := by
   have outside := h.frame.idle.outside
   let v := timebaseArgs s
   obtain ⟨pre, three, args, atCall, active, arg, sample, due, _, _⟩ :=
@@ -73,7 +76,7 @@ theorem scale_run {base stop event : Address} {s : State} {exports : String → 
   obtain ⟨t, tail, bound, choose, result, done, finalMem, finalSP, finalRegs⟩ :=
     first_guard_run params _ _ mapped running outside branchPC maximum dueEq sampleEq
   refine ⟨t, _, ⟨_, _, _, rfl, args.append call, transfer, symbol, requestEq, evaluate.append choose⟩,
-    ?_, result, done, finalSP.trans (stack.trans sp), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, result, done, finalSP.trans (stack.trans sp), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [List.length_append, List.length_cons, List.length_nil, three, jumps, six]
     omega
   · rw [finalMem, memory]; exact frame
@@ -88,6 +91,7 @@ theorem scale_run {base stop event : Address} {s : State} {exports : String → 
       simp only [w, machinePrefix, horizonBlock, List.take, List.foldl_cons, List.foldl_nil, load]
       exact ⟨rfl,rfl,rfl⟩
     exact args.trans (Kept.of_regs finalRegs)
+  · rw [finalMem, memory]; rfl
   · rw [finalMem, memory]; exact read
 
 end Discv5.ShellReceive.MacOS.ARM64
