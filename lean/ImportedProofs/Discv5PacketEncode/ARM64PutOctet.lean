@@ -30,6 +30,7 @@ theorem put_octet (s : State) (b : BitVec 8)
     (dest : s.readReg64 .x0 = l.head + BitVec.ofNat 64 off)
     (val : b = x.toBitVec) :
     let t := putByte s b
+    BodyFrame l f text s.mem t.mem ∧
     ClearPrefix t.mem l i (xs ++ [x]) := by
   let t := putByte s b
   apply prior.octet w pos hi

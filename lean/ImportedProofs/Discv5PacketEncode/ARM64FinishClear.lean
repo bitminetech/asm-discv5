@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ParentFrame
 import ImportedProofs.Discv5PacketEncode.ClearPrefix
 import ImportedProofs.Discv5PacketEncode.ARM64ListFrame
 
@@ -20,6 +21,7 @@ theorem publish_clear (s : State)
     (header : s.readReg64 (.gpr 25) = BitVec.ofNat 64 (clear i a).size)
     (prior : ClearPrefix s.mem l i (i.iv.toList ++ headerBytes i a)) :
     let t := aadListState s
+    BodyFrame l f text s.mem t.mem ∧
     Staged t.mem l i a := by
   have fit := Segment.slice (off := 528) (count := 24) w.valid.header.1 (by simp [Layout.header])
   have bound := sizes.shortBound
@@ -29,6 +31,7 @@ theorem publish_clear (s : State)
   rw [head] at run words
   rw [header] at words
   rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)] at words
-  exact prior.finish w sizes run words
+  exact ⟨WriteFrame.clear_frame (off := 528) (count := 24) run w (by decide) (by decide),
+    prior.finish w sizes run words⟩
 
 end Discv5.PacketEncode.ARM64

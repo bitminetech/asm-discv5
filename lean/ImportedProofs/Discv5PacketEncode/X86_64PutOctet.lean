@@ -32,6 +32,7 @@ theorem put_octet (s : Cpu) (next addr b : Val)
     (dest : addr = l.head + BitVec.ofNat 64 off)
     (val : b.truncate 8 = x.toBitVec) :
     let t := putByte s next addr b
+    BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
     ClearPrefix (byteView t.mem) l i (xs ++ [x]) := by
   let t := putByte s next addr b
   apply prior.octet w pos hi

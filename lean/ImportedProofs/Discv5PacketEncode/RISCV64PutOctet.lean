@@ -34,6 +34,7 @@ theorem put_octet (s : Machine) (next addr : Address) (b : BitVec 8)
     (dest : addr = l.head + BitVec.ofNat 64 off)
     (val : b = x.toBitVec) :
     let t := putByte s next (p.physical addr) b
+    BodyFrame l f text (ramView p s) (ramView p t) ∧
     ClearPrefix (ramView p t) l i (xs ++ [x]) := by
   let t := putByte s next (p.physical addr) b
   apply prior.octet w pos hi

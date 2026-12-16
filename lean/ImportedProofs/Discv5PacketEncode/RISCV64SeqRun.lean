@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64DispatchKeep
 import ImportedProofs.Discv5PacketEncode.RISCV64SeqRights
 import ImportedProofs.Discv5PacketEncode.RISCV64FieldRun
 
@@ -40,6 +41,7 @@ theorem write_sequence (proof : Equal StoreBE.RISCV64.requirements)
     ∃ t trace, SequenceEffect (seqPlacement p) (base + (-3024 : Address)) u t trace ∧
       t.regs.get? .PC = some (sitePC linked base 99) ∧ ImageMapped (view p t) base (image linked) ∧
       t.regs.get? .x2 = s.regs.get? .x2 ∧
+      Preserved s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       ClearPrefix (ramView p t) l i (xs ++ (EthLibPacket.Base.ByteOrder.toBE 8 i.sequence.toNat).toList) := by
   let q := sequenceArgs s base i.sequence.toBitVec
   have bytes := prior.args.sequence who
@@ -54,8 +56,12 @@ theorem write_sequence (proof : Equal StoreBE.RISCV64.requirements)
   have addr : pointer q = l.head + 607#64 := by unfold q; rw [pointer,d,dst]; rfl
   have val : inputValue q = i.sequence.toBitVec := by unfold q; rw [inputValue,v]; rfl
   obtain ⟨entry,sep⟩ := sequence_entry w unique rights (d.trans dst) v n (stack.trans sp)
-  obtain ⟨jump,t,tr,effect,resume,img,saved,after⟩ :=
+  obtain ⟨jump,t,tr,effect,resume,img,saved,regs,body,after⟩ :=
     clear_sequence proof (region q fill) next n aligned zca entry sep w unique addr val pos priorQ
-  exact ⟨path.append jump,t,tr,effect,resume,img,saved.trans stack,after⟩
+  have setup : Preserved s q := sequence_keep _
+  have same : ramView p q = ramView p s := by unfold ramView view q; rw [fill.same]
+  change BodyFrame l f text (ramView p q) (ramView p t) at body
+  rw [same] at body
+  exact ⟨path.append jump,t,tr,effect,resume,img,saved.trans stack,setup.trans regs,body,after⟩
 
 end Discv5.PacketEncode.RISCV64

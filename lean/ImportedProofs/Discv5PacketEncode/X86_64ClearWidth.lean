@@ -30,6 +30,7 @@ theorem clear_size (base : Val) (s : Cpu)
     (ok : prepare i = .ok a) (pos : 552 + xs.length = 589)
     (prior : ClearPrefix (byteView s.mem) l i xs) :
     let t := sizeBytesWritten s base
+    BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
     ClearPrefix (byteView t.mem) l i
       (xs ++ (EthLibPacket.Base.ByteOrder.toBE 2 (authLength a)).toList) := by
   obtain ⟨high,low,keep⟩ := sizeBytes_effect base hi lo

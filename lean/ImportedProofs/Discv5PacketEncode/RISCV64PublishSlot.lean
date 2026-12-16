@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ParentFrame
 import ImportedProofs.Discv5PacketEncode.Handoff
 import ImportedProofs.Discv5PacketEncode.RISCV64Slots
 
@@ -21,6 +22,7 @@ theorem publish_mask (linked : LinkedImage) (p : Placement) (base : Address) (s 
     (mapping : HeaderMapping p l.packet.base)
     (masked : Masked (ramView p s) l f i a) :
     let t := wireListState linked p s base l.packet.base (BitVec.ofNat 64 (resultBytes i a).size)
+    BodyFrame l f text (ramView p s) (ramView p t) ∧
     WireStart (ramView p t) l f i a := by
   have fit := descriptor_inside l.packet w.valid.packet.1 (by have := sizes.packet_room; omega)
   have bound := sizes.wireBound
@@ -29,6 +31,6 @@ theorem publish_mask (linked : LinkedImage) (p : Placement) (base : Address) (s 
   have words := wireList_descriptor linked p s base l.packet.base (BitVec.ofNat 64 (resultBytes i a).size) mapping l.packet.bytes
     masked.capacity
   rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)] at words
-  exact masked.publish w sizes run words
+  exact ⟨run.outside_stack w (fun p h => .inr (fit.2 p h)),masked.publish w sizes run words⟩
 
 end Discv5.PacketEncode.RISCV64

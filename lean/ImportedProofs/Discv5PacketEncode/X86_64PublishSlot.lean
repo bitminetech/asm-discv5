@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ParentFrame
 import ImportedProofs.Discv5PacketEncode.Handoff
 import ImportedProofs.Discv5PacketEncode.X86_64Slots
 
@@ -23,6 +24,7 @@ theorem publish_mask (base : Address) (s : Cpu)
     (total : s.mem.readSize .q (s.regs.rsp + 2352#64) = BitVec.ofNat 64 (resultBytes i a).size)
     (masked : Masked (byteView s.mem) l f i a) :
     let t := wireListState base s
+    BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
     WireStart (byteView t.mem) l f i a := by
   have fit := descriptor_inside l.packet w.valid.packet.1 (by have := sizes.packet_room; omega)
   have bound := sizes.wireBound
@@ -44,6 +46,6 @@ theorem publish_mask (base : Address) (s : Cpu)
   rw [out] at run
   rw [out,byteView_read64,addr,saved,total] at words
   rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)] at words
-  exact masked.publish w sizes run words
+  exact ⟨run.outside_stack w (fun p h => .inr (fit.2 p h)),masked.publish w sizes run words⟩
 
 end Discv5.PacketEncode.X86_64

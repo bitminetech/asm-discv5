@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ParentFrame
 import ImportedProofs.Discv5PacketEncode.Handoff
 import ImportedProofs.Discv5PacketEncode.RISCV64ListFrame
 
@@ -24,6 +25,7 @@ theorem prepare_mask (linked : LinkedImage) (p : Placement) (base : Address) (s 
     (staged : Staged (ramView p s) l i a) :
     let t := plainListState linked p s base f.workingSP (BitVec.ofNat 64 (clear i a).size)
     let u := maskListState linked p t base f.workingSP
+    BodyFrame l f text (ramView p s) (ramView p u) ∧
     PlainSlots (ramView p u) l f i a := by
   let t := plainListState linked p s base f.workingSP (BitVec.ofNat 64 (clear i a).size)
   have plainBase : f.workingSP + 112#64 = f.plain.base := by
@@ -56,7 +58,10 @@ theorem prepare_mask (linked : LinkedImage) (p : Placement) (base : Address) (s 
     (by rw [maskBase]; exact maskFit.1)
   have maskDesc := maskList_descriptor linked p t base f.workingSP maskMap
   rw [maskBase] at maskRun maskDesc
-  exact staged.slots w sizes plainRun plainDesc maskRun maskDesc
+  have first := WriteFrame.retained (j := 2) plainRun plainFit
+  have second := WriteFrame.retained (j := 3) maskRun maskFit
+  exact ⟨(first.body_frame w (by decide)).join (second.body_frame w (by decide)),
+    staged.slots w sizes plainRun plainDesc maskRun maskDesc⟩
 
 theorem prepare_seal (linked : LinkedImage) (p : Placement) (base : Address) (s : Machine)
     (w : Workspace l f i text) (sizes : Buffers l i a)
@@ -65,6 +70,7 @@ theorem prepare_seal (linked : LinkedImage) (p : Placement) (base : Address) (s 
     (cipherMap : HeaderMapping p f.ciphertext.base)
     (packet : PacketPrefix (ramView p s) l i a) :
     let t := cipherListState linked p s base f.workingSP
+    BodyFrame l f text (ramView p s) (ramView p t) ∧
     SealReady (ramView p t) l f i a := by
   have cipherBase : f.workingSP + 1152#64 = f.ciphertext.base := by
     rw [f.list_addresses.2.2.1]
@@ -80,6 +86,7 @@ theorem prepare_seal (linked : LinkedImage) (p : Placement) (base : Address) (s 
     (by rw [cipherBase]; exact cipherFit.1)
   have cipherDesc := cipherList_descriptor linked p s base f.workingSP cipherMap
   rw [cipherBase] at cipherRun cipherDesc
-  exact packet.init_seal w sizes cipherRun cipherDesc
+  have kept := WriteFrame.retained (j := 4) cipherRun cipherFit
+  exact ⟨kept.body_frame w (by decide),packet.init_seal w sizes cipherRun cipherDesc⟩
 
 end Discv5.PacketEncode.RISCV64

@@ -28,6 +28,7 @@ theorem clear_size (s : State)
     (ok : prepare i = .ok a) (pos : 552 + xs.length = 589)
     (prior : ClearPrefix s.mem l i xs) :
     let t := sizeBytesWritten s
+    BodyFrame l f text s.mem t.mem ∧
     ClearPrefix t.mem l i
       (xs ++ (EthLibPacket.Base.ByteOrder.toBE 2 (authLength a)).toList) := by
   obtain ⟨high,low,keep⟩ := sizeBytes_effect hi lo

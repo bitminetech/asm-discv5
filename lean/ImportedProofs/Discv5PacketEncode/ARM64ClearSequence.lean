@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ARM64DispatchKeep
 import ImportedProofs.Discv5PacketEncode.Octet
 import ImportedProofs.Discv5PacketEncode.ARM64CopyFrame
 import Proofs.Discv5PacketEncodeARM64SeqCall
@@ -28,6 +29,7 @@ theorem clear_sequence (proof : Equal StoreBE.ARM64.requirements)
     Path base calls s [(s,.bl (Transfer.storeSequence.disp base p))] u ∧
     ∃ t trace, SequenceEffect p.storeBE u t trace ∧ Cursor base calls 92 t ∧
       t.sp = s.sp ∧
+      Preserved s t ∧ BodyFrame l f text s.mem t.mem ∧
       ClearPrefix t.mem l i (xs ++ (EthLibPacket.Base.ByteOrder.toBE 8 i.sequence.toNat).toList) := by
   obtain ⟨path,t,tr,effect,resume,bytes,sp⟩ :=
     sequence_resume proof rel start fit width entry separate
@@ -43,15 +45,21 @@ theorem clear_sequence (proof : Equal StoreBE.ARM64.requirements)
     have cases : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 := by omega
     rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp [Memory.readBytes,BitVec.add_assoc]
-  refine ⟨path,t,tr,effect,resume,sp,
-    prior.append w pos (count := 8) (by decide) ⟨sub.1,?_⟩ (sequence_content seq)⟩
-  intro q h link away
-  let u := sequenceStart base p s
-  have outside : ¬(StoreBE.ARM64.output u).Contains q := by
-    change ¬Region.Contains ⟨s.readReg64 .x0,(s.readReg64 .x2).toNat⟩ q
-    rw [dest,width]
-    exact away
-  have same : t.mem.cells q = s.mem.cells q := effect.frame _ outside
-  rw [Memory.read8,Memory.read8,same]
+  have frame : WriteFrame l f text s.mem t.mem (clearWrite l 607 8) := by
+    refine ⟨sub.1,?_⟩
+    intro q h link away
+    let u := sequenceStart base p s
+    have outside : ¬(StoreBE.ARM64.output u).Contains q := by
+      change ¬Region.Contains ⟨s.readReg64 .x0,(s.readReg64 .x2).toNat⟩ q
+      rw [dest,width]
+      exact away
+    have same : t.mem.cells q = s.mem.cells q := effect.frame _ outside
+    rw [Memory.read8,Memory.read8,same]
+  have jump : Preserved s (sequenceStart base p s) := by
+    unfold sequenceStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,sp,jump.trans (sequence_preserved effect),
+    frame.clear_frame w (by decide) (by decide),
+    prior.append w pos (by decide : 607 + 8 ≤ 1064) frame (sequence_content seq)⟩
 
 end Discv5.PacketEncode.ARM64

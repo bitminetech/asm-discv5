@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.X86_64DispatchKeep
 import ImportedProofs.Discv5PacketEncode.Octet
 import ImportedProofs.Discv5PacketEncode.X86_64CopyFrame
 import Proofs.Discv5PacketEncodeX86_64SeqCall
@@ -33,6 +34,7 @@ theorem clear_sequence (proof : Equal StoreBE.X86_64.requirements)
     Path base s [(s,⟨.call (.rel (Transfer.storeSequence.disp base p)),5⟩)] u ∧
     ∃ t trace, SequenceEffect p.storeBE u t trace ∧ Cursor base calls 94 t ∧
       t.regs.rsp = s.regs.rsp ∧
+      Preserved s t ∧ BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
       ClearPrefix (byteView t.mem) l i (xs ++ (EthLibPacket.Base.ByteOrder.toBE 8 i.sequence.toNat).toList) := by
   obtain ⟨path,t,tr,effect,resume,bytes,sp⟩ :=
     sequence_resume proof rel start fit width allowed entry separate codeSafe
@@ -45,15 +47,21 @@ theorem clear_sequence (proof : Equal StoreBE.X86_64.requirements)
     rw [getElem!_pos (StoreBE.ethlibEncode i.sequence.toBitVec 8) j.val (by simp [j.isLt] : j.val < (StoreBE.ethlibEncode i.sequence.toBitVec 8).length)] at data
     refine Eq.trans ?_ data
     simp [StoreBE.X86_64.outputBytes,getElem!_pos,j.isLt]
-  refine ⟨path,t,tr,effect,resume,sp,
-    prior.append w pos (count := 8) (by decide) ⟨sub.1,?_⟩ (sequence_content seq)⟩
-  intro q h link away
-  let u := sequenceStart base p s
-  have outside : ¬(StoreBE.X86_64.output u).Contains q := by
-    change ¬Region.Contains ⟨s.regs.rdi,s.regs.rdx.toNat⟩ q
-    rw [dest,width]
-    exact away
-  exact (effect.frame _ outside).trans
-    (writeN_outside s.mem _ _ (sitePC base 94) 8 (away_link w.stack arch sp0 q link))
+  have frame : WriteFrame l f text (byteView s.mem) (byteView t.mem) (clearWrite l 607 8) := by
+    refine ⟨sub.1,?_⟩
+    intro q h link away
+    let u := sequenceStart base p s
+    have outside : ¬(StoreBE.X86_64.output u).Contains q := by
+      change ¬Region.Contains ⟨s.regs.rdi,s.regs.rdx.toNat⟩ q
+      rw [dest,width]
+      exact away
+    exact (effect.frame _ outside).trans
+      (writeN_outside s.mem _ _ (sitePC base 94) 8 (away_link w.stack arch sp0 q link))
+  have jump : Preserved s (sequenceStart base p s) := by
+    unfold sequenceStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,sp,jump.trans (sequence_preserved effect),
+    frame.clear_frame w (by decide) (by decide),
+    prior.append w pos (by decide : 607 + 8 ≤ 1064) frame (sequence_content seq)⟩
 
 end Discv5.PacketEncode.X86_64

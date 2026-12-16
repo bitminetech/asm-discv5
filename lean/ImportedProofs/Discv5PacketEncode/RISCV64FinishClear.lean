@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ParentFrame
 import ImportedProofs.Discv5PacketEncode.ClearPrefix
 import ImportedProofs.Discv5PacketEncode.RISCV64ListFrame
 
@@ -21,6 +22,7 @@ theorem publish_clear (linked : LinkedImage) (p : Placement) (base : Address) (s
     (mapping : HeaderMapping p (l.head + 528#64))
     (prior : ClearPrefix (ramView p s) l i (i.iv.toList ++ headerBytes i a)) :
     let t := aadListState linked p s base l.head (BitVec.ofNat 64 (clear i a).size)
+    BodyFrame l f text (ramView p s) (ramView p t) ∧
     Staged (ramView p t) l i a := by
   have fit := Segment.slice (off := 528) (count := 24) w.valid.header.1 (by simp [Layout.header])
   have bound := sizes.shortBound
@@ -28,6 +30,7 @@ theorem publish_clear (linked : LinkedImage) (p : Placement) (base : Address) (s
     mapping unique (fun y h => .inr (.inl (fit.2 y h))) fit.1
   have words := aadList_descriptor linked p s base l.head (BitVec.ofNat 64 (clear i a).size) mapping
   rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)] at words
-  exact prior.finish w sizes run words
+  exact ⟨WriteFrame.clear_frame (off := 528) (count := 24) run w (by decide) (by decide),
+    prior.finish w sizes run words⟩
 
 end Discv5.PacketEncode.RISCV64

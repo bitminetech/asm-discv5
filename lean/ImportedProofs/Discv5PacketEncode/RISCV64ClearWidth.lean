@@ -29,6 +29,7 @@ theorem clear_size (base : Address) (s : Machine)
     (ok : prepare i = .ok a) (pos : 552 + xs.length = 589)
     (prior : ClearPrefix (ramView p s) l i xs) :
     let t := sizeBytesWritten p s base (l.head + 589#64) (BitVec.ofNat 64 (clear i a).size - 39#64)
+    BodyFrame l f text (ramView p s) (ramView p t) ∧
     ClearPrefix (ramView p t) l i
       (xs ++ (EthLibPacket.Base.ByteOrder.toBE 2 (authLength a)).toList) := by
   have first := w.clear_owned (off := 589) (by decide)

@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ARM64DispatchKeep
 import ImportedProofs.Discv5PacketEncode.ARM64SeqRights
 
 namespace Discv5.PacketEncode.ARM64
@@ -26,6 +27,7 @@ theorem write_sequence (proof : Equal StoreBE.ARM64.requirements)
       (sequenceRead s i.sequence.toBitVec,.moveWide .W64 .MOVZ .x2 8 0)] ++ [(q,.bl (Transfer.storeSequence.disp base p))]) u ∧
     ∃ t trace, SequenceEffect p.storeBE u t trace ∧ Cursor base calls 92 t ∧
       t.sp = s.sp ∧
+      Preserved s t ∧ BodyFrame l f text s.mem t.mem ∧
       ClearPrefix t.mem l i (xs ++ (EthLibPacket.Base.ByteOrder.toBE 8 i.sequence.toNat).toList) := by
   let q := sequenceArgs s i.sequence.toBitVec
   have bytes := prior.args.sequence who
@@ -35,8 +37,9 @@ theorem write_sequence (proof : Equal StoreBE.ARM64.requirements)
     ⟨rights.code,rights.parent,rights.image,rights.fit,rights.child,rights.outside,
       rights.write⟩
   obtain ⟨entry,sep⟩ := sequence_entry w next held (d.trans dst) n (stack.trans sp)
-  obtain ⟨jump,t,tr,effect,resume,saved,after⟩ :=
+  obtain ⟨jump,t,tr,effect,resume,saved,regs,body,after⟩ :=
     clear_sequence proof rel next rights.code n entry sep w (d.trans dst) v pos prior
-  exact ⟨path.append jump,t,tr,effect,resume,saved.trans stack,after⟩
+  have setup : Preserved s q := sequence_keep _
+  exact ⟨path.append jump,t,tr,effect,resume,saved.trans stack,setup.trans regs,body,after⟩
 
 end Discv5.PacketEncode.ARM64

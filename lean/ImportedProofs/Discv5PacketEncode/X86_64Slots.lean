@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ParentFrame
 import ImportedProofs.Discv5PacketEncode.Handoff
 import ImportedProofs.Discv5PacketEncode.X86_64ListFrame
 
@@ -23,6 +24,7 @@ theorem prepare_mask (base : Address) (s : Cpu)
     (staged : Staged (byteView s.mem) l i a) :
     let t := plainListState base s
     let u := maskListState base t
+    BodyFrame l f text (byteView s.mem) (byteView u.mem) ∧
     PlainSlots (byteView u.mem) l f i a := by
   let t := plainListState base s
   have next : t.regs.rsp = s.regs.rsp := rfl
@@ -46,7 +48,10 @@ theorem prepare_mask (base : Address) (s : Cpu)
     (by rw [maskBase]; exact maskFit.1)
   have maskDesc := maskList_descriptor base t
   rw [maskBase] at maskRun maskDesc
-  exact staged.slots w sizes plainRun plainDesc maskRun maskDesc
+  have first := WriteFrame.retained (j := 2) plainRun plainFit
+  have second := WriteFrame.retained (j := 3) maskRun maskFit
+  exact ⟨(first.body_frame w (by decide)).join (second.body_frame w (by decide)),
+    staged.slots w sizes plainRun plainDesc maskRun maskDesc⟩
 
 theorem prepare_seal (base : Address) (s : Cpu)
     (w : Workspace l f i text) (sizes : Buffers l i a)
@@ -54,6 +59,7 @@ theorem prepare_seal (base : Address) (s : Cpu)
     (sp : s.regs.rsp = f.workingSP)
     (packet : PacketPrefix (byteView s.mem) l i a) :
     let t := cipherListState base s
+    BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
     SealReady (byteView t.mem) l f i a := by
   have cipherBase : s.regs.rsp + 1040#64 = f.ciphertext.base := by
     rw [sp,f.list_addresses.2.2.1]
@@ -64,6 +70,7 @@ theorem prepare_seal (base : Address) (s : Cpu)
     (by rw [cipherBase]; exact cipherFit.1)
   have cipherDesc := cipherList_descriptor base s
   rw [cipherBase] at cipherRun cipherDesc
-  exact packet.init_seal w sizes cipherRun cipherDesc
+  have kept := WriteFrame.retained (j := 4) cipherRun cipherFit
+  exact ⟨kept.body_frame w (by decide),packet.init_seal w sizes cipherRun cipherDesc⟩
 
 end Discv5.PacketEncode.X86_64

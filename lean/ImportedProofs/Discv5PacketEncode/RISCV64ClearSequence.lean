@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64DispatchKeep
 import ImportedProofs.Discv5PacketEncode.Octet
 import ImportedProofs.Discv5PacketEncode.RISCV64CopyFrame
 import Proofs.Discv5PacketEncodeRISCV64SeqCall
@@ -41,6 +42,7 @@ theorem clear_sequence (proof : Equal StoreBE.RISCV64.requirements)
     ∃ t trace, SequenceEffect (seqPlacement p) (base + (-3024 : Address)) u t trace ∧
       t.regs.get? .PC = some (sitePC linked base 99) ∧ ImageMapped (view p t) base (image linked) ∧
       t.regs.get? .x2 = s.regs.get? .x2 ∧
+      Preserved s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       ClearPrefix (ramView p t) l i (xs ++ (EthLibPacket.Base.ByteOrder.toBE 8 i.sequence.toNat).toList) := by
   obtain ⟨path,t,tr,effect,resume,img,sp,bytes⟩ :=
     sequence_resume proof start pc width aligned zca entry separate
@@ -49,20 +51,26 @@ theorem clear_sequence (proof : Equal StoreBE.RISCV64.requirements)
     intro j
     rw [dest,value] at bytes
     exact bytes j
-  refine ⟨path,t,tr,effect,resume,img,sp,
-    prior.append w pos (count := 8) (by decide) ⟨sub.1,?_⟩ (sequence_content seq)⟩
-  intro q h link away
-  let u := sequenceStart linked base s
-  have dst : pointer u = pointer s := by simp [pointer,u,sequenceStart,dispatchTo,read_put_other]
-  have len : (StoreBE.RISCV64.output u).size = 8 := by
-    simp [StoreBE.RISCV64.output,count,u,sequenceStart,dispatchTo,read_put_other,width]
-  have outside : ¬StoreBE.RISCV64.outputBacking (seqPlacement p) u (p.physical q).toNat := by
-    rintro ⟨j,hj,eq⟩
-    rw [len] at hj
-    rw [dst,dest] at eq
-    have hit := Crypto.ARM64.Imported.caller_region_contains_offset _ sub.1 j hj
-    have own : (packetScope l f text).exclusive _ := .inr (.inl (sub.2 _ hit))
-    exact away ((unique _ h _ own eq).symm ▸ hit)
-  exact congrArg (fun v : Option (BitVec 8) => v.getD 0) (effect.frame _ outside)
+  have frame : WriteFrame l f text (ramView p s) (ramView p t) (clearWrite l 607 8) := by
+    refine ⟨sub.1,?_⟩
+    intro q h link away
+    let u := sequenceStart linked base s
+    have dst : pointer u = pointer s := by simp [pointer,u,sequenceStart,dispatchTo,read_put_other]
+    have len : (StoreBE.RISCV64.output u).size = 8 := by
+      simp [StoreBE.RISCV64.output,count,u,sequenceStart,dispatchTo,read_put_other,width]
+    have outside : ¬StoreBE.RISCV64.outputBacking (seqPlacement p) u (p.physical q).toNat := by
+      rintro ⟨j,hj,eq⟩
+      rw [len] at hj
+      rw [dst,dest] at eq
+      have hit := Crypto.ARM64.Imported.caller_region_contains_offset _ sub.1 j hj
+      have own : (packetScope l f text).exclusive _ := .inr (.inl (sub.2 _ hit))
+      exact away ((unique _ h _ own eq).symm ▸ hit)
+    exact congrArg (fun v : Option (BitVec 8) => v.getD 0) (effect.frame _ outside)
+  have jump : Preserved s (sequenceStart linked base s) := by
+    unfold sequenceStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,img,sp,jump.trans (sequence_preserved effect),
+    frame.clear_frame w (by decide) (by decide),
+    prior.append w pos (by decide : 607 + 8 ≤ 1064) frame (sequence_content seq)⟩
 
 end Discv5.PacketEncode.RISCV64
