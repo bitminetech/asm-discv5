@@ -24,8 +24,9 @@ variable {c : Context l i code} {initial : State}
 
 theorem copy_segment (o : Origin c initial) (g : FrontGrants c initial) :
     ∃ s t es, Chain (Step c) [.body 15,.body 4,.random,.body 4,.copy] initial es t ∧
+      Recorded c initial (ivLabels initial.pc l initial ++ copyLabels initial.pc) es ∧
       Arrived c initial t ∧ Resumed l s t initial.pc 23 ∧ Front l i initial.mem t.mem := by
-  obtain ⟨s,_,earlier,arrived,back,opened,iv⟩ := iv_segment o g.toDrawGrants
+  obtain ⟨s,_,earlier,record,arrived,back,opened,iv⟩ := iv_segment o g.toDrawGrants
   obtain ⟨run,call,args⟩ := stage_source o.entry (arrived.cursor o back.pc back.running) back.live code
   have head := o.body (n := 4) run rfl
   have grant := g.copy (arrived.reach.extend (Chain.single head)) call
@@ -34,13 +35,15 @@ theorem copy_segment (o : Origin c initial) (g : FrontGrants c initial) :
   have step : Step c .copy _ (.copy events) t := .copy entry done.run
   have path := earlier.append (.next head (Chain.single step))
   have fields := (copy_fixed done).trans ((sendSource_platform _ _).trans arrived.resident.fields)
-  exact ⟨s,t,_,path,⟨⟨_,_,path⟩,fields,keep⟩,ret,front⟩
+  exact ⟨s,t,_,path,record.append (.cons (.body rfl) (.cons (.copy call args step) .nil)),
+    ⟨⟨_,_,path⟩,fields,keep⟩,ret,front⟩
 
 theorem find_segment (o : Origin c initial) (g : FrontGrants c initial) :
     ∃ s t es, Chain (Step c) [.body 15,.body 4,.random,.body 4,.copy,.body 4,.find] initial es t ∧
+      Recorded c initial (ivLabels initial.pc l initial ++ copyLabels initial.pc ++ findLabels initial.pc) es ∧
       Arrived c initial t ∧ Resumed l s t initial.pc 27 ∧
       t.readReg64 .x0 = chosen l i ∧ Front l i initial.mem t.mem := by
-  obtain ⟨_,s,_,earlier,arrived,back,front⟩ := copy_segment o g
+  obtain ⟨_,s,_,earlier,record,arrived,back,front⟩ := copy_segment o g
   obtain ⟨run,call,args⟩ := stage_find o.entry (arrived.cursor o back.pc back.running) back.live code
   have head := o.body (n := 4) run rfl
   have grant := g.lookup (arrived.reach.extend (Chain.single head)) call
@@ -49,7 +52,8 @@ theorem find_segment (o : Origin c initial) (g : FrontGrants c initial) :
   have step : Step c .find _ (.find events) t := .find entry done
   have path := earlier.append (.next head (Chain.single step))
   have fields := fixed.trans (sendFind_platform _ _)
-  exact ⟨s,t,_,path,⟨⟨_,_,path⟩,arrived.resident.advance fields keep⟩,ret,value,after⟩
+  exact ⟨s,t,_,path,record.append (.cons (.body rfl) (.cons (.find call args front step) .nil)),
+    ⟨⟨_,_,path⟩,arrived.resident.advance fields keep⟩,ret,value,after⟩
 
 structure Located (c : Context l i code) (initial s : State) : Prop where
   arrived : Arrived c initial s
@@ -59,14 +63,16 @@ structure Located (c : Context l i code) (initial s : State) : Prop where
   front : Front l i initial.mem s.mem
 
 theorem start_segment (o : Origin c initial) (g : FrontGrants c initial) :
-    ∃ t es, Chain (Step c) (startBlocks l.isa) initial es t ∧ Located c initial t := by
-  obtain ⟨_,s,_,earlier,arrived,back,value,front⟩ := find_segment o g
+    ∃ t es, Chain (Step c) (startBlocks l.isa) initial es t ∧
+      Recorded c initial (frontLabels initial.pc l initial) es ∧ Located c initial t := by
+  obtain ⟨_,s,_,earlier,record,arrived,back,value,front⟩ := find_segment o g
   have loaded := arrived.resident.loaded o.entry o.image (o.exec s arrived.reach)
   obtain ⟨run,cur,live,slot,after⟩ := select_slot o.entry loaded o.v back value front
   have step := o.body (n := 2) run rfl
   have path := earlier.append (Chain.single step)
   rw [o.a]
-  exact ⟨_,_,path,⟨⟨_,_,path⟩,arrived.resident.unchanged (selectSlot_platform _ _) rfl⟩,
+  exact ⟨_,_,path,record.append (.cons (.body rfl) .nil),
+    ⟨⟨_,_,path⟩,arrived.resident.unchanged (selectSlot_platform _ _) rfl⟩,
     cur,live,slot,after⟩
 
 end Discv5.SendMessage.ARM64

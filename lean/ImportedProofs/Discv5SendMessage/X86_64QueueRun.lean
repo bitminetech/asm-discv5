@@ -27,7 +27,8 @@ structure AtReturn (c : Context l i code) (initial s : Cpu) : Prop where
 variable {c : Context l i code} {initial : Cpu}
 
 theorem queued (o : Origin c initial) (g : QueueGrants c initial) (h : Checked c initial s 0) :
-    ∃ t es, Chain (Step c) [.body 3,.send] s es t ∧ AtReturn c initial t := by
+    ∃ t es, Chain (Step c) [.body 3,.send] s es t ∧
+      Recorded c initial (sendLabels initial.rip l) es ∧ AtReturn c initial t := by
   obtain ⟨m,input,encoded⟩ := h.result
   obtain ⟨run,call,args⟩ := stage_send o.entry h.cur o.v o.a (o.canonical .send) h.live code
   have head := o.body (n := 3) run rfl
@@ -39,14 +40,16 @@ theorem queued (o : Origin c initial) (g : QueueGrants c initial) (h : Checked c
   have fixed := (queue_fixed entry done).trans (sendSend_platform _ _)
   have arrived : Arrived c initial t :=
     ⟨h.arrived.reach.extend path,h.arrived.resident.advance fixed kept⟩
-  exact ⟨t,_,path,arrived,arrived.cursor o back.pc back.running,back.live,result⟩
+  exact ⟨t,_,path,.cons (.body (congrArg (sendTrace initial.rip) h.live.sp.symm)) (.cons (.send call args encoded step) .nil),
+    arrived,arrived.cursor o back.pc back.running,back.live,result⟩
 
 theorem queue_segment {status : Address} (o : Origin c initial) (g : QueueGrants c initial)
     (h : Checked c initial s status) :
-    ∃ t es, Chain (Step c) (queueBlocks i) s es t ∧ AtReturn c initial t := by
+    ∃ t es, Chain (Step c) (queueBlocks i) s es t ∧
+      Recorded c initial (queueLabels initial.rip l i) es ∧ AtReturn c initial t := by
   obtain ⟨_,input,encoded⟩ := h.result
   have branch := encoded.branch
-  unfold queueBlocks
+  unfold queueBlocks queueLabels
   split
   next fit =>
     rw [if_pos fit] at branch
@@ -55,15 +58,17 @@ theorem queue_segment {status : Address} (o : Origin c initial) (g : QueueGrants
   next tooLarge =>
     rw [if_neg tooLarge] at branch
     subst status
-    exact ⟨s,[],.done s,h.arrived,h.cur,h.live,encode_failed o.v input encoded (by decide)⟩
+    exact ⟨s,[],.done s,.nil,h.arrived,h.cur,h.live,encode_failed o.v input encoded (by decide)⟩
 
 theorem before_return (o : Origin c initial) (material : MaterialGrants c initial)
     (encoder : EncoderGrants c initial) (queue : QueueGrants c initial) :
     ∃ t es, Chain (Step c) (startBlocks l.isa ++ materialBlocks l.isa i ++
-      encoderBlocks l.isa ++ queueBlocks i) initial es t ∧ AtReturn c initial t := by
-  obtain ⟨_,_,first,h⟩ := material_segment o material
-  obtain ⟨_,_,_,second,ok⟩ := encoder_segment o encoder h
-  obtain ⟨_,_,last,ready⟩ := queue_segment o queue ok
-  exact ⟨_,_,(first.append second).append last,ready⟩
+      encoderBlocks l.isa ++ queueBlocks i) initial es t ∧
+      Recorded c initial (frontLabels initial.rip l initial ++ branchLabels initial.rip l (selected i) ++
+        encodeLabels initial.rip l ++ queueLabels initial.rip l i) es ∧ AtReturn c initial t := by
+  obtain ⟨_,_,first,left,h⟩ := material_segment o material
+  obtain ⟨_,_,_,second,middle,ok⟩ := encoder_segment o encoder h
+  obtain ⟨_,_,last,right,ready⟩ := queue_segment o queue ok
+  exact ⟨_,_,(first.append second).append last,(left.append middle).append right,ready⟩
 
 end Discv5.SendMessage.X86_64

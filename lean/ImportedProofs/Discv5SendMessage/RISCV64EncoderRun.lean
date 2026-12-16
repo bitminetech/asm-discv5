@@ -40,10 +40,11 @@ structure Checked (c : Context p l i code) (initial s : Machine) (status : Addre
 variable {c : Context p l i code} {initial : Machine}
 
 theorem encoder_segment (o : Origin c initial) (g : EncoderGrants c initial) (h : AtHeader c initial s) :
-    ∃ t es status, Chain (Step c) (encoderBlocks l.isa) s es t ∧ Checked c initial t status := by
+    ∃ t es status, Chain (Step c) (encoderBlocks l.isa) s es t ∧
+      Recorded c initial (encodeLabels c.base l) es ∧ Checked c initial t status := by
   obtain ⟨_,prepared,same⟩ := h.ready
   have platform := g.external h
-  obtain ⟨before,_,_,sp,atCall,entry,tr,t,status,exec,restored,reg,_,dispatch,keep,pc,_⟩ :=
+  obtain ⟨before,_,target,sp,atCall,entry,tr,t,status,exec,restored,reg,_,dispatch,keep,pc,_⟩ :=
     encode_call o.v o.sep o.input prepared same h.args (g.output h) g.span h.cur
       h.live.work h.live.head h.live.peer h.live.sp (g.region h) (o.align .encode) o.a
       (g.reads h) platform c.peer c.tick
@@ -61,6 +62,7 @@ theorem encoder_segment (o : Origin c initial) (g : EncoderGrants c initial) (h 
   have endState := arrived.resident.unchanged (statusBranch_platform c.base status t) unchanged
   rw [o.a]
   exact ⟨_,_,status,path.append (Chain.single finish),
+    .cons (.body rfl) (.cons (.encode target step) (.cons (.body rfl) .nil)),
     ⟨arrived.reach.extend (Chain.single finish),endState⟩,cur,alive,_,atCall,result⟩
 
 end Discv5.SendMessage.RISCV64

@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5SendMessage.X86_64Origin
+import ImportedProofs.Discv5SendMessage.X86_64Labels
 
 namespace Discv5.SendMessage.X86_64
 open X86
@@ -30,6 +30,7 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : Site} {n : Nat} {trac
     (call : DrawCall s child l d initial.rip next code)
     (held : fixedRegs child = fixedRegs s) :
     ∃ t events, Chain (Step c) [.body n,.random] s [.body trace,.random events] t ∧
+      Observed c initial (.draw d next) (.random events) ∧
       Arrived c initial t ∧ Resumed l s t initial.rip next ∧
       DrawEffect l i code (byteView s.mem) (byteView t.mem) d start := by
   have head := o.body prefixRun len
@@ -43,19 +44,21 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : Site} {n : Nat} {trac
     · exact run
   have path' := Chain.next head (Chain.single step)
   have fixed := draw_fixed entry.1 run
-  exact ⟨t,events,path',⟨atSite.reach.extend path',
+  exact ⟨t,events,path',.draw call step,⟨atSite.reach.extend path',
     atSite.resident.advance (fixed.trans held) kept⟩,back,effect⟩
 
 theorem iv_segment (o : Origin c initial) (g : DrawGrants c initial) :
     let s := (firstState initial l)
     ∃ t es, Chain (Step c) [.body 13,.body 4,.random] initial es t ∧
+      Recorded c initial (ivLabels initial.rip l initial) es ∧
       Arrived c initial t ∧ Resumed l s t initial.rip 17 ∧
       Opening l i code (byteView initial.mem) (byteView (frameState initial).mem) (byteView s.mem) ∧
       DrawEffect l i code (byteView s.mem) (byteView t.mem) .iv i.start := by
   obtain ⟨head,atSite,cur,live,opened⟩ := begin_run o
   obtain ⟨run,call⟩ := prepare_iv o.entry cur o.v o.a (o.canonical .random) live code
-  obtain ⟨t,events,path,arrived,back,effect⟩ := draw_segment (n := 4) o g atSite opened.random
+  obtain ⟨t,events,path,obs,arrived,back,effect⟩ := draw_segment (n := 4) o g atSite opened.random
     run rfl call (sendIv_platform _ _)
-  exact ⟨t,_,.next head path,arrived,back,opened,effect⟩
+  exact ⟨t,_,.next head path,.cons (.body rfl) (.cons (.body (congrArg (ivTrace initial.rip) live.sp.symm)) (.cons obs .nil)),
+    arrived,back,opened,effect⟩
 
 end Discv5.SendMessage.X86_64

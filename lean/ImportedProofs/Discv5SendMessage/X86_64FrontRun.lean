@@ -25,8 +25,9 @@ variable {c : Context l i code} {initial : Cpu}
 
 theorem copy_segment (o : Origin c initial) (g : FrontGrants c initial) :
     ∃ s t es, Chain (Step c) [.body 13,.body 4,.random,.body 4,.copy] initial es t ∧
+      Recorded c initial (ivLabels initial.rip l initial ++ copyLabels initial.rip l) es ∧
       Arrived c initial t ∧ Resumed l s t initial.rip 21 ∧ Front l i (byteView initial.mem) (byteView t.mem) := by
-  obtain ⟨s,_,earlier,arrived,back,opened,iv⟩ := iv_segment o g.toDrawGrants
+  obtain ⟨s,_,earlier,record,arrived,back,opened,iv⟩ := iv_segment o g.toDrawGrants
   obtain ⟨run,call,args⟩ := stage_source o.entry (arrived.cursor o back.pc back.running) o.v o.a (o.canonical .copy) back.live code
   have head := o.body (n := 4) run rfl
   have grant := g.copy (arrived.reach.extend (Chain.single head)) call
@@ -35,13 +36,15 @@ theorem copy_segment (o : Origin c initial) (g : FrontGrants c initial) :
   have step : Step c .copy _ (.copy events) t := .copy entry done.run
   have path := earlier.append (.next head (Chain.single step))
   have fields := (copy_fixed done).trans ((sendSource_platform _ _).trans arrived.resident.fields)
-  exact ⟨s,t,_,path,⟨⟨_,_,path⟩,fields,keep⟩,ret,front⟩
+  exact ⟨s,t,_,path,record.append (.cons (.body (congrArg (sourceTrace initial.rip) back.live.sp.symm)) (.cons (.copy call args step) .nil)),
+    ⟨⟨_,_,path⟩,fields,keep⟩,ret,front⟩
 
 theorem find_segment (o : Origin c initial) (g : FrontGrants c initial) :
     ∃ s t es, Chain (Step c) [.body 13,.body 4,.random,.body 4,.copy,.body 4,.find] initial es t ∧
+      Recorded c initial (ivLabels initial.rip l initial ++ copyLabels initial.rip l ++ findLabels initial.rip l) es ∧
       Arrived c initial t ∧ Resumed l s t initial.rip 25 ∧
       t.regs.rax = chosen l i ∧ Front l i (byteView initial.mem) (byteView t.mem) := by
-  obtain ⟨_,s,_,earlier,arrived,back,front⟩ := copy_segment o g
+  obtain ⟨_,s,_,earlier,record,arrived,back,front⟩ := copy_segment o g
   obtain ⟨run,call,args⟩ := stage_find o.entry (arrived.cursor o back.pc back.running) o.v o.a (o.canonical .find) back.live code
   have head := o.body (n := 4) run rfl
   have grant := g.lookup (arrived.reach.extend (Chain.single head)) call
@@ -50,7 +53,8 @@ theorem find_segment (o : Origin c initial) (g : FrontGrants c initial) :
   have step : Step c .find _ (.find events) t := .find entry done
   have path := earlier.append (.next head (Chain.single step))
   have fields := fixed.trans (sendFind_platform _ _)
-  exact ⟨s,t,_,path,⟨⟨_,_,path⟩,arrived.resident.advance fields keep⟩,ret,value,after⟩
+  exact ⟨s,t,_,path,record.append (.cons (.body (congrArg (findTrace initial.rip) back.live.sp.symm)) (.cons (.find call args front step) .nil)),
+    ⟨⟨_,_,path⟩,arrived.resident.advance fields keep⟩,ret,value,after⟩
 
 structure Located (c : Context l i code) (initial s : Cpu) : Prop where
   arrived : Arrived c initial s
@@ -60,14 +64,16 @@ structure Located (c : Context l i code) (initial s : Cpu) : Prop where
   front : Front l i (byteView initial.mem) (byteView s.mem)
 
 theorem start_segment (o : Origin c initial) (g : FrontGrants c initial) :
-    ∃ t es, Chain (Step c) (startBlocks l.isa) initial es t ∧ Located c initial t := by
-  obtain ⟨_,s,_,earlier,arrived,back,value,front⟩ := find_segment o g
+    ∃ t es, Chain (Step c) (startBlocks l.isa) initial es t ∧
+      Recorded c initial (frontLabels initial.rip l initial) es ∧ Located c initial t := by
+  obtain ⟨_,s,_,earlier,record,arrived,back,value,front⟩ := find_segment o g
   have loaded := arrived.resident.loaded o.entry o.image
   obtain ⟨run,cur,live,slot,after⟩ := select_slot o.entry loaded (o.returns 46) o.v back value front
   have step := o.body (n := 3) run rfl
   have path := earlier.append (Chain.single step)
   rw [o.a]
-  exact ⟨_,_,path,⟨⟨_,_,path⟩,arrived.resident.unchanged (selectSlot_platform _ _) rfl⟩,
+  exact ⟨_,_,path,record.append (.cons (.body rfl) .nil),
+    ⟨⟨_,_,path⟩,arrived.resident.unchanged (selectSlot_platform _ _) rfl⟩,
     cur,live,slot,after⟩
 
 end Discv5.SendMessage.X86_64

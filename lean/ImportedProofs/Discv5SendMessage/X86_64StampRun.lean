@@ -26,6 +26,8 @@ theorem stamp_segment (o : Origin c initial) (_g : SessionGrants c initial)
     (atSlot : Located c initial s) (hit : selected i = some j) :
     let t := updated initial.rip l i j s
     ∃ ev, Step c (.body 6) s ev t ∧ Arrived c initial t ∧
+      Observed c initial (.body (sequenceTrace initial.rip (l.slot j).base ++
+        stampTrace initial.rip (l.slot j).base l.scratch.base)) ev ∧
       Cursor initial 34 t ∧ Live t l ∧ t.regs.r12 = (l.slot j).base ∧
       t.regs.rsi = ((i.sessions j).counter+1) ∧ Stamped l i j code (byteView s.mem) (byteView t.mem) := by
   have slot := atSlot.slot
@@ -41,17 +43,18 @@ theorem stamp_segment (o : Origin c initial) (_g : SessionGrants c initial)
   have reach := atSlot.arrived.reach.extend (Chain.single step)
   have resident := atSlot.arrived.resident.advance (updated_platform initial.rip l i j s)
     (done.preserves o.v o.sep (selected_bound hit))
-  exact ⟨_,step,⟨reach,resident⟩,pc,live,ptr,value,done⟩
+  exact ⟨_,step,⟨reach,resident⟩,.body rfl,pc,live,ptr,value,done⟩
 
 theorem count_segment (o : Origin c initial) (g : SessionGrants c initial)
     (atSlot : Located c initial s) (hit : selected i = some j) :
     let u := updated initial.rip l i j s
     ∃ t es, Chain (Step c) [.body 6,.body 3,.storeBE] s es t ∧
+      Recorded c initial (countLabels initial.rip l j) es ∧
       Arrived c initial t ∧ Resumed l u t initial.rip 37 ∧ t.regs.r12 = (l.slot j).base ∧
       Stamped l i j code (byteView s.mem) (byteView u.mem) ∧
       ScratchOnly l (byteView u.mem) (byteView t.mem) 1216 4 ∧ CountBytes l i j (byteView t.mem) ∧
       Generator (byteView t.mem) l i (i.start+1) := by
-  obtain ⟨_,update,arrived,cur,live,ptr,value,wrote⟩ := stamp_segment o g atSlot hit
+  obtain ⟨_,update,arrived,logged,cur,live,ptr,value,wrote⟩ := stamp_segment o g atSlot hit
   obtain ⟨run,call,args⟩ := stage_count o.entry cur o.v o.a (o.canonical .storeBE) live value code
   have head := o.body (n := 3) run rfl
   have host := g.store (arrived.reach.extend (Chain.single head)) call
@@ -65,7 +68,8 @@ theorem count_segment (o : Origin c initial) (g : SessionGrants c initial)
   have fields := (prefix_fixed done).trans (sendCount_platform _ _)
   have path := Chain.next head (Chain.single step)
   have gen := wrote.session.generator o.v (selected_bound hit) atSlot.front.next
-  exact ⟨t,_,.next update path,⟨arrived.reach.extend path,arrived.resident.advance fields protectedBytes⟩,
+  exact ⟨t,_,.next update path,.cons logged (.cons (.body (congrArg (countTrace initial.rip) live.sp.symm)) (.cons (.storeBE call args step) .nil)),
+    ⟨arrived.reach.extend path,arrived.resident.advance fields protectedBytes⟩,
     back,back.slot.trans ptr,wrote,frame,bytes,generator_preserved o.v gen frame.state⟩
 
 end Discv5.SendMessage.X86_64

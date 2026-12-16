@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5SendMessage.ARM64Origin
+import ImportedProofs.Discv5SendMessage.ARM64Labels
 
 namespace Discv5.SendMessage.ARM64
 open Arm64
@@ -29,6 +29,7 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : Site} {n : Nat} {trac
     (call : DrawCall s child l d initial.pc next code)
     (held : fixedRegs child = fixedRegs s) :
     ∃ t events, Chain (Step c) [.body n,.random] s [.body trace,.random events] t ∧
+      Observed c initial (.draw d next) (.random events) ∧
       Arrived c initial t ∧ Resumed l s t initial.pc next ∧
       DrawEffect l i code s.mem t.mem d start := by
   have head := o.body prefixRun len
@@ -42,19 +43,21 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : Site} {n : Nat} {trac
     · exact run
   have path' := Chain.next head (Chain.single step)
   have fixed := draw_fixed abi.2.1
-  exact ⟨t,events,path',⟨atSite.reach.extend path',
+  exact ⟨t,events,path',.draw call step,⟨atSite.reach.extend path',
     atSite.resident.advance (fixed.trans held) kept⟩,back,effect⟩
 
 theorem iv_segment (o : Origin c initial) (g : DrawGrants c initial) :
     let s := (firstState initial l)
     ∃ t es, Chain (Step c) [.body 15,.body 4,.random] initial es t ∧
+      Recorded c initial (ivLabels initial.pc l initial) es ∧
       Arrived c initial t ∧ Resumed l s t initial.pc 19 ∧
       Opening l i code initial.mem (pushed initial 6).mem s.mem ∧
       DrawEffect l i code s.mem t.mem .iv i.start := by
   obtain ⟨head,atSite,cur,live,opened⟩ := begin_run o
   obtain ⟨run,call⟩ := prepare_iv o.entry cur live code
-  obtain ⟨t,events,path,arrived,back,effect⟩ := draw_segment (n := 4) o g atSite opened.random
+  obtain ⟨t,events,path,obs,arrived,back,effect⟩ := draw_segment (n := 4) o g atSite opened.random
     run rfl call (sendIv_platform _ _)
-  exact ⟨t,_,.next head path,arrived,back,opened,effect⟩
+  exact ⟨t,_,.next head path,.cons (.body rfl) (.cons (.body rfl) (.cons obs .nil)),
+    arrived,back,opened,effect⟩
 
 end Discv5.SendMessage.ARM64

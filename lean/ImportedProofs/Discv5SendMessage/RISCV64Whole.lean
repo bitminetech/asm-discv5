@@ -45,7 +45,8 @@ variable {c : Context p l i code} {initial t : Machine}
 
 theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s) :
     ∃ t es, Chain (Step c) (lastBlocks l.isa) s es t ∧
-      Returned l initial t ∧ Functional l i (ramView p initial) (ramView p t) := by
+      Recorded c initial [.body (returnTrace initial c.base)] es ∧
+    Returned l initial t ∧ Functional l i (ramView p initial) (ramView p t) := by
   have o := h.origin
   have kept := ready.arrived.resident
   have sp := ready.live.sp
@@ -70,16 +71,18 @@ theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s)
       exact advance_other _ _ _ _ _ (by decide) (by decide) (by decide)
   have step := o.body (n := 16) path rfl
   rw [o.a]
-  exact ⟨t,_,Chain.single step,⟨pc,top,value,regs,fields.trans kept.fields⟩,result⟩
+  exact ⟨t,_,Chain.single step,.cons (.body rfl) .nil,⟨pc,top,value,regs,fields.trans kept.fields⟩,result⟩
 
 theorem run_whole (h : Invocation c initial) :
-    ∃ t es, Execution c initial es t ∧ Returned l initial t ∧
+    ∃ t es, Execution c initial es t ∧
+      Recorded c initial (labels c.base l initial i) es ∧ Returned l initial t ∧
       Functional l i (ramView p initial) (ramView p t) := by
-  obtain ⟨_,_,start,ready⟩ := before_return h.origin h.prepare h.encoder h.queue
-  obtain ⟨t,_,finish,abi,result⟩ := return_segment h ready
-  exact ⟨t,_,start.append finish,abi,result⟩
+  obtain ⟨_,_,start,early,ready⟩ := before_return h.origin h.prepare h.encoder h.queue
+  obtain ⟨t,_,finish,late,abi,result⟩ := return_segment h ready
+  exact ⟨t,_,start.append finish,early.append late,abi,result⟩
 
 theorem correct {es : List Event} (h : Invocation c initial) (run : Execution c initial es t) :
+      Recorded c initial (labels c.base l initial i) es ∧
     Returned l initial t ∧ Functional l i (ramView p initial) (ramView p t) := by
   obtain ⟨_,_,path,post⟩ := run_whole h
   obtain ⟨rfl,rfl⟩ := execution_unique run path
