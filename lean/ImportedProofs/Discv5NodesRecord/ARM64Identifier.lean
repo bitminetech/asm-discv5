@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64StageLoad
 import Proofs.Discv5NodesRecordEffects
 import Proofs.Discv5NodesRecordARM64StageCalls
 import Proofs.Discv5NodesRecordARM64Stage
@@ -29,8 +30,9 @@ set_option maxHeartbeats 4500000 in
 theorem Checkpoint.stage_identifier (proof : Equal Copy.ARM64.requirements)
     (resume : Checkpoint d s u r 80) (v : l.Valid)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
-    (entry : Copy.ARM64.Entry (sendIdentifier l s.pc u)) :
+    (load : StageLoad l s) :
     let c := sendIdentifier l s.pc u
+    Copy.ARM64.Entry c ∧
     ∃ t trace, Replay s.pc (continuation s) u (identifierTrace s.pc) c ∧
       Copy.ARM64.Completed c t trace ∧
       trace.length = Target.arm64.copySteps 32 ∧
@@ -39,6 +41,11 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.ARM64.requirements)
   intro c
   have cursor : Cursor s 80 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have path := send_identifier h.save cursor resume.work
+  have keep : Retained l s c := ⟨resume.retained.cells,resume.retained.perm⟩
+  have entry : Copy.ARM64.Entry c :=
+    stage_access (f := .identifier) v h load keep resume.reads rfl resume.live
+      (Field.id_dest l).symm (Field.id_source l).symm rfl resume.sp rfl
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,kept,steps,frame,perm,data⟩ :=
     stage_run (l := l) (f := .identifier) (s := c) proof v
       (Field.id_dest l).symm (Field.id_source l).symm rfl entry

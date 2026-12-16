@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64StageLoad
 import Proofs.Discv5NodesRecordEffects
 import Proofs.Discv5NodesRecordRISCV64StageCalls
 import Proofs.Discv5NodesRecordRISCV64Stage
@@ -38,8 +39,9 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.RISCV64.requirements)
     (aligned : Sail.BitVec.access (childPC base .copy) 0 = 0#1)
     (distinct : ∀ a b, l.workspace.Contains a → l.view.Contains b → p.physical a = p.physical b → a = b)
     (apart : ∀ a b, FixedByte l a → l.view.Contains b → p.physical b ≠ p.physical a)
-    (entry : Copy.RISCV64.Entry (copyPlacement p) (childPC base .copy) (sendIdentifier l base u)) :
+    (load : StageLoad l p s base) :
     let c := sendIdentifier l base u
+    Copy.RISCV64.Entry (copyPlacement p) (childPC base .copy) c ∧
     ∃ t trace, BodyReplay base (link s) u (identifierTrace base) c ∧
       Copy.RISCV64.Call (childPC base .copy) c t trace ∧
       trace.length = Target.riscv64.copySteps 32 ∧
@@ -58,6 +60,14 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.RISCV64.requirements)
       repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     all_goals exact advance_value _ _ _ _ (by decide)
   obtain ⟨ret,dst,src,len,bufferAt,stable⟩ := args
+  have before := after_local resume.live kc (show c.mem = u.mem from rfl)
+  have keptIn : Retained l p base s c := ⟨resume.retained.cells⟩
+  have saved : c.regs.get? .x2 = some l.childSP := (congrArg Prod.fst stable).trans resume.sp
+  have pcIn : c.regs.get? .PC = some (childPC base .copy) := read_put _ _ _
+  have entry : Copy.RISCV64.Entry (copyPlacement p) (childPC base .copy) c :=
+    stage_access (f := .identifier) v h load keptIn before pcIn
+      (by rw [Field.id_dest]; exact dst) (by rw [Field.id_source]; exact src) len saved ret
+  refine ⟨entry,?_⟩
   have dest : pointer c = (Field.identifier.dest l).base := by simp [pointer,dst,Field.id_dest]
   have source : sourcePointer c = (Field.identifier.source l).base := by simp [sourcePointer,src,Field.id_source]
   have width : (Copy.RISCV64.count c).toNat = Field.identifier.width := by simp [Copy.RISCV64.count,len,Field.width]
@@ -93,7 +103,6 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.RISCV64.requirements)
   have safety := proof.memorySafety
   simp only [Copy.RISCV64.requirements] at safety
   have ram := (safety _ _ _ _ _ entry done).2.2.2.2
-  have before := after_local resume.live kc (show c.mem = u.mem from rfl)
   have live : Live p s t := ⟨before.1.trans (copy_child_kept kept),before.2.trans ram⟩
   have pc : t.regs.get? .PC = some (sitePC base 105) := by simpa [Copy.RISCV64.link,ret] using done.returns
   simp only [scanFrame,Prod.mk.injEq] at stable

@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64StageLoad
 import Proofs.Discv5NodesRecordEffects
 import Proofs.Discv5NodesRecordARM64StageCalls
 import Proofs.Discv5NodesRecordARM64Stage
@@ -30,8 +31,9 @@ theorem Checkpoint.stage_key (proof : Equal Copy.ARM64.requirements)
     (resume : Checkpoint d s u r 87) (v : l.Valid)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     (buffer : u.readReg64 (.gpr 22) = l.view.base)
-    (entry : Copy.ARM64.Entry (sendKey l s.pc u)) :
+    (load : StageLoad l s) :
     let c := sendKey l s.pc u
+    Copy.ARM64.Entry c ∧
     ∃ t trace, Replay s.pc (continuation s) u (keyTrace s.pc) c ∧
       Copy.ARM64.Completed c t trace ∧
       trace.length = Target.arm64.copySteps 33 ∧
@@ -40,6 +42,11 @@ theorem Checkpoint.stage_key (proof : Equal Copy.ARM64.requirements)
   intro c
   have cursor : Cursor s 87 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have path := send_key h.save cursor resume.work buffer
+  have keep : Retained l s c := ⟨resume.retained.cells,resume.retained.perm⟩
+  have entry : Copy.ARM64.Entry c :=
+    stage_access (f := .key) v h load keep resume.reads rfl resume.live
+      (Field.key_dest l).symm (Field.key_source l).symm rfl resume.sp rfl
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,kept,steps,frame,perm,data⟩ :=
     stage_run (l := l) (f := .key) (s := c) proof v
       (Field.key_dest l).symm (Field.key_source l).symm rfl entry

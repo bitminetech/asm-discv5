@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64StageLoad
 import Proofs.Discv5NodesRecordEffects
 import Proofs.Discv5NodesRecordX86_64StageCalls
 import Proofs.Discv5NodesRecordX86_64Stage
@@ -32,8 +33,9 @@ theorem Checkpoint.stage_key (proof : Equal Copy.X86_64.requirements)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     (buffer : u.regs.r13 = l.view.base)
     {g : Copy.X86_64.Grants} (valid : canonical (childPC s.rip .copy) = true)
-    (entry : Copy.X86_64.Entry g (sendKey l s.rip u)) :
+    (load : StageLoad l g s) :
     let c := sendKey l s.rip u
+    Copy.X86_64.Entry g c ∧
     ∃ t trace, Replay s.rip (continuation s) u (keyTrace l s.rip) c ∧
       Copy.X86_64.Completed c t trace ∧
       trace.length = Target.x86_64.copySteps 33 ∧
@@ -58,6 +60,14 @@ theorem Checkpoint.stage_key (proof : Equal Copy.X86_64.requirements)
   obtain ⟨sp0,w0,q0,r0,b0,ambient0,left,right,len⟩ := machine
   have pushed : Linked l u c (sitePC s.rip 78) := by
     exact congrArg (fun addr => u.mem.writeSize .q addr (sitePC s.rip 78)) link
+  have retainedIn : Retained d s c :=
+    ⟨fun a out => (pushed.outside v h.target a out.link).trans (resume.retained.cells a out)⟩
+  have df : c.flags.df = s.flags.df :=
+    congrArg (fun z => z.2.2.2.2.2) ((platform_of_node ambient0).trans resume.platform)
+  have entry : Copy.X86_64.Entry g c :=
+    stage_access (f := .key) v h load retainedIn df rfl resume.live left right rfl sp0 (pushed.return_pc sp0)
+  refine ⟨entry,?_⟩
+  change Copy.X86_64.Entry g (sendKey l s.rip u) at entry
   generalize hc : sendKey l s.rip u = child at entry path
   change c = child at hc
   rw [hc] at sp0 w0 q0 r0 b0 ambient0 left right len pushed ⊢
