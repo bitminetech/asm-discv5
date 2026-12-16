@@ -102,10 +102,11 @@ private theorem wrapper_observations {base : Addr} (call : Invocation base) {s o
         exact wrapper_held call _ (by omega)
     · exact ih (perms.preserved (op.permissions s)) group later a member
 
-private theorem ctr_observations {base : Addr} (call : Invocation base) {s out : CPU}
-    {groups : List (List Access)} (run : CtrNativeRun (aesBase base) s groups out)
-    (perms : ScopedPermissions call.scope s.mem) (code : CtrCodeLoaded (aesBase base) s.mem) :
-    Observed call.scope groups := by
+theorem ctr_observations {base : Addr} {scope : BorrowScope}
+    (owned : ∀ p, Crypto.AES128CTR.RISCV64.codeBytes base p → scope.protected p) {s out : CPU}
+    {groups : List (List Access)} (run : CtrNativeRun base s groups out)
+    (perms : ScopedPermissions scope s.mem) (code : CtrCodeLoaded base s.mem) :
+    Observed scope groups := by
   induction run with
   | nil => simp [Observed]
   | @step s out r op tail fetched allowed _ ih =>
@@ -113,18 +114,18 @@ private theorem ctr_observations {base : Addr} (call : Invocation base) {s out :
     rcases List.mem_cons.mp atGroup with rfl | later
     · apply transport (permitted_access_borrow perms _ (List.all_eq_true.mp allowed _ member))
       · exact fun p n eq => ctr_fetch_pc (eq ▸ member)
-      · let offset := (s.pc - r.address (aesBase base)).toNat
-        have atPC : s.pc = r.address (aesBase base) + BitVec.ofNat 64 offset :=
+      · let offset := (s.pc - r.address base).toNat
+        have atPC : s.pc = r.address base + BitVec.ofNat 64 offset :=
           (Crypto.ARM64.Imported.address_reconstruct _ _).symm
         obtain ⟨expected, parsed, _⟩ := Option.bind_eq_some_iff.mp fetched
         have parse : r.decode offset = some op := by
-          have same := Option.some.inj ((r.fetch_loaded code atPC (s.pc - r.address (aesBase base)).isLt parsed).symm.trans fetched)
+          have same := Option.some.inj ((r.fetch_loaded code atPC (s.pc - r.address base).isLt parsed).symm.trans fetched)
           simpa only [← same] using parsed
         have fits := r.decode_extent parse
         have minimum := Discv5.SendWhoareyou.RISCV64.ctr_decoded_width parse
         intro j within
         rw [atPC, BitVec.add_assoc, ← BitVec.ofNat_add]
-        exact cipher_held call r _ (by omega)
+        exact owned _ ⟨r,offset + j,by omega,rfl⟩
     · exact ih (perms.preserved (op.permissions s)) (code.after_step allowed) group later a member
 
 private theorem ghash_fetch_pc {s : CPU} {op : GhashOp} {p : Addr} {n : Nat}
@@ -174,7 +175,8 @@ theorem NativePath.native_observations {base : Addr} {call : Invocation base} {s
     exact (List.mem_append.mp member).elim (wrapper_observations _ run perms group) (ih group)
   | aes run perms code _ _ ih =>
     intro group member
-    exact (List.mem_append.mp member).elim (ctr_observations _ run perms code group) (ih group)
+    exact (List.mem_append.mp member).elim (ctr_observations
+      (fun p ⟨r,i,fit,eq⟩ => eq ▸ cipher_held call r i fit) run perms code group) (ih group)
   | hash run perms code grants _ _ ih =>
     intro group member
     exact (List.mem_append.mp member).elim (hash_observations _ run perms code grants group) (ih group)
