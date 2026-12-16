@@ -1,7 +1,10 @@
 import Proofs.Discv5NodesRecordList
 import Proofs.Discv5NodesRecordRISCV64Total
 
+import Proofs.Discv5OnAddNodeRISCV64Registers
+
 namespace Discv5.NodesRecord.RISCV64
+open Discv5.OnAddNode.RISCV64 (Present Extends)
 open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
 open Discv5.Baseline Discv5.RISCV64.LinuxRAM Discv5.RISCV64.LinkedFetch
 open Discv5.LogDistance.RISCV64 (Machine Site Encoding link)
@@ -45,7 +48,38 @@ theorem HeaderEntry.length_after (v : l.Valid) (h : HeaderEntry l p s base)
   simp only [view,mem]
   exact congrArg (fun o : Option (BitVec 8) => o.getD 0) same
 
+def PreservesFixed (s t : Machine) :=
+  ∀ r, Copy.RISCV64.WritableRegister r = false → Present s r → Present t r
+
+theorem checked_domain (l : Layout) (p : Placement) (s : Machine) (base : Address) :
+    Extends s (checked l p s base) := by
+  unfold checked guarded guardCompare guardMoves branchState
+  exact ((((((((Extends.push p s base 13).advance _ .x26 _).advance _ .x9 _).advance _ .x18 _).advance
+    _ .x19 _).advance _ .x5 _).advance _ .x17 _).putReg .nextPC _).putReg .PC _
+
+theorem measured_domain {u b : Machine} {n k : Address}
+    (prior : Extends s u) (loop : Counted (tested u base n) b base k) :
+    PreservesFixed s (measured b base (total n)) := by
+  have test : Extends s (tested u base n) := by
+    unfold tested initialized branchState
+    exact ((((prior.advance _ .x7 _).advance _ .x21 _).advance _ .x17 _).putReg .nextPC _).putReg .PC _
+  have last : Extends b (measured b base (total n)) := by
+    unfold measured branchState
+    exact ((((Extends.refl b).advance _ .x22 _).advance _ .x17 _).putReg .nextPC _).putReg .PC _
+  intro r fixed found
+  apply last r
+  by_cases eq : r = .x21
+  · subst r
+    exact ⟨_,loop.counter⟩
+  have pc : r ≠ .PC := by intro h; subst r; contradiction
+  have np : r ≠ .nextPC := by intro h; subst r; contradiction
+  have tmp : r ≠ .x5 := by intro h; subst r; contradiction
+  unfold Present
+  rw [loop.rest r pc np tmp eq]
+  exact test r found
+
 structure Measured (l : Layout) (p : Placement) (s t : Machine) (base n : Address) : Prop where
+  domain : PreservesFixed s t
   live : Live p s t
   loaded : ImageMapped (view p t) base linkedBytes
   pc : t.regs.get? .PC = some (sitePC base (totalTarget (total n)))
@@ -91,7 +125,7 @@ theorem after_measure (b : Machine) (base size : Address) :
 set_option maxHeartbeats 1200000 in
 theorem inspect_from {u : Machine} (v : l.Valid) (h : HeaderEntry l p s base) (d : Descriptor l)
     (length : mappedBytes (view p s) (l.item.base+16#64) 8 = d.length)
-    (live : Live p s u) (pc : u.regs.get? .PC = some (sitePC base 21))
+    (domain : Extends s u) (live : Live p s u) (pc : u.regs.get? .PC = some (sitePC base 21))
     (sp : u.regs.get? .x2 = some (stack s).base) (arg : u.regs.get? .x10 = s.regs.get? .x10)
     (mem : u.mem = (pushState p s base 13).mem) (loaded : ImageMapped (view p u) base linkedBytes)
     (item : u.regs.get? .x9 = some l.item.base)
@@ -131,7 +165,7 @@ theorem inspect_from {u : Machine} (v : l.Valid) (h : HeaderEntry l p s base) (d
   obtain ⟨tail,final,atPc⟩ := total_run bc done.pc payload done.counter
   have unchanged : (measured b base (total d.length)).mem = u.mem := done.mem
   obtain ⟨size,rest⟩ := after_measure b base (total d.length)
-  refine ⟨measured b base (total d.length),body.append (mid.append tail),after_local live
+  refine ⟨measured b base (total d.length),body.append (mid.append tail),measured_domain domain done,after_local live
     (kept.trans (done.live.trans final)) unchanged,image_same loaded unchanged,atPc,unchanged.trans mem,
     ?_,?_,?_,?_,?_,?_,size,?_⟩
   · exact (rest .x2 (by decide) (by decide) (by decide) (by decide)).trans
@@ -154,7 +188,7 @@ theorem inspect (v : l.Valid) (h : HeaderEntry l p s base) (d : Descriptor l)
   obtain ⟨head,live,pc,sp,arg,mem,loaded⟩ := after_guard v h
   rw [d.list_tag] at pc
   obtain ⟨item,src,ctr,sp',arg',work,atItem,req,look⟩ := inspected_regs l p s base d.length
-  obtain ⟨t,path,done⟩ := inspect_from v h d length live pc sp arg mem loaded item src ctr sp' arg'
+  obtain ⟨t,path,done⟩ := inspect_from v h d length (checked_domain l p s base) live pc sp arg mem loaded item src ctr sp' arg'
     work atItem req look
   exact ⟨t,head.append path,done⟩
 
