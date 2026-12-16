@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ARM64PostHost
 import ImportedProofs.Discv5PacketEncode.ARM64MaskLoader
 import ImportedProofs.Discv5PacketEncode.ARM64DispatchKeep
 
@@ -22,8 +23,7 @@ theorem mask_invoke {s : State} {targets : Children} {calls : CallWords}
     (fit : (⟨base,624⟩ : Discv5.Baseline.Region).Valid)
     (mapped : ∀ q, (⟨base,624⟩ : Discv5.Baseline.Region).Contains q → text q)
     (rel : Relocations base targets calls)
-    (start : Cursor base calls 112 s)
-    (regs : BodyRegisters s l i a) (sp : s.sp = f.workingSP)
+    (initial : AtBody base targets calls l f i a text 112 s)
     (prior : MaskReady s.mem l f i a) :
     let t := ctrArgs s
     let child := dispatchTo t (targets.ctr) (sitePC base Transfer.ctr.resume)
@@ -44,10 +44,14 @@ theorem mask_invoke {s : State} {targets : Children} {calls : CallWords}
       CipherReturn (packetScope l f text).protected f.ctr f.masked child out ∧
       EncodedByteList out.mem f.masked.base (maskList i a) ∧
       Cursor base calls Transfer.ctr.resume out ∧ out.sp = f.workingSP ∧
+      AtBody base targets calls l f i a text 117 out ∧
       Preserved s out ∧ BodyFrame l f text s.mem out.mem ∧
       Masked out.mem l f i a := by
   let t := ctrArgs s
   let child := dispatchTo t (targets.ctr) (sitePC base Transfer.ctr.resume)
+  have regs := initial.regs
+  have sp := initial.stack
+  have start := initial.pc
   intro _ _ rights loadedImage images stable peer tick
   obtain ⟨path,jump,site,atPC,live,mem⟩ :=
     ctr_jump (l := l) (f := f) arch rel start regs.dest regs.head sp
@@ -55,7 +59,12 @@ theorem mask_invoke {s : State} {targets : Children} {calls : CallWords}
   have host := mask_loaded images atPC live
   obtain ⟨out,events,run,bound,trace,access,perms,ret,encoded,cursor,stack,kept,body,result⟩ :=
     mask_at_call w arch sizes fit mapped start.image mem site prior rights loadedImage host stable peer tick
+  have perm : ReturnedRights (packetScope l f text).protected s out :=
+    ⟨perms.permissions,perms.materialized⟩
+  have recovered := initial.host.after_cipher w perm body
+  have resume : AtBody base targets calls l f i a text 117 out :=
+    ⟨recovered,cursor,initial.regs.transport (pushed.trans kept),stack⟩
   exact ⟨path,jump,site,out,events,run,bound,trace,access,perms,ret,encoded,cursor,stack,
-    pushed.trans kept,body,result⟩
+    resume,pushed.trans kept,body,result⟩
 
 end Discv5.PacketEncode.ARM64

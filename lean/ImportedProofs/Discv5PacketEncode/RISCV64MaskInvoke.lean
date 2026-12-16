@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64PostHost
 import ImportedProofs.Discv5PacketEncode.RISCV64MaskLoader
 import ImportedProofs.Discv5PacketEncode.RISCV64DispatchKeep
 
@@ -32,14 +33,12 @@ variable {base : BitVec 64} {l : Layout} {i : Input} {a : Authdata}
 
 open LeanRV64D.Functions Discv5.RISCV64.LinuxRAM
 
-theorem mask_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement} {cpu : CPU} {ordinary : Addr → Prop} {stop : BitVec 64}
+theorem mask_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement} {cpu : CPU} {stop : BitVec 64}
     (w : Workspace l f i text) (arch : f.isa = .riscv64) (sizes : Buffers l i a)
     (fit : (callerCode base).Valid)
     (mapped : ∀ q, (callerCode base).Contains q → text q)
-    (region : ∀ t, Preparing s t → Ready linked p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC linked base 121))
     (loaded : ImageMapped (view p s) base (image linked))
-    (regs : BodyRegisters s l i a) (sp : s.regs.get? .x2 = some f.workingSP)
+    (initial : AtBody linked p base stop l f i a text 121 s)
     (aligned : Sail.BitVec.access (Transfer.ctr.target linked base) 0 = 0#1)
     (zca : let t := ctrArgs s base l.dest l.head f.workingSP
       let u := put t .nextPC (fallPC linked base Transfer.ctr.site)
@@ -50,7 +49,7 @@ theorem mask_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement}
     let child := dispatchTo t (Transfer.ctr.target linked base) (sitePC linked base Transfer.ctr.resume)
     ∀ (_rights : DataRights l f (fun p => cpu.mem.canRead p 1 = true) (fun p => cpu.mem.canWrite p 1 = true))
     (_loadedImage : ∀ p, maskImage (Transfer.ctr.target linked base) p → text p) (_images : MaskLoader (Transfer.ctr.target linked base) cpu)
-    (_platform : PeerPlatform (translation p (packetScope l f text).protected (packetScope l f text).exclusive) ordinary child cpu)
+    (_platform : PeerPlatform (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary child cpu)
     (_virtual : VirtualState (translation p (packetScope l f text).protected (packetScope l f text).exclusive) child cpu) (_tick : Nat),
     BodyReplay linked base stop s (ctrTrace linked s base l.dest l.head f.workingSP) t ∧
     BodyReplay linked base stop t [(t, siteAt linked Transfer.ctr.site)] child ∧
@@ -59,18 +58,23 @@ theorem mask_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement}
       (∀ group ∈ cipherObservations events, ∀ e ∈ group,
         CallAccess (packetScope l f text) (memoryEvent e) ∧
         ∀ peer, EnvironmentAccess (packetScope l f text) peer → ¬DataRace (memoryEvent e) peer) ∧
-      ∀ peers : List (Option (PeerWrite (translation p (packetScope l f text).protected (packetScope l f text).exclusive) ordinary)), peers.length = events.length →
-        ∃ out final asts, PeerLocalPath (translation p (packetScope l f text).protected (packetScope l f text).exclusive) ordinary child peers asts final ∧
-          VirtualState (translation p (packetScope l f text).protected (packetScope l f text).exclusive) final out ∧ SystemRegistersAgree child final ∧ RAMFrame ordinary child final ∧
+      ∀ peers : List (Option (PeerWrite (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary)), peers.length = events.length →
+        ∃ out final asts, PeerLocalPath (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary child peers asts final ∧
+          VirtualState (translation p (packetScope l f text).protected (packetScope l f text).exclusive) final out ∧ SystemRegistersAgree child final ∧ RAMFrame p.ordinary child final ∧
           SamePermission cpu out ∧
           CipherExit p (packetScope l f text).protected f.ctr f.masked (sitePC linked base Transfer.ctr.resume) child final ∧
           EncodedByteList (ramView p final) f.masked.base (maskList i a) ∧
           final.regs.get? .PC = some (sitePC linked base Transfer.ctr.resume) ∧
           ImageMapped (view p final) base (image linked) ∧ final.regs.get? .x2 = some f.workingSP ∧
+          AtBody linked p base stop l f i a text 126 final ∧
           Preserved s final ∧ BodyFrame l f text (ramView p s) (ramView p final) ∧
           Masked (ramView p final) l f i a := by
   let t := ctrArgs s base l.dest l.head f.workingSP
   let child := dispatchTo t (Transfer.ctr.target linked base) (sitePC linked base Transfer.ctr.resume)
+  have regs := initial.regs
+  have sp := initial.stack
+  have pc := initial.pc
+  have region := initial.host.preparing
   intro _ _ rights loadedImage images platform virtual tick
   obtain ⟨path,jump,mem,prep,moved⟩ :=
     ctr_jump (l := l) (f := f) arch region pc regs.dest regs.head sp aligned zca
@@ -95,7 +99,11 @@ theorem mask_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement}
   intro peers eq
   obtain ⟨out,final,asts,replay,after,system,ram,same,ret,encoded,cursor,code,stack,kept,body,result⟩ :=
     run peers eq
+  have enter : Ambient p s child := (prep.ambient p).dispatch _ _
+  have recovered := initial.host.after_cipher (enter.system.trans system) (enter.ram.trans ram) body
+  have resume : AtBody linked p base stop l f i a text 126 final :=
+    ⟨recovered,cursor,initial.regs.transport (pushed.trans kept),stack⟩
   exact ⟨out,final,asts,replay,after,system,ram,same,ret,encoded,cursor,code,stack,
-    pushed.trans kept,body,result⟩
+    resume,pushed.trans kept,body,result⟩
 
 end Discv5.PacketEncode.RISCV64
