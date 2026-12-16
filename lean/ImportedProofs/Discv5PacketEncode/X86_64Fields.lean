@@ -38,41 +38,61 @@ def previous (l : Layout) (s : Cpu) : Field → Prop
   | .idNonce => s.regs.rdi = l.head + 591#64
   | .wireIV => True
 
+def setupField (s : Cpu) : Field → Cpu
+  | .clearIV => clearIVArgs s
+  | .nonce => nonceArgs s
+  | .sender => senderArgs s
+  | .signature => signatureArgs s
+  | .ephemeral => ephemeralArgs s
+  | .idNonce => idNonceArgs s
+  | .wireIV => wireIVArgs s
+
+def fieldSetupTrace (s : Cpu) : Field → List (Cpu × Instr)
+  | .clearIV => clearIVTrace s
+  | .nonce => nonceTrace s
+  | .sender => senderTrace s
+  | .signature => signatureTrace s
+  | .ephemeral => ephemeralTrace s
+  | .idNonce => idNonceTrace s
+  | .wireIV => wireIVTrace s
+
 theorem field_path {base : Val} (f : Field)
     (rel : Relocations base targets calls) (start : Cursor base calls (fieldSite f) s)
     (head : s.regs.rbx = l.head) (out : s.regs.r14 = l.packet.base)
     (before : previous l s f) :
-    ∃ t tr, Path base s tr t ∧ Cursor base calls (fieldTransfer f).site t ∧
+    let t := setupField s f
+    let tr := fieldSetupTrace s f
+    Path base s tr t ∧ Cursor base calls (fieldTransfer f).site t ∧
       t.regs.rdi = f.dst l ∧ t.regs.rsi = f.src l ∧
       t.regs.rdx = f.count ∧ t.mem = s.mem ∧ t.regs.rsp = s.regs.rsp := by
   cases f with
   | clearIV =>
     obtain ⟨run,pc,dst,src,len,keep⟩ := clearIV_path rel start
-    exact ⟨_,_,run,pc,by rw [head] at dst; exact dst,
+    exact ⟨run,pc,by rw [head] at dst; exact dst,
       by rw [head] at src; exact src,len,keep⟩
   | nonce =>
     obtain ⟨run,pc,dst,src,len,keep⟩ := nonce_path rel start
-    exact ⟨_,_,run,pc,by unfold previous at before; rw [before,BitVec.add_assoc] at dst; exact dst,
+    exact ⟨run,pc,by unfold previous at before; rw [before,BitVec.add_assoc] at dst; exact dst,
       by rw [head] at src; exact src,len,keep⟩
   | sender =>
     obtain ⟨run,pc,dst,src,len,keep⟩ := sender_path rel start
-    exact ⟨_,_,run,pc,by unfold previous at before; rw [before] at dst; exact dst,
+    exact ⟨run,pc,by unfold previous at before; rw [before] at dst; exact dst,
       by rw [head] at src; exact src,len,keep⟩
   | signature =>
     obtain ⟨run,pc,dst,src,len,keep⟩ := signature_path rel start
-    exact ⟨_,_,run,pc,by unfold previous at before; rw [before,BitVec.add_assoc] at dst; exact dst,
+    exact ⟨run,pc,by unfold previous at before; rw [before,BitVec.add_assoc] at dst; exact dst,
       by rw [head] at src; exact src,len,keep⟩
   | ephemeral =>
     obtain ⟨run,pc,dst,src,len,keep⟩ := ephemeral_path rel start
-    exact ⟨_,_,run,pc,by unfold previous at before; rw [before] at dst; exact dst,
+    exact ⟨run,pc,by unfold previous at before; rw [before] at dst; exact dst,
       by rw [head] at src; exact src,len,keep⟩
   | idNonce =>
     obtain ⟨run,pc,dst,src,len,keep⟩ := idNonce_path rel start
-    exact ⟨_,_,run,pc,by unfold previous at before; rw [before] at dst; exact dst,
+    exact ⟨run,pc,by unfold previous at before; rw [before] at dst; exact dst,
       by rw [head] at src; exact src,len,keep⟩
   | wireIV =>
     obtain ⟨run,pc,dst,src,len,keep⟩ := wireIV_path rel start
-    exact ⟨_,_,run,pc,by rw [out] at dst; exact dst,
+    exact ⟨run,pc,by rw [out] at dst; exact dst,
       by rw [head] at src; exact src,len,keep⟩
 
 end Discv5.PacketEncode.X86_64
