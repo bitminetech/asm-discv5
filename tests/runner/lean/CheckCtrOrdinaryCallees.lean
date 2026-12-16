@@ -71,7 +71,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
-  let reply := flags == ["--reply"]
+  let talk := flags == ["--talk"]
+  let reply := flags == ["--reply"] || talk
   let message := flags == ["--send-message"] || reply
   let encoder := flags == ["--packet-encode"] || message
   let loadBE := flags == ["--load-be"]
@@ -95,6 +96,12 @@ def main (args : List String) : IO Unit := do
   let roots := roots ++ (if !reply then [] else
     [s!"{namespaceName}.discv5_msg_finish.equal".toName,
      s!"{namespaceName}.discv5_rlp_header.equal".toName, `Discv5.MsgFinish.ethlib_message_body])
+  let modules := modules ++ (if !talk then [] else
+    [s!"Equal.Discv5ReqidOut{suffix}".toName, s!"Equal.Discv5RLPBytes{suffix}".toName,
+     `Proofs.Discv5RLPBytesEthLib])
+  let roots := roots ++ (if !talk then [] else
+    [s!"{namespaceName}.discv5_reqid_out.equal".toName,
+     s!"{namespaceName}.discv5_rlp_bytes.equal".toName, `Discv5.RLPBytes.ethlib_equivalent])
   let modules := modules ++ (if !loadBE then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
   let roots := roots ++ (if !loadBE then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
   let roots := roots ++ (if loadBE && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])

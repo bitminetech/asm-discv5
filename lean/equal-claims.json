@@ -3104,6 +3104,50 @@
       "proofModule": "Equal.Discv5ReplyRISCV64"
     },
     {
+      "function": "discv5_on_talkreq",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 88,
+      "localCalls": [
+        {"function": "discv5_reqid_out", "offset": 32},
+        {"function": "discv5_reply", "offset": 56}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnTalkReqARM64",
+      "requirements": "Discv5.OnTalkReq.ARM64.requirements",
+      "proofModule": "Equal.Discv5OnTalkReqARM64"
+    },
+    {
+      "function": "discv5_on_talkreq",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 57,
+      "localCalls": [
+        {"function": "discv5_reqid_out", "offset": 17},
+        {"function": "discv5_reply", "offset": 37}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnTalkReqX86_64",
+      "requirements": "Discv5.OnTalkReq.X86_64.requirements",
+      "proofModule": "Equal.Discv5OnTalkReqX86_64"
+    },
+    {
+      "function": "discv5_on_talkreq",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 84,
+      "localCalls": [
+        {"function": "discv5_reqid_out", "offset": 30},
+        {"function": "discv5_reply", "offset": 50}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnTalkReqRISCV64",
+      "requirements": "Discv5.OnTalkReq.RISCV64.requirements",
+      "proofModule": "Equal.Discv5OnTalkReqRISCV64"
+    },
+    {
       "function": "discv5_request_match",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

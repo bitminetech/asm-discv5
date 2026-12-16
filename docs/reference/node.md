@@ -2386,9 +2386,16 @@ discv5_on_talkreq(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply the live receive state, peer, endpoint, queue and mappings required by `discv5_reply`. Grant at least 65536 bytes of scratch independently of the stored size. The old payload and plaintext bytes may be arbitrary.
+- Place the validated request ID at scratch offset 64 and its length from zero through eight at offset 72 as a little-endian u64. As in `discv5_reqid_out`, the ID and its length are public.
+- Supply the execution and timing profile in the expected statement. Keep code stable and exclude conflicting access to private data and stack throughout the call. Keep keys, nonce and spills private. Release only an accounted SEND after a successful enclosing step.
+
 ### Function does
 
-- Sends TALKRESP [request-id, ""]: the node serves no talk protocol.
+- Calls `discv5_reqid_out` and appends the RLP empty byte string at its returned pointer. Calls `discv5_reply` with type 6 and the new end pointer. The plaintext matches [EthLib TALKRESP](../../lean/ImportedProofs/Discv5OnTalkReq/Ref.lean) with the original ID and an empty response.
+- Applies the session, generator and queue effects of `discv5_reply`, including the session-miss probe and the case where no SEND fits.
 
 ### Function never
 
@@ -2397,6 +2404,7 @@ discv5_on_talkreq(scratch) -> nothing
 ### Limits
 
 - Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Including nested calls, reserve 4176 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4272 bytes on ARM64 or 4400 bytes on RISC-V.
 
 ### ABI
 

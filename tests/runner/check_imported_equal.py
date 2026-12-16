@@ -1485,7 +1485,7 @@ def reply_scalar_source(trusted, root):
     return relative
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1498,6 +1498,12 @@ def encode_plan(trusted, isa, *, message=False, reply=False):
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if talk:
+        if not reply:
+            raise ValueError("OnTalkReq needs the Reply provider")
+        todo.append(f"Requirements.Discv5OnTalkReq{arch}")
+        joint.update((f"Equal.Discv5Reply{arch}", f"Requirements.Discv5Reply{arch}"))
+        native.update((f"Equal.Discv5ReqidOut{arch}", f"Equal.Discv5RLPBytes{arch}"))
     if reply:
         if not message:
             raise ValueError("Reply needs the SendMessage provider")
@@ -1533,7 +1539,8 @@ def encode_plan(trusted, isa, *, message=False, reply=False):
     return native, supplier, graph
 
 
-def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *, message=False, reply=False):
+def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
+                      message=False, reply=False, talk=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1564,7 +1571,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     pinned_source(crypto, trusted, spec, native_pin=crypto)
 
     if encoder:
-        _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply)
+        _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1690,7 +1697,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                            leaf.get("checkedRoot", leaf["theorem"]),
                                            leaf["requirements"], consumer], check=True)
         if message:
-            sender = f"Requirements.Discv5{'Reply' if reply else 'SendMessage'}{isa.upper()}"
+            sender = f"Requirements.Discv5{'OnTalkReq' if talk else 'Reply' if reply else 'SendMessage'}{isa.upper()}"
             subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
                                            "--namespaced", str(packet), path, sender], check=True)
             subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
@@ -1699,7 +1706,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                            check=True)
         subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
                                        lean_path, path, isa,
-                                       "--reply" if reply else "--send-message" if message else "--packet-encode"],
+                                       "--talk" if talk else "--reply" if reply else
+                                       "--send-message" if message else "--packet-encode"],
                        check=True)
         return crypto, path
 

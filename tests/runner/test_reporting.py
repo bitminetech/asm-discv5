@@ -375,9 +375,12 @@ class Reporting(unittest.TestCase):
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_reply", "discv5_send_message", "discv5_packet_encode"})
+                                 {"discv5_on_talkreq", "discv5_reply", "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
                 reply, = (c for c in owned if c["function"] == "discv5_reply")
+                talk, = (c for c in owned if c["function"] == "discv5_on_talkreq")
+                self.assertNotIn(talk, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in talk["localCalls"]], ["discv5_reqid_out", "discv5_reply"])
                 self.assertNotIn(reply, check["owned_claims"](registered, isa))
                 self.assertEqual([c["function"] for c in reply["localCalls"]],
                                  ["discv5_msg_finish", "discv5_send_message"])
@@ -397,6 +400,17 @@ class Reporting(unittest.TestCase):
                 native, supplier, graph = check["IMPORTED"]["encode_plan"](ROOT, isa, message=True, reply=True)
                 self.assertIn(reply["expectedModule"], graph)
                 self.assertNotIn(reply["proofModule"], graph)
+                talk_deps, = (children for c, children in check["proof_order"](claims) if c == talk)
+                self.assertEqual({c["function"] for c in talk_deps},
+                                 {c["function"] for c in reply_deps} |
+                                 {"discv5_reply", "discv5_reqid_out", "discv5_rlp_bytes"})
+                native, supplier, graph = check["IMPORTED"]["encode_plan"](
+                    ROOT, isa, message=True, reply=True, talk=True)
+                self.assertIn(talk["expectedModule"], graph)
+                self.assertNotIn(talk["proofModule"], graph)
+                self.assertIn(reply["proofModule"], graph)
+                self.assertIn(f"Equal.Discv5ReqidOut{isa.upper()}", native)
+                self.assertIn(f"Equal.Discv5RLPBytes{isa.upper()}", native)
                 self.assertIn(f"Equal.Discv5MsgFinish{isa.upper()}", native)
                 self.assertIn("Proofs.Discv5MsgFinishEthLibMessage", native)
                 self.assertTrue(native.isdisjoint(supplier | set(graph)))
