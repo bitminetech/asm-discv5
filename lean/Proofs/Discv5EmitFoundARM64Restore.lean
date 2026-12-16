@@ -149,7 +149,7 @@ def returnReady (initial s : State) : State :=
   (((s.writeReg64 .sp initial.sp).writeReg64 (.gpr 29) (initial.readReg64 (.gpr 29))).writeReg64
     .lr (continuation initial)).setPC (sitePC initial.pc 34)
 
-private theorem topPair {actual : Nat} {initial s : State} (entry : Entry actual initial) (cursor : AfterCursor initial 33 s) :
+theorem topPair {actual : Nat} {initial s : State} (entry : Entry actual initial) (cursor : AfterCursor initial 33 s) :
     Replay initial.pc (continuation initial) s [⟨sitePC initial.pc 33, some ((stack initial).base, 16), none⟩]
       (returnReady initial s) := by
   have aligned : s.spAligned = true := sp_aligned (by rw [cursor.sp]; exact stack_aligned entry)
