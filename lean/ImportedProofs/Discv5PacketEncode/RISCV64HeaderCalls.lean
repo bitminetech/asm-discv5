@@ -38,7 +38,9 @@ theorem header_protocol (start : HeaderAt linked p base l f i a .protocol xs s)
   obtain ⟨path,t,tr,effect,resume,code,ptr,stack,kept,frame,after⟩ :=
     clear_protocol proof w region start.pc.1 start.ptr
       literal apart bytes inject pos start.bytes rights
-  exact ⟨_,t,start.advance (.copy path effect) ⟨resume,code⟩ stack kept frame ptr after⟩
+  exact ⟨_,t,start.advance (.copy path effect) ⟨resume,code⟩ stack kept
+    ((protocol_entry_ambient (p := p) (linked := linked) (base := base) s).trans
+      (copy_ambient effect)) frame ptr after⟩
 
 theorem header_record (start : HeaderAt linked p base l f i a .record xs s)
     (proof : Equal Copy.RISCV64.requirements)
@@ -55,7 +57,9 @@ theorem header_record (start : HeaderAt linked p base l f i a .record xs s)
   obtain ⟨path,t,tr,effect,resume,code,_,stack,kept,frame,after⟩ :=
     clear_record proof w use region read start.pc.1 start.regs.head start.ptr
       ready inject pos start.bytes rights
-  exact ⟨_,t,start.advance (.copy path effect) ⟨resume,code⟩ stack kept frame trivial after⟩
+  exact ⟨_,t,start.advance (.copy path effect) ⟨resume,code⟩ stack kept
+    ((record_entry_ambient (p := p) (linked := linked) (base := base) s l).trans
+      (copy_ambient effect)) frame trivial after⟩
 
 theorem header_sequence (start : HeaderAt linked p base l f i a .sequence xs s)
     (proof : Equal StoreBE.RISCV64.requirements)
@@ -73,6 +77,8 @@ theorem header_sequence (start : HeaderAt linked p base l f i a .sequence xs s)
   obtain ⟨path,t,tr,effect,resume,code,stack,kept,frame,after⟩ :=
     write_sequence proof region start.pc.1 start.regs.head grant start.ptr
       who w unique start.sp rights aligned zca pos start.bytes
-  exact ⟨_,t,start.advance (.sequence path effect) ⟨resume,code⟩ stack kept frame trivial after⟩
+  exact ⟨_,t,start.advance (.sequence path effect) ⟨resume,code⟩ stack kept
+    ((sequence_entry_ambient (p := p) (linked := linked) (base := base) s i.sequence.toBitVec).trans
+      (sequence_ambient effect)) frame trivial after⟩
 
 end Discv5.PacketEncode.RISCV64

@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64CallAmbient
 import ImportedProofs.Discv5PacketEncode.Walk
 import ImportedProofs.Discv5PacketEncode.RISCV64ClearField
 import ImportedProofs.Discv5PacketEncode.RISCV64SeqRun
@@ -96,6 +97,7 @@ structure HeaderBlock (linked : LinkedImage) (p : Placement) (base stop : Addres
   start : ∃ xs, HeaderAt linked p base l f i a j xs s
   replay : BlockReplay linked p base stop s event t
   kept : Preserved s t
+  ambient : Ambient p s t
   frame : BodyFrame l f text (ramView p s) (ramView p t)
   stack : t.regs.get? .x2 = s.regs.get? .x2
 
@@ -106,11 +108,12 @@ theorem HeaderAt.advance (start : HeaderAt linked p base l f i a j xs s)
     (pc : t.regs.get? .PC = some (sitePC linked base (headerSite next)) ∧
     ImageMapped (view p t) base (image linked))
     (stack : t.regs.get? .x2 = s.regs.get? .x2) (kept : Preserved s t)
+    (ambient : Ambient p s t)
     (frame : BodyFrame l f text (ramView p s) (ramView p t))
     (ptr : headerPointer l t next) (bytes : ClearPrefix (ramView p t) l i ys) :
     HeaderBlock linked p base stop l f i a text j s event t ∧
     HeaderAt linked p base l f i a next ys t :=
-  ⟨⟨⟨xs,start⟩,replay,kept,frame,stack⟩,
+  ⟨⟨⟨xs,start⟩,replay,kept,ambient,frame,stack⟩,
     pc,start.regs.transport kept,stack.trans start.sp,
     ptr,bytes⟩
 

@@ -37,7 +37,9 @@ theorem header_protocol (start : HeaderAt base calls l f i a .protocol xs s)
   obtain ⟨path,t,tr,effect,resume,ptr,stack,kept,frame,after⟩ :=
     clear_protocol proof w rel start.pc start.ptr
       literal apart bytes arch start.sp pos start.bytes rights
-  exact ⟨_,t,start.advance arch (.copy path effect) resume stack kept frame ptr after⟩
+  exact ⟨_,t,start.advance arch (.copy path effect) resume stack kept
+    ((protocol_entry_ambient (p := p) (base := base) s).trans
+      (copy_ambient effect)) frame ptr after⟩
 
 theorem header_record (start : HeaderAt base calls l f i a .record xs s)
     (proof : Equal Copy.X86_64.requirements)
@@ -51,7 +53,9 @@ theorem header_record (start : HeaderAt base calls l f i a .record xs s)
   obtain ⟨path,t,tr,effect,resume,_,stack,kept,frame,after⟩ :=
     clear_record proof w use rel start.pc start.regs.head start.ptr
       arch start.sp pos start.bytes rights
-  exact ⟨_,t,start.advance arch (.copy path effect) resume stack kept frame trivial after⟩
+  exact ⟨_,t,start.advance arch (.copy path effect) resume stack kept
+    ((record_entry_ambient (p := p) (base := base) s l).trans
+      (copy_ambient effect)) frame trivial after⟩
 
 theorem header_sequence (start : HeaderAt base calls l f i a .sequence xs s)
     (proof : Equal StoreBE.X86_64.requirements)
@@ -65,6 +69,8 @@ theorem header_sequence (start : HeaderAt base calls l f i a .sequence xs s)
   obtain ⟨path,t,tr,effect,resume,stack,kept,frame,after⟩ :=
     write_sequence proof rel start.pc start.regs.head start.ptr
       who w arch start.sp rights pos start.bytes
-  exact ⟨_,t,start.advance arch (.sequence path effect) resume stack kept frame trivial after⟩
+  exact ⟨_,t,start.advance arch (.sequence path effect) resume stack kept
+    ((sequence_entry_ambient (p := p) (base := base) s i.sequence.toBitVec).trans
+      (sequence_ambient effect)) frame trivial after⟩
 
 end Discv5.PacketEncode.X86_64

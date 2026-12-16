@@ -38,7 +38,7 @@ theorem header_regular (start : HeaderAt base calls l f i a .identity xs s)
   have ptr : headerPointer l t .sender := by
     exact start.ptr
   exact ⟨_,t,start.advance (.straight path) resume rfl kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    ⟨rfl,rfl,.refl _⟩ (BodyFrame.refl w _) ptr start.bytes⟩
 
 theorem header_challenge (start : HeaderAt base calls l f i a .identity xs s)
     (w : Workspace l f i text)
@@ -57,7 +57,7 @@ theorem header_challenge (start : HeaderAt base calls l f i a .identity xs s)
   have ptr : headerPointer l t .idNonce := by
     exact start.ptr
   exact ⟨_,t,start.advance (.straight path) resume rfl kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    ⟨rfl,rfl,.refl _⟩ (BodyFrame.refl w _) ptr start.bytes⟩
 
 theorem header_message (start : HeaderAt base calls l f i a .afterSender xs s)
     (w : Workspace l f i text)
@@ -76,7 +76,7 @@ theorem header_message (start : HeaderAt base calls l f i a .afterSender xs s)
   have ptr : headerPointer l t .publish := by
     trivial
   exact ⟨_,t,start.advance (.straight path) resume rfl kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    ⟨rfl,rfl,.refl _⟩ (BodyFrame.refl w _) ptr start.bytes⟩
 
 theorem header_handshake (start : HeaderAt base calls l f i a .afterSender xs s)
     (w : Workspace l f i text)
@@ -95,7 +95,7 @@ theorem header_handshake (start : HeaderAt base calls l f i a .afterSender xs s)
   have ptr : headerPointer l t .authWidths := by
     exact start.ptr
   exact ⟨_,t,start.advance (.straight path) resume rfl kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    ⟨rfl,rfl,.refl _⟩ (BodyFrame.refl w _) ptr start.bytes⟩
 
 theorem header_skip (start : HeaderAt base calls l f i a .skip xs s)
     (w : Workspace l f i text)
@@ -109,6 +109,6 @@ theorem header_skip (start : HeaderAt base calls l f i a .skip xs s)
   have ptr : headerPointer l t .publish := by
     trivial
   exact ⟨_,t,start.advance (.straight path) resume rfl kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    ⟨rfl,rfl,.refl _⟩ (BodyFrame.refl w _) ptr start.bytes⟩
 
 end Discv5.PacketEncode.ARM64

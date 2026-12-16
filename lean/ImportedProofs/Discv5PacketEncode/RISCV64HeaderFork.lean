@@ -44,7 +44,7 @@ theorem header_regular (start : HeaderAt linked p base l f i a .identity xs s)
     have h := start.ptr
     simpa [headerPointer,t,branchState,advanceData,read_put_other] using h
   exact ⟨_,t,start.advance (.straight path) ⟨resume,start.pc.2⟩ stack kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    (((Ambient.refl p s).data _ .x17 _ (by decide)).branch _) (BodyFrame.refl w _) ptr start.bytes⟩
 
 theorem header_challenge (start : HeaderAt linked p base l f i a .identity xs s)
     (w : Workspace l f i text)
@@ -65,7 +65,7 @@ theorem header_challenge (start : HeaderAt linked p base l f i a .identity xs s)
     have h := start.ptr
     simpa [headerPointer,t,branchState,advanceData,read_put_other] using h
   exact ⟨_,t,start.advance (.straight path) ⟨resume,start.pc.2⟩ stack kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    (((Ambient.refl p s).data _ .x17 _ (by decide)).branch _) (BodyFrame.refl w _) ptr start.bytes⟩
 
 theorem header_message (start : HeaderAt linked p base l f i a .afterSender xs s)
     (w : Workspace l f i text)
@@ -85,7 +85,7 @@ theorem header_message (start : HeaderAt linked p base l f i a .afterSender xs s
   have ptr : headerPointer l t .publish := by
     trivial
   exact ⟨_,t,start.advance (.straight path) ⟨resume,start.pc.2⟩ stack kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    (((Ambient.refl p s).data _ .x17 _ (by decide)).branch _) (BodyFrame.refl w _) ptr start.bytes⟩
 
 theorem header_handshake (start : HeaderAt linked p base l f i a .afterSender xs s)
     (w : Workspace l f i text)
@@ -106,7 +106,7 @@ theorem header_handshake (start : HeaderAt linked p base l f i a .afterSender xs
     have h := start.ptr
     simpa [headerPointer,t,branchState,advanceData,read_put_other] using h
   exact ⟨_,t,start.advance (.straight path) ⟨resume,start.pc.2⟩ stack kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    (((Ambient.refl p s).data _ .x17 _ (by decide)).branch _) (BodyFrame.refl w _) ptr start.bytes⟩
 
 theorem header_skip (start : HeaderAt linked p base l f i a .skip xs s)
     (w : Workspace l f i text)
@@ -122,6 +122,6 @@ theorem header_skip (start : HeaderAt linked p base l f i a .skip xs s)
   have ptr : headerPointer l t .publish := by
     trivial
   exact ⟨_,t,start.advance (.straight path) ⟨resume,start.pc.2⟩ stack kept
-    (BodyFrame.refl w _) ptr start.bytes⟩
+    ((Ambient.refl p s).branch _) (BodyFrame.refl w _) ptr start.bytes⟩
 
 end Discv5.PacketEncode.RISCV64

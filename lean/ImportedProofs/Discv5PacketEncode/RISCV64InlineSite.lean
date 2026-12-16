@@ -67,8 +67,25 @@ theorem Editing.preserves (edit : Editing p owned s t) :
     edit.keeps .x23 (by decide),
     edit.keeps .x24 (by decide)⟩
 
+theorem Editing.ambient (edit : Editing p owned s t)
+    (ordinary : ∀ q, owned q → p.ordinary (p.physical q)) : Ambient p s t := by
+  induction edit with
+  | beginEdit => exact .refl _ _
+  | data _ pc r v ok ih =>
+    rcases ok with rfl | rfl | rfl <;> exact ih.data _ _ _ (by decide)
+  | @store u _ pc addr v safe ih =>
+    let q := put u .nextPC pc
+    have write : Ambient p q (patchRAM q (p.physical addr) v) := by
+      refine ⟨fun _ _ => rfl,rfl,rfl,fun h => h,?_,rfl,rfl,rfl,rfl⟩
+      intro b outside
+      apply StoreBE.RISCV64.patchRAM_outside
+      intro equal
+      exact outside (BitVec.eq_of_toNat_eq equal ▸ ordinary addr safe)
+    exact ((ih.put_reg .nextPC pc (by decide)).trans write).put_reg .PC pc (by decide)
+
 structure InlineSite (linked : LinkedImage) (p : Placement) (base stop : Address)
     (l : Layout) (f : Discv5.PacketEncode.Frame) (text : Address → Prop) (s : Machine) : Prop where
+  ordinary : ∀ q, (packetScope l f text).exclusive q → p.ordinary (p.physical q)
   unique : UniqueBacking p l f text
   ready : ∀ t, Editing p (packetScope l f text).exclusive s t → Ready linked p t base stop
   write : ∀ t, Editing p (packetScope l f text).exclusive s t → ∀ pc addr,

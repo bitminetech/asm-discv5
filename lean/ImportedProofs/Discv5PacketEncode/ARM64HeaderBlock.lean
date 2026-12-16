@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ARM64CallAmbient
 import ImportedProofs.Discv5PacketEncode.Walk
 import ImportedProofs.Discv5PacketEncode.ARM64ClearField
 import ImportedProofs.Discv5PacketEncode.ARM64SeqRun
@@ -90,6 +91,7 @@ structure HeaderBlock (base : Address) (p : Children) (calls : CallWords) (l : L
   start : ∃ xs, HeaderAt base calls l f i a j xs s
   replay : BlockReplay base p calls s event t
   kept : Preserved s t
+  ambient : Ambient s t
   frame : BodyFrame l f text s.mem t.mem
   stack : t.sp = s.sp
 
@@ -99,11 +101,12 @@ theorem HeaderAt.advance (start : HeaderAt base calls l f i a j xs s)
     (replay : BlockReplay base p calls s event t)
     (pc : Cursor base calls (headerSite next) t)
     (stack : t.sp = s.sp) (kept : Preserved s t)
+    (ambient : Ambient s t)
     (frame : BodyFrame l f text s.mem t.mem)
     (ptr : headerPointer l t next) (bytes : ClearPrefix t.mem l i ys) :
     HeaderBlock base p calls l f i a text j s event t ∧
     HeaderAt base calls l f i a next ys t :=
-  ⟨⟨⟨xs,start⟩,replay,kept,frame,stack⟩,
+  ⟨⟨⟨xs,start⟩,replay,kept,ambient,frame,stack⟩,
     pc,start.regs.transport kept,stack.trans start.sp,
     ptr,bytes⟩
 

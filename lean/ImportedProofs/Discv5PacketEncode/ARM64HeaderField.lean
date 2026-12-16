@@ -47,6 +47,8 @@ theorem header_field {k : Field} (edge : HeaderCopy k j next)
     unfold Field.dst at endPtr
     rw [if_neg edge.header,BitVec.add_assoc] at endPtr
     cases edge <;> exact endPtr
-  exact ⟨_,t,start.advance (.copy path effect) resume stack kept frame ptr bytes⟩
+  exact ⟨_,t,start.advance (.copy path effect) resume stack kept
+    ((field_entry_ambient (p := p) (base := base) s k).trans
+      (copy_ambient proof effect)) frame ptr bytes⟩
 
 end Discv5.PacketEncode.ARM64

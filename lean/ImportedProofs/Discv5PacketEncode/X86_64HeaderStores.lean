@@ -40,10 +40,10 @@ theorem header_version (start : HeaderAt base calls l f i a .version xs s)
     exact dst
   have kept : Preserved s t := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance arch (.straight path)
-    resume rfl kept frame ptr data⟩
+    resume rfl kept rfl frame ptr data⟩
 
 private theorem extract_keeps (h : Val) (live : s.ms = none) :
-    Preserved s (widthReady s h) ∧ (widthReady s h).regs.rsp = s.regs.rsp := by
+    Preserved s (widthReady s h) ∧ (widthReady s h).regs.rsp = s.regs.rsp ∧ Ambient s (widthReady s h) := by
   have low : (widthLow s h).ms = none := by
     unfold widthLow
     rw [step_mov_reg_reg .d .rax .rcx (show (widthSub s h).ms = none from live)]
@@ -52,7 +52,7 @@ private theorem extract_keeps (h : Val) (live : s.ms = none) :
   rw [step_shift_reg_nonzero _ _ _ _ low (by decide)]
   unfold widthLow
   rw [step_mov_reg_reg .d .rax .rcx (show (widthSub s h).ms = none from live)]
-  exact ⟨⟨rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl⟩
+  exact ⟨⟨rfl,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl⟩
 
 theorem header_width (start : HeaderAt base calls l f i a .width xs s)
     (w : Workspace l f i text)
@@ -80,10 +80,10 @@ theorem header_width (start : HeaderAt base calls l f i a .width xs s)
     change v.regs.rdi + 2#64 = _
     rw [show v.regs.rdi = _ from target,BitVec.add_assoc]
     rfl
-  obtain ⟨kept,stack⟩ := extract_keeps (BitVec.ofNat 64 (clear i a).size) start.pc.live
+  obtain ⟨kept,stack,ambient⟩ := extract_keeps (BitVec.ofNat 64 (clear i a).size) start.pc.live
   have fixed : Preserved v t := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance arch (.straight ((first.append path).append last))
-    nextPC stack (kept.trans fixed) frame ptr data⟩
+    nextPC stack (kept.trans fixed) (ambient.trans (show Ambient v t from rfl)) frame ptr data⟩
 
 theorem header_authWidths (start : HeaderAt base calls l f i a .authWidths xs s)
     (w : Workspace l f i text)
@@ -103,6 +103,6 @@ theorem header_authWidths (start : HeaderAt base calls l f i a .authWidths xs s)
     exact dst
   have kept : Preserved s t := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance arch (.straight path)
-    resume rfl kept frame ptr data⟩
+    resume rfl kept rfl frame ptr data⟩
 
 end Discv5.PacketEncode.X86_64
