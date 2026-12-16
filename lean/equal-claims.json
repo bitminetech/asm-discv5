@@ -3922,6 +3922,319 @@
       "proofModule": "Equal.Discv5PacketDecodeRISCV64"
     },
     {
+      "function": "discv5_packet_encode",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "macosSymbol": "_discv5_packet_encode",
+      "entryAlignment": 4,
+      "executableExtent": 624,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 188
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 200
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 232
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 268
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 304
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 316
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 336
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 352
+        },
+        {
+          "function": "discv5_store_be",
+          "offset": 364
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 444
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 492
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 504
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 584
+        }
+      ],
+      "localData": [
+        {
+          "name": "protocol",
+          "site": 192,
+          "view": "Discv5.PacketEncode.ARM64.protocolImage"
+        }
+      ],
+      "importedCall": {
+        "imports": [
+          {
+            "repository": "asm-crypto",
+            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "module": "Proofs.AES128CTR.ARM64WrapperBaseline",
+            "theorem": "Crypto.AES128CTR.ARM64.aes128_ctr.equal",
+            "requirements": "Crypto.AES128CTR.ARM64.aes128_ctr.requirements",
+            "symbol": "crypto_aes128_ctr",
+            "abi": "aapcs64",
+            "offset": 464,
+            "referenceTheorem": "Discv5.PacketEncode.masked",
+            "publicTheorem": "Discv5.PacketEncode.ARM64.MaskTrace.public_events"
+          },
+          {
+            "repository": "asm-crypto",
+            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "module": "Proofs.AES128GCMAE.ARMEqual",
+            "theorem": "Crypto.AES128GCMAE.ARM64.equal",
+            "requirements": "Crypto.AES128GCMAE.ARM64.requirements",
+            "symbol": "crypto_aes128_gcm_ae",
+            "abi": "aapcs64",
+            "offset": 564,
+            "referenceTheorem": "Discv5.PacketEncode.sealed_agrees",
+            "publicTheorem": "Discv5.PacketEncode.ARM64.SealTrace.public_events"
+          }
+        ]
+      },
+      "document": "wire.md",
+      "expectedModule": "Requirements.Discv5PacketEncodeARM64",
+      "requirements": "Discv5.PacketEncode.ARM64.requirements",
+      "proofModule": "Equal.Discv5PacketEncodeARM64",
+      "supportModules": [
+        "ImportedProofs.Discv5PacketEncode.ARM64RunEnd"
+      ]
+    },
+    {
+      "function": "discv5_packet_encode",
+      "isa": "x86_64",
+      "profile": "position-independent-core-imported-call",
+      "macosSymbol": "_discv5_packet_encode",
+      "entryAlignment": 1,
+      "executableExtent": 745,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 187
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 207
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 236
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 285
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 316
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 336
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 366
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 382
+        },
+        {
+          "function": "discv5_store_be",
+          "offset": 399
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 521
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 581
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 609
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 713
+        }
+      ],
+      "localData": [
+        {
+          "name": "protocol",
+          "site": 195,
+          "view": "Discv5.PacketEncode.X86_64.protocolImage"
+        }
+      ],
+      "importedCall": {
+        "imports": [
+          {
+            "repository": "asm-crypto",
+            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "module": "Proofs.AES128CTR.X86WrapperBaseline",
+            "theorem": "Crypto.AES128CTR.X86_64.aes128_ctr.equal",
+            "requirements": "Crypto.AES128CTR.X86_64.aes128_ctr.requirements",
+            "symbol": "crypto_aes128_ctr",
+            "abi": "sysv-amd64",
+            "offset": 544,
+            "referenceTheorem": "Discv5.PacketEncode.masked",
+            "publicTheorem": "Discv5.PacketEncode.X86_64.MaskTrace.public_events"
+          },
+          {
+            "repository": "asm-crypto",
+            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "module": "Proofs.AES128GCMAE.X86Equal",
+            "theorem": "Crypto.AES128GCMAE.X86_64.equal",
+            "requirements": "Crypto.AES128GCMAE.X86_64.requirements",
+            "symbol": "crypto_aes128_gcm_ae",
+            "abi": "sysv-amd64",
+            "offset": 684,
+            "referenceTheorem": "Discv5.PacketEncode.sealed_agrees",
+            "publicTheorem": "Discv5.PacketEncode.X86_64.SealTrace.public_events"
+          }
+        ]
+      },
+      "document": "wire.md",
+      "expectedModule": "Requirements.Discv5PacketEncodeX86_64",
+      "requirements": "Discv5.PacketEncode.X86_64.requirements",
+      "proofModule": "Equal.Discv5PacketEncodeX86_64",
+      "supportModules": [
+        "ImportedProofs.Discv5PacketEncode.X86_64RunEnd"
+      ]
+    },
+    {
+      "function": "discv5_packet_encode",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 534,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 140
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 154
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 180
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 216
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 252
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 264
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 278
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 290
+        },
+        {
+          "function": "discv5_store_be",
+          "offset": 298
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 376
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 410
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 420
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 488
+        }
+      ],
+      "localData": [
+        {
+          "name": "protocol",
+          "site": 144,
+          "view": "Discv5.PacketEncode.RISCV64.protocolImage"
+        }
+      ],
+      "importedCall": {
+        "imports": [
+          {
+            "repository": "asm-crypto",
+            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "module": "Proofs.AES128CTR.RISCV64WrapperBaseline",
+            "theorem": "Discv5.PacketSeal.RISCV64.call_mask_linux",
+            "requirements": "Crypto.AES128CTR.RISCV64.aes128_ctr.requirements",
+            "symbol": "crypto_aes128_ctr",
+            "abi": "lp64d-linux-user",
+            "offset": 388,
+            "referenceTheorem": "Discv5.PacketEncode.masked",
+            "publicTheorem": "Discv5.PacketSeal.RISCV64.MaskTrace.public_events",
+            "checkedRoot": "Crypto.AES128CTR.RISCV64.aes128_ctr.equal"
+          },
+          {
+            "repository": "asm-crypto",
+            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "module": "Proofs.AES128GCMAE.RISCVEqual",
+            "theorem": "Discv5.PacketSeal.RISCV64.call_seal_linux",
+            "requirements": "Crypto.AES128GCMAE.RISCV64.requirements",
+            "symbol": "crypto_aes128_gcm_ae",
+            "abi": "lp64d-linux-user",
+            "offset": 470,
+            "referenceTheorem": "Discv5.PacketEncode.sealed_agrees",
+            "publicTheorem": "Discv5.PacketSeal.RISCV64.SealTrace.public_events",
+            "checkedRoot": "Crypto.AES128GCMAE.RISCV64.equal"
+          }
+        ]
+      },
+      "document": "wire.md",
+      "expectedModule": "Requirements.Discv5PacketEncodeRISCV64",
+      "requirements": "Discv5.PacketEncode.RISCV64.requirements",
+      "proofModule": "Equal.Discv5PacketEncodeRISCV64",
+      "supportModules": [
+        "ImportedProofs.Discv5PacketEncode.RISCV64RunEnd"
+      ]
+    },
+    {
       "function": "discv5_message_decrypt",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",

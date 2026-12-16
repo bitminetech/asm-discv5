@@ -236,6 +236,8 @@ def ci_rows(jobs):
                 identity = scope.startswith("id-verify")
                 isa = "arm64" if scope == "id-verify" else scope.removeprefix("id-verify-")
                 label = ("ID Verify" if identity else "Equal") + " · " + ISA_NAMES.get(isa, scope)
+                if scope.startswith("packet-encode-"):
+                    label = "Packet Encode · " + ISA_NAMES[scope.removeprefix("packet-encode-")]
                 if scope.startswith("enr-decode"):
                     enr_isa = "arm64" if scope == "enr-decode" else scope.removeprefix("enr-decode-")
                     label = "ENR Decode · " + ISA_NAMES[enr_isa]

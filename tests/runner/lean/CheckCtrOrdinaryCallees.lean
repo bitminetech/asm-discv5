@@ -63,19 +63,23 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
-  unless flags.isEmpty || flags == ["--load-be"] do
+  let encoder := flags == ["--packet-encode"]
+  let loadBE := flags == ["--load-be"]
+  unless flags.isEmpty || loadBE || encoder do
     throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")
     | "x86_64" => pure ("X86_64", "X86_64")
+    | "riscv64" => if encoder then pure ("RISCV64", "RISCV64") else
+        throw (IO.userError "expected RISC-V encoder selection")
     | _ => throw (IO.userError s!"unknown CTR consumer ISA {isa}")
-  let modules := ["Copy", "SendPacket", "Action", "Zero"].map
+  let modules := (if encoder then ["Copy", "StoreBE"] else ["Copy", "SendPacket", "Action", "Zero"]).map
     (fun name => s!"Equal.Discv5{name}{suffix}".toName)
-  let roots := ["copy", "send_packet", "action", "zero"].map
+  let roots := (if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
-  let modules := modules ++ (if flags.isEmpty then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
-  let roots := roots ++ (if flags.isEmpty then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
-  let roots := roots ++ (if !flags.isEmpty && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])
+  let modules := modules ++ (if !loadBE then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
+  let roots := roots ++ (if !loadBE then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
+  let roots := roots ++ (if loadBE && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])
   let a ← loadAt ordinary modules
   let b ← loadAt mixed modules
   let _ ← (verify a roots).toIO

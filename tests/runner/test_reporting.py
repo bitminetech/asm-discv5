@@ -310,6 +310,46 @@ class Reporting(unittest.TestCase):
         self.assertIn("+Equal.Discv5LoadBERISCV64:olean", run.call_args.args[0])
         self.assertNotIn("+Requirements.Discv5PacketDecodeRISCV64:olean", run.call_args.args[0])
 
+    def test_packet_encoder_requires_all_local_and_imported_calls(self):
+        registered = check["read_claims"](ROOT)
+        for isa, offsets in {"arm64": [464, 564], "x86_64": [544, 684], "riscv64": [388, 470]}.items():
+            with self.subTest(isa=isa):
+                scope = "packet-encode-" + isa
+                claim, = check["owned_claims"](registered, scope)
+                self.assertNotIn(claim, check["owned_claims"](registered, isa))
+                claims = check["scoped_claims"](registered, scope)
+                order = check["proof_order"](claims)
+                deps, = [deps for c, deps in order if c == claim]
+                loaded = {"discv5_zero"} if isa == "riscv64" else set()
+                self.assertEqual({k[0] for k in check["load_only_proofs"](claim)}, loaded)
+                self.assertEqual({c["function"] for c in deps}, {"discv5_copy", "discv5_store_be"} | loaded)
+                self.assertEqual(len(claim["localCalls"]), 13)
+                imports = check["IMPORTED"]["import_leaves"](check["imported_call"](claim))
+                self.assertEqual([c["offset"] for c in imports], offsets)
+                self.assertEqual([c["symbol"] for c in imports], ["crypto_aes128_ctr", "crypto_aes128_gcm_ae"])
+                for mutation in ({"localCalls": claim["localCalls"][:-1]}, {"localData": []},
+                                 {"supportModules": []}, {"importedCall": {"imports": imports[::-1]}},
+                                 {"executableExtent": claim["executableExtent"] + 4}):
+                    with self.assertRaises(ValueError):
+                        check["imported_call"]({**claim, **mutation})
+                for index, leaf in enumerate(imports):
+                    for key in leaf:
+                        altered = imports.copy()
+                        altered[index] = {k: v for k, v in leaf.items() if k != key}
+                        with self.assertRaises(ValueError):
+                            check["imported_call"]({**claim, "importedCall": {"imports": altered}})
+                native, supplier, graph = check["IMPORTED"]["encode_plan"](ROOT, isa)
+                self.assertIn(claim["expectedModule"], graph)
+                self.assertIn(claim["supportModules"][0], graph)
+                self.assertNotIn(claim["proofModule"], graph)
+                self.assertTrue(native.isdisjoint(supplier))
+                self.assertFalse(check["IMPORTED"]["riscv_overlay"](claim))
+                with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+                    check["build_expected"](ROOT, claims)
+                for module in native:
+                    self.assertIn(f"+{module}:olean", run.call_args.args[0])
+                self.assertNotIn(f"+{claim['expectedModule']}:olean", run.call_args.args[0])
+
     def test_enr_scope_checks_complete_provider_and_local_closure(self):
         registered = check["read_claims"](ROOT)
         claims = check["scoped_claims"](registered, "enr-decode")

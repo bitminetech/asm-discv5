@@ -210,9 +210,13 @@ discv5_packet_encode(header, dest_id, key, message, packet) -> status
 ### Caller must
 
 - Set the IV, nonce, flag and the authdata fields of the flag in `header`.
-- Set the `size` field of `packet`.
+- Provide the actual accessible sizes of the buffers. Set the packet size word to its extent, with at least eight bytes for that word. A 1304-byte packet buffer suffices for any valid packet.
+- Use the declared ByteList offset and count for the message and any handshake record. The embedded record has a 324-byte extent. A handshake count over 300 is rejected before its offset or payload is used.
 - Keep every output and scratch buffer apart from the inputs and from each other.
 - Pass buffers that start at a multiple of 8.
+- Keep the inputs, code, dispatch targets and constants stable. Give the invocation exclusive access to the header, packet and private stack until it returns. Concurrent callers may share read-only inputs and code.
+- Provide ordinary memory and a valid ABI return path. Establish the target-specific execution and timing assumptions in the linked requirements, including the imported AES routines. On Linux RISC-V the mappings and permissions must cover the selected relaxed image in user mode.
+- Treat the flag, lengths, offsets, capacity, addresses and linked layout as public. Keep secret data out of preparation and invocation timing. Disclose only the returned status and defined result fields. Keep the key, plaintext, unused room, temporary stack contents and volatile registers private.
 
 ### Function does
 
@@ -237,6 +241,14 @@ discv5_packet_encode(header, dest_id, key, message, packet) -> status
 - Symbol: `discv5_packet_encode` (`_discv5_packet_encode` on macOS).
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `header`, `dest_id`, `key`, `message`, `packet`.
+
+### Proofs
+
+The [reference](../../lean/ImportedProofs/Discv5PacketEncodeReference.lean) uses the pinned EthLib packet encoder. Each statement includes the two byte helpers, AES-CTR header masking, AES-GCM sealing and the public instruction and memory trace. The timing guarantee is relative to the stated instruction cost model.
+
+- [ARM64 requirements](../../lean/Requirements/Discv5PacketEncodeARM64.lean) cover the AAPCS64 core on Linux, Windows and macOS.
+- [x86-64 requirements](../../lean/Requirements/Discv5PacketEncodeX86_64.lean) cover the System V AMD64 core on Linux, Windows and macOS.
+- [RISC-V requirements](../../lean/Requirements/Discv5PacketEncodeRISCV64.lean) cover both relaxed Linux RV64GC executables under LP64D.
 
 ## Type `Header`
 

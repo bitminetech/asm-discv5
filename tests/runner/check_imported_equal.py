@@ -62,6 +62,8 @@ CTR_RISCV64 = SEND_WHOAREYOU_RISCV64["CTR_RISCV64"]
 PACKET_DECODE_RISCV64 = runpy.run_path(str(Path(__file__).with_name("check_packet_decode_riscv64_images.py")))
 CTR_PACKET_RISCV64 = PACKET_DECODE_RISCV64["CTR_PACKET_RISCV64"]
 RV_CTR = (CTR_RISCV64, CTR_PACKET_RISCV64)
+PACKET_ENCODE = runpy.run_path(str(Path(__file__).with_name("check_packet_encode_images.py")))
+ENCODE = PACKET_ENCODE["SPEC"]
 ID_VERIFY_ARM64_CHECK = runpy.run_path(str(Path(__file__).with_name("check_id_verify_arm64.py")))
 VERIFY_ARM64 = ID_VERIFY_ARM64_CHECK["VERIFY_ARM64"]
 ID_VERIFY_NONARM = runpy.run_path(str(Path(__file__).with_name("check_id_verify_nonarm.py")))
@@ -114,6 +116,8 @@ def riscv_import(spec):
 
 
 def import_leaves(spec):
+    if spec in ENCODE.values():
+        return spec["imports"]
     if spec == ENR_RV:
         return ENR_RV_CHECK["IMPORTS"]
     if spec == ENR_X86:
@@ -136,6 +140,20 @@ ARM64_RELOCATIONS = {
 def imported_call(claim):
     """Accept the reviewed caller, link site and theorem as one binding."""
     specification = claim.get("importedCall")
+    if claim["function"] == "discv5_packet_encode":
+        isa = claim["isa"]
+        arch = isa.upper()
+        if (isa not in ENCODE or specification != ENCODE[isa] or claim["profile"] != PROFILE or
+            claim.get("os") is not None or claim.get("entryAlignment") != (1 if isa == "x86_64" else 4) or
+            claim.get("executableExtent") != PACKET_ENCODE["EXTENTS"][isa] or
+            claim.get("localCalls") != PACKET_ENCODE["LOCAL_CALLS"][isa] or
+            claim.get("localData") != PACKET_ENCODE["data_binding"](isa) or
+            claim.get("supportModules") != [f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"] or
+            claim.get("expectedModule") != f"Requirements.Discv5PacketEncode{arch}" or
+            claim.get("requirements") != f"Discv5.PacketEncode.{arch}.requirements" or
+            claim.get("proofModule") != f"Equal.Discv5PacketEncode{arch}"):
+            raise ValueError("PacketEncode requires the exact two AES and thirteen local calls")
+        return specification
     if (claim["function"], claim["isa"], claim.get("os")) == ("discv5_enr_decode", "x86_64", None):
         if (claim["profile"] != PROFILE or claim.get("localCalls") != ENR_X86_CHECK["LOCAL_CALLS"]
             or claim.get("localData") or specification != ENR_X86 or claim.get("entryAlignment") != 1
@@ -402,6 +420,11 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec in ENCODE.values():
+        if keys != {"importedCalls"} or ENCODE.get(target.split("-")[-1]) != spec:
+            raise ValueError(f"{target}: incorrect PacketEncode evidence")
+        PACKET_ENCODE["check_receipt"](target, record)
+        return
     if spec in ENR.values():
         if keys != {"importedCalls"}:
             raise ValueError(f"{target}: incomplete ENR evidence")
@@ -539,6 +562,9 @@ def check_linked_receipt(target, record, kind, linked, offset):
 def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims):
     """Check actual linked encodings with the ISA decoder used in Lean."""
     examples = []
+    for claim in claims:
+        if imported_call(claim) in ENCODE.values():
+            examples.append("import " + claim["expectedModule"])
     if any(imported_call(claim) == SHA256_X86 for claim in claims):
         examples.append("import ImportedProofs.Discv5ReseedX86_64.Image")
     if any(imported_call(claim) == RANDOM_X86 for claim in claims):
@@ -589,6 +615,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     if any(imported_call(claim) == SHA256_RISCV64 for claim in claims):
         examples = ["import ImportedProofs.Discv5ReseedRISCV64.CallSites", *examples,
                     "open LeanRV64D Discv5.Reseed.RISCV64"]
+    if any(imported_call(claim) in ENCODE.values() for claim in claims):
+        examples.extend(("set_option maxRecDepth 34000", "set_option maxHeartbeats 4000000"))
     if any(imported_call(claim) == ENR_X86 for claim in claims):
         examples.extend(("set_option maxRecDepth 32000", "set_option maxHeartbeats 8000000"))
     if any(imported_call(claim) == ENR_RV for claim in claims):
@@ -599,6 +627,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
+            if spec in ENCODE.values():
+                examples.extend(PACKET_ENCODE["lean_bindings"](claim["isa"], record))
+                continue
             if spec in ID_VERIFY_NONARM["VERIFY"].values():
                 examples.extend(ID_VERIFY_NONARM["lean_bindings"](target, record))
                 continue
@@ -1401,18 +1432,51 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     return combined
 
 
+def encode_plan(trusted, isa):
+    """Collect the pinned encoder imports for scheduling in the joint environment.
+
+    The parser is only a scheduler. Lean checks the actual imports and the
+    existing declaration and dependency audits cover the resulting environment.
+    """
+    arch = isa.upper()
+    native = {f"Equal.Discv5{name}{arch}" for name in ("Copy", "StoreBE")}
+    native.update(("EthLib.Cryptography.Hash.Keccak", "EthLib.Base.ByteOrder"))
+    supplier = set()
+    graph = {}
+    todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
+    while todo:
+        module = todo.pop()
+        if module in graph:
+            continue
+        source = trusted / "lean" / Path(*module.split(".")).with_suffix(".lean")
+        imports = re.findall(r"^(?:public )?import ([a-zA-Z0-9_.]+)$", source.read_text(), re.MULTILINE)
+        graph[module] = imports
+        for name in imports:
+            if name.startswith("ImportedProofs."):
+                todo.append(name)
+            elif name.startswith(("Models.", "Proofs.", "Reference.", "Requirements.", "Equal.")):
+                local = trusted / "lean" / Path(*name.split(".")).with_suffix(".lean")
+                (native if local.is_file() else supplier).add(name)
+            elif name.startswith(("EthLib.Base.Proofs.", "EthLib.Cryptography.Proofs.")):
+                supplier.add(name)
+    return native, supplier, graph
+
+
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
-    supported = {"arm64": (CTR_ARM64, CTR_PACKET_ARM64), "x86_64": (CTR_X86, CTR_PACKET_X86)}[isa]
+    encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
+    supported = ((ENCODE[isa],) if encoder else
+                 {"arm64": (CTR_ARM64, CTR_PACKET_ARM64), "x86_64": (CTR_X86, CTR_PACKET_X86)}[isa])
     specifications = [imported_call(claim) for claim in claims]
     if any(claim["isa"] != isa for claim in claims) or any(spec not in supported for spec in specifications):
         raise ValueError("unexpected claim in the CTR proof environment")
-    spec = supported[0]
+    spec = import_leaves(supported[0])[0]
     arm_packet_decode = CTR_PACKET_ARM64 in specifications
     x86_packet_decode = CTR_PACKET_X86 in specifications
     packet_decode = arm_packet_decode or x86_packet_decode
-    native = ctr_helper(spec)
+    native = ({"arm64": SEND_WHOAREYOU, "x86_64": SEND_WHOAREYOU_X86,
+               "riscv64": SEND_WHOAREYOU_RISCV64["COMMON"]}[isa] if encoder else ctr_helper(spec))
     root = Path(tempfile.mkdtemp(prefix="ctr-equal-", dir=trusted / ".lake"))
     crypto = root / "crypto"
     crypto.mkdir()
@@ -1422,10 +1486,16 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     git(crypto, "checkout", "--quiet", "--detach", "FETCH_HEAD")
     git(crypto, "fetch", "--quiet", "--depth", "1", str(location), SHA256_ARM64["revision"])
     git(crypto, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
+    if isa == "riscv64":
+        git(crypto, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
+        RESEED_RISCV64["pinned_source"](crypto, trusted, git)
     native["check_crypto_source"](crypto)
     pinned_source(crypto, trusted, spec, native_pin=crypto)
 
-    if spec == CTR_ARM64:
+    if encoder:
+        _, supplier, graph = encode_plan(trusted, isa)
+        modules = tuple(sorted(supplier | {leaf["module"] for leaf in import_leaves(supported[0])}))
+    elif spec == CTR_ARM64:
         modules = (spec["module"], "Proofs.AES128CTR.ARM64PlatformFrame", SHA256_ARM64["module"],
                    "Proofs.ARM64.ImportedLinearFetch", "Proofs.HMACSHA256.ARM64FrameTrace")
         if arm_packet_decode:
@@ -1440,6 +1510,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         modules = (spec["module"], SHA256_X86["module"], "Proofs.HMACSHA256.ARM64FrameTrace")
         if packet_decode:
             modules += ("Proofs.AES128CTR.X86PlatformFrame",)
+    if isa == "x86_64":
         for repo in (trusted, crypto):
             packages = json.loads((repo / "lake-manifest.json").read_text())["packages"]
             pins = [row for row in packages if row["name"] == "x86lean"]
@@ -1447,6 +1518,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                 or pins[0]["rev"] != "2a32a6ec0b5ddfe625f3720ac647082830390917"):
                 raise ValueError("CTR and DiscV5 require the same pinned x86 semantics")
     subprocess.run(["lake", "build", *(f"+{module}:olean" for module in modules)], cwd=crypto, check=True)
+    if encoder and isa == "riscv64":
+        RESEED_RISCV64["pinned_sail"](crypto, trusted, git)
     upstream = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=crypto, text=True).strip()
     mixed = root / "mixed"
     local = trusted / ".lake/build/lib/lean"
@@ -1457,7 +1530,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         relative = artifact.relative_to(imported)
         module = ".".join(relative.with_suffix("").parts)
         if ((local / relative).is_file() and relative != ordinary_keccak
-            and module not in overlaps and not module.startswith("Arm64.")):
+            and module not in overlaps and not module.startswith("Arm64.")
+            and not (isa == "riscv64" and module.startswith("LeanRV64D."))):
             raise ValueError(f"overlapping module providers for {module}")
 
     # The ordinary Keccak declarations are from a different pinned source.
@@ -1474,7 +1548,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     shutil.copytree(local, mixed)
     shutil.copytree(imported, mixed, dirs_exist_ok=True, ignore=exclude_keccak)
 
-    if spec == CTR_X86:
+    if isa == "x86_64":
         for repo in (trusted, crypto):
             package = repo / ".lake/packages/x86lean"
             if (git(package, "rev-parse", "HEAD") != "2a32a6ec0b5ddfe625f3720ac647082830390917"
@@ -1507,6 +1581,30 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                               str(lean), "-DwarningAsError=true", "--tstack=400000"]
     subprocess.run(lean_command + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                    str(generated)], check=True)
+    if encoder:
+        # Compile the sealed bridge in dependency order. The only candidate
+        # source here is compiled later by check_theorem in a separate directory.
+        def compile_encoder(module):
+            relative = Path(*module.split(".")).with_suffix(".lean")
+            source = trusted / "lean" / relative
+            output = (mixed / relative).with_suffix(".olean")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(lean_command + ["-R", str(trusted / "lean"), "-o", str(output), str(source)],
+                           check=True)
+
+        build_decoder_batch(graph, graph, compile_encoder)
+        consumer = claims[0]["expectedModule"]
+        subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
+                                       "--namespaced", str(packet), path, consumer], check=True)
+        for leaf in import_leaves(specifications[0]):
+            subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
+                                           lean_path, upstream, path, leaf["module"],
+                                           leaf.get("checkedRoot", leaf["theorem"]),
+                                           leaf["requirements"], consumer], check=True)
+        subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
+                                       lean_path, path, isa, "--packet-encode"], check=True)
+        return crypto, path
+
     built = set()
     parser = trusted / "tests/runner/lean/EqualImports.lean"
     load_be_modules = {

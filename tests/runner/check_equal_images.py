@@ -199,7 +199,7 @@ def bind_local_calls(checked, expected, registry):
         imported_copy = registry["imported_call"](claim) in (
             imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
             imports["GCM_RISCV64"], *imports["RV_CTR"], imports["CTR_ARM64"], imports["CTR_PACKET_ARM64"], imports["CTR_X86"],
-            imports["CTR_PACKET_X86"],
+            imports["CTR_PACKET_X86"], *imports["ENCODE"].values(),
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"],
         ) or imports["identity_import"](registry["imported_call"](claim))
         if claim["profile"] in (registry["SHELL_MACOS_ARM64_RECEIVE"], registry["SHELL_MACOS_X86_RECEIVE"]):
@@ -241,7 +241,8 @@ def bind_local_calls(checked, expected, registry):
                     if source["sha256"] != destination["sha256"]:
                         raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
                     if imported_copy:
-                        if (registry["imported_call"](claim) in imports["RV_CTR"] or
+                        if (registry["imported_call"](claim) in imports["ENCODE"].values() or
+                            registry["imported_call"](claim) in imports["RV_CTR"] or
                             imports["ctr_import"](registry["imported_call"](claim)) or
                             imports["identity_import"](registry["imported_call"](claim))):
                             calls = records[kind]["localBindings"]
@@ -249,6 +250,8 @@ def bind_local_calls(checked, expected, registry):
                         else:
                             linked = records["copyCall"][kind]
                         call_offset = offset
+                        if kind == "archive" and registry["imported_call"](claim) in imports["ENCODE"].values():
+                            call_offset = imports["PACKET_ENCODE"]["archive_site"](isa, offset)
                         if kind == "archive" and registry["imported_call"](claim) in imports["RV_CTR"]:
                             sites = imports["rv_ctr_helper"](registry["imported_call"](claim))["CALLS"]
                             call_offset, = (at for at, site, child in sites if (site, child) == (offset, name))
@@ -854,7 +857,7 @@ def macos_send_unwind(binary, address, extent, isa, *, receive=False):
 
 
 def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None,
-           riscv_source=None, gcm_source=None, ctr_sources=None, identity_supplier=None):
+           riscv_source=None, gcm_source=None, ctr_sources=None, identity_supplier=None, encoder_sources=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
     registry = runpy.run_path(str(here / "check_equal.py"))
@@ -878,6 +881,8 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                         gcm_source if support["gcm_import"](spec) else
                         riscv_source if support["riscv_import"](spec) or
                         (support["identity_import"](spec) and isa == "riscv64") else imported_source)
+            if spec in support["ENCODE"].values():
+                provider, exports = (encoder_sources or {}).get(isa, (None, None))
             if provider is None:
                 raise ValueError("missing exact imported source for linked image verification")
             native_calls = build / f"linux-{isa}" / "calls.txt"
@@ -887,7 +892,12 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec == support["ENR_RV"]:
+            if spec in support["ENCODE"].values():
+                decoder = {"arm64": arm64_calls, "x86_64": x86_calls, "riscv64": riscv_calls}[isa]
+                artifacts = support["PACKET_ENCODE"]["check"](
+                    build, provider, isa, systems, body, expected[isa, "discv5_copy"],
+                    expected[isa, "discv5_store_be"], expected_data[isa, fn, "protocol"], exports, decoder)
+            elif spec == support["ENR_RV"]:
                 if riscv_source is None or identity_supplier is None:
                     raise ValueError("missing the pinned RISC-V ENR providers")
                 artifacts = support["ENR_RV_CHECK"]["check_registered"](
@@ -1228,6 +1238,8 @@ if __name__ == "__main__":
     parser.add_argument("--riscv-source", type=Path)
     parser.add_argument("--gcm-source", type=Path)
     parser.add_argument("--identity-supplier", type=Path)
+    parser.add_argument("--encoder-source", nargs=3, action="append", metavar=("ISA", "SOURCE", "EXPORTS"),
+                        default=[])
     parser.add_argument("--ctr-source", nargs=2, action="append", metavar=("ISA", "PATH"), default=[])
     registry = runpy.run_path(str(Path(__file__).with_name("check_equal.py")))
     parser.add_argument("--scope", choices=("all", *registry["EQUAL_SCOPES"]), default="all")
@@ -1236,5 +1248,6 @@ if __name__ == "__main__":
     with redirect_stdout(sys.stderr):
         records = verify(args.build, claims, args.modeled, args.modeled_data,
                          args.imported_source, args.keccak_source, args.riscv_source, args.gcm_source,
-                         {isa: Path(path) for isa, path in args.ctr_source}, args.identity_supplier)
+                         {isa: Path(path) for isa, path in args.ctr_source}, args.identity_supplier,
+                         {isa: (Path(src), Path(exports)) for isa, src, exports in args.encoder_source})
     print(json.dumps(records))

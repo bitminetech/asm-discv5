@@ -153,7 +153,10 @@ def main (args : List String) : IO Unit := do
   let riscvKeccak := module.toName == `Proofs.Keccak256.RISCV64Equal
   let riscvGCM := module.toName == `Proofs.AES128GCMAD.RISCVEqual
   let riscvCTR := module.toName == `Proofs.AES128CTR.RISCV64WrapperBaseline
-  let riscvAES := riscvGCM || riscvCTR
+  -- PacketEncode uses the supplier's exact ByteOrder module in the mixed
+  -- environment. Compare the whole CTR closure, including its byte decoder.
+  let exactEncoder := riscvCTR && expectedModules == ["Requirements.Discv5PacketEncodeRISCV64"]
+  let riscvAES := riscvGCM || (riscvCTR && !exactEncoder)
   let localByteOrder ← if riscvKeccak || riscvAES then
     some <$> atPath discv [`EthLib.Base.ByteOrder]
   else pure none
@@ -162,7 +165,7 @@ def main (args : List String) : IO Unit := do
   let copy ← if module.toName == `Proofs.Keccak256.ARM64Equal ||
       module.toName == `Proofs.AES128GCMAD.ARMEqual then
     some <$> atPath discv [`Equal.Discv5CopyARM64]
-  else if riscv || riscvKeccak || riscvAES then
+  else if riscv || riscvKeccak || riscvAES || exactEncoder then
     some <$> atPath discv [`Equal.Discv5CopyRISCV64]
   else
     pure none
@@ -202,7 +205,7 @@ def main (args : List String) : IO Unit := do
     let copyDeclarations ← match copy with
       | none => pure 0
       | some original =>
-        checkClosure original (if riscv || riscvKeccak || riscvAES then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
+        checkClosure original (if riscv || riscvKeccak || riscvAES || exactEncoder then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
     let riscvDeclarations ← if riscv then do
       let leaf := `Crypto.RISCV64.SailPort.sha_call_path
       let (_, closure) := ((CollectAxioms.collect theoremName.toName).run upstream).run {}
@@ -221,7 +224,8 @@ def main (args : List String) : IO Unit := do
       roots.mapM fun (provider, leaf) => do
         unless closure.visited.contains leaf do
           throwError "the checked AES-CTR root does not depend on {leaf}"
-        checkCtrAdapter upstream provider leaf
+        if exactEncoder then checkLinkedTheorem upstream provider leaf
+        else checkCtrAdapter upstream provider leaf
     else pure []
     let keccakDeclarations ← if riscvKeccak then do
       let lower := `Crypto.Keccak256.RISCV64.native_call_from_permissions
