@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64RoutingLoad
 import ImportedProofs.Discv5NodesRecord.ARM64Routed
 
 namespace Discv5.NodesRecord.ARM64
@@ -30,7 +31,7 @@ theorem Buffered.route (resume : Buffered d s u r 106) (v : l.Valid)
     (frame : ∀ a, l.context.Contains a ∨ l.stateRegion.Contains a →
       ¬LookupWrite l a → (reader u).byte a = (reader s).byte a)
     (ptr : (reader s).word (l.workspace.base+8#64) = l.state)
-    (site : NodeSite (l.routing d.wire code) (sendAdd l s.pc u)) :
+    (load : RoutingLoad l d.wire code s) :
     let b := (sendAdd l s.pc u)
     Replay s.pc (continuation s) u (addTrace s.pc) b ∧ DataSame l (reader b) (reader u) ∧
     let q := l.routing d.wire code
@@ -45,7 +46,8 @@ theorem Buffered.route (resume : Buffered d s u r 106) (v : l.Valid)
   have cursor : Cursor s 106 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have path := send_add h.save cursor resume.work
   have saved : Retained l s b := ⟨resume.retained.cells,resume.retained.perm⟩
-  have same := (table_preserved (m := reader u) (n := reader s) v frame ptr).2
+  obtain ⟨state,same⟩ := table_preserved (m := reader u) (n := reader s) v frame ptr
+  have site := routing_access load v h saved resume.reads resume.live rfl rfl rfl rfl resume.sp rfl state same
   exact ⟨path,fun _ _ => rfl,route_exit v h loan text site resume.ok resume.resident same saved
     rfl resume.platform resume.fixed⟩
 

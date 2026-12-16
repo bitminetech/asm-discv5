@@ -34,8 +34,7 @@ theorem Buffered.commit (resume : Buffered d s u r 92) (v : l.Valid)
     (forward : Forward (inputAt l (reader s) request) r)
     (frame : RoutingFrame l (reader u) (reader s))
     (outcome : Outcome resume.ok (reader s) request (reader u) action)
-    (valid : canonical (childPC s.rip .addNode) = true)
-    (site : NodeSite (l.routing d.wire code) g (sendAdd l s.rip u)) :
+    (load : RoutingLoad l d.wire code g s) :
     let b := (sendAdd l s.rip u)
     Replay s.rip (continuation s) u (addTrace l s.rip) b ∧ DataSame l (reader b) (reader u) ∧
     let q := l.routing d.wire code
@@ -48,7 +47,7 @@ theorem Buffered.commit (resume : Buffered d s u r 92) (v : l.Valid)
       Outcome resume.ok (reader s) request (reader t) action ∧
       QueueSame l (reader t) (reader u) ∧
       (∀ idx, l.lookupIndex = some idx → peerCount (reader t) l.lookup ≤ 16) := by
-  have run := resume.route v h loan text frame init.ptr valid site
+  have run := resume.route v h loan text frame init.ptr load
   generalize hc : sendAdd l s.rip u = child at run ⊢
   intro b
   obtain ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,outer⟩ := run

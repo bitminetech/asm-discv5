@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64RoutingLoad
 import ImportedProofs.Discv5NodesRecord.RISCV64Routed
 
 namespace Discv5.NodesRecord.RISCV64
@@ -35,7 +36,7 @@ theorem Buffered.route (resume : Buffered d p base s u r 125) (v : l.Valid)
       ¬LookupWrite l a → (reader p u).byte a = (reader p s).byte a)
     (ptr : (reader p s).word (l.workspace.base+8#64) = l.state)
     (aligned : Sail.BitVec.access (childPC base .addNode) 0 = 0#1)
-    (site : NodeSite (l.routing d.wire code) p (sendAdd l base u) (childPC base .addNode)) :
+    (load : RoutingLoad l d.wire code p s base) :
     let b := (sendAdd l base u)
     BodyReplay base (link s) u (addTrace base) b ∧ DataSame l (reader p b) (reader p u) ∧
     let q := l.routing d.wire code
@@ -54,7 +55,26 @@ theorem Buffered.route (resume : Buffered d p base s u r 125) (v : l.Valid)
     have x1 : b.regs.get? .x1 = some (sitePC base 133) :=
       (read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _)
     simp [NodeAdd.RISCV64.continuation,x1]
-  have same := (table_preserved (m := reader p u) (n := reader p s) v frame ptr).2
+  obtain ⟨state,same⟩ := table_preserved (m := reader p u) (n := reader p s) v frame ptr
+  have args : b.regs.get? .x1 = some (sitePC base 133) ∧
+      b.regs.get? .x10 = some l.workspace.base ∧ b.regs.get? .x11 = some l.output.base ∧
+      b.regs.get? .x12 = some l.record.base ∧ b.regs.get? .x20 = some l.view.base ∧
+      scanFrame b = scanFrame u := by
+    refine ⟨(read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),?_,?_,?_,?_,?_⟩
+    all_goals
+      simp only [scanFrame,spare,b,sendAdd,called]
+      repeat rw [read_put_other _ _ _ _ (by decide)]
+      repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+    all_goals first | exact advance_value _ _ _ _ (by decide) | exact resume.buffer
+  obtain ⟨lr,work,output,record,peer,stable⟩ := args
+  simp only [scanFrame,Prod.mk.injEq] at stable
+  obtain ⟨stack,request,lookup,context,other⟩ := stable
+  have regs := resume.spareReady.of_eq other
+  have captures := regs.saved lr (request.trans resume.request) (lookup.trans resume.lookup)
+    peer (context.trans resume.work)
+  have site := routing_access load h saved before (read_put _ _ _) work output record
+    (stack.trans resume.sp) lr regs.temps captures resume.resident.raw
+    (OnAddNode.valid_length resume.ok).2 state same
   exact ⟨path,fun _ _ => rfl,route_exit v h loan text site resume.ok resume.resident same saved ret before⟩
 
 end Discv5.NodesRecord.RISCV64

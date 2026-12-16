@@ -33,7 +33,7 @@ theorem Buffered.commit (resume : Buffered d s u r 106) (v : l.Valid)
     (forward : Forward (inputAt l (reader s) request) r)
     (frame : RoutingFrame l (reader u) (reader s))
     (outcome : Outcome resume.ok (reader s) request (reader u) action)
-    (site : NodeSite (l.routing d.wire code) (sendAdd l s.pc u)) :
+    (load : RoutingLoad l d.wire code s) :
     let b := (sendAdd l s.pc u)
     Replay s.pc (continuation s) u (addTrace s.pc) b ∧ DataSame l (reader b) (reader u) ∧
     let q := l.routing d.wire code
@@ -49,7 +49,7 @@ theorem Buffered.commit (resume : Buffered d s u r 106) (v : l.Valid)
       (∀ idx, l.lookupIndex = some idx → peerCount (reader t) l.lookup ≤ 16) := by
   intro b
   obtain ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,outer,perm⟩ :=
-    resume.route v h loan text frame init.ptr site
+    resume.route v h loan text frame init.ptr load
   have decision : NodeAdd.reference ((reader s).table l.workspace.base)
       (OnAddNode.routed d.wire r (accepted_key resume.ok)) =
       (reference decompressKey verifySignature (inputAt l (reader s) request) l.descriptor).routing :=

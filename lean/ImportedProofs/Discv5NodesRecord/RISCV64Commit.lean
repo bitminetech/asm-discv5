@@ -40,7 +40,7 @@ theorem Buffered.commit (resume : Buffered d p base s u r 125) (v : l.Valid)
     (separate : ∀ a b, VisibleByte l a → l.childStack.Contains b ∨ l.stateRegion.Contains b →
       p.physical a = p.physical b → a = b)
     (aligned : Sail.BitVec.access (childPC base .addNode) 0 = 0#1)
-    (site : NodeSite (l.routing d.wire code) p (sendAdd l base u) (childPC base .addNode)) :
+    (load : RoutingLoad l d.wire code p s base) :
     let b := (sendAdd l base u)
     BodyReplay base (link s) u (addTrace base) b ∧ DataSame l (reader p b) (reader p u) ∧
     let q := l.routing d.wire code
@@ -56,7 +56,7 @@ theorem Buffered.commit (resume : Buffered d p base s u r 125) (v : l.Valid)
       (∀ idx, l.lookupIndex = some idx → peerCount (reader p t) l.lookup ≤ 16) := by
   intro b
   obtain ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,outer⟩ :=
-    resume.route v h loan text frame init.ptr aligned site
+    resume.route v h loan text frame init.ptr aligned load
   have decision : NodeAdd.reference ((reader p s).table l.workspace.base)
       (OnAddNode.routed d.wire r (accepted_key resume.ok)) =
       (reference decompressKey verifySignature (inputAt l (reader p s) request) l.descriptor).routing :=

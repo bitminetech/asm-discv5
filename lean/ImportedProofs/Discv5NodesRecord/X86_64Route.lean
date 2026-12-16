@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64RoutingLoad
 import ImportedProofs.Discv5NodesRecord.X86_64Routed
 
 namespace Discv5.NodesRecord.X86_64
@@ -31,8 +32,7 @@ theorem Buffered.route (resume : Buffered d s u r 92) (v : l.Valid)
     (frame : ∀ a, l.context.Contains a ∨ l.stateRegion.Contains a →
       ¬LookupWrite l a → (reader u).byte a = (reader s).byte a)
     (ptr : (reader s).word (l.workspace.base+8#64) = l.state)
-    (valid : canonical (childPC s.rip .addNode) = true)
-    (site : NodeSite (l.routing d.wire code) g (sendAdd l s.rip u)) :
+    (load : RoutingLoad l d.wire code g s) :
     let b := (sendAdd l s.rip u)
     Replay s.rip (continuation s) u (addTrace l s.rip) b ∧ DataSame l (reader b) (reader u) ∧
     let q := l.routing d.wire code
@@ -44,7 +44,7 @@ theorem Buffered.route (resume : Buffered d s u r 92) (v : l.Valid)
         z.mem.read a = b.mem.read a) := by
   intro b
   have cursor : Cursor s 92 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
-  have path := send_add h.save cursor resume.work resume.sp h.target valid
+  have path := send_add h.save cursor resume.work resume.sp h.target load.valid
   have link : u.regs.rsp-8#64 = l.childSP := by
     have eq := Layout.savedSP l
     rw [h.target] at eq
@@ -60,16 +60,21 @@ theorem Buffered.route (resume : Buffered d s u r 92) (v : l.Valid)
   obtain ⟨sp0,w0,q0,r0,b0,ambient0,scratch,rowAt,bufferAt⟩ := machine
   have pushed : Linked l u b (sitePC s.rip 96) := by
     exact congrArg (fun addr => u.mem.writeSize .q addr (sitePC s.rip 96)) link
-  generalize hc : sendAdd l s.rip u = child at site path
+  have pcIn : b.rip = childPC s.rip .addNode := rfl
+  have liveIn : b.ms = none := resume.live
+  generalize hc : sendAdd l s.rip u = child at path
   change b = child at hc
-  rw [hc] at sp0 w0 q0 r0 b0 ambient0 scratch rowAt bufferAt pushed ⊢
+  rw [hc] at sp0 w0 q0 r0 b0 ambient0 scratch rowAt bufferAt pushed pcIn liveIn ⊢
   have kept : Retained d s child := ⟨fun a out =>
     (pushed.outside v h.target a out.link).trans (resume.retained.cells a out)⟩
   have prior : DataSame l (reader child) (reader u) :=
     fun a hit => pushed.outside v h.target a (hit.link v)
-  have savedTable := (table_preserved (m := reader child) (n := reader s) v
+  obtain ⟨state,savedTable⟩ := table_preserved (m := reader child) (n := reader s) v
     (fun a hit away => (prior a (hit.elim (fun w => .inl ((Layout.context_inside v).2 a w))
-      (fun st => .inr (.inl st)))).trans (frame a hit away)) ptr).2
+      (fun st => .inr (.inl st)))).trans (frame a hit away)) ptr
+  have df : child.flags.df = s.flags.df := congrArg (fun z => z.2.2.2.2.2) (ambient0.trans resume.platform)
+  have site := routing_access load v h kept liveIn df pcIn scratch rowAt bufferAt sp0
+    (pushed.return_pc sp0) state savedTable
   exact ⟨path,prior,route_exit v h loan text site resume.ok
     (prior.resident v resume.ok resume.resident) savedTable kept (pushed.return_pc sp0)
     (ambient0.trans resume.platform)⟩
