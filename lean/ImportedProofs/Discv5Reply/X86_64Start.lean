@@ -1,0 +1,66 @@
+import ImportedProofs.Discv5Reply.X86_64Effect
+
+namespace Discv5.Reply.X86_64
+open SendMessage (Layout Input Word)
+open X86
+open Crypto.X86_64 (byteView byteView_read64)
+open Discv5.Baseline
+open PacketEncode (SameBytes)
+open Discv5.NodeAdd.X86_64 (continuation)
+
+open Discv5.NodeAdd.X86_64 (Access)
+
+set_option maxRecDepth 28000
+set_option maxHeartbeats 2000000
+
+variable {l : Layout} {i : Input} {r : Request} {code : Address → Prop}
+variable {initial s t : Cpu} {auth : MsgFinish.X86_64.Authority}
+
+def first (initial : Cpu) :=
+  finishCall initial.rip (frameState initial)
+
+def startTrace (initial : Cpu) :=
+  (prologueTrace initial 6 ++ [observe (afterPush initial 6) (instructionAt 6)]) ++ finishEvents initial.rip (frameState initial).regs.rsp
+
+structure Start (l : Layout) (i : Input) (r : Request)
+    (code : Address → Prop) (initial : Cpu) : Prop where
+  space : Space l i r code
+  entry : SaveEntry initial
+  arch : l.isa = .x86_64
+  sp : (stack initial).base - 8#64 = l.sp
+  work : initial.regs.rdi = l.scratch.base
+  kind : initial.regs.rsi = r.kind
+  last : initial.regs.rdx = (payload l).base + BitVec.ofNat 64 r.payload.length
+  input : Before (byteView initial.mem) l i
+  fields : Copy.ARM64.readBytes (byteView initial.mem) (payload l).base r.payload.length = r.payload
+  image : ∀ a, (callerCode initial).Contains a → code a
+  direction : initial.flags.df = false
+  child : ∀ k, canonical (childPC initial.rip k) = true
+  back : canonical (continuation initial) = true
+
+namespace Start
+variable (o : Start l i r code initial)
+include o
+
+theorem parent : upper l = ⟨(stack initial).base,64⟩ := by
+  unfold upper Layout.linkBytes
+  rw [← o.sp,o.arch]
+  change (⟨(stack initial).base-8#64+8#64,_⟩ : Crypto.Baseline.Region) = _
+  rw [BitVec.sub_add_cancel]
+
+theorem covers {q} (hit : (stack initial).Contains q) : (upper l).Contains q := by
+  rw [o.parent]
+  exact ⟨hit.1,Nat.lt_of_lt_of_le hit.2 (Nat.add_le_add_left (by decide : 56 ≤ 64) _)⟩
+
+theorem save : SaveFrame l code (byteView initial.mem) (byteView (frameState initial).mem) := by
+  intro q _ free
+  exact spills_outside o.entry 6 (by decide) (fun h => free (o.covers h))
+
+theorem run : Replay initial.rip (continuation initial) initial (startTrace initial) (first initial) := by
+
+  have cur : Cursor initial 7 (frameState initial) :=
+    ⟨(setup_cursor initial).1,o.entry.running,afterPush_image o.entry 6 (by decide)⟩
+  exact (setup o.entry).append (finish_call o.entry cur (o.child .finishMessage))
+
+end Start
+end Discv5.Reply.X86_64
