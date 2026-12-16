@@ -18,6 +18,8 @@ def OwnsPhysical (p : Placement) (s : Machine) (physical : Address) : Prop :=
 structure Frame (p : Placement) (s t : Machine) : Prop where
   stable : Stable p s t
   outside : ∀ a, ¬OwnsPhysical p s a → t.mem[a.toNat]? = s.mem[a.toNat]?
+  a3 : t.regs.get? .x13 = s.regs.get? .x13
+  a4 : t.regs.get? .x14 = s.regs.get? .x14
 
 theorem code_listed (base : Address) : code base ∈ text base := List.mem_cons_self ..
 

@@ -13,7 +13,7 @@ theorem advance_frame {p : Placement} {s t : Machine} (frame : Frame p s t) (nex
     Frame p s (advance t next) := (frame.put .nextPC next rfl).put .PC next rfl
 
 theorem advance_data_frame {p : Placement} {s t : Machine} (frame : Frame p s t)
-    (next : Address) (dst : Register) (value : RegisterType dst) (writable : writableRegister dst = true) :
+    (next : Address) (dst : Register) (value : RegisterType dst) (writable : localWrite dst = true) :
     Frame p s (advanceData t next dst value) := (((frame.put .nextPC next rfl).put dst value writable).put .PC next rfl)
 
 

@@ -34,7 +34,8 @@ theorem Frame.find {p : Placement} {s before after : Machine} {base : Address} (
     exact nonRAM (eq ▸ (entry.platform.writeGrant addr written).2)
   exact ⟨⟨frame.stable.1.trans ⟨fun r h => kept.registers r (find_keep r h), kept.tags,
     kept.effects, kept.cycles, kept.nondeterminism⟩, frame.stable.2.trans metadata⟩,
-    fun a untouched => (bound a untouched).trans (frame.outside a untouched)⟩
+    fun a untouched => (bound a untouched).trans (frame.outside a untouched),
+    (kept.registers .x13 rfl).trans frame.a3,(kept.registers .x14 rfl).trans frame.a4⟩
 
 private theorem nested_target (base : Address) :
     Discv5.CandidateFind.RISCV64.target (childPC base .find) = childPC base .equal := by

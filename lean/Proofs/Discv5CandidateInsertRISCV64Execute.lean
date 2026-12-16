@@ -20,15 +20,24 @@ theorem Kept.trans {s t u : Machine} (left : Kept s t) (right : Kept t u) : Kept
     right.cycles.trans left.cycles, right.choices.trans left.choices⟩
 
 theorem Frame.refl (p : Placement) (s : Machine) : Frame p s s :=
-  ⟨⟨Kept.refl s, RAMFrame.refl _ _⟩, fun _ _ => rfl⟩
+  ⟨⟨Kept.refl s, RAMFrame.refl _ _⟩, fun _ _ => rfl,rfl,rfl⟩
+
+/-- This implementation and its callees leave a3 and a4 intact even though
+    the public environment permits both registers to vary. -/
+def localWrite (r : Register) : Bool :=
+  writableRegister r && r != .x13 && r != .x14
 
 theorem Frame.put {p : Placement} {s t : Machine} (frame : Frame p s t)
-    (r : Register) (value : RegisterType r) (allowed : writableRegister r = true) :
+    (r : Register) (value : RegisterType r) (allowed : localWrite r = true) :
     Frame p s (Discv5.RISCV64.LinuxRAM.put t r value) := by
-  refine ⟨⟨frame.stable.1.trans ?_, frame.stable.2⟩, frame.outside⟩
+  have perm := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp allowed).1).1
+  have n13 : Register.x13 ≠ r := by rintro rfl; contradiction
+  have n14 : Register.x14 ≠ r := by rintro rfl; contradiction
+  refine ⟨⟨frame.stable.1.trans ?_, frame.stable.2⟩, frame.outside,
+    (read_put_other t r _ value n13).trans frame.a3,(read_put_other t r _ value n14).trans frame.a4⟩
   refine ⟨?_, rfl, rfl, rfl, rfl⟩
   intro g kept
-  exact read_put_other t r g value (fun equal => by subst r; rw [allowed] at kept; contradiction)
+  exact read_put_other t r g value (fun equal => by subst r; rw [perm] at kept; contradiction)
 
 theorem Replay.append {base stop : Address} {s t u : Machine} {front back : List Access}
     (first : Replay base stop s front t) (rest : Replay base stop t back u) :

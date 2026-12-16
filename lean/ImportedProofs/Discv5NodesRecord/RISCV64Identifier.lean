@@ -116,7 +116,8 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.RISCV64.requirements)
       kept.protectedRegisters .x23 rfl,
       kept.protectedRegisters .x24 rfl,
       kept.protectedRegisters .x25 rfl,
-      kept.protectedRegisters .x27 rfl]
+      kept.protectedRegisters .x27 rfl,
+      kept.protectedRegisters .x13 rfl,kept.protectedRegisters .x14 rfl]
   exact ⟨t,trace,path,done,steps,⟨resume.ok,effect.resident v resume.ok resume.resident,retained,
     pc,live,(kept.protectedRegisters .x2 rfl).trans (sp.trans resume.sp),
     (effect.endpoint v).trans resume.result,

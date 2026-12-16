@@ -33,9 +33,11 @@ theorem scan_bound (base : Address) (reads : List Address) (found : Bool) :
     split <;> simp only [List.length_append,List.length_cons,List.length_nil,
       countBranchTrace,matchTrace,retryTrace] <;> omega
 
-/-- Saved registers that do not carry the context or the staged peer. -/
+/-- Registers needed at the routing call in addition to the explicit caller arguments. -/
 def spare (s : Machine) : List (Option Address) :=
-  [s.regs.get? .x8,
+  [s.regs.get? .x13,
+   s.regs.get? .x14,
+   s.regs.get? .x8,
    s.regs.get? .x9,
    s.regs.get? .x21,
    s.regs.get? .x22,
@@ -77,9 +79,23 @@ theorem Available.saved {s : Machine} (h : Available s) {ret req row buf work : 
   · exact ⟨_,workspace⟩
   · exact value (s.regs.get? .x27) (by simp [spare])
 
-theorem spare_abi {s t : Machine} (same : ∀ i < 13, savedGpr t i = savedGpr s i) :
+theorem Available.temps {s : Machine} (h : Available s) :
+    ∃ a b, s.regs.get? .x13 = some a ∧ s.regs.get? .x14 = some b := by
+  cases a : s.regs.get? .x13 with
+  | none => exact False.elim (h (by simp [spare,a]))
+  | some v =>
+    cases b : s.regs.get? .x14 with
+    | none => exact False.elim (h (by simp [spare,b]))
+    | some w => exact ⟨v,w,rfl,rfl⟩
+
+theorem spare_abi {s t : Machine}
+    (a3 : t.regs.get? .x13 = s.regs.get? .x13) (a4 : t.regs.get? .x14 = s.regs.get? .x14)
+    (same : ∀ i < 13, savedGpr t i = savedGpr s i) :
     spare t = spare s := by
   unfold spare
+  rw [a3,a4]
+  apply congrArg (List.cons _)
+  apply congrArg (List.cons _)
   exact congr (congrArg List.cons (same 1 (by decide))) (
     congr (congrArg List.cons (same 2 (by decide))) (
     congr (congrArg List.cons (same 6 (by decide))) (

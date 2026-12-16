@@ -46,7 +46,7 @@ theorem equal_fixed (keep : Discv5.Model.ByteEqual.RISCV64.Preserves u t) :
       keep.registers .x23 rfl,
       keep.registers .x24 rfl,
       keep.registers .x25 rfl,
-      keep.registers .x27 rfl]
+      keep.registers .x27 rfl,keep.registers .x13 rfl,keep.registers .x14 rfl]
 
 theorem Checkpoint.ready (resume : Checkpoint d p base s u r i)
     (h : HeaderEntry l p s base) (loan : ReturnLoad l p base s)

@@ -78,7 +78,8 @@ theorem Buffered.search (proof : Equal CandidateFind.RISCV64.requirements)
     (gprs 11 (by decide)).trans (work.trans resume.work),
     (gprs 3 (by decide)).trans (req.trans resume.request),
     (gprs 4 (by decide)).trans (rowAt.trans resume.lookup),
-    resume.spareReady.of_eq ((spare_abi gprs).trans other)⟩,
+    resume.spareReady.of_eq ((spare_abi (abi.2.2.2.registers .x13 rfl)
+      (abi.2.2.2.registers .x14 rfl) gprs).trans other)⟩,
     (gprs 5 (by decide)).trans bufferAt,peer⟩,data,word,value,result⟩
 
 end Discv5.NodesRecord.RISCV64

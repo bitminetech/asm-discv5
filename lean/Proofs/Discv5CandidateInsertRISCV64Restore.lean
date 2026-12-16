@@ -11,7 +11,7 @@ open Discv5.Bucket.RISCV64 (Placement view patchWord savedGpr run_store_word pat
 open Discv5.LogDistance.RISCV64 (Machine Site link)
 open Discv5.Bucket.RISCV64 (destination destination_type restoreValue)
 
-private theorem destination_allowed (i : Nat) : writableRegister (destination i) = true := by
+private theorem destination_allowed (i : Nat) : localWrite (destination i) = true := by
   match i with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | _ + 13 => rfl
 

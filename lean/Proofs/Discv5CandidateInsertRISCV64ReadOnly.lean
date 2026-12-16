@@ -92,9 +92,11 @@ private theorem closer_keep (r : Register) (stays : writableRegister r = false) 
   cases r <;> first | rfl | contradiction
 
 private theorem frame_readonly {p : Placement} {s before after : Machine}
-    (frame : Frame p s before) (preserved : Kept before after) (same : after.mem = before.mem) :
+    (frame : Frame p s before) (preserved : Kept before after) (same : after.mem = before.mem)
+    (a3 : after.regs.get? .x13 = before.regs.get? .x13)
+    (a4 : after.regs.get? .x14 = before.regs.get? .x14) :
     Frame p s after := by
-  refine ⟨⟨frame.stable.1.trans preserved, frame.stable.2.trans (RAMFrame.same same)⟩, ?_⟩
+  refine ⟨⟨frame.stable.1.trans preserved, frame.stable.2.trans (RAMFrame.same same)⟩, ?_,a3.trans frame.a3,a4.trans frame.a4⟩
   intro a out
   rw [same]
   exact frame.outside a out
@@ -103,11 +105,13 @@ theorem frame_equal {p : Placement} {s before after : Machine} (frame : Frame p 
     (preserved : Discv5.Model.ByteEqual.RISCV64.Preserves before after) : Frame p s after :=
   frame_readonly frame ⟨fun r stays => preserved.registers r (equal_keep r stays), preserved.tags,
     preserved.output, preserved.counter, preserved.choice⟩ preserved.memory
+    (preserved.registers .x13 rfl) (preserved.registers .x14 rfl)
 
 theorem frame_closer {p : Placement} {s before after : Machine} (frame : Frame p s before)
     (preserved : Discv5.Model.Closer.RISCV64.Preserves before after) : Frame p s after :=
   frame_readonly frame ⟨fun r stays => preserved.registers r (closer_keep r stays), preserved.tags,
     preserved.output, preserved.counter, preserved.choice⟩ preserved.memory
+    (preserved.registers .x13 rfl) (preserved.registers .x14 rfl)
 
 open Discv5.Model.ByteEqual.RISCV64 in
 theorem equal_entry {p : Placement} {s t : Machine} {base a b : Address}

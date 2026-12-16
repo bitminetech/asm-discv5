@@ -98,6 +98,10 @@ theorem decoder_resume {x : Lane linked (recordList desc) 10240} {cpu : CPU} {tr
   rw [Option.map_id,done.kept 19 (by decide)] at look
   rw [Option.map_id,site.request] at br
   rw [Option.map_id,site.lookup] at bl
+  have x12 : (t.regs.get? .x12).map id = some (cpu.reg 12) := done.live.view.regs.gprs 12
+  have x13 : (t.regs.get? .x13).map id = some (cpu.reg 13) := done.live.view.regs.gprs 13
+  have x14 : (t.regs.get? .x14).map id = some (cpu.reg 14) := done.live.view.regs.gprs 14
+  simp only [Option.map_id,id_eq] at x12 x13 x14
   have ready : Available t := by
     have x8 : (t.regs.get? .x8).map id = some (cpu.reg 8) := done.live.view.regs.gprs 8
     have x9 : (t.regs.get? .x9).map id = some (cpu.reg 9) := done.live.view.regs.gprs 9
@@ -109,12 +113,8 @@ theorem decoder_resume {x : Lane linked (recordList desc) 10240} {cpu : CPU} {tr
     have x27 : (t.regs.get? .x27).map id = some (cpu.reg 27) := done.live.view.regs.gprs 27
     simp only [Option.map_id,id_eq] at x8 x9 x21 x22 x23 x24 x25 x27
     unfold Available spare
-    rw [x8,x9,x21,x22,x23,x24,x25,x27]
+    rw [x13,x14,x8,x9,x21,x22,x23,x24,x25,x27]
     simp
-  have x12 : (t.regs.get? .x12).map id = some (cpu.reg 12) := done.live.view.regs.gprs 12
-  have x13 : (t.regs.get? .x13).map id = some (cpu.reg 13) := done.live.view.regs.gprs 13
-  have x14 : (t.regs.get? .x14).map id = some (cpu.reg 14) := done.live.view.regs.gprs 14
-  simp only [Option.map_id,id_eq] at x12 x13 x14
   refine ⟨path.2.2.1.trans (congrArg some ret),live,
     stack,workspace.trans beforeW.symm,record.trans beforeR.symm,
     req.trans br.symm,look.trans bl.symm,ready,⟨_,_,_,x12,x13,x14⟩,?_,⟨_,reg,result⟩,?_⟩

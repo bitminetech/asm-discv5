@@ -87,7 +87,8 @@ theorem Buffered.emit (proof : Equal EmitFound.RISCV64.requirements)
     (gprs 11 (by decide)).trans (workAt.trans resume.work),
     (gprs 3 (by decide)).trans (req.trans resume.request),
     (gprs 4 (by decide)).trans (row.trans resume.lookup),
-    resume.spareReady.of_eq ((spare_abi gprs).trans other)⟩,
+    resume.spareReady.of_eq ((spare_abi (preserve.registers .x13 rfl)
+      (preserve.registers .x14 rfl) gprs).trans other)⟩,
     (gprs 5 (by decide)).trans buf,peer⟩,data,identity,result⟩
 
 end Discv5.NodesRecord.RISCV64

@@ -23,7 +23,8 @@ theorem Frame.copy {p : Placement} {s before after : Machine} (frame : Frame p s
     (outside : ∀ phys, ¬Discv5.Copy.RISCV64.outputBacking (copyPlacement p) before phys →
       after.mem[phys]? = before.mem[phys]?) : Frame p s after := by
   refine ⟨⟨frame.stable.1.trans ⟨fun g stays => kept.protectedRegisters g (copy_keep g stays),
-    kept.tags, kept.effects, kept.counter, kept.choice⟩, frame.stable.2.trans metadata⟩, ?_⟩
+    kept.tags, kept.effects, kept.counter, kept.choice⟩, frame.stable.2.trans metadata⟩, ?_,
+    (kept.protectedRegisters .x13 rfl).trans frame.a3,(kept.protectedRegisters .x14 rfl).trans frame.a4⟩
   intro a untouched
   have bound := outside a.toNat (by
     rintro ⟨i, within, same⟩

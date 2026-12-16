@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64Temps
 import Proofs.Discv5NodesRecordRISCV64EndpointLoad
 import Proofs.Discv5NodesRecordResident
 import Proofs.Discv5OnAddNodeRISCV64Snapshot
@@ -78,20 +79,10 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.RISCV64.requirements)
     apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (frame (p.physical a) _)
     rintro ⟨b,inside,eq⟩
     exact apart a b fixed inside eq
-  have eq : spare t = spare u := by
-    unfold spare
-    rw [kept.registers .x8 rfl,
-      kept.registers .x9 rfl,
-      kept.registers .x21 rfl,
-      kept.registers .x22 rfl,
-      kept.registers .x23 rfl,
-      kept.registers .x24 rfl,
-      kept.registers .x25 rfl,
-      kept.registers .x27 rfl]
   refine ⟨t,events,done,steps,unchanged,⟨site.ok,?_,retained,pc,⟨site.live.1.trans live.1,site.live.2.trans live.2⟩,
     (kept.registers .x2 rfl).trans site.sp,status,result,
     (kept.registers .x26 rfl).trans site.work,(kept.registers .x18 rfl).trans site.request,
-    (kept.registers .x19 rfl).trans site.lookup,site.spareReady.of_eq eq⟩,frame⟩
+    (kept.registers .x19 rfl).trans site.lookup,endpoint_temps entry done site.spareReady⟩,frame⟩
   apply before.preserve v (OnAddNode.valid_length site.ok).2 (accepted_key site.ok)
   intro a hit
   apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (frame (p.physical a) _)

@@ -16,7 +16,8 @@ theorem Frame.patchWord {p : Placement} {s t : Machine} {base a : Address} (entr
     exact (entry.platform.writeGrant _ (owned i fit)).2)
   have regs : Kept t (Discv5.Bucket.RISCV64.patchWord t (p.physical a) word) :=
     ⟨fun _ _ => by rw [word_regs], rfl, rfl, rfl, rfl⟩
-  refine ⟨⟨frame.stable.1.trans regs, frame.stable.2.trans memory⟩, ?_⟩
+  refine ⟨⟨frame.stable.1.trans regs, frame.stable.2.trans memory⟩, ?_,
+    by rw [word_regs]; exact frame.a3,by rw [word_regs]; exact frame.a4⟩
   intro physical outside
   have same := patch_word_outside (s := t) (physical := p.physical a) (value := word) (addr := physical)
     (fun i fit alias => outside ⟨_, owned i fit, (contiguous i fit).trans alias.symm⟩)

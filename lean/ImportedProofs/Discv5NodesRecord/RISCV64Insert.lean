@@ -87,7 +87,7 @@ theorem Buffered.insert (proof : Equal CandidateInsert.RISCV64.requirements)
     (gprs 11 (by decide)).trans (workAt.trans resume.work),
     (gprs 3 (by decide)).trans (req.trans resume.request),
     (gprs 4 (by decide)).trans (row.trans resume.lookup),
-    resume.spareReady.of_eq ((spare_abi gprs).trans other)⟩,
+    resume.spareReady.of_eq ((insert_spare entry done).trans other)⟩,
     (gprs 5 (by decide)).trans buf,peer⟩,fun _ _ => rfl,data,update⟩
 
 end Discv5.NodesRecord.RISCV64
