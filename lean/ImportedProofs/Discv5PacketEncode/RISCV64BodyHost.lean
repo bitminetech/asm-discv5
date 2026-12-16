@@ -73,7 +73,7 @@ theorem BodyHost.preparing (host : BodyHost linked p base stop l f i text s)
     rw [run.same]
   exact (host.words.transport (run.ambient p) same).ready
 
-theorem mask_length (sp len : Address) :
+theorem mask_list_length (sp len : Address) :
     let u := plainListState linked p s base sp len
     let v := maskListState linked p u base sp
     v.regs.get? .x5 = some (len - 16#64) := by

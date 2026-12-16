@@ -52,7 +52,7 @@ theorem reach_mask (copy : Equal Copy.RISCV64.requirements)
   obtain ⟨lists,atPlain,keep2,frame2,r2,sp2,_,slots⟩ :=
     init_lists w sizes atList.1 host1.words arch r1 sp1 bytes
   have host2 := host1.transport keep2 frame2
-  have len := mask_length (linked := linked) (p := p) (base := base)
+  have len := mask_list_length (linked := linked) (p := p) (base := base)
     (s := aadListState linked p mid base l.head (BitVec.ofNat 64 (clear i a).size)) f.workingSP (BitVec.ofNat 64 (clear i a).size)
   obtain ⟨ops,t,tr,forward,called,ret,host3,r3,sp3,keep3,frame3,result⟩ :=
     plain_pass copy w sizes arch host2 atPlain r2 sp2 len slots

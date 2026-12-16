@@ -24,12 +24,12 @@ variable {j next : HeaderPoint} {xs ys : List UInt8}
 
 variable {t : Cpu}
 
-theorem HeaderHost.via_return (host : HeaderHost base p g l f text s) (ambient : Ambient s t)
+theorem HeaderHost.after_cipher (host : HeaderHost base p g l f text s) (direction : t.flags.df = s.flags.df)
     (frame : ReturnFrame l f text (byteView s.mem) (byteView t.mem)) :
     HeaderHost base p g l f text t := by
   have c := host.copy
   have r := host.sequence
-  refine ⟨host.site,⟨c.code,c.parent,ambient.direction.trans c.direction,c.target,?_,c.fit,c.child,
+  refine ⟨host.site,⟨c.code,c.parent,direction.trans c.direction,c.target,?_,c.fit,c.child,
     c.separate,c.read,c.exec,c.continuation⟩,
     ⟨r.code,r.parent,?_,r.fit,r.child,r.outside,r.target,r.loop,r.exit,r.continuation⟩,
     host.literal,host.mapped,?_⟩
@@ -44,6 +44,11 @@ theorem HeaderHost.via_return (host : HeaderHost base p g l f text s) (ambient :
   · intro j hj
     have inside := Crypto.ARM64.Imported.caller_region_contains_offset _ host.literal j hj
     exact (frame.shared _ (.inl (host.mapped _ inside))).trans (host.bytes j hj)
+
+theorem HeaderHost.via_return (host : HeaderHost base p g l f text s) (ambient : Ambient s t)
+    (frame : ReturnFrame l f text (byteView s.mem) (byteView t.mem)) :
+    HeaderHost base p g l f text t :=
+  host.after_cipher ambient.direction frame
 
 theorem HeaderHost.transport (host : HeaderHost base p g l f text s) (ambient : Ambient s t)
     (frame : BodyFrame l f text (byteView s.mem) (byteView t.mem)) :
