@@ -7,7 +7,7 @@ open X86 Discv5.Baseline
 set_option maxRecDepth 5000
 set_option maxHeartbeats 950000
 
-theorem action_public {g : Grants} {actual : Nat} {s u : Cpu} (left : Entry g actual s) (right : Entry g actual u)
+theorem action_public {g h : Grants} {actual : Nat} {s u : Cpu} (left : Entry g actual s) (right : Entry h actual u)
     (pub : SamePublic s u) :
     Discv5.Action.X86_64.SamePublic (actionEntryState s) (actionEntryState u) := by
   obtain ⟨pc, sp, _, _, _, count, scratch, buffer, capacity, used⟩ := pub
@@ -84,13 +84,13 @@ theorem record_copy_public {s u v w : Cpu} (pub : SamePublic s u)
     rw [len₁, len₂]
     exact BitVec.eq_of_toNat_eq size
 
-theorem public_trace (action : CheckedAction) (copy : CheckedCopy) :
-    ∀ g actual s u t v trace other, Entry g actual s → Entry g actual u → SamePublic s u →
+theorem public_trace_between (action : CheckedAction) (copy : CheckedCopy) :
+    ∀ g g₂ actual s u t v trace other, Entry g actual s → Entry g₂ actual u → SamePublic s u →
       Completed s t trace → Completed u v other → trace = other := by
-  intro g actual s u t v trace other left right pub run otherRun
+  intro g g₂ actual s u t v trace other left right pub run otherRun
   obtain ⟨pre, post, ⟨a, acted⟩, branch⟩ := shape action copy left run
   obtain ⟨pre', post', ⟨b, acted'⟩, branch'⟩ := shape action copy right otherRun
-  have actionEq := action.publicTrace g g actual actual (actionEntryState s) (actionEntryState u) a b trace.action other.action
+  have actionEq := action.publicTrace g g₂ actual actual (actionEntryState s) (actionEntryState u) a b trace.action other.action
     (action_entry left) (action_entry right) (action_public left right pub) acted acted'
   have body : trace.identifier = other.identifier ∧ trace.idCopy = other.idCopy ∧
       trace.recordSetup = other.recordSetup ∧ trace.copy = other.copy := by
@@ -99,9 +99,9 @@ theorem public_trace (action : CheckedAction) (copy : CheckedCopy) :
       rw [if_pos ((fits_public pub).mp fits)] at branch'
       obtain ⟨m, n, x, h, h2, out, scratch, out2, src, off, len, validId, copiedId, valid, copied⟩ := branch
       obtain ⟨m', n', x', h', h2', out', scratch', out2', src', off', len', validId', copiedId', valid', copied'⟩ := branch'
-      have idEq := copy.publicTrace (copyGrants g) (copyGrants g) (idEntryState s m) (idEntryState u m') n n' trace.idCopy other.idCopy validId validId'
+      have idEq := copy.publicTrace (copyGrants g) (copyGrants g₂) (idEntryState s m) (idEntryState u m') n n' trace.idCopy other.idCopy validId validId'
         (identifier_copy_public pub out out' scratch scratch') copiedId copiedId'
-      have dataEq := copy.publicTrace (copyGrants g) (copyGrants g) (recordEntryState s n) (recordEntryState u n') x x' trace.copy other.copy valid valid'
+      have dataEq := copy.publicTrace (copyGrants g) (copyGrants g₂) (recordEntryState s n) (recordEntryState u n') x x' trace.copy other.copy valid valid'
         (record_copy_public pub out2 out2' src src' off off' len len') copied copied'
       exact ⟨h.trans ((identifier_public pub out out').trans h'.symm), idEq.1,
         h2.trans ((record_setup_public pub src src').trans h2'.symm), dataEq.1⟩
@@ -120,5 +120,11 @@ theorem public_trace (action : CheckedAction) (copy : CheckedCopy) :
     | exact body.2.2.1
     | exact body.2.2.2
     | exact post.trans ((finish_public pub).trans post'.symm)
+
+theorem public_trace (action : CheckedAction) (copy : CheckedCopy) :
+    ∀ g actual s u t v trace other, Entry g actual s → Entry g actual u → SamePublic s u →
+      Completed s t trace → Completed u v other → trace = other := by
+  intro g
+  exact public_trace_between action copy g g
 
 end Discv5.EmitFound.X86_64
