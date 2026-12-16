@@ -1461,7 +1461,31 @@ def check_message_sha(crypto, isa):
     return leaf
 
 
-def encode_plan(trusted, isa, *, message=False):
+def reply_scalar_source(trusted, root):
+    """Bind the RLP scalar reader to the ordinary pin under the Packet namespace.
+
+    The crypto provider needs its own ByteOrder.ofBE. The encoding declarations
+    shared by MsgFinish are checked without translation. The ordinary closure
+    audit compares the reader after the single namespace substitution.
+    """
+    imports = trusted / "lean/Imports"
+    module = Path("EthLib/Base/ByteOrder.lean")
+    if (imports / "ethlib" / module).read_bytes() != (imports / "ethlib-packet" / module).read_bytes():
+        raise ValueError("Reply needs the ordinary ByteOrder pin in the namespaced Packet environment")
+    relative = Path("EthLib/Serialization/Rlp/Scalar.lean")
+    source = (imports / "ethlib" / relative).read_text()
+    header = "public import EthLib.Serialization.Rlp.Decode"
+    reader = "Base.ByteOrder.ofBE"
+    if source.count(header) != 1 or source.count(reader) != 1:
+        raise ValueError("unexpected RLP scalar reader imports or decoder")
+    out = root / relative
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(source.replace(header, header + "\npublic import EthLibPacket.Base.ByteOrder")
+                   .replace(reader, "EthLibPacket." + reader))
+    return relative
+
+
+def encode_plan(trusted, isa, *, message=False, reply=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1474,6 +1498,12 @@ def encode_plan(trusted, isa, *, message=False):
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if reply:
+        if not message:
+            raise ValueError("Reply needs the SendMessage provider")
+        todo.append(f"Requirements.Discv5Reply{arch}")
+        joint.update((f"Equal.Discv5SendMessage{arch}", f"Requirements.Discv5SendMessage{arch}"))
+        native.update((f"Equal.Discv5MsgFinish{arch}", f"Equal.Discv5RLPHeader{arch}"))
     if message:
         # Expected statements import the trusted callees. The isolated audit
         # separately compiles each candidate proof and checks its exact type.
@@ -1503,7 +1533,7 @@ def encode_plan(trusted, isa, *, message=False):
     return native, supplier, graph
 
 
-def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *, message=False):
+def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *, message=False, reply=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1534,7 +1564,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     pinned_source(crypto, trusted, spec, native_pin=crypto)
 
     if encoder:
-        _, supplier, graph = encode_plan(trusted, isa, message=message)
+        _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1629,6 +1659,11 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     subprocess.run(lean_command + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                    str(generated)], check=True)
     if encoder:
+        if reply:
+            translated = root / "reply-scalar"
+            relative = reply_scalar_source(trusted, translated)
+            subprocess.run(lean_command + ["-R", str(translated), "-o", str((mixed / relative).with_suffix(".olean")),
+                                           str(translated / relative)], check=True)
         # Compile the sealed bridge in dependency order. The only candidate
         # source here is compiled later by check_theorem in a separate directory.
         def compile_encoder(module):
@@ -1655,7 +1690,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                            leaf.get("checkedRoot", leaf["theorem"]),
                                            leaf["requirements"], consumer], check=True)
         if message:
-            sender = f"Requirements.Discv5SendMessage{isa.upper()}"
+            sender = f"Requirements.Discv5{'Reply' if reply else 'SendMessage'}{isa.upper()}"
             subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
                                            "--namespaced", str(packet), path, sender], check=True)
             subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
@@ -1663,7 +1698,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                            sha.get("checkedRoot", sha["theorem"]), sha["requirements"], sender],
                            check=True)
         subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
-                                       lean_path, path, isa, "--send-message" if message else "--packet-encode"],
+                                       lean_path, path, isa,
+                                       "--reply" if reply else "--send-message" if message else "--packet-encode"],
                        check=True)
         return crypto, path
 

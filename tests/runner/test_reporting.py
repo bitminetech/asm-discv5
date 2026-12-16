@@ -374,8 +374,13 @@ class Reporting(unittest.TestCase):
         for scope, isa in check["ENCODE_SCOPES"].items():
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
-                self.assertEqual({c["function"] for c in owned}, {"discv5_send_message", "discv5_packet_encode"})
-                sender, = filter(check["encoder_caller"], owned)
+                self.assertEqual({c["function"] for c in owned},
+                                 {"discv5_reply", "discv5_send_message", "discv5_packet_encode"})
+                sender, = (c for c in owned if c["function"] == "discv5_send_message")
+                reply, = (c for c in owned if c["function"] == "discv5_reply")
+                self.assertNotIn(reply, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in reply["localCalls"]],
+                                 ["discv5_msg_finish", "discv5_send_message"])
                 self.assertNotIn(sender, check["owned_claims"](registered, isa))
                 calls = [c["function"] for c in sender["localCalls"]]
                 self.assertEqual(calls, ["discv5_random", "discv5_copy", "discv5_session_find",
@@ -385,10 +390,18 @@ class Reporting(unittest.TestCase):
                 deps, = (children for c, children in check["proof_order"](claims) if c == sender)
                 self.assertEqual({c["function"] for c in deps},
                                  set(calls) | {"discv5_zero", "discv5_action", "discv5_equal"})
-                native, supplier, graph = check["IMPORTED"]["encode_plan"](ROOT, isa, message=True)
+                reply_deps, = (children for c, children in check["proof_order"](claims) if c == reply)
+                self.assertEqual({c["function"] for c in reply_deps},
+                                 {c["function"] for c in deps} |
+                                 {"discv5_send_message", "discv5_msg_finish", "discv5_rlp_header"})
+                native, supplier, graph = check["IMPORTED"]["encode_plan"](ROOT, isa, message=True, reply=True)
+                self.assertIn(reply["expectedModule"], graph)
+                self.assertNotIn(reply["proofModule"], graph)
+                self.assertIn(f"Equal.Discv5MsgFinish{isa.upper()}", native)
+                self.assertIn("Proofs.Discv5MsgFinishEthLibMessage", native)
                 self.assertTrue(native.isdisjoint(supplier | set(graph)))
                 self.assertIn(sender["expectedModule"], graph)
-                self.assertNotIn(sender["proofModule"], graph)
+                self.assertIn(sender["proofModule"], graph)
                 self.assertIn(f"Equal.Discv5PacketEncode{isa.upper()}", graph)
                 self.assertIn(f"Equal.Discv5Random{isa.upper()}", graph)
                 self.assertEqual("Proofs.Discv5IDVerifyX86DecoderBridge" in graph, isa == "x86_64")

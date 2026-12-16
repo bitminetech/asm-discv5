@@ -21,17 +21,23 @@ where
         (if segment == "EthLib" then "EthLibPacket" else segment)
     | .num parent index => .num (translate parent) index
 
-private partial def byteOrderExpr (expression : Expr) : Expr :=
+private def scalarName (name : Name) : Name :=
+  if (`EthLib.Base.ByteOrder.ofBE).isPrefixOf name then byteOrderName name
+  else name
+
+private partial def byteOrderExpr (translate : Name → Name) (expression : Expr) : Expr :=
   expression.replace fun part =>
     match part with
     | .const name levels =>
-      let target := byteOrderName name
+      let target := translate name
       if target == name then none else some (.const target levels)
     | .proj name index term =>
-      let target := byteOrderName name
-      if target == name then none else some (.proj target index (byteOrderExpr term))
+      let target := translate name
+      if target == name then none else some (.proj target index (byteOrderExpr translate term))
     | .lit (.strVal message) =>
-      let target := message.replace "EthLib.Base.ByteOrder" "EthLibPacket.Base.ByteOrder"
+      let target := if translate `EthLib.Base.ByteOrder == `EthLib.Base.ByteOrder then
+        message.replace "EthLib.Base.ByteOrder.ofBE" "EthLibPacket.Base.ByteOrder.ofBE"
+      else message.replace "EthLib.Base.ByteOrder" "EthLibPacket.Base.ByteOrder"
       if target == message then none else some (.lit (.strVal target))
     | _ => none
 
@@ -44,13 +50,15 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
       throwError "forbidden axioms in ordinary theorem {root}"
     let byteOrder := #[`ARM64.discv5_load_be.equal, `X86_64.discv5_load_be.equal,
       `Discv5.LoadBE.X86_64.completed_trace].contains root
-    let translateName := if byteOrder then byteOrderName else id
-    let translateExpr := if byteOrder then byteOrderExpr else id
+    let scalar := root == `Discv5.MsgFinish.ethlib_message_body
+    let translateName := if byteOrder then byteOrderName else if scalar then scalarName else id
+    let translateExpr := if byteOrder || scalar then byteOrderExpr translateName else id
     for name in closure.visited.toList do
       let some before := ordinary.find? name | throwError "no ordinary declaration {name}"
       let translated := translateName name
       let some after := mixed.find? translated | throwError "no mixed declaration {translated}"
-      unless (origin ordinary name).map translateName == origin mixed translated do
+      let translateOrigin := if translated == name then id else byteOrderName
+      unless (origin ordinary name).map translateOrigin == origin mixed translated do
         throwError "provider differs for {name}"
       unless before.levelParams == after.levelParams do throwError "levels differ for {name}"
       unless (translateExpr before.type).eqv after.type do throwError "type differs for {name}"
@@ -63,7 +71,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
-  let message := flags == ["--send-message"]
+  let reply := flags == ["--reply"]
+  let message := flags == ["--send-message"] || reply
   let encoder := flags == ["--packet-encode"] || message
   let loadBE := flags == ["--load-be"]
   unless flags.isEmpty || loadBE || encoder do
@@ -80,6 +89,12 @@ def main (args : List String) : IO Unit := do
   let roots := (if message then ["copy", "store_be", "session_find", "equal", "send_packet", "action", "zero"]
     else if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
+  let modules := modules ++ (if !reply then [] else
+    [s!"Equal.Discv5MsgFinish{suffix}".toName, s!"Equal.Discv5RLPHeader{suffix}".toName,
+     `Proofs.Discv5MsgFinishEthLibMessage])
+  let roots := roots ++ (if !reply then [] else
+    [s!"{namespaceName}.discv5_msg_finish.equal".toName,
+     s!"{namespaceName}.discv5_rlp_header.equal".toName, `Discv5.MsgFinish.ethlib_message_body])
   let modules := modules ++ (if !loadBE then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
   let roots := roots ++ (if !loadBE then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
   let roots := roots ++ (if loadBE && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])

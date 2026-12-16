@@ -2220,24 +2220,38 @@ discv5_reply(scratch, type, end) -> nothing
 | `type` | input | u64 in a register |
 | `end` | input | the end of the payload |
 
+### Caller must
+
+- Supply the live state, scratch and action queue required by `discv5_send_message`, with the received sender ID at scratch offset 176 and UDP endpoint at offset 32. Grant the complete extents, including at least 65536 bytes of scratch, independently of embedded lengths.
+- Place the concatenated RLP field encodings at offset 11016 and pass their one-past-end address. The type byte, RLP list prefix and fields together must fit 1280 bytes. The old plaintext descriptor and its bytes may be arbitrary.
+- Keep code mapped and stable and grant private stack and data permissions throughout both calls. Exclude conflicting peer and pending OS access. Supply the execution and timing profile of the expected statement.
+- Treat placement, lengths, session-search decisions and action occupancy as public. Protect the field bytes, keys, counters, stack and unused storage, including during preparation and invocation. Keep the nonce internal. Account for session and generator changes even if no SEND fits. Release only the recorded SEND after the enclosing step succeeds.
+
 ### Function does
 
-- Calls `discv5_msg_finish`, then `discv5_send_message`.
+- Calls `discv5_msg_finish` to build a 1304-byte `ByteList` at scratch offset 5472. The body at byte 24 contains the low type byte followed by the RLP list. For fields and type from a [pinned EthLib message](../../lean/ImportedProofs/Discv5Reply/Ref.lean), the body matches its encoding.
+- Calls `discv5_send_message` with the original sender ID and endpoint. Applies its exact session, generator and queue effects, including the four-byte probe on a session miss.
 
 ### Function never
 
-- Makes an OS call.
+- Makes an OS call, retains borrowed buffers or publishes an incomplete SEND.
 
 ### Limits
 
-- Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- The wrapper uses 64 bytes on x86-64 including the return address, 96 bytes on ARM64 and 112 bytes on RISC-V.
+- Including nested calls, reserve 4112 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4176 bytes on ARM64 or 4288 bytes on RISC-V.
 
 ### ABI
 
 - Role: L0.
 - Symbol: `discv5_reply`, local to its object.
-- Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
-- Argument order: `scratch`, `type`, `end`.
+- Uses the section 6 core ABI with arguments `scratch`, `type`, `end` in that order. It returns no status.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5ReplyARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5ReplyX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5ReplyRISCV64.lean) covers Linux.
 
 ## Function `discv5_reqid_out`
 
