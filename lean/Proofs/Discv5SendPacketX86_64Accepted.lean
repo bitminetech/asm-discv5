@@ -58,6 +58,7 @@ structure Accepted (g : Grants) (s : Cpu) (trace : Transcript) (t : Cpu) where
   outputReg : endpointOut.regs.r13 = (actionBytes s).base
   firstFrame : AuthorityFrame s actionOut.mem
   secondFrame : AuthorityFrame s endpointOut.mem
+  exitState : t = returned s packetOut
   finalMem : t.mem = packetOut.mem
   completed : Completed s t trace
   live : t.ms = none
@@ -124,7 +125,7 @@ theorem accepted_run {g : Grants} {actual : Nat} {s : Cpu} (action : CheckedActi
       passedP rfl (call_continuation s (packetArgs s w) (packetResume s.rip)) copiedP
       (return_path entry ready) rfl
   refine ⟨t, trace, ⟨v, w, x, rfl, rfl, congrArg (packetTrace s) pout, rfl, acted, firstEntry, copied,
-    secondEntry, copiedP, out, src, pbase, plen, pout, framed, framedE, returned_memory _ _,
+    secondEntry, copiedP, out, src, pbase, plen, pout, framed, framedE, rfl, returned_memory _ _,
     finished, ?_, rfl, rfl, return_saved s x, returned_effects (effects_trans effectWE effectP), ?_⟩⟩
   · change (popState s x 6).ms = none
     rw [pop_state_live]

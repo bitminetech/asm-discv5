@@ -66,6 +66,7 @@ theorem action_effects_bridge (s v : Cpu) (effect : ReturnedEffects (actionEntry
 
 structure Rejected (s : Cpu) (trace : Transcript) (t : Cpu) where
   actionOut : Cpu
+  exitState : t = returned s (rejectState s actionOut)
   before : trace.before = enterTrace s
   branch : trace.payload = [plain s 15, plain s 16]
   endpointCopy : trace.endpointCopy = []
@@ -104,7 +105,7 @@ theorem rejected_run {g : Grants} {actual : Nat} {s : Cpu} (action : CheckedActi
     .dropped (a := u) (b := v) (c := w) (t := t) (before := enterTrace s)
       (branch := [plain s 15, plain s 16]) (after := returnTrace s) (action := ta)
       (prepare entry) rfl (action_continuation s) acted data.1 tested rfl rfl (return_path entry ready) rfl
-  refine ⟨t, trace, ⟨v, rfl, rfl, rfl, rfl, rfl, rfl, acted, finished, ?_, ?_, rfl, rfl,
+  refine ⟨t, trace, ⟨v, rfl, rfl, rfl, rfl, rfl, rfl, rfl, acted, finished, ?_, ?_, rfl, rfl,
     return_saved s w, returned_effects (rejected_effects effects), ?_⟩⟩
   · change 25 + ta.length + 0 + 0 ≤ 2740
     change ta.length ≤ 40 + Discv5.Action.X86_64.size u at actionLength

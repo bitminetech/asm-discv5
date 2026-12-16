@@ -199,11 +199,15 @@ def Nonvolatile (s t : State) : Prop :=
   ∀ r : BitVec 5, 19 ≤ r.toNat → r.toNat ≤ 30 →
     t.readReg64 (.gpr r) = s.readReg64 (.gpr r)
 
+def platformFields (s : State) :=
+  (s.vregs, s.fpsr, s.tpidrEl0, s.readReg64 (.gpr 18))
+
 theorem finish {actual : Nat} {initial first : State} (entry : Entry actual initial)
     (cursor : AfterCursor initial 27 first) :
     ∃ t, Replay initial.pc (continuation initial) first (finishTrace initial) t ∧
       t.pc = continuation initial ∧ t.sp = initial.sp ∧ t.status = .Running ∧
-      t.mem = first.mem ∧ Nonvolatile initial t ∧ t.tpidrEl0 = first.tpidrEl0 ∧ t.symtab = first.symtab := by
+      t.mem = first.mem ∧ Nonvolatile initial t ∧ t.tpidrEl0 = first.tpidrEl0 ∧ t.symtab = first.symtab ∧
+      platformFields t = platformFields first := by
   obtain ⟨prefixRun, restored⟩ := popBody entry cursor 5 (by decide)
   let mid := restoreBody initial first 5
   let prepared := returnReady initial mid
@@ -215,7 +219,7 @@ theorem finish {actual : Nat} {initial first : State} (entry : Entry actual init
     change prepared.setPC (prepared.readReg64 .lr) = _
     rw [lr]
   have last := retire_body (current := prepared) entry 33 c32.saved.loaded cursor.live rfl lastStep
-  refine ⟨t, prefixRun.append (top.append last), rfl, rfl, cursor.live, rfl, ?_, rfl, rfl⟩
+  refine ⟨t, prefixRun.append (top.append last), rfl, rfl, cursor.live, rfl, ?_, rfl, rfl, rfl⟩
   intro r lo hi
   have saved : r = 19#5 ∨ r = 20#5 ∨ r = 21#5 ∨ r = 22#5 ∨ r = 23#5 ∨ r = 24#5 ∨
       r = 25#5 ∨ r = 26#5 ∨ r = 27#5 ∨ r = 28#5 ∨ r = 29#5 ∨ r = 30#5 := by bv_omega
