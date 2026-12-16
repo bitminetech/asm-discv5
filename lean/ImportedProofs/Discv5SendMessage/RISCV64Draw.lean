@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5SendMessage.RISCV64Serial
 import ImportedProofs.Discv5SendMessage.RISCV64Mutate
 import ImportedProofs.Discv5SendMessage.RandomArea
 import ImportedProofs.Discv5PacketEncode.RISCV64CipherReplay
@@ -46,10 +47,12 @@ theorem invoke_draw {cpu : CPU} {linked ordinary layout owned} {code : Address �
     (entry : Boundary (translation p (SendMessage.scope l code).protected owned) ordinary layout linked cpu s) :
     ∃ t events, ExactRun (translation p (SendMessage.scope l code).protected owned) ordinary layout linked cpu s
       (List.replicate (ticks linked cpu) none) events t ∧
+      Scheduled (translation p (SendMessage.scope l code).protected owned) ordinary s
+        (List.replicate (ticks linked cpu) none) t ∧
       DrawEffect l i code (ramView p s) (ramView p t) site start ∧ NativeABI s t ∧
       t.regs.get? .x3 = s.regs.get? .x3 ∧ t.regs.get? .x4 = s.regs.get? .x4 := by
   have fits : 688 ≤ l.frame.depth := by simp [Layout.frame,PacketEncode.Frame.depth,arch]
-  obtain ⟨t,out,events,path,spec,projection,_,_,_,_,fixed⟩ :=
+  obtain ⟨t,out,events,path,spec,projection,_,_,_,stages,fixed⟩ :=
     run_wrapper_fixed entry.entry (List.replicate (ticks linked cpu) none) (List.length_replicate ..)
   have run : ExactRun (translation p (SendMessage.scope l code).protected owned) ordinary layout linked cpu s
       (List.replicate (ticks linked cpu) none) events t := ⟨path,out,spec,projection⟩
@@ -81,7 +84,7 @@ theorem invoke_draw {cpu : CPU} {linked ordinary layout owned} {code : Address �
     unfold wholeFrame
     rw [sp0,Reseed.RISCV64.frame,ptr,BitVec.sub_sub]
     exact draw_stack v fits
-  refine ⟨t,events,run,draw_effect v generator pair.2 pair.1 ?_,RISCV64.discv5_random.equal.abi _ _ _ _ _ _ _ _ _ entry run,
+  refine ⟨t,events,run,scheduled_steps stages,draw_effect v generator pair.2 pair.1 ?_,RISCV64.discv5_random.equal.abi _ _ _ _ _ _ _ _ _ entry run,
     fixed_physical entry.entry.view projection fixed⟩
   intro q h away
   have outside : ¬(wholeFrame (entered linked cpu)).Contains q := fun b => away (.inl (sub.2 q b))
