@@ -56,13 +56,17 @@ theorem Buffered.search (proof : Equal CandidateFind.X86_64.requirements)
       NodeAdd.X86_64.platformState,CandidateFind.X86_64.lookup,CandidateFind.X86_64.needle,true_and]
     exact ⟨link,trivial⟩
   obtain ⟨sp0,w0,q0,r0,b0,ambient0,left,right⟩ := machine
-  have pushed : Linked l u c (sitePC s.rip 83) := by unfold Linked; rw [← link]; rfl
-  have saved : Retained d s c := ⟨fun a out =>
+  have pushed : Linked l u c (sitePC s.rip 83) := by
+    exact congrArg (fun addr => u.mem.writeSize .q addr (sitePC s.rip 83)) link
+  generalize hc : sendFind l s.rip u = child at entry path
+  change c = child at hc
+  rw [hc] at sp0 w0 q0 r0 b0 ambient0 left right pushed ⊢
+  have saved : Retained d s child := ⟨fun a out =>
     (pushed.outside v h.target a out.link).trans (resume.retained.cells a out)⟩
-  have prior : DataSame l (reader c) (reader u) :=
+  have prior : DataSame l (reader child) (reader u) :=
     fun a hit => pushed.outside v h.target a (hit.link v)
   obtain ⟨t,trace,done,steps,abi,result,frame,ambient⟩ :=
-    find_run (s := c) proof v slot left right entry
+    find_run (s := child) proof v slot left right entry
   obtain ⟨keep,same,platform⟩ := find_frame v h.target sp0 saved frame ambient
   have data := same.trans prior
   have peer := data.peer v resume.peer
@@ -70,7 +74,7 @@ theorem Buffered.search (proof : Equal CandidateFind.X86_64.requirements)
   have restore : t.regs.rsp = l.saved.base := by
     rw [abi.2.1,sp0,← link,BitVec.sub_add_cancel,resume.sp]
   obtain ⟨_,req,row,buf,_,work⟩ := abi.2.2.2
-  have found : t.regs.rax ≠ 0 ↔ seenAt l (reader c) = true := result
+  have found : t.regs.rax ≠ 0 ↔ seenAt l (reader child) = true := result
   rw [prior.seen v slot limit] at found
   exact ⟨t,trace,path,done,steps,⟨⟨resume.ok,data.resident v resume.ok resume.resident,keep,pc,
     abi.2.2.1,restore,peer.endpoint,work.trans (w0.trans resume.work),req.trans (q0.trans resume.request),
