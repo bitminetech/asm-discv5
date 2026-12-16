@@ -30,6 +30,9 @@ structure CopySite {l : Layout} (d : Descriptor l) (p : Placement) (base : Addre
   event : WireBytes d (view p t).byteAt
   frame : ∀ physical : Address, (∀ a, l.record.Contains a → physical ≠ p.physical a) →
     t.mem[physical.toNat]? = (pushState p s base 13).mem[physical.toNat]?
+  preparation : ∃ u, Measured l p s u base d.length ∧
+    t = handoff (headerState l d.lengthWord p base u) base l.workspace.base l.record.base (BitVec.ofNat 64 d.payload)
+    (BitVec.ofNat 64 (prefixWidth d.length)) d.lengthWord
 
 variable {l : Layout} {d : Descriptor l} {p : Placement} {s : Machine} {base : Address}
 
@@ -137,7 +140,7 @@ theorem arrived (v : l.Valid) (h : HeaderEntry l p s base) (small : d.wire.size 
   refine ⟨t,path.append (stores.append run),
     fun r fixed found => kt.domain r (done.domain r fixed found),dest,ret,trans kt.live,?_,dst,
     input.trans (congrArg some (d.source_addr v)),n,work.trans workspace,recBase.trans record,
-    request.trans (req.trans done.request),lookup.trans (look.trans done.lookup),header,?_,frame⟩
+    request.trans (req.trans done.request),lookup.trans (look.trans done.lookup),header,?_,frame,⟨u,done,by rw [← eq]⟩⟩
   · apply stackEq.trans
     apply sp.trans
     apply done.sp.trans

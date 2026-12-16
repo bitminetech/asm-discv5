@@ -173,7 +173,7 @@ theorem same_return {base stop : Address} {s u v : State} {events other}
       exact ih ret tail back
 
 
-private theorem copied_regs {s t u w : State} {n : Nat}
+theorem copied_regs {s t u w : State} {n : Nat}
     (h : Copy.ARM64.Cursor base stop s n) (g : Copy.ARM64.Cursor base stop t n)
     (pc : s.pc = base) (pc' : t.pc = base)
     (regs : CPUProjection s = CPUProjection t) (data : BytesAgree s t n)

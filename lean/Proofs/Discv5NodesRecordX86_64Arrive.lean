@@ -29,6 +29,9 @@ structure CopySite {l : Layout} (d : Descriptor l) (s t : Cpu) : Prop where
   header : Header l t.mem.read d.lengthWord
   event : WireBytes d t.mem.read
   frame : ∀ a, ¬l.record.Contains a → ¬l.link.Contains a → t.mem.read a = (savedMemory s d.lengthWord).read a
+  setup : ∃ u, Measured l s u d.length ∧
+    t = handoff (headerState l d.lengthWord s.rip u) s.rip (l.workspace.base+BitVec.ofNat 64 d.payload+9408#64)
+    (BitVec.ofNat 64 (prefixWidth d.length)) l.record.base d.lengthWord
 
 variable {l : Layout} {d : Descriptor l} {s : Cpu}
 
@@ -132,7 +135,7 @@ theorem arrived (v : l.Valid) (h : HeaderEntry l s) (small : d.wire.size ≤ 300
     (pushed a away).trans (outside a out)
   refine ⟨t,path.append (head.append run),pc,ret,live.trans cursor.live,stackEq.trans link,
     dst,?_,count,work.trans done.work,record,platform.trans done.platform,request.trans done.request,
-    lookup.trans done.lookup,?_,?_,bytes⟩
+    lookup.trans done.lookup,?_,?_,bytes,⟨u,done,rfl⟩⟩
   · apply src.trans
     rw [BitVec.add_assoc,BitVec.add_comm l.workspace.base]
     exact d.source_addr v

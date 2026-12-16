@@ -30,6 +30,8 @@ structure Measured (l : Layout) (s t : State) (n : Address) : Prop where
   arg : t.readReg64 .x0 = s.readReg64 .x0
   x18 : t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18)
   platform : keptMachine t = keptMachine s
+  shape : let a := tested (checked l s) s.pc n
+    t = measured (if 55 < n.toNat then expanded a s.pc n else a) s.pc (total n)
 
 theorem inspect (v : l.Valid) (h : HeaderEntry l s) (d : Descriptor l)
     (grant : s.mem.canRead (l.item.base+16#64) 8 = true)
@@ -64,7 +66,7 @@ theorem inspect (v : l.Valid) (h : HeaderEntry l s) (d : Descriptor l)
     have k : b.readReg64 (.gpr 23) = BitVec.ofNat 64 (prefixWidth d.length) := rfl
     obtain ⟨tail,done⟩ := total_run h.save next n k
     exact ⟨_,head.append (body.append (mid.append tail)),done,rfl,h.work,h.item,h.request,h.lookup,
-      k,rfl,rfl,rfl,rfl⟩
+      k,rfl,rfl,rfl,rfl,by dsimp only; rw [if_pos long]; rfl⟩
   · rw [if_neg long]
     rw [lengthTarget,if_neg long] at cut
     have n : a.readReg64 (.gpr 11) = d.length := rfl
@@ -72,6 +74,6 @@ theorem inspect (v : l.Valid) (h : HeaderEntry l s) (d : Descriptor l)
       rw [prefixWidth,if_pos (by omega)]
       rfl
     obtain ⟨tail,done⟩ := total_run h.save cut n k
-    exact ⟨_,head.append (body.append tail),done,rfl,h.work,h.item,h.request,h.lookup,k,rfl,rfl,rfl,rfl⟩
+    exact ⟨_,head.append (body.append tail),done,rfl,h.work,h.item,h.request,h.lookup,k,rfl,rfl,rfl,rfl,by dsimp only; rw [if_neg long]; rfl⟩
 
 end Discv5.NodesRecord.ARM64

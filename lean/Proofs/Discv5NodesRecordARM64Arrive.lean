@@ -30,6 +30,9 @@ structure CopySite {l : Layout} (d : Descriptor l) (s t : State) : Prop where
   frame : ∀ a, ¬l.record.Contains a → t.mem.cells a = (spilled s).cells a
   perm : ∀ a, t.mem.perm a = s.mem.perm a
   memory : t.mem = preparedMemory l d.lengthWord (spilled s)
+  setup : ∃ u, Measured l s u d.length ∧
+    t = handoff (headerState l d.lengthWord s.pc u) s.pc l.workspace.base l.record.base (BitVec.ofNat 64 d.payload)
+    (BitVec.ofNat 64 (prefixWidth d.length)) d.lengthWord
 
 variable {l : Layout} {d : Descriptor l} {s : State}
 
@@ -89,7 +92,7 @@ theorem arrived (v : l.Valid) (h : HeaderEntry l s) (small : d.wire.size ≤ 300
   have run := handoff_run h.save cut done.item done.work (show m.readReg64 (.gpr 22) = l.record.base from rfl)
     (done.size.trans (d.total_word v)) done.width read data
   refine ⟨t,path.append (head.append run),rfl,rfl,cursor.live,?_,rfl,d.source_addr v,rfl,done.work,rfl,
-    done.x18,done.platform,done.request,done.lookup,?_,?_,cells,?_,post⟩
+    done.x18,done.platform,done.request,done.lookup,?_,?_,cells,?_,post,⟨u,done,rfl⟩⟩
   · have sp : t.sp = (stack s).base := next.sp
     rw [sp,saved_region h,Layout.saved,Layout.childSP,h.target]; rfl
   · change Header l m.mem.read8 _

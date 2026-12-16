@@ -27,6 +27,7 @@ structure Measured (l : Layout) (s t : Cpu) (n : Address) : Prop where
   size : t.regs.rax = total n
   sp : t.regs.rsp = (stack s).base
   platform : platformState t = platformState s
+  shape : t.regs = { (checked l s).regs with rcx := n, r14 := BitVec.ofNat 64 (prefixWidth n), rax := total n }
 
 theorem inspect (v : l.Valid) (h : HeaderEntry l s) (d : Descriptor l)
     (canonicalShort : canonical (sitePC s.rip 21) = true)
@@ -57,7 +58,7 @@ theorem inspect (v : l.Valid) (h : HeaderEntry l s) (d : Descriptor l)
     have n : b.regs.rcx = d.length := by rw [regs]; rfl
     have k : b.regs.r14 = BitVec.ofNat 64 (prefixWidth d.length) := by rw [regs]
     obtain ⟨tail,done⟩ := total_run h.save next n k h.canonicalExit
-    refine ⟨_,head.append (body.append (mid.append tail)),done,mem,?_,?_,?_,?_,k,rfl,?_,platform.trans av⟩
+    refine ⟨_,head.append (body.append (mid.append tail)),done,mem,?_,?_,?_,?_,k,rfl,?_,platform.trans av,?_⟩
     · change b.regs.r15 = _
       rw [regs]; exact h.work
     · change b.regs.rbx = _
@@ -68,6 +69,7 @@ theorem inspect (v : l.Valid) (h : HeaderEntry l s) (d : Descriptor l)
       rw [regs]; exact h.lookup
     · change b.regs.rsp = _
       rw [regs]; exact sp
+    · simp only [measured,regs,a,tested,total]
   · rw [if_neg long]
     rw [lengthTarget,if_neg long] at cut
     have n : a.regs.rcx = d.length := rfl
@@ -75,6 +77,6 @@ theorem inspect (v : l.Valid) (h : HeaderEntry l s) (d : Descriptor l)
       rw [prefixWidth,if_pos (by omega)]
       rfl
     obtain ⟨tail,done⟩ := total_run h.save cut n k h.canonicalExit
-    exact ⟨_,head.append (body.append tail),done,rfl,h.work,h.item,h.request,h.lookup,k,rfl,sp,av⟩
+    exact ⟨_,head.append (body.append tail),done,rfl,h.work,h.item,h.request,h.lookup,k,rfl,sp,av,by simp only [total,prefixWidth,if_pos (show d.length.toNat ≤ 55 by omega)]; rfl⟩
 
 end Discv5.NodesRecord.X86_64

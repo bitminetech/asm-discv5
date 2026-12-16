@@ -46,7 +46,7 @@ variable {l : Layout} {s : Cpu} {mode : LinkLayout} {t : Cpu}
 
 open Discv5.ENRDecode.X86_64 (Deployment)
 
-private theorem paired_decoder {d d' : Deployment mode} (a : Invocation d) (b : Invocation d')
+theorem paired_decoder {d d' : Deployment mode} (a : Invocation d) (b : Invocation d')
     (place : d = d') (regs : a.cpu.regs = b.cpu.regs)
     (caller : a.caller = b.caller) (point : a.point = b.point) (verify : a.verify = b.verify)
     (offset : a.off = b.off) (wire : a.wire = b.wire) (room : 10240 ≤ d.scratch.bytes) :

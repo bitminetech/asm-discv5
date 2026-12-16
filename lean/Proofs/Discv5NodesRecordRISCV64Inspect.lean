@@ -92,6 +92,8 @@ structure Measured (l : Layout) (p : Placement) (s t : Machine) (base n : Addres
   width : t.regs.get? .x21 = some (BitVec.ofNat 64 (prefixWidth n))
   size : t.regs.get? .x22 = some (total n)
   arg : t.regs.get? .x10 = s.regs.get? .x10
+  shape : ∃ b, Counted (tested (checked l p s base) base n) b base (BitVec.ofNat 64 (prefixWidth n)) ∧
+    t = measured b base (total n)
 
 theorem inspected_regs (l : Layout) (p : Placement) (s : Machine) (base n : Address) :
     let u := checked l p s base
@@ -125,6 +127,7 @@ theorem after_measure (b : Machine) (base size : Address) :
 set_option maxHeartbeats 1200000 in
 theorem inspect_from {u : Machine} (v : l.Valid) (h : HeaderEntry l p s base) (d : Descriptor l)
     (length : mappedBytes (view p s) (l.item.base+16#64) 8 = d.length)
+    (origin : u = checked l p s base)
     (domain : Extends s u) (live : Live p s u) (pc : u.regs.get? .PC = some (sitePC base 21))
     (sp : u.regs.get? .x2 = some (stack s).base) (arg : u.regs.get? .x10 = s.regs.get? .x10)
     (mem : u.mem = (pushState p s base 13).mem) (loaded : ImageMapped (view p u) base linkedBytes)
@@ -167,7 +170,7 @@ theorem inspect_from {u : Machine} (v : l.Valid) (h : HeaderEntry l p s base) (d
   obtain ⟨size,rest⟩ := after_measure b base (total d.length)
   refine ⟨measured b base (total d.length),body.append (mid.append tail),measured_domain domain done,after_local live
     (kept.trans (done.live.trans final)) unchanged,image_same loaded unchanged,atPc,unchanged.trans mem,
-    ?_,?_,?_,?_,?_,?_,size,?_⟩
+    ?_,?_,?_,?_,?_,?_,size,?_,?_⟩
   · exact (rest .x2 (by decide) (by decide) (by decide) (by decide)).trans
       ((done.rest .x2 (by decide) (by decide) (by decide) (by decide)).trans (sp'.trans sp))
   · exact (rest .x26 (by decide) (by decide) (by decide) (by decide)).trans
@@ -181,6 +184,7 @@ theorem inspect_from {u : Machine} (v : l.Valid) (h : HeaderEntry l p s base) (d
   · exact (rest .x21 (by decide) (by decide) (by decide) (by decide)).trans done.counter
   · exact (rest .x10 (by decide) (by decide) (by decide) (by decide)).trans
       ((done.rest .x10 (by decide) (by decide) (by decide) (by decide)).trans (arg'.trans arg))
+  · exact ⟨b, by rw [← origin]; exact done, rfl⟩
 
 theorem inspect (v : l.Valid) (h : HeaderEntry l p s base) (d : Descriptor l)
     (length : mappedBytes (view p s) (l.item.base+16#64) 8 = d.length) :
@@ -188,7 +192,7 @@ theorem inspect (v : l.Valid) (h : HeaderEntry l p s base) (d : Descriptor l)
   obtain ⟨head,live,pc,sp,arg,mem,loaded⟩ := after_guard v h
   rw [d.list_tag] at pc
   obtain ⟨item,src,ctr,sp',arg',work,atItem,req,look⟩ := inspected_regs l p s base d.length
-  obtain ⟨t,path,done⟩ := inspect_from v h d length (checked_domain l p s base) live pc sp arg mem loaded item src ctr sp' arg'
+  obtain ⟨t,path,done⟩ := inspect_from v h d length rfl (checked_domain l p s base) live pc sp arg mem loaded item src ctr sp' arg'
     work atItem req look
   exact ⟨t,head.append path,done⟩
 
