@@ -11,17 +11,17 @@ set_option maxHeartbeats 4000000
 
 variable {l : Layout} {i : Input} {s : Machine} {linked : LinkedImage} {base : Address} {p : Placement}
 
-def Operands (t : Machine) (head key dest msg out flag : Address) : Prop :=
+def Operands (t : Machine) (head dest key msg out flag : Address) : Prop :=
   t.regs.get? .x9 = some head ∧
-  t.regs.get? .x18 = some key ∧
-  t.regs.get? .x19 = some dest ∧
+  t.regs.get? .x18 = some dest ∧
+  t.regs.get? .x19 = some key ∧
   t.regs.get? .x20 = some msg ∧
   t.regs.get? .x21 = some out ∧
   t.regs.get? .x22 = some flag
 
 theorem routed_operands {u : Machine} (route : Routing (initialArgs p base l s i) u) :
-    Operands u l.head l.key l.dest l.message.base l.packet.base i.flag.toBitVec := by
-  obtain ⟨a,b,c,d,e,f,_⟩ := input_abi (pushState p s base 13) base l.head l.key l.dest
+    Operands u l.head l.dest l.key l.message.base l.packet.base i.flag.toBitVec := by
+  obtain ⟨a,b,c,d,e,f,_⟩ := input_abi (pushState p s base 13) base l.head l.dest l.key
     l.message.base l.packet.base i.flag.toBitVec
   exact ⟨(route.keeps .x9 (by decide)).trans a,
     (route.keeps .x18 (by decide)).trans b,
@@ -32,14 +32,14 @@ theorem routed_operands {u : Machine} (route : Routing (initialArgs p base l s i
 
 theorem accepted_run (valid : l.Valid i) (entry : SaveEntry linked p s base (link s))
     (region : ∀ t, Frame p s t → RouteReady linked p t base (link s))
-    (data : GuardInputs p s l.head l.key l.dest l.message.base l.packet.base i.flag.toBitVec l.recordCount
+    (data : GuardInputs p s l.head l.dest l.key l.message.base l.packet.base i.flag.toBitVec l.recordCount
       (BitVec.ofNat 64 i.message.size) (BitVec.ofNat 64 l.packet.bytes))
     {h n : Nat} (choice : l.statusChoice i = .write h n) :
     let t := checkedState linked p base l s i
     BodyReplay linked base (link s) s (checkTrace linked p base l s i) t ∧
     t.regs.get? .PC = some (sitePC linked base 48) ∧
     Routing (initialArgs p base l s i) t ∧
-    Operands t l.head l.key l.dest l.message.base l.packet.base i.flag.toBitVec ∧
+    Operands t l.head l.dest l.key l.message.base l.packet.base i.flag.toBitVec ∧
     WriteReady t (BitVec.ofNat 64 h) (BitVec.ofNat 64 n) ∧ l.Correct i (.write h n) := by
   obtain ⟨path,next,route,verdict,correct⟩ := entry_contract valid entry region data
   rw [choice] at next verdict correct

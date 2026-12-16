@@ -9,10 +9,10 @@ set_option maxHeartbeats 4000000
 
 variable {l : Layout} {i : Input} {s : State} {targets : Children} {calls : CallWords}
 
-def Operands (t : State) (head key dest msg out flag : Addr) : Prop :=
+def Operands (t : State) (head dest key msg out flag : Addr) : Prop :=
   t.readReg64 (.gpr 19) = head ∧
-  t.readReg64 (.gpr 20) = key ∧
-  t.readReg64 (.gpr 21) = dest ∧
+  t.readReg64 (.gpr 20) = dest ∧
+  t.readReg64 (.gpr 21) = key ∧
   t.readReg64 (.gpr 22) = msg ∧
   t.readReg64 (.gpr 23) = out ∧
   t.readReg64 (.gpr 24) = flag

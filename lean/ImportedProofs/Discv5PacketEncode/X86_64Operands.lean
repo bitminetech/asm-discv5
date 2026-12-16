@@ -9,10 +9,10 @@ set_option maxHeartbeats 4000000
 
 variable {l : Layout} {i : Input} {s : Cpu} {targets : Children} {calls : CallWords}
 
-def Operands (t : Cpu) (head key dest msg out flag : Val) : Prop :=
+def Operands (t : Cpu) (head dest key msg out flag : Val) : Prop :=
   t.regs.rbx = head ∧
-  t.regs.rbp = key ∧
-  t.regs.r12 = dest ∧
+  t.regs.rbp = dest ∧
+  t.regs.r12 = key ∧
   t.regs.r13 = msg ∧
   t.regs.r14 = out ∧
   t.regs.r15 = flag

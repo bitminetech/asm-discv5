@@ -25,12 +25,12 @@ theorem invalid_path (region : RouteReady linked p s base stop) (prior : Routing
     .data prior _ .x10 _ (by decide)⟩
 
 theorem saved_at_exit {initial : Machine} (entry : SaveEntry linked p initial base (link initial))
-    (distinct : DistinctSlots p initial) (head key dest msg out flag : Address)
-    (prior : Routing (inputs (pushState p initial base 13) base head key dest msg out flag) t) :
+    (distinct : DistinctSlots p initial) (head dest key msg out flag : Address)
+    (prior : Routing (inputs (pushState p initial base 13) base head dest key msg out flag) t) :
     t.regs.get? .x2 = some (stack initial).base ∧ t.mem = (pushState p initial base 13).mem ∧
     ∀ i < 13, mappedBytes (view p t) (slotAddress initial i) 8 = snapshot initial i := by
   let start := pushState p initial base 13
-  obtain ⟨_,_,_,_,_,_,_,ptr,mem⟩ := input_abi start base head key dest msg out flag
+  obtain ⟨_,_,_,_,_,_,_,ptr,mem⟩ := input_abi start base head dest key msg out flag
   have sp : start.regs.get? .x2 = some (stack initial).base := push_sp p initial base 13
   have same : t.mem = start.mem := prior.memory.trans mem
   refine ⟨(prior.keeps .x2 (by decide)).trans (ptr.trans sp),same,?_⟩

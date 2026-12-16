@@ -13,56 +13,56 @@ variable {linked : LinkedImage} {base stop : Address} {s : Machine}
 
 def input16 (s : Machine) (base head : Address) :=
   advanceData s (base+36#64) .x9 head
-def input17 (s : Machine) (base head key : Address) :=
-  advanceData (input16 s base head) (base+38#64) .x18 key
-def input18 (s : Machine) (base head key dest : Address) :=
-  advanceData (input17 s base head key) (base+40#64) .x19 dest
-def input19 (s : Machine) (base head key dest msg : Address) :=
-  advanceData (input18 s base head key dest) (base+42#64) .x20 msg
-def input20 (s : Machine) (base head key dest msg out : Address) :=
-  advanceData (input19 s base head key dest msg) (base+44#64) .x21 out
-def input21 (s : Machine) (base head key dest msg out flag : Address) :=
-  advanceData (input20 s base head key dest msg out) (base+48#64) .x22 flag
-def inputs (s : Machine) (base head key dest msg out flag : Address) :=
-  advanceData (input21 s base head key dest msg out flag) (base+52#64) .x5 32#64
+def input17 (s : Machine) (base head dest : Address) :=
+  advanceData (input16 s base head) (base+38#64) .x18 dest
+def input18 (s : Machine) (base head dest key : Address) :=
+  advanceData (input17 s base head dest) (base+40#64) .x19 key
+def input19 (s : Machine) (base head dest key msg : Address) :=
+  advanceData (input18 s base head dest key) (base+42#64) .x20 msg
+def input20 (s : Machine) (base head dest key msg out : Address) :=
+  advanceData (input19 s base head dest key msg) (base+44#64) .x21 out
+def input21 (s : Machine) (base head dest key msg out flag : Address) :=
+  advanceData (input20 s base head dest key msg out) (base+48#64) .x22 flag
+def inputs (s : Machine) (base head dest key msg out flag : Address) :=
+  advanceData (input21 s base head dest key msg out flag) (base+52#64) .x5 32#64
 
-def inputTrace (linked : LinkedImage) (s : Machine) (base head key dest msg out flag : Address) :
+def inputTrace (linked : LinkedImage) (s : Machine) (base head dest key msg out flag : Address) :
     List (Machine × Site) :=
   [(s,siteAt linked 16),
    ((input16 s base head),siteAt linked 17),
-   ((input17 s base head key),siteAt linked 18),
-   ((input18 s base head key dest),siteAt linked 19),
-   ((input19 s base head key dest msg),siteAt linked 20),
-   ((input20 s base head key dest msg out),siteAt linked 21),
-   ((input21 s base head key dest msg out flag),siteAt linked 22)]
+   ((input17 s base head dest),siteAt linked 18),
+   ((input18 s base head dest key),siteAt linked 19),
+   ((input19 s base head dest key msg),siteAt linked 20),
+   ((input20 s base head dest key msg out),siteAt linked 21),
+   ((input21 s base head dest key msg out flag),siteAt linked 22)]
 
-theorem input_path {p : Placement} {initial : Machine} {head key dest msg out flag : Address}
+theorem input_path {p : Placement} {initial : Machine} {head dest key msg out flag : Address}
     (frame : Frame p initial s)
     (region : ∀ t, Frame p initial t → Ready linked p t base stop)
     (readFlag : ∀ t, Frame p initial t → WordRead p t (head+32#64))
     (pc : s.regs.get? .PC = some (sitePC linked base 16))
     (arg0 : s.regs.get? .x10 = some head)
-    (arg1 : s.regs.get? .x11 = some key)
-    (arg2 : s.regs.get? .x12 = some dest)
+    (arg1 : s.regs.get? .x11 = some dest)
+    (arg2 : s.regs.get? .x12 = some key)
     (arg3 : s.regs.get? .x13 = some msg)
     (arg4 : s.regs.get? .x14 = some out)
     (loaded : mappedBytes (view p s) (head+32#64) 8 = flag) :
-    let t := inputs s base head key dest msg out flag
-    BodyReplay linked base stop s (inputTrace linked s base head key dest msg out flag) t ∧
+    let t := inputs s base head dest key msg out flag
+    BodyReplay linked base stop s (inputTrace linked s base head dest key msg out flag) t ∧
     t.regs.get? .PC = some (sitePC linked base 23) ∧ Frame p initial t := by
   let a := input16 s base head
   have f0 : Frame p initial a := advance_frame frame _ .x9 _ (by decide)
-  let b := input17 s base head key
+  let b := input17 s base head dest
   have f1 : Frame p initial b := advance_frame f0 _ .x18 _ (by decide)
-  let c := input18 s base head key dest
+  let c := input18 s base head dest key
   have f2 : Frame p initial c := advance_frame f1 _ .x19 _ (by decide)
-  let d := input19 s base head key dest msg
+  let d := input19 s base head dest key msg
   have f3 : Frame p initial d := advance_frame f2 _ .x20 _ (by decide)
-  let e := input20 s base head key dest msg out
+  let e := input20 s base head dest key msg out
   have f4 : Frame p initial e := advance_frame f3 _ .x21 _ (by decide)
-  let f := input21 s base head key dest msg out flag
+  let f := input21 s base head dest key msg out flag
   have f5 : Frame p initial f := advance_frame f4 _ .x22 _ (by decide)
-  let g := inputs s base head key dest msg out flag
+  let g := inputs s base head dest key msg out flag
   have f6 : Frame p initial g := advance_frame f5 _ .x5 _ (by decide)
   have e16 : fallPC linked base 16 = base+36#64 := by rw [fallPC,sitePC,BitVec.add_assoc]; rfl
   have step0 : BodyReplay linked base stop s [(s,siteAt linked 16)] a := by
@@ -72,16 +72,16 @@ theorem input_path {p : Placement} {initial : Machine} {head key dest msg out fl
     exact run
   have e17 : fallPC linked base 17 = base+38#64 := by rw [fallPC,sitePC,BitVec.add_assoc]; rfl
   have step1 : BodyReplay linked base stop a [(a,siteAt linked 17)] b := by
-    have arg : a.regs.get? .x11 = some key := by
+    have arg : a.regs.get? .x11 = some dest := by
       simp [a,input16,advanceData,read_put_other,arg1]
-    have run := move_register (region a f0) 17 (read_put _ _ _) (.Regidx 11) (.Regidx 18) key rfl arg
+    have run := move_register (region a f0) 17 (read_put _ _ _) (.Regidx 11) (.Regidx 18) dest rfl arg
     rw [registerStep,e17] at run
     exact run
   have e18 : fallPC linked base 18 = base+40#64 := by rw [fallPC,sitePC,BitVec.add_assoc]; rfl
   have step2 : BodyReplay linked base stop b [(b,siteAt linked 18)] c := by
-    have arg : b.regs.get? .x12 = some dest := by
+    have arg : b.regs.get? .x12 = some key := by
       simp [b,input17,input16,advanceData,read_put_other,arg2]
-    have run := move_register (region b f1) 18 (read_put _ _ _) (.Regidx 12) (.Regidx 19) dest rfl arg
+    have run := move_register (region b f1) 18 (read_put _ _ _) (.Regidx 12) (.Regidx 19) key rfl arg
     rw [registerStep,e18] at run
     exact run
   have e19 : fallPC linked base 19 = base+42#64 := by rw [fallPC,sitePC,BitVec.add_assoc]; rfl
@@ -116,11 +116,11 @@ theorem input_path {p : Placement} {initial : Machine} {head key dest msg out fl
   exact ⟨step0.append (step1.append (step2.append (step3.append (step4.append
     (step5.append step6))))),read_put _ _ _,f6⟩
 
-theorem input_abi (s : Machine) (base head key dest msg out flag : Address) :
-    let t := inputs s base head key dest msg out flag
+theorem input_abi (s : Machine) (base head dest key msg out flag : Address) :
+    let t := inputs s base head dest key msg out flag
     t.regs.get? .x9 = some head ∧
-    t.regs.get? .x18 = some key ∧
-    t.regs.get? .x19 = some dest ∧
+    t.regs.get? .x18 = some dest ∧
+    t.regs.get? .x19 = some key ∧
     t.regs.get? .x20 = some msg ∧
     t.regs.get? .x21 = some out ∧
     t.regs.get? .x22 = some flag ∧

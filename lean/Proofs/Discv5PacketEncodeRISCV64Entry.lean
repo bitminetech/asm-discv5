@@ -16,10 +16,10 @@ variable {linked : LinkedImage} {p : Placement} {base stop : Address} {s : Machi
 def OutsideStack (p : Placement) (s : Machine) (addr : Address) :=
   ∀ j < 8, ¬OwnsPhysical p s (p.physical (addr + BitVec.ofNat 64 j))
 
-structure GuardInputs (p : Placement) (s : Machine) (head key dest msg out flag n message cap : Address) : Prop where
+structure GuardInputs (p : Placement) (s : Machine) (head dest key msg out flag n message cap : Address) : Prop where
   arg0 : s.regs.get? .x10 = some head
-  arg1 : s.regs.get? .x11 = some key
-  arg2 : s.regs.get? .x12 = some dest
+  arg1 : s.regs.get? .x11 = some dest
+  arg2 : s.regs.get? .x12 = some key
   arg3 : s.regs.get? .x13 = some msg
   arg4 : s.regs.get? .x14 = some out
   flagAway : OutsideStack p s (head+32#64)
@@ -57,15 +57,15 @@ theorem saved_arg (p : Placement) (s : Machine) (base : Address) (n : Nat) (r : 
     rw [read_put_other _ _ _ _ (by grind),word_regs,read_put_other _ _ _ _ (by grind),ih]
 
 def entryTrace (linked : LinkedImage) (p : Placement) (s : Machine)
-    (base head key dest msg out flag : Address) :=
+    (base head dest key msg out flag : Address) :=
   (allocationTrace linked s base ++ spillTrace linked p s base 13) ++
-    inputTrace linked (pushState p s base 13) base head key dest msg out flag
+    inputTrace linked (pushState p s base 13) base head dest key msg out flag
 
 theorem entry_path (entry : SaveEntry linked p s base stop)
-    {head key dest msg out flag n message cap : Address}
-    (data : GuardInputs p s head key dest msg out flag n message cap) :
-    let t := inputs (pushState p s base 13) base head key dest msg out flag
-    BodyReplay linked base stop s (entryTrace linked p s base head key dest msg out flag) t ∧
+    {head dest key msg out flag n message cap : Address}
+    (data : GuardInputs p s head dest key msg out flag n message cap) :
+    let t := inputs (pushState p s base 13) base head dest key msg out flag
+    BodyReplay linked base stop s (entryTrace linked p s base head dest key msg out flag) t ∧
     t.regs.get? .PC = some (sitePC linked base 23) ∧ Frame p s t ∧
     Preflight p t head msg out flag n message cap := by
   let a := pushState p s base 13
@@ -77,7 +77,7 @@ theorem entry_path (entry : SaveEntry linked p s base stop)
     ((saved_arg p s base 13 .x12 (by decide)).trans data.arg2)
     ((saved_arg p s base 13 .x13 (by decide)).trans data.arg3)
     ((saved_arg p s base 13 .x14 (by decide)).trans data.arg4) loaded
-  obtain ⟨header,_,_,source,output,code,initial,_⟩ := input_abi a base head key dest msg out flag
+  obtain ⟨header,_,_,source,output,code,initial,_⟩ := input_abi a base head dest key msg out flag
   exact ⟨run.append first,next,kept,initial,code,header,source,output,
     fun hs => data.readCount hs _ kept,
     fun hs => (saved_read kept (data.countAway hs)).trans (data.loadCount hs),

@@ -26,7 +26,7 @@ structure RestorePlatform (linked : LinkedImage) (p : Placement) (initial start 
 
 theorem rejected_run (valid : l.Valid i) (entry : SaveEntry linked p s base (link s))
     (region : ∀ t, Frame p s t → RouteReady linked p t base (link s))
-    (data : GuardInputs p s l.head l.key l.dest l.message.base l.packet.base i.flag.toBitVec l.recordCount
+    (data : GuardInputs p s l.head l.dest l.key l.message.base l.packet.base i.flag.toBitVec l.recordCount
       (BitVec.ofNat 64 i.message.size) (BitVec.ofNat 64 l.packet.bytes))
     (distinct : DistinctSlots p s)
     (restore : ∀ u, Routing (initialArgs p base l s i) u → RestorePlatform linked p s u base)
@@ -50,7 +50,7 @@ theorem rejected_run (valid : l.Valid i) (entry : SaveEntry linked p s base (lin
     · exact ⟨[],u,.done _,prior,next,verdict⟩
     · exact False.elim (failed rfl)
   obtain ⟨_,v,gate,route,pc,status⟩ := exit
-  obtain ⟨sp,same,words⟩ := saved_at_exit entry distinct l.head l.key l.dest l.message.base
+  obtain ⟨sp,same,words⟩ := saved_at_exit entry distinct l.head l.dest l.key l.message.base
     l.packet.base i.flag.toBitVec route
   have env := restore v route
   have post : RestoreEntry linked p s v base := ⟨env.ready,env.user,env.readAddress,
