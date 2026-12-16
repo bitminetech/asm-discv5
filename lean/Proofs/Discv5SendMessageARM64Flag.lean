@@ -29,7 +29,7 @@ theorem flag_run {initial s : State} (entry : SaveEntry initial)
     exact congrArg (fun v => ((update s 22 1200 (sitePC initial.pc 12)).writeReg64
       (.gpr 22) (v+1200#64)).advancePC) arg) rfl rfl
   obtain ⟨r13,c14⟩ := c13.reg (j := 14) entry 9 0 rfl rfl rfl
-  obtain ⟨r14,c15⟩ := c14.store (j := 15) entry 9 22 32 (work+1200+32) 0
+  obtain ⟨r14,c15⟩ := c14.store (j := 15) entry (.gpr 9) 22 32 (work+1200+32) 0
     rfl rfl rfl rfl grant outside
   exact ⟨r11.append (r12.append (r13.append r14)),c15⟩
 
