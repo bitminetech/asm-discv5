@@ -1,0 +1,121 @@
+import Proofs.Discv5NodesRecordRISCV64ScanCompare
+import Proofs.Discv5NodesRecordScanControl
+
+namespace Discv5.NodesRecord.RISCV64
+open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
+open Discv5.Baseline Discv5.RISCV64.LinuxRAM Discv5.RISCV64.LinkedFetch
+open Discv5.LogDistance.RISCV64 (Machine Site Encoding link)
+open Discv5.Bucket.RISCV64 (Placement view stack stackPointer savedGpr Stable Access observe Frame)
+open Discv5.NodeAdd.RISCV64 (Kept volatile branchState)
+open Discv5.SetEndpoint.RISCV64 (decodeGPR branchTaken)
+open Discv5.Bucket.RISCV64 (advanceData)
+
+set_option maxRecDepth 40000
+set_option maxHeartbeats 2000000
+
+
+open Discv5.Bucket.RISCV64 (put_replace)
+
+def scanExit (found : Bool) : SiteIndex := if found then 88 else 133
+
+def scanTrace (base : Address) : List Address → Bool → List Access
+  | [], _ => countBranchTrace base
+  | ptr :: more, found =>
+    countBranchTrace base ++ (matchTrace base ptr ++
+      (if more.isEmpty && found then [] else retryTrace base ++ scanTrace base more found))
+
+theorem scan_bound (base : Address) (reads : List Address) (found : Bool) :
+    (scanTrace base reads found).length ≤ 6 * reads.length + 1 := by
+  induction reads with
+  | nil => simp [scanTrace,countBranchTrace]
+  | cons ptr more ih =>
+    rw [scanTrace]
+    split <;> simp only [List.length_append,List.length_cons,List.length_nil,
+      countBranchTrace,matchTrace,retryTrace] <;> omega
+
+theorem scan_run {p : Placement} {s : Machine} {base stop : Address}
+    {m : OnAddNode.Bytes} {needle n ptr : Address} {reads : List Address} {found : Bool}
+    (scan : Scan m needle n ptr reads found)
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 82))
+    (bytes : (view p s).byteAt = m) (value : s.regs.get? .x10 = some needle)
+    (remaining : s.regs.get? .x6 = some n) (pointer : s.regs.get? .x7 = some ptr)
+    (read : ∀ a ∈ reads, ∀ t, Kept s t → t.mem = s.mem → HalfRead p t a) :
+    ∃ t, BodyReplay base stop s (scanTrace base reads found) t ∧
+      t.regs.get? .PC = some (sitePC base (scanExit found)) ∧ Kept s t ∧ t.mem = s.mem := by
+  induction scan generalizing s with
+  | done ptr =>
+    obtain ⟨one,first,cur⟩ := count_branch region pc remaining
+    rw [countTarget,if_neg (fun h => h rfl)] at cur
+    exact ⟨_,one,cur,first,rfl⟩
+  | @hit k ptr nonzero eq =>
+    obtain ⟨one,first,cur⟩ := count_branch region pc remaining
+    rw [countTarget,if_pos (show k ≠ 0#64 from nonzero)] at cur
+    let a := countBranch base k s
+    have ready (t : Machine) (h : Kept a t) (mem : t.mem = a.mem) : Ready p t base stop :=
+      region t (first.trans h) mem
+    have a7 : a.regs.get? .x7 = some ptr := by
+      unfold a countBranch branchState
+      rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
+      exact pointer
+    have a10 : a.regs.get? .x10 = some needle := by
+      unfold a countBranch branchState
+      rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
+      exact value
+    have fetch : half (view p a).byteAt ptr = half m ptr := by
+      change half (view p s).byteAt ptr = _
+      rw [bytes]
+    obtain ⟨two,second,cmp⟩ := compare_run ready cur a7 a10
+      (read ptr (by simp) _ (kept_put first .nextPC _ rfl) rfl) fetch
+    rw [matchSite,if_pos eq] at cmp
+    rw [scanTrace,if_pos (by rfl),List.append_nil]
+    exact ⟨_,one.append two,cmp,first.trans second,rfl⟩
+  | @step k ptr more result nonzero ne next ih =>
+    obtain ⟨one,first,cur⟩ := count_branch region pc remaining
+    rw [countTarget,if_pos (show k ≠ 0#64 from nonzero)] at cur
+    let a := countBranch base k s
+    have ready (t : Machine) (h : Kept a t) (mem : t.mem = a.mem) : Ready p t base stop :=
+      region t (first.trans h) mem
+    have a7 : a.regs.get? .x7 = some ptr := by
+      unfold a countBranch branchState
+      rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
+      exact pointer
+    have a10 : a.regs.get? .x10 = some needle := by
+      unfold a countBranch branchState
+      rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
+      exact value
+    have fetch : half (view p a).byteAt ptr = half m ptr := by
+      change half (view p s).byteAt ptr = _
+      rw [bytes]
+    obtain ⟨two,second,cmp⟩ := compare_run ready cur a7 a10
+      (read ptr (by simp) _ (kept_put first .nextPC _ rfl) rfl) fetch
+    rw [matchSite,if_neg ne] at cmp
+    let b := compared a base ptr (half m ptr) needle
+    have b6 : b.regs.get? .x6 = some k := by
+      unfold b compared a countBranch branchState advanceData
+      repeat rw [read_put_other _ _ _ _ (by decide)]
+      exact remaining
+    have keep := first.trans second
+    obtain ⟨three,third,again⟩ := retry_run (p := p) (stop := stop)
+      (fun t h mem => region t (keep.trans h) mem) cmp b6
+    let c := retryState b base k
+    have c10 : c.regs.get? .x10 = some needle := by
+      unfold c retryState b compared branchState advanceData
+      repeat rw [read_put_other _ _ _ _ (by decide)]
+      exact a10
+    have c6 : c.regs.get? .x6 = some (k-1) := by
+      unfold c retryState branchState advanceData
+      repeat rw [read_put_other _ _ _ _ (by decide)]
+      exact read_put _ _ _
+    have c7 : c.regs.get? .x7 = some (ptr+2) := by
+      unfold c retryState b compared branchState advanceData
+      repeat rw [read_put_other _ _ _ _ (by decide)]
+      exact read_put _ _ _
+    have kept := keep.trans third
+    have cb : (view p c).byteAt = m := bytes
+    obtain ⟨t,tail,finished,frame,mem⟩ := ih (fun u h eq => region u (kept.trans h) eq)
+      again cb c10 c6 c7 (fun addr ok u h eq => read addr (List.mem_cons_of_mem _ ok) u (kept.trans h) eq)
+    rw [scanTrace,next.empty_misses,if_neg (by decide)]
+    exact ⟨t,one.append (two.append (three.append tail)),finished,kept.trans frame,mem⟩
+
+end Discv5.NodesRecord.RISCV64
