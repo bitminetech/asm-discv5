@@ -44,9 +44,10 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.RISCV64.requirements)
     (normal : ∀ a, l.endpointBuffer.Contains a → p.ordinary (p.physical a))
     (distinct : ∀ a b, ResidentByte l a → l.endpointBuffer.Contains b →
       p.physical b = p.physical a → False)
+    (apart : ∀ a b, FixedByte l a → l.endpointBuffer.Contains b → p.physical b ≠ p.physical a)
     (entry : ENREndpoint.RISCV64.Entry (endpointPlacement p u) u) :
     ∃ t events, ENREndpoint.RISCV64.Completed u t events ∧ events.length ≤ 32 ∧
-      EndpointResume d p base s t r ∧
+      Unchanged l (reader p t) (reader p u) ∧ EndpointResume d p base s t r ∧
       ∀ a, ¬ENREndpoint.RISCV64.Owned (endpointPlacement p u) l.endpointBuffer.base a →
         t.mem[a.toNat]? = u.mem[a.toNat]? := by
   have before : Resident d r (view p u).byteAt := ⟨site.raw,site.pub⟩
@@ -64,7 +65,13 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.RISCV64.requirements)
     refine (frame a ?_).trans (site.retained.cells a outside)
     rintro ⟨b,hit,eq⟩
     exact (outside b eq.symm).work ((Layout.endpoint_output v).2 b hit)
-  refine ⟨t,events,done,steps,⟨site.ok,?_,retained,pc,⟨site.live.1.trans live.1,site.live.2.trans live.2⟩,
+  have unchanged : Unchanged l (reader p t) (reader p u) := by
+    intro a hit
+    have fixed : FixedByte l a := hit
+    apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (frame (p.physical a) _)
+    rintro ⟨b,inside,eq⟩
+    exact apart a b fixed inside eq
+  refine ⟨t,events,done,steps,unchanged,⟨site.ok,?_,retained,pc,⟨site.live.1.trans live.1,site.live.2.trans live.2⟩,
     (kept.registers .x2 rfl).trans site.sp,status,result,
     (kept.registers .x26 rfl).trans site.work,(kept.registers .x18 rfl).trans site.request,
     (kept.registers .x19 rfl).trans site.lookup⟩,frame⟩

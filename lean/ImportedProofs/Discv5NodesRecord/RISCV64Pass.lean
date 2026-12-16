@@ -1,3 +1,5 @@
+import Proofs.Discv5NodesRecordFixed
+import Proofs.Discv5OnAddNodeRISCV64Snapshot
 import ImportedProofs.Discv5NodesRecord.RISCV64Reject
 import Proofs.Discv5NodesRecordRISCV64Return
 import Proofs.Discv5NodesRecordRISCV64Endpoint
@@ -51,12 +53,14 @@ private theorem endpoint_arguments (l : Layout) (base : Address) (s : Machine) :
   · exact advance_value _ _ _ _ (by decide)
   · rw [Layout.endpoint_base]; exact advance_value _ _ _ _ (by decide)
 
+open Discv5.OnAddNode.RISCV64 (reader)
+
 theorem DecodeResume.pass (resume : DecodeResume d p base s u) (v : l.Valid)
     (h : HeaderEntry l p s base) (loan : ReturnLoad l p base s)
     (aligned : Sail.BitVec.access (childPC base .endpoint) 0 = 0#1)
     (zero : u.regs.get? .x10 = some 0#64) :
     ∃ t r, BodyReplay base (link s) u (selectTrace base ++ endpointTrace base) t ∧
-      EndpointSite d p base s t r := by
+      DataSame l (reader p t) (reader p u) ∧ EndpointSite d p base s t r := by
   have keep := resume.retained v
   let a := selectedStatus base 0#64 u
   let t := sendEndpoint l base a
@@ -73,7 +77,7 @@ theorem DecodeResume.pass (resume : DecodeResume d p base s u) (v : l.Valid)
   obtain ⟨call,kt⟩ := send_endpoint (fun w k eq => ready w (ka.trans k) eq) pc work aligned
   have live : Live p s t := after_local resume.live (ka.trans kt) rfl
   obtain ⟨entry,ret,src,dst⟩ := endpoint_arguments l base a
-  refine ⟨t,r,path.append call,ok,resume.bytes,pub,⟨keep.cells⟩,entry,ret,live,
+  refine ⟨t,r,path.append call,fun _ _ => rfl,ok,resume.bytes,pub,⟨keep.cells⟩,entry,ret,live,
     ?_,src,dst,?_,?_,?_⟩
   all_goals
     unfold t sendEndpoint called

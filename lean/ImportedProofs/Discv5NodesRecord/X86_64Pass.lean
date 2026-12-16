@@ -1,3 +1,5 @@
+import Proofs.Discv5NodesRecordFixed
+import Proofs.Discv5OnAddNodeX86_64Snapshot
 import ImportedProofs.Discv5NodesRecord.X86_64Reject
 import Proofs.Discv5NodesRecordX86_64Return
 import Proofs.Discv5NodesRecordX86_64Endpoint
@@ -35,6 +37,8 @@ structure EndpointSite {l : Layout} (desc : Descriptor l) (s t : Cpu)
   lookup : t.regs.r12 = l.lookup
   platform : Crypto.X86_64.platformState t = Crypto.X86_64.platformState s
 
+open Discv5.OnAddNode.X86_64 (reader)
+
 private theorem endpoint_push {r : ENRDecode.CheckedRecord} {t : Cpu}
     (v : l.Valid) (h : HeaderEntry l s) (resume : DecodeResume d s u)
     (ok : OnAddNode.accepted d.wire = some r)
@@ -42,7 +46,7 @@ private theorem endpoint_push {r : ENRDecode.CheckedRecord} {t : Cpu}
     (mem : t.mem = u.mem.writeSize .q l.childSP (sitePC s.rip 45))
     (sp : t.regs.rsp = l.childSP) :
     continuation t = sitePC s.rip 45 ∧ RecordAt (recordView l t.mem.read) d.wire ∧
-    Published (atBase t.mem l.output.base) r ∧ Retained d s t := by
+    Published (atBase t.mem l.output.base) r ∧ Retained d s t ∧ DataSame l (reader t) (reader u) := by
   have keep := resume.retained v
   have ret : continuation t = sitePC s.rip 45 := by
     change t.mem.readSize .q t.regs.rsp = _
@@ -56,7 +60,8 @@ private theorem endpoint_push {r : ENRDecode.CheckedRecord} {t : Cpu}
     exact offset_in (Layout.stack_partition v).2.1.1 (by rw [Layout.link,h.target]; exact hi)
   have raw := record_preserved (n := t.mem.read) resume.bytes v (OnAddNode.valid_length ok).2
     (fun a hit => away a (Layout.record_link v a hit))
-  refine ⟨ret,raw,?_,⟨fun a out => (away a out.link).trans (keep.cells a out)⟩⟩
+  refine ⟨ret,raw,?_,⟨fun a out => (away a out.link).trans (keep.cells a out)⟩,
+    fun a hit => away a (hit.link v)⟩
   apply Published.preserve pub (accepted_key ok)
   intro i hi
   have inside : l.output.Contains (l.output.base + BitVec.ofNat 64 i) :=
@@ -70,7 +75,7 @@ theorem DecodeResume.pass (resume : DecodeResume d s u) (v : l.Valid)
     (valid : canonical (childPC s.rip .endpoint) = true)
     (zero : u.regs.rax = 0#64) :
     ∃ t r, Replay s.rip (continuation s) u (selectTrace s.rip ++ endpointTrace l s.rip) t ∧
-      EndpointSite d s t r := by
+      DataSame l (reader t) (reader u) ∧ EndpointSite d s t r := by
   have keep := resume.retained v
   let a := selectedStatus s.rip u
   let t := sendEndpoint l s.rip a
@@ -86,7 +91,7 @@ theorem DecodeResume.pass (resume : DecodeResume d s u) (v : l.Valid)
     rw [resume.sp]
     exact eq
   have mem : t.mem = u.mem.writeSize .q l.childSP (sitePC s.rip 45) := by rw [← link]; rfl
-  obtain ⟨ret,raw,published,frame⟩ := endpoint_push (t := t) v h resume ok pub mem link
+  obtain ⟨ret,raw,published,frame,same⟩ := endpoint_push (t := t) v h resume ok pub mem link
   have regs : t.ms = u.ms ∧ t.regs.r15 = u.regs.r15 ∧ t.regs.rbp = u.regs.rbp ∧
       t.regs.r12 = u.regs.r12 ∧ t.regs.rdi = l.output.base ∧
       t.regs.rsi = l.endpointBuffer.base ∧ t.rip = childPC s.rip .endpoint ∧
@@ -95,7 +100,7 @@ theorem DecodeResume.pass (resume : DecodeResume d s u) (v : l.Valid)
       Crypto.X86_64.platformState,selectedStatus,ChallengeFind.X86_64.testRax,
       Layout.endpoint_base,Flags.logic,Flags.fromResult,and_self]
   obtain ⟨machine,work,req,row,src,dst,pc,platform⟩ := regs
-  exact ⟨t,r,path.append call,ok,raw,published,frame,pc,ret,machine.trans resume.live,link,src,dst,
+  exact ⟨t,r,path.append call,same,ok,raw,published,frame,pc,ret,machine.trans resume.live,link,src,dst,
     work.trans resume.work,req.trans resume.request,row.trans resume.lookup,
     platform.trans resume.platform⟩
 

@@ -41,7 +41,7 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.ARM64.requirements)
     {r : ENRDecode.CheckedRecord} (site : EndpointSite d s u r) (v : l.Valid)
     (entry : ENREndpoint.ARM64.Entry u) :
     ∃ t events, ENREndpoint.ARM64.Completed u t events ∧ events.length ≤ 23 ∧
-      EndpointResume d s t r ∧
+      Unchanged l (reader t) (reader u) ∧ EndpointResume d s t r ∧
       ∀ a, ¬l.endpointBuffer.Contains a → t.mem.cells a = u.mem.cells a := by
   have before : Resident d r u.mem.read8 := ⟨site.raw,site.pub⟩
   obtain ⟨t,events,done,steps,kept,result,frame,perm⟩ :=
@@ -50,7 +50,12 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.ARM64.requirements)
     refine ⟨fun a out => (frame a ?_).trans (site.retained.cells a out),
       fun a => (perm a).trans (site.retained.perm a)⟩
     exact fun hit => out.work ((Layout.endpoint_output v).2 a hit)
-  refine ⟨t,events,done,steps,⟨site.ok,?_,retained,done.2.1.trans site.ret,done.2.2,
+  have unchanged : Unchanged l (reader t) (reader u) := by
+    intro a hit
+    have fixed : FixedByte l a := hit
+    change t.mem.read8 a = u.mem.read8 a
+    rw [Memory.read8,Memory.read8,frame a (fixed.endpoint v)]
+  refine ⟨t,events,done,steps,unchanged,⟨site.ok,?_,retained,done.2.1.trans site.ret,done.2.2,
     (congrArg State.sp kept).trans site.sp,congrArg Prod.fst result,congrArg Prod.snd result,
     ?_,?_,?_,?_,?_⟩,frame⟩
   · apply before.preserve v (OnAddNode.valid_length site.ok).2 (accepted_key site.ok)

@@ -42,7 +42,7 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.X86_64.requirements)
     (target : l.target = .x86_64)
     (entry : ENREndpoint.X86_64.Entry g u) :
     ∃ t events, ENREndpoint.X86_64.Completed u t events ∧ events.length ≤ 32 ∧
-      EndpointResume d s t r ∧
+      Unchanged l (reader t) (reader u) ∧ EndpointResume d s t r ∧
       ∀ a, ¬l.endpointBuffer.Contains a → t.mem.read a = u.mem.read a := by
   have before : Resident d r u.mem.read := ⟨site.raw,site.pub⟩
   obtain ⟨t,events,done,steps,kept,sp,result,frame⟩ :=
@@ -55,7 +55,11 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.X86_64.requirements)
     rw [target] at eq
     rw [sp,site.sp,← eq]
     exact BitVec.sub_add_cancel _ _
-  refine ⟨t,events,done,steps,⟨site.ok,?_,retained,done.2.1.trans site.ret,done.2.2,
+  have unchanged : Unchanged l (reader t) (reader u) := by
+    intro a hit
+    have fixed : FixedByte l a := hit
+    exact frame a (fixed.endpoint v)
+  refine ⟨t,events,done,steps,unchanged,⟨site.ok,?_,retained,done.2.1.trans site.ret,done.2.2,
     restore,congrArg Prod.fst result,congrArg Prod.snd result,
     ?_,?_,?_,?_⟩,frame⟩
   · exact before.preserve v (OnAddNode.valid_length site.ok).2 (accepted_key site.ok)

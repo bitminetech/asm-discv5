@@ -35,7 +35,7 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.ARM64.requirements)
       Copy.ARM64.Completed c t trace ∧
       trace.length = Target.arm64.copySteps 32 ∧
       Checkpoint d s t r 87 ∧ t.readReg64 (.gpr 22) = l.view.base ∧
-      StageEffect l .identifier (reader u) (reader t) := by
+      Unchanged l (reader t) (reader u) ∧ StageEffect l .identifier (reader u) (reader t) := by
   intro c
   have cursor : Cursor s 80 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have path := send_identifier h.save cursor resume.work
@@ -47,13 +47,18 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.ARM64.requirements)
     intro a _ out
     change t.mem.read8 a = c.mem.read8 a
     rw [Memory.read8,Memory.read8,frame a out]
+  have unchanged : Unchanged l (reader t) (reader u) := by
+    intro a hit
+    have fixed : FixedByte l a := hit
+    change t.mem.read8 a = c.mem.read8 a
+    rw [Memory.read8,Memory.read8,frame a (fixed.field v .identifier)]
   have retained : Retained l s t := by
     refine ⟨fun a out => (frame a ?_).trans (resume.retained.cells a out),
       fun a => (perm a).trans (resume.retained.perm a)⟩
     exact fun hit => out.work ((Field.identifier.dest_workspace v).2 a hit)
   refine ⟨t,trace,path,done,steps,⟨resume.ok,effect.resident v resume.ok resume.resident,retained,
     done.2.1,done.2.2,(congrArg State.sp kept).trans resume.sp,(effect.endpoint v).trans resume.result,
-    ?_,?_,?_,?_,?_⟩,?_,effect⟩
+    ?_,?_,?_,?_,?_⟩,?_,unchanged,effect⟩
   · exact (congrArg (fun z => z.readReg64 (.gpr 28)) kept).trans resume.work
   · exact (congrArg (fun z => z.readReg64 (.gpr 20)) kept).trans resume.request
   · exact (congrArg (fun z => z.readReg64 (.gpr 21)) kept).trans resume.lookup

@@ -37,13 +37,14 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.RISCV64.requirements)
     (h : HeaderEntry l p s base) (loan : ReturnLoad l p base s)
     (aligned : Sail.BitVec.access (childPC base .copy) 0 = 0#1)
     (distinct : ∀ a b, l.workspace.Contains a → l.view.Contains b → p.physical a = p.physical b → a = b)
+    (apart : ∀ a b, FixedByte l a → l.view.Contains b → p.physical b ≠ p.physical a)
     (entry : Copy.RISCV64.Entry (copyPlacement p) (childPC base .copy) (sendIdentifier l base u)) :
     let c := sendIdentifier l base u
     ∃ t trace, BodyReplay base (link s) u (identifierTrace base) c ∧
       Copy.RISCV64.Call (childPC base .copy) c t trace ∧
       trace.length = Target.riscv64.copySteps 32 ∧
       Checkpoint d p base s t r 105 ∧ t.regs.get? .x20 = some l.view.base ∧
-      StageEffect l .identifier (reader p u) (reader p t) := by
+      Unchanged l (reader p t) (reader p u) ∧ StageEffect l .identifier (reader p u) (reader p t) := by
   intro c
   obtain ⟨path,kc⟩ := send_identifier (resume.ready h loan) resume.pc resume.work aligned
   have args : c.regs.get? .x1 = some (sitePC base 105) ∧
@@ -77,6 +78,12 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.RISCV64.requirements)
     apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (outside (p.physical a) _)
     intro b inside eq
     exact safe ((distinct a b hit ((Field.identifier.dest_inside v).2 b inside) eq.symm).symm ▸ inside)
+  have unchanged : Unchanged l (reader p t) (reader p u) := by
+    intro a hit
+    have fixed : FixedByte l a := hit
+    apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (outside (p.physical a) _)
+    intro b inside eq
+    exact apart a b fixed ((Field.identifier.dest_inside v).2 b inside) eq
   have retained : Retained l p base s t := by
     constructor
     intro a out
@@ -97,6 +104,6 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.RISCV64.requirements)
     (kept.protectedRegisters .x26 rfl).trans (work.trans resume.work),
     (kept.protectedRegisters .x18 rfl).trans (req.trans resume.request),
     (kept.protectedRegisters .x19 rfl).trans (row.trans resume.lookup)⟩,
-    (kept.protectedRegisters .x20 rfl).trans bufferAt,effect⟩
+    (kept.protectedRegisters .x20 rfl).trans bufferAt,unchanged,effect⟩
 
 end Discv5.NodesRecord.RISCV64

@@ -38,7 +38,7 @@ theorem Checkpoint.stage_key (proof : Equal Copy.X86_64.requirements)
       Copy.X86_64.Completed c t trace ∧
       trace.length = Target.x86_64.copySteps 33 ∧
       Checkpoint d s t r 78 ∧ t.regs.r13 = l.view.base ∧
-      StageEffect l .key (reader u) (reader t) := by
+      Unchanged l (reader t) (reader u) ∧ StageEffect l .key (reader u) (reader t) := by
   intro c
   have cursor : Cursor s 74 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have path := send_key h.save cursor resume.work buffer resume.sp h.target valid
@@ -69,6 +69,10 @@ theorem Checkpoint.stage_key (proof : Equal Copy.X86_64.requirements)
     intro a hit
     exact pushed.outside v h.target a (fun overlap =>
       v.workspaceStack a hit ((Layout.stack_partition v).2.1.2 a overlap))
+  have unchanged : Unchanged l (reader t) (reader u) := by
+    intro a hit
+    have fixed : FixedByte l a := hit
+    exact (frame a (fixed.field v .key)).trans (pushed.outside v h.target a ((fixed.data v).link v))
   have retained : Retained d s t := by
     refine ⟨fun a out => (frame a ?_).trans
       ((pushed.outside v h.target a out.link).trans (resume.retained.cells a out))⟩
@@ -80,7 +84,7 @@ theorem Checkpoint.stage_key (proof : Equal Copy.X86_64.requirements)
     exact BitVec.sub_add_cancel _ _
   refine ⟨t,trace,path,done,steps,⟨resume.ok,effect.resident v resume.ok resume.resident,retained,
     done.2.trans (pushed.return_pc sp0),live,restore,(effect.endpoint v).trans resume.result,
-    ?_,?_,?_,?_⟩,?_,effect⟩
+    ?_,?_,?_,?_⟩,?_,unchanged,effect⟩
   · exact (congrArg (fun z => z.regs.r15) kept).trans (w0.trans resume.work)
   · exact (congrArg (fun z => z.regs.rbp) kept).trans (q0.trans resume.request)
   · exact (congrArg (fun z => z.regs.r12) kept).trans (r0.trans resume.lookup)

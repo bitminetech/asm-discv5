@@ -1,3 +1,5 @@
+import Proofs.Discv5NodesRecordFixed
+import Proofs.Discv5OnAddNodeARM64Snapshot
 import ImportedProofs.Discv5NodesRecord.ARM64Reject
 import Proofs.Discv5NodesRecordARM64Return
 import Proofs.Discv5NodesRecordARM64Endpoint
@@ -35,11 +37,13 @@ structure EndpointSite {l : Layout} (desc : Descriptor l) (s t : State)
   platform : NodeFind.ARM64.keptMachine t = NodeFind.ARM64.keptMachine s
   fixed : t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18)
 
+open Discv5.OnAddNode.ARM64 (reader)
+
 theorem DecodeResume.pass (resume : DecodeResume d s u) (v : l.Valid)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     (zero : u.readReg64 .x0 = 0#64) :
     ∃ t r, Replay s.pc (continuation s) u (selectTrace s.pc ++ endpointTrace s.pc) t ∧
-      EndpointSite d s t r := by
+      DataSame l (reader t) (reader u) ∧ EndpointSite d s t r := by
   have keep := resume.retained v
   let a := selectedStatus s.pc u
   let t := sendEndpoint l s.pc a
@@ -49,7 +53,7 @@ theorem DecodeResume.pass (resume : DecodeResume d s u) (v : l.Valid)
   have atSite : statusTarget (u.readReg64 .x0) = 50 := if_pos zero
   rw [atSite] at next
   have call := send_endpoint h.save next resume.work
-  refine ⟨t,r,path.append call,ok,resume.bytes,pub,⟨keep.cells,keep.perm⟩,rfl,rfl,resume.live,
+  refine ⟨t,r,path.append call,fun _ _ => rfl,ok,resume.bytes,pub,⟨keep.cells,keep.perm⟩,rfl,rfl,resume.live,
     resume.sp,rfl,?_,resume.work,resume.request,resume.lookup,resume.platform,resume.x18⟩
   rw [Layout.endpoint_base]
   rfl
