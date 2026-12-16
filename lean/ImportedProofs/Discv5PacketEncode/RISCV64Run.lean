@@ -1,0 +1,75 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64Contract
+
+namespace Discv5.PacketEncode.RISCV64
+open LeanRV64D LeanRV64D.Functions Sail.ConcurrencyInterfaceV1
+open Discv5.Baseline Discv5.RISCV64.LinuxRAM Discv5.RISCV64.LinkedFetch
+open Discv5.LogDistance.RISCV64 (Machine)
+open Discv5.Bucket.RISCV64 (Placement view advanceData)
+open Discv5.NodeAdd.RISCV64 (copyPlacement)
+open Discv5.Copy.RISCV64 (pointer count sourcePointer)
+
+set_option maxHeartbeats 3400000
+set_option maxRecDepth 32000
+
+variable {linked : LinkedImage} {base stop : Address} {p : Placement} {s : Machine}
+
+variable {l : Layout} {i : Input}
+
+open EthLibPacket.Networking.Discv5
+variable {f : Discv5.PacketEncode.Frame} {a : Authdata}
+
+open Crypto.HMACSHA256 (EncodedByteList)
+variable {text : Address → Prop}
+
+open Discv5.LogDistance.RISCV64 (link)
+open Discv5.Bucket.RISCV64 (stackPointer)
+
+open Discv5.Reseed.RISCV64 (PeerWrite)
+open Discv5.Bucket.RISCV64 (savedGpr)
+
+theorem Entry.outside (c : Entry linked p base l f i text s) {q : Address}
+    (hit : (stack s).Contains q) : f.stack.Contains q := by
+  apply c.w.stack.local_range (size := 2464) (by rw [Frame.depth,c.arch]; decide)
+  rw [c.ptr]
+  exact hit
+
+theorem Entry.rejected (c : Entry linked p base l f i text s) (peer : Nat → Option (PeerWrite (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary)) (tick : Nat)
+    (bad : (l.statusChoice i).status ≠ 0) :
+    ∃ tr out, Execution linked p base l f i text peer tick s tr out ∧
+      Restored s out ∧ Outcome p l f i text s out := by
+  have distinct : DistinctSlots p s := by
+    intro x y hx hy eq
+    exact c.unique x (.inr (.inl (c.outside hx))) y (.inl (c.outside hy)) (congrArg BitVec.toNat eq)
+  obtain ⟨_,ops,out,path,pc,status,sp,regs,same⟩ :=
+    rejected_run c.w.valid c.entry c.region c.data distinct c.rejection bad
+  have stable : StackChanges l f text (ramView p s) (ramView p out) := by
+    intro q on away
+    have off : ¬OwnsPhysical p s (p.physical q) := by
+      rintro ⟨y,h,e⟩
+      have mem := c.outside h
+      exact away ((c.unique q on y (.inl mem) (congrArg BitVec.toNat e)).symm ▸ mem)
+    change (out.mem[(p.physical q).toNat]?).getD 0 = (s.mem[(p.physical q).toNat]?).getD 0
+    rw [same _ off]
+  exact ⟨.failed ops,out,path,⟨pc,sp,regs⟩,
+    (l.statusChoice i).status,status,failed_result c.w rfl bad stable⟩
+
+theorem Entry.run (c : Entry linked p base l f i text s) (copy : Equal Copy.RISCV64.requirements)
+    (store : Equal StoreBE.RISCV64.requirements)
+    (peer : Nat → Option (PeerWrite (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary)) (tick : Nat) :
+    ∃ tr out, Execution linked p base l f i text peer tick s tr out ∧
+      Restored s out ∧ Outcome p l f i text s out := by
+  by_cases ok : (l.statusChoice i).status = 0
+  · have chosen : ∃ h n, l.statusChoice i = .write h n := by
+      cases h : l.statusChoice i <;> rw [h] at ok
+      · exact False.elim ((by decide : (6 : Address) ≠ 0) ok)
+      · exact False.elim ((by decide : (1 : Address) ≠ 0) ok)
+      · exact ⟨_,_,rfl⟩
+    obtain ⟨h,n,choice⟩ := chosen
+    obtain ⟨a,tr,out,prepared,_,_,reference,path,prior,pc,sp,code,regs,outputs,frame⟩ :=
+      success_run copy store c.w c.arch c.ptr c.entry c.region c.data choice c.input
+        (c.host ok) (c.cipher ok) (c.restore ok) peer tick
+    exact ⟨.written tr,out,⟨a,prepared,path⟩,⟨pc,sp,regs⟩,
+      0,code,written_result c.w rfl prepared reference prior frame outputs⟩
+  · exact c.rejected peer tick ok
+
+end Discv5.PacketEncode.RISCV64
