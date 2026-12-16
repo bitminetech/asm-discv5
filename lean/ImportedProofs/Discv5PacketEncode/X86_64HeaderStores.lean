@@ -40,7 +40,7 @@ theorem header_version (start : HeaderAt base calls l f i a .version xs s)
     exact dst
   have kept : Preserved s t := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance arch (.straight path)
-    resume rfl kept rfl frame ptr data⟩
+    resume rfl kept rfl frame ptr data .version⟩
 
 private theorem extract_keeps (h : Val) (live : s.ms = none) :
     Preserved s (widthReady s h) ∧ (widthReady s h).regs.rsp = s.regs.rsp ∧ Ambient s (widthReady s h) := by
@@ -83,7 +83,7 @@ theorem header_width (start : HeaderAt base calls l f i a .width xs s)
   obtain ⟨kept,stack,ambient⟩ := extract_keeps (BitVec.ofNat 64 (clear i a).size) start.pc.live
   have fixed : Preserved v t := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance arch (.straight ((first.append path).append last))
-    nextPC stack (kept.trans fixed) (ambient.trans (show Ambient v t from rfl)) frame ptr data⟩
+    nextPC stack (kept.trans fixed) (ambient.trans (show Ambient v t from rfl)) frame ptr data .width⟩
 
 theorem header_authWidths (start : HeaderAt base calls l f i a .authWidths xs s)
     (w : Workspace l f i text)
@@ -103,6 +103,6 @@ theorem header_authWidths (start : HeaderAt base calls l f i a .authWidths xs s)
     exact dst
   have kept : Preserved s t := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance arch (.straight path)
-    resume rfl kept rfl frame ptr data⟩
+    resume rfl kept rfl frame ptr data .authWidths⟩
 
 end Discv5.PacketEncode.X86_64

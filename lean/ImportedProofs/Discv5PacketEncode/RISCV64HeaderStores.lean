@@ -54,7 +54,7 @@ theorem header_version (start : HeaderAt linked p base l f i a .version xs s)
   obtain ⟨frame,data⟩ := clear_version base s w site.unique pos start.bytes
   obtain ⟨stack,kept⟩ := Editing.preserves done
   exact ⟨_,t,start.advance (.straight path)
-    ⟨resume,(site.ready _ done).loaded⟩ stack kept (Editing.ambient done site.ordinary) frame ptr data⟩
+    ⟨resume,(site.ready _ done).loaded⟩ stack kept (Editing.ambient done site.ordinary) frame ptr data .version⟩
 
 theorem header_width (start : HeaderAt linked p base l f i a .width xs s)
     (w : Workspace l f i text)
@@ -90,7 +90,7 @@ theorem header_width (start : HeaderAt linked p base l f i a .width xs s)
   obtain ⟨frame,data⟩ := clear_size base v w site.unique ok pos start.bytes
   obtain ⟨stack,kept⟩ := Editing.preserves done
   exact ⟨_,t,start.advance (.straight ((first.append path).append last))
-    ⟨resume,(site.ready _ done).loaded⟩ stack kept (Editing.ambient done site.ordinary) frame ptr data⟩
+    ⟨resume,(site.ready _ done).loaded⟩ stack kept (Editing.ambient done site.ordinary) frame ptr data .width⟩
 
 theorem header_authWidths (start : HeaderAt linked p base l f i a .authWidths xs s)
     (w : Workspace l f i text)
@@ -122,6 +122,6 @@ theorem header_authWidths (start : HeaderAt linked p base l f i a .authWidths xs
   obtain ⟨frame,data⟩ := clear_authWidths base s w site.unique pos start.bytes
   obtain ⟨stack,kept⟩ := Editing.preserves done
   exact ⟨_,t,start.advance (.straight path)
-    ⟨resume,(site.ready _ done).loaded⟩ stack kept (Editing.ambient done site.ordinary) frame ptr data⟩
+    ⟨resume,(site.ready _ done).loaded⟩ stack kept (Editing.ambient done site.ordinary) frame ptr data .authWidths⟩
 
 end Discv5.PacketEncode.RISCV64

@@ -35,7 +35,7 @@ theorem header_protocol (start : HeaderAt base calls l f i a .protocol xs s)
       literal apart bytes pos start.bytes rights
   exact ⟨_,t,start.advance (.copy path effect) resume stack kept
     ((protocol_entry_ambient (p := p) (base := base) s).trans
-      (copy_ambient proof effect)) frame ptr after⟩
+      (copy_ambient proof effect)) frame ptr after (.protocol tr)⟩
 
 theorem header_record (start : HeaderAt base calls l f i a .record xs s)
     (proof : Equal Copy.ARM64.requirements)
@@ -51,7 +51,7 @@ theorem header_record (start : HeaderAt base calls l f i a .record xs s)
       read pos start.bytes rights
   exact ⟨_,t,start.advance (.copy path effect) resume stack kept
     ((record_entry_ambient (p := p) (base := base) s l).trans
-      (copy_ambient proof effect)) frame trivial after⟩
+      (copy_ambient proof effect)) frame trivial after (.record tr)⟩
 
 theorem header_sequence (start : HeaderAt base calls l f i a .sequence xs s)
     (proof : Equal StoreBE.ARM64.requirements)
@@ -67,6 +67,6 @@ theorem header_sequence (start : HeaderAt base calls l f i a .sequence xs s)
       who w start.sp rights pos start.bytes
   exact ⟨_,t,start.advance (.sequence path effect) resume stack kept
     ((sequence_entry_ambient (p := p) (base := base) s i.sequence.toBitVec).trans
-      (sequence_ambient proof effect)) frame trivial after⟩
+      (sequence_ambient proof effect)) frame trivial after (.sequence tr)⟩
 
 end Discv5.PacketEncode.ARM64

@@ -1,3 +1,9 @@
+import ImportedProofs.Discv5PacketEncode.HeaderCopy
+import ImportedProofs.Discv5PacketEncode.X86_64ClearExtras
+import ImportedProofs.Discv5PacketEncode.X86_64ClearWidth
+import Proofs.Discv5PacketEncodeX86_64Fork
+import Proofs.Discv5PacketEncodeX86_64Jump
+import Proofs.Discv5PacketEncodeX86_64Sealed
 import ImportedProofs.Discv5PacketEncode.X86_64CallAmbient
 import ImportedProofs.Discv5PacketEncode.Walk
 import ImportedProofs.Discv5PacketEncode.X86_64ClearField
@@ -90,10 +96,50 @@ inductive BlockReplay (base : Address) (p : Children) (g : Grants) :
       (effect : SequenceEffect p.storeBE u t trace) :
       BlockReplay base p g s (.sequence ops u trace) t
 
+/-- Each header event retains the exact local instructions, call-site
+    register setup and child entry state used to obtain its replay. -/
+inductive HeaderPlan (base : Address) (p : Children) (l : Layout) (i : Input) (a : Authdata) (s : Cpu) :
+    HeaderPoint → BlockTrace → Prop where
+  | field {k j next} (edge : HeaderCopy k j next) (trace : List Copy.X86_64.Observation) :
+        HeaderPlan base p l i a s j (
+        let q := setupField s k
+        let u := copyStart base p (fieldTransfer k) q
+        (.copy (fieldSetupTrace s k ++ [(q,⟨.call (.rel ((fieldTransfer k).disp base p)),5⟩)]) u trace))
+  | protocol (trace : List Copy.X86_64.Observation) :
+        HeaderPlan base p l i a s .protocol (
+        let q := protocolArgs s
+        let u := copyStart base p Transfer.copyProtocol q
+        (.copy (protocolTrace s ++ [(q,⟨.call (.rel (Transfer.copyProtocol.disp base p)),5⟩)]) u trace))
+  | record (trace : List Copy.X86_64.Observation) :
+        HeaderPlan base p l i a s .record (
+        let q := recordArgs s l.head (BitVec.ofNat 64 l.recordOffset) l.recordCount
+        let u := copyStart base p Transfer.copyRecord q
+        (.copy (recordTrace s l.head (BitVec.ofNat 64 l.recordOffset) ++ [(q,⟨.call (.rel (Transfer.copyRecord.disp base p)),5⟩)]) u trace))
+  | sequence (trace : List StoreBE.X86_64.Observation) :
+        HeaderPlan base p l i a s .sequence (
+        let q := sequenceArgs s i.sequence.toBitVec
+        let u := sequenceStart base p q
+        (.sequence ([(s,⟨.mov .q (.reg .rdi) (.reg .rax),3⟩),
+            (sequenceMove s,⟨.mov .q (.reg .rsi) (.mem {base := some .rbx,disp := 88}),4⟩),
+            (sequenceRead s i.sequence.toBitVec,⟨.mov .d (.reg .rdx) (.imm 8),5⟩)] ++ [(q,⟨.call (.rel (Transfer.storeSequence.disp base p)),5⟩)]) u trace))
+  | version : HeaderPlan base p l i a s .version (.straight (versionTrace s base))
+  | authWidths : HeaderPlan base p l i a s .authWidths (.straight (authWidthsTrace s base))
+  | identity : HeaderPlan base p l i a s .identity (.straight (compareTrace s .r15 1 .e 97 4 2))
+  | afterSender : HeaderPlan base p l i a s .afterSender (.straight (compareTrace s .r15 2 .ne 108 4 2))
+  | skip : HeaderPlan base p l i a s .skip (.straight [(s,⟨.jmp (.rel 31),2⟩)])
+  | width :
+        HeaderPlan base p l i a s .width (
+        let h := BitVec.ofNat 64 (clear i a).size
+        let v := widthReady s h
+        (.straight
+          ((widthTrace s h ++ sizeBytesTrace v base) ++
+            [(sizeBytesWritten v base,⟨.bin .add .q (.reg .rdi) (.imm 2),4⟩)])))
+
 structure HeaderBlock (base : Address) (p : Children) (calls : CallWords) (g : Grants) (l : Layout) (f : Discv5.PacketEncode.Frame) (i : Input) (a : Authdata)
     (text : Address → Prop) (j : HeaderPoint) (s : Cpu) (event : BlockTrace) (t : Cpu) : Prop where
   start : ∃ xs, HeaderAt base calls l f i a j xs s
   replay : BlockReplay base p g s event t
+  plan : HeaderPlan base p l i a s j event
   kept : Preserved s t
   ambient : Ambient s t
   frame : BodyFrame l f text (byteView s.mem) (byteView t.mem)
@@ -108,10 +154,11 @@ theorem HeaderAt.advance (start : HeaderAt base calls l f i a j xs s)
     (stack : t.regs.rsp = s.regs.rsp) (kept : Preserved s t)
     (ambient : Ambient s t)
     (frame : BodyFrame l f text (byteView s.mem) (byteView t.mem))
-    (ptr : headerPointer l t next) (bytes : ClearPrefix (byteView t.mem) l i ys) :
+    (ptr : headerPointer l t next) (bytes : ClearPrefix (byteView t.mem) l i ys)
+    (plan : HeaderPlan base p l i a s j event) :
     HeaderBlock base p calls g l f i a text j s event t ∧
     HeaderAt base calls l f i a next ys t :=
-  ⟨⟨⟨xs,start⟩,replay,kept,ambient,frame,stack⟩,
+  ⟨⟨⟨xs,start⟩,replay,plan,kept,ambient,frame,stack⟩,
     pc,start.regs.transport kept,stack.trans start.sp,
     start.lengths.transport frame arch start.sp (stack.trans start.sp),
     ptr,bytes⟩

@@ -39,7 +39,7 @@ theorem header_version (start : HeaderAt base calls l f i a .version xs s)
   have kept : Preserved s t := ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance (.straight path)
     resume rfl kept
-    ⟨rfl,rfl,((AccessKept.byte s.mem _ _).trans (.byte _ _ _)).trans (.byte _ _ _)⟩ frame ptr data⟩
+    ⟨rfl,rfl,((AccessKept.byte s.mem _ _).trans (.byte _ _ _)).trans (.byte _ _ _)⟩ frame ptr data .version⟩
 
 theorem header_width (start : HeaderAt base calls l f i a .width xs s)
     (w : Workspace l f i text)
@@ -67,7 +67,7 @@ theorem header_width (start : HeaderAt base calls l f i a .width xs s)
   have kept : Preserved s t := ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance (.straight (first.append path))
     resume rfl kept
-    ⟨rfl,rfl,(AccessKept.byte s.mem _ _).trans (.byte _ _ _)⟩ frame ptr data⟩
+    ⟨rfl,rfl,(AccessKept.byte s.mem _ _).trans (.byte _ _ _)⟩ frame ptr data .width⟩
 
 theorem header_authWidths (start : HeaderAt base calls l f i a .authWidths xs s)
     (w : Workspace l f i text)
@@ -89,6 +89,6 @@ theorem header_authWidths (start : HeaderAt base calls l f i a .authWidths xs s)
   have kept : Preserved s t := ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   exact ⟨_,t,start.advance (.straight path)
     resume rfl kept
-    ⟨rfl,rfl,(AccessKept.byte s.mem _ _).trans (.byte _ _ _)⟩ frame ptr data⟩
+    ⟨rfl,rfl,(AccessKept.byte s.mem _ _).trans (.byte _ _ _)⟩ frame ptr data .authWidths⟩
 
 end Discv5.PacketEncode.ARM64

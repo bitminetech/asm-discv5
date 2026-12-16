@@ -49,6 +49,6 @@ theorem header_field {k : Field} (edge : HeaderCopy k j next)
     cases edge <;> exact endPtr
   exact ⟨_,t,start.advance (.copy path effect) resume stack kept
     ((field_entry_ambient (p := p) (base := base) s k).trans
-      (copy_ambient proof effect)) frame ptr bytes⟩
+      (copy_ambient proof effect)) frame ptr bytes (.field edge tr)⟩
 
 end Discv5.PacketEncode.ARM64

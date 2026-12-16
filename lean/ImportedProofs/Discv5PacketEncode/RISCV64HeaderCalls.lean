@@ -40,7 +40,7 @@ theorem header_protocol (start : HeaderAt linked p base l f i a .protocol xs s)
       literal apart bytes inject pos start.bytes rights
   exact ⟨_,t,start.advance (.copy path effect) ⟨resume,code⟩ stack kept
     ((protocol_entry_ambient (p := p) (linked := linked) (base := base) s).trans
-      (copy_ambient effect)) frame ptr after⟩
+      (copy_ambient effect)) frame ptr after (.protocol tr)⟩
 
 theorem header_record (start : HeaderAt linked p base l f i a .record xs s)
     (proof : Equal Copy.RISCV64.requirements)
@@ -59,7 +59,7 @@ theorem header_record (start : HeaderAt linked p base l f i a .record xs s)
       ready inject pos start.bytes rights
   exact ⟨_,t,start.advance (.copy path effect) ⟨resume,code⟩ stack kept
     ((record_entry_ambient (p := p) (linked := linked) (base := base) s l).trans
-      (copy_ambient effect)) frame trivial after⟩
+      (copy_ambient effect)) frame trivial after (.record tr)⟩
 
 theorem header_sequence (start : HeaderAt linked p base l f i a .sequence xs s)
     (proof : Equal StoreBE.RISCV64.requirements)
@@ -79,6 +79,6 @@ theorem header_sequence (start : HeaderAt linked p base l f i a .sequence xs s)
       who w unique start.sp rights aligned zca pos start.bytes
   exact ⟨_,t,start.advance (.sequence path effect) ⟨resume,code⟩ stack kept
     ((sequence_entry_ambient (p := p) (linked := linked) (base := base) s i.sequence.toBitVec).trans
-      (sequence_ambient effect)) frame trivial after⟩
+      (sequence_ambient effect)) frame trivial after (.sequence tr)⟩
 
 end Discv5.PacketEncode.RISCV64

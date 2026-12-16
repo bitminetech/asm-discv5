@@ -1,3 +1,8 @@
+import ImportedProofs.Discv5PacketEncode.HeaderCopy
+import ImportedProofs.Discv5PacketEncode.ARM64ClearExtras
+import ImportedProofs.Discv5PacketEncode.ARM64ClearWidth
+import Proofs.Discv5PacketEncodeARM64Fork
+import Proofs.Discv5PacketEncodeARM64Jump
 import ImportedProofs.Discv5PacketEncode.ARM64CallAmbient
 import ImportedProofs.Discv5PacketEncode.Walk
 import ImportedProofs.Discv5PacketEncode.ARM64ClearField
@@ -86,10 +91,45 @@ inductive BlockReplay (base : Address) (p : Children) (calls : CallWords) :
       (effect : SequenceEffect p.storeBE u t trace) :
       BlockReplay base p calls s (.sequence ops u trace) t
 
+/-- Each header event retains the exact local instructions, call-site
+    register setup and child entry state used to obtain its replay. -/
+inductive HeaderPlan (base : Address) (p : Children) (l : Layout) (i : Input) (s : State) :
+    HeaderPoint → BlockTrace → Prop where
+  | field {k j next} (edge : HeaderCopy k j next) (trace : List Copy.ARM64.Observation) :
+        HeaderPlan base p l i s j (
+        let q := setupField s k
+        let u := copyStart base p (fieldTransfer k) q
+        (.copy (fieldSetupTrace s k ++ [(q,.bl ((fieldTransfer k).disp base p))]) u trace))
+  | protocol (trace : List Copy.ARM64.Observation) :
+        HeaderPlan base p l i s .protocol (
+        let q := protocolArgs s base
+        let u := copyStart base p Transfer.copyProtocol q
+        (.copy (protocolTrace s base ++ [(q,.bl (Transfer.copyProtocol.disp base p))]) u trace))
+  | record (trace : List Copy.ARM64.Observation) :
+        HeaderPlan base p l i s .record (
+        let q := recordArgs s l.head (BitVec.ofNat 64 l.recordOffset) l.recordCount
+        let u := copyStart base p Transfer.copyRecord q
+        (.copy (recordTrace s l.head (BitVec.ofNat 64 l.recordOffset) ++ [(q,.bl (Transfer.copyRecord.disp base p))]) u trace))
+  | sequence (trace : List StoreBE.ARM64.Observation) :
+        HeaderPlan base p l i s .sequence (
+        let q := sequenceArgs s i.sequence.toBitVec
+        let u := sequenceStart base p q
+        (.sequence ([(s,.ldr .W64 .X64 false .x1 (.Offset (.gpr 19) 88)),
+            (sequenceRead s i.sequence.toBitVec,.moveWide .W64 .MOVZ .x2 8 0)] ++ [(q,.bl (Transfer.storeSequence.disp base p))]) u trace))
+  | version : HeaderPlan base p l i s .version (.straight (versionTrace s))
+  | authWidths : HeaderPlan base p l i s .authWidths (.straight (authWidthsTrace s))
+  | identity : HeaderPlan base p l i s .identity (.straight (compareTrace s 24 1 .EQ 88))
+  | afterSender : HeaderPlan base p l i s .afterSender (.straight (compareTrace s 24 2 .NE 92))
+  | skip : HeaderPlan base p l i s .skip (.straight [(s,.b 28)])
+  | width :
+        HeaderPlan base p l i s .width
+          (.straight (widthTrace s ++ sizeBytesTrace (widthReady s)))
+
 structure HeaderBlock (base : Address) (p : Children) (calls : CallWords) (l : Layout) (f : Discv5.PacketEncode.Frame) (i : Input) (a : Authdata)
     (text : Address → Prop) (j : HeaderPoint) (s : State) (event : BlockTrace) (t : State) : Prop where
   start : ∃ xs, HeaderAt base calls l f i a j xs s
   replay : BlockReplay base p calls s event t
+  plan : HeaderPlan base p l i s j event
   kept : Preserved s t
   ambient : Ambient s t
   frame : BodyFrame l f text s.mem t.mem
@@ -103,10 +143,11 @@ theorem HeaderAt.advance (start : HeaderAt base calls l f i a j xs s)
     (stack : t.sp = s.sp) (kept : Preserved s t)
     (ambient : Ambient s t)
     (frame : BodyFrame l f text s.mem t.mem)
-    (ptr : headerPointer l t next) (bytes : ClearPrefix t.mem l i ys) :
+    (ptr : headerPointer l t next) (bytes : ClearPrefix t.mem l i ys)
+    (plan : HeaderPlan base p l i s j event) :
     HeaderBlock base p calls l f i a text j s event t ∧
     HeaderAt base calls l f i a next ys t :=
-  ⟨⟨⟨xs,start⟩,replay,kept,ambient,frame,stack⟩,
+  ⟨⟨⟨xs,start⟩,replay,plan,kept,ambient,frame,stack⟩,
     pc,start.regs.transport kept,stack.trans start.sp,
     ptr,bytes⟩
 

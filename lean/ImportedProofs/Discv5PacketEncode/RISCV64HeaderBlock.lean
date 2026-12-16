@@ -1,3 +1,9 @@
+import ImportedProofs.Discv5PacketEncode.HeaderCopy
+import ImportedProofs.Discv5PacketEncode.RISCV64ClearExtras
+import ImportedProofs.Discv5PacketEncode.RISCV64ClearWidth
+import Proofs.Discv5PacketEncodeRISCV64Fork
+import Proofs.Discv5PacketEncodeRISCV64Jump
+import Proofs.Discv5PacketEncodeRISCV64Sealed
 import ImportedProofs.Discv5PacketEncode.RISCV64CallAmbient
 import ImportedProofs.Discv5PacketEncode.Walk
 import ImportedProofs.Discv5PacketEncode.RISCV64ClearField
@@ -92,10 +98,50 @@ inductive BlockReplay (linked : LinkedImage) (p : Placement) (base stop : Addres
       (effect : SequenceEffect (seqPlacement p) (sequencePC base) u t trace) :
       BlockReplay linked p base stop s (.sequence ops u trace) t
 
+/-- Each header event retains the exact local instructions, call-site
+    register setup and child entry state used to obtain its replay. -/
+inductive HeaderPlan (linked : LinkedImage) (p : Placement) (base : Address) (l : Layout) (i : Input) (a : Authdata) (s : Machine) :
+    HeaderPoint → BlockTrace → Prop where
+  | field {k j next} (edge : HeaderCopy k j next) (trace : List Copy.RISCV64.Access) :
+        HeaderPlan linked p base l i a s j (
+        let q := setupField l base s k
+        let u := copyStart linked base (fieldTransfer k) q
+        (.copy (fieldSetupTrace linked l base s k ++ [(q,siteAt linked (fieldTransfer k).site)]) u trace))
+  | protocol (trace : List Copy.RISCV64.Access) :
+        HeaderPlan linked p base l i a s .protocol (
+        let q := protocolArgs s base
+        let u := copyStart linked base Transfer.copyProtocol q
+        (.copy (protocolTrace linked s base ++ [(q,siteAt linked Transfer.copyProtocol.site)]) u trace))
+  | record (trace : List Copy.RISCV64.Access) :
+        HeaderPlan linked p base l i a s .record (
+        let q := recordArgs s base l.head (BitVec.ofNat 64 l.recordOffset) l.recordCount
+        let u := copyStart linked base Transfer.copyRecord q
+        (.copy (recordTrace linked s base l.head (BitVec.ofNat 64 l.recordOffset) ++ [(q,siteAt linked Transfer.copyRecord.site)]) u trace))
+  | sequence (trace : List StoreBE.RISCV64.Access) :
+        HeaderPlan linked p base l i a s .sequence (
+        let q := sequenceArgs s base i.sequence.toBitVec
+        let u := sequenceStart linked base q
+        (.sequence ([(s,siteAt linked 96),(sequenceRead s base i.sequence.toBitVec,siteAt linked 97)] ++ [(q,siteAt linked 98)]) u trace))
+  | version : HeaderPlan linked p base l i a s .version (.straight (versionTrace linked p s base (l.head + 574#64)))
+  | authWidths : HeaderPlan linked p base l i a s .authWidths (.straight (authWidthsTrace linked p s base (l.head + 623#64)))
+  | identity : HeaderPlan linked p base l i a s .identity (.straight [(s,siteAt linked 69),(advanceData s (base+204#64) .x17 1#64,siteAt linked 70)])
+  | afterSender : HeaderPlan linked p base l i a s .afterSender (.straight [(s,siteAt linked 74),(advanceData s (base+222#64) .x17 2#64,siteAt linked 75)])
+  | skip : HeaderPlan linked p base l i a s .skip (.straight [(s,siteAt linked 92)])
+  | width :
+        HeaderPlan linked p base l i a s .width (
+        let h := BitVec.ofNat 64 (clear i a).size
+        let addr := l.head + 589#64
+        let v := widthReady s base h
+        (.straight
+          ((widthTrace linked s base h ++
+            [(v,siteAt linked 66),(sizeBytes1 p v base addr (h-39#64),siteAt linked 67)]) ++
+            [(sizeBytesWritten p v base addr (h-39#64),siteAt linked 68)])))
+
 structure HeaderBlock (linked : LinkedImage) (p : Placement) (base stop : Address) (l : Layout) (f : Discv5.PacketEncode.Frame) (i : Input) (a : Authdata)
     (text : Address → Prop) (j : HeaderPoint) (s : Machine) (event : BlockTrace) (t : Machine) : Prop where
   start : ∃ xs, HeaderAt linked p base l f i a j xs s
   replay : BlockReplay linked p base stop s event t
+  plan : HeaderPlan linked p base l i a s j event
   kept : Preserved s t
   ambient : Ambient p s t
   frame : BodyFrame l f text (ramView p s) (ramView p t)
@@ -110,10 +156,11 @@ theorem HeaderAt.advance (start : HeaderAt linked p base l f i a j xs s)
     (stack : t.regs.get? .x2 = s.regs.get? .x2) (kept : Preserved s t)
     (ambient : Ambient p s t)
     (frame : BodyFrame l f text (ramView p s) (ramView p t))
-    (ptr : headerPointer l t next) (bytes : ClearPrefix (ramView p t) l i ys) :
+    (ptr : headerPointer l t next) (bytes : ClearPrefix (ramView p t) l i ys)
+    (plan : HeaderPlan linked p base l i a s j event) :
     HeaderBlock linked p base stop l f i a text j s event t ∧
     HeaderAt linked p base l f i a next ys t :=
-  ⟨⟨⟨xs,start⟩,replay,kept,ambient,frame,stack⟩,
+  ⟨⟨⟨xs,start⟩,replay,plan,kept,ambient,frame,stack⟩,
     pc,start.regs.transport kept,stack.trans start.sp,
     ptr,bytes⟩
 
