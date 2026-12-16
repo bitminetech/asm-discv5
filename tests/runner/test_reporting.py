@@ -369,6 +369,19 @@ class Reporting(unittest.TestCase):
                     self.assertIn(f"+{module}:olean", run.call_args.args[0])
                 self.assertNotIn(f"+{claim['expectedModule']}:olean", run.call_args.args[0])
 
+    def test_x86_random_keccak_keeps_the_ordinary_routing_pin(self):
+        root = Path("routing")
+        modules = check["IMPORTED"]["routing_keccak_sources"](ROOT, root)
+        self.assertEqual(modules, [Path("EthLibRouting/Cryptography/Hash/Keccak.lean"),
+                                   Path("Reference/Discv5ENRDecodeEthLib.lean"),
+                                   Path("Reference/Discv5NodeAddProvenance.lean")])
+        for module in modules:
+            source = (ROOT / "lean/Imports/ethlib/EthLib/Cryptography/Hash/Keccak.lean"
+                      if module == modules[0] else ROOT / "lean" / module)
+            translated = (root / module).read_text()
+            self.assertNotIn("EthLib.Cryptography.Hash.Keccak", translated)
+            self.assertEqual(translated.replace("EthLibRouting.", "EthLib."), source.read_text())
+
     def test_send_message_provider_and_call_graph(self):
         registered = check["read_claims"](ROOT)
         for scope, isa in check["ENCODE_SCOPES"].items():

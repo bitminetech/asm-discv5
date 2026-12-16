@@ -32,6 +32,7 @@ HASH = re.compile(r"[0-9a-f]{40}")
 LOCAL_ROOTS = {"Reference", "Models", "Proofs", "Requirements", "ImportedProofs"}
 PINNED_SOURCE_ROOTS = {root: Path("lean") for root in LOCAL_ROOTS}
 PINNED_SOURCE_ROOTS["EthLib"] = Path("lean/Imports/ethlib")
+PINNED_SOURCE_ROOTS["EthLibRouting"] = PINNED_SOURCE_ROOTS["EthLib"]
 PINNED_SOURCE_ROOTS["EthLibPacket"] = Path("lean/Imports/ethlib-packet")
 PINNED_SOURCE_ROOTS["EthLibIdentity"] = Path("lean/Imports/ethlib-identity")
 STACK = "--tstack=400000"
@@ -907,6 +908,14 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
                         raise ValueError(f"missing reviewed Identity source for {name}")
                     paths.extend((str(identity_path), "lean/Imports/ethlib-identity.lock.json",
                                   "tests/runner/build_ethlib_identity_provider.py"))
+                elif root == "EthLibRouting":
+                    if (name != "EthLibRouting.Cryptography.Hash.Keccak"
+                        or "Equal.Discv5SendMessageX86_64" not in allowed_proofs):
+                        raise ValueError(f"unexpected ordinary routing provider {name}")
+                    paths.extend(("lean/Imports/ethlib/EthLib/Cryptography/Hash/Keccak.lean",
+                                  "lean/Imports/ethlib.lock.json", "tests/runner/check_imported_equal.py",
+                                  "lean/Reference/Discv5ENRDecodeEthLib.lean",
+                                  "lean/Reference/Discv5NodeAddProvenance.lean"))
                 elif root == "EthLibPacket":
                     packet_path = PINNED_SOURCE_ROOTS[root] / module_path(name.replace("EthLibPacket.", "EthLib.", 1))
                     if not (args.trusted / packet_path).is_file():

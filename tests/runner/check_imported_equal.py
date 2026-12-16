@@ -1461,6 +1461,36 @@ def check_message_sha(crypto, isa):
     return leaf
 
 
+def routing_keccak_sources(trusted, root):
+    """Preserve the ordinary routing hash beside the x86 Random provider.
+
+    The receiver wrappers import the NodeAdd machine model for stack proofs.
+    Its ENR reference uses the ordinary EthLib keccak256 and DIGEST_LEN,
+    while Random's x86 observation model imports the crypto pin. Keep both
+    definitions by moving only the ordinary hash to its own namespace.
+    """
+    local = trusted / "lean"
+    original = "EthLib.Cryptography.Hash.Keccak"
+    renamed = "EthLibRouting.Cryptography.Hash.Keccak"
+    module = Path(*original.split(".")).with_suffix(".lean")
+    digest = json.loads((local / "Imports/ethlib.lock.json").read_text())["sha256"][str(module)]
+    pinned = (local / "Imports/ethlib" / module).read_bytes()
+    if hashlib.sha256(pinned).hexdigest() != digest:
+        raise ValueError("unexpected ordinary routing Keccak source")
+    sources = []
+    for relative in (module, Path("Reference/Discv5ENRDecodeEthLib.lean"),
+                     Path("Reference/Discv5NodeAddProvenance.lean")):
+        source = pinned.decode() if relative == module else (local / relative).read_text()
+        if source.count(original) != 2 or (relative != module and f"import {original}\n" not in source):
+            raise ValueError(f"unexpected ordinary Keccak dependency in {relative}")
+        output = Path(*renamed.split(".")).with_suffix(".lean") if relative == module else relative
+        target = root / output
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(source.replace(original, renamed))
+        sources.append(output)
+    return sources
+
+
 def reply_scalar_source(trusted, root):
     """Bind the RLP scalar reader to the ordinary pin under the Packet namespace.
 
@@ -1671,6 +1701,15 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             relative = reply_scalar_source(trusted, translated)
             subprocess.run(lean_command + ["-R", str(translated), "-o", str((mixed / relative).with_suffix(".olean")),
                                            str(translated / relative)], check=True)
+        if use_supplier:
+            translated = root / "routing-keccak"
+            for relative in routing_keccak_sources(trusted, translated):
+                output = (mixed / relative).with_suffix(".olean")
+                output.parent.mkdir(parents=True, exist_ok=True)
+                for companion in output.parent.glob(output.name + ".*"):
+                    companion.unlink()
+                subprocess.run(lean_command + ["-R", str(translated), "-o", str(output),
+                                               str(translated / relative)], check=True)
         # Compile the sealed bridge in dependency order. The only candidate
         # source here is compiled later by check_theorem in a separate directory.
         def compile_encoder(module):
