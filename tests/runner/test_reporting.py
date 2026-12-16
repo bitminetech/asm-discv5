@@ -370,23 +370,34 @@ class Reporting(unittest.TestCase):
         for name in ("EthLib.Networking.Enr.Address", "EthLib.Networking.Enr.Record"):
             self.assertIn(f"+{name}:olean", run.call_args.args[0])
 
-    def test_add_node_event_uses_the_joint_decoder_scope(self):
+    def test_record_callers_use_the_joint_decoder_scope(self):
         registered = check["read_claims"](ROOT)
         for scope, isa in check["ENR_SCOPES"].items():
             claimed = check["owned_claims"](registered, scope)
-            self.assertEqual({c["function"] for c in claimed}, {"discv5_enr_decode", "discv5_on_add_node"})
-            caller, = filter(check["enr_caller"], claimed)
+            self.assertEqual({c["function"] for c in claimed},
+                             {"discv5_enr_decode", "discv5_on_add_node", "discv5_nodes_record"})
+            caller, = (c for c in claimed if c["function"] == "discv5_on_add_node")
+            record, = (c for c in claimed if c["function"] == "discv5_nodes_record")
+            self.assertNotIn(record, check["owned_claims"](registered, isa))
+            self.assertEqual([c["function"] for c in record["localCalls"]],
+                             ["discv5_copy", "discv5_enr_decode", "discv5_enr_endpoint", "discv5_log_distance",
+                              "discv5_equal", "discv5_copy", "discv5_copy", "discv5_candidate_find",
+                              "discv5_emit_found", "discv5_candidate_insert", "discv5_node_add"])
             self.assertNotIn(caller, check["owned_claims"](registered, isa))
             scoped = check["scoped_claims"](registered, scope)
             self.assertTrue(all(c["isa"] == isa for c in scoped))
             self.assertEqual([c["function"] for c in caller["localCalls"]],
                              ["discv5_copy", "discv5_enr_decode", "discv5_node_add"])
-            for name in ("discv5_enr_decode", "discv5_node_add", "discv5_hash", "discv5_copy"):
+            for name in ("discv5_enr_decode", "discv5_node_add", "discv5_hash", "discv5_copy",
+                         "discv5_candidate_find", "discv5_candidate_insert", "discv5_emit_found",
+                         "discv5_action", "discv5_closer"):
                 with self.assertRaises(ValueError):
                     check["proof_order"]([c for c in scoped if c["function"] != name])
             with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
                 check["build_expected"](ROOT, scoped)
             self.assertNotIn(f"+{caller['expectedModule']}:olean", run.call_args.args[0])
+            self.assertNotIn(f"+{record['expectedModule']}:olean", run.call_args.args[0])
+            self.assertIn(f"+Proofs.Discv5NodesRecord{isa.upper()}Prelude:olean", run.call_args.args[0])
             self.assertIn(f"+Equal.Discv5NodeAdd{isa.upper()}:olean", run.call_args.args[0])
 
     def test_decoder_batch_obeys_imports_and_propagates_failure(self):
@@ -440,6 +451,8 @@ class Reporting(unittest.TestCase):
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
                           "discv5_rlp_header", "discv5_hash", "discv5_on_add_node", "discv5_node_add",
+                          "discv5_nodes_record", "discv5_candidate_find", "discv5_candidate_insert",
+                          "discv5_emit_found", "discv5_action", "discv5_closer",
                           "discv5_enr_endpoint", "discv5_equal", "discv5_node_find", "discv5_ip_fits",
                           "discv5_bucket", "discv5_node_count", "discv5_ip_lan", "discv5_prefix_equal",
                           "discv5_log_distance"})
@@ -466,6 +479,8 @@ class Reporting(unittest.TestCase):
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
                           "discv5_rlp_header", "discv5_hash", "discv5_on_add_node", "discv5_node_add",
+                          "discv5_nodes_record", "discv5_candidate_find", "discv5_candidate_insert",
+                          "discv5_emit_found", "discv5_action", "discv5_closer",
                           "discv5_enr_endpoint", "discv5_equal", "discv5_node_find", "discv5_ip_fits",
                           "discv5_bucket", "discv5_node_count", "discv5_ip_lan", "discv5_prefix_equal",
                           "discv5_log_distance"})

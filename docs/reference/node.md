@@ -2558,19 +2558,31 @@ discv5_nodes_record(scratch, item, request, lookup) -> nothing
 | `request` | input | `Request` |
 | `lookup` | state | `Lookup`, or 0 |
 
+### Caller must
+
+- Pass an aligned `StepScratch` of at least 65,536 bytes. Set up the current time, the aligned 245,392-byte state and an aligned action buffer of at least 24 bytes. Establish all extents independently. Store those sizes in the headers. The action capacity and used payload are multiples of eight, and the header plus used payload must fit.
+- Supply a 32-byte asm-rlp descriptor in the scratch item array. A list must describe its canonical RLP payload in the received message of at most 1,280 bytes, with room for its original prefix. Its contents may fail ENR validation. Provide one of the 32 request slots with the answering node ID and up to three counted distances. Pass zero or one of the four lookup slots with at most 16 active candidates.
+- Keep exclusive ownership of the state, scratch, actions and private stack until return. Keep these regions disjoint. Other calls may use separate storage. Establish the core ABI, stable code and decoder bindings, executable return path and ordinary RAM permissions. Provide 2,064 bytes below entry SP on ARM64, 2,000 bytes plus the readable caller return slot on x86-64, or 2,176 bytes on RISC-V. Map the final four-byte instruction fetch window on RISC-V.
+- Treat the descriptor and wire bytes, request, register context, placement, code bindings, routing decision inputs, lookup target, active IDs and queue occupancy as public. On ARM64 reserve the decoder's immutable staging area for public data, including unused bytes. Keep remaining workspace, stack, candidate payloads and counters private. Control preparation, invocation timing and publication of results.
+
 ### Function does
 
-- Takes a valid record with a UDP port above 1024, at one of the distances asked from the answering node.
-- For a lookup: a record new to it gives NODE_FOUND and joins the candidates.
-- Adds the record to the table.
+- Ignores byte strings and records whose encoding exceeds 300 bytes. Checks the entire list encoding including its prefix. Ignores invalid ENRs, missing endpoints, UDP ports at or below 1024, unrequested distances from the responder and the local node ID.
+- For a new ID in a supplied lookup, attempts to queue NODE_FOUND, increments the 64-bit discovery counter modulo 2⁶⁴ and applies the candidate insertion policy. The count advances even when the queue is full or the node falls outside the closest 16.
+- Submits each admitted record to [the routing policy](#function-discv5_node_add), including known candidates and records received without a lookup.
 
 ### Function never
 
-- Makes an OS call.
+- Makes an OS call, retains a borrowed pointer or publishes private lookup padding.
+
+### Effects
+
+- The caller owns the queue and any successfully appended NODE_FOUND record. A failed reservation leaves the queue unchanged. Subsequent candidate and routing decisions preserve committed action bytes. The caller remains responsible for delivery and completion accounting.
 
 ### Limits
 
-- Stack of its own: 80 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Stack of its own is 80 bytes on x86-64 (return address included), 96 bytes on ARM64 and 112 bytes on RISC-V.
+- The instruction bound includes 400 wrapper instructions, the linked ENR decoder bound and the bounded copy, filtering, lookup and routing calls in each ISA's `stepLimit`.
 
 ### ABI
 
@@ -2578,6 +2590,14 @@ discv5_nodes_record(scratch, item, request, lookup) -> nothing
 - Symbol: `discv5_nodes_record`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `item`, `request`, `lookup`.
+
+### Proofs
+
+The `equal` statements relate the [pinned RLP, ENR and lookup reference](../../lean/Reference/Discv5NodesRecord.lean) to all eleven linked calls and the wrapper. They cover rejection, routing, action bytes, the lookup update, memory permissions, return state and termination. Timing charges the wrapper and nested architectural traces. Only the routing decision and newly appended action may be published.
+
+- [ARM64 expected statement](../../lean/Requirements/Discv5NodesRecordARM64.lean) for Linux, macOS and Windows.
+- [x86-64 expected statement](../../lean/Requirements/Discv5NodesRecordX86_64.lean) for Linux, macOS and Windows.
+- [RISC-V expected statement](../../lean/Requirements/Discv5NodesRecordRISCV64.lean) for Linux.
 
 ## Function `discv5_on_nodes`
 

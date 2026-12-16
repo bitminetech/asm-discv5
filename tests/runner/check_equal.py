@@ -596,7 +596,7 @@ def packet_encoder(claim):
 
 
 def enr_caller(claim):
-    return claim["function"] == "discv5_on_add_node"
+    return claim["function"] in ("discv5_on_add_node", "discv5_nodes_record")
 
 
 def owned_claims(claims, scope):
@@ -755,6 +755,17 @@ def build_expected(trusted, claims):
         # Prepare the native wrapper and its local callees with Lake. Only
         # the joint ENR environment can build the authenticated call proof.
         suffix = TARGETS[caller["isa"]][0]
+        if caller["function"] == "discv5_nodes_record":
+            # Build the scalar wrapper, access lemmas and ordinary callees
+            # before the mixed decoder proof. The joint environment supplies
+            # the authenticated ENR result and rechecks NodeAdd provenance.
+            targets.update(f"Proofs.{path.stem}" for path in
+                           (trusted / "lean/Proofs").glob(f"Discv5NodesRecord{suffix}*.lean"))
+            targets.update(f"Proofs.Discv5NodesRecord{part}" for part in
+                           ("Fixed", "EmitLoan", "PublicRow", "Return", "Post"))
+            targets.update(f"Equal.Discv5{child}{suffix}" for child in
+                           ("CandidateFind", "CandidateInsert", "EmitFound", "Action", "Zero",
+                            "ByteEqual", "Copy", "LogDistance", "ENREndpoint"))
         root = f"Proofs.Discv5OnAddNode{suffix}"
         targets.update((f"Equal.Discv5NodeAdd{suffix}", "Proofs.Discv5OnAddNodeCapacity",
                         "Proofs.Discv5OnAddNodePublication", "Proofs.Discv5OnAddNodeSnapshot",

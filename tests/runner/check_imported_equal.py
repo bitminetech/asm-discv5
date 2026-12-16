@@ -1343,11 +1343,12 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             subprocess.run(command + options + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
 
         # Keep provider replacement and audit order fixed. Only parallelize
-        # independent proofs inside the pinned decoder and its local caller.
+        # independent proofs inside the pinned decoder and its local callers.
         batch = []
         for name in inventory:
             if enr and (name.split(".", 1)[0] in RLP_ROOTS or
-                        name.startswith(("ImportedProofs.Discv5ENRDecode.", "ImportedProofs.Discv5OnAddNode."))):
+                        name.startswith(("ImportedProofs.Discv5ENRDecode.", "ImportedProofs.Discv5OnAddNode.",
+                                         "ImportedProofs.Discv5NodesRecord."))):
                 batch.append(name)
             else:
                 build_decoder_batch(batch, imports, compile_one)
@@ -1398,7 +1399,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                    {"Proofs.Baseline": (generated_baseline, baseline)}, {"Proofs.Baseline"})
         compile_in(original_verify, original_verify_path, verifier_modules)
         compile_in(mixed, combined, verifier_modules)
-    if f"Requirements.Discv5OnAddNode{suffix}" in supporting:
+    if any(f"Requirements.Discv5{caller}{suffix}" in supporting for caller in ("OnAddNode", "NodesRecord")):
         # The ordinary NodeAdd closure uses the local EthLib digest. Rebuild
         # the consumers of Keccak in the checked decoder environment. No
         # equality between different digest implementations is assumed.

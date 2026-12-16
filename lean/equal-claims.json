@@ -2921,6 +2921,77 @@
       "proofModule": "Equal.Discv5OnAddNodeRISCV64"
     },
     {
+      "function": "discv5_nodes_record",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 476,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 160},
+        {"function": "discv5_enr_decode", "offset": 192},
+        {"function": "discv5_enr_endpoint", "offset": 216},
+        {"function": "discv5_log_distance", "offset": 256},
+        {"function": "discv5_equal", "offset": 312},
+        {"function": "discv5_copy", "offset": 344},
+        {"function": "discv5_copy", "offset": 364},
+        {"function": "discv5_candidate_find", "offset": 380},
+        {"function": "discv5_emit_found", "offset": 392},
+        {"function": "discv5_candidate_insert", "offset": 420},
+        {"function": "discv5_node_add", "offset": 444}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodesRecordARM64",
+      "requirements": "Discv5.NodesRecord.ARM64.requirements",
+      "proofModule": "Equal.Discv5NodesRecordARM64"
+    },
+    {
+      "function": "discv5_nodes_record",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 444,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 137},
+        {"function": "discv5_enr_decode", "offset": 166},
+        {"function": "discv5_enr_endpoint", "offset": 194},
+        {"function": "discv5_log_distance", "offset": 235},
+        {"function": "discv5_equal", "offset": 301},
+        {"function": "discv5_copy", "offset": 333},
+        {"function": "discv5_copy", "offset": 354},
+        {"function": "discv5_candidate_find", "offset": 370},
+        {"function": "discv5_emit_found", "offset": 383},
+        {"function": "discv5_candidate_insert", "offset": 402},
+        {"function": "discv5_node_add", "offset": 424}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodesRecordX86_64",
+      "requirements": "Discv5.NodesRecord.X86_64.requirements",
+      "proofModule": "Equal.Discv5NodesRecordX86_64"
+    },
+    {
+      "function": "discv5_nodes_record",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 442,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 134},
+        {"function": "discv5_enr_decode", "offset": 168},
+        {"function": "discv5_enr_endpoint", "offset": 196},
+        {"function": "discv5_log_distance", "offset": 236},
+        {"function": "discv5_equal", "offset": 288},
+        {"function": "discv5_copy", "offset": 320},
+        {"function": "discv5_copy", "offset": 342},
+        {"function": "discv5_candidate_find", "offset": 354},
+        {"function": "discv5_emit_found", "offset": 362},
+        {"function": "discv5_candidate_insert", "offset": 382},
+        {"function": "discv5_node_add", "offset": 408}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodesRecordRISCV64",
+      "requirements": "Discv5.NodesRecord.RISCV64.requirements",
+      "proofModule": "Equal.Discv5NodesRecordRISCV64"
+    },
+    {
       "function": "discv5_request_match",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
