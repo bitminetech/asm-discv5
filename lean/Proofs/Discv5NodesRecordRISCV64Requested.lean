@@ -13,6 +13,12 @@ set_option maxRecDepth 20000
 set_option maxHeartbeats 2000000
 
 
+theorem scan_start_frame (p : Placement) (s : Machine) (base req : Address) :
+    scanFrame (scanStart p s base req) = scanFrame s := by
+  unfold scanFrame scanStart
+  dsimp only
+  repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+
 theorem requested_run {l : Layout} {q : Request} {r : ENRDecode.CheckedRecord}
     {p : Placement} {s : Machine} {base stop needle : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
@@ -26,7 +32,7 @@ theorem requested_run {l : Layout} {q : Request} {r : ENRDecode.CheckedRecord}
     ∃ reads t, let tr := scanStartTrace base l.request.base ++ scanTrace base reads (requested q (decodedId r))
       BodyReplay base stop s tr t ∧ tr.length ≤ 21 ∧
       t.regs.get? .PC = some (sitePC base (scanExit (requested q (decodedId r)))) ∧ Kept s t ∧ t.mem = s.mem ∧
-      ∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0 := by
+      scanFrame t = scanFrame s ∧ ∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0 := by
   obtain ⟨reads,scan,bound,permissions⟩ := result.scan
   obtain ⟨start,first,cur⟩ := scan_start region pc request count
   let a := scanStart p s base l.request.base
@@ -41,9 +47,10 @@ theorem requested_run {l : Layout} {q : Request} {r : ENRDecode.CheckedRecord}
     rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     exact advance_value _ _ _ _ (by decide)
   have pointer : a.regs.get? .x7 = some (l.request.base+140) := advance_value _ _ _ _ (by decide)
-  obtain ⟨t,run,done,frame,mem⟩ := scan_run scan ready cur rfl value n pointer
+  obtain ⟨t,run,done,frame,mem,fixed⟩ := scan_run scan ready cur rfl value n pointer
     (fun addr hit u h eq => halfwords addr (permissions addr hit).1 (permissions addr hit).2 u (first.trans h) eq)
-  refine ⟨reads,t,start.append run,?_,done,first.trans frame,mem,permissions⟩
+  refine ⟨reads,t,start.append run,?_,done,first.trans frame,mem,
+    fixed.trans (scan_start_frame _ _ _ _),permissions⟩
   rw [List.length_append]
   have := scan_bound base reads (requested q (decodedId r))
   change 2 + _ ≤ 21

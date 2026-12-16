@@ -33,6 +33,26 @@ theorem scan_bound (base : Address) (reads : List Address) (found : Bool) :
     split <;> simp only [List.length_append,List.length_cons,List.length_nil,
       countBranchTrace,matchTrace,retryTrace] <;> omega
 
+/-- Registers that must survive every iteration before the local-ID check. -/
+def scanFrame (s : Machine) :=
+  (s.regs.get? .x2,s.regs.get? .x18,s.regs.get? .x19,s.regs.get? .x26)
+
+private theorem count_frame (base k : Address) (s : Machine) :
+    scanFrame (countBranch base k s) = scanFrame s := by
+  unfold scanFrame countBranch branchState
+  repeat rw [read_put_other _ _ _ _ (by decide)]
+
+private theorem compare_frame (s : Machine) (base ptr word needle : Address) :
+    scanFrame (compared s base ptr word needle) = scanFrame s := by
+  unfold scanFrame compared branchState advanceData
+  dsimp only
+  repeat rw [read_put_other _ _ _ _ (by decide)]
+
+private theorem retry_frame (s : Machine) (base k : Address) :
+    scanFrame (retryState s base k) = scanFrame s := by
+  unfold scanFrame retryState branchState advanceData
+  repeat rw [read_put_other _ _ _ _ (by decide)]
+
 theorem scan_run {p : Placement} {s : Machine} {base stop : Address}
     {m : OnAddNode.Bytes} {needle n ptr : Address} {reads : List Address} {found : Bool}
     (scan : Scan m needle n ptr reads found)
@@ -42,12 +62,13 @@ theorem scan_run {p : Placement} {s : Machine} {base stop : Address}
     (remaining : s.regs.get? .x6 = some n) (pointer : s.regs.get? .x7 = some ptr)
     (read : ∀ a ∈ reads, ∀ t, Kept s t → t.mem = s.mem → HalfRead p t a) :
     ∃ t, BodyReplay base stop s (scanTrace base reads found) t ∧
-      t.regs.get? .PC = some (sitePC base (scanExit found)) ∧ Kept s t ∧ t.mem = s.mem := by
+      t.regs.get? .PC = some (sitePC base (scanExit found)) ∧ Kept s t ∧ t.mem = s.mem ∧
+      scanFrame t = scanFrame s := by
   induction scan generalizing s with
   | done ptr =>
     obtain ⟨one,first,cur⟩ := count_branch region pc remaining
     rw [countTarget,if_neg (fun h => h rfl)] at cur
-    exact ⟨_,one,cur,first,rfl⟩
+    exact ⟨_,one,cur,first,rfl,count_frame _ _ _⟩
   | @hit k ptr nonzero eq =>
     obtain ⟨one,first,cur⟩ := count_branch region pc remaining
     rw [countTarget,if_pos (show k ≠ 0#64 from nonzero)] at cur
@@ -69,7 +90,8 @@ theorem scan_run {p : Placement} {s : Machine} {base stop : Address}
       (read ptr (by simp) _ (kept_put first .nextPC _ rfl) rfl) fetch
     rw [matchSite,if_pos eq] at cmp
     rw [scanTrace,if_pos (by rfl),List.append_nil]
-    exact ⟨_,one.append two,cmp,first.trans second,rfl⟩
+    exact ⟨_,one.append two,cmp,first.trans second,rfl,
+      (compare_frame _ _ _ _ _).trans (count_frame _ _ _)⟩
   | @step k ptr more result nonzero ne next ih =>
     obtain ⟨one,first,cur⟩ := count_branch region pc remaining
     rw [countTarget,if_pos (show k ≠ 0#64 from nonzero)] at cur
@@ -113,9 +135,10 @@ theorem scan_run {p : Placement} {s : Machine} {base stop : Address}
       exact read_put _ _ _
     have kept := keep.trans third
     have cb : (view p c).byteAt = m := bytes
-    obtain ⟨t,tail,finished,frame,mem⟩ := ih (fun u h eq => region u (kept.trans h) eq)
+    obtain ⟨t,tail,finished,frame,mem,fixed⟩ := ih (fun u h eq => region u (kept.trans h) eq)
       again cb c10 c6 c7 (fun addr ok u h eq => read addr (List.mem_cons_of_mem _ ok) u (kept.trans h) eq)
     rw [scanTrace,next.empty_misses,if_neg (by decide)]
-    exact ⟨t,one.append (two.append (three.append tail)),finished,kept.trans frame,mem⟩
+    exact ⟨t,one.append (two.append (three.append tail)),finished,kept.trans frame,mem,
+      fixed.trans ((retry_frame _ _ _).trans ((compare_frame _ _ _ _ _).trans (count_frame _ _ _)))⟩
 
 end Discv5.NodesRecord.RISCV64
