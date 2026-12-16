@@ -1,0 +1,60 @@
+import ImportedProofs.Discv5SendMessage.X86_64Find
+import Requirements.Discv5SendPacketX86_64
+
+namespace Discv5.SendMessage.X86_64
+open X86
+open Crypto.X86_64 (byteView byteView_read64)
+open Discv5.Baseline
+open Discv5.SendPacket.X86_64
+
+set_option maxRecDepth 18000
+set_option maxHeartbeats 2200000
+
+variable {l : Layout} {i : Input} {s : Cpu}
+
+structure QueueArgs (s : Cpu) (l : Layout) (i : Input) : Prop where
+  buffer : Action.X86_64.buffer s = l.actions.base
+  capacity : Action.X86_64.capacity s = i.capacity
+  used : Action.X86_64.used s = i.used
+  packet : packetLength s = (wire i (material i)).size
+  bytes : SendPacket.X86_64.Inputs s i.destination i.padding (wire i (material i))
+
+theorem queue_args (v : l.Valid i) (udp : i.destination.wellFormed)
+    (queue : Queue (byteView s.mem) l i) (ok : PacketReady (byteView s.mem) l i)
+    (work : s.regs.rdi = l.scratch.base)
+    (dest : s.regs.rsi = l.endpoint.base) :
+    QueueArgs s l i := by
+  have buf : Action.X86_64.buffer s = l.actions.base := by
+    unfold Action.X86_64.buffer Action.X86_64.scratchField
+    rw [byteView_read64,work]
+    exact queue.ptr
+  obtain ⟨capacity,used⟩ := queue_header v queue
+  have area : packetBase s = l.output.base := by
+    unfold packetBase
+    rw [work]
+    rfl
+  obtain ⟨len,body⟩ := packet_readback ok
+  have length : packetLength s = (wire i (material i)).size := by
+    unfold packetLength lengthField
+    rw [byteView_read64,area]
+    have little : (wire i (material i)).size < 2^64 :=
+      Nat.lt_of_le_of_lt ok.limit (by decide)
+    exact (congrArg BitVec.toNat len).trans
+      ((BitVec.toNat_ofNat _ _).trans (Nat.mod_eq_of_lt little))
+  refine ⟨buf,?_,?_,length,udp,?_,length.symm,?_⟩
+  · unfold Action.X86_64.capacity
+    rw [byteView_read64,buf]
+    exact capacity
+  · unfold Action.X86_64.used Action.X86_64.countField
+    rw [byteView_read64,buf]
+    exact used
+  · intro k
+    unfold endpoint
+    rw [dest]
+    exact queue.endpoint k
+  · intro k hk
+    unfold input
+    rw [area,getElem!_pos _ k hk]
+    exact body k (by simpa only [Array.length_toList,ByteArray.size] using hk)
+
+end Discv5.SendMessage.X86_64
