@@ -1,5 +1,6 @@
 import Models.Discv5OnAddNodeLayout
 import Reference.Discv5CandidateFind
+import EthLib.Serialization.Rlp.Item
 
 namespace Discv5.NodesRecord
 
@@ -23,6 +24,7 @@ structure Layout where
   sp : Address
   requestIndex : Nat
   lookupIndex : Option Nat
+  descriptor : EthLib.Serialization.Rlp.Item
   itemOffset : Nat
   messageSize : Nat
 

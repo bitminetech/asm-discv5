@@ -263,22 +263,23 @@ theorem setup {p : Placement} {s : Machine} {base : Address}
       (pushState p s base 13) ∧ Frame p s (pushState p s base 13) :=
   ⟨(allocate_stack entry).append (spill_path entry 13 (by decide)), prologue_frame entry 13 (by decide)⟩
 
+theorem push_preserves (p : Placement) (s : Machine) (base : Address) (r : Register) (other : r ≠ .x2) (pc : r ≠ .PC) (next : r ≠ .nextPC)
+    (n : Nat) : (pushState p s base n).regs.get? r = s.regs.get? r := by
+  induction n with
+  | zero =>
+    rw [pushState, allocation, read_put_other _ _ _ _ pc, read_put_other _ _ _ _ other,
+      read_put_other _ _ _ _ next]
+  | succ n ih =>
+    simp only [pushState,read_put_other _ _ _ _ pc,word_regs,read_put_other _ _ _ _ next,ih]
+
 theorem setup_cursor (p : Placement) (s : Machine) (base : Address) :
     let t := pushState p s base 13
     t.regs.get? .PC = some (sitePC base 14) ∧ t.regs.get? .x2 = some (stack s).base ∧
     t.mem = (Discv5.Bucket.RISCV64.spillMemory p s 13).mem ∧
     t.regs.get? .x10 = s.regs.get? .x10 ∧ t.regs.get? .x11 = s.regs.get? .x11 := by
   intro t
-  have same (r : Register) (other : r ≠ .x2) (pc : r ≠ .PC) (next : r ≠ .nextPC)
-      (n : Nat) : (pushState p s base n).regs.get? r = s.regs.get? r := by
-    induction n with
-    | zero =>
-      rw [pushState, allocation, read_put_other _ _ _ _ pc, read_put_other _ _ _ _ other,
-        read_put_other _ _ _ _ next]
-    | succ n ih =>
-      simp only [pushState,read_put_other _ _ _ _ pc,word_regs,read_put_other _ _ _ _ next,ih]
   exact ⟨push_pc p s base 13,push_sp p s base 13,Discv5.Bucket.RISCV64.push_mem p s base 13,
-    same .x10 (by decide) (by decide) (by decide) 13,
-    same .x11 (by decide) (by decide) (by decide) 13⟩
+    push_preserves p s base .x10 (by decide) (by decide) (by decide) 13,
+    push_preserves p s base .x11 (by decide) (by decide) (by decide) 13⟩
 
 end Discv5.NodesRecord.RISCV64
