@@ -20,9 +20,11 @@ theorem execute_find {g} (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa 
     (call : FieldCall s child l .find base 25 code)
     (args : FindArgs child l)
     (df : s.flags.df = false) (host : FindHost l code g child) :
+    SessionFind.X86_64.Entry g child ∧
     ∃ t trace, SessionFind.X86_64.Completed child t trace ∧
       trace.length ≤ 155414 ∧
       (∀ e ∈ trace, SessionFind.X86_64.Granted g child e) ∧
+      PacketEncode.X86_64.fixedRegs t = PacketEncode.X86_64.fixedRegs child ∧
       Resumed l s t base 25 ∧
       t.regs.rax = chosen l i ∧
       Front l i r (byteView t.mem) ∧ Preserved l code (byteView s.mem) (byteView t.mem) := by
@@ -38,7 +40,10 @@ theorem execute_find {g} (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa 
     intro q _ outside
     exact frame q (fun h => outside (inside q h))
   obtain ⟨after,stay⟩ := call_stack v sep effect
-  refine ⟨t,trace,run,bound,grants,?_,value,front.extend v after,kept.trans stay⟩
+  have platform : PacketEncode.X86_64.fixedRegs t = PacketEncode.X86_64.fixedRegs child := by
+    obtain ⟨_,_,_,_,_,_,_,_,_,df,xmm,mmx,csr,fs,gs,_⟩ := abi
+    exact Prod.ext fs (Prod.ext gs (Prod.ext xmm (Prod.ext csr (Prod.ext mmx df))))
+  refine ⟨entry,t,trace,run,bound,grants,platform,?_,value,front.extend v after,kept.trans stay⟩
   obtain ⟨pc,sp,bx,bp,r12,r13,r14,r15,ms,_⟩ := abi
   have top : t.regs.rsp = (spillsArea l).base := by
     rw [sp,call.sp,← child_sp a]

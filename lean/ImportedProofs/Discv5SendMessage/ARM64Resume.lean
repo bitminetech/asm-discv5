@@ -34,6 +34,8 @@ theorem execute_draw {sha copy calls}
     (generator : Generator s.mem l i start)
     (call : DrawCall s child l d base next code)
     (platform : DrawPlatform (childPC base .random) sha copy calls l code child) :
+    (Random.ARM64.Entry (childPC base .random) sha copy calls child ∧
+      PacketEncode.Delegation (SendMessage.scope l code) (Random.ARM64.scope (childPC base .random) sha copy child)) ∧
     ∃ t events, Completed (childPC base .random) sha copy calls child t events ∧
       (t.pc = child.readReg64 .lr ∧ Crypto.ARM64.Imported.ModeledCPUABI child t ∧ t.status = .Running) ∧ Resumed l s t base next ∧
       DrawEffect l i code s.mem t.mem d start ∧
@@ -45,6 +47,6 @@ theorem execute_draw {sha copy calls}
   obtain ⟨t,events,run,effect,abi⟩ :=
     invoke_draw (code := code) v a gen call.arg call.sp call.dest entry.1
   have combined := effect.prepend v call.memory
-  exact ⟨t,events,run,abi,resume_draw call abi,combined,combined.preserves v sep⟩
+  exact ⟨entry,t,events,run,abi,resume_draw call abi,combined,combined.preserves v sep⟩
 
 end Discv5.SendMessage.ARM64

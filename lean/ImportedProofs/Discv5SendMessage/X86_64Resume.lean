@@ -40,6 +40,8 @@ theorem execute_draw {sha disp g}
     (call : DrawCall s child l d base next code)
     (forward : s.flags.df = false) (canonicalRet : canonical (sitePC base next) = true)
     (platform : DrawPlatform (childPC base .random) sha disp g l code child) :
+    (Random.X86_64.Entry (childPC base .random) sha disp child g ∧
+      PacketEncode.Delegation (SendMessage.scope l code) (Random.X86_64.scope (childPC base .random) sha child)) ∧
     ∃ t events, Completed (childPC base .random) sha disp g child t events ∧
       Random.X86_64.ABI child t ∧ Resumed l s t base next ∧
       DrawEffect l i code (byteView s.mem) (byteView t.mem) d start ∧
@@ -51,6 +53,6 @@ theorem execute_draw {sha disp g}
   obtain ⟨t,events,run,effect,abi⟩ :=
     invoke_draw (code := code) v a gen call.arg call.sp call.dest entry.1
   have combined := effect.prepend v call.memory
-  exact ⟨t,events,run,abi,resume_draw call a abi,combined,combined.preserves v sep⟩
+  exact ⟨entry,t,events,run,abi,resume_draw call a abi,combined,combined.preserves v sep⟩
 
 end Discv5.SendMessage.X86_64

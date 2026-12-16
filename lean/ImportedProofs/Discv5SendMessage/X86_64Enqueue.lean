@@ -20,6 +20,7 @@ theorem execute_queue {g} (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa
     (encoded : Dispatch l i m (byteView s.mem) 0)
     (call : FieldCall s child l .send base 79 code) (args : SendArgs child l)
     (df : s.flags.df = false) (host : QueueHost l code g child) :
+    SendPacket.X86_64.Entry g i.capacity child ∧
     ∃ t trace, SendPacket.X86_64.Completed child t trace ∧ trace.length ≤ 2740 ∧
       Resumed l s t base 79 ∧ Functional l i r (byteView t.mem) ∧
       Preserved l code (byteView s.mem) (byteView t.mem) ∧
@@ -59,7 +60,7 @@ theorem execute_queue {g} (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa
       (fun u z st => (sep.text u (atByte u z)).1 ((Layout.frame_stack v).2 u st))
       (fun u z w => sep u (atByte u z) (.inr (.inr (.inr w))))).byte b
         (by simp [Crypto.Baseline.Region.Contains])
-  refine ⟨t,trace,run,bound,?_,send_result v input after q free result,kept.trans all,result⟩
+  refine ⟨entry,t,trace,run,bound,?_,send_result v input after q free result,kept.trans all,result⟩
   have top : t.regs.rsp = (spillsArea l).base := by
     rw [sp,ptr,← child_sp a]
     exact BitVec.sub_add_cancel _ _

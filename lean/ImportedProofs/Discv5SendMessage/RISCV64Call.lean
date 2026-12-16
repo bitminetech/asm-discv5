@@ -46,6 +46,8 @@ theorem encode_call {linked} {base stop : Address}
       (outputHeaderTrace base l.scratch.base ++ encodeTrace base) child ∧
       child.regs.get? .PC = some (childPC base .encode) ∧ link child = sitePC base 93 ∧ stackPointer child = l.childSP ∧
       AtEncoder l i r (ramView p child) ∧
+    PacketEncode.RISCV64.Entry linked p (childPC base .encode) (l.encoder (selected i) 0) l.frame
+      (packet i (material i)) (encoderLoan l code) child ∧
     ∃ tr t status,
       PacketEncode.RISCV64.Execution linked p (childPC base .encode) (l.encoder (selected i) 0) l.frame
       (packet i (material i)) (encoderLoan l code) peer tick child tr t ∧
@@ -59,7 +61,7 @@ theorem encode_call {linked} {base stop : Address}
   have validEntry := encoder_entry v sep.text a ptr access abi atCall.header atCall.body host
   obtain ⟨tr,t,status,exec,restored,reg,result,dispatch⟩ :=
     invoke_encoder v atCall.queue atCall.body validEntry peer tick
-  refine ⟨path,target,ret,ptr,atCall,tr,t,status,exec,restored,reg,result,dispatch,
+  refine ⟨path,target,ret,ptr,atCall,validEntry,tr,t,status,exec,restored,reg,result,dispatch,
     kept.trans (encoder_preserves v result),?_,?_⟩
   · exact restored.1.trans (congrArg some ret)
   · unfold stackPointer

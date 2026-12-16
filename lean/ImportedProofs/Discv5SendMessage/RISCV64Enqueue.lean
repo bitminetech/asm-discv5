@@ -27,6 +27,7 @@ theorem execute_queue (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .
     (encoded : Dispatch l i m (ramView p s) 0)
     (call : FieldCall p s child l .send base 97 code) (args : SendArgs child l)
     (host : QueueHost l code p (childPC base .send) child) :
+    SendPacket.RISCV64.Entry p i.capacity child (childPC base .send) ∧
     ∃ t trace, SendPacket.RISCV64.Completed (childPC base .send) child t trace ∧ trace.length ≤ 18000 ∧
       Resumed l s t base 97 ∧ Functional l i r (ramView p t) ∧
       Preserved l code (ramView p s) (ramView p t) ∧
@@ -86,7 +87,7 @@ theorem execute_queue (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .
       (fun u z st => (sep.text u (atByte u z)).1 ((Layout.frame_stack v).2 u st))
       (fun u z w => sep u (atByte u z) (.inr (.inr (.inr w))))).byte b
         (by simp [Crypto.Baseline.Region.Contains])
-  refine ⟨t,trace,run,bound,?_,send_result v input after q free unique result,kept.trans all,result⟩
+  refine ⟨entry,t,trace,run,bound,?_,send_result v input after q free unique result,kept.trans all,result⟩
 
   exact ⟨pc.trans (congrArg some ret),⟨(reg 11 (by decide)).trans call.work,
     (reg 2 (by decide)).trans call.peer,

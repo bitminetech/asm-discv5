@@ -27,9 +27,11 @@ theorem execute_find (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .r
     (call : FieldCall p s child l .find base 32 code)
     (args : FindArgs child l)
     (host : FindHost l code p (childPC base .find) child) :
+    SessionFind.RISCV64.Entry p child (childPC base .find) ∧
     ∃ t trace, SessionFind.RISCV64.Completed (childPC base .find) child t trace ∧
       trace.length ≤ 153382 ∧
       (∀ e ∈ trace, SessionFind.RISCV64.Granted p child (childPC base .find) e) ∧
+      PacketEncode.RISCV64.fixedRegs t = PacketEncode.RISCV64.fixedRegs child ∧
       Resumed l s t base 32 ∧
       t.regs.get? .x10 = some (chosen l i) ∧
       Front l i r (ramView p t) ∧ Preserved l code (ramView p s) (ramView p t) := by
@@ -53,7 +55,9 @@ theorem execute_find (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .r
     have same := host.unique q addr held ((Layout.frame_stack v).2 addr sub) eq
     exact outside (same.symm ▸ sub)
   obtain ⟨after,stay⟩ := call_stack v sep effect
-  refine ⟨t,trace,run,bound,grants,?_,value,front.extend v after,kept.trans stay⟩
+  have platform : PacketEncode.RISCV64.fixedRegs t = PacketEncode.RISCV64.fixedRegs child :=
+    Prod.ext (abi.2.2.2.registers .x3 (by decide)) (abi.2.2.2.registers .x4 (by decide))
+  refine ⟨entry,t,trace,run,bound,grants,platform,?_,value,front.extend v after,kept.trans stay⟩
   obtain ⟨pc,sp,reg,_⟩ := abi
   exact ⟨pc.trans (congrArg some ret),⟨(reg 11 (by decide)).trans call.work,
     (reg 2 (by decide)).trans call.peer,(reg 3 (by decide)).trans call.endpoint,

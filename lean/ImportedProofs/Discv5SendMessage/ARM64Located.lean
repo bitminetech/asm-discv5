@@ -19,9 +19,11 @@ theorem execute_find (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .a
     (call : FieldCall s child l .find base 27 code)
     (args : FindArgs child l)
     (host : FindHost l code child) :
+    SessionFind.ARM64.Entry child ∧
     ∃ t trace, SessionFind.ARM64.Completed child t trace ∧
       trace.length ≤ 121113 ∧
       (∀ e ∈ trace, SessionFind.ARM64.Granted child e) ∧
+      PacketEncode.ARM64.fixedRegs t = PacketEncode.ARM64.fixedRegs child ∧
       Resumed l s t base 27 ∧
       t.readReg64 .x0 = chosen l i ∧
       Front l i r t.mem ∧ Preserved l code s.mem t.mem := by
@@ -37,7 +39,12 @@ theorem execute_find (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .a
     intro q _ outside
     exact Crypto.ARM64.Imported.read8_of_cell q (frame q (fun h => outside (inside q h)))
   obtain ⟨after,stay⟩ := call_stack v sep effect
-  refine ⟨t,trace,run,bound,grants,?_,value,front.extend v after,kept.trans stay⟩
+  have platform : PacketEncode.ARM64.fixedRegs t = PacketEncode.ARM64.fixedRegs child := by
+    have vectors := congrArg State.vregs abi.2.2.1
+    have fpsr := congrArg State.fpsr abi.2.2.1
+    have thread := congrArg State.tpidrEl0 abi.2.2.1
+    exact Prod.ext vectors (Prod.ext fpsr (Prod.ext thread (abi.2.2.2 18 rfl)))
+  refine ⟨entry,t,trace,run,bound,grants,platform,?_,value,front.extend v after,kept.trans stay⟩
   obtain ⟨pc,sp,_,reg⟩ := abi
   exact ⟨pc.trans call.link,run.2.2,⟨(reg 28 rfl).trans call.work,(reg 19 rfl).trans call.peer,
     (reg 20 rfl).trans call.endpoint,(reg 23 rfl).trans call.state,(reg 22 rfl).trans call.head,

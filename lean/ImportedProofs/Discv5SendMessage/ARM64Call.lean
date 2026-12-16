@@ -33,6 +33,8 @@ theorem encode_call {p calls} {initial : State}
       (outputHeaderTrace initial.pc l.scratch.base ++ encodeTrace initial.pc) child ∧
       child.pc = childPC initial.pc .encode ∧ child.readReg64 .lr = sitePC initial.pc 81 ∧ child.sp = l.childSP ∧
       AtEncoder l i r child.mem ∧
+    PacketEncode.ARM64.Entry p calls (l.encoder (selected i) 0) l.frame
+      (packet i (material i)) (encoderLoan l code) child ∧
     ∃ tr t status,
       PacketEncode.ARM64.Execution p calls (l.encoder (selected i) 0) l.frame
       (packet i (material i)) (encoderLoan l code) peer tick child tr t ∧
@@ -46,7 +48,7 @@ theorem encode_call {p calls} {initial : State}
   have validEntry := encoder_entry v sep.text a ptr access abi atCall.header atCall.body host
   obtain ⟨tr,t,status,exec,restored,reg,result,dispatch⟩ :=
     invoke_encoder v atCall.queue atCall.body validEntry peer tick
-  refine ⟨path,target,ret,ptr,atCall,tr,t,status,exec,restored,reg,result,dispatch,
+  refine ⟨path,target,ret,ptr,atCall,validEntry,tr,t,status,exec,restored,reg,result,dispatch,
     kept.trans (encoder_preserves v result),?_,restored.2.1.trans ptr,restored.2.2.1⟩
   exact restored.1.trans ret
 

@@ -33,6 +33,8 @@ theorem encode_call {p calls g auth} {initial : Cpu}
       (outputHeaderTrace initial.rip l.scratch.base ++ encodeTrace initial.rip s.regs.rsp) child ∧
       child.rip = childPC initial.rip .encode ∧ continuation child = sitePC initial.rip 74 ∧ child.regs.rsp = l.childSP ∧
       AtEncoder l i r (byteView child.mem) ∧
+    PacketEncode.X86_64.Entry p calls g auth (l.encoder (selected i) 0) l.frame
+      (packet i (material i)) (encoderLoan l code) child ∧
     ∃ tr t status,
       PacketEncode.X86_64.Execution p calls g auth (l.encoder (selected i) 0) l.frame
       (packet i (material i)) (encoderLoan l code) peer tick child tr t ∧
@@ -46,7 +48,7 @@ theorem encode_call {p calls g auth} {initial : Cpu}
   have validEntry := encoder_entry v sep.text a ptr access abi atCall.header atCall.body host
   obtain ⟨tr,t,status,exec,restored,reg,result,dispatch⟩ :=
     invoke_encoder v atCall.queue atCall.body validEntry peer tick
-  refine ⟨path,target,ret,ptr,atCall,tr,t,status,exec,restored,reg,result,dispatch,
+  refine ⟨path,target,ret,ptr,atCall,validEntry,tr,t,status,exec,restored,reg,result,dispatch,
     kept.trans (encoder_preserves v result),?_,?_,restored.2.2.1⟩
   · exact restored.1.trans ret
   · rw [restored.2.1,ptr,← child_sp a]

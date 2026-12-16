@@ -22,6 +22,7 @@ theorem execute_copy {g} (v : l.Valid i) (sep : CodeSeparate l code)
     (call : FieldCall s child l .copy base next code)
     (args : FieldArgs child l.outgoingId.base l.sourceId.base 32)
     (forward : s.flags.df = false) (host : CopyHost l code g child) :
+    Copy.X86_64.Entry g child ∧
     ∃ t trace, PacketEncode.X86_64.CopyEffect g child t trace ∧ Resumed l s t base next ∧
       Front l i r (byteView t.mem) ∧ Preserved l code m (byteView t.mem) := by
   have grant := copy_entry v sep a call forward args host
@@ -33,13 +34,14 @@ theorem execute_copy {g} (v : l.Valid i) (sep : CodeSeparate l code)
   have data := copy_read v input opening iv (call_stack v sep call.memory).1
   obtain ⟨t,trace,eff,bytes⟩ := copy_identifier grant dst src width data
   have frame := copy_frame code dst width eff
-  exact ⟨t,trace,eff,copy_resume call a eff,copy_front v sep opening iv call.memory frame bytes⟩
+  exact ⟨grant,t,trace,eff,copy_resume call a eff,copy_front v sep opening iv call.memory frame bytes⟩
 
 theorem execute_prefix (v : l.Valid i) (sep : CodeSeparate l code)
     (a : l.isa = .x86_64)
     (call : FieldCall s child l .storeBE base next code)
     (args : FieldArgs child l.nonce.base ((i.sessions j).counter+1) 4)
     (host : PrefixHost code (childPC base .storeBE) child) :
+    StoreBE.X86_64.Entry (childPC base .storeBE) child ∧
     ∃ t trace, PrefixEffect (childPC base .storeBE) child t trace ∧ Resumed l s t base next ∧
       CountBytes l i j (byteView t.mem) ∧ ScratchOnly l (byteView s.mem) (byteView t.mem) 1216 4 ∧
       Preserved l code (byteView s.mem) (byteView t.mem) := by
@@ -51,6 +53,6 @@ theorem execute_prefix (v : l.Valid i) (sep : CodeSeparate l code)
     rfl
   obtain ⟨t,trace,eff,bytes⟩ := write_prefix (i := i) (j := j) grant width dst src
   have frame := prefix_frame code dst width eff
-  exact ⟨t,trace,eff,prefix_resume call a eff,bytes,count_written v sep call.memory frame⟩
+  exact ⟨grant,t,trace,eff,prefix_resume call a eff,bytes,count_written v sep call.memory frame⟩
 
 end Discv5.SendMessage.X86_64

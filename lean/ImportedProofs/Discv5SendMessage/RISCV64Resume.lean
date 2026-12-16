@@ -95,6 +95,8 @@ theorem execute_draw {cpu : CPU} {copy linked}
     (target : childPC base .random = wrappedAddress linked)
     (even : (sitePC base next).toNat % 2 = 0)
     (platform : DrawPlatform p copy l code linked cpu child) :
+    (Boundary (drawView p l code linked cpu) p.ordinary copy linked cpu child ∧
+      (∀ q, drawBacking p linked cpu q → ∃ u, privateArea l u ∧ p.physical u = q)) ∧
     ∃ t events, ExactRun (drawView p l code linked cpu) p.ordinary copy linked cpu child
       (List.replicate (ticks linked cpu) none) events t ∧
       NativeABI child t ∧ Resumed l s t base next ∧
@@ -106,6 +108,6 @@ theorem execute_draw {cpu : CPU} {copy linked}
   have entry := draw_entry v a arg sp dst len (pc.trans target) (by rw [ret]; exact even) platform
   obtain ⟨t,events,run,effect,abi⟩ := invoke_draw (code := code) v a gen arg sp dst len entry.1
   have combined := effect.prepend v call.memory
-  exact ⟨t,events,run,abi,resume_draw call abi,combined,combined.preserves v sep⟩
+  exact ⟨entry,t,events,run,abi,resume_draw call abi,combined,combined.preserves v sep⟩
 
 end Discv5.SendMessage.RISCV64

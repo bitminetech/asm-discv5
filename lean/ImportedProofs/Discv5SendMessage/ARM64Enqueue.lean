@@ -19,6 +19,7 @@ theorem execute_queue (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .
     (encoded : Dispatch l i m s.mem 0)
     (call : FieldCall s child l .send base 85 code) (args : SendArgs child l)
     (host : QueueHost l code child) :
+    SendPacket.ARM64.Entry i.capacity child ∧
     ∃ t trace, SendPacket.ARM64.Completed child t trace ∧ trace.length ≤ SendPacket.ARM64.executionBound child ∧
       Resumed l s t base 85 ∧ Functional l i r t.mem ∧
       Preserved l code s.mem t.mem ∧
@@ -58,7 +59,7 @@ theorem execute_queue (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .
       (fun u z st => (sep.text u (atByte u z)).1 ((Layout.frame_stack v).2 u st))
       (fun u z w => sep u (atByte u z) (.inr (.inr (.inr w))))).byte b
         (by simp [Crypto.Baseline.Region.Contains])
-  refine ⟨t,trace,run,bound,?_,send_result v input after q free result,kept.trans all,result⟩
+  refine ⟨entry,t,trace,run,bound,?_,send_result v input after q free result,kept.trans all,result⟩
 
   exact ⟨pc.trans call.link,live,⟨(reg 28 (by decide) (by decide)).trans call.work,
     (reg 19 (by decide) (by decide)).trans call.peer,
