@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5SendMessage.X86_64ProbeRun
+import ImportedProofs.Discv5SendMessage.X86_64Loader
 
 namespace Discv5.SendMessage.X86_64
 open X86
@@ -16,7 +16,7 @@ variable {l : Layout} {i : Input} {s : Cpu} {j : Nat} {code : Address → Prop}
 structure EncoderGrants (c : Context l i code) (initial : Cpu) : Prop where
   reads : ∀ {s}, AtHeader c initial s → ReadAccess (encodeStart initial.rip l s) l
   external : ∀ {s}, AtHeader c initial s →
-    EncoderPlatform c.bind.encoder c.bind.calls c.bind.copy c.bind.auth (encodeStart initial.rip l s)
+    EncoderMap code c.bind.encoder c.bind.calls c.bind.copy c.bind.auth (encodeStart initial.rip l s)
       (l.encoder (selected i) 0) l.frame (packet i (material i)) (encoderLoan l code)
 
 structure Checked (c : Context l i code) (initial s : Cpu) (status : Address) : Prop where
@@ -31,7 +31,11 @@ theorem encoder_segment (o : Origin c initial) (g : EncoderGrants c initial) (h 
     ∃ t es status, Chain (Step c) (encoderBlocks l.isa) s es t ∧
       Recorded c initial (encodeLabels initial.rip l) es ∧ Checked c initial t status := by
   obtain ⟨_,prepared,same⟩ := h.ready
-  have platform := g.external h
+  obtain ⟨_,_,returnSite,ptr,_⟩ :=
+    prepare_encode o.v o.sep o.input prepared same h.args o.entry h.cur o.image
+      h.live.work h.live.head h.live.peer h.live.sp o.a (o.canonical .encode)
+  have platform := map_encoder o.v o.sep o.a ptr h.cur.live
+    (returnSite ▸ o.returns 74) (g.external h)
   obtain ⟨before,target,_,_,atCall,entry,tr,t,status,exec,restored,reg,_,dispatch,keep,pc,stack,active⟩ :=
     encode_call o.v o.sep o.input prepared same h.args o.entry h.cur o.image
       h.live.work h.live.head h.live.peer h.live.sp o.a (o.canonical .encode)

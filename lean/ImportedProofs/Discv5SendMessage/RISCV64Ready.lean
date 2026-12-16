@@ -25,7 +25,7 @@ def encodeStart (p : Placement) (base : Address) (l : Layout) (i : Input) (s : M
   let h := outputHeader p base l.scratch.base s
   sendEncode h base l.header.base l.target.base (secretPtr l i) (bodyPtr l i)
 
-private theorem header_keep (p : Placement) (base work : Address) (s : Machine)
+theorem header_keep (p : Placement) (base work : Address) (s : Machine)
     (reg : Register) (pc : reg ≠ .PC) (next : reg ≠ .nextPC) (tmp : reg ≠ .x17)
     (out : reg ≠ .x14) :
     (outputHeader p base work s).regs.get? reg = s.regs.get? reg := by

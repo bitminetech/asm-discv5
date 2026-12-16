@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5SendMessage.RISCV64ProbeRun
+import ImportedProofs.Discv5SendMessage.RISCV64Loader
 
 namespace Discv5.SendMessage.RISCV64
 open LeanRV64D LeanRV64D.Functions
@@ -27,8 +27,9 @@ structure EncoderGrants (c : Context p l i code) (initial : Machine) : Prop wher
     let h := outputHeader p c.base l.scratch.base s
     ∀ t, Kept h t → t.mem = h.mem → Ready p t c.base (link initial)
   reads : ∀ {s}, AtHeader c initial s → ReadAccess p (encodeStart p c.base l i s) l
+  distinct : ∀ x y, (scope l code).protected x → privateArea l y → p.physical x = p.physical y → x = y
   external : ∀ {s}, AtHeader c initial s →
-    EncoderPlatform c.bind.encoder p (childPC c.base .encode) (encodeStart p c.base l i s)
+    EncoderMap code c.bind.encoder p (childPC c.base .encode) (encodeStart p c.base l i s)
       (l.encoder (selected i) 0) l.frame (packet i (material i)) (encoderLoan l code)
 
 structure Checked (c : Context p l i code) (initial s : Machine) (status : Address) : Prop where
@@ -43,7 +44,16 @@ theorem encoder_segment (o : Origin c initial) (g : EncoderGrants c initial) (h 
     ∃ t es status, Chain (Step c) (encoderBlocks l.isa) s es t ∧
       Recorded c initial (encodeLabels c.base l) es ∧ Checked c initial t status := by
   obtain ⟨_,prepared,same⟩ := h.ready
-  have platform := g.external h
+  obtain ⟨_,pcAtCall,_,ptr,_⟩ :=
+    prepare_encode o.v o.sep o.input prepared same h.args (g.output h) g.span h.cur
+      h.live.work h.live.head h.live.peer h.live.sp (g.region h) (o.align .encode)
+  have reg : (encodeStart p c.base l i s).regs.get? .x2 = some l.childSP := by
+    have keep := header_keep p c.base l.scratch.base s
+    unfold encodeStart sendEncode called
+    repeat rw [read_put_other _ _ _ _ (by decide)]
+    repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+    exact (keep .x2 (by decide) (by decide) (by decide) (by decide)).trans h.live.sp
+  have platform := map_encoder o.v o.sep o.a ptr pcAtCall reg g.distinct (g.external h)
   obtain ⟨before,_,target,sp,atCall,entry,tr,t,status,exec,restored,reg,_,dispatch,keep,pc,_⟩ :=
     encode_call o.v o.sep o.input prepared same h.args (g.output h) g.span h.cur
       h.live.work h.live.head h.live.peer h.live.sp (g.region h) (o.align .encode) o.a
