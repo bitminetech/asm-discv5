@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64FindLoad
 import ImportedProofs.Discv5NodesRecord.X86_64Buffered
 import Proofs.Discv5NodesRecordX86_64FindFrame
 
@@ -33,8 +34,10 @@ theorem Buffered.search (proof : Equal CandidateFind.X86_64.requirements)
     {idx : Nat} (slot : l.lookupIndex = some idx)
     {auth : CandidateFind.X86_64.Authority} (valid : canonical (childPC s.rip .find) = true)
     (limit : peerCount (reader u) l.lookup ≤ 16)
-    (entry : CandidateFind.X86_64.Entry auth (sendFind l s.rip u)) :
+    {q : Request} (init : Initial l (reader s) q) (original : Unchanged l (reader u) (reader s))
+    (load : FindLoad l auth s) :
     let c := sendFind l s.rip u
+    CandidateFind.X86_64.Entry auth c ∧
     ∃ t trace, Replay s.rip (continuation s) u (findTrace l s.rip) c ∧
       CandidateFind.X86_64.Completed c t trace ∧
       trace.length ≤ CandidateFind.X86_64.bound ∧
@@ -58,13 +61,21 @@ theorem Buffered.search (proof : Equal CandidateFind.X86_64.requirements)
   obtain ⟨sp0,w0,q0,r0,b0,ambient0,left,right⟩ := machine
   have pushed : Linked l u c (sitePC s.rip 83) := by
     exact congrArg (fun addr => u.mem.writeSize .q addr (sitePC s.rip 83)) link
-  generalize hc : sendFind l s.rip u = child at entry path
+  have pcIn : c.rip = childPC s.rip .find := rfl
+  have liveIn : c.ms = none := resume.live
+  generalize hc : sendFind l s.rip u = child at path
   change c = child at hc
-  rw [hc] at sp0 w0 q0 r0 b0 ambient0 left right pushed ⊢
+  rw [hc] at sp0 w0 q0 r0 b0 ambient0 left right pushed pcIn liveIn ⊢
   have saved : Retained d s child := ⟨fun a out =>
     (pushed.outside v h.target a out.link).trans (resume.retained.cells a out)⟩
   have prior : DataSame l (reader child) (reader u) :=
     fun a hit => pushed.outside v h.target a (hit.link v)
+  have df : child.flags.df = s.flags.df :=
+    congrArg (fun z => z.2.2.2.2.2) ((platform_of_node ambient0).trans resume.platform)
+  have entry : CandidateFind.X86_64.Entry auth child :=
+    find_access v h load saved df pcIn (pushed.find_return sp0) slot init
+      ((prior.unchanged v).trans original) liveIn sp0 left right
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,abi,result,frame,ambient⟩ :=
     find_run (s := child) proof v slot left right entry
   obtain ⟨keep,same,platform⟩ := find_frame v h.target sp0 saved frame ambient

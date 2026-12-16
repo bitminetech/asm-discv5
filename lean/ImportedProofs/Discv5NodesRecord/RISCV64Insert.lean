@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64InsertLoad
 import ImportedProofs.Discv5NodesRecord.RISCV64Increment
 import Proofs.Discv5NodesRecordRISCV64InsertFrame
 
@@ -31,8 +32,10 @@ theorem Buffered.insert (proof : Equal CandidateInsert.RISCV64.requirements)
     (apart : ∀ a b, DataByte l a → l.childStack.Contains b → p.physical a ≠ p.physical b)
     (sameAddress : ∀ a b, DataByte l a → l.candidates.Contains b → p.physical a = p.physical b → a = b)
     (state : (reader p (sendInsert l base u)).word (l.workspace.base+8#64) = l.state)
-    (entry : CandidateInsert.RISCV64.Entry p (sendInsert l base u) (childPC base .insert)) :
+    (limit : peerCount (reader p (sendInsert l base u)) l.lookup ≤ 16)
+    (load : InsertLoad l p s base) :
     let c := (sendInsert l base u)
+    CandidateInsert.RISCV64.Entry p c (childPC base .insert) ∧
     ∃ t trace, BodyReplay base (link s) u (insertTrace base) c ∧
       CandidateInsert.RISCV64.Completed (childPC base .insert) c t trace ∧
       trace.length ≤ 26000 ∧
@@ -64,12 +67,18 @@ theorem Buffered.insert (proof : Equal CandidateInsert.RISCV64.requirements)
   have node : CandidateInsert.RISCV64.node c = l.view.base := by
     simp [CandidateInsert.RISCV64.node,viewArg]
   have saved : Retained l p base s c := ⟨resume.retained.cells⟩
+  have before := after_local resume.live kc (show c.mem = u.mem from rfl)
+  have captures := (resume.spareReady.of_eq other).saved ret (req.trans resume.request) (row.trans resume.lookup)
+      buf (workAt.trans resume.work)
+  have entry : CandidateInsert.RISCV64.Entry p c (childPC base .insert) :=
+    insert_access v h load saved before (read_put _ _ _) ret slot
+      (sp.trans resume.sp) work lookupArg viewArg state limit captures
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,active,abi,ram,kept,frame⟩ :=
     insert_run (s := c) proof self lookup node entry
   obtain ⟨keep,same,update⟩ := insert_frame v h.target slot saved (sp.trans resume.sp) lookup frame apart sameAddress
   have data : RowFrame l (reader p t) (reader p u) := same
   have peer := data.peer v resume.peer
-  have before := after_local resume.live kc (show c.mem = u.mem from rfl)
   have pc : t.regs.get? .PC = some (sitePC base 125) := by simpa [link,ret] using abi.1
   have gprs := abi.2.2
   rw [active] at update

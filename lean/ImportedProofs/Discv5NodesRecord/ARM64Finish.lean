@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64InsertLoad
 import Equal.Discv5CandidateInsertARM64
 import ImportedProofs.Discv5NodesRecord.ARM64Publish
 import ImportedProofs.Discv5NodesRecord.ARM64Inspect
@@ -33,8 +34,9 @@ theorem Buffered.finish_new
       {lookupAt e l.lookup with found := (lookupAt e l.lookup).found + 1#64})
     (resume : Buffered d s u r 102) (v : l.Valid)
     (h : HeaderEntry l s) (loan : ReturnLoad l s) {idx : Nat} (slot : l.lookupIndex = some idx)
-    (entry : CandidateInsert.ARM64.Entry (sendInsert l s.pc u)) :
+    (load : InsertLoad l s) :
     let c := (sendInsert l s.pc u)
+    CandidateInsert.ARM64.Entry c ∧
     ∃ t trace, Replay s.pc (continuation s) u (insertTrace s.pc) c ∧
       CandidateInsert.ARM64.Completed c t trace ∧
       trace.length ≤ CandidateInsert.ARM64.retirementBudget ∧
@@ -45,11 +47,15 @@ theorem Buffered.finish_new
   have beforeCall : DataSame l (reader (sendInsert l s.pc u)) (reader u) := fun _ _ => rfl
   have common := (countFrame.routing v).trans ((emitted.routing v).trans before.routing)
   have state := (((beforeCall.row.routing v).trans common).table v init).1
+  have after := counted_before_insert v init slot (emitted.before_lookup v init slot before) inc beforeCall
+  have limit : peerCount (reader (sendInsert l s.pc u)) l.lookup ≤ 16 := by
+    rw [lookup_count (l := l) (m := reader (sendInsert l s.pc u)) (n := reader s) (by rw [after])]
+    exact init.limit idx slot
   have run := Buffered.insert ARM64.discv5_candidate_insert.equal resume v h loan slot
-    state entry
+    state limit load
   generalize sendInsert l s.pc u = child at run ⊢
-  obtain ⟨t,trace,path,done,bound,next,prior,frame,update⟩ := run
-  exact ⟨t,trace,path,done,bound,next,prior,
+  obtain ⟨entry,t,trace,path,done,bound,next,prior,frame,update⟩ := run
+  exact ⟨entry,t,trace,path,done,bound,next,prior,
     Outcome.fresh resume.ok forward v init slot before peer unseen identity emitted countFrame inc prior frame update⟩
 
 end Discv5.NodesRecord.ARM64

@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64FindLoad
 import ImportedProofs.Discv5NodesRecord.RISCV64Buffered
 import Proofs.Discv5NodesRecordRISCV64FindFrame
 
@@ -31,8 +32,10 @@ theorem Buffered.search (proof : Equal CandidateFind.RISCV64.requirements)
     {idx : Nat} (slot : l.lookupIndex = some idx)
     (aligned : Sail.BitVec.access (childPC base .find) 0 = 0#1)
     (disjoint : ∀ a b, DataByte l a → l.childStack.Contains b → p.physical a ≠ p.physical b)
-    (entry : CandidateFind.RISCV64.Entry p (sendFind l base u) (childPC base .find)) :
+    {q : Request} (init : Initial l (reader p s) q) (original : Unchanged l (reader p u) (reader p s))
+    (load : FindLoad l p s base) :
     let c := sendFind l base u
+    CandidateFind.RISCV64.Entry p c (childPC base .find) ∧
     ∃ t trace, BodyReplay base (link s) u (findTrace base) c ∧
       CandidateFind.RISCV64.Completed (childPC base .find) c t trace ∧
       trace.length ≤ CandidateFind.RISCV64.bound ∧
@@ -52,13 +55,19 @@ theorem Buffered.search (proof : Equal CandidateFind.RISCV64.requirements)
   obtain ⟨ret,row,query,bufferAt,stable⟩ := args
   have left : CandidateFind.RISCV64.lookup c = l.lookup := by simp [CandidateFind.RISCV64.lookup,row]
   have right : CandidateFind.RISCV64.needle c = l.view.base := by simp [CandidateFind.RISCV64.needle,query]
-  obtain ⟨t,trace,done,steps,abi,⟨word,value⟩,result,frame⟩ :=
-    find_run (s := c) proof v slot left right entry
   simp only [scanFrame,Prod.mk.injEq] at stable
   obtain ⟨sp,req,rowAt,work,other⟩ := stable
   have saved : Retained l p base s c := ⟨resume.retained.cells⟩
-  obtain ⟨keep,same,live⟩ := find_frame v h.target (sp.trans resume.sp) saved disjoint entry abi frame
   have before := after_local resume.live kc (show c.mem = u.mem from rfl)
+  have captures := (resume.spareReady.of_eq other).saved ret (req.trans resume.request) (rowAt.trans resume.lookup)
+      bufferAt (work.trans resume.work)
+  have entry : CandidateFind.RISCV64.Entry p c (childPC base .find) :=
+    find_access v h load saved before (read_put _ _ _) ret slot
+      init original (sp.trans resume.sp) row query captures
+  refine ⟨entry,?_⟩
+  obtain ⟨t,trace,done,steps,abi,⟨word,value⟩,result,frame⟩ :=
+    find_run (s := c) proof v slot left right entry
+  obtain ⟨keep,same,live⟩ := find_frame v h.target (sp.trans resume.sp) saved disjoint entry abi frame
   have pc : t.regs.get? .PC = some (sitePC base 115) := by simpa [link,ret] using done.2
   have data : DataSame l (reader p t) (reader p u) := same
   have peer := data.peer v resume.peer

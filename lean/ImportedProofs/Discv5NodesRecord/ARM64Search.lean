@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64FindLoad
 import ImportedProofs.Discv5NodesRecord.ARM64Buffered
 import Proofs.Discv5NodesRecordARM64FindFrame
 
@@ -25,8 +26,10 @@ theorem Buffered.search (proof : Equal CandidateFind.ARM64.requirements) (cmp : 
     (resume : Buffered d s u r 93) (v : l.Valid)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     {idx : Nat} (slot : l.lookupIndex = some idx)
-    (entry : CandidateFind.ARM64.Entry (sendFind l s.pc u)) :
+    {q : Request} (init : Initial l (reader s) q) (original : Unchanged l (reader u) (reader s))
+    (load : FindLoad l s) :
     let c := sendFind l s.pc u
+    CandidateFind.ARM64.Entry c ∧
     ∃ t trace, Replay s.pc (continuation s) u (findTrace s.pc) c ∧
       CandidateFind.ARM64.Completed c t trace ∧
       trace.length ≤ CandidateFind.ARM64.bound ∧
@@ -35,6 +38,10 @@ theorem Buffered.search (proof : Equal CandidateFind.ARM64.requirements) (cmp : 
   intro c
   have cursor : Cursor s 93 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have path := send_find h.save cursor resume.lookup resume.buffer
+  have keptIn : Retained l s c := ⟨resume.retained.cells,resume.retained.perm⟩
+  have entry : CandidateFind.ARM64.Entry c :=
+    find_access v h load keptIn resume.reads rfl rfl slot init original resume.live resume.sp rfl rfl
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,abi,result,_,_,_,_⟩ :=
     find_run (s := c) proof v slot rfl rfl entry
   have saved : Retained l s c := ⟨resume.retained.cells,resume.retained.perm⟩

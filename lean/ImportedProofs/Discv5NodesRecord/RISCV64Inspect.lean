@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64FindLoad
 import Equal.Discv5CandidateFindRISCV64
 import ImportedProofs.Discv5NodesRecord.RISCV64Queue
 
@@ -33,8 +34,9 @@ theorem Buffered.inspect (init : Initial l (reader p s) q)
     {idx : Nat} (slot : l.lookupIndex = some idx)
     (aligned : Sail.BitVec.access (childPC base .find) 0 = 0#1)
     (disjoint : ∀ a b, DataByte l a → l.childStack.Contains b → p.physical a ≠ p.physical b)
-    (entry : CandidateFind.RISCV64.Entry p (sendFind l base u) (childPC base .find)) :
+    (load : FindLoad l p s base) :
     let c := sendFind l base u
+    CandidateFind.RISCV64.Entry p c (childPC base .find) ∧
     ∃ t trace, BodyReplay base (link s) u (findTrace base) c ∧
       CandidateFind.RISCV64.Completed (childPC base .find) c t trace ∧
       trace.length ≤ CandidateFind.RISCV64.bound ∧
@@ -47,14 +49,14 @@ theorem Buffered.inspect (init : Initial l (reader p s) q)
       ((Buffered d p base s z r 125 ∧ Outcome resume.ok (reader p s) q (reader p z) none) ∨
        (Buffered d p base s z r 116 ∧ seenAt l (reader p z) = false)) := by
   have run := Buffered.search RISCV64.discv5_candidate_find.equal resume v h loan slot
-    aligned disjoint entry
+    aligned disjoint init before load
   generalize sendFind l base u = child at run ⊢
-  obtain ⟨t,trace,path,done,bound,next,same,word,value,seen⟩ := run
+  obtain ⟨entry,t,trace,path,done,bound,next,same,word,value,seen⟩ := run
   have current := (same.unchanged v).trans before
   have test : word ≠ 0 ↔ seenAt l (reader p t) = true := by
     rw [same.seen v slot (before.limit v init slot)]
     exact seen
-  exact ⟨t,trace,path,done,bound,same,word,value,seen,
+  exact ⟨entry,t,trace,path,done,bound,same,word,value,seen,
     next.choose_find h loan value v init slot current forward test⟩
 
 end Discv5.NodesRecord.RISCV64

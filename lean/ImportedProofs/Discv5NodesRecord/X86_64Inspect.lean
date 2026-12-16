@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64FindLoad
 import Equal.Discv5CandidateFindX86_64
 import ImportedProofs.Discv5NodesRecord.X86_64Queue
 
@@ -30,8 +31,9 @@ theorem Buffered.inspect (init : Initial l (reader s) q)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     {idx : Nat} (slot : l.lookupIndex = some idx)
     {auth : CandidateFind.X86_64.Authority} (valid : canonical (childPC s.rip .find) = true)
-    (entry : CandidateFind.X86_64.Entry auth (sendFind l s.rip u)) :
+    (load : FindLoad l auth s) :
     let c := sendFind l s.rip u
+    CandidateFind.X86_64.Entry auth c ∧
     ∃ t trace, Replay s.rip (continuation s) u (findTrace l s.rip) c ∧
       CandidateFind.X86_64.Completed c t trace ∧
       trace.length ≤ CandidateFind.X86_64.bound ∧
@@ -44,14 +46,14 @@ theorem Buffered.inspect (init : Initial l (reader s) q)
       ((Buffered d s z r 92 ∧ Outcome resume.ok (reader s) q (reader z) none) ∨
        (Buffered d s z r 85 ∧ seenAt l (reader z) = false)) := by
   have run := Buffered.search X86_64.discv5_candidate_find.equal resume v h loan slot
-    valid (before.limit v init slot) entry
+    valid (before.limit v init slot) init before load
   generalize sendFind l s.rip u = child at run ⊢
-  obtain ⟨t,trace,path,done,bound,next,same,word,value,seen⟩ := run
+  obtain ⟨entry,t,trace,path,done,bound,next,same,word,value,seen⟩ := run
   have current := (same.unchanged v).trans before
   have test : word ≠ 0 ↔ seenAt l (reader t) = true := by
     rw [same.seen v slot (before.limit v init slot)]
     exact seen
-  exact ⟨t,trace,path,done,bound,same,word,value,seen,
+  exact ⟨entry,t,trace,path,done,bound,same,word,value,seen,
     next.choose_find h loan exit value v init slot current forward test⟩
 
 end Discv5.NodesRecord.X86_64

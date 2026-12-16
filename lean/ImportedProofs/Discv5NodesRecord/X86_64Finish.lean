@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64InsertLoad
 import Equal.Discv5CandidateInsertX86_64
 import ImportedProofs.Discv5NodesRecord.X86_64Publish
 import ImportedProofs.Discv5NodesRecord.X86_64Inspect
@@ -54,8 +55,9 @@ theorem Buffered.finish_new
     (resume : Buffered d s u r 88) (v : l.Valid)
     (h : HeaderEntry l s) (loan : ReturnLoad l s) {idx : Nat} (slot : l.lookupIndex = some idx)
     {auth : CandidateFind.X86_64.Authority} (valid : canonical (childPC s.rip .insert) = true)
-    (entry : CandidateInsert.X86_64.Entry auth (sendInsert l s.rip u)) :
+    (load : InsertLoad l auth s) :
     let c := (sendInsert l s.rip u)
+    CandidateInsert.X86_64.Entry auth c ∧
     ∃ t trace, Replay s.rip (continuation s) u (insertTrace l s.rip) c ∧
       CandidateInsert.X86_64.Completed c t trace ∧
       trace.length ≤ 10000 ∧
@@ -66,11 +68,15 @@ theorem Buffered.finish_new
   have beforeCall : DataSame l (reader (sendInsert l s.rip u)) (reader u) := resume.insert_data v h
   have common := (countFrame.routing v).trans ((emitted.routing v).trans before.routing)
   have state := (((beforeCall.row.routing v).trans common).table v init).1
+  have after := counted_before_insert v init slot (emitted.before_lookup v init slot before) inc beforeCall
+  have limit : peerCount (reader (sendInsert l s.rip u)) l.lookup ≤ 16 := by
+    rw [lookup_count (l := l) (m := reader (sendInsert l s.rip u)) (n := reader s) (by rw [after])]
+    exact init.limit idx slot
   have run := Buffered.insert X86_64.discv5_candidate_insert.equal resume v h loan slot
-    valid state entry
+    valid state limit load
   generalize sendInsert l s.rip u = child at run ⊢
-  obtain ⟨t,trace,path,done,bound,next,prior,frame,update⟩ := run
-  exact ⟨t,trace,path,done,bound,next,prior,
+  obtain ⟨entry,t,trace,path,done,bound,next,prior,frame,update⟩ := run
+  exact ⟨entry,t,trace,path,done,bound,next,prior,
     Outcome.fresh resume.ok forward v init slot before peer unseen identity emitted countFrame inc prior frame update⟩
 
 end Discv5.NodesRecord.X86_64

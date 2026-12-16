@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64InsertLoad
 import Equal.Discv5CandidateInsertRISCV64
 import ImportedProofs.Discv5NodesRecord.RISCV64Publish
 import ImportedProofs.Discv5NodesRecord.RISCV64Inspect
@@ -40,8 +41,9 @@ theorem Buffered.finish_new
     (aligned : Sail.BitVec.access (childPC base .insert) 0 = 0#1)
     (apart : ∀ a b, DataByte l a → l.childStack.Contains b → p.physical a ≠ p.physical b)
     (sameAddress : ∀ a b, DataByte l a → l.candidates.Contains b → p.physical a = p.physical b → a = b)
-    (entry : CandidateInsert.RISCV64.Entry p (sendInsert l base u) (childPC base .insert)) :
+    (load : InsertLoad l p s base) :
     let c := (sendInsert l base u)
+    CandidateInsert.RISCV64.Entry p c (childPC base .insert) ∧
     ∃ t trace, BodyReplay base (link s) u (insertTrace base) c ∧
       CandidateInsert.RISCV64.Completed (childPC base .insert) c t trace ∧
       trace.length ≤ 26000 ∧
@@ -52,11 +54,15 @@ theorem Buffered.finish_new
   have beforeCall : DataSame l (reader p (sendInsert l base u)) (reader p u) := fun _ _ => rfl
   have common := (countFrame.routing v).trans ((emitted.routing v).trans before.routing)
   have state := (((beforeCall.row.routing v).trans common).table v init).1
+  have after := counted_before_insert v init slot (emitted.before_lookup v init slot before) inc beforeCall
+  have limit : peerCount (reader p (sendInsert l base u)) l.lookup ≤ 16 := by
+    rw [lookup_count (l := l) (m := reader p (sendInsert l base u)) (n := reader p s) (by rw [after])]
+    exact init.limit idx slot
   have run := Buffered.insert RISCV64.discv5_candidate_insert.equal resume v h loan slot
-    aligned apart sameAddress state entry
+    aligned apart sameAddress state limit load
   generalize sendInsert l base u = child at run ⊢
-  obtain ⟨t,trace,path,done,bound,next,prior,frame,update⟩ := run
-  exact ⟨t,trace,path,done,bound,next,prior,
+  obtain ⟨entry,t,trace,path,done,bound,next,prior,frame,update⟩ := run
+  exact ⟨entry,t,trace,path,done,bound,next,prior,
     Outcome.fresh resume.ok forward v init slot before peer unseen identity emitted countFrame inc prior frame update⟩
 
 end Discv5.NodesRecord.RISCV64

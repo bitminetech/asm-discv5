@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64InsertLoad
 import ImportedProofs.Discv5NodesRecord.X86_64Increment
 import Proofs.Discv5NodesRecordX86_64InsertFrame
 
@@ -26,8 +27,10 @@ theorem Buffered.insert (proof : Equal CandidateInsert.X86_64.requirements)
     (h : HeaderEntry l s) (loan : ReturnLoad l s) {idx : Nat} (slot : l.lookupIndex = some idx)
     {auth : CandidateFind.X86_64.Authority} (valid : canonical (childPC s.rip .insert) = true)
     (state : (reader (sendInsert l s.rip u)).word (l.workspace.base+8#64) = l.state)
-    (entry : CandidateInsert.X86_64.Entry auth (sendInsert l s.rip u)) :
+    (limit : peerCount (reader (sendInsert l s.rip u)) l.lookup ≤ 16)
+    (load : InsertLoad l auth s) :
     let c := (sendInsert l s.rip u)
+    CandidateInsert.X86_64.Entry auth c ∧
     ∃ t trace, Replay s.rip (continuation s) u (insertTrace l s.rip) c ∧
       CandidateInsert.X86_64.Completed c t trace ∧
       trace.length ≤ 10000 ∧
@@ -53,9 +56,11 @@ theorem Buffered.insert (proof : Equal CandidateInsert.X86_64.requirements)
   obtain ⟨sp0,w0,q0,r0,b0,ambient0,scratch,rowAt,bufferAt⟩ := machine
   have pushed : Linked l u c (sitePC s.rip 92) := by
     exact congrArg (fun addr => u.mem.writeSize .q addr (sitePC s.rip 92)) link
-  generalize hc : sendInsert l s.rip u = child at state entry path
+  have pcIn : c.rip = childPC s.rip .insert := rfl
+  have liveIn : c.ms = none := resume.live
+  generalize hc : sendInsert l s.rip u = child at state limit path
   change c = child at hc
-  rw [hc] at sp0 w0 q0 r0 b0 ambient0 scratch rowAt bufferAt pushed ⊢
+  rw [hc] at sp0 w0 q0 r0 b0 ambient0 scratch rowAt bufferAt pushed pcIn liveIn ⊢
   have kept : Retained d s child := ⟨fun a out =>
     (pushed.outside v h.target a out.link).trans (resume.retained.cells a out)⟩
   have prior : DataSame l (reader child) (reader u) :=
@@ -63,6 +68,11 @@ theorem Buffered.insert (proof : Equal CandidateInsert.X86_64.requirements)
   have self : CandidateInsert.X86_64.localId child = l.selfId.base := by
     rw [CandidateInsert.X86_64.localId,CandidateInsert.X86_64.statePtr,CandidateInsert.X86_64.scratch,scratch]
     exact congrArg (fun addr => addr+72#64) state
+  have df : child.flags.df = s.flags.df :=
+    congrArg (fun z => z.2.2.2.2.2) ((platform_of_node ambient0).trans resume.platform)
+  have entry : CandidateInsert.X86_64.Entry auth child :=
+    insert_access v h load kept df pcIn (pushed.return_pc sp0) slot sp0 scratch rowAt bufferAt state limit liveIn
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,active,abi,frame,ambient⟩ :=
     insert_run (s := child) proof self rowAt bufferAt entry
   obtain ⟨keep,same,update⟩ := insert_frame v h.target slot kept sp0 rowAt frame
