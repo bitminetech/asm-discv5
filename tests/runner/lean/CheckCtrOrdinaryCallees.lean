@@ -63,7 +63,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
-  let encoder := flags == ["--packet-encode"]
+  let message := flags == ["--send-message"]
+  let encoder := flags == ["--packet-encode"] || message
   let loadBE := flags == ["--load-be"]
   unless flags.isEmpty || loadBE || encoder do
     throw (IO.userError "unexpected CTR ordinary callee selection")
@@ -73,9 +74,11 @@ def main (args : List String) : IO Unit := do
     | "riscv64" => if encoder then pure ("RISCV64", "RISCV64") else
         throw (IO.userError "expected RISC-V encoder selection")
     | _ => throw (IO.userError s!"unknown CTR consumer ISA {isa}")
-  let modules := (if encoder then ["Copy", "StoreBE"] else ["Copy", "SendPacket", "Action", "Zero"]).map
+  let modules := (if message then ["Copy", "StoreBE", "SessionFind", "ByteEqual", "SendPacket", "Action", "Zero"]
+    else if encoder then ["Copy", "StoreBE"] else ["Copy", "SendPacket", "Action", "Zero"]).map
     (fun name => s!"Equal.Discv5{name}{suffix}".toName)
-  let roots := (if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
+  let roots := (if message then ["copy", "store_be", "session_find", "equal", "send_packet", "action", "zero"]
+    else if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
   let modules := modules ++ (if !loadBE then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
   let roots := roots ++ (if !loadBE then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])

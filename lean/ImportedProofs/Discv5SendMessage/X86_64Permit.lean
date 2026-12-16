@@ -31,7 +31,7 @@ structure DrawPlatform (base sha : Address) (disp : UInt32) (g : Authority)
   canonical : ∀ q, (SendMessage.scope l code).protected q → X86.canonical q = true
   read : ∀ q, (SendMessage.scope l code).protected q → g.readable q
   write : ∀ q, privateArea l q → g.writable q
-  exec : ∀ q, code q → g.executable q
+  exec : ∀ q, (Random.X86_64.program base).Contains q ∨ (imageRegion sha).Contains q → g.executable q
 
 theorem return_area (v : l.Valid i) (a : l.isa = .x86_64)
     (ptr : s.regs.get .rsp = l.childSP) :
@@ -100,7 +100,7 @@ theorem draw_entry {base sha disp g}
   refine ⟨⟨live,pc,platform.linked,platform.loaded,platform.shaLoaded,forward,?_,?_,link.1,
     platform.programValid,platform.shaValid,?_,?_,?_,separate,?_,?_,?_,
     fun q h => platform.canonical q (loan.read q h),ret,?_,
-    fun q h => platform.write q (loan.write q h),fun q h => platform.exec q (platform.image q h)⟩,loan⟩
+    fun q h => platform.write q (loan.write q h),platform.exec⟩,loan⟩
   · rw [ptr]
     exact child_lower v fits
   · rw [ptr,child_alignment v,Layout.linkBytes,a]

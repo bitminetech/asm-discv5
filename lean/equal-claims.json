@@ -2992,6 +2992,74 @@
       "proofModule": "Equal.Discv5NodesRecordRISCV64"
     },
     {
+      "function": "discv5_send_message",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 372,
+      "localCalls": [
+        {"function": "discv5_random", "offset": 72},
+        {"function": "discv5_copy", "offset": 88},
+        {"function": "discv5_session_find", "offset": 104},
+        {"function": "discv5_store_be", "offset": 152},
+        {"function": "discv5_random", "offset": 168},
+        {"function": "discv5_random", "offset": 200},
+        {"function": "discv5_random", "offset": 220},
+        {"function": "discv5_random", "offset": 268},
+        {"function": "discv5_packet_encode", "offset": 320},
+        {"function": "discv5_send_packet", "offset": 336}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SendMessageARM64",
+      "requirements": "Discv5.SendMessage.ARM64.requirements",
+      "proofModule": "Equal.Discv5SendMessageARM64"
+    },
+    {
+      "function": "discv5_send_message",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 367,
+      "localCalls": [
+        {"function": "discv5_random", "offset": 54},
+        {"function": "discv5_copy", "offset": 72},
+        {"function": "discv5_session_find", "offset": 86},
+        {"function": "discv5_store_be", "offset": 133},
+        {"function": "discv5_random", "offset": 150},
+        {"function": "discv5_random", "offset": 190},
+        {"function": "discv5_random", "offset": 210},
+        {"function": "discv5_random", "offset": 261},
+        {"function": "discv5_packet_encode", "offset": 327},
+        {"function": "discv5_send_packet", "offset": 343}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SendMessageX86_64",
+      "requirements": "Discv5.SendMessage.X86_64.requirements",
+      "proofModule": "Equal.Discv5SendMessageX86_64"
+    },
+    {
+      "function": "discv5_send_message",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 316,
+      "localCalls": [
+        {"function": "discv5_random", "offset": 52},
+        {"function": "discv5_copy", "offset": 68},
+        {"function": "discv5_session_find", "offset": 78},
+        {"function": "discv5_store_be", "offset": 116},
+        {"function": "discv5_random", "offset": 128},
+        {"function": "discv5_random", "offset": 156},
+        {"function": "discv5_random", "offset": 174},
+        {"function": "discv5_random", "offset": 216},
+        {"function": "discv5_packet_encode", "offset": 268},
+        {"function": "discv5_send_packet", "offset": 278}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5SendMessageRISCV64",
+      "requirements": "Discv5.SendMessage.RISCV64.requirements",
+      "proofModule": "Equal.Discv5SendMessageRISCV64"
+    },
+    {
       "function": "discv5_request_match",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

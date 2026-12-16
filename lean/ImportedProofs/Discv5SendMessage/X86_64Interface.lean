@@ -23,7 +23,7 @@ structure Interface (c : Context l i code) (initial : Cpu) : Prop where
   call : Invocation c initial
   scratch : (byteView initial.mem).read64 l.scratch.base = BitVec.ofNat 64 l.scratch.bytes
   offset : (byteView initial.mem).read64 (l.actions.base+8) = 24
-  rights : Rights l code c.bind.auth.readable c.bind.auth.writable c.bind.auth.executable
+  rights : Rights l (callerCode initial).Contains c.bind.auth.readable c.bind.auth.writable c.bind.auth.executable
   canonical : ∀ a, (scope l code).protected a → X86.canonical a = true
   schedule : ∃ outer : PacketEncode.X86_64.Peer (scope l code),
     c.peer = PacketEncode.X86_64.childPeer outer 0 (encoder_delegation call.origin.v code 0)

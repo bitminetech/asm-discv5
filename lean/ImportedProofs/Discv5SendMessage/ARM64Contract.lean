@@ -33,7 +33,7 @@ theorem links : Links :=
 
 structure Protected (c : Context l i code) (initial : State) (es : List Event) : Prop where
   actual : Recorded c initial (labels initial.pc l initial i) es
-  inside : ∀ e, Wrapper es e → Authorized l code e
+  inside : ∀ e, Wrapper es e → Authorized l (callerCode initial).Contains e
   mapped : Accessible c initial es
   children : Grants l i (fun q => initial.mem.canRead q 1 = true)
     (fun q => initial.mem.canWrite q 1 = true)

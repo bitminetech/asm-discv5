@@ -22,7 +22,7 @@ structure Interface (c : Context l i code) (initial : State) : Prop where
   call : Invocation c initial
   scratch : initial.mem.read64 l.scratch.base = BitVec.ofNat 64 l.scratch.bytes
   offset : initial.mem.read64 (l.actions.base+8) = 24
-  rights : Rights l code (fun q => initial.mem.canRead q 1 = true)
+  rights : Rights l (callerCode initial).Contains (fun q => initial.mem.canRead q 1 = true)
     (fun q => initial.mem.canWrite q 1 = true) (fun q => initial.mem.canExec q 1 = true)
   schedule : ∃ outer : PacketEncode.ARM64.Peer (scope l code),
     c.peer = PacketEncode.ARM64.childPeer outer 0 (encoder_delegation call.origin.v code 0)

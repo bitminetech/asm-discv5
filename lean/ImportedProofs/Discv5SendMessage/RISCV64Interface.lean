@@ -41,7 +41,7 @@ structure Interface (c : Context p l i code) (initial : Machine) : Prop where
   call : Invocation c initial
   scratch : (ramView p initial).read64 l.scratch.base = BitVec.ofNat 64 l.scratch.bytes
   offset : (ramView p initial).read64 (l.actions.base+8) = 24
-  rights : Rights l code p.readable p.writable p.executable
+  rights : Rights l (callerCode c.base).Contains p.readable p.writable p.executable
   ordinary : ∀ a, (scope l code).protected a → p.ordinary (p.physical a)
   schedule : ∃ outer : Nat → Option (Peer p (scope l code)),
     ∀ n, c.peer n = (outer n).map (delegate (encoder_delegation call.origin.v code 0))

@@ -29,10 +29,9 @@ def Inspected (l : Layout) (code : Address → Prop) : Label → Prop
 theorem authorize (o : Origin c initial) (k : Site) {e : Access}
     (pc : e.pc = sitePC initial.rip k)
     (size : offsets[k.val]! + e.length ≤ 367)
-    (reads : Operand l e.read) (writes : Operand l e.write) : Authorized l code e := by
+    (reads : Operand l e.read) (writes : Operand l e.write) : Authorized l (callerCode initial).Contains e := by
   refine ⟨?_,reads,writes⟩
   intro n fit
-  apply o.image
   rw [pc,sitePC,BitVec.add_assoc,← BitVec.ofNat_add]
   apply Discv5.Bucket.X86_64.offset_in o.entry.codeValid
   change offsets[k.val]!+n < 367

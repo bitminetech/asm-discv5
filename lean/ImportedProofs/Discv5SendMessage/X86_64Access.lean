@@ -22,7 +22,7 @@ structure CopyHost (l : Layout) (code : Address → Prop) (g : Copy.X86_64.Grant
   canonicalRet : canonical (continuation s) = true
   outside : ¬ (Copy.X86_64.code s).Contains (continuation s)
   resume : g.executable (continuation s)
-  exec : ∀ q, code q → g.executable q
+  exec : ∀ q, (Copy.X86_64.code s).Contains q → g.executable q
   read : ∀ q, privateArea l q → g.readable q
   write : ∀ q, privateArea l q → g.writable q
 
@@ -41,7 +41,7 @@ theorem copy_entry (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa = .x86
     rfl
   have ret := (return_area (s := child) v a call.sp).1
   refine ⟨host.loaded,call.running,call.forward.trans df,host.valid,?_,?_,ret.1,?_,?_,?_,?_,
-    host.canonicalRet,host.outside,host.resume,fun q h => host.exec q (host.image q h),?_,
+    host.canonicalRet,host.outside,host.resume,host.exec,?_,
     fun q h => host.read q (.inl (ret.2 q h)),?_⟩
   · rw [source]
     exact (source_area v).1

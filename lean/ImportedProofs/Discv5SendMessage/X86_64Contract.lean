@@ -34,7 +34,7 @@ theorem links : Links :=
 
 structure Protected (c : Context l i code) (initial : Cpu) (es : List Event) : Prop where
   actual : Recorded c initial (labels initial.rip l initial i) es
-  inside : ∀ e, Wrapper es e → Authorized l code e
+  inside : ∀ e, Wrapper es e → Authorized l (callerCode initial).Contains e
   mapped : Accessible c initial es
   children : Grants l i c.bind.auth.readable c.bind.auth.writable
   packet : ∀ {e}, CallAccess (PacketEncode.packetScope (l.encoder (selected i) 0) l.frame (encoderLoan l code)) e →

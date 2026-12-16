@@ -27,12 +27,12 @@ open Discv5.Bucket.RISCV64 (stack pushState OrdinaryWordWrite Access)
 variable {initial t : Machine} {c : Context p l i code}
 
 theorem labels_checked (o : Origin c initial) :
-    Every (Inspected l code) (labels c.base l initial i) := by
-  have choose : Every (Inspected l code) (branchLabels c.base l (selected i)) := by
+    Every (Inspected l (callerCode c.base).Contains) (labels c.base l initial i) := by
+  have choose : Every (Inspected l (callerCode c.base).Contains) (branchLabels c.base l (selected i)) := by
     cases found : selected i with
     | none => exact miss_inspected o
     | some j => exact hit_inspected o (selected_bound found)
-  have last : Every (Inspected l code) (queueLabels c.base i) := by
+  have last : Every (Inspected l (callerCode c.base).Contains) (queueLabels c.base i) := by
     unfold queueLabels
     split
     · exact queue_inspected o
@@ -44,8 +44,8 @@ def Wrapper (es : List Event) (access : Access) : Prop :=
   ∃ xs, .body xs ∈ es ∧ access ∈ xs
 
 theorem Recorded.guards {ls es} (records : Recorded c initial ls es)
-    (checked : Every (Inspected l code) ls) {e : Access} (use : Wrapper es e) :
-    Authorized l code e := by
+    (checked : Every (Inspected l (callerCode c.base).Contains) ls) {e : Access} (use : Wrapper es e) :
+    Authorized l (callerCode c.base).Contains e := by
   induction records with
   | nil => obtain ⟨_,h,_⟩ := use; cases h
   | cons head _ ih =>
@@ -65,14 +65,14 @@ theorem Recorded.guards {ls es} (records : Recorded c initial ls es)
       · exact ih rest ⟨_,later,inside⟩
 
 theorem wrapper_safe {es} (h : Invocation c initial) (run : Execution c initial es t) :
-    ∀ e, Wrapper es e → Authorized l code e :=
+    ∀ e, Wrapper es e → Authorized l (callerCode c.base).Contains e :=
   fun _ he => (correct h run).1.guards (labels_checked h.origin) he
 
 def Fetches (e : Access) (ok : Address → Prop) :=
   ∀ g ∈ e.granules, ∀ n < g.2, ok (g.1 + BitVec.ofNat 64 n)
 
 theorem wrapper_permissions {es read write exec} (h : Invocation c initial)
-    (run : Execution c initial es t) (rights : Rights l code read write exec) :
+    (run : Execution c initial es t) (rights : Rights l (callerCode c.base).Contains read write exec) :
     ∀ e, Wrapper es e → Fetches e exec ∧ Covers read e.read ∧ Covers write e.write := by
   intro e used
   have ok := wrapper_safe h run e used
@@ -84,7 +84,7 @@ theorem wrapper_private {es read write} (h : Invocation c initial)
       Covers (fun a => ¬ write a) e.read ∧ Covers (fun a => ¬ read a ∧ ¬ write a) e.write := by
   intro e used
   have ok := wrapper_safe h run e used
-  exact ⟨fun g hg n hn => peer.shared _ (ok.fetch g hg n hn),
+  exact ⟨fun g hg n hn => peer.shared _ (h.origin.image _ (ok.fetch g hg n hn)),
     (peer.avoids ok.read).map (fun _ h => h.2),peer.avoids ok.write⟩
 
 end Discv5.SendMessage.RISCV64

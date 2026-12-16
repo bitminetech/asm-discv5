@@ -334,7 +334,7 @@ class Reporting(unittest.TestCase):
         for isa, offsets in {"arm64": [464, 564], "x86_64": [544, 684], "riscv64": [388, 470]}.items():
             with self.subTest(isa=isa):
                 scope = "packet-encode-" + isa
-                claim, = check["owned_claims"](registered, scope)
+                claim, = (c for c in check["owned_claims"](registered, scope) if check["packet_encoder"](c))
                 self.assertNotIn(claim, check["owned_claims"](registered, isa))
                 claims = check["scoped_claims"](registered, scope)
                 order = check["proof_order"](claims)
@@ -368,6 +368,35 @@ class Reporting(unittest.TestCase):
                 for module in native:
                     self.assertIn(f"+{module}:olean", run.call_args.args[0])
                 self.assertNotIn(f"+{claim['expectedModule']}:olean", run.call_args.args[0])
+
+    def test_send_message_provider_and_call_graph(self):
+        registered = check["read_claims"](ROOT)
+        for scope, isa in check["ENCODE_SCOPES"].items():
+            with self.subTest(isa=isa):
+                owned = check["owned_claims"](registered, scope)
+                self.assertEqual({c["function"] for c in owned}, {"discv5_send_message", "discv5_packet_encode"})
+                sender, = filter(check["encoder_caller"], owned)
+                self.assertNotIn(sender, check["owned_claims"](registered, isa))
+                calls = [c["function"] for c in sender["localCalls"]]
+                self.assertEqual(calls, ["discv5_random", "discv5_copy", "discv5_session_find",
+                                         "discv5_store_be", *(["discv5_random"] * 4),
+                                         "discv5_packet_encode", "discv5_send_packet"])
+                claims = check["scoped_claims"](registered, scope)
+                deps, = (children for c, children in check["proof_order"](claims) if c == sender)
+                self.assertEqual({c["function"] for c in deps},
+                                 set(calls) | {"discv5_zero", "discv5_action", "discv5_equal"})
+                native, supplier, graph = check["IMPORTED"]["encode_plan"](ROOT, isa, message=True)
+                self.assertTrue(native.isdisjoint(supplier | set(graph)))
+                self.assertIn(sender["expectedModule"], graph)
+                self.assertNotIn(sender["proofModule"], graph)
+                self.assertIn(f"Equal.Discv5PacketEncode{isa.upper()}", graph)
+                self.assertIn(f"Equal.Discv5Random{isa.upper()}", graph)
+                self.assertEqual("Proofs.Discv5IDVerifyX86DecoderBridge" in graph, isa == "x86_64")
+                with patch("subprocess.check_output", return_value=""), patch("subprocess.run") as run:
+                    check["build_expected"](ROOT, claims)
+                self.assertNotIn(f"+{sender['expectedModule']}:olean", run.call_args.args[0])
+                for module in native:
+                    self.assertIn(f"+{module}:olean", run.call_args.args[0])
 
     def test_enr_scope_checks_complete_provider_and_local_closure(self):
         registered = check["read_claims"](ROOT)

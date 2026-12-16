@@ -25,7 +25,7 @@ open Discv5.Bucket.RISCV64 (stack pushState OrdinaryWordWrite Access)
 variable {initial : Machine} {c : Context p l i code}
 
 theorem front_inspected (o : Origin c initial) :
-    Every (Inspected l code) (frontLabels c.base l initial) := by
+    Every (Inspected l (callerCode c.base).Contains) (frontLabels c.base l initial) := by
   refine .cons ?_ ?_
   ·
     refine .cons (authorize o 0 (by rw [show sitePC c.base 0 = c.base from BitVec.add_zero _]; rfl) trivial trivial) ?_
@@ -81,7 +81,7 @@ theorem front_inspected (o : Origin c initial) :
   exact .nil
 
 theorem hit_inspected (o : Origin c initial) (bound : j < 256) :
-    Every (Inspected l code) (sessionLabels c.base l j) := by
+    Every (Inspected l (callerCode c.base).Contains) (sessionLabels c.base l j) := by
   refine .cons ?_ ?_
   ·
     refine .cons (authorize o 34 rfl (sequence_operand o.v bound) trivial) ?_
@@ -118,7 +118,7 @@ theorem hit_inspected (o : Origin c initial) (bound : j < 256) :
   exact .nil
 
 theorem miss_inspected (o : Origin c initial) :
-    Every (Inspected l code) (probeLabels c.base l) := by
+    Every (Inspected l (callerCode c.base).Contains) (probeLabels c.base l) := by
   refine .cons ?_ ?_
   ·
     refine .cons (authorize o 53 rfl trivial trivial) ?_
@@ -167,7 +167,7 @@ theorem miss_inspected (o : Origin c initial) :
   exact .nil
 
 theorem encoder_inspected (o : Origin c initial) :
-    Every (Inspected l code) (encodeLabels c.base l) := by
+    Every (Inspected l (callerCode c.base).Contains) (encodeLabels c.base l) := by
   refine .cons ?_ ?_
   ·
     refine .cons (authorize o 80 rfl trivial trivial) ?_
@@ -192,7 +192,7 @@ theorem encoder_inspected (o : Origin c initial) :
   exact .nil
 
 theorem queue_inspected (o : Origin c initial) :
-    Every (Inspected l code) (sendLabels c.base) := by
+    Every (Inspected l (callerCode c.base).Contains) (sendLabels c.base) := by
   refine .cons ?_ ?_
   ·
     refine .cons (authorize o 94 rfl trivial trivial) ?_
@@ -203,7 +203,7 @@ theorem queue_inspected (o : Origin c initial) :
   exact .nil
 
 theorem exit_inspected (o : Origin c initial) :
-    Every (Inspected l code) ([.body (returnTrace initial c.base)]) := by
+    Every (Inspected l (callerCode c.base).Contains) ([.body (returnTrace initial c.base)]) := by
   refine .cons ?_ ?_
   ·
     refine .cons (authorize o 97 rfl trivial trivial) ?_

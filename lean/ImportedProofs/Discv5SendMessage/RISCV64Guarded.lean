@@ -53,7 +53,7 @@ private theorem codeGeometry (i : SiteIndex) : ValidSite linkedBytes 316 (codeSi
 
 theorem authorize (o : Origin c initial) (k : SiteIndex) {e : Access}
     (fetch : e.granules = granulesAt (sitePC c.base k) (siteAt k).encoding)
-    (reads : Operand l e.read) (writes : Operand l e.write) : Authorized l code e := by
+    (reads : Operand l e.read) (writes : Operand l e.write) : Authorized l (callerCode c.base).Contains e := by
   refine ⟨?_,reads,writes⟩
   intro g member n fit
   rw [fetch] at member
@@ -62,7 +62,7 @@ theorem authorize (o : Origin c initial) (k : SiteIndex) {e : Access}
     cases enc : (siteAt k).encoding <;> simp [codeSite,codeEncoding,enc,
       Discv5.LoadBE.RISCV64.granulesAt,granulesAt]
   rw [← same] at member
-  exact o.image _ (covered_granules o.entry.callerValid o.entry.alignment (codeGeometry k) member n fit)
+  exact (covered_granules o.entry.callerValid o.entry.alignment (codeGeometry k) member n fit)
 
 theorem stack_access (o : Origin c initial) (n off w : Nat)
     (fit : n ≤ 112) (endAt : off + w ≤ n) (pos : 0 < w) :

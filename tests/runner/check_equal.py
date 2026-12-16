@@ -595,6 +595,10 @@ def packet_encoder(claim):
     return claim["function"] == "discv5_packet_encode"
 
 
+def encoder_caller(claim):
+    return claim["function"] == "discv5_send_message"
+
+
 def enr_caller(claim):
     return claim["function"] in ("discv5_on_add_node", "discv5_nodes_record")
 
@@ -603,7 +607,8 @@ def owned_claims(claims, scope):
     if scope == "all":
         return claims
     if scope in ENCODE_SCOPES:
-        return [claim for claim in claims if packet_encoder(claim) and claim["isa"] == ENCODE_SCOPES[scope]]
+        return [claim for claim in claims if claim["isa"] == ENCODE_SCOPES[scope]
+                and (packet_encoder(claim) or encoder_caller(claim))]
     if scope in ENR_SCOPES:
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
                 and (claim["function"] == "discv5_enr_decode" or enr_caller(claim))]
@@ -613,7 +618,8 @@ def owned_claims(claims, scope):
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
     return [claim for claim in claims if claim["isa"] == scope and claim["function"] != "discv5_id_verify"
-            and claim["function"] != "discv5_enr_decode" and not enr_caller(claim) and not packet_encoder(claim)]
+            and claim["function"] != "discv5_enr_decode" and not enr_caller(claim)
+            and not packet_encoder(claim) and not encoder_caller(claim)]
 
 
 def scoped_claims(claims, scope):
@@ -744,12 +750,13 @@ def build_expected(trusted, claims):
     has_riscv = any(IMPORTED["riscv_import"](imported_call(claim)) for claim in claims)
     imported_claims = [claim for claim in claims if imported_call(claim)]
     challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
+    send_isas = {claim["isa"] for claim in claims if encoder_caller(claim)}
     callers = [claim for claim in claims if enr_caller(claim)]
     claims = [claim for claim in claims if imported_call(claim) is None
-              and not challenge_new(claim) and not enr_caller(claim)]
+              and not challenge_new(claim) and not enr_caller(claim) and not encoder_caller(claim)]
     targets = {claim["expectedModule"] for claim in claims}
     for encoder in filter(packet_encoder, imported_claims):
-        native, _, _ = IMPORTED["encode_plan"](trusted, encoder["isa"])
+        native, _, _ = IMPORTED["encode_plan"](trusted, encoder["isa"], message=encoder["isa"] in send_isas)
         targets.update(native)
     for caller in callers:
         # Prepare the native wrapper and its local callees with Lake. Only
@@ -887,7 +894,8 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
                 if not IDENTIFIER.fullmatch(name):
                     raise ValueError(f"invalid Lean dependency {name!r}")
                 path = PINNED_SOURCE_ROOTS[root] / module_path(name)
-                new_keccak = len(imported_sources) == 2 or "Equal.Discv5HashRISCV64" in allowed_proofs
+                new_keccak = (len(imported_sources) == 2 or "Equal.Discv5HashRISCV64" in allowed_proofs
+                              or "Equal.Discv5SendMessageX86_64" in allowed_proofs)
                 if root == "EthLibIdentity":
                     upstream = name.replace("EthLibIdentity.", "EthLib.", 1)
                     identity_path = PINNED_SOURCE_ROOTS[root] / module_path(upstream)
@@ -1153,11 +1161,12 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     audits = {}
     decoder_audits = {}
     identity_audits = {}
+    encoder_audits = {}
     for index, (claim, dependencies) in enumerate(ordered):
         module = claim["proofModule"]
         specification = imported_call(claim)
         identity = IMPORTED["identity_import"](specification) or enr_caller(claim)
-        if packet_encoder(claim):
+        if packet_encoder(claim) or encoder_caller(claim):
             source, path = encoder_providers[claim["isa"]]
             providers = (source,)
         elif identity:
@@ -1190,6 +1199,17 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             decoder_audits[child_module] = check_theorem(
                 args, child, image, lean, path, work / f"packet-decode-load-be-{claim['isa']}", {}, (), providers)
             proof_audits = {**audits, **decoder_audits}
+        if encoder_caller(claim):
+            # Recheck the entire candidate call graph against this mixed provider.
+            # The SHA and packet environments each retain their own proof jobs.
+            for child, children in ordered:
+                name = child["proofModule"]
+                if child not in dependencies or name in encoder_audits:
+                    continue
+                encoder_audits[name] = check_theorem(
+                    args, child, image, lean, path, work / f"encoder-dependency-{name}",
+                    encoder_audits, children, providers)
+            proof_audits = encoder_audits
         if identity and (claim["isa"] == "x86_64" or enr_caller(claim)):
             # Repeat the source and statement audits in the exact joint provider.
             # The native routing contract now uses the decoder's digest provider.
@@ -1204,6 +1224,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             proof_audits = {**audits, **identity_audits}
         audits[module] = check_theorem(args, claim, image, lean, path, work / str(index),
                                       proof_audits, dependencies, providers)
+        if packet_encoder(claim) or encoder_caller(claim):
+            encoder_audits[module] = audits[module]
         if identity:
             identity_audits[module] = audits[module]
 
@@ -1214,7 +1236,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     # The local and imported Keccak modules have different declarations.
     # Replay and export each named closure with its exact provider.
     ordinary = [claim for claim in claims if not imported_call(claim)
-                and not challenge_new(claim) and not enr_caller(claim)]
+                and not challenge_new(claim) and not enr_caller(claim) and not encoder_caller(claim)]
     imported = [claim for claim in claims
                 if (challenge_new(claim) and not IMPORTED["riscv_overlay"](claim)) or
                 (imported_call(claim) and not packet_encoder(claim) and not IMPORTED["gcm_import"](imported_call(claim))
@@ -1237,7 +1259,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         group = [claim for claim in claims if claim["isa"] == isa and IMPORTED["ctr_import"](imported_call(claim))]
         groups.append((group, path, f"ctr-{isa}"))
     for isa, (_, path) in encoder_providers.items():
-        group = [claim for claim in claims if claim["isa"] == isa and packet_encoder(claim)]
+        group = [claim for claim in claims if claim["isa"] == isa
+                 and (packet_encoder(claim) or encoder_caller(claim))]
         groups.append((group, path, f"packet-encode-{isa}"))
     for group, path, label in groups:
         if group:
@@ -1248,6 +1271,10 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             proof_audits = {**audits, **local_audits} if label.startswith("ctr-") else audits
             supporting = ()
             replay = group
+            if label.startswith("packet-encode-") and any(encoder_caller(c) for c in group):
+                proof_audits = {**audits, **encoder_audits}
+                replay = [c for c in claims if c["isa"] == group[0]["isa"]
+                          and c["proofModule"] in encoder_audits]
             if label.startswith("identity-"):
                 proof_audits = {**proof_audits, **identity_audits}
                 if any(enr_caller(c) for c in group):
@@ -1364,7 +1391,8 @@ def issue(args):
                 args.trusted, selected, lean, lean_path, image, docker, args.keccak_source)
         encoder_providers = {
             claim["isa"]: IMPORTED["build_ctr_overlay"](
-                args.trusted, [claim], lean, lean_path, image, docker, args.keccak_source)
+                args.trusted, [claim], lean, lean_path, image, docker, args.keccak_source,
+                message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims))
             for claim in encoders
         }
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)

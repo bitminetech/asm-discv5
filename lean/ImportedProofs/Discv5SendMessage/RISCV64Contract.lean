@@ -41,7 +41,7 @@ theorem links : Links :=
 
 structure Protected (c : Context p l i code) (initial : Machine) (es : List Event) : Prop where
   actual : Recorded c initial (labels c.base l initial i) es
-  inside : ∀ e, Wrapper es e → Authorized l code e
+  inside : ∀ e, Wrapper es e → Authorized l (callerCode c.base).Contains e
   mapped : Accessible c initial es
   children : Grants l i p.readable p.writable
   packet : ∀ {e}, CallAccess (PacketEncode.packetScope (l.encoder (selected i) 0) l.frame (encoderLoan l code)) e →

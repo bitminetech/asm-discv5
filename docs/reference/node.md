@@ -1451,26 +1451,42 @@ discv5_send_message(scratch, id, endpoint) -> nonce
 | `id` | input | `NodeId` |
 | `endpoint` | input | `Endpoint` |
 
+### Caller must
+
+- Provide a valid, exclusively owned step context, including the 245392-byte state, at least 65536 bytes of scratch, and an aligned action buffer. The scratch and action sizes must match their accessible extents. Actions start at offset 24 with an aligned count that fits.
+- Pass the received sender ID and endpoint in scratch, or the ID and endpoint of the same request slot. Provide a well-formed UDP endpoint and the complete 32-byte representation, including any IPv4 padding. Prepare a valid 1304-byte plaintext `ByteList` in scratch.
+- Keep code mapped and stable. Protect live caller frame bytes under the shared read loan. Only instruction ranges need execute permission. Grant separate private stack and writable storage for the call and all its callees, and exclude conflicting peer and pending OS accesses. Supply the ISA-specific execution and timing profile in the expected statement.
+- Treat the addresses, table occupancy and ID test results, selected slot, message size and action occupancy as public. Keep keys, counters, plaintext, stack and unused storage private. Control preparation and invocation timing. Allow the returned nonce and the recorded endpoint, padding and wire bytes to be disclosed.
+- Keep accounting for committed state changes and queued records in the enclosing step. Only deliver the queued SEND after the step succeeds.
+
 ### Function does
 
-- With a session: seals the message under its write key, with the nonce: the message count (4 bytes big endian) and 8 random bytes.
-- Without one: sends 20 random message bytes under a random key, with a random nonce, so the node answers with WHOAREYOU.
-- Returns the nonce used.
+- Draws a masking IV, copies the local ID and searches the session table. A hit increments the session count modulo 2⁶⁴ and stores the current tick plus one modulo 2⁶⁴. The nonce contains the low four count bytes in big-endian order followed by eight random bytes.
+- On a miss, uses a random nonce, a fresh random key and four random plaintext bytes. The sealed payload includes a 16-byte tag and the complete probe is 91 bytes.
+- Uses the [pinned EthLib packet reference](../../lean/ImportedProofs/Discv5SendMessage/Ref.lean). For an encodable packet with space available, appends one SEND to the caller's queue with the endpoint, packet length, exact wire bytes and zero alignment tail. Preserves existing records.
+- Returns a pointer to the 12-byte nonce. The generator advances by two blocks on a hit and four on a miss. These changes and the selected session update survive an oversized message or insufficient queue space.
 
 ### Function never
 
-- Makes an OS call.
+- Makes an OS call, waits for network completion or transfers ownership of the borrowed buffers.
+- Publishes a partial SEND or modifies the action buffer when the packet is oversized or the record cannot fit.
 
 ### Limits
 
-- Stack of its own: 80 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- The ordinary message limit is 1193 plaintext bytes. The wire overhead is 87 bytes. The action requires 56 bytes plus the wire length rounded up to an eight-byte boundary. With 1336 free bytes every encodable packet fits.
+- The wrapper uses 72 bytes below the entry stack pointer on x86-64, 96 on ARM64 and 112 on RISC-V. Including nested calls, reserve 4048, 4080 and 4176 bytes respectively, plus the incoming eight-byte x86-64 return slot.
 
 ### ABI
 
 - Role: L0.
 - Symbol: `discv5_send_message`, local to its object.
-- Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns a pointer to the 12-byte nonce, not a status.
-- Argument order: `scratch`, `id`, `endpoint`.
+- Uses the section 6 core ABI with arguments `scratch`, `id`, `endpoint` in that order. The result is a nonce pointer.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5SendMessageARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5SendMessageX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5SendMessageRISCV64.lean) covers Linux.
 
 ## Function `discv5_emit_record`
 

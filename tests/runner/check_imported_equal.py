@@ -1360,17 +1360,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         compatibility = "ImportedProofs.Discv5HashX86_64.ObservationCompatibility"
         bridge = "Proofs.Discv5IDVerifyX86DecoderBridge"
         source, relative = modules[compatibility]
-        pinned_digest = "32c824c05454139c9a7d55390ccdefc67adbd1ffd3cffc1ffd8de8f2d2def89f"
-        if hashlib.sha256(source.read_bytes()).hexdigest() != pinned_digest:
-            raise ValueError("unexpected pinned Hash decoder source")
-        original = source.read_text().split("open X86\n", 1)[1].rsplit("end Crypto.X86_64", 1)[0].strip()
-        bridge_source = modules[bridge][0].read_text()
-        legacy = bridge_source.split("namespace LegacyHashDecoder\n", 1)[1].split("end LegacyHashDecoder", 1)[0].strip()
-        if original != legacy:
-            raise ValueError("the isolated legacy decoder must retain every original declaration")
-        generated = root / "adapted" / relative
-        generated.parent.mkdir(parents=True)
-        generated.write_text(f"import {bridge}\n")
+        generated = legacy_decoder_source(root, source, relative, bridge, modules[bridge][0])
         modules.pop(bridge)
         modules[compatibility] = generated, relative
         modules = {bridge: (trusted / "lean/Proofs/Discv5IDVerifyX86DecoderBridge.lean",
@@ -1433,7 +1423,45 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     return combined
 
 
-def encode_plan(trusted, isa):
+def legacy_decoder_source(root, source, relative, bridge, bridge_source):
+    """Use the reviewed decoder verbatim in a namespace separate from the new x86 provider."""
+    pinned_digest = "32c824c05454139c9a7d55390ccdefc67adbd1ffd3cffc1ffd8de8f2d2def89f"
+    if hashlib.sha256(source.read_bytes()).hexdigest() != pinned_digest:
+        raise ValueError("unexpected pinned Hash decoder source")
+    original = source.read_text().split("open X86\n", 1)[1].rsplit("end Crypto.X86_64", 1)[0].strip()
+    bridge_source = bridge_source.read_text()
+    legacy = bridge_source.split("namespace LegacyHashDecoder\n", 1)[1].split("end LegacyHashDecoder", 1)[0].strip()
+    if original != legacy:
+        raise ValueError("the isolated legacy decoder must retain every original declaration")
+    generated = root / "adapted" / relative
+    generated.parent.mkdir(parents=True, exist_ok=True)
+    generated.write_text(f"import {bridge}\n")
+    return generated
+
+
+def check_message_sha(crypto, isa):
+    """Tie the joint SHA theorem to the image used at the registered Random call."""
+    leaf = {"arm64": SHA256_ARM64, "x86_64": SHA256_X86, "riscv64": SHA256_RISCV64}[isa]
+    if isa == "riscv64":
+        if git(crypto, "rev-parse", "HEAD") != leaf["revision"]:
+            raise ValueError("unexpected RISC-V SHA provider")
+        return leaf
+    path = f"asm/core/{isa}/sha256.s"
+    if git(crypto, "rev-parse", f"HEAD:{path}") != git(crypto, "rev-parse", f"{leaf['revision']}:{path}"):
+        raise ValueError(f"{isa}: SHA-256 sources differ between pins")
+    models = crypto / "lean/Models"
+    if isa == "arm64":
+        source = (models / "ARM64SHA256Image.lean").read_text()
+        body = b"".join(int(w, 16).to_bytes(4, "little") for w in re.findall(r"0x([0-9a-f]{8})#32", source))
+    else:
+        source = (models / "X86SHA256Image.lean").read_text()
+        body = bytes.fromhex(" ".join(re.findall(r"0x([a-f0-9]{2})\b", source)))
+    if hashlib.sha256(body).hexdigest() != leaf["textSHA256"]:
+        raise ValueError(f"{isa}: joint SHA-256 image differs from the exact Random callee")
+    return leaf
+
+
+def encode_plan(trusted, isa, *, message=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1445,15 +1473,27 @@ def encode_plan(trusted, isa):
     supplier = set()
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
+    joint = set()
+    if message:
+        # Expected statements import the trusted callees. The isolated audit
+        # separately compiles each candidate proof and checks its exact type.
+        todo.append(f"Requirements.Discv5SendMessage{arch}")
+        joint.update(f"{group}.Discv5{name}{arch}" for group in ("Equal", "Requirements")
+                     for name in ("Random", "PacketEncode", "Reseed"))
+        native.update(f"Equal.Discv5{name}{arch}" for name in
+                      ("SessionFind", "ByteEqual", "SendPacket", "Action", "Zero"))
     while todo:
         module = todo.pop()
         if module in graph:
             continue
         source = trusted / "lean" / Path(*module.split(".")).with_suffix(".lean")
         imports = re.findall(r"^(?:public )?import ([a-zA-Z0-9_.]+)$", source.read_text(), re.MULTILINE)
+        if message and module == "ImportedProofs.Discv5HashX86_64.ObservationCompatibility":
+            imports = ["Proofs.Discv5IDVerifyX86DecoderBridge"]
+            joint.update(imports)
         graph[module] = imports
         for name in imports:
-            if name.startswith("ImportedProofs."):
+            if name.startswith("ImportedProofs.") or name in joint:
                 todo.append(name)
             elif name.startswith(("Models.", "Proofs.", "Reference.", "Requirements.", "Equal.")):
                 local = trusted / "lean" / Path(*name.split(".")).with_suffix(".lean")
@@ -1463,7 +1503,7 @@ def encode_plan(trusted, isa):
     return native, supplier, graph
 
 
-def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None):
+def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *, message=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1494,7 +1534,10 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     pinned_source(crypto, trusted, spec, native_pin=crypto)
 
     if encoder:
-        _, supplier, graph = encode_plan(trusted, isa)
+        _, supplier, graph = encode_plan(trusted, isa, message=message)
+        if message:
+            sha = check_message_sha(crypto, isa)
+            supplier.add(sha["module"])
         modules = tuple(sorted(supplier | {leaf["module"] for leaf in import_leaves(supported[0])}))
     elif spec == CTR_ARM64:
         modules = (spec["module"], "Proofs.AES128CTR.ARM64PlatformFrame", SHA256_ARM64["module"],
@@ -1547,7 +1590,10 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         return []
 
     shutil.copytree(local, mixed)
-    shutil.copytree(imported, mixed, dirs_exist_ok=True, ignore=exclude_keccak)
+    # The joint x86 random/encoder bridge imports the supplier's decoder
+    # and its Keccak observations. Ordinary callees are compared below.
+    use_supplier = encoder and message and isa == "x86_64"
+    shutil.copytree(imported, mixed, dirs_exist_ok=True, ignore=None if use_supplier else exclude_keccak)
 
     if isa == "x86_64":
         for repo in (trusted, crypto):
@@ -1590,7 +1636,13 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             source = trusted / "lean" / relative
             output = (mixed / relative).with_suffix(".olean")
             output.parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run(lean_command + ["-R", str(trusted / "lean"), "-o", str(output), str(source)],
+            source_root = trusted / "lean"
+            if module == "ImportedProofs.Discv5HashX86_64.ObservationCompatibility":
+                bridge, = graph[module]
+                original = source_root / Path(*bridge.split(".")).with_suffix(".lean")
+                source = legacy_decoder_source(root, source, relative, bridge, original)
+                source_root = root / "adapted"
+            subprocess.run(lean_command + ["-R", str(source_root), "-o", str(output), str(source)],
                            check=True)
 
         build_decoder_batch(graph, graph, compile_encoder)
@@ -1602,8 +1654,17 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                            lean_path, upstream, path, leaf["module"],
                                            leaf.get("checkedRoot", leaf["theorem"]),
                                            leaf["requirements"], consumer], check=True)
+        if message:
+            sender = f"Requirements.Discv5SendMessage{isa.upper()}"
+            subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
+                                           "--namespaced", str(packet), path, sender], check=True)
+            subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
+                                           lean_path, upstream, path, sha["module"],
+                                           sha.get("checkedRoot", sha["theorem"]), sha["requirements"], sender],
+                           check=True)
         subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
-                                       lean_path, path, isa, "--packet-encode"], check=True)
+                                       lean_path, path, isa, "--send-message" if message else "--packet-encode"],
+                       check=True)
         return crypto, path
 
     built = set()
