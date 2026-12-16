@@ -222,14 +222,17 @@ def relocate_text(body, address, isa, symbols, relocations, calls, translate=Non
         width = relocation_width(kind, target)
         if site >= address + len(body) or site + width <= address:
             continue
-        # Direct ELF calls to the global decoder must resolve to the
-        # registered definition in this member. For x86-64 the explicit
-        # RELA addend accounts for the four bytes after the call opcode.
+        # Both global core entries must resolve to the registered symbol in
+        # this member. Intel RELA counts from the operand following E8.
         if kind in {"R_AARCH64_CALL26", "R_X86_64_PLT32"}:
-            expected = "discv5_enr_decode" + ("-0x4" if kind == "R_X86_64_PLT32" else "")
-            if not elf or target != expected or relocations.count((site, kind, target)) != 1:
+            intel = kind == "R_X86_64_PLT32"
+            callee = calls.get(site - address - int(intel))
+            if (not elf or isa != ("x86_64" if intel else "arm64")
+                or callee not in {"discv5_enr_decode", "discv5_packet_encode"}
+                or target != callee + ("-0x4" if intel else "")
+                or relocations.count((site, kind, target)) != 1):
                 raise ValueError(f"unexpected ELF direct call at {site:#x} to {target}")
-            target = "discv5_enr_decode"
+            target = callee
         if isa == "arm64" and kind in {"IMAGE_REL_ARM64_BRANCH26", "R_AARCH64_CALL26"}:
             index = site - address
             if (calls.get(index) != target or index < 0 or index + 4 > len(body)

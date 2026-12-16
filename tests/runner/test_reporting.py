@@ -30,6 +30,25 @@ class Reporting(unittest.TestCase):
         self.doc.parent.mkdir(parents=True)
         self.entry = "## Function `f`\n\n- Role: L0.\n\n## Results\n\n" + ticks["MARKER"] + "\n\n"
 
+    def test_global_core_calls_require_the_exact_elf_binding(self):
+        relocate = runpy.run_path(str(RUNNER / "check_byte_helper_images.py"))["relocate_text"]
+        for isa, site, kind, operand, raw, result in (
+            ("arm64", 0, "R_AARCH64_CALL26", "", "00000094", "08000094"),
+            ("x86_64", 1, "R_X86_64_PLT32", "-0x4", "e800000000", "e81b000000"),
+        ):
+            for name in ("discv5_enr_decode", "discv5_packet_encode"):
+                symbols = f"00000020 T {name}\n"
+                binding = (site, kind, name + operand)
+                body = bytearray.fromhex(raw)
+                relocate(body, 0, isa, symbols, [binding], {0: name}, elf=True)
+                self.assertEqual(body.hex(), result)
+                for entries, calls in (([binding, binding], {0: name}), ([binding], {4: name}),
+                                       ([binding], {0: "discv5_copy"}), ([(site, kind, name + "-0x8")], {0: name})):
+                    with self.assertRaises(ValueError):
+                        relocate(bytearray.fromhex(raw), 0, isa, symbols, entries, calls, elf=True)
+                with self.assertRaises(ValueError):
+                    relocate(bytearray.fromhex(raw), 0, isa, symbols, [binding], {0: name}, elf=False)
+
     def test_macos_receive_bindings(self):
         claims = check["read_claims"](ROOT)
         for arch, count in (("arm64", 22), ("x86_64", 20)):
