@@ -35,7 +35,8 @@ theorem Checkpoint.screen_distance (resume : Checkpoint d p base s u r 75)
         ((requested q (decodedId r) = true ∧
           ∃ t, BodyReplay base (link s) b tr t ∧ Checkpoint d p base s t r 88 ∧
             Unchanged l (reader p t) (reader p s)) ∨
-         (∃ t, BodyReplay base (link s) b (tr ++ exitTrace s base) t ∧ Dropped l p s t q)) := by
+         (∃ t, BodyReplay base (link s) b tr t ∧ Checkpoint d p base s t r 133 ∧
+           Unchanged l (reader p t) (reader p s) ∧ Bypass (inputAt l (reader p s) q) r)) := by
   obtain ⟨entry,b,trace,word,path,done,count,next,memAfter,same,arg,result⟩ :=
     resume.measure e.valid e.header e.returnSite g.distPC init before g.distance
   obtain ⟨reads,bound,range,branch⟩ :=
@@ -43,9 +44,9 @@ theorem Checkpoint.screen_distance (resume : Checkpoint d p base s u r 75)
       arg (g.count _ next.live)
       (fun a h even t k m => g.halfwords a h even t (after_local next.live k m)) result
   refine ⟨entry,b,trace,path,done,count,next,memAfter,same,reads,bound,range,?_⟩
-  rcases branch with ⟨hit,t,scan,ready,_,stable⟩ | ⟨ref,t,scan,restored,mem,_⟩
+  rcases branch with ⟨hit,t,scan,ready,_,stable⟩ | ⟨bad,t,scan,last,_,stable⟩
   · exact .inl ⟨hit,t,scan,ready,stable⟩
-  · exact .inr ⟨t,scan,next.retained.drop e.header mem restored same ref⟩
+  · exact .inr ⟨t,scan,last,stable,bad⟩
 
 theorem Checkpoint.screen_self (resume : Checkpoint d p base s u r 88)
     (e : FrontLoad d p base s linked) (g : AdmitLoad l p base s)
@@ -60,14 +61,15 @@ theorem Checkpoint.screen_self (resume : Checkpoint d p base s u r 88)
       ((Forward (inputAt l (reader p s) q) r ∧
          ∃ t, BodyReplay base (link s) b (selfTrace base) t ∧ Checkpoint d p base s t r 96 ∧
            Unchanged l (reader p t) (reader p s)) ∨
-       (∃ t, BodyReplay base (link s) b (selfTrace base ++ exitTrace s base) t ∧ Dropped l p s t q)) := by
+       (∃ t, BodyReplay base (link s) b (selfTrace base) t ∧ Checkpoint d p base s t r 133 ∧
+           Unchanged l (reader p t) (reader p s) ∧ Bypass (inputAt l (reader p s) q) r)) := by
   obtain ⟨entry,b,trace,path,done,count,next,memAfter,same,result⟩ :=
     resume.compare_self e.valid e.header e.returnSite (g.selfId _ resume.live) g.selfPC
       init before g.compareId
   refine ⟨entry,b,trace,path,done,count,next,memAfter,same,?_⟩
   rcases Checkpoint.filter_self next e.header e.returnSite same result endpoint port hit with
-    ⟨forward,t,tail,ready,_,stable⟩ | ⟨ref,t,tail,restored,mem,_⟩
+    ⟨forward,t,tail,ready,_,stable⟩ | ⟨bad,t,tail,last,_,stable⟩
   · exact .inl ⟨forward,t,tail,ready,stable⟩
-  · exact .inr ⟨t,tail,next.retained.drop e.header mem restored same ref⟩
+  · exact .inr ⟨t,tail,last,stable,bad⟩
 
 end Discv5.NodesRecord.RISCV64

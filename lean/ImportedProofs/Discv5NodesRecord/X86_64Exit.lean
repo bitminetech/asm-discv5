@@ -36,22 +36,20 @@ theorem Checkpoint.leave (resume : Checkpoint d s u r 96)
     resume_exit v h loan resume.retained resume.pc resume.live resume.sp
   exact ⟨t,tail,⟨pc,sp,live,regs,(platform_of_node platform).trans resume.platform⟩,mem⟩
 
-theorem EndpointResume.decide_port (v : l.Valid)  (resume : EndpointResume d s u r)
+theorem EndpointResume.decide_port (_v : l.Valid)  (resume : EndpointResume d s u r)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     (canonicalExit : canonical (sitePC s.rip 96) = true) :
     (∃ t, Replay s.rip (continuation s) u (gateTrace l s.rip r) t ∧
       Checkpoint d s t r 49 ∧ t.mem = u.mem ∧ (endpointOf r).1 ≠ 0#64 ∧
       1024 < (endpointOf r).2.port.toNat) ∨
-    ((∀ i, reference decompressKey verifySignature i l.descriptor = ignored i) ∧
-      ∃ t, Replay s.rip (continuation s) u (gateTrace l s.rip r ++ finishTrace s) t ∧
-        Restored s t ∧ t.mem = u.mem) := by
+    ((∀ i, Bypass i r) ∧
+      ∃ t, Replay s.rip (continuation s) u (gateTrace l s.rip r) t ∧
+        Checkpoint d s t r 96 ∧ t.mem = u.mem) := by
   obtain ⟨a,run,next,same⟩ := resume.gate h loan canonicalExit
   rcases gate_site r with ⟨ok,present,high⟩ | ⟨exit,bad⟩
   · rw [ok] at next
     exact .inl ⟨a,run,next,same,present,high⟩
   · rw [exit] at next
-    obtain ⟨t,tail,done,mem⟩ := next.leave v h loan
-    exact .inr ⟨fun i => Descriptor.bypassed (d := d) resume.ok (bad i),
-      t,run.append tail,done,mem.trans same⟩
+    exact .inr ⟨bad,a,run,next,same⟩
 
 end Discv5.NodesRecord.X86_64

@@ -37,9 +37,9 @@ theorem Checkpoint.decide_distance (resume : Checkpoint d p base s u r 80)
       (∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0) ∧
       ((requested i.request (decodedId r) = true ∧
         ∃ t, BodyReplay base (link s) u tr t ∧ Checkpoint d p base s t r 88 ∧ t.mem = u.mem) ∨
-       (reference decompressKey verifySignature i l.descriptor = ignored i ∧
-        ∃ t, BodyReplay base (link s) u (tr ++ exitTrace s base) t ∧
-          Restored p s t ∧ t.mem = u.mem)) := by
+       (Bypass i r ∧
+        ∃ t, BodyReplay base (link s) u tr t ∧
+          Checkpoint d p base s t r 133 ∧ t.mem = u.mem)) := by
   obtain ⟨reads,t,run,steps,next,mem,access⟩ := resume.scan h loan arg count halfwords result
   refine ⟨reads,steps,access,?_⟩
   cases hit : requested i.request (decodedId r) with
@@ -48,9 +48,7 @@ theorem Checkpoint.decide_distance (resume : Checkpoint d p base s u r 80)
     exact .inl ⟨rfl,t,run,next,mem⟩
   | false =>
     rw [hit] at next run
-    obtain ⟨z,tail,done,same⟩ := Checkpoint.leave next h loan
-    exact .inr ⟨Descriptor.bypassed (d := d) resume.ok (.distance hit),
-      z,run.append tail,done,same.trans mem⟩
+    exact .inr ⟨.distance hit,t,run,next,mem⟩
 
 theorem Checkpoint.decide_self (resume : Checkpoint d p base s u r 95)
     (h : HeaderEntry l p s base) (loan : ReturnLoad l p base s)
@@ -58,9 +56,9 @@ theorem Checkpoint.decide_self (resume : Checkpoint d p base s u r 95)
     (result : u.regs.get? .x10 = some (if decodedId r = i.table.localId then 1 else 0)) :
     (decodedId r ≠ i.table.localId ∧
      ∃ t, BodyReplay base (link s) u (selfTrace base) t ∧ Checkpoint d p base s t r 96 ∧ t.mem = u.mem) ∨
-    (reference decompressKey verifySignature i l.descriptor = ignored i ∧
-     ∃ t, BodyReplay base (link s) u (selfTrace base ++ exitTrace s base) t ∧
-       Restored p s t ∧ t.mem = u.mem) := by
+    (Bypass i r ∧
+     ∃ t, BodyReplay base (link s) u (selfTrace base) t ∧
+       Checkpoint d p base s t r 133 ∧ t.mem = u.mem) := by
   obtain ⟨run,kept,pc⟩ := self_branch (resume.ready h loan) resume.pc result
   let t := selfStatus base (if decodedId r = i.table.localId then 1 else 0) u
   have fixed : scanFrame t = scanFrame u := by
@@ -72,8 +70,7 @@ theorem Checkpoint.decide_self (resume : Checkpoint d p base s u r 95)
       rw [if_pos same]
       decide
     rw [target] at next
-    obtain ⟨z,tail,done,mem⟩ := next.leave h loan
-    exact .inr ⟨Descriptor.bypassed (d := d) resume.ok (.self same),z,run.append tail,done,mem⟩
+    exact .inr ⟨.self same,t,run,next,rfl⟩
   · have target : selfTarget (if decodedId r = i.table.localId then 1 else 0) = 96 := by
       rw [if_neg same]
       rfl

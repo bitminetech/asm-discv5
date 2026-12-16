@@ -40,9 +40,9 @@ theorem Checkpoint.filter_distance (resume : Checkpoint d p base s u r 80)
       (∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0) ∧
       ((requested q (decodedId r) = true ∧
         ∃ t, BodyReplay base (link s) u tr t ∧ Checkpoint d p base s t r 88 ∧ t.mem = u.mem ∧ Unchanged l (reader p t) (reader p s)) ∨
-       (reference decompressKey verifySignature (inputAt l (reader p s) q) l.descriptor = ignored (inputAt l (reader p s) q) ∧
-        ∃ t, BodyReplay base (link s) u (tr ++ exitTrace s base) t ∧
-          Restored p s t ∧ t.mem = u.mem ∧ Unchanged l (reader p t) (reader p s))) := by
+       (Bypass (inputAt l (reader p s) q) r ∧
+        ∃ t, BodyReplay base (link s) u tr t ∧
+          Checkpoint d p base s t r 133 ∧ t.mem = u.mem ∧ Unchanged l (reader p t) (reader p s))) := by
   have run := Checkpoint.decide_distance resume h loan (inputAt l (reader p s) q) arg count halfwords result
   obtain ⟨reads,steps,addresses,decision⟩ := run
   refine ⟨reads,steps,addresses,?_⟩
@@ -59,9 +59,9 @@ theorem Checkpoint.filter_self (resume : Checkpoint d p base s u r 95)
     (hit : requested q (decodedId r) = true) :
     (Forward (inputAt l (reader p s) q) r ∧
      ∃ t, BodyReplay base (link s) u (selfTrace base) t ∧ Checkpoint d p base s t r 96 ∧ t.mem = u.mem ∧ Unchanged l (reader p t) (reader p s)) ∨
-    (reference decompressKey verifySignature (inputAt l (reader p s) q) l.descriptor = ignored (inputAt l (reader p s) q) ∧
-     ∃ t, BodyReplay base (link s) u (selfTrace base ++ exitTrace s base) t ∧
-       Restored p s t ∧ t.mem = u.mem ∧ Unchanged l (reader p t) (reader p s)) := by
+    (Bypass (inputAt l (reader p s) q) r ∧
+     ∃ t, BodyReplay base (link s) u (selfTrace base) t ∧
+       Checkpoint d p base s t r 133 ∧ t.mem = u.mem ∧ Unchanged l (reader p t) (reader p s)) := by
   have run := Checkpoint.decide_self resume h loan (inputAt l (reader p s) q) result
   rcases run with ⟨ok,t,path,next,mem⟩ | ⟨skip,t,path,restored,mem⟩
   · exact .inl ⟨⟨endpoint,port,hit,ok⟩,t,path,next,mem,

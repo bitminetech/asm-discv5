@@ -35,7 +35,7 @@ theorem DecodeResume.dispatch (resume : DecodeResume d s u)
     (∃ t r, Replay s.pc (continuation s) u (selectTrace s.pc ++ endpointTrace s.pc) t ∧
       Unchanged l (reader t) (reader s) ∧ EndpointSite d s t r) ∨
     (∃ t, Replay s.pc (continuation s) u (selectTrace s.pc ++ finishTrace s) t ∧
-      ∀ q, Dropped l s t q) := by
+      (u.readReg64 .x0 ≠ 0#64) ∧ ∀ q, Dropped l s t q) := by
   have same := resume.unchanged e.valid e.header
   by_cases zero : u.readReg64 .x0 = 0#64
   · obtain ⟨t,r,path,unchanged,site⟩ :=
@@ -43,7 +43,7 @@ theorem DecodeResume.dispatch (resume : DecodeResume d s u)
     exact .inl ⟨t,r,path,(unchanged.unchanged e.valid).trans same,site⟩
   · obtain ⟨ref,t,path,pc,sp,live,mem,_,saved,fixed,platform⟩ :=
       resume.reject e.valid e.header e.returnSite zero
-    exact .inr ⟨t,path,fun _ => (resume.retained e.valid).drop e.valid e.header mem
+    exact .inr ⟨t,path,zero,fun _ => (resume.retained e.valid).drop e.valid e.header mem
       ⟨pc,sp,live,saved,fixed,platform⟩ same (ref _)⟩
 
 end Discv5.NodesRecord.ARM64

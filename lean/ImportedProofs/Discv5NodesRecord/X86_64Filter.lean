@@ -35,9 +35,9 @@ theorem Checkpoint.filter_distance (v : l.Valid) (resume : Checkpoint d s u r 52
       (∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0) ∧
       ((requested q (decodedId r) = true ∧
         ∃ t, Replay s.rip (continuation s) u tr t ∧ Checkpoint d s t r 62 ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s)) ∨
-       (reference decompressKey verifySignature (inputAt l (reader s) q) l.descriptor = ignored (inputAt l (reader s) q) ∧
-        ∃ t, Replay s.rip (continuation s) u (tr ++ finishTrace s) t ∧
-          Restored s t ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s))) := by
+       (Bypass (inputAt l (reader s) q) r ∧
+        ∃ t, Replay s.rip (continuation s) u tr t ∧
+          Checkpoint d s t r 96 ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s))) := by
   have run := Checkpoint.decide_distance v resume h loan (inputAt l (reader s) q) exit hitPC back result
   obtain ⟨reads,steps,addresses,decision⟩ := run
   refine ⟨reads,steps,addresses,?_⟩
@@ -54,9 +54,9 @@ theorem Checkpoint.filter_self (v : l.Valid) (resume : Checkpoint d s u r 67)
     (hit : requested q (decodedId r) = true) :
     (Forward (inputAt l (reader s) q) r ∧
      ∃ t, Replay s.rip (continuation s) u (selfTrace s.rip) t ∧ Checkpoint d s t r 69 ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s)) ∨
-    (reference decompressKey verifySignature (inputAt l (reader s) q) l.descriptor = ignored (inputAt l (reader s) q) ∧
-     ∃ t, Replay s.rip (continuation s) u (selfTrace s.rip ++ finishTrace s) t ∧
-       Restored s t ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s)) := by
+    (Bypass (inputAt l (reader s) q) r ∧
+     ∃ t, Replay s.rip (continuation s) u (selfTrace s.rip) t ∧
+       Checkpoint d s t r 96 ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s)) := by
   have run := Checkpoint.decide_self v resume h loan (inputAt l (reader s) q) exit result
   rcases run with ⟨ok,t,path,next,mem⟩ | ⟨skip,t,path,restored,mem⟩
   · exact .inl ⟨⟨endpoint,port,hit,ok⟩,t,path,next,mem,

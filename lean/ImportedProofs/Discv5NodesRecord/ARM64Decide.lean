@@ -19,7 +19,7 @@ open Discv5.OnAddNode.ARM64 (reader)
 
 variable {r : ENRDecode.CheckedRecord}
 
-theorem Checkpoint.decide_distance (v : l.Valid) (resume : Checkpoint d s u r 65)
+theorem Checkpoint.decide_distance (_v : l.Valid) (resume : Checkpoint d s u r 65)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     (i : Input)
     (count : u.mem.canRead (l.request.base+136#64) 1 = true)
@@ -32,9 +32,9 @@ theorem Checkpoint.decide_distance (v : l.Valid) (resume : Checkpoint d s u r 65
       (∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0) ∧
       ((requested i.request (decodedId r) = true ∧
         ∃ t, Replay s.pc (continuation s) u tr t ∧ Checkpoint d s t r 73 ∧ t.mem = u.mem) ∨
-       (reference decompressKey verifySignature i l.descriptor = ignored i ∧
-        ∃ t, Replay s.pc (continuation s) u (tr ++ finishTrace s) t ∧
-          Restored s t ∧ t.mem = u.mem)) := by
+       (Bypass i r ∧
+        ∃ t, Replay s.pc (continuation s) u tr t ∧
+          Checkpoint d s t r 112 ∧ t.mem = u.mem)) := by
   obtain ⟨reads,t,run,steps,next,mem,access⟩ := resume.scan h loan count halfwords result
   refine ⟨reads,steps,access,?_⟩
   cases hit : requested i.request (decodedId r) with
@@ -43,19 +43,17 @@ theorem Checkpoint.decide_distance (v : l.Valid) (resume : Checkpoint d s u r 65
     exact .inl ⟨rfl,t,run,next,mem⟩
   | false =>
     rw [hit] at next run
-    obtain ⟨z,tail,done,same⟩ := Checkpoint.leave next v h loan
-    exact .inr ⟨Descriptor.bypassed (d := d) resume.ok (.distance hit),
-      z,run.append tail,done,same.trans mem⟩
+    exact .inr ⟨.distance hit,t,run,next,mem⟩
 
-theorem Checkpoint.decide_self (v : l.Valid) (resume : Checkpoint d s u r 79)
+theorem Checkpoint.decide_self (_v : l.Valid) (resume : Checkpoint d s u r 79)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     (i : Input)
     (result : u.readReg64 .x0 = (if decodedId r = i.table.localId then 1 else 0)) :
     (decodedId r ≠ i.table.localId ∧
      ∃ t, Replay s.pc (continuation s) u (selfTrace s.pc) t ∧ Checkpoint d s t r 80 ∧ t.mem = u.mem) ∨
-    (reference decompressKey verifySignature i l.descriptor = ignored i ∧
-     ∃ t, Replay s.pc (continuation s) u (selfTrace s.pc ++ finishTrace s) t ∧
-       Restored s t ∧ t.mem = u.mem) := by
+    (Bypass i r ∧
+     ∃ t, Replay s.pc (continuation s) u (selfTrace s.pc) t ∧
+       Checkpoint d s t r 112 ∧ t.mem = u.mem) := by
   have cursor : Cursor s 79 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   obtain ⟨run,pc⟩ := self_branch h.save cursor
   let t := selfStatus s.pc u
@@ -67,8 +65,7 @@ theorem Checkpoint.decide_self (v : l.Valid) (resume : Checkpoint d s u r 79)
       rw [if_pos same]
       decide
     rw [target] at next
-    obtain ⟨z,tail,done,mem⟩ := next.leave v h loan
-    exact .inr ⟨Descriptor.bypassed (d := d) resume.ok (.self same),z,run.append tail,done,mem⟩
+    exact .inr ⟨.self same,t,run,next,rfl⟩
   · have target : selfTarget (if decodedId r = i.table.localId then 1 else 0) = 80 := by
       rw [if_neg same]
       rfl

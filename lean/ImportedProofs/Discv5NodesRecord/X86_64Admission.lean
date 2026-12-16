@@ -43,8 +43,8 @@ theorem EndpointSite.check (site : EndpointSite d s u r)
       ((∃ t, Replay s.rip (continuation s) b (gateTrace l s.rip r) t ∧
           Checkpoint d s t r 49 ∧ Unchanged l (reader t) (reader s) ∧
           (endpointOf r).1 ≠ 0#64 ∧ 1024 < (endpointOf r).2.port.toNat) ∨
-       (∃ t, Replay s.rip (continuation s) b (gateTrace l s.rip r ++ finishTrace s) t ∧
-          ∀ q, Dropped l s t q)) := by
+       (∃ t, Replay s.rip (continuation s) b (gateTrace l s.rip r) t ∧
+          Checkpoint d s t r 96 ∧ Unchanged l (reader t) (reader s) ∧ ∀ i, Bypass i r)) := by
   obtain ⟨entry,b,trace,done,count,same,resume,_⟩ :=
     EndpointSite.run X86_64.discv5_enr_endpoint.equal site e.valid e.header.target e.header g.endpoint
   have stable := same.trans before
@@ -53,7 +53,7 @@ theorem EndpointSite.check (site : EndpointSite d s u r)
       g.exit with pass | reject
   · obtain ⟨t,path,next,mem,ok,port⟩ := pass
     exact .inl ⟨t,path,next,(unchanged_mem mem).trans stable,ok,port⟩
-  · obtain ⟨ref,t,path,restored,mem⟩ := reject
-    exact .inr ⟨t,path,fun _ => resume.retained.drop e.valid e.header mem restored stable (ref _)⟩
+  · obtain ⟨bad,t,path,next,mem⟩ := reject
+    exact .inr ⟨t,path,next,(unchanged_mem mem).trans stable,bad⟩
 
 end Discv5.NodesRecord.X86_64

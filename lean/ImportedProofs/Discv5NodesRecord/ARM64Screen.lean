@@ -32,16 +32,17 @@ theorem Checkpoint.screen_distance (resume : Checkpoint d s u r 61)
         ((requested q (decodedId r) = true ∧
           ∃ t, Replay s.pc (continuation s) b tr t ∧ Checkpoint d s t r 73 ∧
             Unchanged l (reader t) (reader s)) ∨
-         (∃ t, Replay s.pc (continuation s) b (tr ++ finishTrace s) t ∧ Dropped l s t q)) := by
+         (∃ t, Replay s.pc (continuation s) b tr t ∧ Checkpoint d s t r 112 ∧
+           Unchanged l (reader t) (reader s) ∧ Bypass (inputAt l (reader s) q) r)) := by
   obtain ⟨entry,b,trace,path,done,count,next,memAfter,same,result⟩ :=
     resume.measure e.valid e.header e.returnSite init before g.distance
   obtain ⟨reads,bound,range,branch⟩ :=
     Checkpoint.filter_distance e.valid next e.header e.returnSite same
       (next.reads _ _ g.count) (fun a h even => next.reads _ _ (g.halfwords a h even)) result
   refine ⟨entry,b,trace,path,done,count,next,memAfter,same,reads,bound,range,?_⟩
-  rcases branch with ⟨hit,t,scan,ready,_,stable⟩ | ⟨ref,t,scan,restored,mem,_⟩
+  rcases branch with ⟨hit,t,scan,ready,_,stable⟩ | ⟨bad,t,scan,last,_,stable⟩
   · exact .inl ⟨hit,t,scan,ready,stable⟩
-  · exact .inr ⟨t,scan,next.retained.drop e.valid e.header mem restored same ref⟩
+  · exact .inr ⟨t,scan,last,stable,bad⟩
 
 theorem Checkpoint.screen_self (resume : Checkpoint d s u r 73)
     (e : FrontLoad d s images) (g : AdmitLoad l s)
@@ -56,14 +57,15 @@ theorem Checkpoint.screen_self (resume : Checkpoint d s u r 73)
       ((Forward (inputAt l (reader s) q) r ∧
          ∃ t, Replay s.pc (continuation s) b (selfTrace s.pc) t ∧ Checkpoint d s t r 80 ∧
            Unchanged l (reader t) (reader s)) ∨
-       (∃ t, Replay s.pc (continuation s) b (selfTrace s.pc ++ finishTrace s) t ∧ Dropped l s t q)) := by
+       (∃ t, Replay s.pc (continuation s) b (selfTrace s.pc) t ∧ Checkpoint d s t r 112 ∧
+           Unchanged l (reader t) (reader s) ∧ Bypass (inputAt l (reader s) q) r)) := by
   obtain ⟨entry,b,trace,path,done,count,next,memAfter,same,result⟩ :=
     resume.compare_self e.valid e.header e.returnSite (resume.reads _ _ g.selfId)
       init before g.compareId
   refine ⟨entry,b,trace,path,done,count,next,memAfter,same,?_⟩
   rcases Checkpoint.filter_self e.valid next e.header e.returnSite same result endpoint port hit with
-    ⟨forward,t,tail,ready,_,stable⟩ | ⟨ref,t,tail,restored,mem,_⟩
+    ⟨forward,t,tail,ready,_,stable⟩ | ⟨bad,t,tail,last,_,stable⟩
   · exact .inl ⟨forward,t,tail,ready,stable⟩
-  · exact .inr ⟨t,tail,next.retained.drop e.valid e.header mem restored same ref⟩
+  · exact .inr ⟨t,tail,last,stable,bad⟩
 
 end Discv5.NodesRecord.ARM64

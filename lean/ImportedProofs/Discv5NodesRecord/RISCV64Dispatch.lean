@@ -39,7 +39,7 @@ theorem DecodeResume.dispatch (resume : DecodeResume d p base s u)
     (∃ t r, BodyReplay base (link s) u (selectTrace base ++ endpointTrace base) t ∧
       Unchanged l (reader p t) (reader p s) ∧ EndpointSite d p base s t r) ∨
     (∃ t, BodyReplay base (link s) u (selectTrace base ++ exitTrace s base) t ∧
-      ∀ q, Dropped l p s t q) := by
+      (∃ status, u.regs.get? .x10 = some status ∧ status ≠ 0#64) ∧ ∀ q, Dropped l p s t q) := by
   have same := resume.unchanged e.valid e.header distinct separate
   obtain ⟨status,reg,_⟩ := resume.result
   by_cases zero : status = 0#64
@@ -48,7 +48,7 @@ theorem DecodeResume.dispatch (resume : DecodeResume d p base s u)
     exact .inl ⟨t,r,path,(unchanged.unchanged e.valid).trans same,site⟩
   · obtain ⟨ref,t,path,live,mem,pc,_,sp,saved⟩ :=
       resume.reject e.valid e.header e.returnSite reg zero
-    exact .inr ⟨t,path,fun _ => (resume.retained e.valid).drop e.header mem
+    exact .inr ⟨t,path,⟨status,reg,zero⟩,fun _ => (resume.retained e.valid).drop e.header mem
       ⟨live,pc,sp,saved⟩ same (ref _)⟩
 
 end Discv5.NodesRecord.RISCV64

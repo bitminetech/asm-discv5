@@ -44,16 +44,14 @@ theorem EndpointResume.decide_port  (resume : EndpointResume d p base s u r)
     (∃ t, BodyReplay base (link s) u (gateTrace l base r) t ∧
       Checkpoint d p base s t r 75 ∧ t.mem = u.mem ∧ (endpointOf r).1 ≠ 0#64 ∧
       1024 < (endpointOf r).2.port.toNat) ∨
-    ((∀ i, reference decompressKey verifySignature i l.descriptor = ignored i) ∧
-      ∃ t, BodyReplay base (link s) u (gateTrace l base r ++ exitTrace s base) t ∧
-        Restored p s t ∧ t.mem = u.mem) := by
+    ((∀ i, Bypass i r) ∧
+      ∃ t, BodyReplay base (link s) u (gateTrace l base r) t ∧
+        Checkpoint d p base s t r 133 ∧ t.mem = u.mem) := by
   obtain ⟨a,run,next,same⟩ := resume.gate h loan grant
   rcases gate_site r with ⟨ok,present,high⟩ | ⟨exit,bad⟩
   · rw [ok] at next
     exact .inl ⟨a,run,next,same,present,high⟩
   · rw [exit] at next
-    obtain ⟨t,tail,done,mem⟩ := next.leave h loan
-    exact .inr ⟨fun i => Descriptor.bypassed (d := d) resume.ok (bad i),
-      t,run.append tail,done,mem.trans same⟩
+    exact .inr ⟨bad,a,run,next,same⟩
 
 end Discv5.NodesRecord.RISCV64
