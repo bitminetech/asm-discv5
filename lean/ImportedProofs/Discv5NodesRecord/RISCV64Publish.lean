@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64EmitLoad
 import Equal.Discv5EmitFoundRISCV64
 import Equal.Discv5ActionRISCV64
 import Equal.Discv5ZeroRISCV64
@@ -36,8 +37,10 @@ theorem Buffered.publish (resume : Buffered d p base s u r 116) (v : l.Valid)
     (init : Initial l (reader p s) q)
     (before : Unchanged l (reader p u) (reader p s))
     {idx : Nat} (slot : l.lookupIndex = some idx)
-    (entry : EmitFound.RISCV64.Entry p l.actions.size (sendEmit l base u) (childPC base .emit)) :
+    (ready : QueueReady l (reader p s))
+    (load : EmitLoad l p s base) :
     let c := (sendEmit l base u)
+    EmitFound.RISCV64.Entry p l.actions.size c (childPC base .emit) ∧
     ∃ t trace, BodyReplay base (link s) u (emitTrace base) c ∧
       EmitFound.RISCV64.Completed (childPC base .emit) c t trace ∧
       trace.length ≤ 5000 ∧
@@ -49,13 +52,13 @@ theorem Buffered.publish (resume : Buffered d p base s u r 116) (v : l.Valid)
       peerCount (reader p t) l.lookup ≤ 16 ∧
       lookupAt (reader p t) l.lookup = lookupAt (reader p s) l.lookup := by
   obtain ⟨buf,cap,used⟩ := Buffered.queue (base := base) v init before
-  have run := Buffered.emit RISCV64.discv5_emit_found.equal resume v h loan aligned apart buf cap entry
+  have run := Buffered.emit RISCV64.discv5_emit_found.equal resume v h loan aligned apart buf cap ready used load
   generalize sendEmit l base u = child at run buf cap used ⊢
-  obtain ⟨t,trace,path,done,bound,next,same,identity,result⟩ := run
+  obtain ⟨entry,t,trace,path,done,bound,next,same,identity,result⟩ := run
   have row := same.before_lookup v init slot before
   have limit : peerCount (reader p t) l.lookup ≤ 16 := by
     rw [lookup_count (l := l) (m := reader p t) (n := reader p s) (congrArg Lookup.active row)]
     exact init.limit idx slot
-  exact ⟨t,trace,path,done,bound,next,same,identity,result,buf,cap,used,limit,row⟩
+  exact ⟨entry,t,trace,path,done,bound,next,same,identity,result,buf,cap,used,limit,row⟩
 
 end Discv5.NodesRecord.RISCV64

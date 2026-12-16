@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64EmitLoad
 import ImportedProofs.Discv5NodesRecord.ARM64Search
 import ImportedProofs.Discv5ENRDecode.CanonicalRecord
 import Proofs.Discv5NodesRecordARM64EmitFrame
@@ -29,8 +30,11 @@ theorem Buffered.emit (proof : Equal EmitFound.ARM64.requirements)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
     (bufferAt : Action.ARM64.buffer (sendEmit l s.pc u) = l.actions.base)
     (capacity : Action.ARM64.capacity (sendEmit l s.pc u) = l.actions.size)
-    (entry : EmitFound.ARM64.Entry l.actions.size (sendEmit l s.pc u)) :
+    (ready : QueueReady l (reader s))
+    (used : Action.ARM64.used (sendEmit l s.pc u) = usedAt l (reader s))
+    (load : EmitLoad l s) :
     let c := (sendEmit l s.pc u)
+    EmitFound.ARM64.Entry l.actions.size c ∧
     ∃ t trace, Replay s.pc (continuation s) u (emitTrace s.pc) c ∧
       EmitFound.ARM64.Completed c t trace ∧
       trace.length ≤ 3046 ∧
@@ -44,6 +48,10 @@ theorem Buffered.emit (proof : Equal EmitFound.ARM64.requirements)
   have scratch : EmitFound.ARM64.scratch c = l.workspace.base := rfl
   have kept : Retained l s c := ⟨resume.retained.cells,resume.retained.perm⟩
   have resident : Resident d r c.mem.read8 := resume.resident
+  have entry : EmitFound.ARM64.Entry l.actions.size c :=
+    emit_access (r := r) v h load kept resume.reads rfl rfl resume.sp scratch
+      small encoded resident.raw ready bufferAt capacity used resume.live
+  refine ⟨entry,?_⟩
   have cache := (emit_cache (l := l) (s := c) (r := r) scratch small encoded resident.raw).1
   have identity := emit_identity (l := l) (s := c) scratch resident.pub
   obtain ⟨t,trace,done,steps,result,abi,perm,_,_⟩ :=

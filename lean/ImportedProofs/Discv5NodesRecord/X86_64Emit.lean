@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64EmitLoad
 import ImportedProofs.Discv5NodesRecord.X86_64Search
 import ImportedProofs.Discv5ENRDecode.CanonicalRecord
 import Proofs.Discv5NodesRecordX86_64EmitFrame
@@ -36,8 +37,11 @@ theorem Buffered.emit (proof : Equal EmitFound.X86_64.requirements)
     {g : EmitFound.X86_64.Grants} (valid : canonical (childPC s.rip .emit) = true)
     (bufferAt : Action.X86_64.buffer (sendEmit l s.rip u) = l.actions.base)
     (capacity : Action.X86_64.capacity (sendEmit l s.rip u) = l.actions.size)
-    (entry : EmitFound.X86_64.Entry g l.actions.size (sendEmit l s.rip u)) :
+    (ready : QueueReady l (reader s))
+    (used : Action.X86_64.used (sendEmit l s.rip u) = usedAt l (reader s))
+    (load : EmitLoad l g s) :
     let c := (sendEmit l s.rip u)
+    EmitFound.X86_64.Entry g l.actions.size c ∧
     ∃ t trace, Replay s.rip (continuation s) u (emitTrace l s.rip) c ∧
       EmitFound.X86_64.Completed c t trace ∧
       trace.length ≤ 1000 ∧
@@ -62,14 +66,22 @@ theorem Buffered.emit (proof : Equal EmitFound.X86_64.requirements)
   obtain ⟨sp0,w0,q0,r0,b0,ambient0,scratch⟩ := machine
   have pushed : Linked l u c (sitePC s.rip 87) := by
     exact congrArg (fun addr => u.mem.writeSize .q addr (sitePC s.rip 87)) link
-  generalize hc : sendEmit l s.rip u = child at bufferAt capacity entry path
+  have pcIn : c.rip = childPC s.rip .emit := rfl
+  have liveIn : c.ms = none := resume.live
+  generalize hc : sendEmit l s.rip u = child at bufferAt capacity used path
   change c = child at hc
-  rw [hc] at sp0 w0 q0 r0 b0 ambient0 scratch pushed ⊢
+  rw [hc] at sp0 w0 q0 r0 b0 ambient0 scratch pushed pcIn liveIn ⊢
   have kept : Retained d s child := ⟨fun a out =>
     (pushed.outside v h.target a out.link).trans (resume.retained.cells a out)⟩
   have prior : DataSame l (reader child) (reader u) :=
     fun a hit => pushed.outside v h.target a (hit.link v)
   have resident := prior.resident v resume.ok resume.resident
+  have df : child.flags.df = s.flags.df :=
+    congrArg (fun z => z.2.2.2.2.2) ((platform_of_node ambient0).trans resume.platform)
+  have entry : EmitFound.X86_64.Entry g l.actions.size child :=
+    emit_access (r := r) v h load kept df pcIn (pushed.emit_return sp0) sp0 scratch
+      small encoded resident.raw ready bufferAt capacity used liveIn
+  refine ⟨entry,?_⟩
   have cache := (emit_cache (l := l) (s := child) (r := r) scratch small encoded resident.raw).1
   have identity := emit_identity (l := l) (s := child) scratch resident.pub
   obtain ⟨t,trace,done,steps,result,abi,_,_,_,_⟩ :=

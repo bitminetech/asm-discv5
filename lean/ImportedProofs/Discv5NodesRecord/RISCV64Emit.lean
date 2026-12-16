@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64EmitLoad
 import ImportedProofs.Discv5NodesRecord.RISCV64Search
 import ImportedProofs.Discv5ENRDecode.CanonicalRecord
 import Proofs.Discv5NodesRecordRISCV64EmitFrame
@@ -34,8 +35,11 @@ theorem Buffered.emit (proof : Equal EmitFound.RISCV64.requirements)
       l.childStack.Contains b ∨ l.actions.Contains b → p.physical a ≠ p.physical b)
     (bufferAt : Action.RISCV64.buffer p (sendEmit l base u) = l.actions.base)
     (capacity : Action.RISCV64.capacity p (sendEmit l base u) = l.actions.size)
-    (entry : EmitFound.RISCV64.Entry p l.actions.size (sendEmit l base u) (childPC base .emit)) :
+    (ready : QueueReady l (reader p s))
+    (used : Action.RISCV64.used p (sendEmit l base u) = usedAt l (reader p s))
+    (load : EmitLoad l p s base) :
     let c := (sendEmit l base u)
+    EmitFound.RISCV64.Entry p l.actions.size c (childPC base .emit) ∧
     ∃ t trace, BodyReplay base (link s) u (emitTrace base) c ∧
       EmitFound.RISCV64.Completed (childPC base .emit) c t trace ∧
       trace.length ≤ 5000 ∧
@@ -60,6 +64,13 @@ theorem Buffered.emit (proof : Equal EmitFound.RISCV64.requirements)
   have scratch : Action.RISCV64.argScratch c = l.workspace.base := by simp [Action.RISCV64.argScratch,work]
   have kept : Retained l p base s c := ⟨resume.retained.cells⟩
   have resident : Resident d r (view p c).byteAt := resume.resident
+  have before := after_local resume.live kc (show c.mem = u.mem from rfl)
+  have captures := (resume.spareReady.of_eq other).saved ret (req.trans resume.request)
+    (row.trans resume.lookup) buf (workAt.trans resume.work)
+  have entry : EmitFound.RISCV64.Entry p l.actions.size c (childPC base .emit) :=
+    emit_access (r := r) v h load kept before (read_put _ _ _) ret (sp.trans resume.sp) scratch
+      small encoded resident.raw ready bufferAt capacity used work captures
+  refine ⟨entry,?_⟩
   have cache := (emit_cache (p := p) (l := l) (s := c) (r := r) scratch small encoded resident.raw).1
   have identity := emit_identity (p := p) (l := l) (s := c) scratch resident.pub
   obtain ⟨t,trace,done,steps,result,abi,ram,_,preserve⟩ :=
@@ -69,7 +80,6 @@ theorem Buffered.emit (proof : Equal EmitFound.RISCV64.requirements)
   have data : InputsSame l (reader p t) (reader p u) := same
   have peer := data.peer v resume.peer
   have live := EmitRISCV64.platform (p := p) preserve ram
-  have before := after_local resume.live kc (show c.mem = u.mem from rfl)
   have pc : t.regs.get? .PC = some (sitePC base 118) := by simpa [link,ret] using abi.1
   have gprs := abi.2.2
   exact ⟨t,trace,path,done,steps,⟨⟨resume.ok,data.resident v resume.ok resume.resident,keep,pc,
