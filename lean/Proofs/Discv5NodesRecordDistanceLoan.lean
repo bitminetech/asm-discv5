@@ -35,10 +35,51 @@ theorem decoded_span : Inside (⟨l.output.base,32⟩ : Region) l.output := by
 
 end Layout
 
+/-- Addresses visited up to and including the first matching distance.
+    Spare halfwords past the counted list are never part of the trace. -/
+def searchReads (l : Layout) (needle : Address) (i : Nat) : List Nat → List Address
+  | [] => []
+  | x :: xs => distancePtr l i ::
+      (if x = needle.toNat then [] else searchReads l needle (i+1) xs)
+
+def distanceReads (l : Layout) (q : Request) (r : ENRDecode.CheckedRecord) :=
+  searchReads l (BitVec.ofNat 64 (LogDistance.reference q.responder (decodedId r))) 0 q.distances
+
+theorem DistancesAt.reads {l : Layout} {m : OnAddNode.Bytes} {i : Nat} {xs : List Nat}
+    {needle : Address} {tr : List Address} {out : Bool} (data : DistancesAt l m i xs)
+    (scan : Scan m needle (BitVec.ofNat 64 xs.length) (distancePtr l i) tr out) :
+    tr = searchReads l needle i xs := by
+  induction xs generalizing i tr out with
+  | nil =>
+    change Scan m needle 0 _ tr out at scan
+    cases scan with
+    | done => rfl
+    | hit nz _ => exact False.elim (nz rfl)
+    | step nz _ _ => exact False.elim (nz rfl)
+  | cons x xs ih =>
+    have fit := data.room
+    rw [List.length_cons] at fit scan
+    have cmp : half m (distancePtr l i) = needle ↔ x = needle.toNat := by
+      rw [← data.head]
+      exact ⟨fun h => congrArg BitVec.toNat h, BitVec.eq_of_toNat_eq⟩
+    generalize hk : BitVec.ofNat 64 (xs.length+1) = k at scan
+    cases scan with
+    | done =>
+      have z := congrArg BitVec.toNat hk
+      rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)] at z
+      change _ = 0 at z
+      omega
+    | hit _ eq => rw [searchReads,if_pos (cmp.mp eq)]
+    | step _ ne next =>
+      rw [searchReads,if_neg (mt cmp.mpr ne)]
+      rw [← hk,BitVec.ofNat_add,show BitVec.ofNat 64 1 = (1 : Address) from rfl,
+        BitVec.add_sub_cancel,← distancePtr_succ] at next
+      exact congrArg (List.cons _) (ih data.tail next)
+
 structure DistanceScan (l : Layout) (m : OnAddNode.Bytes) (q : Request)
     (r : ENRDecode.CheckedRecord) (word : Address) : Prop where
   value : word = BitVec.ofNat 64 (LogDistance.reference q.responder (decodedId r))
-  scan : ∃ tr, Scan m word ((m (l.request.base+136)).zeroExtend 64) (l.request.base+140) tr
+  scan : ∃ tr, tr = distanceReads l q r ∧ Scan m word ((m (l.request.base+136)).zeroExtend 64) (l.request.base+140) tr
       (requested q (decodedId r)) ∧ tr.length ≤ 3 ∧
       ∀ p ∈ tr, Inside (⟨p,2⟩ : Region) l.request ∧ p.toNat % 2 = 0
 
@@ -47,6 +88,11 @@ theorem distance_scan {l : Layout} {m : OnAddNode.Bytes} {q : Request}
     (result : word = BitVec.ofNat 64 (LogDistance.reference q.responder (decodedId r))) :
     DistanceScan l m q r word := by
   subst word
-  exact ⟨rfl,a.search (decodedId r) v⟩
+  obtain ⟨tr,scan,rest⟩ := a.search (decodedId r) v
+  refine ⟨rfl,tr,?_,scan,rest⟩
+  have count : (m (l.request.base+136)).zeroExtend 64 = BitVec.ofNat 64 q.distances.length := by
+    rw [← a.count,BitVec.ofNat_toNat]
+  rw [count] at scan
+  exact a.distances.reads scan
 
 end Discv5.NodesRecord

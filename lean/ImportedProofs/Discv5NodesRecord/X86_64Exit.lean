@@ -42,14 +42,14 @@ theorem EndpointResume.decide_port (_v : l.Valid)  (resume : EndpointResume d s 
     (∃ t, Replay s.rip (continuation s) u (gateTrace l s.rip r) t ∧
       Checkpoint d s t r 49 ∧ t.mem = u.mem ∧ (endpointOf r).1 ≠ 0#64 ∧
       1024 < (endpointOf r).2.port.toNat) ∨
-    ((∀ i, Bypass i r) ∧
+    (¬HasEndpoint r ∧ (∀ i, Bypass i r) ∧
       ∃ t, Replay s.rip (continuation s) u (gateTrace l s.rip r) t ∧
         Checkpoint d s t r 96 ∧ t.mem = u.mem) := by
   obtain ⟨a,run,next,same⟩ := resume.gate h loan canonicalExit
-  rcases gate_site r with ⟨ok,present,high⟩ | ⟨exit,bad⟩
+  rcases gate_site r with ⟨ok,present,high⟩ | ⟨exit,closed,bad⟩
   · rw [ok] at next
     exact .inl ⟨a,run,next,same,present,high⟩
   · rw [exit] at next
-    exact .inr ⟨bad,a,run,next,same⟩
+    exact .inr ⟨closed,bad,a,run,next,same⟩
 
 end Discv5.NodesRecord.X86_64

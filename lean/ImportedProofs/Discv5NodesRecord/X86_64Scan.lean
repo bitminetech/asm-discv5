@@ -52,12 +52,12 @@ theorem Checkpoint.scan (resume : Checkpoint d s u r 52)
     (result : DistanceScan l u.mem.read q r u.regs.rax) :
     ∃ reads t, let tr := scanStartTrace s.rip l.request.base ++
         scanTrace s.rip reads (requested q (decodedId r))
-      Replay s.rip (continuation s) u tr t ∧ tr.length ≤ 28 ∧
+      reads = distanceReads l q r ∧ Replay s.rip (continuation s) u tr t ∧ tr.length ≤ 28 ∧
       Checkpoint d s t r (scanExit (requested q (decodedId r))) ∧ t.mem = u.mem ∧
       ∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0 := by
   have cursor : Cursor s 52 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
-  obtain ⟨reads,t,run,steps,next,fixed,access⟩ :=
+  obtain ⟨reads,t,publicReads,run,steps,next,fixed,access⟩ :=
     requested_run h.save cursor resume.request exit hitPC back result
-  exact ⟨reads,t,run,steps,resume.after_scan fixed next,congrArg Prod.fst fixed,access⟩
+  exact ⟨reads,t,publicReads,run,steps,resume.after_scan fixed next,congrArg Prod.fst fixed,access⟩
 
 end Discv5.NodesRecord.X86_64

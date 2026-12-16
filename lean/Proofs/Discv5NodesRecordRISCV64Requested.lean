@@ -30,10 +30,10 @@ theorem requested_run {l : Layout} {q : Request} {r : ENRDecode.CheckedRecord}
       ∀ t, Kept s t → t.mem = s.mem → HalfRead p t a)
     (result : DistanceScan l (view p s).byteAt q r needle) :
     ∃ reads t, let tr := scanStartTrace base l.request.base ++ scanTrace base reads (requested q (decodedId r))
-      BodyReplay base stop s tr t ∧ tr.length ≤ 21 ∧
+      reads = distanceReads l q r ∧ BodyReplay base stop s tr t ∧ tr.length ≤ 21 ∧
       t.regs.get? .PC = some (sitePC base (scanExit (requested q (decodedId r)))) ∧ Kept s t ∧ t.mem = s.mem ∧
       scanFrame t = scanFrame s ∧ ∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0 := by
-  obtain ⟨reads,scan,bound,permissions⟩ := result.scan
+  obtain ⟨reads,publicReads,scan,bound,permissions⟩ := result.scan
   obtain ⟨start,first,cur⟩ := scan_start region pc request count
   let a := scanStart p s base l.request.base
   have ready (t : Machine) (h : Kept a t) (m : t.mem = a.mem) : Ready p t base stop :=
@@ -49,7 +49,7 @@ theorem requested_run {l : Layout} {q : Request} {r : ENRDecode.CheckedRecord}
   have pointer : a.regs.get? .x7 = some (l.request.base+140) := advance_value _ _ _ _ (by decide)
   obtain ⟨t,run,done,frame,mem,fixed⟩ := scan_run scan ready cur rfl value n pointer
     (fun addr hit u h eq => halfwords addr (permissions addr hit).1 (permissions addr hit).2 u (first.trans h) eq)
-  refine ⟨reads,t,start.append run,?_,done,first.trans frame,mem,
+  refine ⟨reads,t,publicReads,start.append run,?_,done,first.trans frame,mem,
     fixed.trans (scan_start_frame _ _ _ _),permissions⟩
   rw [List.length_append]
   have := scan_bound base reads (requested q (decodedId r))

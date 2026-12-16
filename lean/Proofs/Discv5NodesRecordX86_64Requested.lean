@@ -15,13 +15,13 @@ theorem requested_run {l : Layout} {q : Request} {r : ENRDecode.CheckedRecord}
     (result : DistanceScan l s.mem.read q r s.regs.rax) :
     ∃ reads t, let tr := scanStartTrace initial.rip l.request.base ++
         scanTrace initial.rip reads (requested q (decodedId r))
-      Replay initial.rip (continuation initial) s tr t ∧ tr.length ≤ 28 ∧
+      reads = distanceReads l q r ∧ Replay initial.rip (continuation initial) s tr t ∧ tr.length ≤ 28 ∧
       Cursor initial (scanExit (requested q (decodedId r))) t ∧ scanFrame t = scanFrame s ∧
       ∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0 := by
-  obtain ⟨reads,scan,bound,permissions⟩ := result.scan
+  obtain ⟨reads,publicReads,scan,bound,permissions⟩ := result.scan
   obtain ⟨start,cur⟩ := scan_start entry cursor request
   obtain ⟨t,run,done,frame⟩ := scan_run entry exit hitPC back scan cur rfl rfl rfl rfl
-  refine ⟨reads,t,start.append run,?_,done,frame,permissions⟩
+  refine ⟨reads,t,publicReads,start.append run,?_,done,frame,permissions⟩
   rw [List.length_append]
   have := scan_bound initial.rip reads (requested q (decodedId r))
   change 2 + _ ≤ 28

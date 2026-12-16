@@ -30,20 +30,20 @@ theorem Checkpoint.screen_distance (resume : Checkpoint d p base s u r 75)
       Checkpoint d p base s b r 80 ∧ b.mem = c.mem ∧ Unchanged l (reader p b) (reader p s) ∧
       ∃ reads, let tr := scanStartTrace base l.request.base ++
           scanTrace base reads (requested q (decodedId r))
-        tr.length ≤ 21 ∧
+        reads = distanceReads l q r ∧ tr.length ≤ 21 ∧
         (∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0) ∧
         ((requested q (decodedId r) = true ∧
           ∃ t, BodyReplay base (link s) b tr t ∧ Checkpoint d p base s t r 88 ∧
             Unchanged l (reader p t) (reader p s)) ∨
          (∃ t, BodyReplay base (link s) b tr t ∧ Checkpoint d p base s t r 133 ∧
-           Unchanged l (reader p t) (reader p s) ∧ Bypass (inputAt l (reader p s) q) r)) := by
+           Unchanged l (reader p t) (reader p s) ∧ requested q (decodedId r) = false)) := by
   obtain ⟨entry,b,trace,word,path,done,count,next,memAfter,same,arg,result⟩ :=
     resume.measure e.valid e.header e.returnSite g.distPC init before g.distance
-  obtain ⟨reads,bound,range,branch⟩ :=
+  obtain ⟨reads,publicReads,bound,range,branch⟩ :=
     Checkpoint.filter_distance next e.header e.returnSite same
       arg (g.count _ next.live)
       (fun a h even t k m => g.halfwords a h even t (after_local next.live k m)) result
-  refine ⟨entry,b,trace,path,done,count,next,memAfter,same,reads,bound,range,?_⟩
+  refine ⟨entry,b,trace,path,done,count,next,memAfter,same,reads,publicReads,bound,range,?_⟩
   rcases branch with ⟨hit,t,scan,ready,_,stable⟩ | ⟨bad,t,scan,last,_,stable⟩
   · exact .inl ⟨hit,t,scan,ready,stable⟩
   · exact .inr ⟨t,scan,last,stable,bad⟩
@@ -62,7 +62,7 @@ theorem Checkpoint.screen_self (resume : Checkpoint d p base s u r 88)
          ∃ t, BodyReplay base (link s) b (selfTrace base) t ∧ Checkpoint d p base s t r 96 ∧
            Unchanged l (reader p t) (reader p s)) ∨
        (∃ t, BodyReplay base (link s) b (selfTrace base) t ∧ Checkpoint d p base s t r 133 ∧
-           Unchanged l (reader p t) (reader p s) ∧ Bypass (inputAt l (reader p s) q) r)) := by
+           Unchanged l (reader p t) (reader p s) ∧ decodedId r = (inputAt l (reader p s) q).table.localId)) := by
   obtain ⟨entry,b,trace,path,done,count,next,memAfter,same,result⟩ :=
     resume.compare_self e.valid e.header e.returnSite (g.selfId _ resume.live) g.selfPC
       init before g.compareId

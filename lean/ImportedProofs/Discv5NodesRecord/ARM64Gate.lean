@@ -49,16 +49,19 @@ def gateTrace (l : Layout) (base : Address) (r : ENRDecode.CheckedRecord) :=
 def gateSite (r : ENRDecode.CheckedRecord) : Site :=
   if (endpointOf r).1 ≠ 0#64 then portTarget (endpointOf r).2.port else 112
 
+def HasEndpoint (r : ENRDecode.CheckedRecord) : Prop :=
+  (endpointOf r).1 ≠ 0#64 ∧ 1024 < (endpointOf r).2.port.toNat
+
 theorem gate_site (r : ENRDecode.CheckedRecord) :
     gateSite r = 61 ∧ (endpointOf r).1 ≠ 0#64 ∧ 1024 < (endpointOf r).2.port.toNat ∨
-    gateSite r = 112 ∧ ∀ i, Bypass i r := by
+    gateSite r = 112 ∧ ¬HasEndpoint r ∧ ∀ i, Bypass i r := by
   by_cases present : (endpointOf r).1 ≠ 0#64
   · rw [gateSite,if_pos present,portTarget]
     by_cases high : 1024 < (endpointOf r).2.port.toNat
     · exact .inl ⟨if_pos high,present,high⟩
-    · exact .inr ⟨if_neg high,fun _ => .port (Nat.le_of_not_gt high)⟩
+    · exact .inr ⟨if_neg high,fun h => high h.2,fun _ => .port (Nat.le_of_not_gt high)⟩
   · rw [gateSite,if_neg present]
-    exact .inr ⟨rfl,fun _ => .endpoint (not_not.mp present)⟩
+    exact .inr ⟨rfl,fun h => present h.1,fun _ => .endpoint (not_not.mp present)⟩
 
 theorem EndpointResume.gate (resume : EndpointResume d s u r)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)

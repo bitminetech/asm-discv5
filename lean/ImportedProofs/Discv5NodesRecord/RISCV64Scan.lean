@@ -59,13 +59,13 @@ theorem Checkpoint.scan (resume : Checkpoint d p base s u r 80)
     (result : DistanceScan l (view p u).byteAt q r needle) :
     ∃ reads t, let tr := scanStartTrace base l.request.base ++
         scanTrace base reads (requested q (decodedId r))
-      BodyReplay base (link s) u tr t ∧ tr.length ≤ 21 ∧
+      reads = distanceReads l q r ∧ BodyReplay base (link s) u tr t ∧ tr.length ≤ 21 ∧
       Checkpoint d p base s t r (scanExit (requested q (decodedId r))) ∧ t.mem = u.mem ∧
       ∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0 := by
   have ready (t : Machine) (kept : Kept u t) (mem : t.mem = u.mem) : Ready p t base (link s) :=
     h.ready (after_local resume.live kept mem) (image_same (resume.retained.image h loan) mem)
-  obtain ⟨reads,t,run,steps,pc,kept,mem,fixed,access⟩ :=
+  obtain ⟨reads,t,publicReads,run,steps,pc,kept,mem,fixed,access⟩ :=
     requested_run ready resume.pc resume.request arg count halfwords result
-  exact ⟨reads,t,run,steps,resume.after_scan fixed pc kept mem,mem,access⟩
+  exact ⟨reads,t,publicReads,run,steps,resume.after_scan fixed pc kept mem,mem,access⟩
 
 end Discv5.NodesRecord.RISCV64

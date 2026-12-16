@@ -27,19 +27,19 @@ theorem Checkpoint.screen_distance (resume : Checkpoint d s u r 49)
       Checkpoint d s b r 52 ∧ b.mem = c.mem ∧ Unchanged l (reader b) (reader s) ∧
       ∃ reads, let tr := scanStartTrace s.rip l.request.base ++
           scanTrace s.rip reads (requested q (decodedId r))
-        tr.length ≤ 28 ∧
+        reads = distanceReads l q r ∧ tr.length ≤ 28 ∧
         (∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0) ∧
         ((requested q (decodedId r) = true ∧
           ∃ t, Replay s.rip (continuation s) b tr t ∧ Checkpoint d s t r 62 ∧
             Unchanged l (reader t) (reader s)) ∨
          (∃ t, Replay s.rip (continuation s) b tr t ∧ Checkpoint d s t r 96 ∧
-           Unchanged l (reader t) (reader s) ∧ Bypass (inputAt l (reader s) q) r)) := by
+           Unchanged l (reader t) (reader s) ∧ requested q (decodedId r) = false)) := by
   obtain ⟨entry,b,trace,path,done,count,next,memAfter,same,result⟩ :=
     resume.measure e.valid e.header e.returnSite g.distPC init before g.distance
-  obtain ⟨reads,bound,range,branch⟩ :=
+  obtain ⟨reads,publicReads,bound,range,branch⟩ :=
     Checkpoint.filter_distance e.valid next e.header e.returnSite same
       g.exit g.hitPC g.back result
-  refine ⟨entry,b,trace,path,done,count,next,memAfter,same,reads,bound,range,?_⟩
+  refine ⟨entry,b,trace,path,done,count,next,memAfter,same,reads,publicReads,bound,range,?_⟩
   rcases branch with ⟨hit,t,scan,ready,_,stable⟩ | ⟨bad,t,scan,last,_,stable⟩
   · exact .inl ⟨hit,t,scan,ready,stable⟩
   · exact .inr ⟨t,scan,last,stable,bad⟩
@@ -58,7 +58,7 @@ theorem Checkpoint.screen_self (resume : Checkpoint d s u r 62)
          ∃ t, Replay s.rip (continuation s) b (selfTrace s.rip) t ∧ Checkpoint d s t r 69 ∧
            Unchanged l (reader t) (reader s)) ∨
        (∃ t, Replay s.rip (continuation s) b (selfTrace s.rip) t ∧ Checkpoint d s t r 96 ∧
-           Unchanged l (reader t) (reader s) ∧ Bypass (inputAt l (reader s) q) r)) := by
+           Unchanged l (reader t) (reader s) ∧ decodedId r = (inputAt l (reader s) q).table.localId)) := by
   obtain ⟨entry,b,trace,path,done,count,next,memAfter,same,result⟩ :=
     resume.compare_self e.valid e.header e.returnSite g.selfPC
       init before g.compareId

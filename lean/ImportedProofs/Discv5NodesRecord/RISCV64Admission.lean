@@ -52,7 +52,7 @@ theorem EndpointSite.check (site : EndpointSite d p base s u r)
           Checkpoint d p base s t r 75 ∧ Unchanged l (reader p t) (reader p s) ∧
           (endpointOf r).1 ≠ 0#64 ∧ 1024 < (endpointOf r).2.port.toNat) ∨
        (∃ t, BodyReplay base (link s) b (gateTrace l base r) t ∧
-          Checkpoint d p base s t r 133 ∧ Unchanged l (reader p t) (reader p s) ∧ ∀ i, Bypass i r)) := by
+          Checkpoint d p base s t r 133 ∧ Unchanged l (reader p t) (reader p s) ∧ ¬HasEndpoint r ∧ ∀ i, Bypass i r)) := by
   have apart (a b : Address) (fixed : FixedByte l a) (hit : l.endpointBuffer.Contains b)
       (eqAddr : p.physical b = p.physical a) : False := by
     have same := g.distinct a b fixed ((Layout.view_inside e.valid).2 b
@@ -66,7 +66,7 @@ theorem EndpointSite.check (site : EndpointSite d p base s u r)
       (fun t k m => g.port t (after_local resume.live k m)) with pass | reject
   · obtain ⟨t,path,next,mem,ok,port⟩ := pass
     exact .inl ⟨t,path,next,(unchanged_mem mem).trans stable,ok,port⟩
-  · obtain ⟨bad,t,path,next,mem⟩ := reject
-    exact .inr ⟨t,path,next,(unchanged_mem mem).trans stable,bad⟩
+  · obtain ⟨closed,bad,t,path,next,mem⟩ := reject
+    exact .inr ⟨t,path,next,(unchanged_mem mem).trans stable,closed,bad⟩
 
 end Discv5.NodesRecord.RISCV64

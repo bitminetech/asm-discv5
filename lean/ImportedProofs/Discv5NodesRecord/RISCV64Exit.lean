@@ -44,14 +44,14 @@ theorem EndpointResume.decide_port  (resume : EndpointResume d p base s u r)
     (∃ t, BodyReplay base (link s) u (gateTrace l base r) t ∧
       Checkpoint d p base s t r 75 ∧ t.mem = u.mem ∧ (endpointOf r).1 ≠ 0#64 ∧
       1024 < (endpointOf r).2.port.toNat) ∨
-    ((∀ i, Bypass i r) ∧
+    (¬HasEndpoint r ∧ (∀ i, Bypass i r) ∧
       ∃ t, BodyReplay base (link s) u (gateTrace l base r) t ∧
         Checkpoint d p base s t r 133 ∧ t.mem = u.mem) := by
   obtain ⟨a,run,next,same⟩ := resume.gate h loan grant
-  rcases gate_site r with ⟨ok,present,high⟩ | ⟨exit,bad⟩
+  rcases gate_site r with ⟨ok,present,high⟩ | ⟨exit,closed,bad⟩
   · rw [ok] at next
     exact .inl ⟨a,run,next,same,present,high⟩
   · rw [exit] at next
-    exact .inr ⟨bad,a,run,next,same⟩
+    exact .inr ⟨closed,bad,a,run,next,same⟩
 
 end Discv5.NodesRecord.RISCV64

@@ -28,22 +28,22 @@ theorem Checkpoint.decide_distance (_v : l.Valid) (resume : Checkpoint d s u r 5
     (result : DistanceScan l u.mem.read i.request r u.regs.rax) :
     ∃ reads, let tr := scanStartTrace s.rip l.request.base ++
         scanTrace s.rip reads (requested i.request (decodedId r))
-      tr.length ≤ 28 ∧
+      reads = distanceReads l i.request r ∧ tr.length ≤ 28 ∧
       (∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0) ∧
       ((requested i.request (decodedId r) = true ∧
         ∃ t, Replay s.rip (continuation s) u tr t ∧ Checkpoint d s t r 62 ∧ t.mem = u.mem) ∨
-       (Bypass i r ∧
+       (requested i.request (decodedId r) = false ∧
         ∃ t, Replay s.rip (continuation s) u tr t ∧
           Checkpoint d s t r 96 ∧ t.mem = u.mem)) := by
-  obtain ⟨reads,t,run,steps,next,mem,access⟩ := resume.scan h loan exit hitPC back result
-  refine ⟨reads,steps,access,?_⟩
+  obtain ⟨reads,t,publicReads,run,steps,next,mem,access⟩ := resume.scan h loan exit hitPC back result
+  refine ⟨reads,publicReads,steps,access,?_⟩
   cases hit : requested i.request (decodedId r) with
   | true =>
     rw [hit] at next run
     exact .inl ⟨rfl,t,run,next,mem⟩
   | false =>
     rw [hit] at next run
-    exact .inr ⟨.distance hit,t,run,next,mem⟩
+    exact .inr ⟨rfl,t,run,next,mem⟩
 
 theorem Checkpoint.decide_self (_v : l.Valid) (resume : Checkpoint d s u r 67)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
@@ -51,7 +51,7 @@ theorem Checkpoint.decide_self (_v : l.Valid) (resume : Checkpoint d s u r 67)
     (result : u.regs.rax = (if decodedId r = i.table.localId then 1 else 0)) :
     (decodedId r ≠ i.table.localId ∧
      ∃ t, Replay s.rip (continuation s) u (selfTrace s.rip) t ∧ Checkpoint d s t r 69 ∧ t.mem = u.mem) ∨
-    (Bypass i r ∧
+    (decodedId r = i.table.localId ∧
      ∃ t, Replay s.rip (continuation s) u (selfTrace s.rip) t ∧
        Checkpoint d s t r 96 ∧ t.mem = u.mem) := by
   have cursor : Cursor s 67 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
@@ -65,7 +65,7 @@ theorem Checkpoint.decide_self (_v : l.Valid) (resume : Checkpoint d s u r 67)
       rw [if_pos same]
       decide
     rw [target] at next
-    exact .inr ⟨.self same,t,run,next,rfl⟩
+    exact .inr ⟨same,t,run,next,rfl⟩
   · have target : selfTarget (if decodedId r = i.table.localId then 1 else 0) = 69 := by
       rw [if_neg same]
       rfl

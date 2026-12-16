@@ -16,14 +16,14 @@ theorem requested_run {l : Layout} {q : Request} {r : ENRDecode.CheckedRecord}
     (result : DistanceScan l s.mem.read8 q r (s.readReg64 .x0)) :
     ∃ reads t, let tr := scanStartTrace initial.pc l.request.base ++
         scanTrace initial.pc reads (requested q (decodedId r))
-      Replay initial.pc (continuation initial) s tr t ∧ tr.length ≤ 21 ∧
+      reads = distanceReads l q r ∧ Replay initial.pc (continuation initial) s tr t ∧ tr.length ≤ 21 ∧
       Cursor initial (scanExit (requested q (decodedId r))) t ∧ scanFrame t = scanFrame s ∧
       ∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0 := by
-  obtain ⟨reads,scan,bound,permissions⟩ := result.scan
+  obtain ⟨reads,publicReads,scan,bound,permissions⟩ := result.scan
   obtain ⟨start,cur⟩ := scan_start entry cursor request count
   obtain ⟨t,run,done,frame⟩ := scan_run entry scan cur rfl rfl rfl rfl
     (fun a ha => halfwords a (permissions a ha).1 (permissions a ha).2)
-  refine ⟨reads,t,start.append run,?_,done,frame,permissions⟩
+  refine ⟨reads,t,publicReads,start.append run,?_,done,frame,permissions⟩
   rw [List.length_append]
   have := scan_bound initial.pc reads (requested q (decodedId r))
   change 2 + _ ≤ 21

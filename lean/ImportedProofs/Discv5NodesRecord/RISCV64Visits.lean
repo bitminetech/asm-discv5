@@ -76,18 +76,27 @@ variable {g : AdmitLoad l p base s} {w : WriteLoad d p base s}
 inductive FilterRun (r : ENRDecode.CheckedRecord) (q : Request) (g : AdmitLoad l p base s)
     (w : WriteLoad d p base s) (u : Machine) : FilterHistory → Machine → Prop where
   | port {b t ep} (gate : PortVisit d r g u b ep)
-      (exit : FilterExit d p base s q r b t) : FilterRun r q g w u (.port ep) t
+      (exit : FilterExit d p base s q r b t)
+      (choice : ¬HasEndpoint r) :
+      FilterRun r q g w u (.port ep) t
   | distance {b c t ep dist reads} (gate : PortVisit d r g u b ep)
       (scan : DistanceVisit d r q g b c dist reads)
-      (exit : FilterExit d p base s q r c t) : FilterRun r q g w u (.distance ep dist reads) t
+      (exit : FilterExit d p base s q r c t)
+      (choice : HasEndpoint r ∧ requested q (decodedId r) = false ∧ reads = distanceReads l q r) :
+      FilterRun r q g w u (.distance ep dist reads) t
   | localId {b c z t ep dist reads eq} (gate : PortVisit d r g u b ep)
       (scan : DistanceVisit d r q g b c dist reads) (check : SelfVisit d r g c z eq)
-      (exit : FilterExit d p base s q r z t) : FilterRun r q g w u (.localId ep dist reads eq) t
+      (exit : FilterExit d p base s q r z t)
+      (choice : HasEndpoint r ∧ requested q (decodedId r) = true ∧
+        decodedId r = (inputAt l (reader p s) q).table.localId ∧ reads = distanceReads l q r) :
+      FilterRun r q g w u (.localId ep dist reads eq) t
   | accepted {b c z t ep dist reads eq rest} (gate : PortVisit d r g u b ep)
       (scan : DistanceVisit d r q g b c dist reads) (check : SelfVisit d r g c z eq)
       (next : Checkpoint d p base s z r 96) (same : Unchanged l (reader p z) (reader p s))
       (forward : Forward (inputAt l (reader p s) q) r)
-      (retired : ForwardRun r w z rest t) : FilterRun r q g w u (.accepted ep dist reads eq rest) t
+      (retired : ForwardRun r w z rest t)
+      (choice : reads = distanceReads l q r) :
+      FilterRun r q g w u (.accepted ep dist reads eq rest) t
 
 theorem FilterExit.correct (exit : FilterExit d p base s q r u t) (e : FrontLoad d p base s linked) :
     Dropped l p s t q := by

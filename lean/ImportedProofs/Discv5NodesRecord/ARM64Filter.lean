@@ -31,16 +31,16 @@ theorem Checkpoint.filter_distance (v : l.Valid) (resume : Checkpoint d s u r 65
     (result : DistanceScan l u.mem.read8 q r (u.readReg64 .x0)) :
     ∃ reads, let tr := scanStartTrace s.pc l.request.base ++
         scanTrace s.pc reads (requested q (decodedId r))
-      tr.length ≤ 21 ∧
+      reads = distanceReads l q r ∧ tr.length ≤ 21 ∧
       (∀ a ∈ reads, OnAddNode.Inside (⟨a,2⟩ : Region) l.request ∧ a.toNat % 2 = 0) ∧
       ((requested q (decodedId r) = true ∧
         ∃ t, Replay s.pc (continuation s) u tr t ∧ Checkpoint d s t r 73 ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s)) ∨
-       (Bypass (inputAt l (reader s) q) r ∧
+       (requested q (decodedId r) = false ∧
         ∃ t, Replay s.pc (continuation s) u tr t ∧
           Checkpoint d s t r 112 ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s))) := by
   have run := Checkpoint.decide_distance v resume h loan (inputAt l (reader s) q) count halfwords result
-  obtain ⟨reads,steps,addresses,decision⟩ := run
-  refine ⟨reads,steps,addresses,?_⟩
+  obtain ⟨reads,publicReads,steps,addresses,decision⟩ := run
+  refine ⟨reads,publicReads,steps,addresses,?_⟩
   rcases decision with ⟨ok,t,path,next,mem⟩ | ⟨skip,t,path,restored,mem⟩
   · exact .inl ⟨ok,t,path,next,mem,
       (unchanged_mem (l := l) mem).trans before⟩
@@ -54,7 +54,7 @@ theorem Checkpoint.filter_self (v : l.Valid) (resume : Checkpoint d s u r 79)
     (hit : requested q (decodedId r) = true) :
     (Forward (inputAt l (reader s) q) r ∧
      ∃ t, Replay s.pc (continuation s) u (selfTrace s.pc) t ∧ Checkpoint d s t r 80 ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s)) ∨
-    (Bypass (inputAt l (reader s) q) r ∧
+    (decodedId r = (inputAt l (reader s) q).table.localId ∧
      ∃ t, Replay s.pc (continuation s) u (selfTrace s.pc) t ∧
        Checkpoint d s t r 112 ∧ t.mem = u.mem ∧ Unchanged l (reader t) (reader s)) := by
   have run := Checkpoint.decide_self v resume h loan (inputAt l (reader s) q) result
