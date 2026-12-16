@@ -1,0 +1,76 @@
+import ImportedProofs.Discv5SendMessage.RISCV64EncoderRun
+
+namespace Discv5.SendMessage.RISCV64
+open LeanRV64D LeanRV64D.Functions
+open Discv5.RISCV64.LinuxRAM
+open Discv5.Bucket.RISCV64 (Placement view)
+open Discv5.LogDistance.RISCV64 (Machine)
+open Discv5.PacketEncode.RISCV64 (ramView view_word)
+open Discv5.Baseline
+open PacketEncode (SameBytes)
+open Sail.ConcurrencyInterfaceV1
+open Discv5.RISCV64.LinkedFetch
+open Discv5.NodeAdd.RISCV64 (Kept branchState)
+open Discv5.Bucket.RISCV64 (advanceData stackPointer)
+open Discv5.LogDistance.RISCV64 (link)
+
+set_option maxRecDepth 26000
+set_option maxHeartbeats 1600000
+
+variable {l : Layout} {i : Input} {p : Placement} {s : Machine} {j : Nat} {code : Address → Prop}
+
+
+structure QueueGrants (c : Context p l i code) (initial : Machine) : Prop where
+  host : ∀ {s child}, Reach c initial child →
+    FieldCall p s child l .send c.base 97 code →
+    QueueHost l code p (childPC c.base .send) child
+
+structure AtReturn (c : Context p l i code) (initial s : Machine) : Prop where
+  arrived : Arrived c initial s
+  cur : s.regs.get? .PC = some (sitePC c.base 97)
+  live : Live s l
+  result : Functional l i (ramView p initial) (ramView p s)
+
+variable {c : Context p l i code} {initial : Machine}
+
+theorem queued (o : Origin c initial) (g : QueueGrants c initial) (h : Checked c initial s 0) :
+    ∃ t es, Chain (Step c) [.body 3,.send] s es t ∧ AtReturn c initial t := by
+  obtain ⟨m,input,encoded⟩ := h.result
+  obtain ⟨run,call,args⟩ := stage_send (h.arrived.region o) h.cur (o.align .send) h.live code
+  have head := o.body (n := 3) run rfl
+  have grant := g.host (h.arrived.reach.extend (Chain.single head)) call
+  obtain ⟨entry,t,trace,done,_,back,result,kept,_⟩ :=
+    execute_queue o.v o.sep o.a o.udp input encoded call args grant
+  have step : Step c .send _ (.send trace) t := .send entry done
+  have path := Chain.next head (Chain.single step)
+  have fixed := (queue_fixed entry done).trans (sendSend_platform _ _ _ _)
+  have arrived : Arrived c initial t :=
+    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fixed kept⟩
+  exact ⟨t,_,path,arrived,back.pc,back.live,result⟩
+
+theorem queue_segment {status : Address} (o : Origin c initial) (g : QueueGrants c initial)
+    (h : Checked c initial s status) :
+    ∃ t es, Chain (Step c) (queueBlocks i) s es t ∧ AtReturn c initial t := by
+  obtain ⟨_,input,encoded⟩ := h.result
+  have branch := encoded.branch
+  unfold queueBlocks
+  split
+  next fit =>
+    rw [if_pos fit] at branch
+    subst status
+    exact queued o g h
+  next tooLarge =>
+    rw [if_neg tooLarge] at branch
+    subst status
+    exact ⟨s,[],.done s,h.arrived,h.cur,h.live,encode_failed o.v input encoded (by decide)⟩
+
+theorem before_return (o : Origin c initial) (material : MaterialGrants c initial)
+    (encoder : EncoderGrants c initial) (queue : QueueGrants c initial) :
+    ∃ t es, Chain (Step c) (startBlocks l.isa ++ materialBlocks l.isa i ++
+      encoderBlocks l.isa ++ queueBlocks i) initial es t ∧ AtReturn c initial t := by
+  obtain ⟨_,_,first,h⟩ := material_segment o material
+  obtain ⟨_,_,_,second,ok⟩ := encoder_segment o encoder h
+  obtain ⟨_,_,last,ready⟩ := queue_segment o queue ok
+  exact ⟨_,_,(first.append second).append last,ready⟩
+
+end Discv5.SendMessage.RISCV64

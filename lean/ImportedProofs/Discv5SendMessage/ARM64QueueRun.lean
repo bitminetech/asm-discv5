@@ -1,0 +1,68 @@
+import ImportedProofs.Discv5SendMessage.ARM64EncoderRun
+
+namespace Discv5.SendMessage.ARM64
+open Arm64
+open Discv5.Baseline
+open PacketEncode (SameBytes)
+open Discv5.Bucket.ARM64 (continuation)
+
+set_option maxRecDepth 26000
+set_option maxHeartbeats 1600000
+
+variable {l : Layout} {i : Input} {s : State} {j : Nat} {code : Address → Prop}
+
+
+structure QueueGrants (c : Context l i code) (initial : State) : Prop where
+  host : ∀ {s child}, Reach c initial child →
+    FieldCall s child l .send initial.pc 85 code →
+    QueueHost l code child
+
+structure AtReturn (c : Context l i code) (initial s : State) : Prop where
+  arrived : Arrived c initial s
+  cur : Cursor initial 85 s
+  live : Live s l
+  result : Functional l i initial.mem s.mem
+
+variable {c : Context l i code} {initial : State}
+
+theorem queued (o : Origin c initial) (g : QueueGrants c initial) (h : Checked c initial s 0) :
+    ∃ t es, Chain (Step c) [.body 3,.send] s es t ∧ AtReturn c initial t := by
+  obtain ⟨m,input,encoded⟩ := h.result
+  obtain ⟨run,call,args⟩ := stage_send o.entry h.cur h.live code
+  have head := o.body (n := 3) run rfl
+  have grant := g.host (h.arrived.reach.extend (Chain.single head)) call
+  obtain ⟨entry,t,trace,done,_,back,result,kept,_⟩ :=
+    execute_queue o.v o.sep o.a o.udp input encoded call args grant
+  have step : Step c .send _ (.send trace) t := .send entry done
+  have path := Chain.next head (Chain.single step)
+  have fixed := (queue_fixed entry done).trans (sendSend_platform _ _)
+  have arrived : Arrived c initial t :=
+    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fixed kept⟩
+  exact ⟨t,_,path,arrived,arrived.cursor o back.pc back.running,back.live,result⟩
+
+theorem queue_segment {status : Address} (o : Origin c initial) (g : QueueGrants c initial)
+    (h : Checked c initial s status) :
+    ∃ t es, Chain (Step c) (queueBlocks i) s es t ∧ AtReturn c initial t := by
+  obtain ⟨_,input,encoded⟩ := h.result
+  have branch := encoded.branch
+  unfold queueBlocks
+  split
+  next fit =>
+    rw [if_pos fit] at branch
+    subst status
+    exact queued o g h
+  next tooLarge =>
+    rw [if_neg tooLarge] at branch
+    subst status
+    exact ⟨s,[],.done s,h.arrived,h.cur,h.live,encode_failed o.v input encoded (by decide)⟩
+
+theorem before_return (o : Origin c initial) (material : MaterialGrants c initial)
+    (encoder : EncoderGrants c initial) (queue : QueueGrants c initial) :
+    ∃ t es, Chain (Step c) (startBlocks l.isa ++ materialBlocks l.isa i ++
+      encoderBlocks l.isa ++ queueBlocks i) initial es t ∧ AtReturn c initial t := by
+  obtain ⟨_,_,first,h⟩ := material_segment o material
+  obtain ⟨_,_,_,second,ok⟩ := encoder_segment o encoder h
+  obtain ⟨_,_,last,ready⟩ := queue_segment o queue ok
+  exact ⟨_,_,(first.append second).append last,ready⟩
+
+end Discv5.SendMessage.ARM64
