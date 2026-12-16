@@ -24,8 +24,8 @@ variable {j next : HeaderPoint} {xs ys : List UInt8}
 
 variable {t : Cpu}
 
-theorem HeaderHost.transport (host : HeaderHost base p g l f text s) (ambient : Ambient s t)
-    (frame : BodyFrame l f text (byteView s.mem) (byteView t.mem)) :
+theorem HeaderHost.via_return (host : HeaderHost base p g l f text s) (ambient : Ambient s t)
+    (frame : ReturnFrame l f text (byteView s.mem) (byteView t.mem)) :
     HeaderHost base p g l f text t := by
   have c := host.copy
   have r := host.sequence
@@ -44,5 +44,10 @@ theorem HeaderHost.transport (host : HeaderHost base p g l f text s) (ambient : 
   · intro j hj
     have inside := Crypto.ARM64.Imported.caller_region_contains_offset _ host.literal j hj
     exact (frame.shared _ (.inl (host.mapped _ inside))).trans (host.bytes j hj)
+
+theorem HeaderHost.transport (host : HeaderHost base p g l f text s) (ambient : Ambient s t)
+    (frame : BodyFrame l f text (byteView s.mem) (byteView t.mem)) :
+    HeaderHost base p g l f text t :=
+  host.via_return ambient frame.toReturnFrame
 
 end Discv5.PacketEncode.X86_64
