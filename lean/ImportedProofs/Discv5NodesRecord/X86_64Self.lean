@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64SelfLoad
 import Proofs.Discv5NodesRecordX86_64SelfLoan
 import Proofs.Discv5NodesRecordX86_64DistancePlatform
 import Proofs.Discv5NodesRecordX86_64Requested
@@ -37,8 +38,9 @@ theorem Checkpoint.equal (proof : Equal Requirements.ByteEqual.X86_64.requiremen
     (data : u.mem.readSize .q (l.workspace.base+8#64) = l.state)
     (valid : canonical (childPC s.rip .equal) = true)
     (identity : LogDistance.X86_64.readNodeId (sendEqual l s.rip u).mem l.selfId.base = id)
-    (entry : Requirements.ByteEqual.X86_64.Entry g (sendEqual l s.rip u)) :
+    (load : SelfLoad l g s) :
     let c := sendEqual l s.rip u
+    Requirements.ByteEqual.X86_64.Entry g c ∧
     ∃ t trace, Replay s.rip (continuation s) u (equalTrace l s.rip) c ∧
       Requirements.ByteEqual.X86_64.Completed c t trace ∧ trace.length = 295 ∧
       Checkpoint d s t r 67 ∧ t.mem = c.mem ∧
@@ -61,6 +63,14 @@ theorem Checkpoint.equal (proof : Equal Requirements.ByteEqual.X86_64.requiremen
   obtain ⟨sp0,work,req,row,platform,left,right,len⟩ := machine
   have pushed : Linked l u c (sitePC s.rip 67) := by unfold Linked; rw [← link]; rfl
   have pub := (pushed.published (d := d) v h.target resume.ok resume.resident).pub
+  have saved : Retained d s c := ⟨fun a out =>
+    (pushed.outside v h.target a out.link).trans (resume.retained.cells a out)⟩
+  have df : c.flags.df = s.flags.df :=
+    congrArg (fun z => z.2.2.2.2.2) ((platform_of_node platform).trans resume.platform)
+  have entry : Requirements.ByteEqual.X86_64.Entry g c :=
+    equal_access v h load saved rfl (pushed.return_pc sp0) resume.live sp0 df left right
+      (by rw [Requirements.ByteEqual.X86_64.count,len]; rfl)
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,keep,stable,sp,mem,live,result⟩ :=
     equal_run (l := l) (s := c) proof left right (by rw [Requirements.ByteEqual.X86_64.count,len]; rfl)
       identity pub entry

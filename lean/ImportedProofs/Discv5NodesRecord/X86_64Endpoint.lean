@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64EndpointLoad
 import Proofs.Discv5NodesRecordResident
 import Proofs.Discv5OnAddNodeX86_64Snapshot
 import ImportedProofs.Discv5NodesRecord.X86_64Pass
@@ -40,10 +41,15 @@ structure EndpointResume {l : Layout} (desc : Descriptor l) (s t : Cpu)
 theorem EndpointSite.run (proof : Equal ENREndpoint.X86_64.requirements)
     {r : ENRDecode.CheckedRecord} {g : ENREndpoint.X86_64.Grants} (site : EndpointSite d s u r) (v : l.Valid)
     (target : l.target = .x86_64)
-    (entry : ENREndpoint.X86_64.Entry g u) :
+    (h : HeaderEntry l s) (load : EndpointLoad l g s) :
+    ENREndpoint.X86_64.Entry g u ∧
     ∃ t events, ENREndpoint.X86_64.Completed u t events ∧ events.length ≤ 32 ∧
       Unchanged l (reader t) (reader u) ∧ EndpointResume d s t r ∧
       ∀ a, ¬l.endpointBuffer.Contains a → t.mem.read a = u.mem.read a := by
+  have entry : ENREndpoint.X86_64.Entry g u :=
+    endpoint_access v h load site.retained site.pc site.ret
+      site.live site.sp site.src site.dst
+  refine ⟨entry,?_⟩
   have before : Resident d r u.mem.read := ⟨site.raw,site.pub⟩
   obtain ⟨t,events,done,steps,kept,sp,result,frame⟩ :=
     endpoint_run (l := l) proof site.src site.dst site.pub entry

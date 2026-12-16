@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64DistanceLoad
 import Proofs.Discv5NodesRecordARM64SelfLoan
 import Proofs.Discv5NodesRecordARM64DistancePlatform
 import Proofs.Discv5NodesRecordARM64Requested
@@ -35,8 +36,9 @@ theorem Checkpoint.distance (proof : Equal LogDistance.ARM64.requirements)
     {q : Request}
     (identity : LogDistance.ARM64.readNodeId (sendDistance l s.pc u).mem l.request.base = q.responder)
     (request : RequestAt l (sendDistance l s.pc u).mem.read8 q)
-    (entry : LogDistance.ARM64.Entry (sendDistance l s.pc u)) :
+    (load : DistanceLoad l s) :
     let c := sendDistance l s.pc u
+    LogDistance.ARM64.Entry c ∧
     ∃ t trace, Replay s.pc (continuation s) u (distanceTrace s.pc) c ∧
       LogDistance.ARM64.Completed c t trace ∧ trace.length ≤ 40 ∧
       Checkpoint d s t r 65 ∧ t.mem = c.mem ∧
@@ -45,6 +47,10 @@ theorem Checkpoint.distance (proof : Equal LogDistance.ARM64.requirements)
   have cursor : Cursor s 61 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have path := send_distance h.save cursor resume.work resume.request
   have fixed : scanFrame c = scanFrame u := rfl
+  have saved : Retained l s c := ⟨resume.retained.cells,resume.retained.perm⟩
+  have entry : LogDistance.ARM64.Entry c :=
+    distance_access v h load saved resume.reads rfl rfl resume.live resume.sp rfl rfl
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,sp,live,keep,mem,result⟩ :=
     distance_run (l := l) (s := c) proof v rfl rfl
       identity request resume.resident.pub entry

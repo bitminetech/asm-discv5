@@ -27,6 +27,7 @@ structure DecodeResume {l : Layout} (desc : Descriptor l) (p : Placement) (base 
   request : t.regs.get? .x18 = some l.request.base
   lookup : t.regs.get? .x19 = some l.lookup
   spareReady : Available t
+  temps : ∃ a b c, t.regs.get? .x12 = some a ∧ t.regs.get? .x13 = some b ∧ t.regs.get? .x14 = some c
   bytes : RecordAt (recordView l (view p t).byteAt) desc.wire
   result : ∃ status, t.regs.get? .x10 = some status ∧
     Decoded desc.wire status (atBase (view p t) l.output.base)
@@ -110,9 +111,13 @@ theorem decoder_resume {x : Lane linked (recordList desc) 10240} {cpu : CPU} {tr
     unfold Available spare
     rw [x8,x9,x21,x22,x23,x24,x25,x27]
     simp
+  have x12 : (t.regs.get? .x12).map id = some (cpu.reg 12) := done.live.view.regs.gprs 12
+  have x13 : (t.regs.get? .x13).map id = some (cpu.reg 13) := done.live.view.regs.gprs 13
+  have x14 : (t.regs.get? .x14).map id = some (cpu.reg 14) := done.live.view.regs.gprs 14
+  simp only [Option.map_id,id_eq] at x12 x13 x14
   refine ⟨path.2.2.1.trans (congrArg some ret),live,
     stack,workspace.trans beforeW.symm,record.trans beforeR.symm,
-    req.trans br.symm,look.trans bl.symm,ready,?_,⟨_,reg,result⟩,?_⟩
+    req.trans br.symm,look.trans bl.symm,ready,⟨_,_,_,x12,x13,x14⟩,?_,⟨_,reg,result⟩,?_⟩
   · apply record_preserved site.bytes v small
     intro a hit
     have away : ¬decoderRAM l p (p.physical a) := loan.recordApart a hit

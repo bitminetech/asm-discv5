@@ -1,3 +1,5 @@
+import Proofs.Discv5NodesRecordARM64SelfLoad
+import Proofs.Discv5NodesRecordARM64DistanceLoad
 import ImportedProofs.Discv5NodesRecord.ARM64Decide
 import Equal.Discv5LogDistanceARM64
 import Equal.Discv5ByteEqualARM64
@@ -34,8 +36,9 @@ theorem Checkpoint.measure (resume : Checkpoint d s u r 61)
     (v : l.Valid) (h : HeaderEntry l s) (loan : ReturnLoad l s)
     (init : Initial l (reader s) q)
     (before : Unchanged l (reader u) (reader s))
-    (entry : LogDistance.ARM64.Entry (sendDistance l s.pc u)) :
+    (load : DistanceLoad l s) :
     let c := sendDistance l s.pc u
+    LogDistance.ARM64.Entry c ∧
     ∃ t trace, Replay s.pc (continuation s) u (distanceTrace s.pc) c ∧
       LogDistance.ARM64.Completed c t trace ∧ trace.length ≤ 40 ∧
       Checkpoint d s t r 65 ∧ t.mem = c.mem ∧ Unchanged l (reader t) (reader s) ∧
@@ -43,10 +46,10 @@ theorem Checkpoint.measure (resume : Checkpoint d s u r 61)
   have latest : Unchanged l (reader (sendDistance l s.pc u)) (reader s) := before
   obtain ⟨responder,request,_,_⟩ := request_inputs v init latest
   have run := Checkpoint.distance ARM64.discv5_log_distance.equal resume v h loan
-    responder request entry
+    responder request load
   generalize sendDistance l s.pc u = child at run latest ⊢
-  obtain ⟨t,trace,path,done,bound,next,mem,result⟩ := run
-  exact ⟨t,trace,path,done,bound,next,mem,
+  obtain ⟨entry,t,trace,path,done,bound,next,mem,result⟩ := run
+  exact ⟨entry,t,trace,path,done,bound,next,mem,
     (unchanged_mem (l := l) mem).trans latest,result⟩
 
 theorem Checkpoint.compare_self (resume : Checkpoint d s u r 73)
@@ -54,8 +57,9 @@ theorem Checkpoint.compare_self (resume : Checkpoint d s u r 73)
     (grant : u.mem.canRead (l.workspace.base+8#64) 8 = true)
     (init : Initial l (reader s) q)
     (before : Unchanged l (reader u) (reader s))
-    (entry : Requirements.ByteEqual.ARM64.Entry (sendEqual l s.pc u)) :
+    (load : SelfLoad l s) :
     let c := sendEqual l s.pc u
+    Requirements.ByteEqual.ARM64.Entry c ∧
     ∃ t trace, Replay s.pc (continuation s) u (equalTrace l s.pc) c ∧
       Requirements.ByteEqual.ARM64.Completed c t trace ∧ trace.length = 229 ∧
       Checkpoint d s t r 79 ∧ t.mem = c.mem ∧ Unchanged l (reader t) (reader s) ∧
@@ -63,11 +67,11 @@ theorem Checkpoint.compare_self (resume : Checkpoint d s u r 73)
   have latest : Unchanged l (reader (sendEqual l s.pc u)) (reader s) := before
   obtain ⟨_,_,_,localId⟩ := request_inputs v init latest
   have state := (before.routing.table v init).1
-  have run := Checkpoint.equal ARM64.discv5_equal.equal resume h loan
-    grant state localId entry
+  have run := Checkpoint.equal ARM64.discv5_equal.equal resume v h loan
+    grant state localId load
   generalize sendEqual l s.pc u = child at run latest ⊢
-  obtain ⟨t,trace,path,done,bound,next,mem,result⟩ := run
-  exact ⟨t,trace,path,done,bound,next,mem,
+  obtain ⟨entry,t,trace,path,done,bound,next,mem,result⟩ := run
+  exact ⟨entry,t,trace,path,done,bound,next,mem,
     (unchanged_mem (l := l) mem).trans latest,result⟩
 
 end Discv5.NodesRecord.ARM64

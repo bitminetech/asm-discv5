@@ -1,3 +1,5 @@
+import Proofs.Discv5NodesRecordRISCV64SelfLoad
+import Proofs.Discv5NodesRecordRISCV64DistanceLoad
 import ImportedProofs.Discv5NodesRecord.RISCV64Decide
 import Equal.Discv5LogDistanceRISCV64
 import Equal.Discv5ByteEqualRISCV64
@@ -39,8 +41,9 @@ theorem Checkpoint.measure (resume : Checkpoint d p base s u r 75)
     (aligned : Sail.BitVec.access (childPC base .distance) 0 = 0#1)
     (init : Initial l (reader p s) q)
     (before : Unchanged l (reader p u) (reader p s))
-    (entry : LogDistance.RISCV64.Entry (view p (sendDistance l base u)) (sendDistance l base u) (childPC base .distance)) :
+    (load : DistanceLoad l p s base) :
     let c := sendDistance l base u
+    LogDistance.RISCV64.Entry (view p c) c (childPC base .distance) ∧
     ∃ t trace word, BodyReplay base (link s) u (distanceTrace base) c ∧
       LogDistance.RISCV64.Completed (childPC base .distance) c t trace ∧ trace.length ≤ 315 ∧
       Checkpoint d p base s t r 80 ∧ t.mem = c.mem ∧ Unchanged l (reader p t) (reader p s) ∧
@@ -48,10 +51,10 @@ theorem Checkpoint.measure (resume : Checkpoint d p base s u r 75)
   have latest : Unchanged l (reader p (sendDistance l base u)) (reader p s) := before
   obtain ⟨responder,request,_,_⟩ := request_inputs v init latest
   have run := Checkpoint.distance RISCV64.discv5_log_distance.equal resume v h loan
-    aligned responder request entry
+    aligned responder request load
   generalize sendDistance l base u = child at run latest ⊢
-  obtain ⟨t,trace,word,path,done,bound,next,mem,result⟩ := run
-  exact ⟨t,trace,word,path,done,bound,next,mem,
+  obtain ⟨entry,t,trace,word,path,done,bound,next,mem,result⟩ := run
+  exact ⟨entry,t,trace,word,path,done,bound,next,mem,
     (unchanged_mem (l := l) (p := p) mem).trans latest,result⟩
 
 theorem Checkpoint.compare_self (resume : Checkpoint d p base s u r 88)
@@ -60,8 +63,9 @@ theorem Checkpoint.compare_self (resume : Checkpoint d p base s u r 88)
     (aligned : Sail.BitVec.access (childPC base .equal) 0 = 0#1)
     (init : Initial l (reader p s) q)
     (before : Unchanged l (reader p u) (reader p s))
-    (entry : Requirements.ByteEqual.RISCV64.Entry (view p (sendEqual l base u)) (sendEqual l base u)) :
+    (load : SelfLoad l p s base) :
     let c := sendEqual l base u
+    Requirements.ByteEqual.RISCV64.Entry (view p c) c ∧
     ∃ t trace, BodyReplay base (link s) u (equalTrace l base) c ∧
       Requirements.ByteEqual.RISCV64.Completed c t trace ∧ trace.length = 292 ∧
       Checkpoint d p base s t r 95 ∧ t.mem = c.mem ∧ Unchanged l (reader p t) (reader p s) ∧
@@ -69,11 +73,11 @@ theorem Checkpoint.compare_self (resume : Checkpoint d p base s u r 88)
   have latest : Unchanged l (reader p (sendEqual l base u)) (reader p s) := before
   obtain ⟨_,_,_,localId⟩ := request_inputs v init latest
   have state := (before.routing.table v init).1
-  have run := Checkpoint.equal RISCV64.discv5_equal.equal resume h loan
-    grant state aligned localId entry
+  have run := Checkpoint.equal RISCV64.discv5_equal.equal resume v h loan
+    grant state aligned localId load
   generalize sendEqual l base u = child at run latest ⊢
-  obtain ⟨t,trace,path,done,bound,next,mem,result⟩ := run
-  exact ⟨t,trace,path,done,bound,next,mem,
+  obtain ⟨entry,t,trace,path,done,bound,next,mem,result⟩ := run
+  exact ⟨entry,t,trace,path,done,bound,next,mem,
     (unchanged_mem (l := l) (p := p) mem).trans latest,result⟩
 
 end Discv5.NodesRecord.RISCV64

@@ -38,6 +38,7 @@ structure EndpointSite {l : Layout} (desc : Descriptor l) (p : Placement) (base 
   request : t.regs.get? .x18 = some l.request.base
   lookup : t.regs.get? .x19 = some l.lookup
   spareReady : Available t
+  full : ∃ regs, ENREndpoint.RISCV64.agrees t regs
 
 private theorem endpoint_arguments (l : Layout) (base : Address) (s : Machine) :
     let t := sendEndpoint l base s
@@ -85,8 +86,33 @@ theorem DecodeResume.pass (resume : DecodeResume d p base s u) (v : l.Valid)
     repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     unfold a selectedStatus branchState
     repeat rw [read_put_other _ _ _ _ (by decide)]
+  obtain ⟨v12,v13,v14,x12,x13,x14⟩ := resume.temps
+  have full : ∃ regs, ENREndpoint.RISCV64.agrees t regs := by
+    let regs : ENREndpoint.RISCV64.Registers := fun g =>
+      match g with
+      | .zero => 0
+      | .ra => sitePC base 68
+      | .a2 => v12
+      | .a3 => v13
+      | .a4 => v14
+      | .a0 => l.output.base
+      | .a1 => l.endpointBuffer.base
+    refine ⟨regs,?_⟩
+    intro g
+    cases g
+    · rfl
+    · exact ret
+    case a0 => exact src
+    case a1 => exact dst
+    all_goals
+      simp only [ENREndpoint.RISCV64.GPR.read,regs,t,sendEndpoint,called]
+      repeat rw [read_put_other _ _ _ _ (by decide)]
+      repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+      unfold a selectedStatus branchState
+      rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
+      assumption
   refine ⟨t,r,path.append call,fun _ _ => rfl,ok,resume.bytes,pub,⟨keep.cells⟩,entry,ret,live,
-    ?_,src,dst,?_,?_,?_,resume.spareReady.of_eq eq⟩
+    ?_,src,dst,?_,?_,?_,resume.spareReady.of_eq eq,full⟩
   all_goals
     unfold t sendEndpoint called
     dsimp only

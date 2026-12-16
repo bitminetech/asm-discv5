@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64SelfLoad
 import Proofs.Discv5NodesRecordRISCV64SelfLoan
 import Proofs.Discv5NodesRecordRISCV64DistancePlatform
 import Proofs.Discv5NodesRecordRISCV64Requested
@@ -35,14 +36,15 @@ variable {r : ENRDecode.CheckedRecord}
 
 theorem Checkpoint.equal (proof : Equal Requirements.ByteEqual.RISCV64.requirements)
     (resume : Checkpoint d p base s u r 88)
-    (h : HeaderEntry l p s base) (loan : ReturnLoad l p base s)
+    (v : l.Valid) (h : HeaderEntry l p s base) (loan : ReturnLoad l p base s)
     {id : LogDistance.NodeId}
     (grant : WordRead p (put u .nextPC (fallPC base 88)) (l.workspace.base+8#64))
     (data : mappedBytes (view p u) (l.workspace.base+8#64) 8 = l.state)
     (aligned : Sail.BitVec.access (childPC base .equal) 0 = 0#1)
     (identity : LogDistance.RISCV64.readNodeId (view p (sendEqual l base u)) l.selfId.base = id)
-    (entry : Requirements.ByteEqual.RISCV64.Entry (view p (sendEqual l base u)) (sendEqual l base u)) :
+    (load : SelfLoad l p s base) :
     let c := sendEqual l base u
+    Requirements.ByteEqual.RISCV64.Entry (view p c) c ∧
     ∃ t trace, BodyReplay base (link s) u (equalTrace l base) c ∧
       Requirements.ByteEqual.RISCV64.Completed c t trace ∧ trace.length = 292 ∧
       Checkpoint d p base s t r 95 ∧ t.mem = c.mem ∧
@@ -69,6 +71,12 @@ theorem Checkpoint.equal (proof : Equal Requirements.ByteEqual.RISCV64.requireme
     simp [Model.ByteEqual.RISCV64.right,args.2.2.1]
   have count : Requirements.ByteEqual.RISCV64.count c = 32 := by
     simp [Requirements.ByteEqual.RISCV64.count,Model.ByteEqual.RISCV64.remaining,args.2.2.2]
+  have saved : Retained l p base s c := ⟨resume.retained.cells⟩
+  have atCall := after_local resume.live kc (show c.mem = u.mem from rfl)
+  have stack : c.regs.get? .x2 = some l.childSP := (congrArg Prod.fst fixed).trans resume.sp
+  have entry : Requirements.ByteEqual.RISCV64.Entry (view p c) c :=
+    equal_access v h load saved atCall (read_put _ _ _) args.1 stack args.2.1 args.2.2.1 args.2.2.2
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,keep,kept,mem,result⟩ :=
     equal_run (l := l) (s := c) (p := p) proof left right count
       identity resume.resident.pub entry

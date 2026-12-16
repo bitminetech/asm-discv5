@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64SelfLoad
 import Proofs.Discv5NodesRecordARM64SelfLoan
 import Proofs.Discv5NodesRecordARM64DistancePlatform
 import Proofs.Discv5NodesRecordARM64Requested
@@ -31,13 +32,14 @@ variable {r : ENRDecode.CheckedRecord}
 
 theorem Checkpoint.equal (proof : Equal Requirements.ByteEqual.ARM64.requirements)
     (resume : Checkpoint d s u r 73)
-    (h : HeaderEntry l s) (loan : ReturnLoad l s)
+    (v : l.Valid) (h : HeaderEntry l s) (loan : ReturnLoad l s)
     {id : LogDistance.NodeId}
     (grant : u.mem.canRead (l.workspace.base+8#64) 8 = true)
     (data : u.mem.read64 (l.workspace.base+8#64) = l.state)
     (identity : LogDistance.ARM64.readNodeId (sendEqual l s.pc u).mem l.selfId.base = id)
-    (entry : Requirements.ByteEqual.ARM64.Entry (sendEqual l s.pc u)) :
+    (load : SelfLoad l s) :
     let c := sendEqual l s.pc u
+    Requirements.ByteEqual.ARM64.Entry c ∧
     ∃ t trace, Replay s.pc (continuation s) u (equalTrace l s.pc) c ∧
       Requirements.ByteEqual.ARM64.Completed c t trace ∧ trace.length = 229 ∧
       Checkpoint d s t r 79 ∧ t.mem = c.mem ∧
@@ -46,6 +48,10 @@ theorem Checkpoint.equal (proof : Equal Requirements.ByteEqual.ARM64.requirement
   have cursor : Cursor s 73 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have path := send_equal h.save cursor resume.work grant data
   have fixed : scanFrame c = scanFrame u := rfl
+  have saved : Retained l s c := ⟨resume.retained.cells,resume.retained.perm⟩
+  have entry : Requirements.ByteEqual.ARM64.Entry c :=
+    equal_access v h load saved resume.reads rfl rfl resume.live resume.sp rfl rfl rfl
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,keep,sp,mem,live,result⟩ :=
     equal_run (l := l) (s := c) proof rfl rfl rfl
       identity resume.resident.pub entry

@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordX86_64DistanceLoad
 import Proofs.Discv5NodesRecordX86_64SelfLoan
 import Proofs.Discv5NodesRecordX86_64DistancePlatform
 import Proofs.Discv5NodesRecordX86_64Requested
@@ -37,8 +38,9 @@ theorem Checkpoint.distance (proof : Equal LogDistance.X86_64.requirements)
     (valid : canonical (childPC s.rip .distance) = true)
     (identity : LogDistance.X86_64.readNodeId (sendDistance l s.rip u).mem l.request.base = q.responder)
     (request : RequestAt l (sendDistance l s.rip u).mem.read q)
-    (entry : LogDistance.X86_64.Entry g (sendDistance l s.rip u)) :
+    (load : DistanceLoad l g s) :
     let c := sendDistance l s.rip u
+    LogDistance.X86_64.Entry g c ∧
     ∃ t trace, Replay s.rip (continuation s) u (distanceTrace l s.rip) c ∧
       LogDistance.X86_64.Completed c t trace ∧ trace.length ≤ 40 ∧
       Checkpoint d s t r 52 ∧ t.mem = c.mem ∧
@@ -61,6 +63,13 @@ theorem Checkpoint.distance (proof : Equal LogDistance.X86_64.requirements)
   obtain ⟨sp0,work,req,row,platform,left,right⟩ := machine
   have pushed : Linked l u c (sitePC s.rip 52) := by unfold Linked; rw [← link]; rfl
   have pub := (pushed.published (d := d) v h.target resume.ok resume.resident).pub
+  have saved : Retained d s c := ⟨fun a out =>
+    (pushed.outside v h.target a out.link).trans (resume.retained.cells a out)⟩
+  have df : c.flags.df = s.flags.df :=
+    congrArg (fun z => z.2.2.2.2.2) ((platform_of_node platform).trans resume.platform)
+  have entry : LogDistance.X86_64.Entry g c :=
+    distance_access v h load saved rfl (pushed.return_pc sp0) resume.live sp0 df left right
+  refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,sp,live,keep,mem,result⟩ :=
     distance_run (l := l) (s := c) proof v left right
       identity request pub entry

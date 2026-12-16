@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64EndpointLoad
 import Proofs.Discv5NodesRecordResident
 import Proofs.Discv5OnAddNodeRISCV64Snapshot
 import ImportedProofs.Discv5NodesRecord.RISCV64Pass
@@ -46,11 +47,16 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.RISCV64.requirements)
     (distinct : ∀ a b, ResidentByte l a → l.endpointBuffer.Contains b →
       p.physical b = p.physical a → False)
     (apart : ∀ a b, FixedByte l a → l.endpointBuffer.Contains b → p.physical b ≠ p.physical a)
-    (entry : ENREndpoint.RISCV64.Entry (endpointPlacement p u) u) :
+    (h : HeaderEntry l p s base) (load : EndpointLoad l p s base) :
+    ENREndpoint.RISCV64.Entry (endpointPlacement p u) u ∧
     ∃ t events, ENREndpoint.RISCV64.Completed u t events ∧ events.length ≤ 32 ∧
       Unchanged l (reader p t) (reader p u) ∧ EndpointResume d p base s t r ∧
       ∀ a, ¬ENREndpoint.RISCV64.Owned (endpointPlacement p u) l.endpointBuffer.base a →
         t.mem[a.toNat]? = u.mem[a.toNat]? := by
+  have entry : ENREndpoint.RISCV64.Entry (endpointPlacement p u) u :=
+    endpoint_access v h load site.retained site.live site.pc site.ret
+      site.sp site.src site.dst site.full
+  refine ⟨entry,?_⟩
   have before : Resident d r (view p u).byteAt := ⟨site.raw,site.pub⟩
   have src : ENREndpoint.RISCV64.source u = l.output.base := by
     simp [ENREndpoint.RISCV64.source,site.src]
