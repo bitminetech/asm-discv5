@@ -45,7 +45,7 @@ theorem Buffered.test_lookup (resume : Buffered d p base s u r 111)
   intro t
   obtain ⟨run,kept,pc⟩ := lookup_branch (resume.toCheckpoint.ready h loan) resume.pc resume.lookup
   have fixed : scanFrame t = scanFrame u := by
-    unfold scanFrame t lookupBranch branchState
+    unfold scanFrame spare t lookupBranch branchState
     repeat rw [read_put_other _ _ _ _ (by decide)]
   have next := resume.toCheckpoint.after_scan fixed pc kept rfl
   have reg : t.regs.get? .x20 = u.regs.get? .x20 := by
@@ -62,7 +62,7 @@ theorem Buffered.test_find (resume : Buffered d p base s u r 115)
   intro t
   obtain ⟨run,kept,pc⟩ := find_branch (resume.toCheckpoint.ready h loan) resume.pc value
   have fixed : scanFrame t = scanFrame u := by
-    unfold scanFrame t findBranch branchState
+    unfold scanFrame spare t findBranch branchState
     repeat rw [read_put_other _ _ _ _ (by decide)]
   have next := resume.toCheckpoint.after_scan fixed pc kept rfl
   have reg : t.regs.get? .x20 = u.regs.get? .x20 := by

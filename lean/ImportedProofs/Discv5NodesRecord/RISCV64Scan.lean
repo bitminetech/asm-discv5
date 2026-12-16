@@ -39,9 +39,9 @@ theorem Checkpoint.after_scan (resume : Checkpoint d p base s u r i)
     (kept : Kept u t) (mem : t.mem = u.mem) :
     Checkpoint d p base s t r j := by
   simp only [scanFrame,Prod.mk.injEq] at fixed
-  obtain ⟨sp,req,row,work⟩ := fixed
+  obtain ⟨sp,req,row,work,other⟩ := fixed
   refine ⟨resume.ok,?_,?_,pc,after_local resume.live kept mem,sp.trans resume.sp,?_,
-    work.trans resume.work,req.trans resume.request,row.trans resume.lookup⟩
+    work.trans resume.work,req.trans resume.request,row.trans resume.lookup,resume.spareReady.of_eq other⟩
   · have eq : view p t = view p u := by simp only [view,mem]
     rw [eq]
     exact resume.resident

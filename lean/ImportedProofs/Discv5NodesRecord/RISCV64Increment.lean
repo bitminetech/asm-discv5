@@ -45,12 +45,12 @@ theorem Buffered.increment (resume : Buffered d p base s u r 118) (v : l.Valid)
     grant data write (Layout.found_alignment v slot)
   obtain ⟨live,fixed,buffer⟩ := count_live (u := u) (base := base) v slot n cont normal
   simp only [scanFrame,Prod.mk.injEq] at fixed
-  obtain ⟨sp,req,row,work⟩ := fixed
+  obtain ⟨sp,req,row,work,other⟩ := fixed
   obtain ⟨kept,same,updated⟩ := count_frame v slot resume.retained n cont distinct limit data
   have peer := same.peer v resume.peer
   exact ⟨path,⟨⟨resume.ok,same.resident v resume.ok resume.resident,kept,pc,
     ⟨resume.live.1.trans live.1,resume.live.2.trans live.2⟩,sp.trans resume.sp,peer.endpoint,
-    work.trans resume.work,req.trans resume.request,row.trans resume.lookup⟩,
+    work.trans resume.work,req.trans resume.request,row.trans resume.lookup,resume.spareReady.of_eq other⟩,
     buffer.trans resume.buffer,peer⟩,same,updated⟩
 
 end Discv5.NodesRecord.RISCV64

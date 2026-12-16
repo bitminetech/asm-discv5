@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordRISCV64ScanLoop
 import ImportedProofs.Discv5NodesRecord.RISCV64Invocation
 import Equal.Discv5ENRDecodeRISCV64
 
@@ -25,6 +26,7 @@ structure DecodeResume {l : Layout} (desc : Descriptor l) (p : Placement) (base 
   record : t.regs.get? .x20 = some l.record.base
   request : t.regs.get? .x18 = some l.request.base
   lookup : t.regs.get? .x19 = some l.lookup
+  spareReady : Available t
   bytes : RecordAt (recordView l (view p t).byteAt) desc.wire
   result : ∃ status, t.regs.get? .x10 = some status ∧
     Decoded desc.wire status (atBase (view p t) l.output.base)
@@ -95,9 +97,22 @@ theorem decoder_resume {x : Lane linked (recordList desc) 10240} {cpu : CPU} {tr
   rw [Option.map_id,done.kept 19 (by decide)] at look
   rw [Option.map_id,site.request] at br
   rw [Option.map_id,site.lookup] at bl
+  have ready : Available t := by
+    have x8 : (t.regs.get? .x8).map id = some (cpu.reg 8) := done.live.view.regs.gprs 8
+    have x9 : (t.regs.get? .x9).map id = some (cpu.reg 9) := done.live.view.regs.gprs 9
+    have x21 : (t.regs.get? .x21).map id = some (cpu.reg 21) := done.live.view.regs.gprs 21
+    have x22 : (t.regs.get? .x22).map id = some (cpu.reg 22) := done.live.view.regs.gprs 22
+    have x23 : (t.regs.get? .x23).map id = some (cpu.reg 23) := done.live.view.regs.gprs 23
+    have x24 : (t.regs.get? .x24).map id = some (cpu.reg 24) := done.live.view.regs.gprs 24
+    have x25 : (t.regs.get? .x25).map id = some (cpu.reg 25) := done.live.view.regs.gprs 25
+    have x27 : (t.regs.get? .x27).map id = some (cpu.reg 27) := done.live.view.regs.gprs 27
+    simp only [Option.map_id,id_eq] at x8 x9 x21 x22 x23 x24 x25 x27
+    unfold Available spare
+    rw [x8,x9,x21,x22,x23,x24,x25,x27]
+    simp
   refine ⟨path.2.2.1.trans (congrArg some ret),live,
     stack,workspace.trans beforeW.symm,record.trans beforeR.symm,
-    req.trans br.symm,look.trans bl.symm,?_,⟨_,reg,result⟩,?_⟩
+    req.trans br.symm,look.trans bl.symm,ready,?_,⟨_,reg,result⟩,?_⟩
   · apply record_preserved site.bytes v small
     intro a hit
     have away : ¬decoderRAM l p (p.physical a) := loan.recordApart a hit

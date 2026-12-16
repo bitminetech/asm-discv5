@@ -37,6 +37,7 @@ structure EndpointSite {l : Layout} (desc : Descriptor l) (p : Placement) (base 
   work : t.regs.get? .x26 = some l.workspace.base
   request : t.regs.get? .x18 = some l.request.base
   lookup : t.regs.get? .x19 = some l.lookup
+  spareReady : Available t
 
 private theorem endpoint_arguments (l : Layout) (base : Address) (s : Machine) :
     let t := sendEndpoint l base s
@@ -77,8 +78,15 @@ theorem DecodeResume.pass (resume : DecodeResume d p base s u) (v : l.Valid)
   obtain ⟨call,kt⟩ := send_endpoint (fun w k eq => ready w (ka.trans k) eq) pc work aligned
   have live : Live p s t := after_local resume.live (ka.trans kt) rfl
   obtain ⟨entry,ret,src,dst⟩ := endpoint_arguments l base a
+  have eq : spare t = spare u := by
+    unfold spare t sendEndpoint called
+    dsimp only
+    repeat rw [read_put_other _ _ _ _ (by decide)]
+    repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+    unfold a selectedStatus branchState
+    repeat rw [read_put_other _ _ _ _ (by decide)]
   refine ⟨t,r,path.append call,fun _ _ => rfl,ok,resume.bytes,pub,⟨keep.cells⟩,entry,ret,live,
-    ?_,src,dst,?_,?_,?_⟩
+    ?_,src,dst,?_,?_,?_,resume.spareReady.of_eq eq⟩
   all_goals
     unfold t sendEndpoint called
     dsimp only

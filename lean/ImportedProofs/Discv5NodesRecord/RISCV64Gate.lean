@@ -38,6 +38,7 @@ structure Checkpoint {l : Layout} (desc : Descriptor l) (p : Placement) (base : 
   work : t.regs.get? .x26 = some l.workspace.base
   request : t.regs.get? .x18 = some l.request.base
   lookup : t.regs.get? .x19 = some l.lookup
+  spareReady : Available t
 
 
 variable {r : ENRDecode.CheckedRecord}
@@ -76,6 +77,10 @@ theorem EndpointResume.gate (resume : EndpointResume d p base s u r)
   have port : mappedBytes (view p a) ((l.workspace.base+13240#64)+0#64) 8 = (endpointOf r).2.port := by
     rw [BitVec.add_zero,← Layout.endpoint_base]
     exact congrArg ENREndpoint.Endpoint.port resume.result
+  have avail : Available a := by
+    apply resume.spareReady.of_eq
+    unfold spare a endpointBranch branchState
+    repeat rw [read_put_other _ _ _ _ (by decide)]
   unfold gateTrace gateSite
   rw [endpointTarget] at pc
   by_cases present : (endpointOf r).1 ≠ 0#64
@@ -83,8 +88,15 @@ theorem EndpointResume.gate (resume : EndpointResume d p base s u r)
     obtain ⟨second,kb,next⟩ := port_run (fun w k eq => ready w (ka.trans k) eq)
       pc work (fun w k eq => grant w (ka.trans k) eq) port
     let t := portState a base l.workspace.base (endpointOf r).2.port
+    have readyT : Available t := by
+      apply avail.of_eq
+      unfold spare t portState
+      dsimp only
+      unfold branchState
+      repeat rw [read_put_other _ _ _ _ (by decide)]
+      repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     refine ⟨t,first.append second,⟨resume.ok,resume.resident,⟨resume.retained.cells⟩,
-      next,after_local resume.live (ka.trans kb) rfl,?_,resume.result,?_,?_,?_⟩,rfl⟩
+      next,after_local resume.live (ka.trans kb) rfl,?_,resume.result,?_,?_,?_,readyT⟩,rfl⟩
     all_goals
       unfold t portState
       dsimp only
@@ -98,7 +110,7 @@ theorem EndpointResume.gate (resume : EndpointResume d p base s u r)
     · exact resume.lookup
   · simp only [if_neg present] at pc ⊢
     refine ⟨a,first,⟨resume.ok,resume.resident,⟨resume.retained.cells⟩,pc,
-      after_local resume.live ka rfl,?_,resume.result,work,?_,?_⟩,rfl⟩
+      after_local resume.live ka rfl,?_,resume.result,work,?_,?_,avail⟩,rfl⟩
     all_goals
       unfold a endpointBranch branchState
       rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]

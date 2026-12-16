@@ -59,7 +59,7 @@ theorem Checkpoint.equal (proof : Equal Requirements.ByteEqual.RISCV64.requireme
       repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
       exact advance_value _ _ _ _ (by decide)
   have fixed : scanFrame c = scanFrame u := by
-    unfold scanFrame c sendEqual called
+    unfold scanFrame spare c sendEqual called
     dsimp only
     repeat rw [read_put_other _ _ _ _ (by decide)]
     repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]

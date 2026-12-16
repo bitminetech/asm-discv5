@@ -15,7 +15,7 @@ set_option maxHeartbeats 2000000
 
 theorem scan_start_frame (p : Placement) (s : Machine) (base req : Address) :
     scanFrame (scanStart p s base req) = scanFrame s := by
-  unfold scanFrame scanStart
+  unfold scanFrame spare scanStart
   dsimp only
   repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
 

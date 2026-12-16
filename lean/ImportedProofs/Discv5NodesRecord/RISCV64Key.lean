@@ -56,7 +56,7 @@ theorem Checkpoint.stage_key (proof : Equal Copy.RISCV64.requirements)
       scanFrame c = scanFrame u := by
     refine ⟨(read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),?_,?_,?_,?_,?_⟩
     all_goals
-      simp only [scanFrame,c,sendKey,called]
+      simp only [scanFrame,spare,c,sendKey,called]
       repeat rw [read_put_other _ _ _ _ (by decide)]
       repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     all_goals first | exact advance_value _ _ _ _ (by decide) | exact buffer
@@ -107,13 +107,23 @@ theorem Checkpoint.stage_key (proof : Equal Copy.RISCV64.requirements)
   have live : Live p s t := ⟨before.1.trans (copy_child_kept kept),before.2.trans ram⟩
   have pc : t.regs.get? .PC = some (sitePC base 111) := by simpa [Copy.RISCV64.link,ret] using done.returns
   simp only [scanFrame,Prod.mk.injEq] at stable
-  obtain ⟨sp,req,row,work⟩ := stable
+  obtain ⟨sp,req,row,work,other⟩ := stable
+  have same : spare t = spare c := by
+    unfold spare
+    rw [kept.protectedRegisters .x8 rfl,
+      kept.protectedRegisters .x9 rfl,
+      kept.protectedRegisters .x21 rfl,
+      kept.protectedRegisters .x22 rfl,
+      kept.protectedRegisters .x23 rfl,
+      kept.protectedRegisters .x24 rfl,
+      kept.protectedRegisters .x25 rfl,
+      kept.protectedRegisters .x27 rfl]
   exact ⟨t,trace,path,done,steps,⟨resume.ok,effect.resident v resume.ok resume.resident,retained,
     pc,live,(kept.protectedRegisters .x2 rfl).trans (sp.trans resume.sp),
     (effect.endpoint v).trans resume.result,
     (kept.protectedRegisters .x26 rfl).trans (work.trans resume.work),
     (kept.protectedRegisters .x18 rfl).trans (req.trans resume.request),
-    (kept.protectedRegisters .x19 rfl).trans (row.trans resume.lookup)⟩,
+    (kept.protectedRegisters .x19 rfl).trans (row.trans resume.lookup),resume.spareReady.of_eq (same.trans other)⟩,
     (kept.protectedRegisters .x20 rfl).trans bufferAt,unchanged,effect⟩
 
 end Discv5.NodesRecord.RISCV64

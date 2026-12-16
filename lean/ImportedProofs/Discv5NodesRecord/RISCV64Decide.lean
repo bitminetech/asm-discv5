@@ -64,7 +64,7 @@ theorem Checkpoint.decide_self (resume : Checkpoint d p base s u r 95)
   obtain ⟨run,kept,pc⟩ := self_branch (resume.ready h loan) resume.pc result
   let t := selfStatus base (if decodedId r = i.table.localId then 1 else 0) u
   have fixed : scanFrame t = scanFrame u := by
-    unfold scanFrame t selfStatus branchState
+    unfold scanFrame spare t selfStatus branchState
     repeat rw [read_put_other _ _ _ _ (by decide)]
   have next := resume.after_scan fixed pc kept rfl
   by_cases same : decodedId r = i.table.localId

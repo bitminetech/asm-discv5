@@ -34,7 +34,7 @@ theorem count_live {idx : Nat} (v : l.Valid) (slot : l.lookupIndex = some idx)
       exact normal _ (Layout.found_byte v slot hj))
   refine ⟨⟨kept_put (ka.trans kb) .PC _ rfl,ram⟩,?_,?_⟩
   all_goals
-    simp only [scanFrame,t,counted,storedWord,raised]
+    simp only [scanFrame,spare,t,counted,storedWord,raised]
     repeat rw [read_put_other _ _ _ _ (by decide)]
     rw [word_regs]
     repeat rw [read_put_other _ _ _ _ (by decide)]

@@ -36,9 +36,17 @@ variable {i j : SiteIndex} {t : Machine}
 
 theorem equal_fixed (keep : Discv5.Model.ByteEqual.RISCV64.Preserves u t) :
     scanFrame t = scanFrame u := by
-  unfold scanFrame
+  unfold scanFrame spare
   rw [keep.registers .x2 rfl,keep.registers .x18 rfl,
-    keep.registers .x19 rfl,keep.registers .x26 rfl]
+    keep.registers .x19 rfl,keep.registers .x26 rfl,
+    keep.registers .x8 rfl,
+      keep.registers .x9 rfl,
+      keep.registers .x21 rfl,
+      keep.registers .x22 rfl,
+      keep.registers .x23 rfl,
+      keep.registers .x24 rfl,
+      keep.registers .x25 rfl,
+      keep.registers .x27 rfl]
 
 theorem Checkpoint.ready (resume : Checkpoint d p base s u r i)
     (h : HeaderEntry l p s base) (loan : ReturnLoad l p base s)

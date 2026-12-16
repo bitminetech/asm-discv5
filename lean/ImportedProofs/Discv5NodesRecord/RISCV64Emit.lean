@@ -50,13 +50,13 @@ theorem Buffered.emit (proof : Equal EmitFound.RISCV64.requirements)
       scanFrame c = scanFrame u := by
     refine ⟨(read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),?_,?_,?_⟩
     all_goals
-      simp only [scanFrame,c,sendEmit,called]
+      simp only [scanFrame,spare,c,sendEmit,called]
       repeat rw [read_put_other _ _ _ _ (by decide)]
       repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     all_goals first | exact advance_value _ _ _ _ (by decide) | exact resume.buffer
   obtain ⟨ret,work,buf,stable⟩ := args
   simp only [scanFrame,Prod.mk.injEq] at stable
-  obtain ⟨sp,req,row,workAt⟩ := stable
+  obtain ⟨sp,req,row,workAt,other⟩ := stable
   have scratch : Action.RISCV64.argScratch c = l.workspace.base := by simp [Action.RISCV64.argScratch,work]
   have kept : Retained l p base s c := ⟨resume.retained.cells⟩
   have resident : Resident d r (view p c).byteAt := resume.resident
@@ -76,7 +76,8 @@ theorem Buffered.emit (proof : Equal EmitFound.RISCV64.requirements)
     ⟨before.1.trans live.1,before.2.trans live.2⟩,abi.2.1.trans (sp.trans resume.sp),peer.endpoint,
     (gprs 11 (by decide)).trans (workAt.trans resume.work),
     (gprs 3 (by decide)).trans (req.trans resume.request),
-    (gprs 4 (by decide)).trans (row.trans resume.lookup)⟩,
+    (gprs 4 (by decide)).trans (row.trans resume.lookup),
+    resume.spareReady.of_eq ((spare_abi gprs).trans other)⟩,
     (gprs 5 (by decide)).trans buf,peer⟩,data,identity,result⟩
 
 end Discv5.NodesRecord.RISCV64

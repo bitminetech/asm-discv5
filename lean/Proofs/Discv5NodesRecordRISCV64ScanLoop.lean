@@ -11,7 +11,7 @@ open Discv5.SetEndpoint.RISCV64 (decodeGPR branchTaken)
 open Discv5.Bucket.RISCV64 (advanceData)
 
 set_option maxRecDepth 40000
-set_option maxHeartbeats 2000000
+set_option maxHeartbeats 5000000
 
 
 open Discv5.Bucket.RISCV64 (put_replace)
@@ -33,24 +33,80 @@ theorem scan_bound (base : Address) (reads : List Address) (found : Bool) :
     split <;> simp only [List.length_append,List.length_cons,List.length_nil,
       countBranchTrace,matchTrace,retryTrace] <;> omega
 
+/-- Saved registers that do not carry the context or the staged peer. -/
+def spare (s : Machine) : List (Option Address) :=
+  [s.regs.get? .x8,
+   s.regs.get? .x9,
+   s.regs.get? .x21,
+   s.regs.get? .x22,
+   s.regs.get? .x23,
+   s.regs.get? .x24,
+   s.regs.get? .x25,
+   s.regs.get? .x27]
+
+def Available (s : Machine) : Prop := none ∉ spare s
+
+theorem Available.of_eq {s t : Machine} (h : Available s) (eq : spare t = spare s) : Available t := by
+  unfold Available
+  rw [eq]
+  exact h
+
+theorem Available.saved {s : Machine} (h : Available s) {ret req row buf work : Address}
+    (link : s.regs.get? .x1 = some ret) (request : s.regs.get? .x18 = some req)
+    (lookup : s.regs.get? .x19 = some row) (peer : s.regs.get? .x20 = some buf)
+    (workspace : s.regs.get? .x26 = some work) :
+    ∀ i < 13, ∃ value, savedGpr s i = some value := by
+  have value (o : Option Address) (mem : o ∈ spare s) : ∃ v, o = some v := by
+    cases o with
+    | none => exact False.elim (h mem)
+    | some v => exact ⟨v,rfl⟩
+  intro i hi
+  have which : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 := by omega
+  rcases which with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨_,link⟩
+  · exact value (s.regs.get? .x8) (by simp [spare])
+  · exact value (s.regs.get? .x9) (by simp [spare])
+  · exact ⟨_,request⟩
+  · exact ⟨_,lookup⟩
+  · exact ⟨_,peer⟩
+  · exact value (s.regs.get? .x21) (by simp [spare])
+  · exact value (s.regs.get? .x22) (by simp [spare])
+  · exact value (s.regs.get? .x23) (by simp [spare])
+  · exact value (s.regs.get? .x24) (by simp [spare])
+  · exact value (s.regs.get? .x25) (by simp [spare])
+  · exact ⟨_,workspace⟩
+  · exact value (s.regs.get? .x27) (by simp [spare])
+
+theorem spare_abi {s t : Machine} (same : ∀ i < 13, savedGpr t i = savedGpr s i) :
+    spare t = spare s := by
+  unfold spare
+  exact congr (congrArg List.cons (same 1 (by decide))) (
+    congr (congrArg List.cons (same 2 (by decide))) (
+    congr (congrArg List.cons (same 6 (by decide))) (
+    congr (congrArg List.cons (same 7 (by decide))) (
+    congr (congrArg List.cons (same 8 (by decide))) (
+    congr (congrArg List.cons (same 9 (by decide))) (
+    congr (congrArg List.cons (same 10 (by decide))) (
+    congr (congrArg List.cons (same 12 (by decide))) (rfl))))))))
+
 /-- Registers that must survive every iteration before the local-ID check. -/
 def scanFrame (s : Machine) :=
-  (s.regs.get? .x2,s.regs.get? .x18,s.regs.get? .x19,s.regs.get? .x26)
+  (s.regs.get? .x2,s.regs.get? .x18,s.regs.get? .x19,s.regs.get? .x26,spare s)
 
 private theorem count_frame (base k : Address) (s : Machine) :
     scanFrame (countBranch base k s) = scanFrame s := by
-  unfold scanFrame countBranch branchState
+  unfold scanFrame spare countBranch branchState
   repeat rw [read_put_other _ _ _ _ (by decide)]
 
 private theorem compare_frame (s : Machine) (base ptr word needle : Address) :
     scanFrame (compared s base ptr word needle) = scanFrame s := by
-  unfold scanFrame compared branchState advanceData
+  unfold scanFrame spare compared branchState advanceData
   dsimp only
   repeat rw [read_put_other _ _ _ _ (by decide)]
 
 private theorem retry_frame (s : Machine) (base k : Address) :
     scanFrame (retryState s base k) = scanFrame s := by
-  unfold scanFrame retryState branchState advanceData
+  unfold scanFrame spare retryState branchState advanceData
   repeat rw [read_put_other _ _ _ _ (by decide)]
 
 theorem scan_run {p : Placement} {s : Machine} {base stop : Address}

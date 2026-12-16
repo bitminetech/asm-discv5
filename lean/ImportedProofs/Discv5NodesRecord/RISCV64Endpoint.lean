@@ -38,6 +38,7 @@ structure EndpointResume {l : Layout} (desc : Descriptor l) (p : Placement) (bas
   work : t.regs.get? .x26 = some l.workspace.base
   request : t.regs.get? .x18 = some l.request.base
   lookup : t.regs.get? .x19 = some l.lookup
+  spareReady : Available t
 
 theorem EndpointSite.run (proof : Equal ENREndpoint.RISCV64.requirements)
     {r : ENRDecode.CheckedRecord} (site : EndpointSite d p base s u r) (v : l.Valid)
@@ -71,10 +72,20 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.RISCV64.requirements)
     apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (frame (p.physical a) _)
     rintro ⟨b,inside,eq⟩
     exact apart a b fixed inside eq
+  have eq : spare t = spare u := by
+    unfold spare
+    rw [kept.registers .x8 rfl,
+      kept.registers .x9 rfl,
+      kept.registers .x21 rfl,
+      kept.registers .x22 rfl,
+      kept.registers .x23 rfl,
+      kept.registers .x24 rfl,
+      kept.registers .x25 rfl,
+      kept.registers .x27 rfl]
   refine ⟨t,events,done,steps,unchanged,⟨site.ok,?_,retained,pc,⟨site.live.1.trans live.1,site.live.2.trans live.2⟩,
     (kept.registers .x2 rfl).trans site.sp,status,result,
     (kept.registers .x26 rfl).trans site.work,(kept.registers .x18 rfl).trans site.request,
-    (kept.registers .x19 rfl).trans site.lookup⟩,frame⟩
+    (kept.registers .x19 rfl).trans site.lookup,site.spareReady.of_eq eq⟩,frame⟩
   apply before.preserve v (OnAddNode.valid_length site.ok).2 (accepted_key site.ok)
   intro a hit
   apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (frame (p.physical a) _)

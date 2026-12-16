@@ -45,7 +45,7 @@ theorem Buffered.search (proof : Equal CandidateFind.RISCV64.requirements)
       c.regs.get? .x20 = some l.view.base ∧ scanFrame c = scanFrame u := by
     refine ⟨(read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _),?_,?_,?_,?_⟩
     all_goals
-      simp only [scanFrame,c,sendFind,called]
+      simp only [scanFrame,spare,c,sendFind,called]
       repeat rw [read_put_other _ _ _ _ (by decide)]
       repeat rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     all_goals first | exact advance_value _ _ _ _ (by decide) | exact resume.buffer
@@ -55,7 +55,7 @@ theorem Buffered.search (proof : Equal CandidateFind.RISCV64.requirements)
   obtain ⟨t,trace,done,steps,abi,⟨word,value⟩,result,frame⟩ :=
     find_run (s := c) proof v slot left right entry
   simp only [scanFrame,Prod.mk.injEq] at stable
-  obtain ⟨sp,req,rowAt,work⟩ := stable
+  obtain ⟨sp,req,rowAt,work,other⟩ := stable
   have saved : Retained l p base s c := ⟨resume.retained.cells⟩
   obtain ⟨keep,same,live⟩ := find_frame v h.target (sp.trans resume.sp) saved disjoint entry abi frame
   have before := after_local resume.live kc (show c.mem = u.mem from rfl)
@@ -68,7 +68,8 @@ theorem Buffered.search (proof : Equal CandidateFind.RISCV64.requirements)
     ⟨before.1.trans live.1,before.2.trans live.2⟩,abi.2.1.trans (sp.trans resume.sp),peer.endpoint,
     (gprs 11 (by decide)).trans (work.trans resume.work),
     (gprs 3 (by decide)).trans (req.trans resume.request),
-    (gprs 4 (by decide)).trans (rowAt.trans resume.lookup)⟩,
+    (gprs 4 (by decide)).trans (rowAt.trans resume.lookup),
+    resume.spareReady.of_eq ((spare_abi gprs).trans other)⟩,
     (gprs 5 (by decide)).trans bufferAt,peer⟩,data,word,value,result⟩
 
 end Discv5.NodesRecord.RISCV64
