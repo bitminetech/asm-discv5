@@ -33,7 +33,7 @@ theorem wire_prefix (proof : Equal Copy.ARM64.requirements)
     (rel : Relocations base p calls)
     (start : AtBody base p calls l f i a text 117 s)
     (masked : Masked s.mem l f i a) :
-    ∃ trace t, BlockReplay base p calls s trace t ∧
+    ∃ trace t, SupplyBlock base p calls l f i a .iv s trace t ∧
       AtBody base p calls l f i a text 124 t ∧ t.readReg64 .x0 = l.packet.base + 40#64 ∧
       Ambient s t ∧ BodyFrame l f text s.mem t.mem ∧
       WithIV t.mem l f i a := by
@@ -55,7 +55,11 @@ theorem wire_prefix (proof : Equal Copy.ARM64.requirements)
     change t.readReg64 .x0 = l.packet.base + 24#64 + 16#64 at endPtr
     rw [BitVec.add_assoc] at endPtr
     exact endPtr
-  exact ⟨_,t,.copy (path.append invoke) run,
+  obtain ⟨_,_,dest,src,len,_,savedSp⟩ :=
+    field_path .wireIV rel middle.pc middle.regs.head middle.regs.out trivial
+  exact ⟨_,t,⟨start.pc,start.regs,start.stack,.copy (path.append invoke) run,rfl,
+      copy_key base p (k := fieldTransfer .wireIV) dest src len
+        (savedSp.trans middle.stack) _ tr⟩,
     middle.advance ret ambient body saved stack,ptr,
     keep.trans ambient,frame.join body,after⟩
 

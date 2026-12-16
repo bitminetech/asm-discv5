@@ -29,19 +29,19 @@ structure PublicationTrace where
   branch : LocalTrace
   body : Option (List Crypto.AES128GCMAE.X86_64.specification.Event × BlockTrace)
 
-def PublicationRun (base : BitVec 64) (p : Children) (g : Discv5.Copy.X86_64.Grants) (auth : Crypto.Baseline.Authority)
+def PublicationRun (base : BitVec 64) (p : Children) (calls : CallWords) (g : Discv5.Copy.X86_64.Grants) (auth : Crypto.Baseline.Authority)
     (l : Layout) (f : Discv5.PacketEncode.Frame) (i : Input) (a : Authdata)
     (text : BitVec 64 → Prop) (peer : Peer (packetScope l f text)) (tick : Nat)
     (s : Cpu) (tr : PublicationTrace) (out : Cpu) : Prop :=
   ∃ masked first second target,
     MaskExecution base p auth l f i a text peer tick s tr.mask masked ∧
-    BlockReplay base p g masked tr.iv first ∧
-    BlockReplay base p g first tr.header second ∧
-    Path base second tr.branch target ∧
+    SupplyBlock base p calls g l f i a .iv masked tr.iv first ∧
+    SupplyBlock base p calls g l f i a .masked first tr.header second ∧
+    DecisionRun base p calls g l f i a second tr.branch target ∧
     ((i.flag = 1 ∧ tr.body = none ∧ target = out) ∨
      (i.flag ≠ 1 ∧ ∃ events block final, tr.body = some (events,block) ∧
        SealExecution base p auth l f i a text peer (tick + tr.mask.length) target events final ∧
-       BlockReplay base p g final block out))
+       SupplyBlock base p calls g l f i a .sealedBody final block out))
 
 theorem publish_wire {origin s : Cpu} {p : Children} {calls : CallWords} {auth : Crypto.Baseline.Authority} {g : Discv5.Copy.X86_64.Grants}
     (copy : Discv5.Baseline.Equal Discv5.Copy.X86_64.requirements)
@@ -52,7 +52,7 @@ theorem publish_wire {origin s : Cpu} {p : Children} {calls : CallWords} {auth :
     (peer : Peer (packetScope l f text)) (tick : Nat)
     (initial : AtBody base p calls g l f i a text 110 s)
     (prior : MaskReady (byteView s.mem) l f i a) :
-    ∃ tr out, PublicationRun base p g auth l f i a text peer tick s tr out ∧
+    ∃ tr out, PublicationRun base p calls g auth l f i a text peer tick s tr out ∧
       AtBody base p calls g l f i a text 144 out ∧ CipherState text origin out ∧
       ReturnFrame l f text (byteView s.mem) (byteView out.mem) ∧ Outputs (byteView out.mem) l i a := by
   obtain ⟨events,m,mask,stable,_,resume,_,frame,masked⟩ :=

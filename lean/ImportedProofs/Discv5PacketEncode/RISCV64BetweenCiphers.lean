@@ -25,8 +25,8 @@ theorem between_ciphers (proof : Equal Copy.RISCV64.requirements)
     (w : Workspace l f i text) (sizes : Buffers l i a) (arch : f.isa = .riscv64)
     (start : AtBody linked p base stop l f i a text 126 s) (masked : Masked (ramView p s) l f i a) :
     ∃ first mid second tail third t,
-      BlockReplay linked p base stop s first mid ∧ BlockReplay linked p base stop mid second tail ∧
-      BodyReplay linked base stop tail third t ∧
+      SupplyBlock linked p base stop l f i a .iv s first mid ∧ SupplyBlock linked p base stop l f i a .masked mid second tail ∧
+      DecisionRun linked p base stop l f i a tail third t ∧
       Ambient p s t ∧ ReturnFrame l f text (ramView p s) (ramView p t) ∧
       ((i.flag = 1 ∧ AtBody linked p base stop l f i a text 156 t ∧ Outputs (ramView p t) l i a) ∨
        (i.flag ≠ 1 ∧ AtBody linked p base stop l f i a text 145 t ∧ TailPointer t l f i a ∧
@@ -35,9 +35,10 @@ theorem between_ciphers (proof : Equal Copy.RISCV64.requirements)
     after_mask proof w sizes arch start masked
   obtain ⟨write,next,point,h₂,f₂,wire⟩ :=
     keep_tail w saved ptr partialWire
-  obtain ⟨ops,t,branch,h₃,f₃,result⟩ :=
+  obtain ⟨ops,t,branch,trace,h₃,f₃,result⟩ :=
     choose_seal w sizes arch next point wire
-  exact ⟨first,mid,second,tail,_,t,iv,header,write.append branch,
+  exact ⟨first,mid,second,tail,_,t,iv,header,
+    ⟨saved.pc,saved.regs,saved.stack,write.append branch,by rw [trace]; rfl⟩,
     (h₁.trans h₂).trans h₃,(f₁.toReturnFrame.join f₂).join f₃.toReturnFrame,result⟩
 
 end Discv5.PacketEncode.RISCV64

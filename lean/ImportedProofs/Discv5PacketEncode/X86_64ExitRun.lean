@@ -22,6 +22,23 @@ variable {text : Address → Prop}
 
 open Discv5.NodeAdd.X86_64 (continuation Nonvolatile)
 
+noncomputable def successOps (s t : Cpu) : LocalTrace :=
+  let u := successZero t
+  [(t,⟨.bin .xor .d (.reg .rax) (.reg .rax),2⟩),(u,⟨.jmp (.rel 5),2⟩)] ++
+    finishTrace s (u.setRip (sitePC s.rip 147))
+
+structure SuccessExit (p : Children) (calls : CallWords) (f : Discv5.PacketEncode.Frame)
+    (s t : Cpu) (ops : LocalTrace) (out : Cpu) : Prop where
+  pc : Cursor s.rip calls 144 t
+  stack : t.regs.rsp = f.workingSP
+  path : Path s.rip t ops out
+  trace : ops = successOps s t
+
+theorem SuccessExit.steps {ops} {t out : Cpu}
+    (run : SuccessExit p calls f s t ops out) : ops.length = 10 := by
+  rw [run.trace]
+  rfl
+
 theorem return_success {t : Cpu} (w : Workspace l f i text)
     (arch : f.isa = .x86_64) (ptr : f.sp = s.regs.rsp)
     (entry : SaveEntry p calls s)
@@ -30,7 +47,7 @@ theorem return_success {t : Cpu} (w : Workspace l f i text)
     (last : AtBody s.rip p calls g l f i a text 144 t)
     (frame : ReturnFrame l f text (byteView (checkedState l s i).mem) (byteView t.mem))
     (ready : Outputs (byteView t.mem) l i a) :
-    ∃ ops out, Path s.rip t ops out ∧
+    ∃ ops out, SuccessExit p calls f s t ops out ∧
       out.rip = continuation s ∧ out.regs.rsp = s.regs.rsp + 8#64 ∧ out.ms = none ∧
       out.mem = t.mem ∧ out.regs.rax = 0#64 ∧ Nonvolatile s out ∧
       Ambient t out ∧ Outputs (byteView out.mem) l i a ∧
@@ -48,7 +65,7 @@ theorem return_success {t : Cpu} (w : Workspace l f i text)
     rw [step_xor_reg_reg .d .rax .rax last.pc.live]
     rfl
   have stable := same.trans mem
-  exact ⟨_,_,path.append run,pc,ret,live,stable,code.trans zero,regs,
+  exact ⟨_,_,⟨last.pc,last.stack,path.append run,rfl⟩,pc,ret,live,stable,code.trans zero,regs,
     keep.trans platform,by rw [stable]; exact ready,by rw [stable]; exact frame⟩
 
 end Discv5.PacketEncode.X86_64

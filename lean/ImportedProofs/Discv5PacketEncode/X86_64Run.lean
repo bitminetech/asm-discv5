@@ -35,12 +35,12 @@ theorem Entry.rejected (c : Entry p calls g auth l f i text s) (peer : Peer (pac
       Restored s out ∧ Outcome l f i text s out := by
   have fits := c.w.stack.upper
   rw [Frame.linkSize,c.arch,c.ptr] at fits
-  obtain ⟨_,ops,out,path,pc,sp,live,same,status,regs,_⟩ :=
+  obtain ⟨_,ops,out,exactOps,path,pc,sp,live,same,status,regs,_⟩ :=
     rejected_run c.w.valid c.entry c.data fits c.canon bad
   have stable : StackChanges l f text (byteView s.mem) (byteView out.mem) := by
     intro q _ away
     exact same q (fun hit => away (c.outside hit))
-  exact ⟨.failed ops,out,path,⟨pc,sp,live,regs⟩,
+  exact ⟨.failed ops,out,⟨bad,exactOps,path⟩,⟨pc,sp,live,regs⟩,
     (l.statusChoice i).status,status,failed_result c.w rfl bad stable⟩
 
 theorem Entry.run (c : Entry p calls g auth l f i text s) (copy : Equal Copy.X86_64.requirements)
@@ -55,10 +55,12 @@ theorem Entry.run (c : Entry p calls g auth l f i text s) (copy : Equal Copy.X86
       · exact False.elim ((by decide : (1 : Address) ≠ 0) ok)
       · exact ⟨_,_,rfl⟩
     obtain ⟨h,n,choice⟩ := chosen
-    obtain ⟨a,tr,out,prepared,_,_,reference,path,prior,pc,sp,live,code,regs,outputs,frame⟩ :=
+    obtain ⟨a,tr,out,prepared,clearSize,wireSize,reference,path,prior,pc,sp,live,code,regs,outputs,frame⟩ :=
       success_run copy store c.w c.arch c.ptr c.entry c.data choice c.abi c.input
         (c.host ok) (c.cipher ok) c.canon peer tick
-    exact ⟨.written tr,out,⟨a,prepared,path⟩,⟨pc,sp,live,regs⟩,
+    have publicSize : l.statusChoice i = .write (clear i a).size (resultBytes i a).size := by
+      rw [choice,clearSize,wireSize]
+    exact ⟨.written tr,out,⟨a,prepared,publicSize,path⟩,⟨pc,sp,live,regs⟩,
       0,code,written_result c.w rfl prepared reference prior frame outputs⟩
   · exact c.rejected peer tick ok
 

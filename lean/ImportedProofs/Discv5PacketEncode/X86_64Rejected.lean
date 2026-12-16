@@ -32,6 +32,11 @@ theorem checked_frame (s : Cpu) (l : Layout) (i : Input) : Kept (frameState s) (
   exact (Kept.of_mem sp mem).trans (preflight_frame s.rip _ l.recordCount
     (BitVec.ofNat 64 i.message.size) (BitVec.ofNat 64 l.packet.bytes))
 
+def rejectionOps (s u : Cpu) (choice : Choice) : List (Cpu × Instr) :=
+  if choice = .invalid then
+    (u,⟨.mov .d (.reg .rax) (.imm 6),5⟩) :: finishTrace s (invalidStatus u)
+  else finishTrace s u
+
 theorem rejected_run (valid : l.Valid i) (entry : SaveEntry targets calls s)
     (data : GuardInputs s i.flag.toBitVec l.recordCount
       (BitVec.ofNat 64 i.message.size) (BitVec.ofNat 64 l.packet.bytes))
@@ -41,7 +46,8 @@ theorem rejected_run (valid : l.Valid i) (entry : SaveEntry targets calls s)
     let u := checkedState l s i
     let result := l.statusChoice i
     l.Correct i result ∧
-    ∃ tr t, Path s.rip s (checkTrace l s i ++ tr) t ∧
+    ∃ tr t, tr = rejectionOps s (checkedState l s i) (l.statusChoice i) ∧
+      Path s.rip s (checkTrace l s i ++ tr) t ∧
       t.rip = continuation s ∧ t.regs.rsp = s.regs.rsp + 8#64 ∧ t.ms = none ∧
       (∀ a, ¬(stack s).Contains a → t.mem.read a = s.mem.read a) ∧
       t.regs.rax = result.status ∧ Nonvolatile s t ∧ platformState t = platformState u := by
@@ -56,9 +62,9 @@ theorem rejected_run (valid : l.Valid i) (entry : SaveEntry targets calls s)
     exact spills_outside entry 6 (by decide) out
   cases h : l.statusChoice i <;> rw [h] at failed next verdict
   · obtain ⟨run,pc,rsp,live,mem,code,rest⟩ := invalid_return entry next sp saved canon link
-    exact ⟨_,_,path.append run,pc,rsp,live,fun a ha => by rw [mem]; exact outside a ha,code,rest⟩
+    exact ⟨_,_,rfl,path.append run,pc,rsp,live,fun a ha => by rw [mem]; exact outside a ha,code,rest⟩
   · obtain ⟨run,pc,rsp,live,mem,code,rest⟩ := finish entry next sp saved canon link
-    exact ⟨_,_,path.append run,pc,rsp,live,fun a ha => by rw [mem]; exact outside a ha,
+    exact ⟨_,_,rfl,path.append run,pc,rsp,live,fun a ha => by rw [mem]; exact outside a ha,
       code.trans verdict,rest⟩
   · exact False.elim (failed rfl)
 

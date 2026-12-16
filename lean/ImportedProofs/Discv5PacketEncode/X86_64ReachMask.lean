@@ -43,7 +43,7 @@ theorem reach_mask (copy : Equal Copy.X86_64.requirements)
     (args : Arguments (byteView s.mem) l i) :
     ∃ events mid block t,
       HeaderRun (HeaderBlock base p calls g l f i a text) (headerOrder i.flag) s events mid ∧
-      BlockReplay base p g mid block t ∧
+      SupplyBlock base p calls g l f i a .plain mid block t ∧
       Ambient s t ∧ BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
       AtBody base p calls g l f i a text 110 t ∧ MaskReady (byteView t.mem) l f i a := by
   have sizes := buffer_sizes w.valid ok
@@ -54,9 +54,11 @@ theorem reach_mask (copy : Equal Copy.X86_64.requirements)
   have host2 := host1.transport keep2 frame2
   have len := mask_length mid base
   rw [len1.1] at len
-  obtain ⟨ops,t,tr,forward,called,ret,host3,r3,sp3,len3,keep3,frame3,result⟩ :=
+  obtain ⟨t,tr,forward,called,args,stackQ,ret,host3,r3,sp3,len3,keep3,frame3,result⟩ :=
     plain_pass copy w sizes arch rel host2 atPlain r2 sp2 len2 len slots
-  exact ⟨events,mid,_,t,header,.copy (lists.append forward) called,
+  exact ⟨events,mid,_,t,header,
+    ⟨atList,r1,sp1,.copy (lists.append forward) called,rfl,
+      copy_key base p (k := segmentTransfer .plain) args.1 args.2.1 args.2.2 stackQ _ tr⟩,
     (keep1.trans keep2).trans keep3,(frame1.join frame2).join frame3,
     ⟨host3,ret,r3,sp3,len3⟩,result⟩
 

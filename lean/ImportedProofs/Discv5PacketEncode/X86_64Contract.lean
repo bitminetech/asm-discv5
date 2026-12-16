@@ -49,8 +49,11 @@ def Execution (p : Children) (calls : CallWords) (g : Grants) (auth : Crypto.Bas
     (peer : Peer (packetScope l f text)) (tick : Nat)
     (s : Cpu) (history : History) (out : Cpu) : Prop :=
   match history with
-  | .failed ops => Path s.rip s (checkTrace l s i ++ ops) out
+  | .failed ops => (l.statusChoice i).status ≠ 0 ∧
+      ops = rejectionOps s (checkedState l s i) (l.statusChoice i) ∧
+      Path s.rip s (checkTrace l s i ++ ops) out
   | .written tr => ∃ a, prepare i = .ok a ∧
+      l.statusChoice i = .write (clear i a).size (resultBytes i a).size ∧
       SuccessRun p calls g auth l f i a text peer tick s tr out
 
 def Restored (s out : Cpu) : Prop :=

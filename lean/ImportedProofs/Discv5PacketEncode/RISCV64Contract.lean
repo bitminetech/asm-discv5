@@ -55,8 +55,11 @@ def Execution (linked : LinkedImage) (p : Placement) (base : Address)
     (peer : Nat → Option (PeerWrite (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary)) (tick : Nat)
     (s : Machine) (history : History) (out : Machine) : Prop :=
   match history with
-  | .failed ops => BodyReplay linked base (link s) s (checkTrace linked p base l s i ++ ops) out
+  | .failed ops => (l.statusChoice i).status ≠ 0 ∧
+      ops = rejectionOps linked base s (checkedState linked p base l s i) (l.statusChoice i) ∧
+      BodyReplay linked base (link s) s (checkTrace linked p base l s i ++ ops) out
   | .written tr => ∃ a, prepare i = .ok a ∧
+      l.statusChoice i = .write (clear i a).size (resultBytes i a).size ∧
       SuccessRun linked p base l f i a text peer tick s tr out
 
 def Restored (s out : Machine) : Prop :=

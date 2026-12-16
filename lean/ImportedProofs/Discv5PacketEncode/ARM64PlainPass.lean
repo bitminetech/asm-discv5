@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ARM64Supply
 import ImportedProofs.Discv5PacketEncode.ARM64BodyHost
 
 namespace Discv5.PacketEncode.ARM64
@@ -26,7 +27,9 @@ theorem plain_pass (proof : Equal Copy.ARM64.requirements)
     (slots : PlainSlots s.mem l f i a) :
     let q := toMaskArgs s
     let u := copyStart base p (segmentTransfer .plain) q
-    ∃ ops t trace, Path base calls s ops u ∧ CopyEffect u t trace ∧
+    ∃ t trace, Path base calls s
+      ((toMaskTrace s) ++ [(q,.bl ((segmentTransfer Segment.plain).disp base p))]) u ∧ CopyEffect u t trace ∧
+      SegmentArgs l f i a .plain q ∧ q.sp = f.workingSP ∧
       Cursor base calls 112 t ∧ HeaderHost base p l f text t ∧
       BodyRegisters t l i a ∧ t.sp = f.workingSP ∧
       Ambient s t ∧ BodyFrame l f text s.mem t.mem ∧
@@ -47,7 +50,7 @@ theorem plain_pass (proof : Equal Copy.ARM64.requirements)
   have ambient := entered.trans (copy_ambient proof effect)
   have stackEnd := ret.trans stack
   have same : BodyFrame l f text s.mem t.mem := frame
-  exact ⟨_,t,tr,path.append jump,effect,resume,host.transport ambient same,
+  exact ⟨t,tr,path.append jump,effect,args,stack,resume,host.transport ambient same,
     regs.transport (hold.trans kept),stackEnd,
     ambient,same,ready⟩
 

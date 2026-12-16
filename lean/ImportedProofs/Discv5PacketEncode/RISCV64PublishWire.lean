@@ -47,13 +47,13 @@ def PublicationRun (linked : LinkedImage) (p : Placement) (base stop : BitVec 64
     (s : Machine) (tr : PublicationTrace) (out : Machine) : Prop :=
   ∃ masked first second target,
     MaskExecution linked p base stop l f i a text peer tick s tr.mask masked ∧
-    BlockReplay linked p base stop masked tr.iv first ∧
-    BlockReplay linked p base stop first tr.header second ∧
-    BodyReplay linked base stop second tr.branch target ∧
+    SupplyBlock linked p base stop l f i a .iv masked tr.iv first ∧
+    SupplyBlock linked p base stop l f i a .masked first tr.header second ∧
+    DecisionRun linked p base stop l f i a second tr.branch target ∧
     ((i.flag = 1 ∧ tr.body = none ∧ target = out) ∨
      (i.flag ≠ 1 ∧ ∃ events block final, tr.body = some (events,block) ∧
        SealExecution linked p base stop l f i a text peer (tick + tr.mask.length) target events final ∧
-       BlockReplay linked p base stop final block out))
+       SupplyBlock linked p base stop l f i a .sealedBody final block out))
 
 theorem publish_wire {origin s : RegisterMachine} {linked : LinkedImage} {p : Placement} {stop : BitVec 64}
     (copy : Discv5.Baseline.Equal Discv5.Copy.RISCV64.requirements)

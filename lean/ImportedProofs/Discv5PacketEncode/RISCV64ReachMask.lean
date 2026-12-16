@@ -42,7 +42,7 @@ theorem reach_mask (copy : Equal Copy.RISCV64.requirements)
     (args : Arguments (ramView p s) l i) :
     ∃ events mid block t,
       HeaderRun (HeaderBlock linked p base stop l f i a text) (headerOrder i.flag) s events mid ∧
-      BlockReplay linked p base stop mid block t ∧
+      SupplyBlock linked p base stop l f i a .plain mid block t ∧
       Ambient p s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       AtBody linked p base stop l f i a text 121 t ∧ MaskReady (ramView p t) l f i a := by
   have sizes := buffer_sizes w.valid ok
@@ -54,9 +54,11 @@ theorem reach_mask (copy : Equal Copy.RISCV64.requirements)
   have host2 := host1.transport keep2 frame2
   have len := mask_list_length (linked := linked) (p := p) (base := base)
     (s := aadListState linked p mid base l.head (BitVec.ofNat 64 (clear i a).size)) f.workingSP (BitVec.ofNat 64 (clear i a).size)
-  obtain ⟨ops,t,tr,forward,called,ret,host3,r3,sp3,keep3,frame3,result⟩ :=
+  obtain ⟨t,tr,forward,called,args,stackQ,ret,host3,r3,sp3,keep3,frame3,result⟩ :=
     plain_pass copy w sizes arch host2 atPlain r2 sp2 len slots
-  exact ⟨events,mid,_,t,header,.copy (lists.append forward) called,
+  exact ⟨events,mid,_,t,header,
+    ⟨atList.1,r1,sp1,.copy (lists.append forward) called,rfl,
+      copy_key linked base (k := segmentTransfer .plain) args.1 args.2.1 args.2.2 stackQ _ tr⟩,
     (keep1.trans keep2).trans keep3,(frame1.join frame2).join frame3,
     ⟨host3,ret,r3,sp3⟩,result⟩
 

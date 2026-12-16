@@ -36,7 +36,7 @@ theorem wire_prefix (proof : Equal Copy.RISCV64.requirements)
     (w : Workspace l f i text) (sizes : Buffers l i a)
     (start : AtBody linked p base stop l f i a text 126 s)
     (masked : Masked (ramView p s) l f i a) :
-    ∃ trace t, BlockReplay linked p base stop s trace t ∧
+    ∃ trace t, SupplyBlock linked p base stop l f i a .iv s trace t ∧
       AtBody linked p base stop l f i a text 133 t ∧ t.regs.get? .x10 = some (l.packet.base + 40#64) ∧
       Ambient p s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       WithIV (ramView p t) l f i a := by
@@ -62,7 +62,11 @@ theorem wire_prefix (proof : Equal Copy.RISCV64.requirements)
     change t.regs.get? .x10 = some (l.packet.base + 24#64 + 16#64) at endPtr
     rw [BitVec.add_assoc] at endPtr
     exact endPtr
-  exact ⟨_,t,.copy (path.append invoke) run,
+  obtain ⟨_,_,dest,src,len,fill⟩ :=
+    field_path .wireIV host.fill middle.pc middle.regs.head middle.regs.out trivial
+  exact ⟨_,t,⟨start.pc,start.regs,start.stack,.copy (path.append invoke) run,rfl,
+      copy_key linked base (k := fieldTransfer .wireIV) dest src len
+        (fill.stack.trans middle.stack) _ tr⟩,
     middle.advance ret ambient body saved stack,ptr,
     keep.trans ambient,frame.join body,after⟩
 

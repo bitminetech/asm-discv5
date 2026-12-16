@@ -24,6 +24,23 @@ variable {text : Address → Prop}
 open Discv5.LogDistance.RISCV64 (link)
 open Discv5.Bucket.RISCV64 (stackPointer savedGpr)
 
+noncomputable def successOps (linked : LinkedImage) (base : Address) (s t : Machine) : LocalTrace :=
+  let u := advanceData t (base+494#64) .x10 0#64
+  [(t,siteAt linked 156),(u,siteAt linked 157)] ++
+    exitTrace linked s (branchState u (sitePC linked base 159)) base
+
+structure SuccessExit (linked : LinkedImage) (base : Address) (f : Discv5.PacketEncode.Frame)
+    (s t : Machine) (ops : LocalTrace) (out : Machine) : Prop where
+  pc : t.regs.get? .PC = some (sitePC linked base 156)
+  stack : t.regs.get? .x2 = some f.workingSP
+  path : BodyReplay linked base (link s) t ops out
+  trace : ops = successOps linked base s t
+
+theorem SuccessExit.steps {ops} {t out : Machine}
+    (run : SuccessExit linked base f s t ops out) : ops.length = 19 := by
+  rw [run.trace]
+  rfl
+
 theorem return_success {t : Machine}
     (arch : f.isa = .riscv64) (ptr : f.sp = stackPointer s)
     (entry : SaveEntry linked p s base (link s))
@@ -33,7 +50,7 @@ theorem return_success {t : Machine}
     (restore : ∀ u, Routing t u → RestorePlatform linked p s u base)
     (frame : ReturnFrame l f text (ramView p (checkedState linked p base l s i)) (ramView p t))
     (ready : Outputs (ramView p t) l i a) :
-    ∃ ops out, BodyReplay linked base (link s) t ops out ∧
+    ∃ ops out, SuccessExit linked base f s t ops out ∧
       out.regs.get? .PC = some (link s) ∧ out.regs.get? .x2 = s.regs.get? .x2 ∧
       out.mem = t.mem ∧ out.regs.get? .x10 = some 0#64 ∧
       (∀ k < 13, savedGpr out k = savedGpr s k) ∧
@@ -59,7 +76,7 @@ theorem return_success {t : Machine}
     funext q
     change (out.mem[(p.physical q).toNat]?).getD 0 = (t.mem[(p.physical q).toNat]?).getD 0
     rw [same]
-  exact ⟨_,out,beginning.append path,target,stackEnd,same,code.trans zero,regs,
+  exact ⟨_,out,⟨last.pc,last.stack,beginning.append path,rfl⟩,target,stackEnd,same,code.trans zero,regs,
     by rw [viewEq]; exact ready,by rw [viewEq]; exact frame⟩
 
 end Discv5.PacketEncode.RISCV64

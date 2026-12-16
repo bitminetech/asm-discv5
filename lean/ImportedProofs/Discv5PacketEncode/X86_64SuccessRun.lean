@@ -39,9 +39,9 @@ def SuccessRun (p : Children) (calls : CallWords) (g : Grants) (auth : Crypto.Ba
   Path s.rip s (checkTrace l s i) t ∧
   ∃ mid u target,
     HeaderRun (HeaderBlock s.rip p calls g l f i a text) (headerOrder i.flag) t tr.clear mid ∧
-    BlockReplay s.rip p g mid tr.plain u ∧
-    PublicationRun s.rip p g auth l f i a text peer tick u tr.wire target ∧
-    Path s.rip target tr.exit out
+    SupplyBlock s.rip p calls g l f i a .plain mid tr.plain u ∧
+    PublicationRun s.rip p calls g auth l f i a text peer tick u tr.wire target ∧
+    SuccessExit p calls f s target tr.exit out
 
 theorem success_run (copy : Equal Copy.X86_64.requirements)
     (store : Equal StoreBE.X86_64.requirements)

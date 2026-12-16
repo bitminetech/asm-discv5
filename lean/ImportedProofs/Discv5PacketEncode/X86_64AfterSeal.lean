@@ -27,7 +27,7 @@ theorem after_seal (proof : Equal Copy.X86_64.requirements)
     (ptr : TailPointer s l f i a)
     (packet : PacketPrefix (byteView s.mem) l i a)
     (sealed : EncodedByteList (byteView s.mem) f.ciphertext.base (cipherList i a)) :
-    ∃ trace t, BlockReplay base p g s trace t ∧
+    ∃ trace t, SupplyBlock base p calls g l f i a .sealedBody s trace t ∧
       AtBody base p calls g l f i a text 144 t ∧
       Ambient s t ∧ BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
       Outputs (byteView t.mem) l i a := by
@@ -47,7 +47,8 @@ theorem after_seal (proof : Equal Copy.X86_64.requirements)
   have ambient := entered.trans (copy_ambient effect)
   have stackEnd : t.regs.rsp = s.regs.rsp := ret
   have same : BodyFrame l f text (byteView s.mem) (byteView t.mem) := frame
-  exact ⟨_,t,.copy (path.append jump) effect,
+  exact ⟨_,t,⟨start.pc,start.regs,start.stack,.copy (path.append jump) effect,rfl,
+      copy_key base p (k := segmentTransfer .sealedBody) args.1 args.2.1 args.2.2 stack _ tr⟩,
     start.advance arch resume ambient same (hold.trans kept) stackEnd,
     ambient,same,ready⟩
 

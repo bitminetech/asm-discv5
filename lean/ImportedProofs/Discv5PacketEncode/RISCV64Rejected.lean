@@ -24,6 +24,11 @@ structure RestorePlatform (linked : LinkedImage) (p : Placement) (initial start 
   linkReg : initial.regs.get? .x1 = some (link initial)
   linkAligned : (link initial).toNat % 2 = 0
 
+def rejectionOps (linked : LinkedImage) (base : Address) (s u : Machine) (choice : Choice) :=
+  if choice = .invalid then
+    (u,siteAt linked 158) :: exitTrace linked s (invalidStatus u base) base
+  else exitTrace linked s u base
+
 theorem rejected_run (valid : l.Valid i) (entry : SaveEntry linked p s base (link s))
     (region : ∀ t, Frame p s t → RouteReady linked p t base (link s))
     (data : GuardInputs p s l.head l.dest l.key l.message.base l.packet.base i.flag.toBitVec l.recordCount
@@ -33,30 +38,33 @@ theorem rejected_run (valid : l.Valid i) (entry : SaveEntry linked p s base (lin
     (failed : (l.statusChoice i).status ≠ 0#64) :
     let result := l.statusChoice i
     l.Correct i result ∧
-    ∃ tr t, BodyReplay linked base (link s) s (checkTrace linked p base l s i ++ tr) t ∧
+    ∃ tr t, tr = rejectionOps linked base s (checkedState linked p base l s i) (l.statusChoice i) ∧
+      BodyReplay linked base (link s) s (checkTrace linked p base l s i ++ tr) t ∧
       t.regs.get? .PC = some (link s) ∧ t.regs.get? .x10 = some result.status ∧
       t.regs.get? .x2 = s.regs.get? .x2 ∧ (∀ k < 13, savedGpr t k = savedGpr s k) ∧
       (∀ a : Address, ¬OwnsPhysical p s a → t.mem[a.toNat]? = s.mem[a.toNat]?) := by
   let u := checkedState linked p base l s i
   obtain ⟨path,next,prior,verdict,correct⟩ := entry_contract valid entry region data
   refine ⟨correct,?_⟩
-  have exit : ∃ tr v, BodyReplay linked base (link s) u tr v ∧
+  have exit : ∃ tr v, tr ++ exitTrace linked s v base =
+      rejectionOps linked base s u (l.statusChoice i) ∧
+      BodyReplay linked base (link s) u tr v ∧
       Routing (initialArgs p base l s i) v ∧ v.regs.get? .PC = some (sitePC linked base 159) ∧
       v.regs.get? .x10 = some (l.statusChoice i).status := by
     cases h : l.statusChoice i <;> rw [h] at failed next verdict
     · have route := region _ (entry_path entry data).2.2.1
       obtain ⟨run,pc,status,r⟩ := invalid_path route prior next
-      exact ⟨_,_,run,r,pc,status⟩
-    · exact ⟨[],u,.done _,prior,next,verdict⟩
+      exact ⟨_,_,rfl,run,r,pc,status⟩
+    · exact ⟨[],u,rfl,.done _,prior,next,verdict⟩
     · exact False.elim (failed rfl)
-  obtain ⟨_,v,gate,route,pc,status⟩ := exit
+  obtain ⟨_,v,exactOps,gate,route,pc,status⟩ := exit
   obtain ⟨sp,same,words⟩ := saved_at_exit entry distinct l.head l.dest l.key l.message.base
     l.packet.base i.flag.toBitVec route
   have env := restore v route
   have post : RestoreEntry linked p s v base := ⟨env.ready,env.user,env.readAddress,
     env.dataProfile,env.stackReadRam,words,env.linkReg,env.linkAligned⟩
   obtain ⟨t,run,_,mem,target,code,ptr,regs⟩ := finish entry post pc sp
-  refine ⟨_,t,path.append (gate.append run),target,code.trans status,ptr,regs,?_⟩
+  refine ⟨_,t,exactOps,path.append (gate.append run),target,code.trans status,ptr,regs,?_⟩
   intro a out
   rw [mem,same]
   exact (setup entry).2.2.2.outside a out

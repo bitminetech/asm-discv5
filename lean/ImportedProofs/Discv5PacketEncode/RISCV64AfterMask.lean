@@ -25,7 +25,7 @@ theorem wire_header (proof : Equal Copy.RISCV64.requirements)
     (w : Workspace l f i text) (sizes : Buffers l i a) (arch : f.isa = .riscv64)
     (start : AtBody linked p base stop l f i a text 133 s)
     (dst : s.regs.get? .x10 = some (l.packet.base + 40#64)) (iv : WithIV (ramView p s) l f i a) :
-    ∃ trace t, BlockReplay linked p base stop s trace t ∧
+    ∃ trace t, SupplyBlock linked p base stop l f i a .masked s trace t ∧
       AtBody linked p base stop l f i a text 136 t ∧ t.regs.get? .x10 = some (Segment.sealedBody.dst l f i a) ∧
       Ambient p s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       PacketPrefix (ramView p t) l i a := by
@@ -47,7 +47,8 @@ theorem wire_header (proof : Equal Copy.RISCV64.requirements)
   have stackEnd : t.regs.get? .x2 = s.regs.get? .x2 := ret.trans (prep.keeps .x2 (by decide))
   have same : BodyFrame l f text (ramView p s) (ramView p t) := frame
   rw [(Segment.next l f sizes).1] at endPtr
-  exact ⟨_,t,.copy (path.append jump) effect,
+  exact ⟨_,t,⟨start.pc,start.regs,start.stack,.copy (path.append jump) effect,rfl,
+      copy_key linked base (k := segmentTransfer .masked) args.1 args.2.1 args.2.2 stack _ tr⟩,
     start.advance resume ambient same (hold.trans kept) stackEnd,
     endPtr,ambient,same,ready⟩
 
@@ -55,7 +56,7 @@ theorem after_mask (proof : Equal Copy.RISCV64.requirements)
     (w : Workspace l f i text) (sizes : Buffers l i a) (arch : f.isa = .riscv64)
     (start : AtBody linked p base stop l f i a text 126 s) (masked : Masked (ramView p s) l f i a) :
     ∃ first mid second t,
-      BlockReplay linked p base stop s first mid ∧ BlockReplay linked p base stop mid second t ∧
+      SupplyBlock linked p base stop l f i a .iv s first mid ∧ SupplyBlock linked p base stop l f i a .masked mid second t ∧
       AtBody linked p base stop l f i a text 136 t ∧ t.regs.get? .x10 = some (Segment.sealedBody.dst l f i a) ∧
       Ambient p s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       PacketPrefix (ramView p t) l i a := by

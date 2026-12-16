@@ -29,7 +29,7 @@ theorem after_seal (proof : Equal Copy.RISCV64.requirements)
     (sealed : EncodedByteList (ramView p s) f.ciphertext.base (cipherList i a))
     (grant : WordRead p (put (tailSourceArgs s base (Segment.sealedBody.dst l f i a) f.workingSP)
       .nextPC (fallPC linked base 154)) (f.workingSP+1168#64)) :
-    ∃ trace t, BlockReplay linked p base stop s trace t ∧
+    ∃ trace t, SupplyBlock linked p base stop l f i a .sealedBody s trace t ∧
       AtBody linked p base stop l f i a text 156 t ∧
       Ambient p s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       Outputs (ramView p t) l i a := by
@@ -60,7 +60,8 @@ theorem after_seal (proof : Equal Copy.RISCV64.requirements)
   have ambient := entered.trans (copy_ambient effect)
   have stackEnd : t.regs.get? .x2 = s.regs.get? .x2 := ret.trans sp
   have same : BodyFrame l f text (ramView p s) (ramView p t) := frame
-  exact ⟨_,t,.copy (path.append jump) effect,
+  exact ⟨_,t,⟨start.pc,start.regs,start.stack,.copy (path.append jump) effect,rfl,
+      copy_key linked base (k := segmentTransfer .sealedBody) args.1 args.2.1 args.2.2 stack _ tr⟩,
     start.advance resume ambient same (hold.trans kept) stackEnd,
     ambient,same,ready⟩
 

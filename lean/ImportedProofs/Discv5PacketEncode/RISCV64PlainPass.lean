@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64Supply
 import ImportedProofs.Discv5PacketEncode.RISCV64BodyHost
 
 namespace Discv5.PacketEncode.RISCV64
@@ -30,7 +31,9 @@ theorem plain_pass (proof : Equal Copy.RISCV64.requirements)
     (slots : PlainSlots (ramView p s) l f i a) :
     let q := toMaskArgs s base f.workingSP l.head ((BitVec.ofNat 64 (clear i a).size) - 16#64)
     let u := copyStart linked base (segmentTransfer .plain) q
-    ∃ ops t trace, BodyReplay linked base stop s ops u ∧ CopyEffect (copyPlacement p) (copyPC base) u t trace ∧
+    ∃ t trace, BodyReplay linked base stop s
+      ((toMaskTrace linked s base f.workingSP l.head) ++ [(q,siteAt linked (segmentTransfer Segment.plain).site)]) u ∧ CopyEffect (copyPlacement p) (copyPC base) u t trace ∧
+      SegmentArgs l f i a .plain q ∧ q.regs.get? .x2 = some f.workingSP ∧
       t.regs.get? .PC = some (sitePC linked base 121) ∧ BodyHost linked p base stop l f i text t ∧
       BodyRegisters t l i a ∧ t.regs.get? .x2 = some f.workingSP ∧
       Ambient p s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
@@ -52,7 +55,7 @@ theorem plain_pass (proof : Equal Copy.RISCV64.requirements)
   have ambient := entered.trans (copy_ambient effect)
   have stackEnd := ret.trans stack
   have same : BodyFrame l f text (ramView p s) (ramView p t) := frame
-  exact ⟨_,t,tr,path.append jump,effect,resume,host.transport ambient same,
+  exact ⟨t,tr,path.append jump,effect,args,stack,resume,host.transport ambient same,
     regs.transport (hold.trans kept),stackEnd,
     ambient,same,ready⟩
 

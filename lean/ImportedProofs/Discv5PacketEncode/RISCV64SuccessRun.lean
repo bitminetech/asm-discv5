@@ -43,9 +43,9 @@ def SuccessRun (linked : LinkedImage) (p : Placement) (base : Address)
   BodyReplay linked base (link s) s (checkTrace linked p base l s i) t ∧
   ∃ mid u target,
     HeaderRun (HeaderBlock linked p base (link s) l f i a text) (headerOrder i.flag) t tr.clear mid ∧
-    BlockReplay linked p base (link s) mid tr.plain u ∧
+    SupplyBlock linked p base (link s) l f i a .plain mid tr.plain u ∧
     PublicationRun linked p base (link s) l f i a text peer tick u tr.wire target ∧
-    BodyReplay linked base (link s) target tr.exit out
+    SuccessExit linked base f s target tr.exit out
 
 theorem success_run (copy : Equal Copy.RISCV64.requirements)
     (store : Equal StoreBE.RISCV64.requirements)

@@ -22,7 +22,7 @@ theorem wire_header (proof : Equal Copy.ARM64.requirements)
     (rel : Relocations base p calls)
     (start : AtBody base p calls l f i a text 124 s)
     (dst : s.readReg64 .x0 = l.packet.base + 40#64) (iv : WithIV s.mem l f i a) :
-    ∃ trace t, BlockReplay base p calls s trace t ∧
+    ∃ trace t, SupplyBlock base p calls l f i a .masked s trace t ∧
       AtBody base p calls l f i a text 127 t ∧ t.readReg64 .x0 = Segment.sealedBody.dst l f i a ∧
       Ambient s t ∧ BodyFrame l f text s.mem t.mem ∧
       PacketPrefix t.mem l i a := by
@@ -43,7 +43,8 @@ theorem wire_header (proof : Equal Copy.ARM64.requirements)
   have stackEnd : t.sp = s.sp := ret
   have same : BodyFrame l f text s.mem t.mem := frame
   rw [(Segment.next l f sizes).1] at endPtr
-  exact ⟨_,t,.copy (path.append jump) effect,
+  exact ⟨_,t,⟨start.pc,start.regs,start.stack,.copy (path.append jump) effect,rfl,
+      copy_key base p (k := segmentTransfer .masked) args.1 args.2.1 args.2.2 stack _ tr⟩,
     start.advance resume ambient same (hold.trans kept) stackEnd,
     endPtr,ambient,same,ready⟩
 
@@ -52,7 +53,7 @@ theorem after_mask (proof : Equal Copy.ARM64.requirements)
     (rel : Relocations base p calls)
     (start : AtBody base p calls l f i a text 117 s) (masked : Masked s.mem l f i a) :
     ∃ first mid second t,
-      BlockReplay base p calls s first mid ∧ BlockReplay base p calls mid second t ∧
+      SupplyBlock base p calls l f i a .iv s first mid ∧ SupplyBlock base p calls l f i a .masked mid second t ∧
       AtBody base p calls l f i a text 127 t ∧ t.readReg64 .x0 = Segment.sealedBody.dst l f i a ∧
       Ambient s t ∧ BodyFrame l f text s.mem t.mem ∧
       PacketPrefix t.mem l i a := by

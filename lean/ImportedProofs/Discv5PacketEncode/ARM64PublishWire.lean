@@ -32,13 +32,13 @@ def PublicationRun (base : BitVec 64) (p : Children) (calls : CallWords)
     (s : State) (tr : PublicationTrace) (out : State) : Prop :=
   ∃ masked first second target,
     MaskExecution base p calls l f i a text peer tick s tr.mask masked ∧
-    BlockReplay base p calls masked tr.iv first ∧
-    BlockReplay base p calls first tr.header second ∧
-    Path base calls second tr.branch target ∧
+    SupplyBlock base p calls l f i a .iv masked tr.iv first ∧
+    SupplyBlock base p calls l f i a .masked first tr.header second ∧
+    DecisionRun base p calls l f i a second tr.branch target ∧
     ((i.flag = 1 ∧ tr.body = none ∧ target = out) ∨
      (i.flag ≠ 1 ∧ ∃ events block final, tr.body = some (events,block) ∧
        SealExecution base p calls l f i a text peer (tick + tr.mask.length) target events final ∧
-       BlockReplay base p calls final block out))
+       SupplyBlock base p calls l f i a .sealedBody final block out))
 
 theorem publish_wire {origin s : State} {p : Children} {calls : CallWords}
     (copy : Discv5.Baseline.Equal Discv5.Copy.ARM64.requirements)

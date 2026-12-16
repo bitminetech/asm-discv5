@@ -35,9 +35,9 @@ def SuccessRun (p : Children) (calls : CallWords)
   Path s.pc calls s (checkTrace p l s i) t ∧
   ∃ mid u target,
     HeaderRun (HeaderBlock s.pc p calls l f i a text) (headerOrder i.flag) t tr.clear mid ∧
-    BlockReplay s.pc p calls mid tr.plain u ∧
+    SupplyBlock s.pc p calls l f i a .plain mid tr.plain u ∧
     PublicationRun s.pc p calls l f i a text peer tick u tr.wire target ∧
-    Path s.pc calls target tr.exit out
+    SuccessExit p calls f s target tr.exit out
 
 theorem success_run (copy : Equal Copy.ARM64.requirements)
     (store : Equal StoreBE.ARM64.requirements)

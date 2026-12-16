@@ -43,7 +43,7 @@ theorem start_encoding (copy : Equal Copy.RISCV64.requirements)
       l.expected i = .ok ⟨clear i a,resultBytes i a⟩ ∧ (i.flag = 2 → l.recordUsed i) ∧
       ∃ events mid block u,
         HeaderRun (HeaderBlock linked p base (link s) l f i a text) (headerOrder i.flag) t events mid ∧
-        BlockReplay linked p base (link s) mid block u ∧
+        SupplyBlock linked p base (link s) l f i a .plain mid block u ∧
         Ambient p t u ∧ BodyFrame l f text (ramView p t) (ramView p u) ∧
         AtBody linked p base (link s) l f i a text 121 u ∧ MaskReady (ramView p u) l f i a := by
   obtain ⟨run,route,stable,args,a,ok,s₁,s₂,reference,record,initial⟩ :=

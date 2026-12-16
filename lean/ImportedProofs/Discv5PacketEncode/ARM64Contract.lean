@@ -47,8 +47,11 @@ def Execution (p : Children) (calls : CallWords)
     (peer : Peer (packetScope l f text)) (tick : Nat)
     (s : State) (history : History) (out : State) : Prop :=
   match history with
-  | .failed ops => Path s.pc calls s (checkTrace p l s i ++ ops) out
+  | .failed ops => (l.statusChoice i).status ≠ 0 ∧
+      ops = finishTrace s (checkedState l s i) p ∧
+      Path s.pc calls s (checkTrace p l s i ++ ops) out
   | .written tr => ∃ a, prepare i = .ok a ∧
+      l.statusChoice i = .write (clear i a).size (resultBytes i a).size ∧
       SuccessRun p calls l f i a text peer tick s tr out
 
 def Restored (s out : State) : Prop :=

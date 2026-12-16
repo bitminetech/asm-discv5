@@ -24,11 +24,40 @@ variable {text : Address → Prop}
 
 open Discv5.Bucket.RISCV64 (word_regs)
 
+noncomputable def choiceOps (linked : LinkedImage) (p : Placement) (base : Address)
+    (f : Discv5.PacketEncode.Frame) (i : Input) (s : Machine) : LocalTrace :=
+  let next : SiteIndex := if i.flag.toBitVec = 1#64 then 156 else 139
+  let t := branchState (advanceData s (base+428#64) .x17 1#64) (sitePC linked base next)
+  if i.flag = 1 then [(s,siteAt linked 137),(advanceData s (base+428#64) .x17 1#64,siteAt linked 138)]
+  else [(s,siteAt linked 137),(advanceData s (base+428#64) .x17 1#64,siteAt linked 138)] ++ cipherListTrace linked p t base f.workingSP
+
+noncomputable def decisionOps (linked : LinkedImage) (p : Placement) (base : Address)
+    (f : Discv5.PacketEncode.Frame) (i : Input) (l : Layout) (a : Authdata) (s : Machine) : LocalTrace :=
+  tailSlotTrace linked s ++ choiceOps linked p base f i (tailSlotState linked s base (Segment.sealedBody.dst l f i a))
+
+structure DecisionRun (linked : LinkedImage) (p : Placement) (base stop : Address)
+    (l : Layout) (f : Discv5.PacketEncode.Frame) (i : Input) (a : Authdata)
+    (s : Machine) (ops : LocalTrace) (t : Machine) : Prop where
+  pc : s.regs.get? .PC = some (sitePC linked base 136)
+  regs : BodyRegisters s l i a
+  stack : s.regs.get? .x2 = some f.workingSP
+  path : BodyReplay linked base stop s ops t
+  trace : ops = decisionOps linked p base f i l a s
+
+theorem DecisionRun.steps {ops} {t : Machine}
+    (run : DecisionRun linked p base stop l f i a s ops t) :
+    ops.length = if i.flag = 1 then 3 else 9 := by
+  rw [run.trace]
+  by_cases who : i.flag = 1
+  · simp only [decisionOps,choiceOps,if_pos who]; rfl
+  · simp only [decisionOps,choiceOps,if_neg who]; rfl
+
 theorem choose_seal (w : Workspace l f i text)
     (sizes : Buffers l i a) (arch : f.isa = .riscv64)
     (start : AtBody linked p base stop l f i a text 137 s)
     (tail : TailPointer s l f i a) (packet : PacketPrefix (ramView p s) l i a) :
-    ∃ ops t, BodyReplay linked base stop s ops t ∧ Ambient p s t ∧
+    ∃ ops t, BodyReplay linked base stop s ops t ∧ ops = choiceOps linked p base f i s ∧
+      Ambient p s t ∧
       BodyFrame l f text (ramView p s) (ramView p t) ∧
       ((i.flag = 1 ∧ AtBody linked p base stop l f i a text 156 t ∧ Outputs (ramView p t) l i a) ∨
        (i.flag ≠ 1 ∧ AtBody linked p base stop l f i a text 145 t ∧ TailPointer t l f i a ∧
@@ -47,7 +76,7 @@ theorem choose_seal (w : Workspace l f i text)
   · have hnext : next = 156 := by
       simp [next,who]
     rw [hnext] at atNext
-    exact ⟨_,t,branch,keep,frame,.inl ⟨who,atNext,packet.challenge sizes who⟩⟩
+    exact ⟨_,t,branch,(by simp only [choiceOps,if_pos who]),keep,frame,.inl ⟨who,atNext,packet.challenge sizes who⟩⟩
   · have other : i.flag.toBitVec ≠ 1#64 := fun h => who (UInt64.toBitVec_inj.mp h)
     have hnext : next = 139 := by
       simp only [next,if_neg other]
@@ -61,7 +90,8 @@ theorem choose_seal (w : Workspace l f i text)
     have ptr : TailPointer u l f i a := by
       simpa [TailPointer,u,cipherListState,cipherList5,cipherList4,cipherList3,cipherList2,
         cipherList1,storedWord,t,branchState,advanceData,read_put_other,word_regs] using tail
-    exact ⟨_,u,branch.append path,keep.trans ambient,frame.join same,
+    exact ⟨_,u,branch.append path,(by simp only [choiceOps,if_neg who]; rfl),
+      keep.trans ambient,frame.join same,
       .inr ⟨who,atNext.advance resume ambient same preserved stack,ptr,ready⟩⟩
 
 end Discv5.PacketEncode.RISCV64

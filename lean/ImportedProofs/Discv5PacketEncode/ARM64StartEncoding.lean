@@ -36,7 +36,7 @@ theorem start_encoding (copy : Equal Copy.ARM64.requirements)
       l.expected i = .ok ⟨clear i a,resultBytes i a⟩ ∧ (i.flag = 2 → l.recordUsed i) ∧
       ∃ events mid block u,
         HeaderRun (HeaderBlock s.pc p calls l f i a text) (headerOrder i.flag) t events mid ∧
-        BlockReplay s.pc p calls mid block u ∧
+        SupplyBlock s.pc p calls l f i a .plain mid block u ∧
         Ambient t u ∧ BodyFrame l f text t.mem u.mem ∧
         AtBody s.pc p calls l f i a text 112 u ∧ MaskReady u.mem l f i a := by
   obtain ⟨run,stable,args,a,ok,s₁,s₂,reference,record,initial⟩ :=
