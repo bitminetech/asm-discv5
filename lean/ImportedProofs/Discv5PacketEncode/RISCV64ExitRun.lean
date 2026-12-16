@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64Platform
 import ImportedProofs.Discv5PacketEncode.RISCV64ExitWords
 
 namespace Discv5.PacketEncode.RISCV64
@@ -54,7 +55,7 @@ theorem return_success {t : Machine}
       out.regs.get? .PC = some (link s) ∧ out.regs.get? .x2 = s.regs.get? .x2 ∧
       out.mem = t.mem ∧ out.regs.get? .x10 = some 0#64 ∧
       (∀ k < 13, savedGpr out k = savedGpr s k) ∧
-      Outputs (ramView p out) l i a ∧
+      fixedRegs out = fixedRegs t ∧ Outputs (ramView p out) l i a ∧
       ReturnFrame l f text (ramView p (checkedState linked p base l s i)) (ramView p out) := by
   have words := exit_words entry distinct arch ptr route frame
   let u := branchState (advanceData t (base+494#64) .x10 0#64) (sitePC linked base 159)
@@ -68,7 +69,7 @@ theorem return_success {t : Machine}
       simp [u,branchState,advanceData,read_put_other]
     rw [kept,last.stack,Frame.workingSP,Frame.privateSize,arch,ptr]
     rfl
-  obtain ⟨out,path,_,mem,target,code,stackEnd,regs⟩ := finish entry post pc sp
+  obtain ⟨out,path,finished,mem,target,code,stackEnd,regs⟩ := finish entry post pc sp
   have same : out.mem = t.mem := mem
   have viewEq : ramView p out = ramView p t := by
     unfold ramView
@@ -77,6 +78,6 @@ theorem return_success {t : Machine}
     change (out.mem[(p.physical q).toNat]?).getD 0 = (t.mem[(p.physical q).toNat]?).getD 0
     rw [same]
   exact ⟨_,out,⟨last.pc,last.stack,beginning.append path,rfl⟩,target,stackEnd,same,code.trans zero,regs,
-    by rw [viewEq]; exact ready,by rw [viewEq]; exact frame⟩
+    finished.fixed.trans r.fixed,    by rw [viewEq]; exact ready,by rw [viewEq]; exact frame⟩
 
 end Discv5.PacketEncode.RISCV64

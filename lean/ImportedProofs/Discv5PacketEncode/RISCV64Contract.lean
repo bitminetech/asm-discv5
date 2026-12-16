@@ -64,7 +64,8 @@ def Execution (linked : LinkedImage) (p : Placement) (base : Address)
 
 def Restored (s out : Machine) : Prop :=
   out.regs.get? .PC = some (link s) ∧ out.regs.get? .x2 = s.regs.get? .x2 ∧
-      (∀ k < 13, savedGpr out k = savedGpr s k)
+      (∀ k < 13, savedGpr out k = savedGpr s k) ∧
+    fixedRegs out = fixedRegs s
 
 def Outcome (p : Placement) (l : Layout) (f : Discv5.PacketEncode.Frame) (i : Input) (text : Address → Prop)
     (s out : Machine) : Prop :=

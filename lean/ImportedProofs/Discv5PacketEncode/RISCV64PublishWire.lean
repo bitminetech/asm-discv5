@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64GuardPlatform
 import ImportedProofs.Discv5PacketEncode.RISCV64CipherHost
 import ImportedProofs.Discv5PacketEncode.RISCV64MaskStage
 import ImportedProofs.Discv5PacketEncode.RISCV64SealStage
@@ -64,7 +65,8 @@ theorem publish_wire {origin s : RegisterMachine} {linked : LinkedImage} {p : Pl
     (prior : MaskReady (ramView p s) l f i a) :
     ∃ tr out, PublicationRun linked p base stop l f i a text peer tick s tr out ∧
       AtBody linked p base stop l f i a text 156 out ∧ CipherState p text origin out ∧
-      ReturnFrame l f text (ramView p s) (ramView p out) ∧ Outputs (ramView p out) l i a := by
+      ReturnFrame l f text (ramView p s) (ramView p out) ∧ Outputs (ramView p out) l i a ∧
+      fixedRegs out = fixedRegs s := by
   obtain ⟨events,m,mask,stable,_,resume,_,frame,masked⟩ :=
     mask_stage w arch sizes host current peer tick initial prior
   obtain ⟨iv,b,header,c,branch,t,ivRun,headerRun,path,ambient,same,decision⟩ :=
@@ -74,7 +76,7 @@ theorem publish_wire {origin s : RegisterMachine} {linked : LinkedImage} {p : Pl
   rcases decision with ⟨challenge,last,published⟩ | ⟨used,atCall,tail,ready⟩
   · exact ⟨⟨events,iv,header,branch,none⟩,t,
       ⟨m,b,c,t,mask,ivRun,headerRun,path,.inl ⟨challenge,rfl,rfl⟩⟩,
-      last,there,preserved,published⟩
+      last,there,preserved,published,ambient.fixed.trans mask.fixed⟩
   · obtain ⟨auth,u,run,returned,encoded,atCopy,dst,_,kept,packet⟩ :=
       seal_stage w arch sizes host there peer (tick + events.length) atCall tail ready used
     let addr := Segment.sealedBody.dst l f i a
@@ -87,6 +89,7 @@ theorem publish_wire {origin s : RegisterMachine} {linked : LinkedImage} {p : Pl
     exact ⟨⟨events,iv,header,branch,some (auth,block)⟩,v,
       ⟨m,b,c,t,mask,ivRun,headerRun,path,.inr ⟨used,auth,block,u,rfl,run,write⟩⟩,
       last,returned.advance live endFrame.toReturnFrame,
-      (preserved.join kept.toReturnFrame).join endFrame.toReturnFrame,published⟩
+      (preserved.join kept.toReturnFrame).join endFrame.toReturnFrame,published,
+      live.fixed.trans (run.fixed.trans (ambient.fixed.trans mask.fixed))⟩
 
 end Discv5.PacketEncode.RISCV64

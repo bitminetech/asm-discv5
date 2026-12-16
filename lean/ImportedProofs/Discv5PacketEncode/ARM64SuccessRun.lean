@@ -61,20 +61,22 @@ theorem success_run (copy : Equal Copy.ARM64.requirements)
       out.readReg64 .x0 = 0#64 ∧
       (∀ r : BitVec 5, 19 ≤ r.toNat → r.toNat ≤ 30 →
         out.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧
+      fixedRegs out = fixedRegs s ∧
       Outputs out.mem l i a ∧
       ReturnFrame l f text (checkedState l s i).mem out.mem := by
   obtain ⟨guard,stable,_,a,ok,s₁,s₂,reference,_,blocks,mid,plain,u,header,
       first,ambient,frame,initial,ready⟩ :=
     start_encoding copy store w arch ptr entry data choice abi input host
   have current := cipher.initial.advance ambient frame.toReturnFrame
-  obtain ⟨wire,target,published,last,returned,kept,outputs⟩ :=
+  obtain ⟨wire,target,published,last,returned,kept,outputs,platformWire⟩ :=
     publish_wire copy w arch (buffer_sizes w.valid ok) entry.relocations cipher current peer tick initial ready
   have protectedFrame := frame.toReturnFrame.join kept
-  obtain ⟨ops,out,ending,pc,sp,live,_,zero,regs,_,final,preserved⟩ :=
+  obtain ⟨ops,out,ending,pc,sp,live,_,zero,regs,finishKept,final,preserved⟩ :=
     return_success w arch ptr entry last
       protectedFrame outputs
   exact ⟨a,⟨blocks,plain,wire,ops⟩,out,ok,s₁,s₂,reference,
     ⟨guard,mid,u,target,header,first,published,ending⟩,
-    stable,pc,sp,live,zero,regs,final,preserved⟩
+    stable,pc,sp,live,zero,regs,
+    finishKept.fixed.trans (platformWire.trans (ambient.fixed.trans checked_fixed)),final,preserved⟩
 
 end Discv5.PacketEncode.ARM64

@@ -57,7 +57,8 @@ def Execution (p : Children) (calls : CallWords)
 def Restored (s out : State) : Prop :=
   out.pc = continuation s ∧ out.sp = s.sp ∧ out.status = .Running ∧
       (∀ r : BitVec 5, 19 ≤ r.toNat → r.toNat ≤ 30 →
-        out.readReg64 (.gpr r) = s.readReg64 (.gpr r))
+        out.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧
+    fixedRegs out = fixedRegs s
 
 def Outcome (l : Layout) (f : Discv5.PacketEncode.Frame) (i : Input) (text : Address → Prop)
     (s out : State) : Prop :=

@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.X86_64GuardPlatform
 import ImportedProofs.Discv5PacketEncode.X86_64CipherHost
 import ImportedProofs.Discv5PacketEncode.X86_64MaskStage
 import ImportedProofs.Discv5PacketEncode.X86_64SealStage
@@ -54,7 +55,8 @@ theorem publish_wire {origin s : Cpu} {p : Children} {calls : CallWords} {auth :
     (prior : MaskReady (byteView s.mem) l f i a) :
     ∃ tr out, PublicationRun base p calls g auth l f i a text peer tick s tr out ∧
       AtBody base p calls g l f i a text 144 out ∧ CipherState text origin out ∧
-      ReturnFrame l f text (byteView s.mem) (byteView out.mem) ∧ Outputs (byteView out.mem) l i a := by
+      ReturnFrame l f text (byteView s.mem) (byteView out.mem) ∧ Outputs (byteView out.mem) l i a ∧
+      fixedRegs out = fixedRegs s := by
   obtain ⟨events,m,mask,stable,_,resume,_,frame,masked⟩ :=
     mask_stage w arch sizes rel canon host current peer tick initial prior
   obtain ⟨iv,b,header,c,branch,t,ivRun,headerRun,path,ambient,same,decision⟩ :=
@@ -64,7 +66,7 @@ theorem publish_wire {origin s : Cpu} {p : Children} {calls : CallWords} {auth :
   rcases decision with ⟨challenge,last,published⟩ | ⟨used,atCall,tail,ready⟩
   · exact ⟨⟨events,iv,header,branch,none⟩,t,
       ⟨m,b,c,t,mask,ivRun,headerRun,path,.inl ⟨challenge,rfl,rfl⟩⟩,
-      last,there,preserved,published⟩
+      last,there,preserved,published,ambient.fixed.trans mask.fixed⟩
   · obtain ⟨auth,u,run,returned,encoded,atCopy,dst,_,kept,packet⟩ :=
       seal_stage w arch sizes rel canon host there peer (tick + events.length) atCall tail ready used
     obtain ⟨block,v,write,last,live,endFrame,published⟩ :=
@@ -72,6 +74,7 @@ theorem publish_wire {origin s : Cpu} {p : Children} {calls : CallWords} {auth :
     exact ⟨⟨events,iv,header,branch,some (auth,block)⟩,v,
       ⟨m,b,c,t,mask,ivRun,headerRun,path,.inr ⟨used,auth,block,u,rfl,run,write⟩⟩,
       last,returned.advance endFrame.toReturnFrame,
-      (preserved.join kept.toReturnFrame).join endFrame.toReturnFrame,published⟩
+      (preserved.join kept.toReturnFrame).join endFrame.toReturnFrame,published,
+      live.fixed.trans (run.fixed.trans (ambient.fixed.trans mask.fixed))⟩
 
 end Discv5.PacketEncode.X86_64

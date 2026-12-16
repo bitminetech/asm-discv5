@@ -58,7 +58,8 @@ def Execution (p : Children) (calls : CallWords) (g : Grants) (auth : Crypto.Bas
 
 def Restored (s out : Cpu) : Prop :=
   out.rip = continuation s ∧ out.regs.rsp = s.regs.rsp + 8#64 ∧ out.ms = none ∧
-      Nonvolatile s out
+      Nonvolatile s out ∧
+    fixedRegs out = fixedRegs s
 
 def Outcome (l : Layout) (f : Discv5.PacketEncode.Frame) (i : Input) (text : Address → Prop)
     (s out : Cpu) : Prop :=

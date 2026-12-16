@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.ARM64GuardPlatform
 import ImportedProofs.Discv5PacketEncode.ARM64CipherHost
 import ImportedProofs.Discv5PacketEncode.ARM64MaskStage
 import ImportedProofs.Discv5PacketEncode.ARM64SealStage
@@ -50,7 +51,8 @@ theorem publish_wire {origin s : State} {p : Children} {calls : CallWords}
     (prior : MaskReady s.mem l f i a) :
     ∃ tr out, PublicationRun base p calls l f i a text peer tick s tr out ∧
       AtBody base p calls l f i a text 147 out ∧ CipherState l f text origin out ∧
-      ReturnFrame l f text s.mem out.mem ∧ Outputs out.mem l i a := by
+      ReturnFrame l f text s.mem out.mem ∧ Outputs out.mem l i a ∧
+      fixedRegs out = fixedRegs s := by
   obtain ⟨events,m,mask,stable,_,resume,_,frame,masked⟩ :=
     mask_stage w arch sizes rel host current peer tick initial prior
   obtain ⟨iv,b,header,c,branch,t,ivRun,headerRun,path,ambient,same,decision⟩ :=
@@ -60,7 +62,7 @@ theorem publish_wire {origin s : State} {p : Children} {calls : CallWords}
   rcases decision with ⟨challenge,last,published⟩ | ⟨used,atCall,tail,ready⟩
   · exact ⟨⟨events,iv,header,branch,none⟩,t,
       ⟨m,b,c,t,mask,ivRun,headerRun,path,.inl ⟨challenge,rfl,rfl⟩⟩,
-      last,there,preserved,published⟩
+      last,there,preserved,published,ambient.fixed.trans mask.fixed⟩
   · obtain ⟨auth,u,run,returned,encoded,atCopy,dst,_,kept,packet⟩ :=
       seal_stage w arch sizes rel host there peer (tick + events.length) atCall tail ready used
     have grant : u.mem.canRead (u.sp + 1056#64) 8 = true := by
@@ -72,6 +74,7 @@ theorem publish_wire {origin s : State} {p : Children} {calls : CallWords}
     exact ⟨⟨events,iv,header,branch,some (auth,block)⟩,v,
       ⟨m,b,c,t,mask,ivRun,headerRun,path,.inr ⟨used,auth,block,u,rfl,run,write⟩⟩,
       last,returned.advance live endFrame.toReturnFrame,
-      (preserved.join kept.toReturnFrame).join endFrame.toReturnFrame,published⟩
+      (preserved.join kept.toReturnFrame).join endFrame.toReturnFrame,published,
+      live.fixed.trans (run.fixed.trans (ambient.fixed.trans mask.fixed))⟩
 
 end Discv5.PacketEncode.ARM64

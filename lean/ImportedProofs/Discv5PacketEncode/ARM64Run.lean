@@ -31,13 +31,13 @@ theorem Entry.rejected (c : Entry p calls l f i text s) (peer : Peer (packetScop
     (bad : (l.statusChoice i).status ≠ 0) :
     ∃ tr out, Execution p calls l f i text peer tick s tr out ∧
       Restored s out ∧ Outcome l f i text s out := by
-  obtain ⟨_,out,path,pc,sp,live,same,status,regs,_⟩ :=
+  obtain ⟨_,out,path,pc,sp,live,same,status,regs,reserved,machine⟩ :=
     rejected_run c.w.valid c.entry c.data c.read bad
   have stable : StackChanges l f text s.mem out.mem := by
     intro q _ away
     unfold Memory.read8
     rw [same q (fun hit => away (c.outside hit))]
-  exact ⟨.failed (finishTrace s (checkedState l s i) p),out,⟨bad,rfl,path⟩,⟨pc,sp,live,regs⟩,
+  exact ⟨.failed (finishTrace s (checkedState l s i) p),out,⟨bad,rfl,path⟩,⟨pc,sp,live,regs,(platform_of_kept machine reserved).trans checked_fixed⟩,
     (l.statusChoice i).status,status,failed_result c.w rfl bad stable⟩
 
 theorem Entry.run (c : Entry p calls l f i text s) (copy : Equal Copy.ARM64.requirements)
@@ -52,12 +52,12 @@ theorem Entry.run (c : Entry p calls l f i text s) (copy : Equal Copy.ARM64.requ
       · exact False.elim ((by decide : (1 : Address) ≠ 0) ok)
       · exact ⟨_,_,rfl⟩
     obtain ⟨h,n,choice⟩ := chosen
-    obtain ⟨a,tr,out,prepared,clearSize,wireSize,reference,path,prior,pc,sp,live,code,regs,outputs,frame⟩ :=
+    obtain ⟨a,tr,out,prepared,clearSize,wireSize,reference,path,prior,pc,sp,live,code,regs,kept,outputs,frame⟩ :=
       success_run copy store c.w c.arch c.ptr c.entry c.data choice c.abi c.input
         (c.host ok) (c.cipher ok) peer tick
     have publicSize : l.statusChoice i = .write (clear i a).size (resultBytes i a).size := by
       rw [choice,clearSize,wireSize]
-    exact ⟨.written tr,out,⟨a,prepared,publicSize,path⟩,⟨pc,sp,live,regs⟩,
+    exact ⟨.written tr,out,⟨a,prepared,publicSize,path⟩,⟨pc,sp,live,regs,kept⟩,
       0,code,written_result c.w rfl prepared reference prior frame outputs⟩
   · exact c.rejected peer tick ok
 

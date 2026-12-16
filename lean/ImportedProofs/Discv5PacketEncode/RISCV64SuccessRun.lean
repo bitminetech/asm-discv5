@@ -69,13 +69,14 @@ theorem success_run (copy : Equal Copy.RISCV64.requirements)
       out.regs.get? .PC = some (link s) ∧ out.regs.get? .x2 = s.regs.get? .x2 ∧
       out.regs.get? .x10 = some 0#64 ∧
       (∀ k < 13, savedGpr out k = savedGpr s k) ∧
+      fixedRegs out = fixedRegs s ∧
       Outputs (ramView p out) l i a ∧
       ReturnFrame l f text (ramView p (checkedState linked p base l s i)) (ramView p out) := by
   obtain ⟨guard,route,stable,_,a,ok,s₁,s₂,reference,_,blocks,mid,plain,u,header,
       first,ambient,frame,initial,ready⟩ :=
     start_encoding copy store w arch ptr entry region data choice input host
   have current := cipher.initial.advance ambient frame.toReturnFrame
-  obtain ⟨wire,target,published,last,returned,kept,outputs⟩ :=
+  obtain ⟨wire,target,published,last,returned,kept,outputs,platformWire⟩ :=
     publish_wire copy w arch (buffer_sizes w.valid ok) cipher current peer tick initial ready
   have protectedFrame := frame.toReturnFrame.join kept
   have distinct : DistinctSlots p s := by
@@ -86,11 +87,12 @@ theorem success_run (copy : Equal Copy.RISCV64.requirements)
     intro x y hx hy eq
     exact host.words.host.current.site.unique x (.inr (.inl (inside x hx))) y
       (.inl (inside y hy)) (congrArg BitVec.toNat eq)
-  obtain ⟨ops,out,ending,pc,sp,_,zero,regs,final,preserved⟩ :=
+  obtain ⟨ops,out,ending,pc,sp,_,zero,regs,finishKept,final,preserved⟩ :=
     return_success arch ptr entry distinct route last (restore target returned)
       protectedFrame outputs
   exact ⟨a,⟨blocks,plain,wire,ops⟩,out,ok,s₁,s₂,reference,
     ⟨guard,mid,u,target,header,first,published,ending⟩,
-    stable,pc,sp,zero,regs,final,preserved⟩
+    stable,pc,sp,zero,regs,
+    finishKept.trans (platformWire.trans (ambient.fixed.trans (checked_fixed entry data route))),final,preserved⟩
 
 end Discv5.PacketEncode.RISCV64

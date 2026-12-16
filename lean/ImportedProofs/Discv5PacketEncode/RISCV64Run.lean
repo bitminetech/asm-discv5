@@ -40,7 +40,7 @@ theorem Entry.rejected (c : Entry linked p base l f i text s) (peer : Nat → Op
   have distinct : DistinctSlots p s := by
     intro x y hx hy eq
     exact c.unique x (.inr (.inl (c.outside hx))) y (.inl (c.outside hy)) (congrArg BitVec.toNat eq)
-  obtain ⟨_,ops,out,exactOps,path,pc,status,sp,regs,same⟩ :=
+  obtain ⟨_,ops,out,exactOps,path,pc,status,sp,regs,gp,tp,same⟩ :=
     rejected_run c.w.valid c.entry c.region c.data distinct c.rejection bad
   have stable : StackChanges l f text (ramView p s) (ramView p out) := by
     intro q on away
@@ -50,7 +50,7 @@ theorem Entry.rejected (c : Entry linked p base l f i text s) (peer : Nat → Op
       exact away ((c.unique q on y (.inl mem) (congrArg BitVec.toNat e)).symm ▸ mem)
     change (out.mem[(p.physical q).toNat]?).getD 0 = (s.mem[(p.physical q).toNat]?).getD 0
     rw [same _ off]
-  exact ⟨.failed ops,out,⟨bad,exactOps,path⟩,⟨pc,sp,regs⟩,
+  exact ⟨.failed ops,out,⟨bad,exactOps,path⟩,⟨pc,sp,regs,Prod.ext gp tp⟩,
     (l.statusChoice i).status,status,failed_result c.w rfl bad stable⟩
 
 theorem Entry.run (c : Entry linked p base l f i text s) (copy : Equal Copy.RISCV64.requirements)
@@ -65,12 +65,12 @@ theorem Entry.run (c : Entry linked p base l f i text s) (copy : Equal Copy.RISC
       · exact False.elim ((by decide : (1 : Address) ≠ 0) ok)
       · exact ⟨_,_,rfl⟩
     obtain ⟨h,n,choice⟩ := chosen
-    obtain ⟨a,tr,out,prepared,clearSize,wireSize,reference,path,prior,pc,sp,code,regs,outputs,frame⟩ :=
+    obtain ⟨a,tr,out,prepared,clearSize,wireSize,reference,path,prior,pc,sp,code,regs,kept,outputs,frame⟩ :=
       success_run copy store c.w c.arch c.ptr c.entry c.region c.data choice c.input
         (c.host ok) (c.cipher ok) (c.restore ok) peer tick
     have publicSize : l.statusChoice i = .write (clear i a).size (resultBytes i a).size := by
       rw [choice,clearSize,wireSize]
-    exact ⟨.written tr,out,⟨a,prepared,publicSize,path⟩,⟨pc,sp,regs⟩,
+    exact ⟨.written tr,out,⟨a,prepared,publicSize,path⟩,⟨pc,sp,regs,kept⟩,
       0,code,written_result c.w rfl prepared reference prior frame outputs⟩
   · exact c.rejected peer tick ok
 
