@@ -46,7 +46,8 @@ theorem Buffered.inspect (init : Initial l (reader p s) q)
       let z := findBranch base word t
       BodyReplay base (link s) t (findBranchTrace base) z ∧ z.mem = t.mem ∧
       Unchanged l (reader p z) (reader p s) ∧
-      ((Buffered d p base s z r 125 ∧ Outcome resume.ok (reader p s) q (reader p z) none) ∨
+      ((Buffered d p base s z r 125 ∧ seenAt l (reader p z) = true ∧
+        Outcome resume.ok (reader p s) q (reader p z) none) ∨
        (Buffered d p base s z r 116 ∧ seenAt l (reader p z) = false)) := by
   have run := Buffered.search RISCV64.discv5_candidate_find.equal resume v h loan slot
     aligned disjoint init before load

@@ -51,6 +51,9 @@ theorem Buffered.promote (resume : Buffered d p base s u r 116)
           CandidateInsert.RISCV64.Completed (childPC base .insert) c t insertions ∧
           insertions.length ≤ 26000 ∧
           Buffered d p base s t r 125 ∧ DataSame l (reader p c) (reader p mid) ∧
+          RowFrame l (reader p t) (reader p mid) ∧
+          lookupAt (reader p t) l.lookup = {lookupAt (reader p c) l.lookup with
+            active := (insertion (reader p c) l.selfId.base l.lookup l.view.base).2} ∧
           Outcome resume.ok (reader p s) q (reader p t)
             (EmitFound.reference l.actions.size (usedAt l (reader p s)) (EmitFound.RISCV64.targetContents p start) r.record) ∧
           RoutingFrame l (reader p t) (reader p s) ∧ QueueSame l (reader p t) (reader p b) := by

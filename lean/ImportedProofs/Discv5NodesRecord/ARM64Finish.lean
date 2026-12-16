@@ -41,6 +41,9 @@ theorem Buffered.finish_new
       CandidateInsert.ARM64.Completed c t trace ∧
       trace.length ≤ CandidateInsert.ARM64.retirementBudget ∧
       Buffered d s t r 106 ∧ DataSame l (reader c) (reader u) ∧
+      RowFrame l (reader t) (reader u) ∧
+      lookupAt (reader t) l.lookup = {lookupAt (reader c) l.lookup with
+        active := (insertion (reader c) l.selfId.base l.lookup l.view.base).2} ∧
       Outcome resume.ok (reader s) q (reader t)
         (EmitFound.reference l.actions.size (usedAt l (reader s)) id r.record) ∧
       RoutingFrame l (reader t) (reader s) ∧ QueueSame l (reader t) e := by
@@ -55,7 +58,7 @@ theorem Buffered.finish_new
     state limit load
   generalize sendInsert l s.pc u = child at run ⊢
   obtain ⟨entry,t,trace,path,done,bound,next,prior,frame,update⟩ := run
-  exact ⟨entry,t,trace,path,done,bound,next,prior,
+  exact ⟨entry,t,trace,path,done,bound,next,prior,frame,update,
     Outcome.fresh resume.ok forward v init slot before peer unseen identity emitted countFrame inc prior frame update⟩
 
 end Discv5.NodesRecord.ARM64

@@ -40,7 +40,8 @@ theorem Buffered.inspect (init : Initial l (reader s) q)
       let z := findBranch s.pc t
       Replay s.pc (continuation s) t (findBranchTrace s.pc) z ∧ z.mem = t.mem ∧
       Unchanged l (reader z) (reader s) ∧
-      ((Buffered d s z r 106 ∧ Outcome resume.ok (reader s) q (reader z) none) ∨
+      ((Buffered d s z r 106 ∧ seenAt l (reader z) = true ∧
+        Outcome resume.ok (reader s) q (reader z) none) ∨
        (Buffered d s z r 97 ∧ seenAt l (reader z) = false)) := by
   have run := Buffered.search ARM64.discv5_candidate_find.equal ARM64.discv5_equal.equal resume v h loan slot
     init before load

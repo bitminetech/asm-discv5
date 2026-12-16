@@ -48,6 +48,9 @@ theorem Buffered.finish_new
       CandidateInsert.RISCV64.Completed (childPC base .insert) c t trace ∧
       trace.length ≤ 26000 ∧
       Buffered d p base s t r 125 ∧ DataSame l (reader p c) (reader p u) ∧
+      RowFrame l (reader p t) (reader p u) ∧
+      lookupAt (reader p t) l.lookup = {lookupAt (reader p c) l.lookup with
+        active := (insertion (reader p c) l.selfId.base l.lookup l.view.base).2} ∧
       Outcome resume.ok (reader p s) q (reader p t)
         (EmitFound.reference l.actions.size (usedAt l (reader p s)) id r.record) ∧
       RoutingFrame l (reader p t) (reader p s) ∧ QueueSame l (reader p t) e := by
@@ -62,7 +65,7 @@ theorem Buffered.finish_new
     aligned apart sameAddress state limit load
   generalize sendInsert l base u = child at run ⊢
   obtain ⟨entry,t,trace,path,done,bound,next,prior,frame,update⟩ := run
-  exact ⟨entry,t,trace,path,done,bound,next,prior,
+  exact ⟨entry,t,trace,path,done,bound,next,prior,frame,update,
     Outcome.fresh resume.ok forward v init slot before peer unseen identity emitted countFrame inc prior frame update⟩
 
 end Discv5.NodesRecord.RISCV64

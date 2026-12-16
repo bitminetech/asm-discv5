@@ -43,7 +43,8 @@ theorem Buffered.inspect (init : Initial l (reader s) q)
       let z := findBranch s.rip t
       Replay s.rip (continuation s) t (findBranchTrace s.rip) z ∧ z.mem = t.mem ∧
       Unchanged l (reader z) (reader s) ∧
-      ((Buffered d s z r 92 ∧ Outcome resume.ok (reader s) q (reader z) none) ∨
+      ((Buffered d s z r 92 ∧ seenAt l (reader z) = true ∧
+        Outcome resume.ok (reader s) q (reader z) none) ∨
        (Buffered d s z r 85 ∧ seenAt l (reader z) = false)) := by
   have run := Buffered.search X86_64.discv5_candidate_find.equal resume v h loan slot
     valid (before.limit v init slot) init before load

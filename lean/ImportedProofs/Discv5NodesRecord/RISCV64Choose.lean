@@ -58,7 +58,8 @@ theorem Buffered.choose_find (resume : Buffered d p base s u r 115)
     let t := findBranch base word u
     BodyReplay base (link s) u (findBranchTrace base) t ∧ t.mem = u.mem ∧
       Unchanged l (reader p t) (reader p s) ∧
-      ((Buffered d p base s t r 125 ∧ Outcome resume.ok (reader p s) q (reader p t) none) ∨
+      ((Buffered d p base s t r 125 ∧ seenAt l (reader p t) = true ∧
+        Outcome resume.ok (reader p s) q (reader p t) none) ∨
        (Buffered d p base s t r 116 ∧ seenAt l (reader p t) = false)) := by
   intro t
   obtain ⟨path,next,mem⟩ := resume.test_find h loan value
@@ -69,6 +70,6 @@ theorem Buffered.choose_find (resume : Buffered d p base s u r 115)
       Bool.eq_false_iff.mpr (fun yes => (seen.mpr yes) present)
     exact .inr ⟨next,absent⟩
   · rw [findTarget,if_neg present] at next
-    exact .inl ⟨next,Outcome.known resume.ok forward v init slot before resume.peer (seen.mp present)⟩
+    exact .inl ⟨next,seen.mp present,Outcome.known resume.ok forward v init slot before resume.peer (seen.mp present)⟩
 
 end Discv5.NodesRecord.RISCV64

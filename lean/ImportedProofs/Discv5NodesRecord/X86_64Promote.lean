@@ -48,6 +48,9 @@ theorem Buffered.promote (resume : Buffered d s u r 85)
           CandidateInsert.X86_64.Completed c t insertions ∧
           insertions.length ≤ 10000 ∧
           Buffered d s t r 92 ∧ DataSame l (reader c) (reader mid) ∧
+          RowFrame l (reader t) (reader mid) ∧
+          lookupAt (reader t) l.lookup = {lookupAt (reader c) l.lookup with
+            active := (insertion (reader c) l.selfId.base l.lookup l.view.base).2} ∧
           Outcome resume.ok (reader s) q (reader t)
             (EmitFound.reference l.actions.size (usedAt l (reader s)) (EmitFound.X86_64.idBytes start) r.record) ∧
           RoutingFrame l (reader t) (reader s) ∧ QueueSame l (reader t) (reader b) := by
