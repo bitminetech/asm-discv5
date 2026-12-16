@@ -36,6 +36,7 @@ structure Checkpoint {l : Layout} (desc : Descriptor l) (s t : State)
   lookup : t.readReg64 (.gpr 21) = l.lookup
   platform : NodeFind.ARM64.keptMachine t = NodeFind.ARM64.keptMachine s
   fixed : t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18)
+  reads : Reads s.mem t.mem
 
 
 variable {r : ENRDecode.CheckedRecord}
@@ -78,8 +79,8 @@ theorem EndpointResume.gate (resume : EndpointResume d s u r)
     obtain ⟨second,next⟩ := port_run h.save pc resume.work grant port
     let t := portState a s.pc l.workspace.base (endpointOf r).2.port
     exact ⟨t,first.append second,⟨resume.ok,resume.resident,⟨resume.retained.cells,resume.retained.perm⟩,next.pc,next.live,
-      resume.sp,resume.result,resume.work,resume.request,resume.lookup,resume.platform,resume.fixed⟩,rfl⟩
+      resume.sp,resume.result,resume.work,resume.request,resume.lookup,resume.platform,resume.fixed,resume.reads⟩,rfl⟩
   · simp only [if_neg present] at pc ⊢
     exact ⟨a,first,⟨resume.ok,resume.resident,⟨resume.retained.cells,resume.retained.perm⟩,pc.pc,pc.live,
-      resume.sp,resume.result,resume.work,resume.request,resume.lookup,resume.platform,resume.fixed⟩,rfl⟩
+      resume.sp,resume.result,resume.work,resume.request,resume.lookup,resume.platform,resume.fixed,resume.reads⟩,rfl⟩
 end Discv5.NodesRecord.ARM64

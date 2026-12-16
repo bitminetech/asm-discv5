@@ -44,13 +44,13 @@ theorem Buffered.insert (proof : Equal CandidateInsert.ARM64.requirements)
   obtain ⟨keep,same,update⟩ := insert_frame v h.target slot saved resume.sp rfl frame perm
   have data : RowFrame l (reader t) (reader u) := same
   have peer := data.peer v resume.peer
-  obtain ⟨platform,x18⟩ := InsertARM64.platform proof entry done
+  obtain ⟨platform,x18,read⟩ := InsertARM64.platform proof entry done
   have regs := abi.2.2.2
   rw [active] at update
   exact ⟨t,trace,path,done,steps,⟨⟨resume.ok,data.resident v resume.ok resume.resident,keep,abi.1,
     abi.2.2.1,abi.2.1.trans resume.sp,peer.endpoint,(regs 28 (by decide) (by decide)).trans resume.work,
     (regs 20 (by decide) (by decide)).trans resume.request,(regs 21 (by decide) (by decide)).trans resume.lookup,
-    platform.trans resume.platform,x18.trans resume.fixed⟩,
+    platform.trans resume.platform,x18.trans resume.fixed,resume.reads.trans read⟩,
     (regs 22 (by decide) (by decide)).trans resume.buffer,peer⟩,fun _ _ => rfl,data,update⟩
 
 end Discv5.NodesRecord.ARM64

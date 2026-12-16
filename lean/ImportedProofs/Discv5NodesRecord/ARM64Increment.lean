@@ -38,7 +38,8 @@ theorem Buffered.increment (resume : Buffered d s u r 99) (v : l.Valid)
   obtain ⟨kept,same,updated⟩ := count_frame v slot resume.retained n limit data
   have peer := same.peer v resume.peer
   exact ⟨path,⟨⟨resume.ok,same.resident v resume.ok resume.resident,kept,pc.pc,pc.live,
-    resume.sp,peer.endpoint,resume.work,resume.request,resume.lookup,resume.platform,resume.fixed⟩,
+    resume.sp,peer.endpoint,resume.work,resume.request,resume.lookup,resume.platform,resume.fixed,
+    resume.reads.trans (Reads.count l s.pc n u)⟩,
     resume.buffer,peer⟩,same,updated⟩
 
 end Discv5.NodesRecord.ARM64

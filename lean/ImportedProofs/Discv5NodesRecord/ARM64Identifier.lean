@@ -58,7 +58,7 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.ARM64.requirements)
     exact fun hit => out.work ((Field.identifier.dest_workspace v).2 a hit)
   refine ⟨t,trace,path,done,steps,⟨resume.ok,effect.resident v resume.ok resume.resident,retained,
     done.2.1,done.2.2,(congrArg State.sp kept).trans resume.sp,(effect.endpoint v).trans resume.result,
-    ?_,?_,?_,?_,?_⟩,?_,unchanged,effect⟩
+    ?_,?_,?_,?_,?_,resume.reads.trans (Reads.copy (u := c) entry done)⟩,?_,unchanged,effect⟩
   · exact (congrArg (fun z => z.readReg64 (.gpr 28)) kept).trans resume.work
   · exact (congrArg (fun z => z.readReg64 (.gpr 20)) kept).trans resume.request
   · exact (congrArg (fun z => z.readReg64 (.gpr 21)) kept).trans resume.lookup

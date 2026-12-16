@@ -36,6 +36,7 @@ structure EndpointResume {l : Layout} (desc : Descriptor l) (s t : State)
   lookup : t.readReg64 (.gpr 21) = l.lookup
   platform : NodeFind.ARM64.keptMachine t = NodeFind.ARM64.keptMachine s
   fixed : t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18)
+  reads : Reads s.mem t.mem
 
 theorem EndpointSite.run (proof : Equal ENREndpoint.ARM64.requirements)
     {r : ENRDecode.CheckedRecord} (site : EndpointSite d s u r) (v : l.Valid)
@@ -57,7 +58,7 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.ARM64.requirements)
     rw [Memory.read8,Memory.read8,frame a (fixed.endpoint v)]
   refine ⟨t,events,done,steps,unchanged,⟨site.ok,?_,retained,done.2.1.trans site.ret,done.2.2,
     (congrArg State.sp kept).trans site.sp,congrArg Prod.fst result,congrArg Prod.snd result,
-    ?_,?_,?_,?_,?_⟩,frame⟩
+    ?_,?_,?_,?_,?_,site.reads.trans (Reads.endpoint entry done)⟩,frame⟩
   · apply before.preserve v (OnAddNode.valid_length site.ok).2 (accepted_key site.ok)
     intro a hit
     rw [Memory.read8,Memory.read8,frame a (hit.outside_endpoint v)]

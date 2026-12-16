@@ -1,3 +1,4 @@
+import Proofs.Discv5NodesRecordARM64Reads
 import Proofs.Discv5NodesRecordFixed
 import Proofs.Discv5OnAddNodeARM64Snapshot
 import ImportedProofs.Discv5NodesRecord.ARM64Reject
@@ -36,6 +37,7 @@ structure EndpointSite {l : Layout} (desc : Descriptor l) (s t : State)
   lookup : t.readReg64 (.gpr 21) = l.lookup
   platform : NodeFind.ARM64.keptMachine t = NodeFind.ARM64.keptMachine s
   fixed : t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18)
+  reads : Reads s.mem t.mem
 
 open Discv5.OnAddNode.ARM64 (reader)
 
@@ -54,7 +56,7 @@ theorem DecodeResume.pass (resume : DecodeResume d s u) (v : l.Valid)
   rw [atSite] at next
   have call := send_endpoint h.save next resume.work
   refine ⟨t,r,path.append call,fun _ _ => rfl,ok,resume.bytes,pub,⟨keep.cells,keep.perm⟩,rfl,rfl,resume.live,
-    resume.sp,rfl,?_,resume.work,resume.request,resume.lookup,resume.platform,resume.x18⟩
+    resume.sp,rfl,?_,resume.work,resume.request,resume.lookup,resume.platform,resume.x18,Reads.grants keep.perm resume.eager⟩
   rw [Layout.endpoint_base]
   rfl
 end Discv5.NodesRecord.ARM64

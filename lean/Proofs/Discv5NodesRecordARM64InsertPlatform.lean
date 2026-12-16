@@ -23,9 +23,10 @@ theorem platform_steps {initial s t : State} {events : List Access}
     (run : Replay initial.pc (returnPC initial) s events t)
     (granted : ∀ e ∈ events, Granted initial e)
     (stable : OutsideWrites initial s) :
-    ambient t = ambient s ∧ t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18) := by
+    ambient t = ambient s ∧ t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18) ∧
+      ARM64.Reads s.mem t.mem := by
   induction run with
-  | done => exact ⟨rfl,rfl⟩
+  | done => exact ⟨rfl,rfl,ARM64.Reads.refl _⟩
   | @next s t i tail _ _ fetched _ ih =>
     have valid := granted _ List.mem_cons_self
     have text (a : Address) (code : inCode initial a) : ¬ writableLoan initial a := by
@@ -53,17 +54,18 @@ theorem platform_steps {initial s t : State} {events : List Access}
       refine (store_frame s initial.pc i a safe ?_).trans (stable a out)
       intro addr size write j hj eq
       exact out (eq ▸ (valid.2.2.2 addr size write).2 j hj)
-    obtain ⟨machine,reg⟩ := ih (fun e h => granted e (List.mem_cons_of_mem _ h)) next
+    obtain ⟨machine,reg,read⟩ := ih (fun e h => granted e (List.mem_cons_of_mem _ h)) next
     exact ⟨machine.trans (supported_ambient initial.pc s i supported),
-      reg.trans (supported_x18 initial.pc s i supported)⟩
+      reg.trans (supported_x18 initial.pc s i supported),(step_reads s initial.pc i safe).trans read⟩
 
 theorem platform {s t : State} {events : List Access}
     (checked : Equal CandidateInsert.ARM64.requirements) (entry : Entry s) (done : Completed s t events) :
     NodeFind.ARM64.keptMachine t = NodeFind.ARM64.keptMachine s ∧
-      t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18) := by
-  obtain ⟨machine,x18⟩ := platform_steps entry done.1
+      t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18) ∧
+      ARM64.Reads s.mem t.mem := by
+  obtain ⟨machine,x18,read⟩ := platform_steps entry done.1
     (checked.memorySafety s t events entry done).1 (fun _ _ => rfl)
-  refine ⟨?_,x18⟩
+  refine ⟨?_,x18,read⟩
   simpa [ambient,NodeFind.ARM64.keptMachine,entry.live,done.2.2] using machine
 
 end Discv5.NodesRecord.InsertARM64

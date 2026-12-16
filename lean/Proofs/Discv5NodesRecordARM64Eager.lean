@@ -9,7 +9,7 @@ open Discv5.Bucket.ARM64 (write64_bytes)
 
 open Discv5.OnAddNode.ARM64 (eager_bytes eager_word)
 
-private theorem copy_exit {base stop : Address} {s u v : State} {events other}
+theorem copy_exit {base stop : Address} {s u v : State} {events other}
     (path : Copy.ARM64.Replay base stop s events u) (ret : u.pc = stop)
     (alt : Copy.ARM64.Replay base stop s other v) (back : v.pc = stop) : u = v := by
   induction path generalizing v other with
