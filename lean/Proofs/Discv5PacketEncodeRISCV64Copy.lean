@@ -37,6 +37,7 @@ structure CopyEffect (p : Placement) (base : Address) (s t : Machine) (trace : L
   sp : t.regs.get? .x2 = s.regs.get? .x2
   frame : ∀ physical, ¬outputBacking p s physical → t.mem[physical]? = s.mem[physical]?
   ram : RAMFrame p.ordinary s t
+  entry : Entry p base s
 
 theorem copy_effect (proof : Equal Copy.RISCV64.requirements) {p : Placement} {base : Address} {s : Machine}
     (entry : Entry p base s) : ∃ t trace, CopyEffect p base s t trace := by
@@ -49,6 +50,6 @@ theorem copy_effect (proof : Equal Copy.RISCV64.requirements) {p : Placement} {b
   obtain ⟨bytes,cursor⟩ := reference p base s t trace entry run
   obtain ⟨_,_,_,frame,ram⟩ := safety p base s t trace entry run
   obtain ⟨keep,sp,_⟩ := abi p base s t trace entry run
-  exact ⟨t,trace,run,steps,copy_at (p := p) bytes,cursor,keep,sp,frame,ram⟩
+  exact ⟨t,trace,run,steps,copy_at (p := p) bytes,cursor,keep,sp,frame,ram,entry⟩
 
 end Discv5.PacketEncode.RISCV64

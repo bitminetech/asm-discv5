@@ -19,6 +19,8 @@ structure SequenceEffect (p : Placement) (base : Address) (s t : Machine) (trace
   sp : t.regs.get? .x2 = s.regs.get? .x2
   frame : ∀ a, ¬outputBacking p s a → t.mem[a]? = s.mem[a]?
   ram : RAMFrame p.ordinary s t
+  entry : Entry p base s
+  width : (output s).size = 8
 
 theorem sequence_effect (proof : Equal StoreBE.RISCV64.requirements)
     {p : Placement} {base : Address} {s : Machine}
@@ -35,7 +37,7 @@ theorem sequence_effect (proof : Equal StoreBE.RISCV64.requirements)
   obtain ⟨_,_,frame,ram⟩ := safety p base s t tr entry run
   rw [width] at len
   simp only [width] at data
-  refine ⟨t,tr,run,len,?_,keep,sp,frame,ram⟩
+  refine ⟨t,tr,run,len,?_,keep,sp,frame,ram,entry,width⟩
   intro j
   exact data ⟨j.val,by rw [width]; exact j.isLt⟩
 

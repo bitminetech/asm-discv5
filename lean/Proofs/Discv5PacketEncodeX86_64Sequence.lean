@@ -18,6 +18,8 @@ structure SequenceEffect (base : Val) (s t : Cpu) (trace : List Observation) : P
   platform : keptExtras t = keptExtras s
   sp : t.regs.rsp = s.regs.rsp + 8#64
   frame : ∀ a, ¬(output s).Contains a → t.mem.read a = s.mem.read a
+  entry : Entry base s
+  width : (output s).size = 8
 
 theorem sequence_effect (proof : Equal StoreBE.X86_64.requirements)
     {base : Val} {s : Cpu}
@@ -34,6 +36,6 @@ theorem sequence_effect (proof : Equal StoreBE.X86_64.requirements)
   obtain ⟨_,_,_,frame⟩ := safety base s t tr entry run
   have live := ((termination base s entry).2 t tr run).2.2
   rw [width] at len data
-  exact ⟨t,tr,run,live,len,data,keep,platform,sp,frame⟩
+  exact ⟨t,tr,run,live,len,data,keep,platform,sp,frame,entry,width⟩
 
 end Discv5.PacketEncode.X86_64

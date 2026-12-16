@@ -36,6 +36,7 @@ structure CopyEffect (s t : State) (trace : List Observation) : Prop where
   frame : ∀ a, ¬Within (destination s) (size s) a → t.mem.cells a = s.mem.cells a
   perm : ∀ a, t.mem.perm a = s.mem.perm a
   access : ∀ event ∈ trace, Granted s event
+  entry : Entry s
 
 theorem copy_effect (proof : Equal Copy.ARM64.requirements) {s : State}
     (entry : Entry s) : ∃ t trace, CopyEffect s t trace := by
@@ -48,6 +49,6 @@ theorem copy_effect (proof : Equal Copy.ARM64.requirements) {s : State}
   obtain ⟨cursor,bytes⟩ := reference s t trace entry run
   obtain ⟨access,frame,perm⟩ := safety s t trace entry run
   obtain ⟨_,keep⟩ := abi s t trace entry run
-  exact ⟨t,trace,run,steps,copy_at bytes,cursor,keep,frame,perm,access⟩
+  exact ⟨t,trace,run,steps,copy_at bytes,cursor,keep,frame,perm,access,entry⟩
 
 end Discv5.PacketEncode.ARM64

@@ -37,6 +37,7 @@ structure CopyEffect (g : Grants) (s t : Cpu) (trace : List Observation) : Prop 
   live : t.ms = none
   frame : ∀ a, ¬(destination s).Contains a → t.mem.read a = s.mem.read a
   access : ∀ event ∈ trace, Granted g s event
+  entry : Entry g s
 
 theorem copy_effect (proof : Equal Copy.X86_64.requirements) {g : Grants} {s : Cpu}
     (entry : Entry g s) : ∃ t trace, CopyEffect g s t trace := by
@@ -49,6 +50,6 @@ theorem copy_effect (proof : Equal Copy.X86_64.requirements) {g : Grants} {s : C
   obtain ⟨bytes,cursor⟩ := reference g s t trace entry run
   obtain ⟨access,frame⟩ := safety g s t trace entry run
   obtain ⟨keep,sp,_⟩ := abi g s t trace entry run
-  exact ⟨t,trace,run,steps,copy_at bytes,cursor,keep,sp,live,frame,access⟩
+  exact ⟨t,trace,run,steps,copy_at bytes,cursor,keep,sp,live,frame,access,entry⟩
 
 end Discv5.PacketEncode.X86_64

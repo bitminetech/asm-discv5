@@ -18,6 +18,8 @@ structure SequenceEffect (base : Addr) (s t : State) (trace : List Observation) 
   sp : t.sp = s.sp
   frame : ∀ a, ¬(output s).Contains a → t.mem.cells a = s.mem.cells a
   perm : ∀ a, t.mem.perm a = s.mem.perm a
+  entry : Entry base s
+  width : (output s).size = 8
 
 theorem sequence_effect (proof : Equal StoreBE.ARM64.requirements)
     {base : Addr} {s : State}
@@ -40,6 +42,6 @@ theorem sequence_effect (proof : Equal StoreBE.ARM64.requirements)
   have perm (a : Addr) : t.mem.perm a = s.mem.perm a := by
     rw [memory,writeBytes_perm]
   rw [width] at data run
-  exact ⟨t,tr,run,live,data,keep,sp,frame,perm⟩
+  exact ⟨t,tr,run,live,data,keep,sp,frame,perm,entry,width⟩
 
 end Discv5.PacketEncode.ARM64
