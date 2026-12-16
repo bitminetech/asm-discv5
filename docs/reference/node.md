@@ -2314,9 +2314,16 @@ discv5_on_ping(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply the live state, received sender and endpoint, queue, and execution mappings required by `discv5_reply`. Grant at least 65536 accessible scratch bytes independently of embedded sizes. The previous output bytes may be arbitrary.
+- Supply the validated request ID at scratch offset 64 and its length from zero through eight at offset 72. Supply the decoded list layout at offset 23776. For a nonempty byte string of up to eight bytes in the second field, its payload must lie within the 1280-byte message area at offset 9408.
+- Treat the ID, inspected incoming fields, sender endpoint and local sequence as public. Follow the timing and disclosure rules of `discv5_reply`. Keep keys, randomness, temporary data and stack private. Exclude conflicting access to borrowed storage and keep the code stable throughout the call.
+
 ### Function does
 
-- Sends PONG [request-id, local sequence number, the IP (4 or 16 bytes) and port the PING came from].
+- Selects the second field with `discv5_msg_field` and checks its canonical unsigned encoding with `discv5_item_uint`. A missing, list-valued, oversized or noncanonical sequence leaves the state and queue unchanged.
+- For a valid sequence, constructs [EthLib PONG](../../lean/ImportedProofs/Discv5OnPing/Ref.lean) with the original request ID, local sequence, sender IP (4 or 16 bytes) and port. Calls `discv5_reply` with type 2 and the end pointer. Its session, generator and queue effects include the session-miss probe and the case where no SEND fits.
 
 ### Function never
 
@@ -2326,12 +2333,20 @@ discv5_on_ping(scratch) -> nothing
 
 - Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
 
+- Including nested calls, reserve 4176 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4272 bytes on ARM64 or 4400 bytes on RISC-V.
+
 ### ABI
 
 - Role: L0.
 - Symbol: `discv5_on_ping`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5OnPingARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5OnPingX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5OnPingRISCV64.lean) covers Linux.
 
 ## Function `discv5_on_pong`
 

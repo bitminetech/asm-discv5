@@ -49,7 +49,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
     unless closure.axioms.all (#[`propext, `Quot.sound, `Classical.choice].contains ·) do
       throwError "forbidden axioms in ordinary theorem {root}"
     let byteOrder := #[`ARM64.discv5_load_be.equal, `X86_64.discv5_load_be.equal,
-      `Discv5.LoadBE.X86_64.completed_trace].contains root
+      `Discv5.LoadBE.X86_64.completed_trace, `ARM64.discv5_item_uint.equal,
+      `X86_64.discv5_item_uint.equal, `RISCV64.discv5_item_uint.equal].contains root
     let scalar := root == `Discv5.MsgFinish.ethlib_message_body
     let translateName := if byteOrder then byteOrderName else if scalar then scalarName else id
     let translateExpr := if byteOrder || scalar then byteOrderExpr translateName else id
@@ -71,7 +72,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
-  let talk := flags == ["--talk"]
+  let ping := flags == ["--ping"]
+  let talk := flags == ["--talk"] || ping
   let reply := flags == ["--reply"] || talk
   let message := flags == ["--send-message"] || reply
   let encoder := flags == ["--packet-encode"] || message
@@ -102,6 +104,10 @@ def main (args : List String) : IO Unit := do
   let roots := roots ++ (if !talk then [] else
     [s!"{namespaceName}.discv5_reqid_out.equal".toName,
      s!"{namespaceName}.discv5_rlp_bytes.equal".toName, `Discv5.RLPBytes.ethlib_equivalent])
+  let modules := modules ++ (if !ping then [] else
+    ["MsgField", "ItemUInt", "RLPUInt"].map (fun n => s!"Equal.Discv5{n}{suffix}".toName))
+  let roots := roots ++ (if !ping then [] else
+    ["msg_field", "item_uint", "rlp_uint"].map (fun n => s!"{namespaceName}.discv5_{n}.equal".toName))
   let modules := modules ++ (if !loadBE then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
   let roots := roots ++ (if !loadBE then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
   let roots := roots ++ (if loadBE && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])

@@ -597,7 +597,7 @@ def packet_encoder(claim):
 
 
 def encoder_caller(claim):
-    return claim["function"] in {"discv5_send_message", "discv5_reply", "discv5_on_talkreq"}
+    return claim["function"] in {"discv5_send_message", "discv5_reply", "discv5_on_talkreq", "discv5_on_ping"}
 
 
 def enr_caller(claim):
@@ -752,6 +752,7 @@ def build_expected(trusted, claims):
     imported_claims = [claim for claim in claims if imported_call(claim)]
     challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
     send_isas = {claim["isa"] for claim in claims if encoder_caller(claim)}
+    ping_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_ping"}
     talk_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_talkreq"}
     reply_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_reply"}
     callers = [claim for claim in claims if enr_caller(claim)]
@@ -761,7 +762,7 @@ def build_expected(trusted, claims):
     for encoder in filter(packet_encoder, imported_claims):
         native, _, _ = IMPORTED["encode_plan"](
             trusted, encoder["isa"], message=encoder["isa"] in send_isas, reply=encoder["isa"] in reply_isas,
-            talk=encoder["isa"] in talk_isas)
+            talk=encoder["isa"] in talk_isas, ping=encoder["isa"] in ping_isas)
         targets.update(native)
     for caller in callers:
         # Prepare the native wrapper and its local callees with Lake. Only
@@ -1408,6 +1409,7 @@ def issue(args):
                 args.trusted, [claim], lean, lean_path, image, docker, args.keccak_source,
                 message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims),
                 reply=any(c["function"] == "discv5_reply" and c["isa"] == claim["isa"] for c in claims),
+                ping=any(c["function"] == "discv5_on_ping" and c["isa"] == claim["isa"] for c in claims),
                 talk=any(c["function"] == "discv5_on_talkreq" and c["isa"] == claim["isa"] for c in claims))
             for claim in encoders
         }

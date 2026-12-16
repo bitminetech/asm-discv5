@@ -3104,6 +3104,65 @@
       "proofModule": "Equal.Discv5ReplyRISCV64"
     },
     {
+      "function": "discv5_on_ping",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 160,
+      "localCalls": [
+        {"function": "discv5_msg_field", "offset": 36},
+        {"function": "discv5_item_uint", "offset": 48},
+        {"function": "discv5_reqid_out", "offset": 64},
+        {"function": "discv5_rlp_uint", "offset": 76},
+        {"function": "discv5_rlp_bytes", "offset": 104},
+        {"function": "discv5_rlp_uint", "offset": 112},
+        {"function": "discv5_reply", "offset": 128}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnPingARM64",
+      "requirements": "Discv5.OnPing.ARM64.requirements",
+      "proofModule": "Equal.Discv5OnPingARM64"
+    },
+    {
+      "function": "discv5_on_ping",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 144,
+      "localCalls": [
+        {"function": "discv5_msg_field", "offset": 22},
+        {"function": "discv5_item_uint", "offset": 33},
+        {"function": "discv5_reqid_out", "offset": 50},
+        {"function": "discv5_rlp_uint", "offset": 66},
+        {"function": "discv5_rlp_bytes", "offset": 97},
+        {"function": "discv5_rlp_uint", "offset": 108},
+        {"function": "discv5_reply", "offset": 124}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnPingX86_64",
+      "requirements": "Discv5.OnPing.X86_64.requirements",
+      "proofModule": "Equal.Discv5OnPingX86_64"
+    },
+    {
+      "function": "discv5_on_ping",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 140,
+      "localCalls": [
+        {"function": "discv5_msg_field", "offset": 32},
+        {"function": "discv5_item_uint", "offset": 40},
+        {"function": "discv5_reqid_out", "offset": 52},
+        {"function": "discv5_rlp_uint", "offset": 64},
+        {"function": "discv5_rlp_bytes", "offset": 86},
+        {"function": "discv5_rlp_uint", "offset": 94},
+        {"function": "discv5_reply", "offset": 104}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnPingRISCV64",
+      "requirements": "Discv5.OnPing.RISCV64.requirements",
+      "proofModule": "Equal.Discv5OnPingRISCV64"
+    },
+    {
       "function": "discv5_on_talkreq",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

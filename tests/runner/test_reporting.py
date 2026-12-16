@@ -382,16 +382,38 @@ class Reporting(unittest.TestCase):
             self.assertNotIn("EthLib.Cryptography.Hash.Keccak", translated)
             self.assertEqual(translated.replace("EthLibRouting.", "EthLib."), source.read_text())
 
+    def test_ping_uses_the_pinned_byte_order_reader(self):
+        root = Path("ping")
+        generate = check["IMPORTED"]["ping_load_be_sources"]
+        modules = generate(ROOT, root)
+        self.assertEqual(modules, [Path("Reference/Discv5LoadBE.lean"), Path("Proofs/Discv5LoadBE.lean")])
+        for module in modules:
+            source = (ROOT / "lean" / module).read_text()
+            self.assertEqual((root / module).read_text(),
+                             source.replace("EthLib.Base.ByteOrder", "EthLibPacket.Base.ByteOrder"))
+        for pin in ("ethlib", "ethlib-packet"):
+            path = Path("lean/Imports") / pin / "EthLib/Base/ByteOrder.lean"
+            path.parent.mkdir(parents=True)
+            path.write_text(pin)
+        with self.assertRaisesRegex(ValueError, "ordinary ByteOrder pin"):
+            generate(Path.cwd(), root)
+
     def test_send_message_provider_and_call_graph(self):
         registered = check["read_claims"](ROOT)
         for scope, isa in check["ENCODE_SCOPES"].items():
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_on_talkreq", "discv5_reply", "discv5_send_message", "discv5_packet_encode"})
+                                 {"discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
+                                  "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
                 reply, = (c for c in owned if c["function"] == "discv5_reply")
                 talk, = (c for c in owned if c["function"] == "discv5_on_talkreq")
+                ping, = (c for c in owned if c["function"] == "discv5_on_ping")
+                self.assertNotIn(ping, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in ping["localCalls"]],
+                                 ["discv5_msg_field", "discv5_item_uint", "discv5_reqid_out",
+                                  "discv5_rlp_uint", "discv5_rlp_bytes", "discv5_rlp_uint", "discv5_reply"])
                 self.assertNotIn(talk, check["owned_claims"](registered, isa))
                 self.assertEqual([c["function"] for c in talk["localCalls"]], ["discv5_reqid_out", "discv5_reply"])
                 self.assertNotIn(reply, check["owned_claims"](registered, isa))
@@ -418,7 +440,16 @@ class Reporting(unittest.TestCase):
                                  {c["function"] for c in reply_deps} |
                                  {"discv5_reply", "discv5_reqid_out", "discv5_rlp_bytes"})
                 native, supplier, graph = check["IMPORTED"]["encode_plan"](
-                    ROOT, isa, message=True, reply=True, talk=True)
+                    ROOT, isa, message=True, reply=True, talk=True, ping=True)
+                ping_deps, = (children for c, children in check["proof_order"](claims) if c == ping)
+                self.assertEqual({c["function"] for c in ping_deps},
+                                 {c["function"] for c in talk_deps} |
+                                 {"discv5_msg_field", "discv5_item_uint", "discv5_rlp_uint"})
+                self.assertIn(ping["expectedModule"], graph)
+                self.assertNotIn(ping["proofModule"], graph)
+                for name in ("MsgField", "ItemUInt", "RLPUInt"):
+                    self.assertIn(f"Equal.Discv5{name}{isa.upper()}", native)
+                self.assertIn("Proofs.Discv5LoadBE", native)
                 self.assertIn(talk["expectedModule"], graph)
                 self.assertNotIn(talk["proofModule"], graph)
                 self.assertIn(reply["proofModule"], graph)

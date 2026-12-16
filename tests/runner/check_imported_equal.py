@@ -1515,7 +1515,26 @@ def reply_scalar_source(trusted, root):
     return relative
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False):
+def ping_load_be_sources(trusted, root):
+    """Keep ItemUInt and the RLP scalar reader on the same pinned ofBE."""
+    imports = trusted / "lean/Imports"
+    module = Path("EthLib/Base/ByteOrder.lean")
+    if (imports / "ethlib" / module).read_bytes() != (imports / "ethlib-packet" / module).read_bytes():
+        raise ValueError("OnPing needs the ordinary ByteOrder pin in the namespaced Packet environment")
+    sources = []
+    for group in ("Reference", "Proofs"):
+        relative = Path(group) / "Discv5LoadBE.lean"
+        source = (trusted / "lean" / relative).read_text()
+        if "EthLib.Base.ByteOrder" not in source:
+            raise ValueError(f"unexpected LoadBE reference in {relative}")
+        output = root / relative
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(source.replace("EthLib.Base.ByteOrder", "EthLibPacket.Base.ByteOrder"))
+        sources.append(relative)
+    return sources
+
+
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1528,10 +1547,15 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False):
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
-    if talk:
+    if talk or ping:
         if not reply:
-            raise ValueError("OnTalkReq needs the Reply provider")
-        todo.append(f"Requirements.Discv5OnTalkReq{arch}")
+            raise ValueError("OnTalkReq and OnPing need the Reply provider")
+        if talk:
+            todo.append(f"Requirements.Discv5OnTalkReq{arch}")
+        if ping:
+            todo.append(f"Requirements.Discv5OnPing{arch}")
+            native.update(f"Equal.Discv5{name}{arch}" for name in ("MsgField", "ItemUInt", "RLPUInt"))
+            native.add("Proofs.Discv5LoadBE")
         joint.update((f"Equal.Discv5Reply{arch}", f"Requirements.Discv5Reply{arch}"))
         native.update((f"Equal.Discv5ReqidOut{arch}", f"Equal.Discv5RLPBytes{arch}"))
     if reply:
@@ -1570,7 +1594,7 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False):
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False):
+                      message=False, reply=False, talk=False, ping=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1601,7 +1625,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     pinned_source(crypto, trusted, spec, native_pin=crypto)
 
     if encoder:
-        _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk)
+        _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1701,9 +1725,13 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             relative = reply_scalar_source(trusted, translated)
             subprocess.run(lean_command + ["-R", str(translated), "-o", str((mixed / relative).with_suffix(".olean")),
                                            str(translated / relative)], check=True)
-        if use_supplier:
-            translated = root / "routing-keccak"
-            for relative in routing_keccak_sources(trusted, translated):
+        for enabled, directory, prepare in (
+                (ping, "ping-load-be", ping_load_be_sources),
+                (use_supplier, "routing-keccak", routing_keccak_sources)):
+            if not enabled:
+                continue
+            translated = root / directory
+            for relative in prepare(trusted, translated):
                 output = (mixed / relative).with_suffix(".olean")
                 output.parent.mkdir(parents=True, exist_ok=True)
                 for companion in output.parent.glob(output.name + ".*"):
@@ -1735,8 +1763,11 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                            lean_path, upstream, path, leaf["module"],
                                            leaf.get("checkedRoot", leaf["theorem"]),
                                            leaf["requirements"], consumer], check=True)
-        if message:
-            sender = f"Requirements.Discv5{'OnTalkReq' if talk else 'Reply' if reply else 'SendMessage'}{isa.upper()}"
+        consumers = [name for name, enabled in (("OnTalkReq", talk), ("OnPing", ping)) if enabled]
+        if message and not consumers:
+            consumers.append("Reply" if reply else "SendMessage")
+        for name in consumers:
+            sender = f"Requirements.Discv5{name}{isa.upper()}"
             subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
                                            "--namespaced", str(packet), path, sender], check=True)
             subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
@@ -1745,7 +1776,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                            check=True)
         subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
                                        lean_path, path, isa,
-                                       "--talk" if talk else "--reply" if reply else
+                                       "--ping" if ping else "--talk" if talk else "--reply" if reply else
                                        "--send-message" if message else "--packet-encode"],
                        check=True)
         return crypto, path
