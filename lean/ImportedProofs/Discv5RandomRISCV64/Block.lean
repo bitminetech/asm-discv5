@@ -145,6 +145,16 @@ inductive ScheduledSegment (layout : TranslatedMemory) (ordinary : Addr → Prop
       (second : ScheduledSegment layout ordinary linked n ys t) :
       ScheduledSegment layout ordinary linked m (xs ++ ys) t
 
+theorem to_digest_fixed (linked : LinkedImage) (s : CPU) :
+    FixedPointers s (shaEntered linked (guardState s)) := by
+  constructor
+  · change ((staged linked (guardState s)).put 1 (resumePC linked .sha)).reg 3 = _
+    rw [reg_put,if_neg (by decide),if_neg (by decide),
+      staged_preserves _ _ _ (by decide) (by decide) (by decide) (by decide),guard_reg]
+  · change ((staged linked (guardState s)).put 1 (resumePC linked .sha)).reg 4 = _
+    rw [reg_put,if_neg (by decide),if_neg (by decide),
+      staged_preserves _ _ _ (by decide) (by decide) (by decide) (by decide),guard_reg]
+
 theorem run_block {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Placement}
     {linked : LinkedImage} {s initial : CPU} {entered machine : RegisterMachine}
     (grant : LiveBlock layout ordinary p linked s initial entered)
@@ -155,7 +165,7 @@ theorem run_block {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pl
     ∃ final out trace, BlockRun layout ordinary p linked s schedule machine trace out final ∧
       VirtualState layout final out ∧ SystemRegistersAgree machine final ∧
       RAMFrame ordinary machine final ∧ NativeEffects machine final ∧ SamePermission s out ∧ KeepsEager s.mem out.mem ∧
-      ScheduledSegment layout ordinary linked machine schedule.peers final := by
+      ScheduledSegment layout ordinary linked machine schedule.peers final ∧ FixedPointers s out := by
   let start := guardState s
   have mem : start.mem = s.mem := (guard_keeps s).2
   obtain ⟨prepared,shaIn,prefixRun,shaJump,shaView,shaPermission,beforeSHA,beforeRAM,beforeEffects,shaPC⟩ :=
@@ -203,18 +213,21 @@ theorem run_block {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Pl
     rw [dstEq,sizeEq]
     exact grant.outputWrapper
   obtain ⟨copied,final,out,events,tailTrace,copyRun,copyFrame,copyTrace,copyAccess,tailRun,last,copyEffect,
-      endSystem,endRAM,endEffects⟩ := scheduled_copy_resume linked digestOut g platform
+      endSystem,endRAM,endEffects,tailFixed⟩ := scheduled_copy_resume linked digestOut g platform
       (((ready.trans beforeSHA).trans digestSystem).trans afterSystem)
       (fun a => ((permission a).trans (digestPermission a)).trans (copyPerm a))
       (((metadata.trans beforeRAM).trans digestRAM).trans afterRAM) copyView grant.placement
       digestImage digestExecutable separate schedule.copy copyTicks schedule.resume schedule.resumeTicks
+  have digestFixed : FixedPointers (shaEntered linked start) digestOut :=
+    ⟨digestResult.untouched 3 (by decide),digestResult.untouched 4 (by decide)⟩
+  have fixed := ((to_digest_fixed linked s).trans digestFixed).trans tailFixed
   rw [sizeEq,dstEq,spEq] at copyTrace
   refine ⟨final,out,_,.intro prefixRun logical shaEntry shaJump digestRun digestResult digestFrame clampRun subRun argsRun
     copyJump copyRun copyFrame copyTrace copyAccess tailRun copyEffect,last,
     ((beforeSHA.trans digestSystem).trans afterSystem).trans endSystem,
     ((beforeRAM.trans digestRAM).trans afterRAM).trans endRAM,
     ((beforeEffects.trans digestRun.nativeEffects).trans afterEffects).trans endEffects,
-    fun a => (digestPermission a).trans (copyEffect.permissions a),?_,?_⟩
+    fun a => (digestPermission a).trans (copyEffect.permissions a),?_,?_,fixed⟩
   case refine_2 =>
     have branch : subtractSite ∈ sites linked := by simp only [sites,List.mem_cons]; tauto
     have toCopy := ((ready.trans beforeSHA).trans digestSystem).trans afterSystem

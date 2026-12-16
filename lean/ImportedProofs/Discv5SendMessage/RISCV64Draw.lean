@@ -22,6 +22,22 @@ open Discv5.Reseed.RISCV64 (VirtualState)
 
 open Discv5.Reseed.RISCV64 (NativeABI)
 
+theorem fixed_physical {layout : Reseed.RISCV64.TranslatedMemory} {t : Machine} {a b : CPU}
+    (before : VirtualState layout s a) (after : VirtualState layout t b)
+    (fixed : FixedPointers a b) :
+    t.regs.get? .x3 = s.regs.get? .x3 ∧ t.regs.get? .x4 = s.regs.get? .x4 := by
+  constructor
+  · have pre : s.regs.get? .x3 = some (a.reg 3) := by
+      simpa only [Option.map_id] using (show (s.regs.get? .x3).map id = _ from before.regs.gprs 3)
+    have post : t.regs.get? .x3 = some (b.reg 3) := by
+      simpa only [Option.map_id] using (show (t.regs.get? .x3).map id = _ from after.regs.gprs 3)
+    exact (post.trans (congrArg some fixed.1)).trans pre.symm
+  · have pre : s.regs.get? .x4 = some (a.reg 4) := by
+      simpa only [Option.map_id] using (show (s.regs.get? .x4).map id = _ from before.regs.gprs 4)
+    have post : t.regs.get? .x4 = some (b.reg 4) := by
+      simpa only [Option.map_id] using (show (t.regs.get? .x4).map id = _ from after.regs.gprs 4)
+    exact (post.trans (congrArg some fixed.2)).trans pre.symm
+
 theorem invoke_draw {cpu : CPU} {linked ordinary layout owned} {code : Address → Prop} {site : DrawSite} {start : Word}
     (v : l.Valid i) (arch : l.isa = .riscv64)
     (generator : Generator (ramView p s) l i start)
@@ -30,9 +46,13 @@ theorem invoke_draw {cpu : CPU} {linked ordinary layout owned} {code : Address �
     (entry : Boundary (translation p (SendMessage.scope l code).protected owned) ordinary layout linked cpu s) :
     ∃ t events, ExactRun (translation p (SendMessage.scope l code).protected owned) ordinary layout linked cpu s
       (List.replicate (ticks linked cpu) none) events t ∧
-      DrawEffect l i code (ramView p s) (ramView p t) site start ∧ (NativeABI s t) := by
+      DrawEffect l i code (ramView p s) (ramView p t) site start ∧ NativeABI s t ∧
+      t.regs.get? .x3 = s.regs.get? .x3 ∧ t.regs.get? .x4 = s.regs.get? .x4 := by
   have fits : 688 ≤ l.frame.depth := by simp [Layout.frame,PacketEncode.Frame.depth,arch]
-  obtain ⟨t,events,run⟩ := RISCV64.discv5_random.equal.termination _ _ _ _ _ _ entry
+  obtain ⟨t,out,events,path,spec,projection,_,_,_,_,fixed⟩ :=
+    run_wrapper_fixed entry.entry (List.replicate (ticks linked cpu) none) (List.length_replicate ..)
+  have run : ExactRun (translation p (SendMessage.scope l code).protected owned) ordinary layout linked cpu s
+      (List.replicate (ticks linked cpu) none) events t := ⟨path,out,spec,projection⟩
   have canSeed (k : Fin 32) : (SendMessage.scope l code).protected (l.seed.base+BitVec.ofNat 64 k.val) :=
     writes_state l code _ ((Layout.seed_regions v).1.2 _
       (Crypto.ARM64.Imported.caller_region_contains_offset _ (Layout.seed_regions v).1.1 k.val k.isLt))
@@ -61,7 +81,8 @@ theorem invoke_draw {cpu : CPU} {linked ordinary layout owned} {code : Address �
     unfold wholeFrame
     rw [sp0,Reseed.RISCV64.frame,ptr,BitVec.sub_sub]
     exact draw_stack v fits
-  refine ⟨t,events,run,draw_effect v generator pair.2 pair.1 ?_,RISCV64.discv5_random.equal.abi _ _ _ _ _ _ _ _ _ entry run⟩
+  refine ⟨t,events,run,draw_effect v generator pair.2 pair.1 ?_,RISCV64.discv5_random.equal.abi _ _ _ _ _ _ _ _ _ entry run,
+    fixed_physical entry.entry.view projection fixed⟩
   intro q h away
   have outside : ¬(wholeFrame (entered linked cpu)).Contains q := fun b => away (.inl (sub.2 q b))
   have count : ¬(counterRegion (entered linked cpu)).Contains q := by rw [pos]; exact fun b => away (.inr (.inl b))

@@ -30,6 +30,39 @@ structure CopyEffect (linked : LinkedImage) (s out : CPU) : Prop where
   permissions : SamePermission s out
   eager : KeepsEager s.mem out.mem
 
+/-- The ELF global and thread pointers are fixed across every random block. -/
+def FixedPointers (before after : CPU) : Prop :=
+  after.reg 3 = before.reg 3 ∧ after.reg 4 = before.reg 4
+
+theorem FixedPointers.trans {a b c : CPU} (h : FixedPointers a b) (k : FixedPointers b c) :
+    FixedPointers a c := ⟨k.1.trans h.1,k.2.trans h.2⟩
+
+theorem copy_fixed_pointers {layout : TranslatedMemory} {linked : LinkedImage}
+    {machine out : RegisterMachine} {s : CPU}
+    (view : VirtualState layout machine (copyEntered linked s)) (keep : Kept machine out) :
+    FixedPointers s (jumpToGuard (copyReturned layout out (copyEntered linked s))) := by
+  constructor
+  · have h : machine.regs.get? .x3 = some ((copyEntered linked s).reg 3) := by
+      simpa only [Option.map_id] using
+        (show (machine.regs.get? .x3).map id = _ from view.regs.gprs 3)
+    rw [guard_return_keeps _ 3 (by decide) (by decide)]
+    unfold copyReturned
+    rw [projected_reg]
+    change ((out.regs.get? .x3).map id).getD 0 = _
+    rw [keep.protectedRegisters .x3 rfl,h]
+    exact copy_entered_preserves linked s 3 (by decide) (by decide) (by decide) (by decide)
+      (by decide) (by decide)
+  · have h : machine.regs.get? .x4 = some ((copyEntered linked s).reg 4) := by
+      simpa only [Option.map_id] using
+        (show (machine.regs.get? .x4).map id = _ from view.regs.gprs 4)
+    rw [guard_return_keeps _ 4 (by decide) (by decide)]
+    unfold copyReturned
+    rw [projected_reg]
+    change ((out.regs.get? .x4).map id).getD 0 = _
+    rw [keep.protectedRegisters .x4 rfl,h]
+    exact copy_entered_preserves linked s 4 (by decide) (by decide) (by decide) (by decide)
+      (by decide) (by decide)
+
 theorem scheduled_copy_resume {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {p : Placement} {initial : CPU} {entered machine : RegisterMachine} (linked : LinkedImage)
     (s : CPU) (g : CopyRegionGrant layout p linked (copyEntered linked s) machine)
@@ -52,7 +85,8 @@ theorem scheduled_copy_resume {layout : TranslatedMemory} {ordinary : Addr → P
       ScheduledLocal layout ordinary linked (wrappedAddress linked) copied resume
         [advanceDestination,loopBranch] trace final ∧
       VirtualState layout final out ∧ CopyEffect linked s out ∧
-      SystemRegistersAgree machine final ∧ RAMFrame ordinary machine final ∧ NativeEffects machine final := by
+      SystemRegistersAgree machine final ∧ RAMFrame ordinary machine final ∧ NativeEffects machine final ∧
+      FixedPointers s out := by
   have regs := native_copy_registers view
   have geom := copy_geometry linked s
   have amount : (output machine).size = portion s := by
@@ -99,7 +133,8 @@ theorem scheduled_copy_resume {layout : TranslatedMemory} {ordinary : Addr → P
   have result := resumed_memory g view call
   refine ⟨copied,final,jumpToGuard serial,events,_,ran,?_,?_,copyObservation_safe g.entry call,tailRan,finalView,
     ⟨atGuard,resumeStack,resumeKey,cursorDone.trans cursor,resumeSize,result.1,result.2,?_,?_⟩,
-    copySystem.trans lastSystem,copyFrame.trans lastFrame,ran.nativeEffects.trans tailRan.effects⟩
+    copySystem.trans lastSystem,copyFrame.trans lastFrame,ran.nativeEffects.trans tailRan.effects,
+    copy_fixed_pointers view kept⟩
   · intro permitted lease exterior
     exact cop.symm ▸ (frame_widen frame lease).trans
       (history_frame canonical peers.reverse (fun p h => exterior p (List.mem_reverse.mp h)))

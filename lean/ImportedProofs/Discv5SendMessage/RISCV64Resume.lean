@@ -99,15 +99,16 @@ theorem execute_draw {cpu : CPU} {copy linked}
       (∀ q, drawBacking p linked cpu q → ∃ u, privateArea l u ∧ p.physical u = q)) ∧
     ∃ t events, ExactRun (drawView p l code linked cpu) p.ordinary copy linked cpu child
       (List.replicate (ticks linked cpu) none) events t ∧
-      NativeABI child t ∧ Resumed l s t base next ∧
+      NativeABI child t ∧ PacketEncode.RISCV64.fixedRegs t = PacketEncode.RISCV64.fixedRegs child ∧
+      Resumed l s t base next ∧
       DrawEffect l i code (ramView p s) (ramView p t) d start ∧
       Preserved l code (ramView p s) (ramView p t) := by
   have keep := (call_stack v sep call.memory).1
   have gen := generator_preserved v generator keep.state
   obtain ⟨arg,sp,dst,len,pc,ret⟩ := translated_args platform call
   have entry := draw_entry v a arg sp dst len (pc.trans target) (by rw [ret]; exact even) platform
-  obtain ⟨t,events,run,effect,abi⟩ := invoke_draw (code := code) v a gen arg sp dst len entry.1
+  obtain ⟨t,events,run,effect,abi,gp,tp⟩ := invoke_draw (code := code) v a gen arg sp dst len entry.1
   have combined := effect.prepend v call.memory
-  exact ⟨entry,t,events,run,abi,resume_draw call abi,combined,combined.preserves v sep⟩
+  exact ⟨entry,t,events,run,abi,Prod.ext gp tp,resume_draw call abi,combined,combined.preserves v sep⟩
 
 end Discv5.SendMessage.RISCV64
