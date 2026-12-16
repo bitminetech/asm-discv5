@@ -910,7 +910,8 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
                                   "tests/runner/build_ethlib_identity_provider.py"))
                 elif root == "EthLibRouting":
                     if (name != "EthLibRouting.Cryptography.Hash.Keccak"
-                        or "Equal.Discv5SendMessageX86_64" not in allowed_proofs):
+                        or not allowed_proofs.intersection({"Equal.Discv5PacketEncodeX86_64",
+                                                            "Equal.Discv5SendMessageX86_64"})):
                         raise ValueError(f"unexpected ordinary routing provider {name}")
                     paths.extend(("lean/Imports/ethlib/EthLib/Cryptography/Hash/Keccak.lean",
                                   "lean/Imports/ethlib.lock.json", "tests/runner/check_imported_equal.py",
