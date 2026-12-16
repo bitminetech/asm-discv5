@@ -2413,6 +2413,12 @@ discv5_on_talkreq(scratch) -> nothing
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
 
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5OnTalkReqARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5OnTalkReqX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5OnTalkReqRISCV64.lean) covers Linux.
+
 ## Function `discv5_result_record`
 
 Gives the record of a FINDNODE result.
