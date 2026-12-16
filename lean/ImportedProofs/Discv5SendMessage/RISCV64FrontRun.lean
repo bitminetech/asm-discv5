@@ -1,0 +1,82 @@
+import ImportedProofs.Discv5SendMessage.RISCV64DrawRun
+
+namespace Discv5.SendMessage.RISCV64
+open LeanRV64D LeanRV64D.Functions
+open Discv5.RISCV64.LinuxRAM
+open Discv5.Bucket.RISCV64 (Placement view)
+open Discv5.LogDistance.RISCV64 (Machine)
+open Discv5.PacketEncode.RISCV64 (ramView view_word)
+open Discv5.Baseline
+open PacketEncode (SameBytes)
+open Sail.ConcurrencyInterfaceV1
+open Discv5.RISCV64.LinkedFetch
+open Discv5.NodeAdd.RISCV64 (Kept branchState)
+open Discv5.Bucket.RISCV64 (advanceData stackPointer)
+open Discv5.LogDistance.RISCV64 (link)
+
+set_option maxRecDepth 26000
+set_option maxHeartbeats 1600000
+
+variable {l : Layout} {i : Input} {p : Placement} {s : Machine} {j : Nat} {code : Address → Prop}
+
+
+structure FrontGrants (c : Context p l i code) (initial : Machine) : Prop extends DrawGrants c initial where
+  copy : ∀ {s child}, Reach c initial child →
+    FieldCall p s child l .copy c.base 28 code →
+    CopyHost p code (childPC c.base .copy) child
+  lookup : ∀ {s child}, Reach c initial child →
+    FieldCall p s child l .find c.base 32 code →
+    FindHost l code p (childPC c.base .find) child
+
+variable {c : Context p l i code} {initial : Machine}
+
+theorem copy_segment (o : Origin c initial) (g : FrontGrants c initial) :
+    ∃ s t es, Chain (Step c) [.body 20,.body 4,.random,.body 4,.copy] initial es t ∧
+      Arrived c initial t ∧ Resumed l s t c.base 28 ∧ Front l i (ramView p initial) (ramView p t) := by
+  obtain ⟨s,_,earlier,arrived,back,opened,iv⟩ := iv_segment o g.toDrawGrants
+  obtain ⟨run,call,args⟩ := stage_source (arrived.region o) back.pc (o.align .copy) back.live code
+  have head := o.body (n := 4) run rfl
+  have grant := g.copy (arrived.reach.extend (Chain.single head)) call
+  obtain ⟨entry,t,events,done,ret,front,keep⟩ :=
+    execute_copy o.v o.sep o.a o.input opened iv call args o.unique grant
+  have step : Step c .copy _ (.copy events) t := .copy entry done.run
+  have path := earlier.append (.next head (Chain.single step))
+  have fields := (copy_fixed done).trans ((sendSource_platform _ _ _ _).trans arrived.resident.fields)
+  exact ⟨s,t,_,path,⟨⟨_,_,path⟩,fields,keep⟩,ret,front⟩
+
+theorem find_segment (o : Origin c initial) (g : FrontGrants c initial) :
+    ∃ s t es, Chain (Step c) [.body 20,.body 4,.random,.body 4,.copy,.body 4,.find] initial es t ∧
+      Arrived c initial t ∧ Resumed l s t c.base 32 ∧
+      t.regs.get? .x10 = some (chosen l i) ∧ Front l i (ramView p initial) (ramView p t) := by
+  obtain ⟨_,s,_,earlier,arrived,back,front⟩ := copy_segment o g
+  obtain ⟨run,call,args⟩ := stage_find (arrived.region o) back.pc (o.align .find) back.live code
+  have head := o.body (n := 4) run rfl
+  have grant := g.lookup (arrived.reach.extend (Chain.single head)) call
+  obtain ⟨entry,t,events,done,_,_,fixed,ret,value,after,keep⟩ :=
+    execute_find o.v o.sep o.a o.input front call args grant
+  have step : Step c .find _ (.find events) t := .find entry done
+  have path := earlier.append (.next head (Chain.single step))
+  have fields := fixed.trans (sendFind_platform _ _ _ _ _)
+  exact ⟨s,t,_,path,⟨⟨_,_,path⟩,arrived.resident.advance fields keep⟩,ret,value,after⟩
+
+structure Located (c : Context p l i code) (initial s : Machine) : Prop where
+  arrived : Arrived c initial s
+  cur : s.regs.get? .PC = some (sitePC c.base (lookupPC i))
+  live : Live s l
+  slot : s.regs.get? .x19 = some (chosen l i)
+  front : Front l i (ramView p initial) (ramView p s)
+
+theorem start_segment (o : Origin c initial) (g : FrontGrants c initial) :
+    ∃ t es, Chain (Step c) (startBlocks l.isa) initial es t ∧ Located c initial t := by
+  obtain ⟨_,s,_,earlier,arrived,back,value,front⟩ := find_segment o g
+  have ready := arrived.region o s (.refl _) rfl
+  have saved := (save_slot ready back.pc value).2.1
+  obtain ⟨run,cur,live,slot,after⟩ := select_slot ready
+    (fun t k eq => arrived.region o t (saved.trans k) eq) o.v back value front
+  have step := o.body (n := 2) run rfl
+  have path := earlier.append (Chain.single step)
+  rw [o.a]
+  exact ⟨_,_,path,⟨⟨_,_,path⟩,arrived.resident.unchanged (selectSlot_platform _ _ _ _) rfl⟩,
+    cur,live,slot,after⟩
+
+end Discv5.SendMessage.RISCV64
