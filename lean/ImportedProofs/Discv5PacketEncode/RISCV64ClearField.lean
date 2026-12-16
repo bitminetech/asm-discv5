@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64DispatchKeep
 import ImportedProofs.Discv5PacketEncode.ClearPrefix
 import ImportedProofs.Discv5PacketEncode.RISCV64CopyFrame
 import ImportedProofs.Discv5PacketEncode.RISCV64SegmentRun
@@ -40,13 +41,13 @@ theorem clear_field {xs : List UInt8} (k : Field) (proof : Equal Copy.RISCV64.re
       t.regs.get? .PC = some (sitePC linked base (fieldTransfer k).resume) ∧
       ImageMapped (view p t) base (image linked) ∧
       t.regs.get? .x10 = some (k.dst l + k.count) ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧
+      Preserved s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       ClearPrefix (ramView p t) l i (xs ++ k.bytes i) := by
   have room := sizes.prefix_room.1
   rw [sizes.clearLen] at room
   have loan := Field.loan w.valid (by omega) k
   obtain ⟨path,t,tr,effect,resume,img,endPtr,stack,copied⟩ :=
     field_copy proof k region start head out before w.valid loan prior.args.toInputBytes use rights
-  refine ⟨path,t,tr,effect,resume,img,endPtr,stack,prior.field w k header pos ?_ copied⟩
   obtain ⟨_,_,d,_,n,fill⟩ := field_path k region start head out before
   have fit : Region.Valid ⟨k.dst l,k.count.toNat⟩ := by rw [k.exact_count]; exact loan.dstValid
   let q := setupField l base s k
@@ -61,6 +62,17 @@ theorem clear_field {xs : List UInt8} (k : Field) (proof : Equal Copy.RISCV64.re
   have keep := copy_frame (base := base) (p := p) (s := q) effect addr countEq fit inject owned
   have same : ramView p q = ramView p s := by unfold ramView view q; rw [fill.same]
   rw [same] at keep
-  exact keep
+  have body := keep.outside_stack w (by
+    intro b h
+    rw [k.exact_count] at h
+    have dest := loan.dstInside b h
+    rw [if_neg header] at dest
+    exact .inl dest.1)
+  have setup : Preserved s q := fill.preserved
+  have jump : Preserved q (copyStart linked base (fieldTransfer k) q) := by
+    unfold copyStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,img,endPtr,stack,(setup.trans jump).trans (copy_preserved effect),body,
+    prior.field w k header pos keep copied⟩
 
 end Discv5.PacketEncode.RISCV64

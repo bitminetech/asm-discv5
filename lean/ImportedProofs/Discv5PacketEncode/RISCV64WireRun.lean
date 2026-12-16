@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.RISCV64DispatchKeep
 import ImportedProofs.Discv5PacketEncode.WireAppend
 import ImportedProofs.Discv5PacketEncode.RISCV64CopyFrame
 import ImportedProofs.Discv5PacketEncode.RISCV64SegmentRun
@@ -39,13 +40,13 @@ theorem wire_iv (proof : Equal Copy.RISCV64.requirements)
       t.regs.get? .PC = some (sitePC linked base (fieldTransfer Field.wireIV).resume) ∧
       ImageMapped (view p t) base (image linked) ∧
       t.regs.get? .x10 = some (Field.wireIV.dst l + Field.wireIV.count) ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧
+      Preserved s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       WithIV (ramView p t) l f i a := by
   have room := sizes.prefix_room.1
   rw [sizes.clearLen] at room
   have loan := Field.loan w.valid (by omega) .wireIV
   obtain ⟨path,t,tr,effect,resume,img,endPtr,stack,copied⟩ :=
     field_copy proof .wireIV region start head out trivial w.valid loan wire.input trivial rights
-  refine ⟨path,t,tr,effect,resume,img,endPtr,stack,wire.put_iv w sizes ?_ copied⟩
   obtain ⟨_,_,d,_,n,fill⟩ := field_path .wireIV region start head out trivial
   have fit : Region.Valid ⟨Field.wireIV.dst l,Field.wireIV.count.toNat⟩ := loan.dstValid
   let q := setupField l base s .wireIV
@@ -56,7 +57,13 @@ theorem wire_iv (proof : Equal Copy.RISCV64.requirements)
   have keep := copy_frame (base := base) (p := p) (s := q) effect addr countEq fit inject owned
   have same : ramView p q = ramView p s := by unfold ramView view q; rw [fill.same]
   rw [same] at keep
-  exact keep
+  have body := keep.outside_stack w (fun b h => .inr (by simpa using loan.dstInside b h))
+  have setup : Preserved s q := fill.preserved
+  have jump : Preserved q (copyStart linked base (fieldTransfer Field.wireIV) q) := by
+    unfold copyStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,img,endPtr,stack,(setup.trans jump).trans (copy_preserved effect),body,
+    wire.put_iv w sizes keep copied⟩
 
 theorem wire_mask (proof : Equal Copy.RISCV64.requirements)
     (start : Ready linked p s base stop)
@@ -73,15 +80,21 @@ theorem wire_mask (proof : Equal Copy.RISCV64.requirements)
       t.regs.get? .PC = some (sitePC linked base (segmentTransfer Segment.masked).resume) ∧
       ImageMapped (view p t) base (image linked) ∧
       t.regs.get? .x10 = some (Segment.masked.dst l f i a + Segment.masked.count i a) ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧
+      Preserved s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       PacketPrefix (ramView p t) l i a := by
   have bounds := Segment.loan w.valid w.stack w.header w.packet sizes .masked
   obtain ⟨path,t,tr,effect,resume,img,endPtr,stack,copied⟩ :=
     segment_copy proof .masked start pc sizes bounds args wire.mask rights
-  refine ⟨path,t,tr,effect,resume,img,endPtr,stack,wire.put_mask w sizes ?_ copied⟩
   have addr : pointer s = Segment.masked.dst l f i a := by rw [pointer,args.1]; rfl
   have countEq : count s = Segment.masked.count i a := by rw [count,args.2.2]; rfl
-  exact copy_frame (base := base) (p := p) effect addr countEq bounds.target.1 inject
+  have keep := copy_frame (l := l) (f := f) (text := text) (base := base) (p := p) effect addr countEq bounds.target.1 inject
     (fun b h => .inr (.inr (bounds.target.2 b h)))
+  have body := keep.outside_stack w (fun b h => .inr (bounds.target.2 b h))
+  have jump : Preserved s (copyStart linked base (segmentTransfer Segment.masked) s) := by
+    unfold copyStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,img,endPtr,stack,jump.trans (copy_preserved effect),body,
+    wire.put_mask w sizes keep copied⟩
 
 theorem wire_body (proof : Equal Copy.RISCV64.requirements)
     (start : Ready linked p s base stop)
@@ -99,14 +112,20 @@ theorem wire_body (proof : Equal Copy.RISCV64.requirements)
       t.regs.get? .PC = some (sitePC linked base (segmentTransfer Segment.sealedBody).resume) ∧
       ImageMapped (view p t) base (image linked) ∧
       t.regs.get? .x10 = some (Segment.sealedBody.dst l f i a + Segment.sealedBody.count i a) ∧ t.regs.get? .x2 = s.regs.get? .x2 ∧
+      Preserved s t ∧ BodyFrame l f text (ramView p s) (ramView p t) ∧
       Outputs (ramView p t) l i a := by
   have bounds := Segment.loan w.valid w.stack w.header w.packet sizes .sealedBody
   obtain ⟨path,t,tr,effect,resume,img,endPtr,stack,copied⟩ :=
     segment_copy proof .sealedBody start pc sizes bounds args sealed rights
-  refine ⟨path,t,tr,effect,resume,img,endPtr,stack,wire.put_body w sizes ?_ copied⟩
   have addr : pointer s = Segment.sealedBody.dst l f i a := by rw [pointer,args.1]; rfl
   have countEq : count s = Segment.sealedBody.count i a := by rw [count,args.2.2]; rfl
-  exact copy_frame (base := base) (p := p) effect addr countEq bounds.target.1 inject
+  have keep := copy_frame (l := l) (f := f) (text := text) (base := base) (p := p) effect addr countEq bounds.target.1 inject
     (fun b h => .inr (.inr (bounds.target.2 b h)))
+  have body := keep.outside_stack w (fun b h => .inr (bounds.target.2 b h))
+  have jump : Preserved s (copyStart linked base (segmentTransfer Segment.sealedBody) s) := by
+    unfold copyStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,img,endPtr,stack,jump.trans (copy_preserved effect),body,
+    wire.put_body w sizes keep copied⟩
 
 end Discv5.PacketEncode.RISCV64

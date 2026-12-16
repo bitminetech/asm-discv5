@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5PacketEncode.X86_64DispatchKeep
 import ImportedProofs.Discv5PacketEncode.X86_64Extras
 import ImportedProofs.Discv5PacketEncode.X86_64ClearField
 
@@ -29,11 +30,10 @@ theorem clear_record (proof : Equal Copy.X86_64.requirements) (w : Workspace l f
     ∃ t trace, CopyEffect g u t trace ∧
       Cursor base calls Transfer.copyRecord.resume t ∧
       t.regs.rax = l.recordDest + l.recordCount ∧ t.regs.rsp = s.regs.rsp ∧
+      Preserved s t ∧ BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
       ClearPrefix (byteView t.mem) l i (xs ++ i.record.data.toList) := by
   obtain ⟨path,t,tr,effect,resume,endPtr,sp,copied⟩ :=
     record_copy proof w.valid use rel start header dst prior.args.toInputBytes rights
-  refine ⟨path,t,tr,effect,resume,endPtr,sp,prior.append w pos
-    (by have := use.2; omega : 722 + l.recordCount.toNat ≤ 1064) ?_ copied⟩
   let q := recordArgs s l.head (BitVec.ofNat 64 l.recordOffset) l.recordCount
   obtain ⟨offset,length,_⟩ := prior.args.toInputBytes.record_words use
   rw [← Crypto.X86_64.byteView_read64] at offset length
@@ -46,7 +46,14 @@ theorem clear_record (proof : Equal Copy.X86_64.requirements) (w : Workspace l f
   have keep := copy_frame (l := l) (f := f) (text := text) effect
     loan.destination size fit w.stack arch (stack.trans sp0)
   rw [same] at keep
-  exact keep
+  have body := keep.outside_stack w (fun b h => .inl (valid.dstInside b h).1)
+  have setup : Preserved s q := record_keep l.head (BitVec.ofNat 64 l.recordOffset) l.recordCount
+  have jump : Preserved q (copyStart base p Transfer.copyRecord q) := by
+    unfold copyStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,endPtr,sp,(setup.trans jump).trans (copy_preserved effect),body,
+    prior.append w pos
+      (by have := use.2; omega : 722 + l.recordCount.toNat ≤ 1064) keep copied⟩
 
 theorem clear_protocol (proof : Equal Copy.X86_64.requirements) (w : Workspace l f i text)
     (rel : Relocations base p calls) (start : Cursor base calls 45 s)
@@ -63,11 +70,10 @@ theorem clear_protocol (proof : Equal Copy.X86_64.requirements) (w : Workspace l
     ∃ t trace, CopyEffect g u t trace ∧
       Cursor base calls Transfer.copyProtocol.resume t ∧
       t.regs.rax = l.head + 574#64 ∧ t.regs.rsp = s.regs.rsp ∧
+      Preserved s t ∧ BodyFrame l f text (byteView s.mem) (byteView t.mem) ∧
       ClearPrefix (byteView t.mem) l i (xs ++ [100,105,115,99,118,53]) := by
   obtain ⟨path,t,tr,effect,resume,endPtr,sp,copied⟩ :=
     protocol_copy proof w.valid rel start dst literal apart bytes rights
-  refine ⟨path,t,tr,effect,resume,endPtr,sp,prior.append w pos
-    (by decide : 568 + 6 ≤ 1064) ?_ copied⟩
   let q := protocolArgs s
   obtain ⟨_,_,d,_,n,mem,stack⟩ := protocol_path rel start
   have same : (byteView q.mem) = (byteView s.mem) := by unfold q;rw [mem]
@@ -76,6 +82,13 @@ theorem clear_protocol (proof : Equal Copy.X86_64.requirements) (w : Workspace l
   have keep := copy_frame (l := l) (f := f) (text := text) effect
     (d.trans dst) n fit w.stack arch (stack.trans sp0)
   rw [same] at keep
-  exact keep
+  have body := WriteFrame.clear_frame (off := 568) (count := 6) keep w (by decide) (by decide)
+  have setup : Preserved s q := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have jump : Preserved q (copyStart base p Transfer.copyProtocol q) := by
+    unfold copyStart
+    exact jump_keep _ _
+  exact ⟨path,t,tr,effect,resume,endPtr,sp,(setup.trans jump).trans (copy_preserved effect),body,
+    prior.append w pos
+      (by decide : 568 + 6 ≤ 1064) keep copied⟩
 
 end Discv5.PacketEncode.X86_64
