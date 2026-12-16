@@ -49,6 +49,7 @@ theorem route_exit (v : l.Valid) (h : HeaderEntry l s) (loan : ReturnLoad l s)
     ∃ u events t, Completed b u events ∧ events.length ≤ OnAddNode.Target.arm64.nodeSteps ∧
       NodeResult b u r.record (NodeAdd.reference original (OnAddNode.routed d.wire r (accepted_key ok))) ∧
       Replay s.pc (continuation s) u (finishTrace s) t ∧ Restored s t ∧ t.mem = u.mem ∧
+      Retained l s u ∧
       (∀ a, ¬q.nodeStack.Contains a → ¬q.table.Contains a → ¬q.timer.Contains a →
         u.mem.cells a = b.mem.cells a) ∧
       (∀ a, u.mem.perm a = s.mem.perm a) := by
@@ -82,6 +83,6 @@ theorem route_exit (v : l.Valid) (h : HeaderEntry l s) (loan : ReturnLoad l s)
     resume_exit v h loan keep (done.2.1.trans ret) running
       (sp.trans (site.spAt.trans (Layout.routing_child _ _ _)))
   exact ⟨entry,u,events,t,done,bound,result,tail,⟨pc,restore,live,regs,
-    fixed.trans (x18.trans fixedBefore),machine.trans (platform.trans platformBefore)⟩,mem,frame,grants⟩
+    fixed.trans (x18.trans fixedBefore),machine.trans (platform.trans platformBefore)⟩,mem,keep,frame,grants⟩
 
 end Discv5.NodesRecord.ARM64

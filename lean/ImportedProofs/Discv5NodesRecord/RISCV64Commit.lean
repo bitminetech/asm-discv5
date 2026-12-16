@@ -48,6 +48,7 @@ theorem Buffered.commit (resume : Buffered d p base s u r 125) (v : l.Valid)
     ∃ z events t, Completed (childPC base .addNode) b z events ∧ events.length ≤ OnAddNode.Target.riscv64.nodeSteps ∧
       NodeResult p b z r.record (reference decompressKey verifySignature (inputAt l (reader p s) request) l.descriptor).routing ∧
       BodyReplay base (link s) z (exitTrace s base) t ∧ Restored p s t ∧ t.mem = z.mem ∧
+      Retained l p base s z ∧
       (∀ a : Address, (∀ addr, a = p.physical addr →
         ¬q.nodeStack.Contains addr ∧ ¬q.table.Contains addr ∧ ¬q.timer.Contains addr) →
         z.mem[a.toNat]? = b.mem[a.toNat]?) ∧
@@ -55,7 +56,7 @@ theorem Buffered.commit (resume : Buffered d p base s u r 125) (v : l.Valid)
       QueueSame l (reader p t) (reader p u) ∧
       (∀ idx, l.lookupIndex = some idx → peerCount (reader p t) l.lookup ≤ 16) := by
   intro b
-  obtain ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,outer⟩ :=
+  obtain ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,keep,outer⟩ :=
     resume.route v h loan text frame init.ptr aligned load
   have decision : NodeAdd.reference ((reader p s).table l.workspace.base)
       (OnAddNode.routed d.wire r (accepted_key resume.ok)) =
@@ -80,7 +81,7 @@ theorem Buffered.commit (resume : Buffered d p base s u r 125) (v : l.Valid)
   have latest := outcome.transfer v init forward (rows.trans (prior.rows v))
   have queue : QueueSame l (reader p t) (reader p u) := fun a hit =>
     (equal a (.inl hit)).trans (prior a (.inr (.inr hit)))
-  exact ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,outer,
+  exact ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,keep,outer,
     latest,queue,fun _ slot => latest.limit init forward slot⟩
 
 end Discv5.NodesRecord.RISCV64

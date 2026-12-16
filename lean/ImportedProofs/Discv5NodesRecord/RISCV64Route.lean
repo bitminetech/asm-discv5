@@ -44,6 +44,7 @@ theorem Buffered.route (resume : Buffered d p base s u r 125) (v : l.Valid)
     ∃ z events t, Completed (childPC base .addNode) b z events ∧ events.length ≤ OnAddNode.Target.riscv64.nodeSteps ∧
       NodeResult p b z r.record (NodeAdd.reference ((reader p s).table l.workspace.base) (OnAddNode.routed d.wire r (accepted_key resume.ok))) ∧
       BodyReplay base (link s) z (exitTrace s base) t ∧ Restored p s t ∧ t.mem = z.mem ∧
+      Retained l p base s z ∧
       (∀ a : Address, (∀ addr, a = p.physical addr →
         ¬q.nodeStack.Contains addr ∧ ¬q.table.Contains addr ∧ ¬q.timer.Contains addr) →
         z.mem[a.toNat]? = b.mem[a.toNat]?) := by

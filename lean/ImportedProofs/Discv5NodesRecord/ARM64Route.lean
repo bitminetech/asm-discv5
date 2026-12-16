@@ -39,6 +39,7 @@ theorem Buffered.route (resume : Buffered d s u r 106) (v : l.Valid)
     ∃ z events t, Completed b z events ∧ events.length ≤ OnAddNode.Target.arm64.nodeSteps ∧
       NodeResult b z r.record (NodeAdd.reference ((reader s).table l.workspace.base) (OnAddNode.routed d.wire r (accepted_key resume.ok))) ∧
       Replay s.pc (continuation s) z (finishTrace s) t ∧ Restored s t ∧ t.mem = z.mem ∧
+      Retained l s z ∧
       (∀ a, ¬q.nodeStack.Contains a → ¬q.table.Contains a → ¬q.timer.Contains a →
         z.mem.cells a = b.mem.cells a) ∧
       (∀ a, z.mem.perm a = s.mem.perm a) := by

@@ -46,6 +46,7 @@ theorem route_exit (v : l.Valid) (h : HeaderEntry l p s base) (loan : ReturnLoad
     ∃ u events t, Completed (childPC base .addNode) b u events ∧ events.length ≤ OnAddNode.Target.riscv64.nodeSteps ∧
       NodeResult p b u r.record (NodeAdd.reference original (OnAddNode.routed d.wire r (accepted_key ok))) ∧
       BodyReplay base (link s) u (exitTrace s base) t ∧ Restored p s t ∧ t.mem = u.mem ∧
+      Retained l p base s u ∧
       (∀ a : Address, (∀ addr, a = p.physical addr →
         ¬q.nodeStack.Contains addr ∧ ¬q.table.Contains addr ∧ ¬q.timer.Contains addr) →
         u.mem[a.toNat]? = b.mem[a.toNat]?) := by
@@ -94,6 +95,6 @@ theorem route_exit (v : l.Valid) (h : HeaderEntry l p s base) (loan : ReturnLoad
   rw [Layout.routing_child] at sp0
   obtain ⟨t,tail,after,mem,pc,_,restore,regs⟩ :=
     resume_exit h loan keep back live (sp.trans sp0)
-  exact ⟨entry,u,events,t,done,bound,result,tail,⟨after,pc,restore,regs⟩,mem,outside⟩
+  exact ⟨entry,u,events,t,done,bound,result,tail,⟨after,pc,restore,regs⟩,mem,keep,outside⟩
 
 end Discv5.NodesRecord.RISCV64

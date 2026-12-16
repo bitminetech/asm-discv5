@@ -42,6 +42,7 @@ theorem Buffered.commit (resume : Buffered d s u r 92) (v : l.Valid)
     ∃ z events t, Completed b z events ∧ events.length ≤ OnAddNode.Target.x86_64.nodeSteps ∧
       NodeResult b z r.record (reference decompressKey verifySignature (inputAt l (reader s) request) l.descriptor).routing ∧
       Replay s.rip (continuation s) z (finishTrace s) t ∧ Restored s t ∧ t.mem = z.mem ∧
+      Retained d s z ∧
       (∀ a, ¬q.nodeStack.Contains a → ¬q.table.Contains a → ¬q.timer.Contains a →
         z.mem.read a = b.mem.read a) ∧
       Outcome resume.ok (reader s) request (reader t) action ∧
@@ -50,7 +51,7 @@ theorem Buffered.commit (resume : Buffered d s u r 92) (v : l.Valid)
   have run := resume.route v h loan text frame init.ptr load
   generalize hc : sendAdd l s.rip u = child at run ⊢
   intro b
-  obtain ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,outer⟩ := run
+  obtain ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,keep,outer⟩ := run
   have decision : NodeAdd.reference ((reader s).table l.workspace.base)
       (OnAddNode.routed d.wire r (accepted_key resume.ok)) =
       (reference decompressKey verifySignature (inputAt l (reader s) request) l.descriptor).routing :=
@@ -65,7 +66,7 @@ theorem Buffered.commit (resume : Buffered d s u r 92) (v : l.Valid)
   have latest := outcome.transfer v init forward (rows.trans (prior.rows v))
   have queue : QueueSame l (reader t) (reader u) := fun a hit =>
     (equal a (.inl hit)).trans (prior a (.inr (.inr hit)))
-  exact ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,outer,
+  exact ⟨call,prior,entry,z,events,t,done,bound,routing,tail,restored,mem,keep,outer,
     latest,queue,fun _ slot => latest.limit init forward slot⟩
 
 end Discv5.NodesRecord.X86_64
