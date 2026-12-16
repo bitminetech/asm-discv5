@@ -37,8 +37,8 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : SiteIndex} {n : Nat} 
     (prefixRun : BodyReplay c.base (link initial) s trace child) (len : trace.length = n)
     (call : DrawCall p s child l d c.base next code)
     (held : fixedRegs child = fixedRegs s) :
-    ∃ t events, Chain (Step c) [.body n,.random] s [.body trace,.random events] t ∧
-      Observed c initial (.draw d next) (.random events) ∧
+    ∃ t count events, Chain (Step c) [.body n,.random] s [.body trace,.random count events] t ∧
+      Observed c initial (.draw d next) (.random count events) ∧
       Arrived c initial t ∧ Resumed l s t c.base next ∧
       DrawEffect l i code (ramView p s) (ramView p t) d start := by
   have head := o.body prefixRun len
@@ -46,10 +46,11 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : SiteIndex} {n : Nat} 
   obtain ⟨cpu,external⟩ := g.host atSite.reach reach call
   obtain ⟨entry,t,events,run,path,_,fixed,back,effect,kept⟩ :=
     execute_draw o.v o.sep o.a gen call g.target (o.even next) external
-  have step : Step c .random child (.random events) t := by
+  let count := Random.RISCV64.ticks c.bind.linked cpu
+  have step : Step c .random child (.random count events) t := by
     exact .random entry.1 run path
   have path' := Chain.next head (Chain.single step)
-  exact ⟨t,events,path',.draw call step,⟨atSite.reach.extend path',
+  exact ⟨t,count,events,path',.draw call step,⟨atSite.reach.extend path',
     atSite.resident.advance (fixed.trans held) kept⟩,back,effect⟩
 
 theorem iv_segment (o : Origin c initial) (g : DrawGrants c initial) :
@@ -61,7 +62,7 @@ theorem iv_segment (o : Origin c initial) (g : DrawGrants c initial) :
       DrawEffect l i code (ramView p s) (ramView p t) .iv i.start := by
   obtain ⟨head,atSite,cur,live,opened⟩ := begin_run o
   obtain ⟨run,call⟩ := prepare_iv (atSite.region o) cur (o.align .random) live code
-  obtain ⟨t,events,path,obs,arrived,back,effect⟩ := draw_segment (n := 4) o g atSite opened.random
+  obtain ⟨t,_,events,path,obs,arrived,back,effect⟩ := draw_segment (n := 4) o g atSite opened.random
     run rfl call (sendIv_platform _ _ _ _)
   exact ⟨t,_,.next head path,.cons (.body rfl) (.cons (.body rfl) (.cons obs .nil)),
     arrived,back,opened,effect⟩

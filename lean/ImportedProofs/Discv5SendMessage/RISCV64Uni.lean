@@ -66,7 +66,9 @@ theorem Step.unique {b : Block} {x y : Event}
       have size := (same.start (linked := c.bind.linked)).length
       unfold ticks at path path'
       rw [size] at path
-      exact ⟨serial_unique path path',congrArg Event.random (run.native.public run'.native same)⟩
+      refine ⟨serial_unique path path',?_⟩
+      unfold ticks
+      rw [size,run.native.public run'.native same]
   | copy entry run =>
     cases other with
     | copy _ run' =>

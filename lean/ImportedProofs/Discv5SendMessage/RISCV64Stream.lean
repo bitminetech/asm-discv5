@@ -43,7 +43,7 @@ structure Context (p : Placement) (l : Layout) (i : Input) (code : Address → P
 
 inductive Event where
   | body (trace : List Access)
-  | random (trace : List Crypto.RISCV64.Access)
+  | random (count : Nat) (trace : List Crypto.RISCV64.Access)
   | copy (trace : List Copy.RISCV64.Access)
   | find (trace : List SessionFind.RISCV64.Access)
   | storeBE (trace : List StoreBE.RISCV64.Access)
@@ -62,7 +62,7 @@ inductive Step (c : Context p l i code) : Block → Machine → Event → Machin
         c.bind.copy c.bind.linked cpu s (List.replicate (Random.RISCV64.ticks c.bind.linked cpu) none) trace t)
       (path : Scheduled (drawView p l code c.bind.linked cpu) p.ordinary s
         (List.replicate (Random.RISCV64.ticks c.bind.linked cpu) none) t) :
-      Step c .random s (.random trace) t
+      Step c .random s (.random (Random.RISCV64.ticks c.bind.linked cpu) trace) t
   | copy {s t trace}
       (entry : Copy.RISCV64.Entry (copyPlacement p) (childPC c.base .copy) s)
       (run : Copy.RISCV64.Call (childPC c.base .copy) s t trace) :

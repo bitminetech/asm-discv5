@@ -38,12 +38,12 @@ theorem probe_keys (o : Origin c initial) (g : DrawGrants c initial)
   have cur := atSlot.cur
   rw [lookupPC,miss] at cur
   obtain ⟨start,nonceCall⟩ := prepare_nonce (atSlot.arrived.region o) cur (o.align .random) atSlot.live code
-  obtain ⟨t,_,path,first,atKey,back,nonce⟩ := draw_segment (n := 4) o g atSlot.arrived atSlot.front.next
+  obtain ⟨t,_,_,path,first,atKey,back,nonce⟩ := draw_segment (n := 4) o g atSlot.arrived atSlot.front.next
     start rfl nonceCall (sendNonce_platform _ _ _ _)
   obtain ⟨middle,keyCall⟩ := prepare_key (atKey.region o) back.pc (o.align .random) back.live code
   have gen := nonce.next
   rw [BitVec.add_assoc] at gen
-  obtain ⟨v,_,rest,second,arrived,returned,key⟩ := draw_segment (n := 6) o g atKey gen
+  obtain ⟨v,_,_,rest,second,arrived,returned,key⟩ := draw_segment (n := 6) o g atKey gen
     middle rfl keyCall (sendKey_platform _ _ _ _)
   exact ⟨t,v,_,path.append rest,
     .cons (.body rfl) (.cons first
@@ -63,7 +63,7 @@ theorem probe_segment (o : Origin c initial) (g : MaterialGrants c initial)
   have gen := generator_preserved o.v key.next frame.state
   rw [BitVec.add_assoc] at gen
   obtain ⟨body,call⟩ := prepare_probe (atMsg.region o) pc (o.align .random) live buf code
-  obtain ⟨u,_,send,obs,ready,ret,message⟩ := draw_segment (n := 4) o g.toDrawGrants atMsg gen
+  obtain ⟨u,_,_,send,obs,ready,ret,message⟩ := draw_segment (n := 4) o g.toDrawGrants atMsg gen
     body rfl call (sendProbe_platform _ _ _ _)
   have prepared := probe_prepared o.v miss atSlot.front nonce key frame words message
   obtain ⟨last,cur,live,args,same,keep⟩ := join_miss o.v code miss ret.live
