@@ -20,9 +20,9 @@ theorem draw_trace {d next} (same : Comparable c f initial other)
     (left : Observed c initial (.draw d next) e) (right : Observed f other (.draw d next) e') :
     e = e' := by
   cases left with
-  | @draw _ a _ _ _ _ call step =>
+  | @draw _ a _ _ _ _ call _ step =>
     cases right with
-    | @draw _ b _ _ _ _ call' step' =>
+    | @draw _ b _ _ _ _ call' _ step' =>
       cases step with
       | @random _ _ events entry run =>
         cases step' with

@@ -47,7 +47,7 @@ variable {c : Context l i code} {initial : Cpu}
 theorem draw_budget {d next e} (h : Observed c initial (.draw d next) e) :
     e.steps ≤ drawBound d := by
   cases h with
-  | @draw s child t _ _ _ call step =>
+  | @draw s child t _ _ _ call _ step =>
     cases step with
     | @random _ _ events entry run =>
       have len : (Random.X86_64.output child).bytes = d.size :=

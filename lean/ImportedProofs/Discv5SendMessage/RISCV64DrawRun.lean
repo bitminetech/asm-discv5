@@ -50,7 +50,7 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : SiteIndex} {n : Nat} 
   have step : Step c .random child (.random count events) t := by
     exact .random entry.1 run path
   have path' := Chain.next head (Chain.single step)
-  exact ⟨t,count,events,path',.draw call step,⟨atSite.reach.extend path',
+  exact ⟨t,count,events,path',.draw call ⟨cpu,entry⟩ step,⟨atSite.reach.extend path',
     atSite.resident.advance (fixed.trans held) kept⟩,back,effect⟩
 
 theorem iv_segment (o : Origin c initial) (g : DrawGrants c initial) :

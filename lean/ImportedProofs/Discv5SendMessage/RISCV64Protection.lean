@@ -56,7 +56,7 @@ theorem Recorded.guards {ls es} (records : Recorded c initial ls es)
       · subst_vars
         cases head with
         | body same => cases same; exact Every.member valid inside
-        | draw _ step => cases step
+        | draw _ _ step => cases step
         | copy _ _ step => cases step
         | find _ _ _ step => cases step
         | storeBE _ _ step => cases step

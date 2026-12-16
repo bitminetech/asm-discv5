@@ -31,7 +31,7 @@ theorem event_budget {label e} (h : Observed c initial label e) :
   | body eq =>
     cases eq
     exact Nat.le_refl _
-  | draw call step => exact draw_budget (initial := initial) (.draw call step)
+  | draw call loan step => exact draw_budget (initial := initial) (.draw call loan step)
   | @copy s child t e call args step =>
     cases step with
     | copy entry run =>

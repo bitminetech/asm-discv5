@@ -43,7 +43,7 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : Site} {n : Nat} {trac
     · exact run
   have path' := Chain.next head (Chain.single step)
   have fixed := draw_fixed abi.2.1
-  exact ⟨t,events,path',.draw call step,⟨atSite.reach.extend path',
+  exact ⟨t,events,path',.draw call entry.2 step,⟨atSite.reach.extend path',
     atSite.resident.advance (fixed.trans held) kept⟩,back,effect⟩
 
 theorem iv_segment (o : Origin c initial) (g : DrawGrants c initial) :

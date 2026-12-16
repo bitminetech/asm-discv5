@@ -86,6 +86,9 @@ def labels (base : Address) (l : Layout) (initial : Machine) (i : Input) :=
 inductive Observed (c : Context p l i code) (initial : Machine) : Label → Event → Prop where
   | body {xs ys} (eq : xs = ys) : Observed c initial (.body xs) (.body ys)
   | draw {s child t d next e} (call : DrawCall p s child l d c.base next code)
+      (loan : ∃ cpu, Random.RISCV64.Boundary (drawView p l code c.bind.linked cpu) p.ordinary
+        c.bind.copy c.bind.linked cpu child ∧
+        ∀ q, drawBacking p c.bind.linked cpu q → ∃ u, privateArea l u ∧ p.physical u = q)
       (run : Step c .random child e t) : Observed c initial (.draw d next) e
   | copy {s child t e} (call : FieldCall p s child l .copy c.base 28 code)
       (args : FieldArgs child l.outgoingId.base l.sourceId.base 32)

@@ -40,7 +40,7 @@ variable {c : Context p l i code} {initial : Machine}
 theorem draw_budget {d next e} (h : Observed c initial (.draw d next) e) :
     e.steps ≤ drawBound c d := by
   cases h with
-  | @draw s child t _ _ _ call step =>
+  | @draw s child t _ _ _ call _ step =>
     cases step with
     | @random _ _ events cpu entry run _ =>
       have reg : child.regs.get? .x12 = some (cpu.reg 12) := by

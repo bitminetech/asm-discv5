@@ -79,6 +79,8 @@ def labels (base : Address) (l : Layout) (initial : Cpu) (i : Input) :=
 inductive Observed (c : Context l i code) (initial : Cpu) : Label → Event → Prop where
   | body {xs ys} (eq : xs = ys) : Observed c initial (.body xs) (.body ys)
   | draw {s child t d next e} (call : DrawCall s child l d initial.rip next code)
+      (loan : PacketEncode.Delegation (SendMessage.scope l code)
+        (Random.X86_64.scope (childPC initial.rip .random) c.bind.sha child))
       (run : Step c .random child e t) : Observed c initial (.draw d next) e
   | copy {s child t e} (call : FieldCall s child l .copy initial.rip 21 code)
       (args : FieldArgs child l.outgoingId.base l.sourceId.base 32)

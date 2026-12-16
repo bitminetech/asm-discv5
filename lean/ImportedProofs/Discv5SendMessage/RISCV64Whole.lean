@@ -46,7 +46,7 @@ variable {c : Context p l i code} {initial t : Machine}
 theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s) :
     ∃ t es, Chain (Step c) (lastBlocks l.isa) s es t ∧
       Recorded c initial [.body (returnTrace initial c.base)] es ∧
-    Returned l initial t ∧ Functional l i (ramView p initial) (ramView p t) := by
+    t.mem = s.mem ∧ Returned l initial t ∧ Functional l i (ramView p initial) (ramView p t) := by
   have o := h.origin
   have kept := ready.arrived.resident
   have sp := ready.live.sp
@@ -59,7 +59,7 @@ theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s)
       rw [o.a,o.sp]
       exact ha
     exact o.distinct a b (.inr (.inl ((local_stack o.v).2 a inside))) hb
-  obtain ⟨t,path,frame,_,pc,value,top,regs,result⟩ :=
+  obtain ⟨t,path,frame,memory,pc,value,top,regs,result⟩ :=
     return_nonce o.entry o.a o.sp distinct (ready.arrived.region o s (.refl _) rfl) ready.cur
       sp ready.live.head kept.kept.saved (h.restore ready) ready.result
   have fields : fixedRegs t = fixedRegs s := by
@@ -71,14 +71,14 @@ theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s)
       exact advance_other _ _ _ _ _ (by decide) (by decide) (by decide)
   have step := o.body (n := 16) path rfl
   rw [o.a]
-  exact ⟨t,_,Chain.single step,.cons (.body rfl) .nil,⟨pc,top,value,regs,fields.trans kept.fields⟩,result⟩
+  exact ⟨t,_,Chain.single step,.cons (.body rfl) .nil,memory,⟨pc,top,value,regs,fields.trans kept.fields⟩,result⟩
 
 theorem run_whole (h : Invocation c initial) :
     ∃ t es, Execution c initial es t ∧
       Recorded c initial (labels c.base l initial i) es ∧ Returned l initial t ∧
       Functional l i (ramView p initial) (ramView p t) := by
   obtain ⟨_,_,start,early,ready⟩ := before_return h.origin h.prepare h.encoder h.queue
-  obtain ⟨t,_,finish,late,abi,result⟩ := return_segment h ready
+  obtain ⟨t,_,finish,late,_,abi,result⟩ := return_segment h ready
   exact ⟨t,_,start.append finish,early.append late,abi,result⟩
 
 theorem correct {es : List Event} (h : Invocation c initial) (run : Execution c initial es t) :
