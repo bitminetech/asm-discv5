@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5LookupStart.X86_64Post
+import Equal.Discv5LookupAdvanceX86_64
 namespace Discv5.LookupAdvance.X86_64
 open RequestDispatch
 open Reply (upper)
@@ -23,7 +23,7 @@ variable {initial s t : Cpu} {auth : MsgFinish.X86_64.Authority}
 variable {j : Fin 16} {cand : Candidate} {progress : Progress}
 
 variable {auth : MsgFinish.X86_64.Authority}
-/-- Platform and image grants used by the first advance. LookupStart
+/-- Platform and image grants used by the next advance. The caller
     establishes the arguments, stack, lookup contents and queue state. -/
 structure SeedHost (auth : MsgFinish.X86_64.Authority) (c : Driver l i peers d code initial) : Prop where
   ownImage : ImageLoaded initial.rip initial.mem

@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5LookupStart.RISCV64Post
+import Equal.Discv5LookupAdvanceRISCV64
 noncomputable section
 
 namespace Discv5.LookupAdvance.RISCV64
@@ -37,7 +37,7 @@ open Discv5.Bucket.RISCV64 (OrdinaryWordWrite)
 
 open Discv5.Bucket.RISCV64 (Stable)
 
-/-- Platform and image grants used by the first advance. LookupStart
+/-- Platform and image grants used by the next advance. The caller
     establishes the arguments, stack, lookup contents and queue state. -/
 structure SeedHost (c : Driver p base l i peers d code initial) : Prop where
   callerValid : (callerCode base).Valid
