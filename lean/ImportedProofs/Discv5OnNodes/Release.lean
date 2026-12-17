@@ -26,14 +26,14 @@ def activeRow (r : Reader) (l : Layout) (i : Input) :=
   (selected i).map (fun _ => lookupAt r (lookupAddr l i))
 
 def memberAt (m : Memory) (a : Word) : RequestEnd.Peer :=
-  ⟨m.read8 (a+104),fun k => m.read8 (a+num k),m.read8 (a+106),m.read8 (a+107),
+  ⟨m.read8 (a+104),fun k => if k < 32 then m.read8 (a+num k) else 0,m.read8 (a+106),m.read8 (a+107),
     m.read8 (a+105),m.read64 (a+120)⟩
 
 def ending (l : Layout) (i : Input) (d : SendMessage.Input) (b : Fin 32)
     (r : Reader) (m : Memory) : RequestEnd.Input :=
   let a := (record l b.val).base
-  ⟨a,(chosen i).purpose,1,fun k => m.read8 (a+num k),d.now,l.state+2096,
-    fun n => memberAt m (Reference.NodeRemove.slotAddress (l.state+2096) n),
+  ⟨a,(chosen i).purpose,1,fun k => if k < 32 then m.read8 (a+num k) else 0,d.now,l.state+2096,
+    fun n => memberAt m (Reference.NodeRemove.slotAddress (l.state+2096) (n % NodeFind.slotCount)),
     (lookupArea l (rowIndex i)).base,liveRow r m l (rowIndex i) d b⟩
 
 structure EndingAt (l : Layout) (i : Input) (m : Memory) : Prop where
@@ -82,11 +82,18 @@ theorem EndingAt.before (h : EndingAt l i m) (v : Views r m)
       exact ⟨book,fun _ => ⟨(v.word _).symm,fun _ => remains⟩⟩
     · exact ⟨fun _ => d,fun tag => ⟨(v.word _).symm,fun on => False.elim (take ⟨tag,on⟩)⟩⟩
   obtain ⟨book,lookup⟩ := recipients
-  refine ⟨book,h.layout v limit,space,data,⟨fun _ _ => rfl,h.purpose,?_⟩,
-    fun _ _ _ => ⟨fun _ _ => rfl,rfl,rfl,rfl,rfl,rfl⟩,lookup,free_sorted m l b,free_mem m l b⟩
-  intro purpose
-  change m.read8 ((record l (indexOf i)).base+127) = BitVec.ofNat 8 (rowIndex i).val
-  rw [h.index,show (rowIndex i).val = (chosen i).index.toNat from Nat.mod_eq_of_lt (h.bound purpose),
+  refine ⟨book,h.layout v limit,space,data,⟨?_,h.purpose,?_⟩,
+    ?_,lookup,free_sorted m l b,free_mem m l b⟩
+  · intro j hj
+    simp only [ending,if_pos hj]
+  · intro purpose
+    change m.read8 ((record l (indexOf i)).base+127) = BitVec.ofNat 8 (rowIndex i).val
+    rw [h.index,show (rowIndex i).val = (chosen i).index.toNat from Nat.mod_eq_of_lt (h.bound purpose),
     BitVec.ofNat_toNat,BitVec.setWidth_eq]
+  · intro _ n hn
+    simp only [RequestEnd.peerBase,ending,Nat.mod_eq_of_lt hn]
+    refine ⟨?_,rfl,rfl,rfl,rfl,rfl⟩
+    intro j hj
+    simp only [memberAt,if_pos hj]
 
 end Discv5.OnNodes

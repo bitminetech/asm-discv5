@@ -35,7 +35,7 @@ theorem Stable.routing (h : Stable (visitLayout l i j x) m n)
     (kept.octet 137 (by change 137 < 152; decide)).trans detail.seen,
     (kept.octet 138 (by change 138 < 152; decide)).trans detail.total⟩
 
-theorem active_keep (sel : Selected i) (routes : Routing l i m)
+theorem active_keep (small : ∀ k, selected i = some k → k < 4)
     (before : Views r m) (after : Views s n) (limit : BoundedRow l i m)
     (same : ∀ k, SameBytes m n (lookupArea l k)) :
     activeRow s l i = activeRow r l i := by
@@ -43,7 +43,7 @@ theorem active_keep (sel : Selected i) (routes : Routing l i m)
   cases pick : selected i with
   | none => rfl
   | some k =>
-    let idx : Fin 4 := ⟨k,(sel.lookup_valid routes pick).1⟩
+    let idx : Fin 4 := ⟨k,small _ pick⟩
     have addr : lookupAddr l i = (lookupArea l idx).base := by rw [lookupAddr,pick];rfl
     have sub := same idx
     have equal : s.Same r (lookupAddr l i) 1848 := by
@@ -83,7 +83,7 @@ theorem Loop.keep (h : Loop l i d code r m) (views : Views s n) (same : Unchange
       fun q b _ _ => same q (.inl b)⟩
   refine ⟨h.selected,h.geom,h.space,protectedData.core v h.core,h.routing.keep v (same.state v),
     h.sources.keep h.geom v h.selected h.routing same,views,?_,h.clock⟩
-  rw [active_keep h.selected h.routing h.views views h.sources.limit
+  rw [active_keep (fun _ pick => (h.selected.lookup_valid h.routing pick).1) h.views views h.sources.limit
     (fun k => (same.state v).inside (lookup_inside v k))]
   exact h.good
 
