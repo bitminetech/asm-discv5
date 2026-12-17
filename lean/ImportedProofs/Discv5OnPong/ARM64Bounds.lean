@@ -1,0 +1,47 @@
+import ImportedProofs.Discv5OnPong.Below
+import ImportedProofs.Discv5OnPong.ARM64Edit
+namespace Discv5.OnPong.ARM64
+open RequestDispatch
+open SendMessage (Layout Word)
+open PacketEncode (SameBytes)
+open LookupAdvance (Unchanged)
+open Arm64
+open Discv5.Baseline
+open PacketEncode.ARM64 (fixedRegs)
+
+open Discv5.Bucket.ARM64 (continuation)
+
+open Discv5.Bucket.ARM64 (pushed stack Access setupTrace savedBytes saved_length)
+
+set_option maxRecDepth 32000
+set_option maxHeartbeats 3000000
+
+variable {l : Layout} {i : Input} {d : SendMessage.Input} {code : Address → Prop}
+variable {initial s t : State}
+variable {n j : Nat} {q : Address}
+
+variable {u : State} {dest stop : Address}
+
+theorem Handoff.bounds (h : Handoff l code initial s u dest stop) (o : Start l i d code initial) :
+    u.sp.toNat = l.sp.toNat + 288 ∧ u.sp.toNat % 16 = 0 ∧
+    (top l).toNat = u.sp.toNat + 0 := by
+  have loc : u.sp = top l := h.sp
+  have hi := o.envelope.top_nat
+  have lower := o.envelope.child.top_nat
+  have align := o.envelope.aligned o.before.valid
+  change (top l).toNat = (LookupStart.top l).toNat + (LookupStart.own l).bytes at hi
+  simp [LookupStart.own,LookupAdvance.outer,Reply.upper,Layout.linkBytes,PacketEncode.Frame.linkSize,o.arch] at hi lower
+  rw [loc]
+  omega
+
+theorem Handoff.find_stack (call : Handoff l code initial s u dest stop)
+    (o : Start l i d code initial) (hit : (NodeFind.ARM64.stack u).Contains q) :
+    Below l q := by
+  obtain ⟨low,_,hi⟩ := call.bounds o
+  change (u.sp-96#64).toNat ≤ q.toNat ∧ q.toNat < (u.sp-96#64).toNat + 96 at hit
+  rw [BitVec.toNat_sub_of_le (by change 96 ≤ u.sp.toNat; omega),
+    show (96#64).toNat = 96 by rfl] at hit
+  unfold Below
+  omega
+
+end Discv5.OnPong.ARM64
