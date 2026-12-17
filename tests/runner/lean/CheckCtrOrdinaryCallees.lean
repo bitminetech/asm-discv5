@@ -81,8 +81,11 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  let receiving := flags.head? == some "--on-nodes"
+  let flags := if receiving then flags.drop 1 else flags
   let pong := flags.head? == some "--on-pong"
   let flags := if pong then flags.drop 1 else flags
+  let requestHeader := pong || receiving
   let findNode := flags.head? == some "--on-findnode"
   let flags := if findNode then flags.drop 1 else flags
   let requestEnd := flags.head? == some "--request-end"
@@ -101,7 +104,7 @@ def main (args : List String) : IO Unit := do
   let message := flags == ["--send-message"] || reply
   let encoder := flags == ["--packet-encode"] || message
   let loadBE := flags == ["--load-be"]
-  unless (!pong || requestEnd) && (!findNode || nodes) && (!(start || requestEnd) || lookup) && (!lookup || requests) && (!requests || message) && (flags.isEmpty || loadBE || encoder) do
+  unless (!requestHeader || requestEnd) && (!findNode || nodes) && (!(start || requestEnd) || lookup) && (!lookup || requests) && (!requests || message) && (flags.isEmpty || loadBE || encoder) do
     throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")
@@ -115,8 +118,8 @@ def main (args : List String) : IO Unit := do
   let roots := (if message then ["copy", "store_be", "session_find", "equal", "send_packet", "action", "zero"]
     else if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
-  let modules := modules ++ (if !pong then [] else [s!"Equal.Discv5RequestMatch{suffix}".toName])
-  let roots := roots ++ (if !pong then [] else [s!"{namespaceName}.discv5_request_match.equal".toName])
+  let modules := modules ++ (if !requestHeader then [] else [s!"Equal.Discv5RequestMatch{suffix}".toName])
+  let roots := roots ++ (if !requestHeader then [] else [s!"{namespaceName}.discv5_request_match.equal".toName])
   let modules := modules ++ (if !findNode then [] else [s!"Equal.Discv5LogDistance{suffix}".toName])
   let roots := roots ++ (if !findNode then [] else [s!"{namespaceName}.discv5_log_distance.equal".toName])
   let modules := modules ++ (if !requestEnd then [] else
@@ -145,9 +148,9 @@ def main (args : List String) : IO Unit := do
   let roots := roots ++ (if !talk then [] else
     [s!"{namespaceName}.discv5_reqid_out.equal".toName,
      s!"{namespaceName}.discv5_rlp_bytes.equal".toName, `Discv5.RLPBytes.ethlib_equivalent])
-  let modules := modules ++ (if !(ping || findNode || pong) then [] else
+  let modules := modules ++ (if !(ping || findNode || requestHeader) then [] else
     ["MsgField", "ItemUInt"].map (fun n => s!"Equal.Discv5{n}{suffix}".toName))
-  let roots := roots ++ (if !(ping || findNode || pong) then [] else
+  let roots := roots ++ (if !(ping || findNode || requestHeader) then [] else
     ["msg_field", "item_uint"].map (fun n => s!"{namespaceName}.discv5_{n}.equal".toName))
   let modules := modules ++ (if ping || nodes then [s!"Equal.Discv5RLPUInt{suffix}".toName] else [])
   let roots := roots ++ (if ping || nodes then [s!"{namespaceName}.discv5_rlp_uint.equal".toName] else [])
@@ -155,9 +158,9 @@ def main (args : List String) : IO Unit := do
     [s!"Equal.Discv5ResultRecord{suffix}".toName, `Proofs.Discv5RLPUIntEthLib])
   let roots := roots ++ (if !nodes then [] else
     [s!"{namespaceName}.discv5_result_record.equal".toName, `Discv5.RLPUInt.encode_scalar_ethlib])
-  let modules := modules ++ (if !(loadBE || pong) then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
-  let roots := roots ++ (if !(loadBE || pong) then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
-  let roots := roots ++ (if (loadBE || pong) && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])
+  let modules := modules ++ (if !(loadBE || requestHeader) then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
+  let roots := roots ++ (if !(loadBE || requestHeader) then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
+  let roots := roots ++ (if (loadBE || requestHeader) && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])
   let a ← loadAt ordinary modules
   let b ← loadAt mixed modules
   let _ ← (verify a roots).toIO

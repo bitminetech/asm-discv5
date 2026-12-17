@@ -1557,7 +1557,7 @@ def ping_load_be_sources(trusted, root):
     return sources
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1570,6 +1570,15 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if on_nodes:
+        if not request_end:
+            raise ValueError("OnNodes needs the RequestEnd and NodesRecord providers")
+        todo.append(f"Requirements.Discv5OnNodes{arch}")
+        joint.update(f"{group}.Discv5{name}{arch}" for group in ("Equal", "Requirements")
+                     for name in ("RequestEnd", "NodesRecord", "ENRDecode"))
+        native.update(f"Equal.Discv5{name}{arch}" for name in ("MsgField", "ItemUInt", "LoadBE", "RequestMatch"))
+        native.add("Proofs.Discv5LoadBE")
+        joint.add("Proofs.Discv5ItemUIntEthLib")
     if on_pong:
         if not request_end:
             raise ValueError("OnPong needs the RequestEnd provider")
@@ -1651,7 +1660,15 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
             imports = ["Proofs.Discv5IDVerifyX86DecoderBridge"]
             joint.update(imports)
         graph[module] = imports
+        # The checked record provider already supplies the ID and hash
+        # bridges. Only rebuild the ENR and record layers that consume
+        # the translated scalar reader, plus their caller in this graph.
+        record_layers = ("ImportedProofs.Discv5ENRDecode.", "ImportedProofs.Discv5NodesRecord.",
+                         "Requirements.Discv5ENRDecode", "Requirements.Discv5NodesRecord",
+                         "Equal.Discv5ENRDecode", "Equal.Discv5NodesRecord")
         for name in imports:
+            if on_nodes and module.startswith(record_layers) and not name.startswith(record_layers):
+                continue
             if name.startswith("ImportedProofs.") or name in joint:
                 todo.append(name)
             elif name.startswith(("Models.", "Proofs.", "Reference.", "Requirements.", "Equal.")):
@@ -1662,8 +1679,38 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     return native, supplier, graph
 
 
+def include_record_provider(mixed, record_path, isa):
+    """Join a checked ENR provider to the encoder in a fresh build directory.
+
+    Keep the decoder's digest, identity namespace, RLP and routing dependencies.
+    The Packet scalar translations and the combined caller graph are compiled
+    afterwards. The candidate audits and fresh replay use this same directory.
+    """
+    record = Path(record_path.split(":", 1)[0])
+    arch = isa.upper()
+    required = (f"Requirements/Discv5NodesRecord{arch}.olean",
+                f"Equal/Discv5ENRDecode{arch}.olean", "EthLib/Cryptography/Hash/Keccak.olean")
+    if not all((record / name).is_file() for name in required):
+        raise ValueError(f"incomplete authenticated record provider for {isa}")
+    prefer = {"EthLib.Cryptography.Hash.Keccak", "Reference.Discv5ENRDecodeEthLib",
+              "Reference.Discv5NodeAddProvenance", "Proofs.Discv5OnAddNodeRouting",
+              "Proofs.Discv5OnAddNodeProvenance", f"Equal.Discv5NodeAdd{arch}"}
+    for artifact in record.rglob("*.olean"):
+        relative = artifact.relative_to(record)
+        target = mixed / relative
+        name = ".".join(relative.with_suffix("").parts)
+        if target.is_file() and name not in prefer:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        for previous in (*target.parent.glob(target.name + ".*"), target.with_suffix(".ir")):
+            previous.unlink(missing_ok=True)
+        for part in (artifact, *artifact.parent.glob(artifact.name + ".*"), artifact.with_suffix(".ir")):
+            if part.is_file():
+                shutil.copy2(part, target.parent / part.name)
+
+
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False):
+                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1696,7 +1743,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     if encoder:
         _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes,
                                          pack=pack, requests=requests, lookup=lookup, lookup_start=lookup_start, request_end=request_end,
-                                         on_findnode=on_findnode, on_pong=on_pong)
+                                         on_findnode=on_findnode, on_pong=on_pong, on_nodes=record_path is not None)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1766,6 +1813,11 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             x86 = package / ".lake/build/lib/lean/X86"
             shutil.copytree(x86, mixed / "X86", dirs_exist_ok=True)
 
+    if record_path is not None:
+        if not encoder:
+            raise ValueError("a record provider requires the packet encoder")
+        include_record_provider(mixed, record_path, isa)
+
     packet = root / "packet"
     namespaced_packet = root / "packet-namespaced"
     toolchain = lean.parent.parent
@@ -1786,20 +1838,22 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         companion.unlink()
 
     path = f"{mixed}:{lean_path}:{upstream}"
+    if record_path is not None:
+        path += ":" + record_path
     lean_command = command + ["env", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
                               str(lean), "-DwarningAsError=true", "--tstack=400000"]
     subprocess.run(lean_command + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                    str(generated)], check=True)
     if encoder:
-        if reply:
+        if reply or record_path is not None:
             translated = root / "reply-scalar"
             relative = reply_scalar_source(trusted, translated)
             subprocess.run(lean_command + ["-R", str(translated), "-o", str((mixed / relative).with_suffix(".olean")),
                                            str(translated / relative)], check=True)
         for enabled, directory, prepare in (
-                (ping or on_findnode or on_pong, "ping-load-be", ping_load_be_sources),
+                (ping or on_findnode or on_pong or record_path is not None, "ping-load-be", ping_load_be_sources),
                 (lookup or on_findnode, "lookup-distance", lookup_distance_sources),
-                (use_supplier, "routing-keccak", routing_keccak_sources)):
+                (use_supplier and record_path is None, "routing-keccak", routing_keccak_sources)):
             if not enabled:
                 continue
             translated = root / directory
@@ -1817,6 +1871,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             source = trusted / "lean" / relative
             output = (mixed / relative).with_suffix(".olean")
             output.parent.mkdir(parents=True, exist_ok=True)
+            for part in (*output.parent.glob(output.name + ".*"), output.with_suffix(".ir")):
+                part.unlink(missing_ok=True)
             source_root = trusted / "lean"
             if module == "ImportedProofs.Discv5HashX86_64.ObservationCompatibility":
                 bridge, = graph[module]
@@ -1839,7 +1895,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             ("OnTalkReq", talk), ("OnPing", ping), ("NodesSend", nodes), ("NodesPack", pack),
             ("RequestStart", requests), ("RequestsResend", requests), ("LookupAdvance", lookup),
             ("LookupStart", lookup_start), ("RequestEnd", request_end), ("OnFindNode", on_findnode),
-            ("OnPong", on_pong)) if enabled]
+            ("OnPong", on_pong), ("OnNodes", record_path is not None)) if enabled]
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
         for name in consumers:
@@ -1852,6 +1908,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                            check=True)
         subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
                                        lean_path, path, isa,
+                                       *(["--on-nodes"] if record_path is not None else []),
                                        *(["--on-pong"] if on_pong else []),
                                        *(["--on-findnode"] if on_findnode else []),
                                        *(["--request-end"] if request_end else []),

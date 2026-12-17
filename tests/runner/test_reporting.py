@@ -21,6 +21,28 @@ panels = runpy.run_path(str(RUNNER / "panels.py"))
 
 
 class Reporting(unittest.TestCase):
+    def test_record_provider_requires_complete_decoder_and_replaces_digest(self):
+        include = check["IMPORTED"]["include_record_provider"]
+        with tempfile.TemporaryDirectory() as tmp:
+            record, mixed = Path(tmp) / "identity", Path(tmp) / "packet"
+            digest = Path("EthLib/Cryptography/Hash/Keccak.olean")
+            scalar = Path("EthLib/Serialization/Rlp/Scalar.olean")
+            for lib in (record, mixed):
+                for name in (digest, scalar):
+                    (lib / name).parent.mkdir(parents=True, exist_ok=True)
+                    (lib / name).write_text(lib.name)
+            stale = (mixed / digest).with_suffix(".olean.private")
+            stale.write_text("old")
+            with self.assertRaises(ValueError):
+                include(mixed, str(record), "arm64")
+            for name in ("Requirements/Discv5NodesRecordARM64.olean", "Equal/Discv5ENRDecodeARM64.olean"):
+                (record / name).parent.mkdir(parents=True, exist_ok=True)
+                (record / name).touch()
+            include(mixed, str(record), "arm64")
+            self.assertEqual((mixed / digest).read_text(), "identity")
+            self.assertFalse(stale.exists())
+            self.assertEqual((mixed / scalar).read_text(), "packet")
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -638,9 +660,26 @@ class Reporting(unittest.TestCase):
         for scope, isa in check["ENR_SCOPES"].items():
             claimed = check["owned_claims"](registered, scope)
             self.assertEqual({c["function"] for c in claimed},
-                             {"discv5_enr_decode", "discv5_on_add_node", "discv5_nodes_record"})
+                             {"discv5_enr_decode", "discv5_on_add_node", "discv5_nodes_record", "discv5_on_nodes"})
             caller, = (c for c in claimed if c["function"] == "discv5_on_add_node")
             record, = (c for c in claimed if c["function"] == "discv5_nodes_record")
+            receive, = (c for c in claimed if c["function"] == "discv5_on_nodes")
+            self.assertNotIn(receive, check["owned_claims"](registered, isa))
+            self.assertEqual([c["function"] for c in receive["localCalls"]],
+                             ["discv5_msg_field", "discv5_item_uint", "discv5_msg_field", "discv5_load_be",
+                              "discv5_request_match", "discv5_nodes_record", "discv5_request_end"])
+            plan = check["IMPORTED"]["encode_plan"]
+            with self.assertRaises(ValueError):
+                plan(ROOT, isa, on_nodes=True)
+            native, _, graph = plan(ROOT, isa, message=True, requests=True, lookup=True,
+                                    request_end=True, on_nodes=True)
+            self.assertIn(receive["expectedModule"], graph)
+            self.assertIn(record["proofModule"], graph)
+            self.assertIn("Proofs.Discv5ItemUIntEthLib", graph)
+            self.assertNotIn(f"Equal.Discv5Hash{isa.upper()}", native)
+            self.assertFalse(any(name.startswith("Proofs.Discv5IDVerify") for name in native))
+            self.assertIn(f"Equal.Discv5RequestEnd{isa.upper()}", graph)
+            self.assertIn(f"Equal.Discv5ItemUInt{isa.upper()}", native)
             self.assertNotIn(record, check["owned_claims"](registered, isa))
             self.assertEqual([c["function"] for c in record["localCalls"]],
                              ["discv5_copy", "discv5_enr_decode", "discv5_enr_endpoint", "discv5_log_distance",
@@ -651,7 +690,8 @@ class Reporting(unittest.TestCase):
             self.assertTrue(all(c["isa"] == isa for c in scoped))
             self.assertEqual([c["function"] for c in caller["localCalls"]],
                              ["discv5_copy", "discv5_enr_decode", "discv5_node_add"])
-            for name in ("discv5_enr_decode", "discv5_node_add", "discv5_hash", "discv5_copy",
+            for name in ("discv5_nodes_record", "discv5_request_end", "discv5_enr_decode",
+                         "discv5_node_add", "discv5_hash", "discv5_copy",
                          "discv5_candidate_find", "discv5_candidate_insert", "discv5_emit_found",
                          "discv5_action", "discv5_closer"):
                 with self.assertRaises(ValueError):
@@ -713,6 +753,11 @@ class Reporting(unittest.TestCase):
         self.assertTrue(all(c["isa"] == "x86_64" for c in scoped))
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_on_nodes", "discv5_lookup_distances", "discv5_session_find", "discv5_store_be",
+                          "discv5_request_message", "discv5_msg_field", "discv5_node_remove", "discv5_rlp_uint",
+                          "discv5_msg_finish", "discv5_lookup_advance", "discv5_request_start", "discv5_send_message",
+                          "discv5_random", "discv5_request_match", "discv5_emit_done", "discv5_request_end",
+                          "discv5_packet_encode", "discv5_send_packet", "discv5_item_uint",
                           "discv5_rlp_header", "discv5_hash", "discv5_on_add_node", "discv5_node_add",
                           "discv5_nodes_record", "discv5_candidate_find", "discv5_candidate_insert",
                           "discv5_emit_found", "discv5_action", "discv5_closer",
@@ -741,6 +786,11 @@ class Reporting(unittest.TestCase):
         self.assertTrue(all(c["isa"] == "riscv64" for c in scoped))
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_on_nodes", "discv5_lookup_distances", "discv5_session_find", "discv5_store_be",
+                          "discv5_request_message", "discv5_msg_field", "discv5_node_remove", "discv5_rlp_uint",
+                          "discv5_msg_finish", "discv5_lookup_advance", "discv5_request_start", "discv5_send_message",
+                          "discv5_random", "discv5_request_match", "discv5_emit_done", "discv5_request_end",
+                          "discv5_packet_encode", "discv5_send_packet", "discv5_item_uint",
                           "discv5_rlp_header", "discv5_hash", "discv5_on_add_node", "discv5_node_add",
                           "discv5_nodes_record", "discv5_candidate_find", "discv5_candidate_insert",
                           "discv5_emit_found", "discv5_action", "discv5_closer",

@@ -601,7 +601,7 @@ def encoder_caller(claim):
                                  "discv5_on_ping", "discv5_nodes_send", "discv5_nodes_pack",
                                  "discv5_request_start", "discv5_requests_resend", "discv5_lookup_advance",
                                  "discv5_lookup_start", "discv5_request_end", "discv5_on_findnode",
-                                 "discv5_on_pong"}
+                                 "discv5_on_pong", "discv5_on_nodes"}
 
 
 def enr_caller(claim):
@@ -613,10 +613,10 @@ def owned_claims(claims, scope):
         return claims
     if scope in ENCODE_SCOPES:
         return [claim for claim in claims if claim["isa"] == ENCODE_SCOPES[scope]
-                and (packet_encoder(claim) or encoder_caller(claim))]
+                and (packet_encoder(claim) or encoder_caller(claim)) and claim["function"] != "discv5_on_nodes"]
     if scope in ENR_SCOPES:
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
-                and (claim["function"] == "discv5_enr_decode" or enr_caller(claim))]
+                and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
         return [claim for claim in claims if claim["function"] == "discv5_id_verify"
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
@@ -756,6 +756,7 @@ def build_expected(trusted, claims):
     imported_claims = [claim for claim in claims if imported_call(claim)]
     challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
     send_isas = {claim["isa"] for claim in claims if encoder_caller(claim)}
+    on_nodes_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_nodes"}
     on_pong_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_pong"}
     on_findnode_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_findnode"}
     request_end_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_request_end"}
@@ -779,7 +780,8 @@ def build_expected(trusted, claims):
             nodes=encoder["isa"] in nodes_isas, pack=encoder["isa"] in pack_isas,
             requests=encoder["isa"] in request_isas, lookup=encoder["isa"] in lookup_isas,
             lookup_start=encoder["isa"] in lookup_start_isas, request_end=encoder["isa"] in request_end_isas,
-            on_findnode=encoder["isa"] in on_findnode_isas, on_pong=encoder["isa"] in on_pong_isas)
+            on_findnode=encoder["isa"] in on_findnode_isas, on_pong=encoder["isa"] in on_pong_isas,
+            on_nodes=encoder["isa"] in on_nodes_isas)
         targets.update(native)
     for caller in callers:
         # Prepare the native wrapper and its local callees with Lake. Only
@@ -1201,6 +1203,9 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         if packet_encoder(claim) or encoder_caller(claim):
             source, path = encoder_providers[claim["isa"]]
             providers = (source,)
+            if any(c["isa"] == claim["isa"] and c["function"] == "discv5_on_nodes" for c in claims):
+                # A mixed audit also covers the native hash and authenticated decoder sources.
+                providers = identity_providers[claim["isa"]][1]
         elif identity:
             path, providers = identity_providers[claim["isa"]]
         elif IMPORTED["riscv_overlay"](claim):
@@ -1307,6 +1312,8 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
                 proof_audits = {**audits, **encoder_audits}
                 replay = [c for c in claims if c["isa"] == group[0]["isa"]
                           and c["proofModule"] in encoder_audits]
+                if any(c["function"] == "discv5_on_nodes" for c in group):
+                    supporting = [IMPORTED["ENR_SUPPORT"][group[0]["isa"]]]
             if label.startswith("identity-"):
                 proof_audits = {**proof_audits, **identity_audits}
                 if any(enr_caller(c) for c in group):
@@ -1421,24 +1428,6 @@ def issue(args):
             selected = [claim for claim in ctr if claim["isa"] == isa]
             ctr_providers[isa] = IMPORTED["build_ctr_overlay"](
                 args.trusted, selected, lean, lean_path, image, docker, args.keccak_source)
-        encoder_providers = {
-            claim["isa"]: IMPORTED["build_ctr_overlay"](
-                args.trusted, [claim], lean, lean_path, image, docker, args.keccak_source,
-                message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims),
-                reply=any(c["function"] == "discv5_reply" and c["isa"] == claim["isa"] for c in claims),
-                on_pong=any(c["function"] == "discv5_on_pong" and c["isa"] == claim["isa"] for c in claims),
-                on_findnode=any(c["function"] == "discv5_on_findnode" and c["isa"] == claim["isa"] for c in claims),
-                request_end=any(c["function"] == "discv5_request_end" and c["isa"] == claim["isa"] for c in claims),
-                lookup_start=any(c["function"] == "discv5_lookup_start" and c["isa"] == claim["isa"] for c in claims),
-                lookup=any(c["function"] == "discv5_lookup_advance" and c["isa"] == claim["isa"] for c in claims),
-                requests=any(c["function"] in {"discv5_request_start", "discv5_requests_resend"}
-                             and c["isa"] == claim["isa"] for c in claims),
-                pack=any(c["function"] == "discv5_nodes_pack" and c["isa"] == claim["isa"] for c in claims),
-                nodes=any(c["function"] == "discv5_nodes_send" and c["isa"] == claim["isa"] for c in claims),
-                ping=any(c["function"] == "discv5_on_ping" and c["isa"] == claim["isa"] for c in claims),
-                talk=any(c["function"] == "discv5_on_talkreq" and c["isa"] == claim["isa"] for c in claims))
-            for claim in encoders
-        }
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)
         identity_providers = {}
         supplier = None
@@ -1465,6 +1454,28 @@ def issue(args):
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
                 supplier = provider
+        # The ENR scope owns OnNodes, including on the staged RISC-V lane.
+        # Only a completed, audited Identity build can supply the record decoder.
+        on_nodes = {c["isa"] for c in claims if c["function"] == "discv5_on_nodes"}
+        encoder_providers = {
+            claim["isa"]: IMPORTED["build_ctr_overlay"](
+                args.trusted, [claim], lean, lean_path, image, docker, args.keccak_source,
+                record_path=(identity_providers[claim["isa"]][0] if claim["isa"] in on_nodes else None),
+                message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims),
+                reply=any(c["function"] == "discv5_reply" and c["isa"] == claim["isa"] for c in claims),
+                on_pong=any(c["function"] == "discv5_on_pong" and c["isa"] == claim["isa"] for c in claims),
+                on_findnode=any(c["function"] == "discv5_on_findnode" and c["isa"] == claim["isa"] for c in claims),
+                request_end=any(c["function"] == "discv5_request_end" and c["isa"] == claim["isa"] for c in claims),
+                lookup_start=any(c["function"] == "discv5_lookup_start" and c["isa"] == claim["isa"] for c in claims),
+                lookup=any(c["function"] == "discv5_lookup_advance" and c["isa"] == claim["isa"] for c in claims),
+                requests=any(c["function"] in {"discv5_request_start", "discv5_requests_resend"}
+                             and c["isa"] == claim["isa"] for c in claims),
+                pack=any(c["function"] == "discv5_nodes_pack" and c["isa"] == claim["isa"] for c in claims),
+                nodes=any(c["function"] == "discv5_nodes_send" and c["isa"] == claim["isa"] for c in claims),
+                ping=any(c["function"] == "discv5_on_ping" and c["isa"] == claim["isa"] for c in claims),
+                talk=any(c["function"] == "discv5_on_talkreq" and c["isa"] == claim["isa"] for c in claims))
+            for claim in encoders
+        }
         modeled_images, modeled_data = check_proof_groups(
             args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source,
             gcm_path, gcm_source, ctr_providers, identity_providers, encoder_providers)
