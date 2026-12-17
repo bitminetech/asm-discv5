@@ -54,6 +54,7 @@ def dataRegister (s : Machine) : regidx → Address
   | .Regidx 14 => (s.regs.get? .x14).getD 0
   | .Regidx 19 => (s.regs.get? .x19).getD 0
   | .Regidx 20 => (s.regs.get? .x20).getD 0
+  | .Regidx 21 => (s.regs.get? .x21).getD 0
   | .Regidx 22 => (s.regs.get? .x22).getD 0
   | .Regidx 26 => (s.regs.get? .x26).getD 0
   | _ => 0

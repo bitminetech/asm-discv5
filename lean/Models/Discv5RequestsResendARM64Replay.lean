@@ -21,6 +21,7 @@ def observe (s : State) : Instr → Access
   | .stp .W64 _ _ mode => ⟨s.pc, none, some ((evalAddrMode s mode).1, 16)⟩
   | .ldp .W64 false _ _ mode => ⟨s.pc, some ((evalAddrMode s mode).1, 16), none⟩
   | .ldr .W64 .X64 false _ mode => ⟨s.pc, some ((evalAddrMode s mode).1, 8), none⟩
+  | .ldr .W32 .B8 false _ mode => ⟨s.pc, some ((evalAddrMode s mode).1, 1), none⟩
   | .str .B8 _ mode => ⟨s.pc, none, some ((evalAddrMode s mode).1, 1)⟩
   | .str .X64 _ mode => ⟨s.pc, none, some ((evalAddrMode s mode).1, 8)⟩
   | _ => ⟨s.pc, none, none⟩
