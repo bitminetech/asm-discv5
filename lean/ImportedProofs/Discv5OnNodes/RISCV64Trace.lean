@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.FinalKeys
 import ImportedProofs.Discv5OnNodes.Aligned
 import ImportedProofs.Discv5OnNodes.RISCV64AtRecord
 
@@ -58,8 +59,11 @@ structure Calls (c : Driver p base l i d code initial)
       NodesRecord.RISCV64.Interface e → NodesRecord.RISCV64.Interface f →
       ∀ r, e.item = some r → r.wire.size ≤ 300 →
         (ramView p initial).read64 ((visitLayout l i j x).item.base+8#64) = (ramView p other).read64 ((visitLayout l i j x).item.base+8#64) ∧ DecoderContext e f
+  check : ∀ s s', Reached c .retire s → Reached c' .retire s' →
+    CheckState l i d d' (reader p s) (reader p s') (ramView p s) (ramView p s')
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
-    EndData c c' s s' (request_endCall s base l.scratch.base (record l (indexOf i)).base) (request_endCall s' base l.scratch.base (record l (indexOf i)).base)
+    RequestEnd.RISCV64.Choices (c.retire s (request_endCall s base l.scratch.base (record l (indexOf i)).base))
+      (c'.retire s' (request_endCall s' base l.scratch.base (record l (indexOf i)).base))
 
 theorem trace (same : Comparable c c') (calls : Calls c c')
     (g : Entry c) (g' : Entry c')
@@ -93,7 +97,13 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
       cases two with
       | retire h' arg' en' run' actual' =>
         subst_vars
-        have eq := retire_trace same h h' a b (calls.retire s s' pre pre') en en' run run'
+        have keys := a.1.final_keys b.1 g.origin.before g'.origin.before
+          (record_views p initial) (record_views p other)
+          (fun sel => (g.rows sel).1) (fun sel => (g'.rows sel).1)
+          calls.node calls.dist calls.rows same.used
+        have check := calls.check s s' pre pre'
+        have eq := retire_trace same h h' a b
+          ⟨⟨keys.row,check.peer,check.occupied⟩,keys.used,calls.retire s s' pre pre'⟩ en en' run run'
         rw [eq]
         exact .common _ (by intro _ _ _ _ bad; cases bad)
   have noVisit : ∀ j x, op ≠ .visit j x := fun j x eq => visit ⟨j,x,eq⟩

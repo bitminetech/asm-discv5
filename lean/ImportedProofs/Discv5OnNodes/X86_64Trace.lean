@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.FinalKeys
 import ImportedProofs.Discv5OnNodes.Aligned
 import ImportedProofs.Discv5OnNodes.X86_64AtRecord
 
@@ -51,8 +52,11 @@ structure Calls (c : Driver l i d code initial)
       NodesRecord.X86_64.Interface e → NodesRecord.X86_64.Interface f →
       ∀ r, e.item = some r → r.wire.size ≤ 300 →
         (byteView initial.mem).read64 ((visitLayout l i j x).item.base+8#64) = (byteView other.mem).read64 ((visitLayout l i j x).item.base+8#64) ∧ DecoderContext e f
+  check : ∀ s s', Reached c .retire s → Reached c' .retire s' →
+    CheckState l i d d' (reader s) (reader s') (byteView s.mem) (byteView s'.mem)
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
-    EndData c c' s s' (request_endCall initial.rip s) (request_endCall other.rip s')
+    RequestEnd.X86_64.Choices (c.retire s (request_endCall initial.rip s))
+      (c'.retire s' (request_endCall other.rip s'))
 
 theorem trace (same : Comparable c c') (calls : Calls c c')
     (g : Entry auth c) (g' : Entry auth c')
@@ -87,7 +91,13 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
       cases two with
       | retire h' arg' en' run' actual' =>
         subst_vars
-        have eq := retire_trace same h h' a b (calls.retire s s' pre pre') en en' run run'
+        have keys := a.1.final_keys b.1 g.origin.before g'.origin.before
+          (record_views initial) (record_views other)
+          (fun sel => (g.rows sel).1) (fun sel => (g'.rows sel).1)
+          calls.node calls.dist calls.rows same.used
+        have check := calls.check s s' pre pre'
+        have eq := retire_trace same h h' a b
+          ⟨⟨keys.row,check.peer,check.occupied⟩,keys.used,calls.retire s s' pre pre'⟩ en en' run run'
         rw [eq,same.start]
         exact .common _ (by intro _ _ _ _ bad; cases bad)
   have noVisit : ∀ j x, op ≠ .visit j x := fun j x eq => visit ⟨j,x,eq⟩
