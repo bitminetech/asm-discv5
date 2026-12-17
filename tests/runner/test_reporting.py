@@ -404,7 +404,8 @@ class Reporting(unittest.TestCase):
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_nodes_pack", "discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
+                                 {"discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
+                                  "discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
                                   "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
                 reply, = (c for c in owned if c["function"] == "discv5_reply")
@@ -462,6 +463,21 @@ class Reporting(unittest.TestCase):
                 native, supplier, graph = check["IMPORTED"]["encode_plan"](
                     ROOT, isa, message=True, reply=True, talk=True, ping=True, nodes=True, pack=True)
                 self.assertIn(nodes["proofModule"], graph)
+                request_native, _, request_graph = check["IMPORTED"]["encode_plan"](
+                    ROOT, isa, message=True, requests=True)
+                self.assertIn(sender["proofModule"], request_graph)
+                self.assertIn(f"Equal.Discv5RequestMessage{isa.upper()}", request_native)
+                for name, first in (("discv5_request_start", ["discv5_zero", "discv5_copy"]),
+                                    ("discv5_requests_resend", ["discv5_equal", "discv5_equal"])):
+                    request, = (c for c in owned if c["function"] == name)
+                    self.assertNotIn(request, check["owned_claims"](registered, isa))
+                    self.assertEqual([c["function"] for c in request["localCalls"]],
+                                     first + ["discv5_request_message", "discv5_send_message", "discv5_copy"])
+                    self.assertIn(request["expectedModule"], request_graph)
+                    self.assertNotIn(request["proofModule"], request_graph)
+                    deps, = (cs for c, cs in check["proof_order"](claims) if c == request)
+                    self.assertTrue({c["function"] for c in request["localCalls"]} <=
+                                    {c["function"] for c in deps})
                 self.assertIn(pack["expectedModule"], graph)
                 self.assertNotIn(pack["proofModule"], graph)
                 self.assertIn(f"Equal.Discv5ResultRecord{isa.upper()}", native)

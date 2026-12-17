@@ -3219,6 +3219,112 @@
       "proofModule": "Equal.Discv5NodesSendRISCV64"
     },
     {
+      "function": "discv5_request_start",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 284,
+      "localCalls": [
+        {"function": "discv5_zero", "offset": 112},
+        {"function": "discv5_copy", "offset": 128},
+        {"function": "discv5_request_message", "offset": 216},
+        {"function": "discv5_send_message", "offset": 232},
+        {"function": "discv5_copy", "offset": 248}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestStartARM64",
+      "requirements": "Discv5.RequestStart.ARM64.requirements",
+      "proofModule": "Equal.Discv5RequestStartARM64"
+    },
+    {
+      "function": "discv5_request_start",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 260,
+      "localCalls": [
+        {"function": "discv5_zero", "offset": 79},
+        {"function": "discv5_copy", "offset": 95},
+        {"function": "discv5_request_message", "offset": 205},
+        {"function": "discv5_send_message", "offset": 220},
+        {"function": "discv5_copy", "offset": 237}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestStartX86_64",
+      "requirements": "Discv5.RequestStart.X86_64.requirements",
+      "proofModule": "Equal.Discv5RequestStartX86_64"
+    },
+    {
+      "function": "discv5_request_start",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 240,
+      "localCalls": [
+        {"function": "discv5_zero", "offset": 86},
+        {"function": "discv5_copy", "offset": 98},
+        {"function": "discv5_request_message", "offset": 178},
+        {"function": "discv5_send_message", "offset": 190},
+        {"function": "discv5_copy", "offset": 202}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestStartRISCV64",
+      "requirements": "Discv5.RequestStart.RISCV64.requirements",
+      "proofModule": "Equal.Discv5RequestStartRISCV64"
+    },
+    {
+      "function": "discv5_requests_resend",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 220,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 96},
+        {"function": "discv5_equal", "offset": 116},
+        {"function": "discv5_request_message", "offset": 132},
+        {"function": "discv5_send_message", "offset": 148},
+        {"function": "discv5_copy", "offset": 164}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestsResendARM64",
+      "requirements": "Discv5.RequestsResend.ARM64.requirements",
+      "proofModule": "Equal.Discv5RequestsResendARM64"
+    },
+    {
+      "function": "discv5_requests_resend",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 179,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 59},
+        {"function": "discv5_equal", "offset": 82},
+        {"function": "discv5_request_message", "offset": 98},
+        {"function": "discv5_send_message", "offset": 113},
+        {"function": "discv5_copy", "offset": 130}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestsResendX86_64",
+      "requirements": "Discv5.RequestsResend.X86_64.requirements",
+      "proofModule": "Equal.Discv5RequestsResendX86_64"
+    },
+    {
+      "function": "discv5_requests_resend",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 184,
+      "localCalls": [
+        {"function": "discv5_equal", "offset": 74},
+        {"function": "discv5_equal", "offset": 92},
+        {"function": "discv5_request_message", "offset": 102},
+        {"function": "discv5_send_message", "offset": 114},
+        {"function": "discv5_copy", "offset": 126}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestsResendRISCV64",
+      "requirements": "Discv5.RequestsResend.RISCV64.requirements",
+      "proofModule": "Equal.Discv5RequestsResendRISCV64"
+    },
+    {
       "function": "discv5_nodes_pack",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

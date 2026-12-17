@@ -1697,11 +1697,17 @@ discv5_request_start(scratch, node, kind, count, distances) -> request or 0
 | `count` | input | u64 in a register, at most 3 |
 | `distances` | input | count u16 values in a register |
 
+### Caller must
+
+- Supply an accessible 104-byte node within the borrowed footprint, separate from the stack and the 32 request slots. Supply at most three packed distances, lowest pair first.
+- Supply live send state, generator, sessions, current time, and action queue with offset 24. Provide at least 65536 accessible scratch bytes independently of the size header. Keep code and borrowed regions live and exclude conflicting accesses until return.
+- Treat the first free slot, encoding choices and public send parameters as public. Protect request IDs, keys, randomness and unused storage. The caller controls invocation and owns the resulting queue and encrypted actions.
+
 ### Function does
 
-- Takes a free request slot, the next request ID and a deadline of `DISCV5_REQUEST_TIMEOUT`.
-- Sends the message and keeps its nonce.
-- Returns 0 when every slot is busy.
+- [Selects the first free slot](../../lean/ImportedProofs/Discv5RequestStart/Plan.lean). When all 32 markers are nonzero, returns zero without sending or changing the request state.
+- Otherwise increments the 64-bit ID counter modulo 2⁶⁴, initializes the slot with the peer and request fields, and sets the deadline. Encodes PING for type 1 or FINDNODE otherwise.
+- Calls [SendMessage](#function-discv5_send_message) once and saves its nonce even if the action queue is full. Returns the slot address.
 
 ### Function never
 
@@ -1710,6 +1716,7 @@ discv5_request_start(scratch, node, kind, count, distances) -> request or 0
 ### Limits
 
 - Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Including nested calls, reserve 4112 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4176 bytes on ARM64 or 4288 bytes on RISC-V.
 
 ### ABI
 
@@ -1717,6 +1724,12 @@ discv5_request_start(scratch, node, kind, count, distances) -> request or 0
 - Symbol: `discv5_request_start`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the slot or 0, not a status.
 - Argument order: `scratch`, `node`, `kind`, `count`, `distances`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5RequestStartARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5RequestStartX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5RequestStartRISCV64.lean) covers Linux.
 
 ## Function `discv5_request_end`
 
@@ -1773,9 +1786,16 @@ discv5_requests_resend(scratch, request) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `request` | input | `Request` |
 
+### Caller must
+
+- Supply the address of one of the 32 request slots. Every slot with marker 1 must have at most three distances. The source must contain the peer ID and a well-formed destination.
+- Supply live send state, generator, sessions, current time, and action queue with offset 24. Provide at least 65536 accessible scratch bytes independently of the size header. Keep code and borrowed regions live and exclude conflicting accesses until return.
+- Treat slot flags and the results of node and endpoint comparisons, encoding choices and public send parameters as public. Protect request IDs, keys, randomness and unused storage. The caller controls invocation and owns the resulting queue and encrypted actions.
+
 ### Function does
 
-- Sends each request waiting for the same node ID and endpoint through the new session, with a new nonce and deadline.
+- [Visits slots in table order](../../lean/ImportedProofs/Discv5RequestsResend/Plan.lean), skipping the source. Selects exactly those with marker 1 and the same 32-byte node ID and 32-byte endpoint, including padding.
+- Encodes each selected request and calls [SendMessage](#function-discv5_send_message) with the preceding call's updated state. Refreshes its deadline and nonce, including when the action queue is full. Preserves the source and the request ID counter.
 
 ### Function never
 
@@ -1784,6 +1804,7 @@ discv5_requests_resend(scratch, request) -> nothing
 ### Limits
 
 - Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Including nested calls, reserve 4112 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4176 bytes on ARM64 or 4288 bytes on RISC-V.
 
 ### ABI
 
@@ -1791,6 +1812,12 @@ discv5_requests_resend(scratch, request) -> nothing
 - Symbol: `discv5_requests_resend`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `request`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5RequestsResendARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5RequestsResendX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5RequestsResendRISCV64.lean) covers Linux.
 
 ## Function `discv5_candidate_find`
 

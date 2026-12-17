@@ -51,7 +51,11 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
     let byteOrder := #[`ARM64.discv5_load_be.equal, `X86_64.discv5_load_be.equal,
       `Discv5.LoadBE.X86_64.completed_trace, `ARM64.discv5_item_uint.equal,
       `X86_64.discv5_item_uint.equal, `RISCV64.discv5_item_uint.equal].contains root
-    let scalar := root == `Discv5.MsgFinish.ethlib_message_body
+    -- RequestMessage uses the same pinned Scalar reader as MsgFinish.
+    -- Translate only ofBE. Encoding (toBE) must still agree literally.
+    let scalar := #[`Discv5.MsgFinish.ethlib_message_body, `Discv5.RequestMessage.typed_reference,
+      `ARM64.discv5_request_message.equal, `X86_64.discv5_request_message.equal,
+      `RISCV64.discv5_request_message.equal].contains root
     let translateName := if byteOrder then byteOrderName else if scalar then scalarName else id
     let translateExpr := if byteOrder || scalar then byteOrderExpr translateName else id
     for name in closure.visited.toList do
@@ -72,6 +76,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  let requests := flags.head? == some "--requests"
+  let flags := if requests then flags.drop 1 else flags
   let nodes := flags == ["--nodes", "--ping"] || flags == ["--nodes", "--talk"]
   let flags := if nodes then flags.drop 1 else flags
   let ping := flags == ["--ping"]
@@ -80,7 +86,7 @@ def main (args : List String) : IO Unit := do
   let message := flags == ["--send-message"] || reply
   let encoder := flags == ["--packet-encode"] || message
   let loadBE := flags == ["--load-be"]
-  unless flags.isEmpty || loadBE || encoder do
+  unless (!requests || message) && (flags.isEmpty || loadBE || encoder) do
     throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")
@@ -94,6 +100,10 @@ def main (args : List String) : IO Unit := do
   let roots := (if message then ["copy", "store_be", "session_find", "equal", "send_packet", "action", "zero"]
     else if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
+  let modules := modules ++ (if !requests then [] else
+    [s!"Equal.Discv5RequestMessage{suffix}".toName, `Proofs.Discv5RequestMessageEthLib])
+  let roots := roots ++ (if !requests then [] else
+    [s!"{namespaceName}.discv5_request_message.equal".toName, `Discv5.RequestMessage.typed_reference])
   let modules := modules ++ (if !reply then [] else
     [s!"Equal.Discv5MsgFinish{suffix}".toName, s!"Equal.Discv5RLPHeader{suffix}".toName,
      `Proofs.Discv5MsgFinishEthLibMessage])
