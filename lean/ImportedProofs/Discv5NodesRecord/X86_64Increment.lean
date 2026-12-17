@@ -31,7 +31,8 @@ theorem Buffered.increment (resume : Buffered d s u r 87) (v : l.Valid)
       lookupAt (reader t) l.lookup = {lookupAt (reader u) l.lookup with found := n+1#64} := by
   have cursor : Cursor s 87 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have sep (z : Nat) (hz : z < 8) (hit : (callerCode s).Contains (l.found.base + BitVec.ofNat 64 z)) :
-      False := (loan.code _ hit).state (found_state v slot _ (Layout.found_byte v slot hz))
+      False := (loan.code _ hit).state ⟨found_state v slot _ (Layout.found_byte v slot hz),
+        .inr (.inr ⟨_,slot,.inl (Layout.found_byte v slot hz)⟩)⟩
   obtain ⟨path,pc⟩ := count_run (n := n) h.save cursor resume.lookup data sep
   have stable : (scanFrame (counted l s.rip n u)).2 = (scanFrame u).2 := rfl
   have effect := count_frame v slot resume.retained n limit data

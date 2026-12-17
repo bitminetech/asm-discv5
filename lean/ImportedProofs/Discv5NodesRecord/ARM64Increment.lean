@@ -33,7 +33,8 @@ theorem Buffered.increment (resume : Buffered d s u r 99) (v : l.Valid)
   intro t
   have cursor : Cursor s 99 u := ⟨resume.pc,resume.live,resume.retained.image h loan⟩
   have sep (z : Nat) (hz : z < 8) (hit : (callerCode s).Contains (l.found.base + BitVec.ofNat 64 z)) :
-      False := (loan.code _ hit).state (found_state v slot _ (Layout.found_byte v slot hz))
+      False := (loan.code _ hit).state ⟨found_state v slot _ (Layout.found_byte v slot hz),
+        .inr (.inr ⟨_,slot,.inl (Layout.found_byte v slot hz)⟩)⟩
   obtain ⟨path,pc⟩ := count_run (n := n) h.save cursor resume.lookup grant data write sep
   obtain ⟨kept,same,updated⟩ := count_frame v slot resume.retained n limit data
   have peer := same.peer v resume.peer

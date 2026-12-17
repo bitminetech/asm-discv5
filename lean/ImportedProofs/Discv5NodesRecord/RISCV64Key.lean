@@ -100,7 +100,7 @@ theorem Checkpoint.stage_key (proof : Equal Copy.RISCV64.requirements)
     intro a out
     refine (outside a ?_).trans (resume.retained.cells a out)
     intro b hit eq
-    exact (out b eq.symm).work ((Field.key.dest_workspace v).2 b hit)
+    exact (out b eq.symm).view v ((Field.key.dest_inside v).2 b hit)
   have safety := proof.memorySafety
   simp only [Copy.RISCV64.requirements] at safety
   have ram := (safety _ _ _ _ _ entry done).2.2.2.2

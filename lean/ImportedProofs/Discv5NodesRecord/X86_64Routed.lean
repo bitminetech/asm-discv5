@@ -79,8 +79,8 @@ theorem route_exit (v : l.Valid) (h : HeaderEntry l s) (loan : ReturnLoad l s)
     · exact timer
   have keep : Retained d s u := by
     refine ⟨fun a miss => ?_⟩
-    have tbl (hit : q.table.Contains a) := miss.state ((OnAddNode.Layout.table_inside geometry).2 a hit)
-    have timer (hit : q.timer.Contains a) := miss.state ((OnAddNode.Layout.timer_inside geometry).2 a hit)
+    have tbl (hit : q.table.Contains a) := miss.state ⟨(OnAddNode.Layout.table_inside geometry).2 a hit,.inr (.inl hit)⟩
+    have timer (hit : q.timer.Contains a) := miss.state ⟨(OnAddNode.Layout.timer_inside geometry).2 a hit,.inl hit⟩
     have k : ¬q.nodeStack.Contains a := by rw [inside]; exact miss.node v
     exact (outside a k tbl timer).trans (kept.cells a miss)
   have atSaved : u.regs.rsp = l.saved.base := by

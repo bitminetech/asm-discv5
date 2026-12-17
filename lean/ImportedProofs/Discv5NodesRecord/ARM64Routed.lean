@@ -75,8 +75,8 @@ theorem route_exit (v : l.Valid) (h : HeaderEntry l s) (loan : ReturnLoad l s)
   have grants (a : Address) := (perm a).trans (kept.perm a)
   have keep : Retained l s u := by
     refine ⟨fun a miss => ?_,grants⟩
-    have tbl (hit : q.table.Contains a) := miss.state ((OnAddNode.Layout.table_inside geometry).2 a hit)
-    have timer (hit : q.timer.Contains a) := miss.state ((OnAddNode.Layout.timer_inside geometry).2 a hit)
+    have tbl (hit : q.table.Contains a) := miss.state ⟨(OnAddNode.Layout.table_inside geometry).2 a hit,.inr (.inl hit)⟩
+    have timer (hit : q.timer.Contains a) := miss.state ⟨(OnAddNode.Layout.timer_inside geometry).2 a hit,.inl hit⟩
     have k : ¬q.nodeStack.Contains a := by rw [inside]; exact miss.node v
     exact (frame a k tbl timer).trans (kept.cells a miss)
   obtain ⟨t,tail,pc,restore,live,mem,_,regs,fixed,machine⟩ :=

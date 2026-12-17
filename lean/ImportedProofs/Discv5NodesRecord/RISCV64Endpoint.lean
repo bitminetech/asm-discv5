@@ -72,7 +72,7 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.RISCV64.requirements)
     intro a outside
     refine (frame a ?_).trans (site.retained.cells a outside)
     rintro ⟨b,hit,eq⟩
-    exact (outside b eq.symm).work ((Layout.endpoint_output v).2 b hit)
+    exact (outside b eq.symm).view v ((Layout.endpoint v).2 b hit)
   have unchanged : Unchanged l (reader p t) (reader p u) := by
     intro a hit
     have fixed : FixedByte l a := hit

@@ -86,7 +86,7 @@ theorem Checkpoint.stage_key (proof : Equal Copy.X86_64.requirements)
   have retained : Retained d s t := by
     refine ⟨fun a out => (frame a ?_).trans
       ((pushed.outside v h.target a out.link).trans (resume.retained.cells a out))⟩
-    exact fun hit => out.work ((Field.key.dest_workspace v).2 a hit)
+    exact fun hit => out.view v ((Field.key.dest_inside v).2 a hit)
   have restore : t.regs.rsp = l.saved.base := by
     have eq := Layout.savedSP l
     rw [h.target] at eq

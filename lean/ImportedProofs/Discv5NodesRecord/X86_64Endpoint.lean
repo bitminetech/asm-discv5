@@ -55,7 +55,7 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.X86_64.requirements)
     endpoint_run (l := l) proof site.src site.dst site.pub entry
   have retained : Retained d s t := by
     refine ⟨fun a out => (frame a ?_).trans (site.retained.cells a out)⟩
-    exact fun hit => out.work ((Layout.endpoint_output v).2 a hit)
+    exact fun hit => out.view v ((Layout.endpoint v).2 a hit)
   have restore : t.regs.rsp = l.saved.base := by
     have eq := Layout.savedSP l
     rw [target] at eq

@@ -54,7 +54,7 @@ theorem count_frame {idx : Nat} (v : l.Valid) (slot : l.lookupIndex = some idx)
     (fun a b hit => distinct a b (.inr (.inl ((Layout.lookup_bounds v slot).1.2 a hit)))) before data
   refine ⟨⟨fun a out => (frame a ?_).trans (keep.cells a out)⟩,?_,updated⟩
   · intro b hit eq
-    exact (out b eq).state (found_state v slot b hit)
+    exact (out b eq).state ⟨found_state v slot b hit,.inr (.inr ⟨_,slot,.inl hit⟩)⟩
   · intro a hit away
     apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (frame (p.physical a) _)
     intro b hb eq

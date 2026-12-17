@@ -56,7 +56,7 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.ARM64.requirements)
   have retained : Retained l s t := by
     refine ⟨fun a out => (frame a ?_).trans (site.retained.cells a out),
       fun a => (perm a).trans (site.retained.perm a)⟩
-    exact fun hit => out.work ((Layout.endpoint_output v).2 a hit)
+    exact fun hit => out.view v ((Layout.endpoint v).2 a hit)
   have unchanged : Unchanged l (reader t) (reader u) := by
     intro a hit
     have fixed : FixedByte l a := hit

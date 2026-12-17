@@ -36,7 +36,7 @@ theorem insert_frame {idx : Nat} (v : l.Valid) (target : l.target = .arm64)
       (reader t).byte a = (reader u).byte a := by
     change t.mem.read8 a = u.mem.read8 a
     rw [Memory.read8,Memory.read8,outside a (hit.child v) away]
-  refine ⟨⟨fun a out => (outside a out.decoder (fun h => out.state (candidates_state v slot a h))).trans
+  refine ⟨⟨fun a out => (outside a out.decoder (fun h => out.state ⟨candidates_state v slot a h,.inr (.inr ⟨_,slot,.inr h⟩)⟩)).trans
     (keep.cells a out),fun a => (congrFun perm a).trans (keep.perm a)⟩,?_,?_⟩
   · exact fun a hit away => equal a hit (fun h => away ⟨idx,slot,.inr h⟩)
   · exact inserted_lookup v slot (fun a hit => equal a (.inr (.inl ((Layout.lookup_bounds v slot).1.2 a hit))))

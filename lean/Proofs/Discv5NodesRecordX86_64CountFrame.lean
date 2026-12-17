@@ -24,7 +24,7 @@ theorem count_frame {idx : Nat} (v : l.Valid) (slot : l.lookupIndex = some idx)
   dsimp only at effect ⊢
   generalize counted l s.rip n u = after at effect ⊢
   obtain ⟨updated,frame⟩ := effect
-  refine ⟨⟨fun a out => (frame a (fun h => out.state (found_state v slot a h))).trans
+  refine ⟨⟨fun a out => (frame a (fun h => out.state ⟨found_state v slot a h,.inr (.inr ⟨_,slot,.inl h⟩)⟩)).trans
     (keep.cells a out)⟩,?_,updated⟩
   intro a _ away
   have same := frame a (fun h => away ⟨idx,slot,.inl h⟩)

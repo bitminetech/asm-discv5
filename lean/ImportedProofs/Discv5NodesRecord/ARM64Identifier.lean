@@ -62,7 +62,7 @@ theorem Checkpoint.stage_identifier (proof : Equal Copy.ARM64.requirements)
   have retained : Retained l s t := by
     refine ⟨fun a out => (frame a ?_).trans (resume.retained.cells a out),
       fun a => (perm a).trans (resume.retained.perm a)⟩
-    exact fun hit => out.work ((Field.identifier.dest_workspace v).2 a hit)
+    exact fun hit => out.view v ((Field.identifier.dest_inside v).2 a hit)
   refine ⟨t,trace,path,done,steps,⟨resume.ok,effect.resident v resume.ok resume.resident,retained,
     done.2.1,done.2.2,(congrArg State.sp kept).trans resume.sp,(effect.endpoint v).trans resume.result,
     ?_,?_,?_,?_,?_,resume.reads.trans (Reads.copy (u := c) entry done)⟩,?_,unchanged,effect⟩

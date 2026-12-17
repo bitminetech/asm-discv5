@@ -54,7 +54,7 @@ theorem insert_frame {idx : Nat} (v : l.Valid) (target : l.target = .riscv64)
   refine ⟨⟨fun a out => (frame a ?_).trans (keep.cells a out)⟩,?_,?_⟩
   · rintro ⟨b,h,eq⟩
     exact (inside b h).elim (out b eq.symm).decoder
-      (fun hc => (out b eq.symm).state (candidates_state v slot b hc))
+      (fun hc => (out b eq.symm).state ⟨candidates_state v slot b hc,.inr (.inr ⟨_,slot,.inr hc⟩)⟩)
   · exact fun a hit away => equal a hit (fun h => away ⟨idx,slot,.inr h⟩)
   · exact inserted_lookup v slot (fun a hit => equal a (.inr (.inl ((Layout.lookup_bounds v slot).1.2 a hit))))
 

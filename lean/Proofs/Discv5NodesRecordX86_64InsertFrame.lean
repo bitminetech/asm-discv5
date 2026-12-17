@@ -36,7 +36,7 @@ theorem insert_frame {idx : Nat} (v : l.Valid) (target : l.target = .x86_64)
   have equal (a : Address) (hit : DataByte l a) (away : ¬l.candidates.Contains a) :
       (reader t).byte a = (reader u).byte a := by
     exact outside a (hit.child v) away
-  refine ⟨⟨fun a out => (outside a out.decoder (fun h => out.state (candidates_state v slot a h))).trans
+  refine ⟨⟨fun a out => (outside a out.decoder (fun h => out.state ⟨candidates_state v slot a h,.inr (.inr ⟨_,slot,.inr h⟩)⟩)).trans
     (keep.cells a out)⟩,?_,?_⟩
   · exact fun a hit away => equal a hit (fun h => away ⟨idx,slot,.inr h⟩)
   · exact inserted_lookup v slot (fun a hit => equal a (.inr (.inl ((Layout.lookup_bounds v slot).1.2 a hit))))

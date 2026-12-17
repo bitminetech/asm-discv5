@@ -22,7 +22,7 @@ theorem count_frame {idx : Nat} (v : l.Valid) (slot : l.lookupIndex = some idx)
     lookupAt (reader t) l.lookup = {lookupAt (reader u) l.lookup with found := n+1#64} := by
   intro t
   obtain ⟨updated,frame,perm⟩ := counted_effect v slot u s.pc n before data
-  refine ⟨⟨fun a out => (frame a (fun h => out.state (found_state v slot a h))).trans
+  refine ⟨⟨fun a out => (frame a (fun h => out.state ⟨found_state v slot a h,.inr (.inr ⟨_,slot,.inl h⟩)⟩)).trans
     (keep.cells a out),fun a => (perm a).trans (keep.perm a)⟩,?_,updated⟩
   intro a _ away
   have same := frame a (fun h => away ⟨idx,slot,.inl h⟩)

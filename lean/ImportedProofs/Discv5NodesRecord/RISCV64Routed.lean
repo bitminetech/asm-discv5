@@ -87,8 +87,8 @@ theorem route_exit (v : l.Valid) (h : HeaderEntry l p s base) (loan : ReturnLoad
     intro addr eq
     have miss := exclusion addr eq
     rw [inside]
-    exact ⟨miss.node v,fun hit => miss.state ((OnAddNode.Layout.table_inside geometry).2 addr hit),
-      fun hit => miss.state ((OnAddNode.Layout.timer_inside geometry).2 addr hit)⟩
+    exact ⟨miss.node v,fun hit => miss.state ⟨(OnAddNode.Layout.table_inside geometry).2 addr hit,.inr (.inl hit)⟩,
+      fun hit => miss.state ⟨(OnAddNode.Layout.timer_inside geometry).2 addr hit,.inl hit⟩⟩
   have live : Live p s u := ⟨liveBefore.1.trans frame.1.1,liveBefore.2.trans frame.1.2⟩
   have back := done.2.trans (congrArg some ret)
   have sp0 := site.x2
