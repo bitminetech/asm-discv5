@@ -3,6 +3,7 @@ import ImportedProofs.Discv5NodesRecord.ARM64DecoderRegs
 
 namespace Discv5.NodesRecord.ARM64
 open Discv5.Baseline
+open Discv5.ENRDecode.ARM64.Architectural (registers clean)
 open Arm64 Crypto.ARM64.Imported
 open Discv5.Bucket.ARM64 (Access continuation)
 open Discv5.ENRDecode.ARM64 (Invocation ScheduledResult instructionCeiling)
@@ -67,27 +68,16 @@ private theorem agree_visible (a : Front e ba ea u) (b : Front f bb eb w)
     rw [BitVec.toNat_add,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : p.toNat-l.decoder.base.toNat < 2^64),
       Nat.add_sub_of_le lo,Nat.mod_eq_of_lt p.isLt]
 
-private theorem unique {d : DecoderLayout} (c : Invocation d) {x y : State}
-    (one : c.Scheduled (stationary d.scope) 0 ea x) (two : c.Scheduled (stationary d.scope) 0 eb y) :
-    ea = eb := by
-  have terminate := ARM64.discv5_enr_decode.equal.termination
-  simp only [ENRDecode.ARM64.requirements] at terminate
-  obtain ⟨_,_,_,_,_,first⟩ := terminate d c (stationary d.scope) 0
-  exact ((first _ _ one.1 one.2.2).2 one.2.1).1.trans ((first _ _ two.1 two.2.2).2 two.2.1).1.symm
-
 private theorem pair {d d' : DecoderLayout} (a : Invocation d) (b : Invocation d') (place : d = d')
-    (regs : CPUProjection a.cpu = CPUProjection b.cpu)
+    (regs : registers a.cpu = registers b.cpu)
     (visible : ∀ p, d.plan.visible p → a.cpu.mem.read8 p = b.cpu.mem.read8 p)
     (first : a.Scheduled (stationary d.scope) 0 ea u)
     (second : b.Scheduled (stationary d'.scope) 0 eb w) : ea = eb := by
   subst d'
-  have paired := ARM64.discv5_enr_decode.equal.publicTrace
-  simp only [ENRDecode.ARM64.requirements] at paired
-  obtain ⟨_,_,_,left,right⟩ := paired d a b (stationary d.scope) (stationary d.scope) 0 0 ⟨regs,visible⟩
-  exact (unique a first left).trans (unique b right second)
+  exact ENRDecode.ARM64.Architectural.paired a b regs visible first second
 
 theorem decoder_trace (a : Front e ba ea u) (b : Front f bb eb w)
-    (regs : CPUProjection s = CPUProjection t)
+    (regs : registers s = registers t)
     (visibleAtEntry : ∀ p, (deployment l s images).immutable p → ¬l.stack.Contains p ∧
       s.mem.read8 p = t.mem.read8 p) : ea = eb := by
   have pc : s.pc = t.pc := by have h := congrArg State.pc regs; exact h

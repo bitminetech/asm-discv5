@@ -4,6 +4,7 @@ import ImportedProofs.Discv5NodesRecord.ARM64Every
 
 namespace Discv5.NodesRecord.ARM64
 open Discv5.Baseline
+open Discv5.ENRDecode.ARM64.Architectural (registers clean)
 open Arm64 Crypto.ARM64.Imported
 open Discv5.Bucket.ARM64 (Access continuation)
 open Discv5.ENRDecode.ARM64 (Invocation ScheduledResult instructionCeiling)
@@ -25,7 +26,7 @@ variable {e : Entry l s images} {f : Entry l t images} {w : State}
 /-- Public inputs agree on the descriptor and wire, execution context, active
     routing decisions, lookup identifiers and reserved queue length. -/
 structure SameInput (e : Entry l s images) (f : Entry l t images) : Prop where
-  regs : CPUProjection s = CPUProjection t
+  regs : registers s = registers t
   pc : s.pc = t.pc
   visible : ∀ p, (deployment l s images).immutable p → ¬l.stack.Contains p ∧
     s.mem.read8 p = t.mem.read8 p
