@@ -2667,11 +2667,18 @@ discv5_on_findnode(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply a decoded public RLP message in StepScratch with a valid preorder table at offset 23776 and valid descriptor offsets into the packet. Provide at least 65536 accessible scratch bytes independently of its size header. Keep the request ID, sender, session, state and queue valid for [NodesPack](#function-discv5_nodes_pack).
+- Provide the local ID, routing slots and canonical records required by the [input contract](../../lean/ImportedProofs/Discv5OnFindNode/InputAt.lean). Keep the image and borrowed data live, and exclude conflicting access through return.
+- Treat the query, descriptor offsets, routing data, records, request ID, source, layout and public send choices as public. Protect private transport data, keys, randomness and unused storage during preparation, invocation and use of the encrypted actions. The caller controls invocation timing and owns queued actions.
+
 ### Function does
 
+- Ignores an absent or non-list distance field. Rejects the entire response on an invalid scalar, even after collecting 16 distances.
 - Takes the first 16 distinct distances up to 256.
 - Gives the local record for distance 0, else live members at exactly that log distance, up to 16 records.
-- Sends 1 to 6 NODES packets that all announce the same total.
+- Counts 1 to 6 NODES packets, including one empty packet for an empty result. Calls [NodesPack](#function-discv5_nodes_pack) again to send each group in order with that same total, subject to the transport and queue limits.
 
 ### Function never
 
@@ -2680,6 +2687,7 @@ discv5_on_findnode(scratch) -> nothing
 ### Limits
 
 - Stack of its own: 80 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Including nested calls, reserve 4336 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4464 bytes on ARM64 or 4624 bytes on RISC-V.
 
 ### ABI
 
