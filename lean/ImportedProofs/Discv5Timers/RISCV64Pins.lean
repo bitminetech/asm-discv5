@@ -51,9 +51,10 @@ def Args (l : Layout) (i : Input) (allocated : Bool) (s : Machine) : Op → Prop
   | .scan j => s.regs.get? .x18 = some (node l j) ∧ s.regs.get? .x19 = some (remaining NodeFind.slotCount j) ∧
       s.regs.get? .x21 = some (bestBefore i (l.state+2096) j)
   | .testPeer => s.regs.get? .x21 = some (bestBefore i (l.state+2096) NodeFind.slotCount)
-  | .ping j | .pending j => s.regs.get? .x21 = some (node l j)
+  | .ping j => s.regs.get? .x21 = some (node l j)
+  | .pending j => s.regs.get? .x21 = some (node l j) ∧ j < NodeFind.slotCount
   | .allocation j => s.regs.get? .x21 = some (node l j) ∧
-      ∃ answer : Word, s.regs.get? .x10 = some (answer) ∧ (answer = 0 ↔ allocated = false)
+      j < NodeFind.slotCount ∧ ∃ answer : Word, s.regs.get? .x10 = some (answer) ∧ (answer = 0 ↔ allocated = false)
   | .advance j | .nextLookup j => LookupRow l j s
   | _ => True
 

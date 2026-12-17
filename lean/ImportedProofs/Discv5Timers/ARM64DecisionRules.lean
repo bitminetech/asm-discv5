@@ -89,7 +89,7 @@ theorem winner_step (entry : SaveEntry initial)
 theorem allocation_step (entry : SaveEntry initial)
     (h : Pinned l i code initial (.allocation j) s) (arg : Args l i allocated s (.allocation j)) :
     Pass c (.allocation j) s (some (if allocated then .pending j else .checkRefresh)) := by
-  obtain ⟨peer,answer,status,zero⟩ := arg
+  obtain ⟨peer,bound,answer,status,zero⟩ := arg
   obtain ⟨path,pc,held⟩ := allocated_run entry h.pc status
   refine read_step (op := .allocation j) trivial rfl path held.memory ?_
   cases free : allocated
@@ -97,6 +97,6 @@ theorem allocation_step (entry : SaveEntry initial)
     exact ⟨h.hold pc (stable_allocated _ _ _) held,trivial⟩
   · have nz : answer ≠ 0 := fun e => Bool.noConfusion (free.symm.trans (zero.mp e))
     rw [if_neg nz] at pc
-    exact ⟨h.hold pc (stable_allocated _ _ _) held,held.bestEq.trans peer⟩
+    exact ⟨h.hold pc (stable_allocated _ _ _) held,held.bestEq.trans peer,bound⟩
 
 end Discv5.Timers.ARM64

@@ -45,9 +45,10 @@ def Args (l : Layout) (i : Input) (allocated : Bool) (s : State) : Op → Prop
   | .scan j => s.readReg64 (.gpr 20) = node l j ∧ s.readReg64 (.gpr 21) = remaining NodeFind.slotCount j ∧
       s.readReg64 (.gpr 23) = bestBefore i (l.state+2096) j
   | .testPeer => s.readReg64 (.gpr 23) = bestBefore i (l.state+2096) NodeFind.slotCount
-  | .ping j | .pending j => s.readReg64 (.gpr 23) = node l j
+  | .ping j => s.readReg64 (.gpr 23) = node l j
+  | .pending j => s.readReg64 (.gpr 23) = node l j ∧ j < NodeFind.slotCount
   | .allocation j => s.readReg64 (.gpr 23) = node l j ∧
-      ∃ answer : Word, s.readReg64 (.gpr 0) = answer ∧ (answer = 0 ↔ allocated = false)
+      j < NodeFind.slotCount ∧ ∃ answer : Word, s.readReg64 (.gpr 0) = answer ∧ (answer = 0 ↔ allocated = false)
   | .advance j | .nextLookup j => LookupRow l j s
   | _ => True
 
