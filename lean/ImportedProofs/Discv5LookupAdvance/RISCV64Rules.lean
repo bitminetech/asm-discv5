@@ -175,7 +175,8 @@ theorem Entry.complete (h : Entry c) :
     (∃ es t, Execution c es t) ∧
     ∀ es t, Execution c es t →
       Chain (Audit c) (route i) initial es t ∧
-      Returned initial t ∧ Outcome l i peers d code (ramView p initial) (ramView p t) (reference i) :=
+      Returned initial t ∧ Outcome l i peers d code (ramView p initial) (ramView p t) (reference i) ∧
+      ∀ q, code q → (ramView p t).read8 q = (ramView p initial).read8 q :=
   h.rules.complete (program_path i h.origin.validInput) rfl
 
 end Discv5.LookupAdvance.RISCV64

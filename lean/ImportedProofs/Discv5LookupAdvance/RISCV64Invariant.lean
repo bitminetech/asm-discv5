@@ -79,6 +79,7 @@ def Inv (p : Placement) (base : Address) (l : Layout) (i : Input) (peers : Peers
     Pinned p base l i code initial (sitePC base 76) s ∧
     Outcome l i peers d code (ramView p initial) (ramView p s) (reference i)
   | .done, s =>
-    Returned initial s ∧ Outcome l i peers d code (ramView p initial) (ramView p s) (reference i)
+    Returned initial s ∧ Outcome l i peers d code (ramView p initial) (ramView p s) (reference i) ∧
+    ∀ q, code q → (ramView p s).read8 q = (ramView p initial).read8 q
 
 end Discv5.LookupAdvance.RISCV64

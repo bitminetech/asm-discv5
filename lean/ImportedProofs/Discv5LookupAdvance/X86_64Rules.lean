@@ -92,7 +92,8 @@ theorem Entry.complete (h : Entry auth c) :
     (∃ es t, Execution c es t) ∧
     ∀ es t, Execution c es t →
       Chain (Audit auth c) (route i) initial es t ∧
-      Returned initial t ∧ Outcome l i peers d code (byteView initial.mem) (byteView t.mem) (reference i) :=
+      Returned initial t ∧ Outcome l i peers d code (byteView initial.mem) (byteView t.mem) (reference i) ∧
+      ∀ q, code q → (byteView t.mem).read8 q = (byteView initial.mem).read8 q :=
   h.rules.complete (program_path i h.origin.validInput) rfl
 
 end Discv5.LookupAdvance.X86_64

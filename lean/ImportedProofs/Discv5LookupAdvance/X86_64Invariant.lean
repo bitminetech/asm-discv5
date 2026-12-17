@@ -68,6 +68,7 @@ def Inv (l : Layout) (i : Input) (peers : Peers) (d : SendMessage.Input) (code :
     Pinned l i code initial (sitePC initial.rip 67) s ∧
     Outcome l i peers d code (byteView initial.mem) (byteView s.mem) (reference i)
   | .done, s =>
-    Returned initial s ∧ Outcome l i peers d code (byteView initial.mem) (byteView s.mem) (reference i)
+    Returned initial s ∧ Outcome l i peers d code (byteView initial.mem) (byteView s.mem) (reference i) ∧
+    ∀ q, code q → (byteView s.mem).read8 q = (byteView initial.mem).read8 q
 
 end Discv5.LookupAdvance.X86_64

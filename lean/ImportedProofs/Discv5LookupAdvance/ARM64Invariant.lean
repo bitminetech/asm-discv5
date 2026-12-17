@@ -67,6 +67,7 @@ def Inv (l : Layout) (i : Input) (peers : Peers) (d : SendMessage.Input) (code :
     Pinned l i code initial (sitePC initial.pc 71) s ∧
     Outcome l i peers d code initial.mem s.mem (reference i)
   | .done, s =>
-    Returned initial s ∧ Outcome l i peers d code initial.mem s.mem (reference i)
+    Returned initial s ∧ Outcome l i peers d code initial.mem s.mem (reference i) ∧
+    ∀ q, code q → s.mem.read8 q = initial.mem.read8 q
 
 end Discv5.LookupAdvance.ARM64

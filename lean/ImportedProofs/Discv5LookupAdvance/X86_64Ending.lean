@@ -56,6 +56,6 @@ theorem leave_rule (o : Start l i peers d code initial)
   obtain ⟨t,path,same,ret,_⟩ := leave o w.1 guard
   refine local_step path ⟨ret,?_⟩
   rw [same]
-  exact w.2
+  exact ⟨w.2,w.1.text o⟩
 
 end Discv5.LookupAdvance.X86_64

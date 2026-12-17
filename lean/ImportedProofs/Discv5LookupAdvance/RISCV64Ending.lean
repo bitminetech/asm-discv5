@@ -75,6 +75,6 @@ theorem leave_rule (o : Start p base l i peers d code initial)
   refine local_step path ⟨ret,?_⟩
   have mem : ramView p t = ramView p s := by unfold ramView view; rw [same]
   rw [mem]
-  exact w.2
+  exact ⟨w.2,w.1.text o⟩
 
 end Discv5.LookupAdvance.RISCV64
