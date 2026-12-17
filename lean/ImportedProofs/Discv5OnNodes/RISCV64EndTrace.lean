@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.RISCV64AnswerRelease
 import ImportedProofs.Discv5OnNodes.HandoffKeys
 import ImportedProofs.Discv5OnNodes.RISCV64Choices
 import ImportedProofs.Discv5OnNodes.RISCV64Source
@@ -62,9 +63,16 @@ theorem retire_trace (same : Comparable c c')
     (en' : RequestEnd.RISCV64.Boundary (c'.retire s' u'))
     (run : RequestEnd.RISCV64.Execution (c.retire s u) ys t)
     (run' : RequestEnd.RISCV64.Execution (c'.retire s' u') ys' t') :
-    ys = ys' := by
-  apply RequestEnd.RISCV64.answer_trace _ en.env en'.env run run'
-  refine ⟨by rw [stackPointer,stackPointer,h.sp,h'.sp],
+    ys = ys' ∧ RequestEnd.AnswerReleases l (closing l i d (reader p s) (ramView p s))
+      (closing l i d' (reader p s') (ramView p s')) (borrow l code)
+      (directory l (closing l i d (reader p s) (ramView p s)) d (ramView p s))
+      (directory l (closing l i d' (reader p s') (ramView p s')) d' (ramView p s'))
+      (ramView p u) (ramView p u') (queued l d (ramView p s)) (queued l d' (ramView p s'))
+      (ramView p t) (ramView p t') := by
+  have pub : RequestEnd.RISCV64.AnswerPublic (c.retire s u) (c'.retire s' u') :=
+    ⟨by rw [stackPointer,stackPointer,h.sp,h'.sp],
     data.state.keys prior.1 prior'.1,same.capacity,congrArg BitVec.toNat data.used,data.choices⟩
+  exact ⟨RequestEnd.RISCV64.answer_trace pub en.env en'.env run run',
+    RequestEnd.RISCV64.answer_release pub en.env en'.env run run'⟩
 
 end Discv5.OnNodes.RISCV64

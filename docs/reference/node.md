@@ -2793,19 +2793,29 @@ discv5_on_nodes(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply an aligned `StepScratch` of at least 65,536 bytes, a live 245,392-byte state and an aligned action queue with at least its 24-byte header. Establish the accessible sizes independently of their headers. The queue capacity and used payload must be multiples of eight, with the used payload inside the buffer.
+- Supply the decoded NODES list at scratch offset 23776, the sender ID at 176, the source endpoint at 32, and a request ID of zero to eight bytes at 64 with its length at 72. Keep the descriptor table and its relative offsets valid. Each list record must describe its original canonical RLP payload and prefix in the 1,280-byte message area at offset 9408. ENR validation may fail.
+- Maintain the routing table, 32 request slots and four lookup slots. Supply at most three requested distances and at most 16 candidates per active lookup. Provide the current time and the peer, session and transport state required for a successful `discv5_request_end` and its follow-up calls.
+- Keep the state, scratch, queue and stack disjoint and exclusively owned through return. Other calls may use separate storage. Maintain the core ABI, stable linked code, return path and decoder bindings, and ordinary RAM permissions for each reachable call. Keep the RISC-V instruction fetch windows mapped.
+- Treat the inspected message and record data, descriptor locations, request matching data, routing decisions, candidate IDs and control fields, fixed platform context, clock, queue sizes, transport choices and loader grants as public. Protect private keys, session material, randomness, unused storage and temporary data. The enclosing caller controls invocation timing and delivery of accounted actions.
+
 ### Function does
 
-- Ends the request after min(total, 5) packets, at least 1.
-- Moves its deadline on after each packet.
-- Ignores NODES that answer no request.
+- Leaves the state and queue unchanged for an ID of the wrong length, an invalid unsigned total, a missing record list or an unmatched FINDNODE response.
+- Visits records in wire order through `discv5_nodes_record`. Preserves previously queued actions and accounts for routing decisions and any FOUND records.
+- On the first packet, clamps the total to the range 1 through 5. Counts each accepted packet using the stored total. If more packets are due, sets the deadline to the current time plus 1,000 milliseconds. Otherwise ends the request as successful and accounts for any lookup sends or completion.
 
 ### Function never
 
-- Makes an OS call.
+- Makes an OS call, retains a borrowed buffer or exposes private lookup padding.
 
 ### Limits
 
 - Stack of its own: 80 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Including nested calls, reserve 4,336 bytes below the incoming stack pointer plus the eight-byte return slot on x86-64, 4,464 bytes on ARM64 or 4,624 bytes on RISC-V.
+- The checked route has at most 5,143 segments, including at most 1,280 record visits. The instruction budget sums the local traces and the individual callee bounds.
 
 ### ABI
 
@@ -2813,6 +2823,12 @@ discv5_on_nodes(scratch) -> nothing
 - Symbol: `discv5_on_nodes`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5OnNodesARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5OnNodesX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5OnNodesRISCV64.lean) covers Linux.
 
 ## Function `discv5_on_message_packet`
 

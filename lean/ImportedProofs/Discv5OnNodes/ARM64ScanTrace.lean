@@ -69,7 +69,7 @@ theorem scan_trace (same : ScanPublic c c')
       | @request _ u' _ _ _ _ _ h' vacant' current' en' run' =>
         have eq := scan_request same mem mem' kind count dist pick h vacant current h' vacant' current'
           en en' run run'
-        rw [eq,same.start]
+        rw [eq.1,same.start]
   case done.done =>
     cases first with
     | @done _ u _ _ h facts en run _ =>

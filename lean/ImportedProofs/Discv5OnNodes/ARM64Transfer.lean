@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.ScanDisclosure
 import ImportedProofs.Discv5OnNodes.ARM64LK
 import ImportedProofs.Discv5LookupAdvance.ARM64Comparable
 namespace Discv5.LookupAdvance.ARM64
@@ -41,15 +42,22 @@ theorem scan_request (same : ScanPublic c c') {pos trial prior trial' prior'}
     {ys ys' : List RequestStart.ARM64.Event}
     (en : RequestStart.ARM64.Boundary (c.request pos trial prior u)) (en' : RequestStart.ARM64.Boundary (c'.request pos trial' prior' u'))
     (run : RequestStart.ARM64.Execution (c.request pos trial prior u) ys t) (run' : RequestStart.ARM64.Execution (c'.request pos trial' prior' u') ys' t') :
-    ys = ys' := by
+    ys = ys' ∧ RequestStart.Releases l (loan l code)
+      (deliveries l i peers initial.mem d pos trial prior)
+      (deliveries l r peers' other.mem d' pos trial' prior') u.mem u'.mem t.mem t'.mem := by
   have args : requestArgs l i pos trial = requestArgs l r pos trial' := by
     rw [requestArgs,requestArgs,same.keys.slot,kind,count,dist]
+  have original := first'
   rw [← pick] at first'
   have inputs := same.choices _ _ _ mem _ _ mem' kind count dist pick
   have transfer (arg : RequestStart.Args) (eq : requestArgs l i pos trial = arg)
       (right : RequestStart.ARM64.Driver l (recipient l r peers' other.mem d' prior' pos) arg (loan l code) u')
       (ready : RequestStart.ARM64.Boundary right) (done : RequestStart.ARM64.Execution right ys' t')
-      (binds : ∀ j, trial.allocated = some j → ((c.request pos trial prior u) j).bind = (right j).bind) : ys = ys' := by
+      (binds : ∀ j, trial.allocated = some j → ((c.request pos trial prior u) j).bind = (right j).bind) :
+      ys = ys' ∧ RequestStart.Releases l (loan l code)
+        (RequestStart.deliveries l u.mem (requestArgs l i pos trial) (recipient l i peers initial.mem d prior pos))
+        (RequestStart.deliveries l u'.mem arg (recipient l r peers' other.mem d' prior' pos))
+        u.mem u'.mem t.mem t'.mem := by
     subst arg
     have pub : RequestStart.ARM64.Comparable (c.request pos trial prior u) right := by
       refine ⟨(h.pc.trans ((congrArg (fun z => childPC z .request_start) same.start).trans h'.pc.symm)),(h.sp.trans h'.sp.symm),first.trans first'.symm,?_,?_⟩
@@ -62,8 +70,12 @@ theorem scan_request (same : ScanPublic c c') {pos trial prior trial' prior'}
         refine ⟨?_,binds j chosen⟩
         rw [planned_packet current,args,planned_packet current']
         exact (inputs j chosen).2.1
-    exact ARM64.discv5_request_start.equal.publicTrace
-          l _ _ _ (loan l code) u u' (c.request pos trial prior u) right en ready pub _ _ _ _ run done
-  exact transfer _ args (c'.request pos trial' prior' u') en' run' (fun j hit => (inputs j hit).2.2 u u')
+    exact ⟨ARM64.discv5_request_start.equal.publicTrace
+          l _ _ _ (loan l code) u u' (c.request pos trial prior u) right en ready pub _ _ _ _ run done,
+      ARM64.discv5_request_start.equal.disclosure
+          l _ _ _ (loan l code) u u' (c.request pos trial prior u) right en ready pub _ _ _ _ run done⟩
+  have out := transfer _ args (c'.request pos trial' prior' u') en' run' (fun j hit => (inputs j hit).2.2 u u')
+  rw [call_order first current,call_order original current'] at out
+  exact out
 
 end Discv5.LookupAdvance.ARM64

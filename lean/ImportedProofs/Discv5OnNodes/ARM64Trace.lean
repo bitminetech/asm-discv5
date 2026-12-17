@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.Dual
 import ImportedProofs.Discv5OnNodes.ARM64Registers
 import ImportedProofs.Discv5OnNodes.ARM64StageView
 import ImportedProofs.Discv5OnNodes.EndMembers
@@ -54,16 +55,35 @@ structure Calls (c : Driver l i d code initial)
     RequestEnd.ARM64.Choices (c.retire s (request_endCall initial.pc s))
       (c'.retire s' (request_endCall other.pc s'))
 
+def Released (c : Driver l i d code initial) (c' : Driver l i d' code other) :
+    OnNodes.Op → State → State → State → State → Prop
+  | .visit j x, s, s', t, t' =>
+    ∃ (en : NodesRecord.ARM64.Entry (visitLayout l i j x) (nodes_recordCall initial.pc s) c.image)
+      (en' : NodesRecord.ARM64.Entry (visitLayout l i j x) (nodes_recordCall other.pc s') c'.image), ∃ ys ys',
+      NodesRecord.ARM64.Run en ys t ∧ NodesRecord.ARM64.Run en' ys' t' ∧
+      NodesRecord.ARM64.disclosed en = NodesRecord.ARM64.disclosed en'
+  | .retire, s, s', t, t' =>
+    RequestEnd.AnswerReleases l (closing l i d (reader s) s.mem)
+      (closing l i d' (reader s') s'.mem) (borrow l code)
+      (directory l (closing l i d (reader s) s.mem) d s.mem)
+      (directory l (closing l i d' (reader s') s'.mem) d' s'.mem)
+      (request_endCall initial.pc s).mem (request_endCall other.pc s').mem (queued l d s.mem) (queued l d' s'.mem)
+      t.mem t'.mem
+  | _, _, _, _, _ => True
+
 theorem trace (same : Comparable c c') (calls : Calls c c')
     (g : Entry c) (g' : Entry c')
     {es fs} (left : Execution c es t) (right : Execution c' fs t') :
-    Aligned (Paired l i) es fs := by
+    Aligned (Paired l i) es fs ∧
+      Chain (Coupled (Audit c) (Audit c') (Released c c')) (route i)
+        (initial,other) (es.zip fs) (t,t') := by
   have node := calls.table.initial_id g.origin.before g'.origin.before
     (record_views initial) (record_views other)
-  apply compare_steps (g.refined left) (g'.refined right)
+  apply couple (g.refined left) (g'.refined right)
   intro op s e t s' f t' first second
   obtain ⟨one,⟨pre,atVisit⟩,a⟩ := first
   obtain ⟨two,⟨pre',atVisit'⟩,b⟩ := second
+  refine And.imp_right (fun allowed => ⟨one,two,allowed⟩) ?_
   by_cases visit : ∃ j x, op = .visit j x
   · obtain ⟨j,x,rfl⟩ := visit
     cases one with
@@ -88,8 +108,10 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have load := fun (r : NodesRecord.Descriptor (visitLayout l i j x)) (_ : en.item = some r) small =>
           let ctx : DecoderContext en en' := ⟨regs,g.stage_view g' calls.publicImage a b h h'⟩
           And.intro (data r small) (ctx.complete (routing_public tables) agree)
+        obtain ⟨paired,visible⟩ := pair_record calls.image (h.pc.trans ((congrArg (fun p => childPC p .nodes_record) same.start).trans h'.pc.symm)) env env' src dst req load (nodes_recordEvents other.pc) run run'
+        refine ⟨?_,en,en',_,_,run,run',visible⟩
         rw [show nodes_recordEvents initial.pc = nodes_recordEvents other.pc by rw [same.start]]
-        exact pair_record calls.image (h.pc.trans ((congrArg (fun p => childPC p .nodes_record) same.start).trans h'.pc.symm)) env env' src dst req load _ run run'
+        exact paired
   by_cases retire : op = .retire
   · subst op
     cases one with
@@ -105,10 +127,14 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
           (fun sel => (g.rows sel).1) (fun sel => (g'.rows sel).1) calls.table calls.dist
         have eq := retire_trace same h h' a b
           ⟨⟨keys.row,check.peer,check.occupied⟩,keys.used,calls.retire s s' pre pre'⟩ en en' run run'
-        rw [eq,same.start]
+        refine ⟨?_,eq.2⟩
+        rw [eq.1,same.start]
         exact .common _ (by intro _ _ _ _ bad; cases bad)
   have noVisit : ∀ j x, op ≠ .visit j x := fun j x eq => visit ⟨j,x,eq⟩
   have eq := header_trace same g g' one two noVisit retire
+  refine ⟨?_,?_⟩
+  swap
+  · cases op <;> first | exact True.intro | contradiction | exact False.elim (noVisit _ _ rfl)
   rw [← eq]
   apply Paired.common
   cases one <;> first | exact False.elim (noVisit _ _ rfl) | intro _ _ _ _ bad; cases bad

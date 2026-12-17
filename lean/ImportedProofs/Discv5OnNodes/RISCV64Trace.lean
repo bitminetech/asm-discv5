@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.Dual
 import ImportedProofs.Discv5OnNodes.RISCV64Registers
 import ImportedProofs.Discv5OnNodes.EndMembers
 import ImportedProofs.Discv5OnNodes.Aligned
@@ -62,16 +63,35 @@ structure Calls (c : Driver p base l i d code initial)
     RequestEnd.RISCV64.Choices (c.retire s (request_endCall s base l.scratch.base (record l (indexOf i)).base))
       (c'.retire s' (request_endCall s' base l.scratch.base (record l (indexOf i)).base))
 
+def Released (c : Driver p base l i d code initial) (c' : Driver p base l i d' code other) :
+    OnNodes.Op → Machine → Machine → Machine → Machine → Prop
+  | .visit j x, s, s', t, t' =>
+    ∃ (en : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) c.image)
+      (en' : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) (nodes_recordCall s' base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) c'.image), ∃ ys ys',
+      NodesRecord.RISCV64.Run en ys t ∧ NodesRecord.RISCV64.Run en' ys' t' ∧
+      NodesRecord.RISCV64.disclosed en = NodesRecord.RISCV64.disclosed en'
+  | .retire, s, s', t, t' =>
+    RequestEnd.AnswerReleases l (closing l i d (reader p s) (ramView p s))
+      (closing l i d' (reader p s') (ramView p s')) (borrow l code)
+      (directory l (closing l i d (reader p s) (ramView p s)) d (ramView p s))
+      (directory l (closing l i d' (reader p s') (ramView p s')) d' (ramView p s'))
+      (ramView p (request_endCall s base l.scratch.base (record l (indexOf i)).base)) (ramView p (request_endCall s' base l.scratch.base (record l (indexOf i)).base)) (queued l d (ramView p s)) (queued l d' (ramView p s'))
+      (ramView p t) (ramView p t')
+  | _, _, _, _, _ => True
+
 theorem trace (same : Comparable c c') (calls : Calls c c')
     (g : Entry c) (g' : Entry c')
     {es fs} (left : Execution c es t) (right : Execution c' fs t') :
-    Aligned (Paired l i p base) es fs := by
+    Aligned (Paired l i p base) es fs ∧
+      Chain (Coupled (Audit c) (Audit c') (Released c c')) (route i)
+        (initial,other) (es.zip fs) (t,t') := by
   have node := calls.table.initial_id g.origin.before g'.origin.before
     (record_views p initial) (record_views p other)
-  apply compare_steps (g.refined left) (g'.refined right)
+  apply couple (g.refined left) (g'.refined right)
   intro op s e t s' f t' first second
   obtain ⟨one,⟨pre,atVisit⟩,a⟩ := first
   obtain ⟨two,⟨pre',atVisit'⟩,b⟩ := second
+  refine And.imp_right (fun allowed => ⟨one,two,allowed⟩) ?_
   by_cases visit : ∃ j x, op = .visit j x
   · obtain ⟨j,x,rfl⟩ := visit
     cases one with
@@ -94,7 +114,9 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
           (d := d) (d' := d') (code := code) (j := j) (x := x) atVisit atVisit' calls.fixed⟩
         have load := fun (r : NodesRecord.Descriptor (visitLayout l i j x)) (_ : en.item = some r) small =>
           And.intro (data r small) (ctx.complete (routing_public tables) agree)
-        exact pair_record calls.image env env' src dst req load _ run run'
+        obtain ⟨paired,visible⟩ := pair_record calls.image env env' src dst req load (nodes_recordEvents base) run run'
+        refine ⟨?_,en,en',_,_,run,run',visible⟩
+        exact paired
   by_cases retire : op = .retire
   · subst op
     cases one with
@@ -110,10 +132,14 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
           (fun sel => (g.rows sel).1) (fun sel => (g'.rows sel).1) calls.table calls.dist
         have eq := retire_trace same h h' a b
           ⟨⟨keys.row,check.peer,check.occupied⟩,keys.used,calls.retire s s' pre pre'⟩ en en' run run'
-        rw [eq]
+        refine ⟨?_,eq.2⟩
+        rw [eq.1]
         exact .common _ (by intro _ _ _ _ bad; cases bad)
   have noVisit : ∀ j x, op ≠ .visit j x := fun j x eq => visit ⟨j,x,eq⟩
   have eq := header_trace same g g' one two noVisit retire
+  refine ⟨?_,?_⟩
+  swap
+  · cases op <;> first | exact True.intro | contradiction | exact False.elim (noVisit _ _ rfl)
   rw [← eq]
   apply Paired.common
   cases one <;> first | exact False.elim (noVisit _ _ rfl) | intro _ _ _ _ bad; cases bad

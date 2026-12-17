@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.X86_64AnswerRelease
 import ImportedProofs.Discv5OnNodes.HandoffKeys
 import ImportedProofs.Discv5OnNodes.X86_64Choices
 import ImportedProofs.Discv5OnNodes.X86_64Source
@@ -55,9 +56,16 @@ theorem retire_trace (same : Comparable c c')
     (en' : RequestEnd.X86_64.Boundary auth (c'.retire s' u'))
     (run : RequestEnd.X86_64.Execution (c.retire s u) ys t)
     (run' : RequestEnd.X86_64.Execution (c'.retire s' u') ys' t') :
-    ys = ys' := by
-  apply RequestEnd.X86_64.answer_trace _ en.env en'.env run run'
-  refine ⟨(h.pc.trans ((congrArg (fun p => childPC p .request_end) same.start).trans h'.pc.symm)),h.sp.trans h'.sp.symm,
+    ys = ys' ∧ RequestEnd.AnswerReleases l (closing l i d (reader s) (byteView s.mem))
+      (closing l i d' (reader s') (byteView s'.mem)) (borrow l code)
+      (directory l (closing l i d (reader s) (byteView s.mem)) d (byteView s.mem))
+      (directory l (closing l i d' (reader s') (byteView s'.mem)) d' (byteView s'.mem))
+      (byteView u.mem) (byteView u'.mem) (queued l d (byteView s.mem)) (queued l d' (byteView s'.mem))
+      (byteView t.mem) (byteView t'.mem) := by
+  have pub : RequestEnd.X86_64.AnswerPublic (c.retire s u) (c'.retire s' u') :=
+    ⟨(h.pc.trans ((congrArg (fun p => childPC p .request_end) same.start).trans h'.pc.symm)),h.sp.trans h'.sp.symm,
     data.state.keys prior.1 prior'.1,same.capacity,congrArg BitVec.toNat data.used,data.choices⟩
+  exact ⟨RequestEnd.X86_64.answer_trace pub en.env en'.env run run',
+    RequestEnd.X86_64.answer_release pub en.env en'.env run run'⟩
 
 end Discv5.OnNodes.X86_64

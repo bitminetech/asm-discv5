@@ -74,15 +74,18 @@ theorem pair_record (imageEq : image = image')
     {ys ys' : NodesRecord.RISCV64.History (visitLayout l i j x)} (xs : List Access)
     (left : NodesRecord.RISCV64.Run e ys t) (right : NodesRecord.RISCV64.Run f ys' t') :
     Paired l i p base (.visit xs (visitLayout l i j x) ys (ys.wrapper u (childPC base .nodes_record) e.request).length)
-      (.visit xs (visitLayout l i j x) ys' (ys'.wrapper u' (childPC base .nodes_record) f.request).length) := by
+      (.visit xs (visitLayout l i j x) ys' (ys'.wrapper u' (childPC base .nodes_record) f.request).length) ∧
+      NodesRecord.RISCV64.disclosed e = NodesRecord.RISCV64.disclosed f := by
   subst image'
-  refine .record xs left right (record_trace ca cb ?_ ?_ left right)
-  · intro r hit small
-    exact source.2.trans (((data r hit small).1).trans target.2.symm)
-  intro r hit small
-  have shared := (data r hit small).2
-  have same := source.1.trans (req.trans target.1.symm)
-  exact ⟨shared.regs,(request_at e).symm.trans (same.trans (request_at f)),
-    shared.table,shared.rows,shared.used⟩
+  have result : RecordTrace e f ys ys' := by
+    refine record_trace ca cb ?_ ?_ left right
+    · intro r hit small
+      exact source.2.trans (((data r hit small).1).trans target.2.symm)
+    intro r hit small
+    have shared := (data r hit small).2
+    have same := source.1.trans (req.trans target.1.symm)
+    exact ⟨shared.regs,(request_at e).symm.trans (same.trans (request_at f)),
+      shared.table,shared.rows,shared.used⟩
+  exact ⟨.record xs left right result,result.visible⟩
 
 end Discv5.OnNodes.RISCV64
