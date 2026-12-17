@@ -49,7 +49,9 @@ theorem Buffered.search (proof : Equal CandidateFind.ARM64.requirements) (cmp : 
   have data : DataSame l (reader t) (reader u) := same
   have peer := data.peer v resume.peer
   have regs := abi.2.2.2
-  exact ⟨t,trace,path,done,steps,⟨⟨resume.ok,data.resident v resume.ok resume.resident,keep,done.2,
+  exact ⟨t,trace,path,done,steps,⟨⟨resume.ok,
+    resume.staging.keep v (fun a hit _ => data a (.inl hit)),
+    data.resident v resume.ok resume.resident,keep,done.2,
     abi.2.2.1,abi.2.1.trans resume.sp,peer.endpoint,(regs 28 rfl).trans resume.work,
     (regs 20 rfl).trans resume.request,(regs 21 rfl).trans resume.lookup,platform.trans resume.platform,
     (regs 18 rfl).trans resume.fixed,resume.reads.trans (Reads.find (u := c) cmp entry done)⟩,(regs 22 rfl).trans resume.buffer,peer⟩,

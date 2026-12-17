@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5NodesRecord.ARM64Staging
 import ImportedProofs.Discv5NodesRecord.ARM64DecoderRegs
 
 namespace Discv5.NodesRecord.ARM64
@@ -36,50 +37,6 @@ open Discv5.ENRDecode.ARM64 (DecoderLayout)
 open Discv5.Bucket.ARM64 (write64_bytes stack)
 open Discv5.Zero.ARM64 (Within)
 
-private theorem write_bytes {m n : Memory} {p : Address} (dst : Address) (data : List (BitVec 8))
-    (same : m.read8 p = n.read8 p ∨ Within dst data.length p) :
-    (m.writeBytes dst data).read8 p = (n.writeBytes dst data).read8 p := by
-  induction data generalizing m n dst with
-  | nil => exact same.resolve_right (by rintro ⟨i,h,_⟩; cases h)
-  | cons x xs ih =>
-    apply ih
-    by_cases eq : p = dst
-    · subst p
-      left
-      simp only [Memory.read8,Memory.write8,if_true]
-    rcases same with h | inside
-    · left
-      simpa only [Memory.read8,Memory.write8,if_neg eq] using h
-    · have region : Within dst (1+xs.length) p := by simpa only [List.length_cons,Nat.add_comm 1] using inside
-      rcases Within.split region with hit | tail
-      · obtain ⟨i,hi,loc⟩ := hit
-        have z : i = 0 := by omega
-        exact False.elim (eq (by simpa [z] using loc))
-      · exact Or.inr tail
-
-private theorem write_word {m n : Memory} {p : Address} (dst value : Address)
-    (same : m.read8 p = n.read8 p ∨ Within dst 8 p) :
-    (m.write64 dst value).read8 p = (n.write64 dst value).read8 p := by
-  rw [write64_bytes,write64_bytes]
-  exact write_bytes _ _ same
-
-private theorem payload (a : Front e ba ea u) :
-    a.b.mem = (preparedMemory l d.lengthWord (spilled s)).writeBytes d.recordData.base
-      (d.wire.data.toList.map UInt8.toBitVec) := by
-  obtain ⟨last,path,ret,_,mem,_⟩ := Copy.ARM64.wholeCall a.copyEntry.cursor rfl
-  have eq (m : Memory) (addr : Address) (n : Nat) :
-      Copy.ARM64.readBytes m addr n = observeBytes m.read8 addr n := by
-    induction n generalizing addr with
-    | zero => rfl
-    | succ n ih =>
-      rw [Copy.ARM64.readBytes, observe_succ, ih]
-      rfl
-  rw [OnAddNode.ARM64.Paired.same_return a.copied.1 a.copied.2.1 path ret,mem,eq,
-    Copy.ARM64.size,a.copySite.len,Descriptor.lengthWord,d.source_count e.valid,
-    a.copySite.src,a.copySite.dst,show observeBytes a.a.mem.read8 d.inputSpan.base d.wire.size =
-      d.wire.data.toList.map UInt8.toBitVec from a.copySite.event,a.copySite.memory]
-  rfl
-
 private theorem agree_visible (a : Front e ba ea u) (b : Front f bb eb w)
     (visibleAtEntry : ∀ p, (deployment l s images).immutable p → ¬l.stack.Contains p ∧
       s.mem.read8 p = t.mem.read8 p) :
@@ -96,7 +53,7 @@ private theorem agree_visible (a : Front e ba ea u) (b : Front f bb eb w)
       rw [spilled_cells h.save]
       rw [saved_region h]
       exact fun inside => outside ((Layout.stack_partition e.valid).1.2 p inside)
-    rw [payload a,payload b]
+    rw [a.payload,b.payload]
     apply write_bytes
     left
     unfold preparedMemory

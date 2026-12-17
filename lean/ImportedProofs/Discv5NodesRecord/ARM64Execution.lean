@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5NodesRecord.ARM64Staging
 import ImportedProofs.Discv5NodesRecord.ARM64FilterCost
 
 namespace Discv5.NodesRecord.ARM64
@@ -75,7 +76,7 @@ theorem terminate (e : Entry l s images) : ∃ history t, Run e history t := by
     by_cases small : d.wire.size ≤ 300
     · let c := item.load small
       obtain ⟨bytes,events,u,⟨first⟩⟩ := front c.e small
-      rcases first.resumed.dispatch c.e with
+      rcases first.resumed.dispatch c.e first.staged with
         ⟨z,r,branch,stable,endpoint⟩ | ⟨t,path,bad,_⟩
       · obtain ⟨history,t,visit⟩ := endpoint.filter_run c.e c.g c.w e.init stable
         exact ⟨_,t,.checked kind small first branch stable endpoint visit⟩

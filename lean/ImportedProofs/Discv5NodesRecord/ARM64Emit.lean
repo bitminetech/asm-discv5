@@ -62,7 +62,9 @@ theorem Buffered.emit (proof : Equal EmitFound.ARM64.requirements)
   have peer := data.peer v resume.peer
   obtain ⟨platform,x18,read⟩ := EmitARM64.platform action copy zero entry done
   have regs := abi.2.2.2
-  exact ⟨t,trace,path,done,steps,⟨⟨resume.ok,data.resident v resume.ok resume.resident,keep,abi.2.1,
+  exact ⟨t,trace,path,done,steps,⟨⟨resume.ok,
+    resume.staging.keep v (fun a hit _ => data a (.inl hit)),
+    data.resident v resume.ok resume.resident,keep,abi.2.1,
     abi.1,abi.2.2.1.trans resume.sp,peer.endpoint,(regs 28 (by decide) (by decide)).trans resume.work,
     (regs 20 (by decide) (by decide)).trans resume.request,(regs 21 (by decide) (by decide)).trans resume.lookup,
     platform.trans resume.platform,x18.trans resume.fixed,resume.reads.trans read⟩,

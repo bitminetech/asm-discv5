@@ -25,6 +25,7 @@ open Discv5.OnAddNode.ARM64 (reader)
 structure EndpointResume {l : Layout} (desc : Descriptor l) (s t : State)
     (r : ENRDecode.CheckedRecord) : Prop where
   ok : selected decompressKey verifySignature desc.wire = some r
+  staging : StageBytes desc s t.mem
   resident : Resident desc r t.mem.read8
   retained : Retained l s t
   pc : t.pc = sitePC s.pc 55
@@ -62,9 +63,13 @@ theorem EndpointSite.run (proof : Equal ENREndpoint.ARM64.requirements)
     have fixed : FixedByte l a := hit
     change t.mem.read8 a = u.mem.read8 a
     rw [Memory.read8,Memory.read8,frame a (fixed.endpoint v)]
-  refine ⟨t,events,done,steps,unchanged,⟨site.ok,?_,retained,done.2.1.trans site.ret,done.2.2,
+  refine ⟨t,events,done,steps,unchanged,⟨site.ok,?_,?_,retained,done.2.1.trans site.ret,done.2.2,
     (congrArg State.sp kept).trans site.sp,congrArg Prod.fst result,congrArg Prod.snd result,
     ?_,?_,?_,?_,?_,site.reads.trans (Reads.endpoint entry done)⟩,frame⟩
+  · intro p hit
+    have byte : ResidentByte l p := .inl hit
+    rw [Memory.read8,frame p (byte.outside_endpoint v)]
+    exact site.staging p hit
   · apply before.preserve v (OnAddNode.valid_length site.ok).2 (accepted_key site.ok)
     intro a hit
     rw [Memory.read8,Memory.read8,frame a (hit.outside_endpoint v)]

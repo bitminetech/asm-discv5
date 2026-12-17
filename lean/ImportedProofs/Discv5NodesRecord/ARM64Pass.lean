@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5NodesRecord.ARM64StageBytes
 import Proofs.Discv5NodesRecordARM64Reads
 import Proofs.Discv5NodesRecordFixed
 import Proofs.Discv5OnAddNodeARM64Snapshot
@@ -23,6 +24,7 @@ open Discv5.OnAddNode (RecordAt Published selected)
 structure EndpointSite {l : Layout} (desc : Descriptor l) (s t : State)
     (r : ENRDecode.CheckedRecord) : Prop where
   ok : selected decompressKey verifySignature desc.wire = some r
+  staging : StageBytes desc s t.mem
   raw : RecordAt (recordView l t.mem.read8) desc.wire
   pub : Published (atBase t.mem l.output.base) r
   retained : Retained l s t
@@ -43,7 +45,7 @@ open Discv5.OnAddNode.ARM64 (reader)
 
 theorem DecodeResume.pass (resume : DecodeResume d s u) (v : l.Valid)
     (h : HeaderEntry l s) (loan : ReturnLoad l s)
-    (zero : u.readReg64 .x0 = 0#64) :
+    (stage : StageBytes d s u.mem) (zero : u.readReg64 .x0 = 0#64) :
     ∃ t r, Replay s.pc (continuation s) u (selectTrace s.pc ++ endpointTrace s.pc) t ∧
       DataSame l (reader t) (reader u) ∧ EndpointSite d s t r := by
   have keep := resume.retained v
@@ -55,7 +57,7 @@ theorem DecodeResume.pass (resume : DecodeResume d s u) (v : l.Valid)
   have atSite : statusTarget (u.readReg64 .x0) = 50 := if_pos zero
   rw [atSite] at next
   have call := send_endpoint h.save next resume.work
-  refine ⟨t,r,path.append call,fun _ _ => rfl,ok,resume.bytes,pub,⟨keep.cells,keep.perm⟩,rfl,rfl,resume.live,
+  refine ⟨t,r,path.append call,fun _ _ => rfl,ok,stage,resume.bytes,pub,⟨keep.cells,keep.perm⟩,rfl,rfl,resume.live,
     resume.sp,rfl,?_,resume.work,resume.request,resume.lookup,resume.platform,resume.x18,Reads.grants keep.perm resume.eager⟩
   rw [Layout.endpoint_base]
   rfl

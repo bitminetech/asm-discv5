@@ -35,9 +35,10 @@ theorem Checkpoint.after_scan (resume : Checkpoint d s u r i)
     Checkpoint d s t r j := by
   simp only [scanFrame,Prod.mk.injEq] at fixed
   obtain ⟨mem,sp,x18,req,row,_,work,platform⟩ := fixed
-  refine ⟨resume.ok,?_,?_,cursor.pc,cursor.live,sp.trans resume.sp,?_,
+  refine ⟨resume.ok,?_,?_,?_,cursor.pc,cursor.live,sp.trans resume.sp,?_,
     work.trans resume.work,req.trans resume.request,row.trans resume.lookup,platform.trans resume.platform,x18.trans resume.fixed,by
       rw [mem]; exact resume.reads⟩
+  · rw [mem]; exact resume.staging
   · rw [mem]
     exact resume.resident
   · exact ⟨fun a h => by rw [mem]; exact resume.retained.cells a h,

@@ -25,6 +25,7 @@ open Discv5.OnAddNode.ARM64 (reader)
 structure Checkpoint {l : Layout} (desc : Descriptor l) (s t : State)
     (r : ENRDecode.CheckedRecord) (i : Site) : Prop where
   ok : selected decompressKey verifySignature desc.wire = some r
+  staging : StageBytes desc s t.mem
   resident : Resident desc r t.mem.read8
   retained : Retained l s t
   pc : t.pc = sitePC s.pc i
@@ -81,9 +82,9 @@ theorem EndpointResume.gate (resume : EndpointResume d s u r)
   · simp only [if_pos present] at pc ⊢
     obtain ⟨second,next⟩ := port_run h.save pc resume.work grant port
     let t := portState a s.pc l.workspace.base (endpointOf r).2.port
-    exact ⟨t,first.append second,⟨resume.ok,resume.resident,⟨resume.retained.cells,resume.retained.perm⟩,next.pc,next.live,
+    exact ⟨t,first.append second,⟨resume.ok,resume.staging,resume.resident,⟨resume.retained.cells,resume.retained.perm⟩,next.pc,next.live,
       resume.sp,resume.result,resume.work,resume.request,resume.lookup,resume.platform,resume.fixed,resume.reads⟩,rfl⟩
   · simp only [if_neg present] at pc ⊢
-    exact ⟨a,first,⟨resume.ok,resume.resident,⟨resume.retained.cells,resume.retained.perm⟩,pc.pc,pc.live,
+    exact ⟨a,first,⟨resume.ok,resume.staging,resume.resident,⟨resume.retained.cells,resume.retained.perm⟩,pc.pc,pc.live,
       resume.sp,resume.result,resume.work,resume.request,resume.lookup,resume.platform,resume.fixed,resume.reads⟩,rfl⟩
 end Discv5.NodesRecord.ARM64
