@@ -16,11 +16,11 @@ abbrev SiteIndex := Fin 61
 def siteAt (i : SiteIndex) : Site := sites[i.val]
 def sitePC (base : Address) (i : SiteIndex) : Address := base + BitVec.ofNat 64 (siteAt i).offset
 
-private def sharedEncoding : Discv5.LogDistance.RISCV64.Encoding → Discv5.LoadBE.RISCV64.Encoding
+def sharedEncoding : Discv5.LogDistance.RISCV64.Encoding → Discv5.LoadBE.RISCV64.Encoding
   | .compressed h => .compressed h
   | .base w => .base w
 
-private def sharedSite (site : Site) : Discv5.LoadBE.RISCV64.Site :=
+def sharedSite (site : Site) : Discv5.LoadBE.RISCV64.Site :=
   ⟨site.offset, sharedEncoding site.encoding, site.instr, site.scalar⟩
 
 private instance geometryDecision (i : SiteIndex) :
@@ -30,7 +30,7 @@ private instance geometryDecision (i : SiteIndex) :
 
 set_option maxHeartbeats 60000000 in
 set_option maxRecDepth 1000000 in
-private theorem site_geometry (i : SiteIndex) : ValidSite linkedBytes 144 (sharedSite (siteAt i)) :=
+theorem site_geometry (i : SiteIndex) : ValidSite linkedBytes 144 (sharedSite (siteAt i)) :=
   (by decide +kernel : ∀ j : SiteIndex, ValidSite linkedBytes 144 (sharedSite (siteAt j))) i
 
 theorem site_mem (i : SiteIndex) : siteAt i ∈ sites := List.getElem_mem i.isLt

@@ -72,6 +72,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  let nodes := flags == ["--nodes", "--ping"] || flags == ["--nodes", "--talk"]
+  let flags := if nodes then flags.drop 1 else flags
   let ping := flags == ["--ping"]
   let talk := flags == ["--talk"] || ping
   let reply := flags == ["--reply"] || talk
@@ -105,9 +107,15 @@ def main (args : List String) : IO Unit := do
     [s!"{namespaceName}.discv5_reqid_out.equal".toName,
      s!"{namespaceName}.discv5_rlp_bytes.equal".toName, `Discv5.RLPBytes.ethlib_equivalent])
   let modules := modules ++ (if !ping then [] else
-    ["MsgField", "ItemUInt", "RLPUInt"].map (fun n => s!"Equal.Discv5{n}{suffix}".toName))
+    ["MsgField", "ItemUInt"].map (fun n => s!"Equal.Discv5{n}{suffix}".toName))
   let roots := roots ++ (if !ping then [] else
-    ["msg_field", "item_uint", "rlp_uint"].map (fun n => s!"{namespaceName}.discv5_{n}.equal".toName))
+    ["msg_field", "item_uint"].map (fun n => s!"{namespaceName}.discv5_{n}.equal".toName))
+  let modules := modules ++ (if ping || nodes then [s!"Equal.Discv5RLPUInt{suffix}".toName] else [])
+  let roots := roots ++ (if ping || nodes then [s!"{namespaceName}.discv5_rlp_uint.equal".toName] else [])
+  let modules := modules ++ (if !nodes then [] else
+    [s!"Equal.Discv5ResultRecord{suffix}".toName, `Proofs.Discv5RLPUIntEthLib])
+  let roots := roots ++ (if !nodes then [] else
+    [s!"{namespaceName}.discv5_result_record.equal".toName, `Discv5.RLPUInt.encode_scalar_ethlib])
   let modules := modules ++ (if !loadBE then [] else [s!"Equal.Discv5LoadBE{suffix}".toName])
   let roots := roots ++ (if !loadBE then [] else [s!"{namespaceName}.discv5_load_be.equal".toName])
   let roots := roots ++ (if loadBE && isa == "x86_64" then [`Discv5.LoadBE.X86_64.completed_trace] else [])

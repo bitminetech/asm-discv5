@@ -39,6 +39,7 @@ theorem Here.test (o : Start p base l i r code initial) (cur : Here p base l r c
 structure CopiedAt (p : Placement) (base : Address) (l : Layout) (r : Request) (initial : Machine)
     (k : Nat) (rec : Record) (d : Round) (s u w : Machine) : Prop where
   toRecord : d.toRecord = (readTrace base l.scratch.base (index r k) ++ (recordEvents base))
+  selected : Selected p base r initial k s
   recordEntry : Discv5.Requirements.ResultRecord.RISCV64.Entry (view p (recordCall (picked base l.scratch.base (index r k) rec.selector s) base l.scratch.base)) (recordCall (picked base l.scratch.base (index r k) rec.selector s) base l.scratch.base)
   recordArgs : RecordArgs p l rec (recordCall (picked base l.scratch.base (index r k) rec.selector s) base l.scratch.base)
   recordRun : Discv5.Requirements.ResultRecord.RISCV64.Completed (recordCall (picked base l.scratch.base (index r k) rec.selector s) base l.scratch.base) u d.record
@@ -120,7 +121,7 @@ theorem iteration (reach : Selected p base r initial k s) (cur : Here p base l r
   rw [item,← assembled_step fit] at wr
   obtain ⟨p3,f3⟩ := wr.next (h.nextRead _ _ _ copied fit item)
   obtain ⟨rfl,obs3⟩ := s3.segment_unique p3 l3
-  exact ⟨f3,u,w,obs1,e1,a1,r1,obs2,e2,a2,r2,obs3⟩
+  exact ⟨f3,u,w,obs1,reach,e1,a1,r1,obs2,e2,a2,r2,obs3⟩
 
 end Interface
 end Discv5.NodesSend.RISCV64

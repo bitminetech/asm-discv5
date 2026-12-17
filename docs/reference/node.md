@@ -2502,9 +2502,16 @@ discv5_nodes_send(scratch, start, end, total, bytes) -> nothing
 | `total` | input | u64 |
 | `bytes` | input | u64 |
 
+### Caller must
+
+- Supply the live state, sender endpoint, session and action queue required by `discv5_reply`. Provide at least 65536 accessible scratch bytes independently of the size header. Supply the validated ID at offset 64 and its length from zero through eight at offset 72.
+- Use a half-open result range with `0 ≤ start ≤ end ≤ 16`. The selector array starts at scratch offset 13408. A zero selector borrows the local record. Each other selector points to an accessible 448-byte routing slot in the state. Each record is a canonical RLP item of at most 300 bytes. Set `bytes` to the sum of their encoded lengths, at most 1000.
+- Keep the code and borrowed storage stable and exclude conflicting access until return. The ID, result selectors and records, range, total, destination and public choices of `discv5_reply` are public. Keep keys, randomness, other scratch and stack data private.
+
 ### Function does
 
-- Sends NODES [request-id, total, [record, ...]] with results start to end.
+- Encodes the [EthLib NODES message](../../lean/ImportedProofs/Discv5NodesSend/Ref.lean) with the request ID, total and records in order. An empty range produces an empty record list.
+- Calls `discv5_reply` with type 4 and the end pointer. Its session, generator and queue effects include the session-miss probe and the case where no SEND fits.
 
 ### Function never
 
@@ -2514,12 +2521,20 @@ discv5_nodes_send(scratch, start, end, total, bytes) -> nothing
 
 - Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
 
+- Including nested calls, reserve 4176 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4272 bytes on ARM64 or 4400 bytes on RISC-V.
+
 ### ABI
 
 - Role: L0.
 - Symbol: `discv5_nodes_send`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `start`, `end`, `total`, `bytes`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5NodesSendARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5NodesSendX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5NodesSendRISCV64.lean) covers Linux.
 
 ## Function `discv5_nodes_pack`
 

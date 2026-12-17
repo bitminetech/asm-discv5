@@ -1534,7 +1534,7 @@ def ping_load_be_sources(trusted, root):
     return sources
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1547,11 +1547,14 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
-    if talk or ping:
+    if talk or ping or nodes:
         if not reply:
-            raise ValueError("OnTalkReq and OnPing need the Reply provider")
+            raise ValueError("OnTalkReq, OnPing and NodesSend need the Reply provider")
         if talk:
             todo.append(f"Requirements.Discv5OnTalkReq{arch}")
+        if nodes:
+            todo.append(f"Requirements.Discv5NodesSend{arch}")
+            native.update(f"Equal.Discv5{name}{arch}" for name in ("RLPUInt", "ResultRecord"))
         if ping:
             todo.append(f"Requirements.Discv5OnPing{arch}")
             native.update(f"Equal.Discv5{name}{arch}" for name in ("MsgField", "ItemUInt", "RLPUInt"))
@@ -1594,7 +1597,7 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False):
+                      message=False, reply=False, talk=False, ping=False, nodes=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1625,7 +1628,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     pinned_source(crypto, trusted, spec, native_pin=crypto)
 
     if encoder:
-        _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping)
+        _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1763,7 +1766,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                            lean_path, upstream, path, leaf["module"],
                                            leaf.get("checkedRoot", leaf["theorem"]),
                                            leaf["requirements"], consumer], check=True)
-        consumers = [name for name, enabled in (("OnTalkReq", talk), ("OnPing", ping)) if enabled]
+        consumers = [name for name, enabled in (
+            ("OnTalkReq", talk), ("OnPing", ping), ("NodesSend", nodes)) if enabled]
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
         for name in consumers:
@@ -1776,7 +1780,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                            check=True)
         subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
                                        lean_path, path, isa,
-                                       "--ping" if ping else "--talk" if talk else "--reply" if reply else
+                                       *(["--nodes"] if nodes else []),
+                                       "--ping" if ping else "--talk" if talk or nodes else "--reply" if reply else
                                        "--send-message" if message else "--packet-encode"],
                        check=True)
         return crypto, path

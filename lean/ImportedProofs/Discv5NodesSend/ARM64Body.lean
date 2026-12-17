@@ -27,6 +27,7 @@ theorem Here.test (o : Start l i r code initial) (cur : Here l r code initial k 
 structure CopiedAt (l : Layout) (r : Request) (initial : State)
     (k : Nat) (rec : Record) (d : Round) (s u w : State) : Prop where
   toRecord : d.toRecord = (readTrace initial.pc l.scratch.base (index r k) ++ (recordEvents initial.pc))
+  selected : Selected r initial k s
   recordEntry : Discv5.Requirements.ResultRecord.ARM64.Entry (recordCall initial.pc (picked initial.pc l.scratch.base rec.selector s))
   recordArgs : RecordArgs l rec (recordCall initial.pc (picked initial.pc l.scratch.base rec.selector s))
   recordRun : Discv5.Requirements.ResultRecord.ARM64.Completed (recordCall initial.pc (picked initial.pc l.scratch.base rec.selector s)) u d.record
@@ -105,7 +106,7 @@ theorem iteration (reach : Selected r initial k s) (cur : Here l r code initial 
   rw [item,← assembled_step fit] at wr
   obtain ⟨p3,f3⟩ := wr.next o (h.nextRead _ _ _ copied fit item)
   obtain ⟨rfl,obs3⟩ := s3.segment_unique p3 l3
-  exact ⟨f3,u,w,obs1,e1,a1,r1,obs2,e2,a2,r2,obs3⟩
+  exact ⟨f3,u,w,obs1,reach,e1,a1,r1,obs2,e2,a2,r2,obs3⟩
 
 end Interface
 end Discv5.NodesSend.ARM64

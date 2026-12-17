@@ -28,6 +28,7 @@ theorem Here.test (o : Start l i r code initial) (cur : Here l r code initial k 
 structure CopiedAt (auth : MsgFinish.X86_64.Authority) (l : Layout) (r : Request) (initial : Cpu)
     (k : Nat) (rec : Record) (d : Round) (s u w : Cpu) : Prop where
   toRecord : d.toRecord = (readTrace initial.rip l.scratch.base (index r k) ++ (recordEvents initial.rip (stack initial).base))
+  selected : Selected r initial k s
   recordEntry : Discv5.Requirements.ResultRecord.X86_64.Entry (recordAuthority auth) (recordCall initial.rip (picked initial.rip rec.selector s))
   recordArgs : RecordArgs l rec (recordCall initial.rip (picked initial.rip rec.selector s))
   recordRun : Discv5.Requirements.ResultRecord.X86_64.Completed (recordCall initial.rip (picked initial.rip rec.selector s)) u d.record
@@ -108,7 +109,7 @@ theorem iteration (reach : Selected r initial k s) (cur : Here l r code initial 
   rw [item,← assembled_step fit] at wr
   obtain ⟨p3,f3⟩ := wr.next o
   obtain ⟨rfl,obs3⟩ := s3.segment_unique p3 l3
-  exact ⟨f3,u,w,obs1,e1,a1,r1,obs2,e2,a2,r2,obs3⟩
+  exact ⟨f3,u,w,obs1,reach,e1,a1,r1,obs2,e2,a2,r2,obs3⟩
 
 end Interface
 end Discv5.NodesSend.X86_64
