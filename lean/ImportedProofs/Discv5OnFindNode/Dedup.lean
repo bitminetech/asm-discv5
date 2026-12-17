@@ -16,7 +16,7 @@ def probes (v : Word) (n : Nat) : List Nat → List Op
 
 def checkValue (ds : List Nat) (v : Word) : List Op :=
   .body .range :: if 256 < v.toNat then [] else
-  .body .capacity :: if ds.length = 16 then [] else probes v 0 ds
+  .body (.capacity ds.length) :: if ds.length = 16 then [] else probes v 0 ds
 
 theorem probes_bound (v : Word) (n : Nat) (ds : List Nat) :
     (probes v n ds).length ≤ 3 * ds.length + 2 := by

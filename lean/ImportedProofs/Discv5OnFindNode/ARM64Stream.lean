@@ -49,7 +49,8 @@ def localTrace (initial : State) (l : Layout) (i : Input) : Local → List Acces
   | .decode => item_uintResultTrace initial.pc
   | .range => takeValueTrace initial.pc ++
       tooFarTrace initial.pc
-  | .capacity => distanceRoomTrace initial.pc
+  | .capacity n => if n = 16 then distanceRoomTrace initial.pc else
+      distanceRoomTrace initial.pc ++ beginUniqueTrace initial.pc
   | .probe _ => duplicateEndTrace initial.pc
   | .compare n => priorDistanceTrace initial.pc (distances l n) ++
       duplicateTrace initial.pc

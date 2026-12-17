@@ -49,7 +49,8 @@ def localTrace (initial : Cpu) (l : Layout) (i : Input) : Local → List Access
   | .inspect => itemsTrace initial.rip
   | .decode => item_uintResultTrace initial.rip
   | .range => tooFarTrace initial.rip
-  | .capacity => distanceRoomTrace initial.rip
+  | .capacity n => if n = 16 then distanceRoomTrace initial.rip else
+      distanceRoomTrace initial.rip ++ beginUniqueTrace initial.rip
   | .probe _ => duplicateEndTrace initial.rip
   | .compare n => duplicateTrace initial.rip (distances l n)
   | .advance => skipPriorTrace initial.rip

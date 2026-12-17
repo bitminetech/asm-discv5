@@ -27,7 +27,7 @@ inductive Local where
   | inspect
   | decode
   | range
-  | capacity
+  | capacity (n : Nat)
   | probe (n : Nat)
   | compare (n : Nat)
   | advance
@@ -115,9 +115,9 @@ inductive Edge (i : Input) : Phase → Op → Phase → Prop where
   | low (j : Nat) (ds : List Nat) (v : Word) (small : v.toNat ≤ 256) :
       Edge i (.range j ds v) (.body .range) (.capacity j ds v)
   | full (j : Nat) (ds : List Nat) (v : Word) (filled : ds.length = 16) :
-      Edge i (.capacity j ds v) (.body .capacity) (.inspect j ds)
+      Edge i (.capacity j ds v) (.body (.capacity ds.length)) (.inspect j ds)
   | space (j : Nat) (ds : List Nat) (v : Word) (room : ds.length < 16) :
-      Edge i (.capacity j ds v) (.body .capacity) (.probe j ds v 0)
+      Edge i (.capacity j ds v) (.body (.capacity ds.length)) (.probe j ds v 0)
   | probe (j : Nat) (ds : List Nat) (v : Word) (n : Nat) (lt : n < ds.length) :
       Edge i (.probe j ds v n) (.body (.probe n)) (.compare j ds v n)
   | endProbe (j : Nat) (ds : List Nat) (v : Word) :

@@ -61,7 +61,8 @@ def localTrace (base : Address) (initial : Machine) (l : Layout) (i : Input) : L
   | .decode => item_uintResultTrace base
   | .range => takeValueTrace base ++
       tooFarTrace base
-  | .capacity => distanceRoomTrace base
+  | .capacity n => if n = 16 then distanceRoomTrace base else
+      distanceRoomTrace base ++ beginUniqueTrace base
   | .probe _ => duplicateEndTrace base
   | .compare n => priorDistanceTrace base (num n) (l.scratch.base+13280#64) ++
       duplicateTrace base
