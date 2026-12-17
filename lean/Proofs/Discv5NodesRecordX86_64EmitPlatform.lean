@@ -1,5 +1,5 @@
 import Proofs.Discv5ActionX86_64Run
-import Proofs.Discv5NodesRecordX86_64FindFrame
+import Models.Discv5NodeAddX86_64Contract
 
 namespace Discv5.NodesRecord.X86_64
 open X86 Discv5.Baseline

@@ -1,5 +1,6 @@
 import Proofs.Discv5EmitFoundX86_64Deterministic
 import Proofs.Discv5NodesRecordX86_64EmitPlatform
+import Proofs.Discv5NodesRecordX86_64FindFrame
 
 namespace Discv5.NodesRecord.EmitX86_64
 open X86 Discv5.Baseline
