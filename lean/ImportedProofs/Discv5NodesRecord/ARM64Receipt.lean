@@ -25,7 +25,8 @@ def Receipt (l : Layout) (s : State) (r : ENRDecode.CheckedRecord)
   match history with
   | .absent | .known _ => action = none ∧ QueueSame l (reader t) (reader s)
   | .fresh _ events _ =>
-    ∃ start b, EmitFound.ARM64.Completed start b events ∧
+    ∃ start b, (EmitFound.ARM64.Entry l.actions.size start ∧
+      EmitFound.ARM64.Completed start b events) ∧
       QueueSame l (reader start) (reader s) ∧
       Encodes (EmitFound.ARM64.idBytes start) (decodedId r) ∧ EmitFound.ARM64.Result start b r.record ∧
       Action.ARM64.buffer start = l.actions.base ∧

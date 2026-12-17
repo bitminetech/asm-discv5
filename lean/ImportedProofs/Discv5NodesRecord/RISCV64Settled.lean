@@ -41,14 +41,24 @@ theorem RecordRun.settled {idx : Nat} {f : List CandidateFind.RISCV64.Event} {ev
     (findBound : f.length ≤ CandidateFind.RISCV64.bound) :
     Settled d p base s r q (.fresh f events insertions) t := by
   have queue := newPeer.queue_before v h before
+  have work : (sendEmit l base u).regs.get? .x10 = some l.workspace.base := by
+    simp only [sendEmit,called]
+    repeat rw [read_put_other _ _ _ _ (by decide)]
+    exact advance_value _ _ _ _ (by decide)
+  have scratch : Action.RISCV64.argScratch (sendEmit l base u) = l.workspace.base := by
+    simp [Action.RISCV64.argScratch,work]
+  have encoded := ENRDecode.decodedRecordEncoding (OnAddNode.selection.mp newPeer.ok).2.1
+  have small := (OnAddNode.valid_length newPeer.ok).2
+  have cache := (emit_cache (p := p) (l := l) (s := sendEmit l base u) (r := r)
+    scratch small encoded newPeer.resident.raw).1
   unfold RecordRun at run
-  generalize sendEmit l base u = start at run queue
+  generalize sendEmit l base u = start at run queue cache
   obtain ⟨entry,b,path,done,bound,afterEmit,kept,identity,result,buf,cap,used,limit,row,
     countedPath,afterCount,frame,update,child,tail,ins,len,next,prior,rows,active⟩ := run
   obtain ⟨outcome,state,actions⟩ := Outcome.fresh next.ok forward v init slot before
     newPeer.peer unseen identity kept frame update prior rows active
   refine ⟨next,state,⟨_,outcome,?_⟩,?_⟩
-  · exact ⟨start,b,done,queue,identity,result,buf,cap,used,rfl,actions⟩
+  · exact ⟨start,b,⟨entry,cache,done⟩,queue,identity,result,buf,cap,used,rfl,actions⟩
   · exact Nat.add_le_add (Nat.add_le_add findBound bound) len
 
 theorem Selection.settled (path : Selection r w u history t)

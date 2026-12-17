@@ -28,7 +28,9 @@ def Receipt (l : Layout) (p : Placement) (base : Address) (s : Machine) (r : ENR
   match history with
   | .absent | .known _ => action = none ∧ QueueSame l (reader p t) (reader p s)
   | .fresh _ events _ =>
-    ∃ start b, EmitFound.RISCV64.Completed (childPC base .emit) start b events ∧
+    ∃ start b, (EmitFound.RISCV64.Entry p l.actions.size start (childPC base .emit) ∧
+      EmitFound.RISCV64.Cache p start r.record ∧
+      EmitFound.RISCV64.Completed (childPC base .emit) start b events) ∧
       QueueSame l (reader p start) (reader p s) ∧
       Encodes (EmitFound.RISCV64.targetContents p start) (decodedId r) ∧ EmitFound.RISCV64.Result p start b r.record ∧
       Action.RISCV64.buffer p start = l.actions.base ∧

@@ -45,7 +45,7 @@ theorem RecordRun.settled {idx : Nat} {f : List CandidateFind.ARM64.Access} {eve
   obtain ⟨outcome,state,actions⟩ := Outcome.fresh next.ok forward v init slot before
     newPeer.peer unseen identity kept frame update prior rows active
   refine ⟨next,state,⟨_,outcome,?_⟩,?_⟩
-  · exact ⟨start,b,done,queue,identity,result,buf,cap,used,rfl,actions⟩
+  · exact ⟨start,b,⟨entry,done⟩,queue,identity,result,buf,cap,used,rfl,actions⟩
   · exact Nat.add_le_add (Nat.add_le_add findBound bound) len
 
 theorem Selection.settled (path : Selection r w u history t)
