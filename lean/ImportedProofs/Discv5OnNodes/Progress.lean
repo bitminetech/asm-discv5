@@ -28,7 +28,7 @@ theorem Trail.begin (v : l.Valid d) (sel : Selected i)
     (init : Supplied l i d m) (w : Views r n)
     (same : Unchanged l m n) :
     Trail l i m n (start i.query) r d.used := by
-  refine ⟨.initial v sel same,?_,?_⟩
+  refine ⟨.initial v sel same,.begin same,?_,?_⟩
   · intro a view _
     rw [tableBefore,prefix_begin,List.foldl_nil]
     exact routing_agreement (view.snapshot w v init.data same)
@@ -64,14 +64,15 @@ theorem Trail.next (h : Trail l i m n j r d.used) (loop : Loop l i d code r n)
     (post : VisitPost l i d code j x result.action n t)
     (lookup : (activeRow s l i).map lookupView = result.lookup.map lookupView)
     (applied : RoutingAgreement (s.table l.scratch.base)
-      (applyItem q (r.table l.scratch.base) x)) :
+      (applyItem q (r.table l.scratch.base) x))
+    (staging : StageStep l i j x n t) :
     Trail l i m t (j+subtreeRecords x) s (nextUsed d.used result.action) := by
   have v := loop.space.valid
   have geom := loop.geom _ _ hit
   obtain ⟨_,data,_⟩ := post.follows v loop.core loop.geom loop.sources hit
   have node := loop.views.self_unchanged w loop.core data
     (post.same.part v geom (by decide) (.inl (by decide)))
-  refine ⟨h.source.visit geom post.same,?_,?_⟩
+  refine ⟨h.source.visit geom post.same,h.staging.next hit staging,?_,?_⟩
   · intro a view src
     have prior := h.routing a view src
     have request := h.source.sought_eq geom view loop.views src loop.sources

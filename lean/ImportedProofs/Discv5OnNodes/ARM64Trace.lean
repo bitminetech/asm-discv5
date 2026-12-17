@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.ARM64StageView
 import ImportedProofs.Discv5OnNodes.EndMembers
 import ImportedProofs.Discv5OnNodes.Aligned
 import ImportedProofs.Discv5OnNodes.ARM64Routing
@@ -43,12 +44,15 @@ structure Calls (c : Driver l i d code initial)
   table : RoutingAgreement ((reader initial).table l.scratch.base) ((reader other).table l.scratch.base)
   rows : (activeRow (reader initial) l i).map lookupKeys =
     (activeRow (reader other) l i).map lookupKeys
+  publicImage : PublicImage c other
   decoder : ∀ j x s s', Reached c (.visit j x) s → Reached c' (.visit j x) s' →
     ∀ (e : NodesRecord.ARM64.Entry (visitLayout l i j x) (nodes_recordCall initial.pc s) c.image)
       (f : NodesRecord.ARM64.Entry (visitLayout l i j x) (nodes_recordCall other.pc s') c'.image),
       NodesRecord.ARM64.Interface e → NodesRecord.ARM64.Interface f →
       ∀ r, e.item = some r → r.wire.size ≤ 300 →
-        initial.mem.read64 ((visitLayout l i j x).item.base+8#64) = other.mem.read64 ((visitLayout l i j x).item.base+8#64) ∧ DecoderContext e f
+        initial.mem.read64 ((visitLayout l i j x).item.base+8#64) = other.mem.read64 ((visitLayout l i j x).item.base+8#64) ∧
+        Crypto.ARM64.Imported.CPUProjection (nodes_recordCall initial.pc s) =
+          Crypto.ARM64.Imported.CPUProjection (nodes_recordCall other.pc s')
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
     RequestEnd.ARM64.Choices (c.retire s (request_endCall initial.pc s))
       (c'.retire s' (request_endCall other.pc s'))
@@ -82,7 +86,8 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have tables := firstTable.trans ((calls.table.before _ _ _).trans secondTable.symm)
         have data := calls.decoder j x s s' pre pre' en en' env env'
         have load := fun r hit small =>
-          And.intro (data r hit small).1 ((data r hit small).2.complete (routing_public tables) agree)
+          let ctx : DecoderContext en en' := ⟨(data r hit small).2,g.stage_view g' calls.publicImage a b h h'⟩
+          And.intro (data r hit small).1 (ctx.complete (routing_public tables) agree)
         rw [show nodes_recordEvents initial.pc = nodes_recordEvents other.pc by rw [same.start]]
         exact pair_record calls.image (h.pc.trans ((congrArg (fun p => childPC p .nodes_record) same.start).trans h'.pc.symm)) env env' src dst req load _ run run'
   by_cases retire : op = .retire

@@ -71,6 +71,7 @@ theorem visit_rule (o : Start l i d code initial)
       before.next atCall hit (record_views t')
         (request_unique entry.init (record_views (nodes_recordCall initial.rip s)))
         (result := NodesRecord.X86_64.expected entry) rfl out.post out.lookup
-        (child.applied out.post.same)⟩,regs⟩
+        (child.applied out.post.same)
+        (by intro arm; have eq := o.arch.symm.trans arm; cases eq)⟩,regs⟩
 
 end Discv5.OnNodes.X86_64

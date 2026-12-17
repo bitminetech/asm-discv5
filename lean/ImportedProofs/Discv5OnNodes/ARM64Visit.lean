@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.ARM64StageStep
 import ImportedProofs.Discv5OnNodes.ARM64NativeUpdate
 import ImportedProofs.Discv5OnNodes.ARM64Advance
 
@@ -67,6 +68,7 @@ theorem visit_rule (o : Start l i d code initial)
       before.next atCall hit (record_views t')
         (request_unique entry.init (record_views (nodes_recordCall initial.pc s)))
         (result := NodesRecord.ARM64.expected entry) rfl out.post out.lookup
-        (child.applied out.post.same)⟩,regs⟩
+        (child.applied out.post.same)
+        (fun _ => child.staging)⟩,regs⟩
 
 end Discv5.OnNodes.ARM64
