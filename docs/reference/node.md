@@ -1769,6 +1769,12 @@ discv5_request_end(scratch, request, ok) -> nothing
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `request`, `ok`.
 
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5RequestEndARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5RequestEndX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5RequestEndRISCV64.lean) covers Linux.
+
 ## Function `discv5_requests_resend`
 
 Sends the other waiting requests to a node again after its handshake.

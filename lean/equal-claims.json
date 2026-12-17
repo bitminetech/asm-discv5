@@ -3319,6 +3319,56 @@
       "proofModule": "Equal.Discv5LookupStartRISCV64"
     },
     {
+      "function": "discv5_request_end",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 284,
+      "localCalls": [
+        {"function": "discv5_node_find", "offset": 64},
+        {"function": "discv5_node_remove", "offset": 144},
+        {"function": "discv5_candidate_find", "offset": 216},
+        {"function": "discv5_lookup_advance", "offset": 252}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestEndARM64",
+      "requirements": "Discv5.RequestEnd.ARM64.requirements",
+      "proofModule": "Equal.Discv5RequestEndARM64"
+    },
+    {
+      "function": "discv5_request_end",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 232,
+      "localCalls": [
+        {"function": "discv5_node_find", "offset": 44},
+        {"function": "discv5_node_remove", "offset": 126},
+        {"function": "discv5_candidate_find", "offset": 175},
+        {"function": "discv5_lookup_advance", "offset": 212}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestEndX86_64",
+      "requirements": "Discv5.RequestEnd.X86_64.requirements",
+      "proofModule": "Equal.Discv5RequestEndX86_64"
+    },
+    {
+      "function": "discv5_request_end",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 228,
+      "localCalls": [
+        {"function": "discv5_node_find", "offset": 52},
+        {"function": "discv5_node_remove", "offset": 116},
+        {"function": "discv5_candidate_find", "offset": 170},
+        {"function": "discv5_lookup_advance", "offset": 192}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5RequestEndRISCV64",
+      "requirements": "Discv5.RequestEnd.RISCV64.requirements",
+      "proofModule": "Equal.Discv5RequestEndRISCV64"
+    },
+    {
       "function": "discv5_request_start",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

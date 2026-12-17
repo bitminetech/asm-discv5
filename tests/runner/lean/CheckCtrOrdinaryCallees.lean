@@ -79,6 +79,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  let requestEnd := flags.head? == some "--request-end"
+  let flags := if requestEnd then flags.drop 1 else flags
   let start := flags.head? == some "--lookup-start"
   let flags := if start then flags.drop 1 else flags
   let lookup := flags.head? == some "--lookup"
@@ -93,7 +95,7 @@ def main (args : List String) : IO Unit := do
   let message := flags == ["--send-message"] || reply
   let encoder := flags == ["--packet-encode"] || message
   let loadBE := flags == ["--load-be"]
-  unless (!start || lookup) && (!lookup || requests) && (!requests || message) && (flags.isEmpty || loadBE || encoder) do
+  unless (!(start || requestEnd) || lookup) && (!lookup || requests) && (!requests || message) && (flags.isEmpty || loadBE || encoder) do
     throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")
@@ -107,6 +109,10 @@ def main (args : List String) : IO Unit := do
   let roots := (if message then ["copy", "store_be", "session_find", "equal", "send_packet", "action", "zero"]
     else if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
+  let modules := modules ++ (if !requestEnd then [] else
+    ["NodeFind", "NodeRemove", "CandidateFind"].map (fun n => s!"Equal.Discv5{n}{suffix}".toName))
+  let roots := roots ++ (if !requestEnd then [] else
+    ["node_find", "node_remove", "candidate_find"].map (fun n => s!"{namespaceName}.discv5_{n}.equal".toName))
   let modules := modules ++ (if !start then [] else [s!"Equal.Discv5CandidateInsert{suffix}".toName])
   let roots := roots ++ (if !start then [] else [s!"{namespaceName}.discv5_candidate_insert.equal".toName])
   let modules := modules ++ (if !lookup then [] else

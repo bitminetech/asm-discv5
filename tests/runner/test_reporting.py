@@ -423,7 +423,7 @@ class Reporting(unittest.TestCase):
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_lookup_start", "discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
+                                 {"discv5_request_end", "discv5_lookup_start", "discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
                                   "discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
                                   "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
@@ -496,6 +496,23 @@ class Reporting(unittest.TestCase):
                 self.assertIn(f"Equal.Discv5RequestStart{isa.upper()}", lookup_graph)
                 for name in ("LookupDistances", "EmitDone"):
                     self.assertIn(f"Equal.Discv5{name}{isa.upper()}", lookup_native)
+                end, = (c for c in owned if c["function"] == "discv5_request_end")
+                self.assertNotIn(end, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in end["localCalls"]],
+                                 ["discv5_node_find", "discv5_node_remove",
+                                  "discv5_candidate_find", "discv5_lookup_advance"])
+                children, = (deps for c, deps in check["proof_order"](claims) if c == end)
+                self.assertTrue({call["function"] for call in end["localCalls"]} <=
+                                {c["function"] for c in children})
+                end_native, _, end_graph = check["IMPORTED"]["encode_plan"](
+                    ROOT, isa, message=True, requests=True, lookup=True, request_end=True)
+                self.assertIn(end["expectedModule"], end_graph)
+                self.assertNotIn(end["proofModule"], end_graph)
+                self.assertIn(advance["proofModule"], end_graph)
+                for name in ("NodeFind", "NodeRemove", "CandidateFind"):
+                    self.assertIn(f"Equal.Discv5{name}{isa.upper()}", end_native)
+                with self.assertRaisesRegex(ValueError, "LookupAdvance provider"):
+                    check["IMPORTED"]["encode_plan"](ROOT, isa, request_end=True)
                 start, = (c for c in owned if c["function"] == "discv5_lookup_start")
                 self.assertNotIn(start, check["owned_claims"](registered, isa))
                 self.assertEqual([c["function"] for c in start["localCalls"]],

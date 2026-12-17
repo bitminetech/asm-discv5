@@ -600,7 +600,7 @@ def encoder_caller(claim):
     return claim["function"] in {"discv5_send_message", "discv5_reply", "discv5_on_talkreq",
                                  "discv5_on_ping", "discv5_nodes_send", "discv5_nodes_pack",
                                  "discv5_request_start", "discv5_requests_resend", "discv5_lookup_advance",
-                                 "discv5_lookup_start"}
+                                 "discv5_lookup_start", "discv5_request_end"}
 
 
 def enr_caller(claim):
@@ -755,6 +755,7 @@ def build_expected(trusted, claims):
     imported_claims = [claim for claim in claims if imported_call(claim)]
     challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
     send_isas = {claim["isa"] for claim in claims if encoder_caller(claim)}
+    request_end_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_request_end"}
     lookup_start_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_lookup_start"}
     lookup_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_lookup_advance"}
     request_isas = {claim["isa"] for claim in claims if claim["function"] in
@@ -774,7 +775,7 @@ def build_expected(trusted, claims):
             talk=encoder["isa"] in talk_isas, ping=encoder["isa"] in ping_isas,
             nodes=encoder["isa"] in nodes_isas, pack=encoder["isa"] in pack_isas,
             requests=encoder["isa"] in request_isas, lookup=encoder["isa"] in lookup_isas,
-            lookup_start=encoder["isa"] in lookup_start_isas)
+            lookup_start=encoder["isa"] in lookup_start_isas, request_end=encoder["isa"] in request_end_isas)
         targets.update(native)
     for caller in callers:
         # Prepare the native wrapper and its local callees with Lake. Only
@@ -1421,6 +1422,7 @@ def issue(args):
                 args.trusted, [claim], lean, lean_path, image, docker, args.keccak_source,
                 message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims),
                 reply=any(c["function"] == "discv5_reply" and c["isa"] == claim["isa"] for c in claims),
+                request_end=any(c["function"] == "discv5_request_end" and c["isa"] == claim["isa"] for c in claims),
                 lookup_start=any(c["function"] == "discv5_lookup_start" and c["isa"] == claim["isa"] for c in claims),
                 lookup=any(c["function"] == "discv5_lookup_advance" and c["isa"] == claim["isa"] for c in claims),
                 requests=any(c["function"] in {"discv5_request_start", "discv5_requests_resend"}
