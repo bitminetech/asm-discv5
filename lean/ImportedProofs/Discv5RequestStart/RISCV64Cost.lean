@@ -1,0 +1,104 @@
+import ImportedProofs.Discv5RequestStart.RISCV64Permit
+noncomputable section
+
+namespace Discv5.RequestStart.RISCV64
+open RequestDispatch
+open Reply (upper)
+open RequestDispatch.RISCV64
+open SendMessage (Layout Input Word)
+open LeanRV64D LeanRV64D.Functions
+open Discv5.Bucket.RISCV64 (Placement view)
+open Discv5.LogDistance.RISCV64 (Machine)
+open Discv5.PacketEncode.RISCV64 (ramView view_word)
+open Discv5.RISCV64.LinuxRAM
+open Discv5.Bucket.RISCV64 (savedGpr advanceData)
+open Discv5.LogDistance.RISCV64 (link)
+open Discv5.Baseline
+open PacketEncode.RISCV64 (fixedRegs)
+
+open Sail.ConcurrencyInterfaceV1
+open Discv5.RISCV64.LinkedFetch
+open Discv5.NodeAdd.RISCV64 (Kept branchState)
+open Discv5.Bucket.RISCV64 (stackPointer)
+
+open Discv5.Bucket.RISCV64 (stack pushState savedGpr Access Frame)
+open Discv5.LogDistance.RISCV64 (Site)
+
+set_option maxRecDepth 32000
+set_option maxHeartbeats 500000
+
+variable {l : Layout} {i : Input} {a : Args} {code : Address → Prop}
+variable {initial s t : Machine} {p : Placement} {base : Address}
+variable {j : Fin 32}
+
+variable {c : Driver p base l i a code initial}
+
+def Event.steps : Event → Nat
+  | .body xs => xs.length
+  | .clear xs ys => xs.length + ys.length
+  | .node xs ys => xs.length + ys.length
+  | .message xs ys => xs.length + ys.length
+  | .send xs ys => xs.length + (ys.map SendMessage.RISCV64.Event.steps).sum
+  | .nonce xs ys => xs.length + ys.length
+
+def Allowance (c : Driver p base l i a code initial) : RequestStart.Op → Nat → Prop
+  | .body part, n => n = (localTrace base initial l part).length
+  | .clear _, n => n = (clearEvents base).length + 762
+  | .node _, n => n = (nodeEvents base).length + 730
+  | .message _, n => n = (messageEvents base).length + 9600
+  | .send j, n => ∃ s, Pinned p base l a code initial j.val (sitePC base 60) s ∧
+      SendMessage.RISCV64.Interface (c j) (sendCall s base l.scratch.base (record l j.val).base) ∧
+      n = (sendEvents base).length +
+        SendMessage.RISCV64.instructionBound (c j) (sendCall s base l.scratch.base (record l j.val).base)
+  | .nonce _, n => n = (nonceEvents base).length + 86
+
+def Budget (c : Driver p base l i a code initial) (total : Nat) :=
+  ∃ ks, List.Forall₂ (Allowance c) (script l (ramView p initial)) ks ∧ total ≤ ks.sum
+
+theorem bounds (o : Start p base l i a code initial) {xs es} (run : Chain (Audit c) xs s es t) :
+    ∃ ks, List.Forall₂ (Allowance c) xs ks ∧ (es.map Event.steps).sum ≤ ks.sum := by
+  induction run with
+  | nil => exact ⟨[],.nil,le_rfl⟩
+  | cons one _ ih =>
+    obtain ⟨ks,tail,le⟩ := ih
+    cases one with
+    | @body _ _ part _ =>
+      exact ⟨(localTrace base initial l part).length :: ks,.cons rfl tail,Nat.add_le_add (le_refl _) le⟩
+    | @clear _ u _ j ys h argEq en run _ =>
+      subst u
+      obtain ⟨_,_,_,len,unique⟩ := RISCV64.discv5_zero.equal.termination _ _ _ _ en
+      rw [← (unique _ _ run).2,(clear_dest base (h.holds o)).2] at len
+      have bound := len.le
+      exact ⟨((clearEvents base).length + 762) :: ks,
+        .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
+    | @node _ u _ j ys h argEq en run _ =>
+      subst u
+      have len := (RISCV64.discv5_copy.equal.termination _ _ _ en).2.1 _ _ run
+      rw [Copy.RISCV64.output,(node_args base (h.holds o) a.node).length] at len
+      have bound := len.le
+      exact ⟨((nodeEvents base).length + 730) :: ks,
+        .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
+    | @message _ u _ j ys _ _ argEq en run _ =>
+      subst u
+      have bound := (message_total en).2 _ _ run
+      exact ⟨((messageEvents base).length + 9600) :: ks,
+        .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
+    | @send _ u _ j ys h argEq en run _ _ _ _ _ =>
+      subst u
+      have bound := (send_total en).2 _ _ run
+      exact ⟨((sendEvents base).length + SendMessage.RISCV64.instructionBound (c j) (sendCall _ base l.scratch.base (record l j.val).base)) :: ks,
+        .cons ⟨_,h,en,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
+    | @nonce _ u _ j ys h _ argEq en run _ =>
+      subst u
+      have len := (RISCV64.discv5_copy.equal.termination _ _ _ en).2.1 _ _ run
+      rw [Copy.RISCV64.output,(nonce_args base (h.holds o)).length] at len
+      have bound := len.le
+      exact ⟨((nonceEvents base).length + 86) :: ks,
+        .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
+
+theorem Entry.bounded (h : Entry c) {es} (run : Execution c es t) :
+    es.length ≤ 71 ∧ Budget c (es.map Event.steps).sum :=
+  ⟨run.length.trans_le (steps l (ramView p initial)),bounds h.origin (h.complete.2 _ _ run).1⟩
+
+
+end Discv5.RequestStart.RISCV64
