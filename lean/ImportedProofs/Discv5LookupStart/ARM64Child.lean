@@ -26,7 +26,7 @@ variable {c : Driver l i book d code initial}
 
 inductive ChildSafety (c : Driver l i book d code initial) :
     LookupStart.Op → State → Event → State → Prop where
-  | body {s t part} : ChildSafety c (.body part) s (.body (localTrace initial l part)) t
+  | body {s t part} (restore : part = .leave → t.mem = s.mem) : ChildSafety c (.body part) s (.body (localTrace initial l part)) t
   | done {s u t ys}
       (called : Handoff l code s u (childPC initial.pc .emit_done) (sitePC initial.pc 25))
       (args : DoneArgs l initial u)
@@ -52,6 +52,7 @@ inductive ChildSafety (c : Driver l i book d code initial) :
   | insert {s u t k n ys}
       (called : Handoff l code s u (childPC initial.pc .candidate_insert) (sitePC initial.pc 45))
       (args : InsertArgs l k n u)
+      (small : n < NodeFind.slotCount) (hit : (i.nodes n).marker = 1)
       (loans : Loans l k n u)
       (data : Scanned l i book d (reserve l code) k n u.mem)
       (entry : CandidateInsert.ARM64.Entry u)
@@ -62,6 +63,7 @@ inductive ChildSafety (c : Driver l i book d code initial) :
       (called : Handoff l code s u (childPC initial.pc .lookup_advance) (sitePC initial.pc 51))
       (args : LaunchArgs l k u)
       (data : Scanned l i book d (reserve l code) k NodeFind.slotCount u.mem)
+      (change : Mutation l (lookupArea l k) initial.mem u.mem)
       (entry : LookupAdvance.ARM64.Boundary (c.advance k u))
       (run : LookupAdvance.ARM64.Execution (c.advance k u) ys t)
       (grants : LookupAdvance.ARM64.RaceFree (c.advance k u) ys t)
@@ -71,7 +73,7 @@ inductive ChildSafety (c : Driver l i book d code initial) :
 theorem children {op event} (one : Audit c op s event t) :
     ChildSafety c op s event t := by
   cases one with
-  | body => exact .body
+  | body restore => exact .body restore
   | done call arg facts entry run =>
     have safe := ARM64.discv5_emit_done.equal.memorySafety _ _ _ _ entry run
     exact .done call arg facts entry run safe
@@ -81,13 +83,13 @@ theorem children {op event} (one : Audit c op s event t) :
   | copy call arg entry run =>
     have safe := ARM64.discv5_copy.equal.memorySafety _ _ _ entry run
     exact .copy call arg entry run safe.1
-  | insert call arg loans data entry run =>
+  | insert call arg small hit loans data entry run =>
     have safe := ARM64.discv5_candidate_insert.equal.memorySafety _ _ _ entry run
-    exact .insert call arg loans data entry run safe.1
-  | @advance _ u _ k ys call arg data entry run =>
+    exact .insert call arg small hit loans data entry run safe.1
+  | @advance _ u _ k ys call arg data change entry run =>
     have race := ARM64.discv5_lookup_advance.equal.concurrency
       l _ _ d (borrow l code) u (c.advance k u) entry ys t run
     have effects := ARM64.discv5_lookup_advance.equal.effects
       l _ _ d (borrow l code) u (c.advance k u) entry ys t run
-    exact .advance call arg data entry run race effects
+    exact .advance call arg data change entry run race effects
 end Discv5.LookupStart.ARM64

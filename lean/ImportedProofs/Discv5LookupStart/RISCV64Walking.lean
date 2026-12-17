@@ -49,7 +49,7 @@ theorem empty_rule (o : Start p base l i book d code initial) (bound : n < NodeF
   have pick : markerTarget (i.nodes n).marker = 52 := by
     simp [markerTarget,markerJump,miss]
   rw [pick] at pins
-  apply local_step path
+  apply local_step path (by intro h; cases h)
   simp only [Inv,InScan,same]
   exact ⟨pins,data.skip miss,prior⟩
 
@@ -66,7 +66,7 @@ theorem member_rule (o : Start p base l i book d code initial) (bound : n < Node
   have pick : markerTarget (i.nodes n).marker = 48 := by
     simp [markerTarget,markerJump,hit]
   rw [pick] at pins
-  apply local_step path
+  apply local_step path (by intro h; cases h)
   simp only [Inv,InScan,same]
   exact ⟨pins,data,prior⟩
 
@@ -76,7 +76,7 @@ theorem step_rule (o : Start p base l i book d code initial) (bound : n < NodeFi
     Total (Step c) (Audit c) (.body .step) s (Inv p base l i book d code initial (.scan k (n+1))) := by
   obtain ⟨h,data,prior⟩ := w
   obtain ⟨path,pins,same⟩ := step_next o bound h guard
-  apply local_step path
+  apply local_step path (by intro h; cases h)
   simp only [Inv,InScan,same]
   exact ⟨pins,data,prior⟩
 end Discv5.LookupStart.RISCV64

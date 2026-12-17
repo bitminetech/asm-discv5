@@ -29,7 +29,7 @@ theorem full_rule (o : Start l i book d code initial) (w : Inv l i book d code i
     Total (Step c) (Audit c) (.body .full) s (Inv l i book d code initial .leave) := by
   obtain ⟨h,out⟩ := w
   have path := (full_exit o.entry (h.cursor o guard)).1
-  exact local_step path ⟨⟨rfl,h.sp,h.work,h.fixed,h.live,h.frame,h.target⟩,out⟩
+  exact local_step path (by intro h; cases h) ⟨⟨rfl,h.sp,h.work,h.fixed,h.live,h.frame,h.target⟩,out⟩
 
 theorem leave_rule (o : Start l i book d code initial) (w : Inv l i book d code initial .leave s)
     (guard : Guard initial s)
@@ -37,7 +37,7 @@ theorem leave_rule (o : Start l i book d code initial) (w : Inv l i book d code 
     Total (Step c) (Audit c) (.body .leave) s (Inv l i book d code initial .done) := by
   obtain ⟨h,out⟩ := w
   obtain ⟨t,path,same,ret,_⟩ := leave o h guard read
-  apply local_step path
+  apply local_step path (fun _ => by rw [same])
   simp only [Inv,same]
   exact ⟨ret,out,h.text o⟩
 end Discv5.LookupStart.ARM64

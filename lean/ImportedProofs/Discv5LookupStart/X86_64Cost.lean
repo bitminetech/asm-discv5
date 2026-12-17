@@ -53,7 +53,7 @@ theorem bounds {xs es} (run : Chain (Audit auth c) xs s es t) :
   | cons one _ ih =>
     obtain ⟨ks,tail,le⟩ := ih
     cases one with
-    | @body _ _ part =>
+    | @body _ _ part _ =>
       exact ⟨(localTrace initial l part).length :: ks,.cons rfl tail,Nat.add_le_add (le_refl _) le⟩
     | @done _ u _ _ _ _ _ en run =>
       obtain ⟨_,_,_,bound,unique⟩ := X86_64.discv5_emit_done.equal.termination _ _ _ en
@@ -71,12 +71,12 @@ theorem bounds {xs es} (run : Chain (Audit auth c) xs s es t) :
       have bound := len.le
       exact ⟨((copyEvents initial.rip (top l)).length + 36) :: ks,
         .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @insert _ u _ _ _ _ _ _ _ _ en run =>
+    | @insert _ u _ _ _ _ _ _ _ _ _ _ en run =>
       obtain ⟨_,_,_,bound,_,_,_,unique⟩ := (X86_64.discv5_candidate_insert.equal.termination _ _ en).1
       rw [← (unique _ _ run).2] at bound
       exact ⟨((candidate_insertEvents initial.rip (top l)).length + 10000) :: ks,
         .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @advance _ u _ _ _ _ _ _ en run =>
+    | @advance _ u _ _ _ _ _ _ _ en run =>
       obtain ⟨ns,allow,bound⟩ := (en.env.bounded run).2
       exact ⟨((lookup_advanceEvents initial.rip (top l)).length + ns.sum) :: ks,
         .cons ⟨u,ns,allow,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩

@@ -52,7 +52,7 @@ theorem bounds {xs es} (run : Chain (Audit c) xs s es t) :
   | cons one _ ih =>
     obtain ⟨ks,tail,le⟩ := ih
     cases one with
-    | @body _ _ part =>
+    | @body _ _ part _ =>
       exact ⟨(localTrace initial l part).length :: ks,.cons rfl tail,Nat.add_le_add (le_refl _) le⟩
     | @done _ u _ _ _ _ _ en run =>
       obtain ⟨_,_,_,bound,unique⟩ := ARM64.discv5_emit_done.equal.termination _ _ en
@@ -71,12 +71,12 @@ theorem bounds {xs es} (run : Chain (Audit c) xs s es t) :
       have bound := len.le
       exact ⟨((copyEvents initial.pc).length + 28) :: ks,
         .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @insert _ u _ _ _ _ _ _ _ _ en run =>
+    | @insert _ u _ _ _ _ _ _ _ _ _ _ en run =>
       obtain ⟨_,_,_,bound,_,_,unique⟩ := ARM64.discv5_candidate_insert.equal.termination _ en
       rw [← (unique _ _ run).2] at bound
       exact ⟨((candidate_insertEvents initial.pc).length + 7000) :: ks,
         .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @advance _ u _ _ _ _ _ _ en run =>
+    | @advance _ u _ _ _ _ _ _ _ en run =>
       obtain ⟨ns,allow,bound⟩ := (en.env.bounded run).2
       exact ⟨((lookup_advanceEvents initial.pc).length + ns.sum) :: ks,
         .cons ⟨u,ns,allow,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩

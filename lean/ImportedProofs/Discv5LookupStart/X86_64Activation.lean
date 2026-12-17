@@ -36,6 +36,6 @@ theorem activate_rule (o : Start l i book d code initial) (w : Inv l i book d co
   have write : Store l (reserve l code) (byteView s.mem) (byteView t.mem) ((lookupArea l k).base+32) 8 1 :=
     RequestDispatch.X86_64.store8 s.mem ((lookupArea l k).base+32) 1
   have changed := activation_edit (k := k) o.space write
-  exact local_step (first.append second)
+  exact local_step (first.append second) (by intro h; cases h)
     ⟨pins,done,fun q b miss => (changed q b miss).trans (prior q b miss)⟩
 end Discv5.LookupStart.X86_64

@@ -38,7 +38,7 @@ variable {c : Driver p base l i book d code initial}
 
 inductive ChildSafety (c : Driver p base l i book d code initial) :
     LookupStart.Op → Machine → Event → Machine → Prop where
-  | body {s t part} : ChildSafety c (.body part) s (.body (localTrace base initial l part)) t
+  | body {s t part} (restore : part = .leave → (ramView p t) = (ramView p s)) : ChildSafety c (.body part) s (.body (localTrace base initial l part)) t
   | done {s u t ys}
       (called : Handoff p l code s u (childPC base .emit_done) (sitePC base 30))
       (args : DoneArgs l initial u)
@@ -69,6 +69,7 @@ inductive ChildSafety (c : Driver p base l i book d code initial) :
   | insert {s u t k n ys}
       (called : Handoff p l code s u (childPC base .candidate_insert) (sitePC base 52))
       (args : InsertArgs l k n u)
+      (small : n < NodeFind.slotCount) (hit : (i.nodes n).marker = 1)
       (loans : Loans p l k n u)
       (data : Scanned l i book d (reserve l code) k n (ramView p u))
       (entry : CandidateInsert.RISCV64.Entry p u (childPC base .candidate_insert))
@@ -79,6 +80,7 @@ inductive ChildSafety (c : Driver p base l i book d code initial) :
       (called : Handoff p l code s u (childPC base .lookup_advance) (sitePC base 58))
       (args : LaunchArgs l k u)
       (data : Scanned l i book d (reserve l code) k NodeFind.slotCount (ramView p u))
+      (change : Mutation l (lookupArea l k) (ramView p initial) (ramView p u))
       (entry : LookupAdvance.RISCV64.Boundary (c.advance k u))
       (run : LookupAdvance.RISCV64.Execution (c.advance k u) ys t)
       (grants : LookupAdvance.RISCV64.RaceFree (c.advance k u) ys t)
@@ -88,7 +90,7 @@ inductive ChildSafety (c : Driver p base l i book d code initial) :
 theorem children {op event} (one : Audit c op s event t) :
     ChildSafety c op s event t := by
   cases one with
-  | body => exact .body
+  | body restore => exact .body restore
   | done call arg facts entry run =>
     have safe := RISCV64.discv5_emit_done.equal.memorySafety _ _ _ _ _ _ entry run
     exact .done call arg facts entry run safe.1
@@ -98,13 +100,13 @@ theorem children {op event} (one : Audit c op s event t) :
   | copy call arg entry run =>
     have safe := RISCV64.discv5_copy.equal.memorySafety _ _ _ _ _ entry run
     exact .copy call arg entry run ⟨safe.1,safe.2.1,safe.2.2.1⟩
-  | insert call arg loans data entry run =>
+  | insert call arg small hit loans data entry run =>
     have safe := RISCV64.discv5_candidate_insert.equal.memorySafety _ _ _ _ _ entry run
-    exact .insert call arg loans data entry run safe.1
-  | @advance _ u _ k ys call arg data entry run =>
+    exact .insert call arg small hit loans data entry run safe.1
+  | @advance _ u _ k ys call arg data change entry run =>
     have race := RISCV64.discv5_lookup_advance.equal.concurrency
       p (childPC base .lookup_advance) l _ _ d (borrow l code) u (c.advance k u) entry ys t run
     have effects := RISCV64.discv5_lookup_advance.equal.effects
       p (childPC base .lookup_advance) l _ _ d (borrow l code) u (c.advance k u) entry ys t run
-    exact .advance call arg data entry run race effects
+    exact .advance call arg data change entry run race effects
 end Discv5.LookupStart.RISCV64

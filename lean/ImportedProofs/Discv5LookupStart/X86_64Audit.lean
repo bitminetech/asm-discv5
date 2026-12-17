@@ -28,7 +28,7 @@ def insertGrant (auth : MsgFinish.X86_64.Authority) : CandidateInsert.X86_64.Aut
 
 inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i book d code initial) :
     LookupStart.Op → Cpu → Event → Cpu → Prop where
-  | body {s t part} : Audit auth c (.body part) s (.body (localTrace initial l part)) t
+  | body {s t part} (restore : part = .leave → (byteView t.mem) = (byteView s.mem)) : Audit auth c (.body part) s (.body (localTrace initial l part)) t
   | done {s u t ys}
       (called : Handoff l code s u (childPC initial.rip .emit_done) (sitePC initial.rip 21))
       (args : DoneArgs l initial u)
@@ -51,6 +51,7 @@ inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i book d code 
   | insert {s u t k n ys}
       (called : Handoff l code s u (childPC initial.rip .candidate_insert) (sitePC initial.rip 39))
       (args : InsertArgs l k n u)
+      (small : n < NodeFind.slotCount) (hit : (i.nodes n).marker = 1)
       (loans : Loans l k n u)
       (data : Scanned l i book d (reserve l code) k n (byteView u.mem))
       (entry : CandidateInsert.X86_64.Entry (insertGrant auth) u)
@@ -60,6 +61,7 @@ inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i book d code 
       (called : Handoff l code s u (childPC initial.rip .lookup_advance) (sitePC initial.rip 45))
       (args : LaunchArgs l k u)
       (data : Scanned l i book d (reserve l code) k NodeFind.slotCount (byteView u.mem))
+      (change : Mutation l (lookupArea l k) (byteView initial.mem) (byteView u.mem))
       (entry : LookupAdvance.X86_64.Boundary auth (c.advance k u))
       (run : LookupAdvance.X86_64.Execution (c.advance k u) ys t) :
       Audit auth c (.advance k) s (.advance (lookup_advanceEvents initial.rip (top l)) ys) t
@@ -68,9 +70,10 @@ variable {c : Driver l i book d code initial}
 
 theorem local_step {part : Local} {post : Cpu → Prop}
     (path : Replay initial.rip (continuation initial) s (localTrace initial l part) t)
+    (restore : part = .leave → (byteView t.mem) = (byteView s.mem))
     (done : post t) :
     Total (Step c) (Audit auth c) (.body part) s post := by
-  refine Total.single (Step.body path rfl) ?_ .body done
+  refine Total.single (Step.body path rfl) ?_ (.body restore) done
   intro e u other
   cases other with
   | body alt length =>

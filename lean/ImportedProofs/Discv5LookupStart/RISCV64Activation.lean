@@ -52,6 +52,6 @@ theorem activate_rule (o : Start p base l i book d code initial) (w : Inv p base
   have write : Store l (reserve l code) (ramView p s) (ramView p t) ((lookupArea l k).base+32) 8 1 :=
     RequestDispatch.RISCV64.store8 s ((lookupArea l k).base+32) 1 map
   have changed := activation_edit (k := k) o.space write
-  exact local_step (first.append second)
+  exact local_step (first.append second) (by intro h; cases h)
     ⟨pins,done,fun q b miss => (changed q b miss).trans (prior q b miss)⟩
 end Discv5.LookupStart.RISCV64

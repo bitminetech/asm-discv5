@@ -27,7 +27,7 @@ variable {c : Driver l i book d code initial}
 
 inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i book d code initial) :
     LookupStart.Op → Cpu → Event → Cpu → Prop where
-  | body {s t part} : ChildSafety auth c (.body part) s (.body (localTrace initial l part)) t
+  | body {s t part} (restore : part = .leave → (byteView t.mem) = (byteView s.mem)) : ChildSafety auth c (.body part) s (.body (localTrace initial l part)) t
   | done {s u t ys}
       (called : Handoff l code s u (childPC initial.rip .emit_done) (sitePC initial.rip 21))
       (args : DoneArgs l initial u)
@@ -53,6 +53,7 @@ inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i book d
   | insert {s u t k n ys}
       (called : Handoff l code s u (childPC initial.rip .candidate_insert) (sitePC initial.rip 39))
       (args : InsertArgs l k n u)
+      (small : n < NodeFind.slotCount) (hit : (i.nodes n).marker = 1)
       (loans : Loans l k n u)
       (data : Scanned l i book d (reserve l code) k n (byteView u.mem))
       (entry : CandidateInsert.X86_64.Entry (insertGrant auth) u)
@@ -63,6 +64,7 @@ inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i book d
       (called : Handoff l code s u (childPC initial.rip .lookup_advance) (sitePC initial.rip 45))
       (args : LaunchArgs l k u)
       (data : Scanned l i book d (reserve l code) k NodeFind.slotCount (byteView u.mem))
+      (change : Mutation l (lookupArea l k) (byteView initial.mem) (byteView u.mem))
       (entry : LookupAdvance.X86_64.Boundary auth (c.advance k u))
       (run : LookupAdvance.X86_64.Execution (c.advance k u) ys t)
       (grants : LookupAdvance.X86_64.RaceFree auth (c.advance k u) ys t)
@@ -72,7 +74,7 @@ inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i book d
 theorem children {op event} (one : Audit auth c op s event t) :
     ChildSafety auth c op s event t := by
   cases one with
-  | body => exact .body
+  | body restore => exact .body restore
   | done call arg facts entry run =>
     have safe := X86_64.discv5_emit_done.equal.memorySafety _ _ _ _ _ entry run
     exact .done call arg facts entry run safe
@@ -82,13 +84,13 @@ theorem children {op event} (one : Audit auth c op s event t) :
   | copy call arg entry run =>
     have safe := X86_64.discv5_copy.equal.memorySafety _ _ _ _ entry run
     exact .copy call arg entry run safe.1
-  | insert call arg loans data entry run =>
+  | insert call arg small hit loans data entry run =>
     have safe := X86_64.discv5_candidate_insert.equal.memorySafety _ _ _ _ entry run
-    exact .insert call arg loans data entry run safe.1
-  | @advance _ u _ k ys call arg data entry run =>
+    exact .insert call arg small hit loans data entry run safe.1
+  | @advance _ u _ k ys call arg data change entry run =>
     have race := X86_64.discv5_lookup_advance.equal.concurrency
       l _ _ d (borrow l code) u auth (c.advance k u) entry ys t run
     have effects := X86_64.discv5_lookup_advance.equal.effects
       l _ _ d (borrow l code) u auth (c.advance k u) entry ys t run
-    exact .advance call arg data entry run race effects
+    exact .advance call arg data change entry run race effects
 end Discv5.LookupStart.X86_64

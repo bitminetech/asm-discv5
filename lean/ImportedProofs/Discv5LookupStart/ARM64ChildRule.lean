@@ -42,7 +42,7 @@ theorem insert_rule (o : Start l i book d code initial) (small : n < NodeFind.sl
     obtain ⟨rfl,rfl⟩ := alt.segment_unique path length
     obtain ⟨ret,progress⟩ := insert_post o parent called data small hit arg entry child
     have change := (insert_frame o called loans entry child).1
-    refine ⟨.insert called arg loans before entry child,ret,progress,?_⟩
+    refine ⟨.insert called arg small hit loans before entry child,ret,progress,?_⟩
     apply prior.slide _ (updates_inside o.space.valid k)
     exact fun q b miss => (change q b miss).trans (called.setup.same q b)
 
@@ -60,6 +60,7 @@ theorem launch_rule (o : Start l i book d code initial)
   cases other with
   | advance alt length child =>
     obtain ⟨rfl,rfl⟩ := alt.segment_unique path length
-    exact ⟨.advance called arg before entry child,
+    exact ⟨.advance called arg before
+        (fun q b miss => (called.setup.same q b).trans (prior q b miss)) entry child,
       launch_post parent.toSelected called data prior entry child⟩
 end Discv5.LookupStart.ARM64

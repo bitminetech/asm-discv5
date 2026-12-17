@@ -26,7 +26,7 @@ variable {c : Driver l i book d code initial}
 
 theorem enter_rule (o : Start l i book d code initial) :
     Total (Step c) (Audit c) (.body .enter) initial (Inv l i book d code initial (.search 0)) := by
-  exact local_step o.path ⟨o.head,o.origin,o.boot_save.same o.space⟩
+  exact local_step o.path (by intro h; cases h) ⟨o.head,o.origin,o.boot_save.same o.space⟩
 
 theorem skip_rule (o : Start l i book d code initial) (live : i.active k ≠ 0)
     (w : Inv l i book d code initial (.search k.val) s)
@@ -38,7 +38,7 @@ theorem skip_rule (o : Start l i book d code initial) (live : i.active k ≠ 0)
   change i.active k ≠ 0#64 at live
   have pick : activeNext (i.active k) = 18 := by simp [activeNext,live]
   rw [pick] at pins
-  apply local_step path
+  apply local_step path (by intro h; cases h)
   simp only [Inv,same]
   exact ⟨pins,before,stable⟩
 
@@ -53,7 +53,7 @@ theorem found_rule (o : Start l i book d code initial) (hit : vacant i = some k)
   change i.active k = 0#64 at flag
   have pick : activeNext (i.active k) = 26 := by simp [activeNext,flag]
   rw [pick] at pins
-  apply local_step path
+  apply local_step path (by intro h; cases h)
   simp only [Inv,same]
   exact ⟨⟨pins.toPinned,pins.loc⟩,hit,before,stable⟩
 
@@ -62,7 +62,7 @@ theorem advance_rule (o : Start l i book d code initial) (w : Inv l i book d cod
     Total (Step c) (Audit c) (.body .advance) s (Inv l i book d code initial (.search (k.val+1))) := by
   obtain ⟨h,before,stable⟩ := w
   obtain ⟨path,pins,same⟩ := advance_next o k.isLt h guard
-  apply local_step path
+  apply local_step path (by intro h; cases h)
   simp only [Inv,same]
   exact ⟨pins,before,stable⟩
 end Discv5.LookupStart.ARM64

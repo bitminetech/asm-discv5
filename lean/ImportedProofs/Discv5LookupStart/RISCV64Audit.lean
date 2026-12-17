@@ -36,7 +36,7 @@ open LookupAdvance (StateAt Identified lookupArea lookup_inside LookupEdit)
 
 inductive Audit (c : Driver p base l i book d code initial) :
     LookupStart.Op → Machine → Event → Machine → Prop where
-  | body {s t part} : Audit c (.body part) s (.body (localTrace base initial l part)) t
+  | body {s t part} (restore : part = .leave → (ramView p t) = (ramView p s)) : Audit c (.body part) s (.body (localTrace base initial l part)) t
   | done {s u t ys}
       (called : Handoff p l code s u (childPC base .emit_done) (sitePC base 30))
       (args : DoneArgs l initial u)
@@ -59,6 +59,7 @@ inductive Audit (c : Driver p base l i book d code initial) :
   | insert {s u t k n ys}
       (called : Handoff p l code s u (childPC base .candidate_insert) (sitePC base 52))
       (args : InsertArgs l k n u)
+      (small : n < NodeFind.slotCount) (hit : (i.nodes n).marker = 1)
       (loans : Loans p l k n u)
       (data : Scanned l i book d (reserve l code) k n (ramView p u))
       (entry : CandidateInsert.RISCV64.Entry p u (childPC base .candidate_insert))
@@ -68,6 +69,7 @@ inductive Audit (c : Driver p base l i book d code initial) :
       (called : Handoff p l code s u (childPC base .lookup_advance) (sitePC base 58))
       (args : LaunchArgs l k u)
       (data : Scanned l i book d (reserve l code) k NodeFind.slotCount (ramView p u))
+      (change : Mutation l (lookupArea l k) (ramView p initial) (ramView p u))
       (entry : LookupAdvance.RISCV64.Boundary (c.advance k u))
       (run : LookupAdvance.RISCV64.Execution (c.advance k u) ys t) :
       Audit c (.advance k) s (.advance (lookup_advanceEvents base) ys) t
@@ -76,9 +78,10 @@ variable {c : Driver p base l i book d code initial}
 
 theorem local_step {part : Local} {post : Machine → Prop}
     (path : BodyReplay base (link initial) s (localTrace base initial l part) t)
+    (restore : part = .leave → (ramView p t) = (ramView p s))
     (done : post t) :
     Total (Step c) (Audit c) (.body part) s post := by
-  refine Total.single (Step.body path rfl) ?_ .body done
+  refine Total.single (Step.body path rfl) ?_ (.body restore) done
   intro e u other
   cases other with
   | body alt length =>

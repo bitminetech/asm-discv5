@@ -55,14 +55,14 @@ theorem full_rule (_o : Start p base l i book d code initial) (w : Inv p base l 
       exact known
     · unfold branchState
       rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
-  exact local_step path ⟨move.pins h (read_put _ _ _),out⟩
+  exact local_step path (by intro h; cases h) ⟨move.pins h (read_put _ _ _),out⟩
 
 theorem leave_rule (o : Start p base l i book d code initial) (w : Inv p base l i book d code initial .leave s)
     (platform : ExitPlatform p initial s base) :
     Total (Step c) (Audit c) (.body .leave) s (Inv p base l i book d code initial .done) := by
   obtain ⟨h,out⟩ := w
   obtain ⟨t,path,same,ret,_⟩ := leave o h platform
-  apply local_step path
+  apply local_step path (fun _ => by unfold ramView view; rw [same])
   simp only [Inv,show ramView p t = ramView p s by unfold ramView view; rw [same]]
   exact ⟨ret,out,h.text o⟩
 end Discv5.LookupStart.RISCV64
