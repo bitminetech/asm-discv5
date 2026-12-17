@@ -40,7 +40,7 @@ def PublicationGrants (s t : State) (trace : EmitDone.ARM64.Transcript) : Prop :
 
 inductive ChildSafety (c : Driver l i peers d code initial) :
     LookupAdvance.Op → State → Event → State → Prop where
-  | body {s t part} :
+  | body {s t part} (keep : KeepQueue l s.mem t.mem) :
       ChildSafety c (.body part) s (.body (localTrace initial l i part)) t
   | distances {s u t pos ys cand}
       (called : Handoff l code s u (childPC initial.pc .lookup_distances) (sitePC initial.pc 49))
@@ -67,13 +67,14 @@ inductive ChildSafety (c : Driver l i peers d code initial) :
       (facts : QueueData l i u)
       (entry : EmitDone.ARM64.Entry i.capacity u)
       (run : EmitDone.ARM64.Completed u t ys)
+      (publication : Publication l i code u.mem t.mem)
       (grants : PublicationGrants u t ys) :
       ChildSafety c .done s (.done (emit_doneEvents initial.pc (lookupArea l i.lookup).base) ys) t
 
 theorem children {op event} (one : Audit c op s event t) :
     ChildSafety c op s event t := by
   cases one with
-  | body => exact .body
+  | body keep => exact .body keep
   | @distances _ u _ _ ys _ call arg here left right entry run =>
     have safe := ARM64.discv5_lookup_distances.equal.memorySafety u t ys entry run
     exact .distances call arg here left right entry run safe.1
@@ -83,8 +84,8 @@ theorem children {op event} (one : Audit c op s event t) :
     have effects := ARM64.discv5_request_start.equal.effects
       l _ _ (loan l code) u (c.request pos trial prior u) entry ys t run
     exact .request call first current entry run race.protectedOps race effects
-  | @done _ u _ ys call facts entry run =>
+  | @done _ u _ ys call facts entry run pub =>
     have safe := ARM64.discv5_emit_done.equal.memorySafety i.capacity u t ys entry run
-    exact .done call facts entry run safe
+    exact .done call facts entry run pub safe
 
 end Discv5.LookupAdvance.ARM64

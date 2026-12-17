@@ -46,7 +46,8 @@ theorem read_mark (o : Start l i peers d code initial)
     (read : t.mem.canRead ((candidateArea l i.lookup j).base+104) 8 = true) :
     ∃ v, Replay initial.pc (continuation initial) t (nonzeroTrace initial.pc (candidateArea l i.lookup j).base) v ∧
       Focus l i code initial j progress (sitePC initial.pc (nonzeroNext cand.state)) v ∧
-      Guard initial v ∧ Round l i peers initial.mem d code progress j.val v.mem := by
+      Guard initial v ∧ Round l i peers initial.mem d code progress j.val v.mem ∧
+      v.mem = s.mem := by
   have same := keep.data
   have flag : t.mem.read64 ((candidateArea l i.lookup j).base+104) = cand.state := by
     rw [same]
@@ -61,7 +62,7 @@ theorem read_mark (o : Start l i peers d code initial)
   have facts : Round l i peers initial.mem d code progress j.val v.mem := by
     rw [st.data]
     exact data
-  exact ⟨v,step,focus,gv,facts⟩
+  exact ⟨v,step,focus,gv,facts,st.data⟩
 
 theorem inspect (o : Start l i peers d code initial)
     (here : i.candidates[j.val]? = some cand)
@@ -72,7 +73,8 @@ theorem inspect (o : Start l i peers d code initial)
     (read : (seekAt initial.pc l i j s).mem.canRead ((candidateArea l i.lookup j).base+104) 8 = true) :
     ∃ t, Replay initial.pc (continuation initial) s (inspectEvents initial.pc l i j (eligible cand)) t ∧
       Focus l i code initial j progress (sitePC initial.pc (if eligible cand then limitNext (BitVec.ofNat 64 progress.pending) else 62)) t ∧
-      Round l i peers initial.mem d code progress j.val t.mem := by
+      Round l i peers initial.mem d code progress j.val t.mem ∧
+      t.mem = s.mem := by
   have early : j.val < i.candidates.length := by
     by_contra hn
     rw [List.getElem?_eq_none (Nat.le_of_not_gt hn)] at here

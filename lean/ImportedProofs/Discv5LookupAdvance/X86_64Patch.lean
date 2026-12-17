@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5LookupAdvance.Preserve
 import ImportedProofs.Discv5LookupAdvance.X86_64Exit
 namespace Discv5.LookupAdvance.X86_64
 open RequestDispatch
@@ -29,7 +30,8 @@ theorem clear_active (o : Start l i peers d code initial)
     let t := deactivate initial.rip (lookupArea l i.lookup).base s
     Replay initial.rip (continuation initial) s (deactivateTrace initial.rip (lookupArea l i.lookup).base) t ∧
       Pinned l i code initial (sitePC initial.rip 63) t ∧
-      Emitting l i d code (byteView initial.mem) (byteView t.mem) := by
+      Emitting l i d code (byteView initial.mem) (byteView t.mem) ∧
+      KeepQueue l (byteView s.mem) (byteView t.mem) := by
   let t := deactivate initial.rip (lookupArea l i.lookup).base s
   have cell : SendMessage.Within (activeField l i.lookup) l.stateArea := by
     have area := lookup_inside o.space.valid i.lookup
@@ -50,7 +52,7 @@ theorem clear_active (o : Start l i peers d code initial)
       h.fixed,h.live,?_,h.lookup⟩
     intro q hit outside
     exact (same q (.inl hit)).trans (h.frame q hit outside)
-  exact ⟨path,kept,closing.clear write⟩
+  exact ⟨path,kept,closing.clear write,edit_queue o.space (write.change o.space) cell⟩
 
 theorem set_pending (o : Start l i peers d code initial)
     (h : Focus l i code initial j progress (sitePC initial.rip 53) s)

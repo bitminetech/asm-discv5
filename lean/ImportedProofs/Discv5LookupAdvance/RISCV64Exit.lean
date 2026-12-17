@@ -62,7 +62,8 @@ theorem finish_scan (o : Start p base l i peers d code initial)
     (grant : WordRead p (put s .nextPC (fallPC base 41)) ((lookupArea l i.lookup).base+48)) :
     ∃ t, BodyReplay base (link initial) s (finishEvents base l i) t ∧
       Pinned p base l i code initial (sitePC base (finishSite progress)) t ∧
-      Round l i peers (ramView p initial) d code progress i.candidates.length (ramView p t) := by
+      Round l i peers (ramView p initial) d code progress i.candidates.length (ramView p t) ∧
+      (ramView p t) = (ramView p s) := by
   let n := BitVec.ofNat 64 i.candidates.length
   let u := askState base n n s
   have keep := travel_askState s base n n
@@ -72,6 +73,6 @@ theorem finish_scan (o : Start p base l i peers d code initial)
     (keep.total.trans h.totalReg) (keep.held.trans h.heldReg)
   have step := travel_outstandingState u base (BitVec.ofNat 64 progress.pending) (BitVec.ofNat 64 progress.held)
   have atEnd := step.pins (u := (sitePC base (finishSite progress))) cu (read_put _ _ _)
-  exact ⟨_,a.append last,atEnd.toPinned,data⟩
+  exact ⟨_,a.append last,atEnd.toPinned,data,rfl⟩
 
 end Discv5.LookupAdvance.RISCV64

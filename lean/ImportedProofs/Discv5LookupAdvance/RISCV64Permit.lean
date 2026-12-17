@@ -55,7 +55,7 @@ theorem checked_ops (o : Start p base l i peers d code initial) {op e}
     (run : Audit c op s e t) :
     Every (Authorized l (callerCode base).Contains) e.wrapper := by
   cases run with
-  | @body _ _ part =>
+  | @body _ _ part _ =>
     cases part with
     | enter => exact checked_enter o
     | index => exact checked_index o

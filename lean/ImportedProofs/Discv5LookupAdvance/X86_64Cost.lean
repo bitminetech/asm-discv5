@@ -50,7 +50,7 @@ theorem bounds {xs es} (run : Chain (Audit auth c) xs s es t) :
   | cons one _ ih =>
     obtain ⟨ks,tail,le⟩ := ih
     cases one with
-    | @body _ _ part =>
+    | @body _ _ part _ =>
       exact ⟨(localTrace initial l i part).length :: ks,.cons rfl tail,Nat.add_le_add (le_refl _) le⟩
     | @distances _ u _ _ _ _ _ _ _ _ _ en run =>
       obtain ⟨t,ys,w,bound,unique,_⟩ := X86_64.discv5_lookup_distances.equal.termination (distanceGrant auth) u en
@@ -62,7 +62,7 @@ theorem bounds {xs es} (run : Chain (Audit auth c) xs s es t) :
       obtain ⟨ns,allow,bound⟩ := (en.env.bounded run).2
       exact ⟨((request_startEvents initial.rip (outer l).base).length + ns.sum) :: ks,
         .cons ⟨u,ns,first,allow,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @done _ u _ _ _ _ en run =>
+    | @done _ u _ _ _ _ en run _ =>
       obtain ⟨_,_,_,bound,unique⟩ := X86_64.discv5_emit_done.equal.termination (doneGrant auth) i.capacity u en
       have eq := (unique _ _ run).2
       rw [← eq] at bound

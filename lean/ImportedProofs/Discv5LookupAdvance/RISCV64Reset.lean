@@ -43,7 +43,8 @@ theorem restart (o : Start p base l i peers d code initial)
     (grant : WordRead p (put s .nextPC (fallPC base 27)) ((lookupArea l i.lookup).base+48)) :
     ∃ t, BodyReplay base (link initial) s (resetEvents base l i) t ∧
       Searching p base l i code initial 0 (beginSearch i) (sitePC base 41) t ∧
-      Round l i peers (ramView p initial) d code (beginSearch i) 0 (ramView p t) := by
+      Round l i peers (ramView p initial) d code (beginSearch i) 0 (ramView p t) ∧
+      (ramView p t) = (ramView p s) := by
   let n := BitVec.ofNat 64 i.candidates.length
   let u := countState base n n s
   have keep := travel_countState s base n n
@@ -51,7 +52,7 @@ theorem restart (o : Start p base l i peers d code initial)
   rw [count_last] at cu
   obtain ⟨b',_⟩ := resetPass_run gu cu.pc
   have step := travel_resetPass u base
-  refine ⟨_,a.append b',⟨step.pins cu (read_put _ _ _),?_,?_,?_⟩,data⟩
+  refine ⟨_,a.append b',⟨step.pins cu (read_put _ _ _),?_,?_,?_⟩,data,rfl⟩
   · unfold resetPass
     rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     exact (read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _)

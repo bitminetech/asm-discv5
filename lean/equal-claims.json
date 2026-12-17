@@ -3219,6 +3219,53 @@
       "proofModule": "Equal.Discv5NodesSendRISCV64"
     },
     {
+      "function": "discv5_lookup_advance",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 312,
+      "localCalls": [
+        {"function": "discv5_lookup_distances", "offset": 192},
+        {"function": "discv5_request_start", "offset": 220},
+        {"function": "discv5_emit_done", "offset": 280}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5LookupAdvanceARM64",
+      "requirements": "Discv5.LookupAdvance.ARM64.requirements",
+      "proofModule": "Equal.Discv5LookupAdvanceARM64"
+    },
+    {
+      "function": "discv5_lookup_advance",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 246,
+      "localCalls": [
+        {"function": "discv5_lookup_distances", "offset": 137},
+        {"function": "discv5_request_start", "offset": 169},
+        {"function": "discv5_emit_done", "offset": 226}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5LookupAdvanceX86_64",
+      "requirements": "Discv5.LookupAdvance.X86_64.requirements",
+      "proofModule": "Equal.Discv5LookupAdvanceX86_64"
+    },
+    {
+      "function": "discv5_lookup_advance",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 248,
+      "localCalls": [
+        {"function": "discv5_lookup_distances", "offset": 152},
+        {"function": "discv5_request_start", "offset": 172},
+        {"function": "discv5_emit_done", "offset": 212}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5LookupAdvanceRISCV64",
+      "requirements": "Discv5.LookupAdvance.RISCV64.requirements",
+      "proofModule": "Equal.Discv5LookupAdvanceRISCV64"
+    },
+    {
       "function": "discv5_request_start",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

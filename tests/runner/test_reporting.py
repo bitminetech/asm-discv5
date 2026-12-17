@@ -382,6 +382,25 @@ class Reporting(unittest.TestCase):
             self.assertNotIn("EthLib.Cryptography.Hash.Keccak", translated)
             self.assertEqual(translated.replace("EthLibRouting.", "EthLib."), source.read_text())
 
+    def test_lookup_distance_uses_the_pinned_byte_order_reader(self):
+        root = Path("lookup")
+        generate = check["IMPORTED"]["lookup_distance_sources"]
+        modules = generate(ROOT, root)
+        self.assertEqual(modules, (Path("EthLib/Networking/Discv5/Distance.lean"),
+                                   Path("Reference/Discv5LogDistance.lean"),
+                                   Path("Proofs/Discv5LogDistanceEthLib.lean")))
+        for module in modules:
+            provider = ROOT / "lean/Imports/ethlib" if module == modules[0] else ROOT / "lean"
+            restored = (root / module).read_text().replace("EthLibPacket.Base.ByteOrder.ofBE",
+                                                           "Base.ByteOrder.ofBE")
+            self.assertEqual(restored.replace("EthLibPacket.", "EthLib."), (provider / module).read_text())
+        for pin in ("ethlib", "ethlib-packet"):
+            path = Path("lean/Imports") / pin / "EthLib/Base/ByteOrder.lean"
+            path.parent.mkdir(parents=True)
+            path.write_text(pin)
+        with self.assertRaisesRegex(ValueError, "ordinary ByteOrder pin"):
+            generate(Path.cwd(), root)
+
     def test_ping_uses_the_pinned_byte_order_reader(self):
         root = Path("ping")
         generate = check["IMPORTED"]["ping_load_be_sources"]
@@ -404,7 +423,7 @@ class Reporting(unittest.TestCase):
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
+                                 {"discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
                                   "discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
                                   "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
@@ -463,6 +482,20 @@ class Reporting(unittest.TestCase):
                 native, supplier, graph = check["IMPORTED"]["encode_plan"](
                     ROOT, isa, message=True, reply=True, talk=True, ping=True, nodes=True, pack=True)
                 self.assertIn(nodes["proofModule"], graph)
+                advance, = (c for c in owned if c["function"] == "discv5_lookup_advance")
+                self.assertNotIn(advance, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in advance["localCalls"]],
+                                 ["discv5_lookup_distances", "discv5_request_start", "discv5_emit_done"])
+                children, = (deps for c, deps in check["proof_order"](claims) if c == advance)
+                self.assertTrue({call["function"] for call in advance["localCalls"]} <=
+                                {c["function"] for c in children})
+                lookup_native, _, lookup_graph = check["IMPORTED"]["encode_plan"](
+                    ROOT, isa, message=True, requests=True, lookup=True)
+                self.assertIn(advance["expectedModule"], lookup_graph)
+                self.assertNotIn(advance["proofModule"], lookup_graph)
+                self.assertIn(f"Equal.Discv5RequestStart{isa.upper()}", lookup_graph)
+                for name in ("LookupDistances", "EmitDone"):
+                    self.assertIn(f"Equal.Discv5{name}{isa.upper()}", lookup_native)
                 request_native, _, request_graph = check["IMPORTED"]["encode_plan"](
                     ROOT, isa, message=True, requests=True)
                 self.assertIn(sender["proofModule"], request_graph)

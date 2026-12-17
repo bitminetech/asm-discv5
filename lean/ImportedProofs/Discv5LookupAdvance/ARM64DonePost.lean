@@ -35,11 +35,12 @@ theorem done_post {ys : EmitDone.ARM64.Transcript}
     (state : Emitting l i d code initial.mem s.mem)
     (facts : QueueData l i u)
     (entry : EmitDone.ARM64.Entry i.capacity u) (run : EmitDone.ARM64.Completed u t ys) :
-    Pinned l i code initial (sitePC initial.pc 71) t ∧ Outcome l i peers d code initial.mem t.mem (reference i) := by
+    Pinned l i code initial (sitePC initial.pc 71) t ∧ Outcome l i peers d code initial.mem t.mem (reference i) ∧
+      Publication l i code u.mem t.mem := by
   have ready := state.ready.keep call.setup
   have result := ARM64.discv5_emit_done.equal.reference i.capacity u t ys entry run
   have write := publication o call facts ready result
   have pass := call.resume o.space (done_return entry run) (publish_text ready write)
-  exact ⟨pass.pins parent,state.done call.setup write⟩
+  exact ⟨pass.pins parent,state.done call.setup write,write⟩
 
 end Discv5.LookupAdvance.ARM64

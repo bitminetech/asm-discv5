@@ -36,7 +36,7 @@ variable {j : Fin 16} {cand : Candidate} {progress : Progress}
 
 inductive Audit (c : Driver p base l i peers d code initial) :
     LookupAdvance.Op → Machine → Event → Machine → Prop where
-  | body {s t part} :
+  | body {s t part} (keep : KeepQueue l (ramView p s) (ramView p t)) :
       Audit c (.body part) s (.body (localTrace base initial l i part)) t
   | distances {s u t pos ys cand}
       (called : Handoff p l code s u (childPC base .lookup_distances) (sitePC base 54))
@@ -58,15 +58,17 @@ inductive Audit (c : Driver p base l i peers d code initial) :
       (called : Handoff p l code s u (childPC base .emit_done) (sitePC base 76))
       (facts : QueueData p l i u)
       (entry : EmitDone.RISCV64.Entry p i.capacity u (childPC base .emit_done))
-      (run : EmitDone.RISCV64.Completed (childPC base .emit_done) u t ys) :
+      (run : EmitDone.RISCV64.Completed (childPC base .emit_done) u t ys)
+      (publication : Publication l i code (ramView p u) (ramView p t)) :
       Audit c .done s (.done (emit_doneEvents base (lookupArea l i.lookup).base) ys) t
 
 variable {c : Driver p base l i peers d code initial}
 
 theorem local_step {part : Local} {post : Machine → Prop}
-    (path : BodyReplay base (link initial) s (localTrace base initial l i part) t) (done : post t) :
+    (path : BodyReplay base (link initial) s (localTrace base initial l i part) t)
+    (keep : KeepQueue l (ramView p s) (ramView p t)) (done : post t) :
     Total (Step c) (Audit c) (.body part) s post := by
-  refine Total.single (Step.body path rfl) ?_ .body done
+  refine Total.single (Step.body path rfl) ?_ (.body keep) done
   intro e u other
   cases other with
   | body alt length =>

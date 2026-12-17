@@ -64,7 +64,8 @@ theorem count_one {acc : Nat} (o : Start p base l i peers d code initial)
     (read : WordRead p (put (probeAt base l i j s) .nextPC (fallPC base 33)) ((candidateArea l i.lookup j).base+104)) :
     ∃ t, BodyReplay base (link initial) s (tallyEvents base l i j (asked cand)) t ∧
       Counting p base l i code initial (j.val+1) (counted acc cand) t ∧
-      Round l i peers (ramView p initial) d code (beginSearch i) 0 (ramView p t) := by
+      Round l i peers (ramView p initial) d code (beginSearch i) 0 (ramView p t) ∧
+      (ramView p t) = (ramView p s) := by
   have early : j.val < i.candidates.length := by
     by_contra hn
     rw [List.getElem?_eq_none (Nat.le_of_not_gt hn)] at here
@@ -79,6 +80,6 @@ theorem count_one {acc : Nat} (o : Start p base l i peers d code initial)
   obtain ⟨e,last,final⟩ := increment_index o cv pos total gv
   refine ⟨_,a.append (b'.append e),last,?_⟩
   rw [final,eq,same]
-  exact data
+  exact ⟨data,rfl⟩
 
 end Discv5.LookupAdvance.RISCV64

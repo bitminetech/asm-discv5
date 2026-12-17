@@ -32,7 +32,7 @@ def PublicationGrants (g : EmitDone.X86_64.Grants) (s _t : Cpu) (trace : EmitDon
 
 inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i peers d code initial) :
     LookupAdvance.Op → Cpu → Event → Cpu → Prop where
-  | body {s t part} :
+  | body {s t part} (keep : KeepQueue l (byteView s.mem) (byteView t.mem)) :
       ChildSafety auth c (.body part) s (.body (localTrace initial l i part)) t
   | distances {s u t pos ys cand}
       (called : Handoff l code s u (childPC initial.rip .lookup_distances) (sitePC initial.rip 43))
@@ -59,13 +59,14 @@ inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i peers 
       (facts : QueueData l i u)
       (entry : EmitDone.X86_64.Entry (doneGrant auth) i.capacity u)
       (run : EmitDone.X86_64.Completed u t ys)
+      (publication : Publication l i code (byteView u.mem) (byteView t.mem))
       (grants : PublicationGrants (doneGrant auth) u t ys) :
       ChildSafety auth c .done s (.done (emit_doneEvents initial.rip (outer l).base (lookupArea l i.lookup).base) ys) t
 
 theorem children {op event} (one : Audit auth c op s event t) :
     ChildSafety auth c op s event t := by
   cases one with
-  | body => exact .body
+  | body keep => exact .body keep
   | @distances _ u _ _ ys _ call arg here left right entry run =>
     have safe := X86_64.discv5_lookup_distances.equal.memorySafety (distanceGrant auth) u t ys entry run
     exact .distances call arg here left right entry run safe.1
@@ -75,8 +76,8 @@ theorem children {op event} (one : Audit auth c op s event t) :
     have effects := X86_64.discv5_request_start.equal.effects
       l _ _ (loan l code) u auth (c.request pos trial prior u) entry ys t run
     exact .request call first current entry run race.protectedOps race effects
-  | @done _ u _ ys call facts entry run =>
+  | @done _ u _ ys call facts entry run pub =>
     have safe := X86_64.discv5_emit_done.equal.memorySafety (doneGrant auth) i.capacity u t ys entry run
-    exact .done call facts entry run safe
+    exact .done call facts entry run pub safe
 
 end Discv5.LookupAdvance.X86_64

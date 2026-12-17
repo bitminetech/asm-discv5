@@ -31,30 +31,30 @@ theorem running_rule (o : Start l i peers d code initial)
     (waits : ¬progress.complete) (live : ¬(i.pending = 0 ∧ i.fresh = []))
     (order : progress.log = attempts i) :
     Total (Step c) (Audit auth c) (.body .finish) s (Inv l i peers d code initial .leave) := by
-  obtain ⟨t,path,ct,data⟩ := finish_scan o w.1 w.2 guard
+  obtain ⟨t,path,ct,data,keep⟩ := finish_scan o w.1 w.2 guard
   rw [still_running fit o.validInput.1 waits] at ct
-  exact local_step path ⟨ct,data.running onFlag waits live order⟩
+  exact local_step path (equal_queue o.space.valid keep) ⟨ct,data.running onFlag waits live order⟩
 
 theorem finished_rule (o : Start l i peers d code initial)
     (w : Inv l i peers d code initial (.query i.candidates.length progress) s) (guard : Guard initial s)
     (onFlag : i.active ≠ 0) (empty : progress.complete)
     (retire : i.pending = 0 ∧ i.fresh = []) (quiet : progress.log = []) :
     Total (Step c) (Audit auth c) (.body .finish) s (Inv l i peers d code initial .clear) := by
-  obtain ⟨t,path,ct,data⟩ := finish_scan o w.1 w.2 guard
+  obtain ⟨t,path,ct,data,keep⟩ := finish_scan o w.1 w.2 guard
   rw [all_done empty] at ct
-  exact local_step path ⟨ct,data.closing onFlag retire quiet o.state o.cap o.used⟩
+  exact local_step path (equal_queue o.space.valid keep) ⟨ct,data.closing onFlag retire quiet o.state o.cap o.used⟩
 
 theorem clear_rule (o : Start l i peers d code initial)
     (w : Inv l i peers d code initial .clear s) (guard : Guard initial s) :
     Total (Step c) (Audit auth c) (.body .clear) s (Inv l i peers d code initial .emit) := by
-  obtain ⟨path,ct,data⟩ := clear_active o w.1 w.2 guard
-  exact local_step path ⟨ct,data⟩
+  obtain ⟨path,ct,data,keep⟩ := clear_active o w.1 w.2 guard
+  exact local_step path keep ⟨ct,data⟩
 
 theorem leave_rule (o : Start l i peers d code initial)
     (w : Inv l i peers d code initial .leave s) (guard : Guard initial s) :
     Total (Step c) (Audit auth c) (.body .leave) s (Inv l i peers d code initial .done) := by
   obtain ⟨t,path,same,ret,_⟩ := leave o w.1 guard
-  refine local_step path ⟨ret,?_⟩
+  refine local_step path (equal_queue o.space.valid (by rw [same])) ⟨ret,?_⟩
   rw [same]
   exact ⟨w.2,w.1.text o⟩
 

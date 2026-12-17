@@ -46,7 +46,8 @@ theorem count_one {acc : Nat} (o : Start l i peers d code initial)
     (read : (probeAt initial.pc l i j s).mem.canRead ((candidateArea l i.lookup j).base+104) 8 = true) :
     ∃ t, Replay initial.pc (continuation initial) s (tallyEvents initial.pc l i j (asked cand)) t ∧
       Counting l i code initial (j.val+1) (counted acc cand) t ∧
-      Round l i peers initial.mem d code (beginSearch i) 0 t.mem := by
+      Round l i peers initial.mem d code (beginSearch i) 0 t.mem ∧
+      t.mem = s.mem := by
   have early : j.val < i.candidates.length := by
     by_contra hn
     rw [List.getElem?_eq_none (Nat.le_of_not_gt hn)] at here
@@ -61,6 +62,6 @@ theorem count_one {acc : Nat} (o : Start l i peers d code initial)
   obtain ⟨e,last,final⟩ := increment_index o cv pos total gv
   refine ⟨_,a.append (b'.append e),last,?_⟩
   rw [final,eq,same]
-  exact data
+  exact ⟨data,rfl⟩
 
 end Discv5.LookupAdvance.ARM64

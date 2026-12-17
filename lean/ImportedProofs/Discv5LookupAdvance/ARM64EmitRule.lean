@@ -41,6 +41,7 @@ theorem emit_rule (o : Start l i peers d code initial)
   cases other with
   | done alt length child =>
     obtain ⟨rfl,rfl⟩ := alt.segment_unique path length
-    exact ⟨.done call facts entry child,done_post o parent call pending facts entry child⟩
+    obtain ⟨ret,out,publication⟩ := done_post o parent call pending facts entry child
+    exact ⟨.done call facts entry child publication,ret,out⟩
 
 end Discv5.LookupAdvance.ARM64

@@ -2037,10 +2037,17 @@ discv5_lookup_advance(scratch, lookup) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `lookup` | state | `Lookup` |
 
+### Caller must
+
+- Supply one of the four lookup slots. For an active lookup, supply the target, the completion count and at most 16 candidates in nearest-first order with their current states and valid peer data. Keep the free request slots in table order.
+- Supply live transport state, current time, sessions, generator, the action buffer at offset 24 and at least 65536 accessible scratch bytes. Own the borrowed regions and exclude conflicting accesses until return.
+- Treat lookup inputs, available request slots, queue geometry, encoding choices and public send parameters as public. Protect keys, request counters, randomness and unused storage. The caller controls invocation and use of the results.
+
 ### Function does
 
-- Asks the closest new candidates first.
-- Ends the lookup with LOOKUP_DONE when nothing is pending and nothing is new.
+- Leaves an inactive lookup unchanged. For an active lookup, [counts pending requests and scans candidates in order](../../lean/Reference/Discv5LookupAdvance.lean). While fewer than three requests are pending, computes the distances and tries to start a FINDNODE request for each new candidate.
+- Marks a candidate pending only after a successful allocation. A full request table leaves that candidate new and the scan continues.
+- Clears the active flag when no requests are pending and no new candidates remain. Appends the 56-byte LOOKUP_DONE record if the action queue has room. Otherwise the lookup still ends and the queue stays unchanged.
 
 ### Function never
 
@@ -2049,6 +2056,7 @@ discv5_lookup_advance(scratch, lookup) -> nothing
 ### Limits
 
 - Stack of its own: 80 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Including nested calls, reserve 4192 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4272 bytes on ARM64 or 4400 bytes on RISC-V.
 
 ### ABI
 
@@ -2056,6 +2064,12 @@ discv5_lookup_advance(scratch, lookup) -> nothing
 - Symbol: `discv5_lookup_advance`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `lookup`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5LookupAdvanceARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5LookupAdvanceX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5LookupAdvanceRISCV64.lean) covers Linux.
 
 ## Function `discv5_lookup_start`
 

@@ -1515,6 +1515,29 @@ def reply_scalar_source(trusted, root):
     return relative
 
 
+def lookup_distance_sources(trusted, root):
+    """Keep the distance reader and its node-ID conversion on one ordinary pin."""
+    imports = trusted / "lean/Imports"
+    module = Path("EthLib/Base/ByteOrder.lean")
+    if (imports / "ethlib" / module).read_bytes() != (imports / "ethlib-packet" / module).read_bytes():
+        raise ValueError("LookupAdvance needs the ordinary ByteOrder pin in the Packet namespace")
+    sources = (Path("EthLib/Networking/Discv5/Distance.lean"),
+               Path("Reference/Discv5LogDistance.lean"), Path("Proofs/Discv5LogDistanceEthLib.lean"))
+    for relative in sources:
+        provider = imports / "ethlib" if relative == sources[0] else trusted / "lean"
+        source = (provider / relative).read_text()
+        if "EthLib.Base.ByteOrder" not in source:
+            raise ValueError(f"unexpected distance imports in {relative}")
+        if relative == sources[0]:
+            if source.count("Base.ByteOrder.ofBE") != 2:
+                raise ValueError("unexpected EthLib distance reader")
+            source = source.replace("Base.ByteOrder.ofBE", "EthLibPacket.Base.ByteOrder.ofBE")
+        output = root / relative
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(source.replace("EthLib.Base.ByteOrder", "EthLibPacket.Base.ByteOrder"))
+    return sources
+
+
 def ping_load_be_sources(trusted, root):
     """Keep ItemUInt and the RLP scalar reader on the same pinned ofBE."""
     imports = trusted / "lean/Imports"
@@ -1534,7 +1557,7 @@ def ping_load_be_sources(trusted, root):
     return sources
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1547,6 +1570,12 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if lookup:
+        if not requests:
+            raise ValueError("LookupAdvance needs the RequestStart provider")
+        todo.append(f"Requirements.Discv5LookupAdvance{arch}")
+        joint.update((f"Equal.Discv5RequestStart{arch}", f"Requirements.Discv5RequestStart{arch}"))
+        native.update(f"Equal.Discv5{name}{arch}" for name in ("LookupDistances", "EmitDone"))
     if requests:
         if not message:
             raise ValueError("RequestStart and RequestsResend need the SendMessage provider")
@@ -1608,7 +1637,7 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False):
+                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1640,7 +1669,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
 
     if encoder:
         _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes,
-                                         pack=pack, requests=requests)
+                                         pack=pack, requests=requests, lookup=lookup)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1742,6 +1771,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                            str(translated / relative)], check=True)
         for enabled, directory, prepare in (
                 (ping, "ping-load-be", ping_load_be_sources),
+                (lookup, "lookup-distance", lookup_distance_sources),
                 (use_supplier, "routing-keccak", routing_keccak_sources)):
             if not enabled:
                 continue
@@ -1780,7 +1810,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                                            leaf["requirements"], consumer], check=True)
         consumers = [name for name, enabled in (
             ("OnTalkReq", talk), ("OnPing", ping), ("NodesSend", nodes), ("NodesPack", pack),
-            ("RequestStart", requests), ("RequestsResend", requests)) if enabled]
+            ("RequestStart", requests), ("RequestsResend", requests), ("LookupAdvance", lookup)) if enabled]
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
         for name in consumers:
@@ -1793,6 +1823,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                            check=True)
         subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
                                        lean_path, path, isa,
+                                       *(["--lookup"] if lookup else []),
                                        *(["--requests"] if requests else []),
                                        *(["--nodes"] if nodes else []),
                                        "--ping" if ping else "--talk" if talk or nodes else "--reply" if reply else

@@ -76,9 +76,9 @@ theorem every_trace (same : Comparable c c')
         rw [eq]
   | done =>
     cases first with
-    | @done _ u _ _ h facts en run =>
+    | @done _ u _ _ h facts en run _ =>
       cases second with
-      | @done _ u' _ _ h' facts' en' run' =>
+      | @done _ u' _ _ h' facts' en' run' _ =>
         have pub : EmitDone.RISCV64.SamePublic p p u u' :=
           ⟨(by rw [stackPointer,stackPointer,h.sp,h'.sp]),(h.back.trans h'.back.symm),facts.scratch.trans facts'.scratch.symm,
               facts.target.trans facts'.target.symm,

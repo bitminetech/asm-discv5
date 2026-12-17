@@ -41,9 +41,9 @@ theorem skip_rule (o : Start p base l i peers d code initial)
     (grant : WordRead p (put s .nextPC (fallPC base 41)) ((lookupArea l i.lookup).base+48))
     (read : WordRead p (put (seekAt base l i j s) .nextPC (fallPC base 47)) ((candidateArea l i.lookup j).base+104)) :
     Total (Step c) (Audit c) (.body (.inspect j.val false)) s (Inv p base l i peers d code initial (.next j progress)) := by
-  obtain ⟨t,path,ct,data⟩ := inspect o here w.1 w.2 guard grant read
+  obtain ⟨t,path,ct,data,keep⟩ := inspect o here w.1 w.2 guard grant read
   rw [fresh] at path ct
-  apply local_step (t := t) _ ⟨ct.toSearching,data.skip⟩
+  apply local_step (t := t) _ (equal_queue o.space.valid keep) ⟨ct.toSearching,data.skip⟩
   rw [localTrace,slot_val]
   exact path
 
@@ -54,10 +54,10 @@ theorem limit_rule (o : Start p base l i peers d code initial)
     (grant : WordRead p (put s .nextPC (fallPC base 41)) ((lookupArea l i.lookup).base+48))
     (read : WordRead p (put (seekAt base l i j s) .nextPC (fallPC base 47)) ((candidateArea l i.lookup j).base+104)) :
     Total (Step c) (Audit c) (.body (.inspect j.val true)) s (Inv p base l i peers d code initial (.delayed j progress)) := by
-  obtain ⟨t,path,ct,data⟩ := inspect o here w.1 w.2 guard grant read
+  obtain ⟨t,path,ct,data,keep⟩ := inspect o here w.1 w.2 guard grant read
   rw [fresh] at path ct
   rw [if_pos rfl,limit_choice fit.1,if_pos cap] at ct
-  apply local_step (t := t) _ ⟨ct.toSearching,data⟩
+  apply local_step (t := t) _ (equal_queue o.space.valid keep) ⟨ct.toSearching,data⟩
   rw [localTrace,slot_val]
   exact path
 
@@ -68,10 +68,10 @@ theorem select_rule (o : Start p base l i peers d code initial)
     (grant : WordRead p (put s .nextPC (fallPC base 41)) ((lookupArea l i.lookup).base+48))
     (read : WordRead p (put (seekAt base l i j s) .nextPC (fallPC base 47)) ((candidateArea l i.lookup j).base+104)) :
     Total (Step c) (Audit c) (.body (.inspect j.val true)) s (Inv p base l i peers d code initial (.distance j progress cand)) := by
-  obtain ⟨t,path,ct,data⟩ := inspect o here w.1 w.2 guard grant read
+  obtain ⟨t,path,ct,data,keep⟩ := inspect o here w.1 w.2 guard grant read
   rw [fresh] at path ct
   rw [if_pos rfl,limit_choice (show progress.pending ≤ 16 by omega),if_neg (Nat.not_le_of_gt cap)] at ct
-  apply local_step (t := t) _ ⟨ct,here,fresh,data⟩
+  apply local_step (t := t) _ (equal_queue o.space.valid keep) ⟨ct,here,fresh,data⟩
   rw [localTrace,slot_val]
   exact path
 

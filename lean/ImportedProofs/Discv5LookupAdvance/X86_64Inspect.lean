@@ -46,7 +46,8 @@ theorem read_mark (o : Start l i peers d code initial)
     (data : Round l i peers (byteView initial.mem) d code progress j.val (byteView s.mem)) :
     ∃ v, Replay initial.rip (continuation initial) t (nonzeroTrace initial.rip (candidateArea l i.lookup j).base) v ∧
       Focus l i code initial j progress (sitePC initial.rip (nonzeroNext cand.state)) v ∧
-      Guard initial v ∧ Round l i peers (byteView initial.mem) d code progress j.val (byteView v.mem) := by
+      Guard initial v ∧ Round l i peers (byteView initial.mem) d code progress j.val (byteView v.mem) ∧
+      (byteView v.mem) = (byteView s.mem) := by
   have same := keep.data
   have flag : (byteView t.mem).read64 ((candidateArea l i.lookup j).base+104) = cand.state := by
     rw [same]
@@ -64,7 +65,7 @@ theorem read_mark (o : Start l i peers d code initial)
   have facts : Round l i peers (byteView initial.mem) d code progress j.val (byteView v.mem) := by
     rw [st.data]
     exact data
-  exact ⟨v,step,focus,gv,facts⟩
+  exact ⟨v,step,focus,gv,facts,st.data⟩
 
 theorem inspect (o : Start l i peers d code initial)
     (here : i.candidates[j.val]? = some cand)
@@ -73,7 +74,8 @@ theorem inspect (o : Start l i peers d code initial)
     (guard : Guard initial s) :
     ∃ t, Replay initial.rip (continuation initial) s (inspectEvents initial.rip l i j (eligible cand)) t ∧
       Focus l i code initial j progress (sitePC initial.rip (if eligible cand then limitNext (BitVec.ofNat 64 progress.pending) else 57)) t ∧
-      Round l i peers (byteView initial.mem) d code progress j.val (byteView t.mem) := by
+      Round l i peers (byteView initial.mem) d code progress j.val (byteView t.mem) ∧
+      (byteView t.mem) = (byteView s.mem) := by
   have early : j.val < i.candidates.length := by
     by_contra hn
     rw [List.getElem?_eq_none (Nat.le_of_not_gt hn)] at here

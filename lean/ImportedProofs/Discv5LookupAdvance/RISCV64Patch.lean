@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5LookupAdvance.Preserve
 import ImportedProofs.Discv5LookupAdvance.RISCV64Exit
 noncomputable section
 
@@ -46,7 +47,8 @@ theorem clear_active (o : Start p base l i peers d code initial)
     let t := deactivate p base (lookupArea l i.lookup).base s
     BodyReplay base (link initial) s (deactivateTrace base (lookupArea l i.lookup).base) t ∧
       Pinned p base l i code initial (sitePC base 72) t ∧
-      Emitting l i d code (ramView p initial) (ramView p t) := by
+      Emitting l i d code (ramView p initial) (ramView p t) ∧
+      KeepQueue l (ramView p s) (ramView p t) := by
   let t := deactivate p base (lookupArea l i.lookup).base s
   have cell : SendMessage.Within (activeField l i.lookup) l.stateArea := by
     have area := lookup_inside o.space.valid i.lookup
@@ -66,7 +68,7 @@ theorem clear_active (o : Start p base l i peers d code initial)
       rw [read_put,fallPC,pc_add base 71 72 _ rfl]
     intro q hit
     exact (same q (.inl hit)).trans (h.frame q hit)
-  exact ⟨path,kept,closing.clear write⟩
+  exact ⟨path,kept,closing.clear write,edit_queue o.space (write.change o.space) cell⟩
 
 theorem set_pending (o : Start p base l i peers d code initial)
     (h : Focus p base l i code initial j progress (sitePC base 62) s)

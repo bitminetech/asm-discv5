@@ -31,7 +31,8 @@ theorem restart (o : Start l i peers d code initial)
     (grant : s.mem.canRead ((lookupArea l i.lookup).base+48) 8 = true) :
     ∃ t, Replay initial.pc (continuation initial) s (resetEvents initial.pc l i) t ∧
       Searching l i code initial 0 (beginSearch i) (sitePC initial.pc 35) t ∧
-      Round l i peers initial.mem d code (beginSearch i) 0 t.mem := by
+      Round l i peers initial.mem d code (beginSearch i) 0 t.mem ∧
+      t.mem = s.mem := by
   let n := BitVec.ofNat 64 i.candidates.length
   let u := countState initial.pc n n s
   have keep := travel_countState s initial.pc n n
@@ -39,6 +40,6 @@ theorem restart (o : Start l i peers d code initial)
   rw [count_last] at cu
   obtain ⟨b',ct⟩ := resetPass_run o.entry (cu.toPinned.cursor o guard)
   have step := travel_resetPass u initial.pc
-  refine ⟨_,a.append b',⟨step.pins cu ct.pc,rfl,h.totalReg,rfl⟩,data⟩
+  refine ⟨_,a.append b',⟨step.pins cu ct.pc,rfl,h.totalReg,rfl⟩,data,rfl⟩
 
 end Discv5.LookupAdvance.ARM64

@@ -61,7 +61,8 @@ theorem read_mark (_o : Start p base l i peers d code initial)
     (read : WordRead p (put t .nextPC (fallPC base 47)) ((candidateArea l i.lookup j).base+104)) :
     ∃ v, BodyReplay base (link initial) t (nonzeroTrace base (candidateArea l i.lookup j).base) v ∧
       Focus p base l i code initial j progress (sitePC base (nonzeroNext cand.state)) v ∧
-      Guard p base initial v ∧ Round l i peers (ramView p initial) d code progress j.val (ramView p v) := by
+      Guard p base initial v ∧ Round l i peers (ramView p initial) d code progress j.val (ramView p v) ∧
+      (ramView p v) = (ramView p s) := by
   have same := keep.data p
   have flag : (ramView p t).read64 ((candidateArea l i.lookup j).base+104) = cand.state := by
     rw [same]
@@ -82,7 +83,7 @@ theorem read_mark (_o : Start p base l i peers d code initial)
   have facts : Round l i peers (ramView p initial) d code progress j.val (ramView p v) := by
     rw [st.data p]
     exact data
-  exact ⟨v,step,focus,gv,facts⟩
+  exact ⟨v,step,focus,gv,facts,st.data p⟩
 
 theorem inspect (o : Start p base l i peers d code initial)
     (here : i.candidates[j.val]? = some cand)
@@ -93,7 +94,8 @@ theorem inspect (o : Start p base l i peers d code initial)
     (read : WordRead p (put (seekAt base l i j s) .nextPC (fallPC base 47)) ((candidateArea l i.lookup j).base+104)) :
     ∃ t, BodyReplay base (link initial) s (inspectEvents base l i j (eligible cand)) t ∧
       Focus p base l i code initial j progress (sitePC base (if eligible cand then limitNext (BitVec.ofNat 64 progress.pending) else 67)) t ∧
-      Round l i peers (ramView p initial) d code progress j.val (ramView p t) := by
+      Round l i peers (ramView p initial) d code progress j.val (ramView p t) ∧
+      (ramView p t) = (ramView p s) := by
   have early : j.val < i.candidates.length := by
     by_contra hn
     rw [List.getElem?_eq_none (Nat.le_of_not_gt hn)] at here

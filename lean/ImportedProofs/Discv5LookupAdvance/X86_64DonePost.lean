@@ -38,11 +38,12 @@ theorem done_post {ys : EmitDone.X86_64.Transcript}
     (state : Emitting l i d code (byteView initial.mem) (byteView s.mem))
     (facts : QueueData l i u)
     (entry : EmitDone.X86_64.Entry auth i.capacity u) (run : EmitDone.X86_64.Completed u t ys) :
-    Pinned l i code initial (sitePC initial.rip 67) t ∧ Outcome l i peers d code (byteView initial.mem) (byteView t.mem) (reference i) := by
+    Pinned l i code initial (sitePC initial.rip 67) t ∧ Outcome l i peers d code (byteView initial.mem) (byteView t.mem) (reference i) ∧
+      Publication l i code (byteView u.mem) (byteView t.mem) := by
   have ready := state.ready.keep call.setup
   have result := X86_64.discv5_emit_done.equal.reference auth i.capacity u t ys entry run
   have write := publication o call facts ready result
   have pass := call.resume o.space (done_return entry run) (publish_text ready write)
-  exact ⟨pass.pins parent,state.done call.setup write⟩
+  exact ⟨pass.pins parent,state.done call.setup write,write⟩
 
 end Discv5.LookupAdvance.X86_64

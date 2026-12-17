@@ -46,11 +46,12 @@ theorem done_post {ys : EmitDone.RISCV64.Transcript}
     (state : Emitting l i d code (ramView p initial) (ramView p s))
     (facts : QueueData p l i u)
     (entry : EmitDone.RISCV64.Entry p i.capacity u (childPC base .emit_done)) (run : EmitDone.RISCV64.Completed (childPC base .emit_done) u t ys) :
-    Pinned p base l i code initial (sitePC base 76) t ∧ Outcome l i peers d code (ramView p initial) (ramView p t) (reference i) := by
+    Pinned p base l i code initial (sitePC base 76) t ∧ Outcome l i peers d code (ramView p initial) (ramView p t) (reference i) ∧
+      Publication l i code (ramView p u) (ramView p t) := by
   have ready := state.ready.keep call.setup
   have result := RISCV64.discv5_emit_done.equal.reference p i.capacity u (childPC base .emit_done) t ys entry run
   have write := publication o call facts ready result
   have pass := call.resume o.space (done_return entry run) (publish_text ready write)
-  exact ⟨pass.pins parent,state.done call.setup write⟩
+  exact ⟨pass.pins parent,state.done call.setup write,write⟩
 
 end Discv5.LookupAdvance.RISCV64

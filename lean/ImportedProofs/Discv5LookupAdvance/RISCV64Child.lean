@@ -37,7 +37,7 @@ variable {c : Driver p base l i peers d code initial}
 
 inductive ChildSafety (c : Driver p base l i peers d code initial) :
     LookupAdvance.Op → Machine → Event → Machine → Prop where
-  | body {s t part} :
+  | body {s t part} (keep : KeepQueue l (ramView p s) (ramView p t)) :
       ChildSafety c (.body part) s (.body (localTrace base initial l i part)) t
   | distances {s u t pos ys cand}
       (called : Handoff p l code s u (childPC base .lookup_distances) (sitePC base 54))
@@ -65,13 +65,14 @@ inductive ChildSafety (c : Driver p base l i peers d code initial) :
       (facts : QueueData p l i u)
       (entry : EmitDone.RISCV64.Entry p i.capacity u (childPC base .emit_done))
       (run : EmitDone.RISCV64.Completed (childPC base .emit_done) u t ys)
+      (publication : Publication l i code (ramView p u) (ramView p t))
       (grants : EmitDone.RISCV64.TraceGrants p u (childPC base .emit_done) ys) :
       ChildSafety c .done s (.done (emit_doneEvents base (lookupArea l i.lookup).base) ys) t
 
 theorem children {op event} (one : Audit c op s event t) :
     ChildSafety c op s event t := by
   cases one with
-  | body => exact .body
+  | body keep => exact .body keep
   | @distances _ u _ _ ys _ call arg here left right entry run =>
     have safe := RISCV64.discv5_lookup_distances.equal.memorySafety p u (childPC base .lookup_distances) t ys entry run
     exact .distances call arg here left right entry run safe.1 safe.2.1
@@ -81,8 +82,8 @@ theorem children {op event} (one : Audit c op s event t) :
     have effects := RISCV64.discv5_request_start.equal.effects
       p (childPC base .request_start) l _ _ (loan l code) u (c.request pos trial prior u) entry ys t run
     exact .request call first current entry run race.protectedOps race effects
-  | @done _ u _ ys call facts entry run =>
+  | @done _ u _ ys call facts entry run pub =>
     have safe := RISCV64.discv5_emit_done.equal.memorySafety p i.capacity u (childPC base .emit_done) t ys entry run
-    exact .done call facts entry run safe.1
+    exact .done call facts entry run pub safe.1
 
 end Discv5.LookupAdvance.RISCV64

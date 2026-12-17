@@ -50,7 +50,9 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
       throwError "forbidden axioms in ordinary theorem {root}"
     let byteOrder := #[`ARM64.discv5_load_be.equal, `X86_64.discv5_load_be.equal,
       `Discv5.LoadBE.X86_64.completed_trace, `ARM64.discv5_item_uint.equal,
-      `X86_64.discv5_item_uint.equal, `RISCV64.discv5_item_uint.equal].contains root
+      `X86_64.discv5_item_uint.equal, `RISCV64.discv5_item_uint.equal,
+      `ARM64.discv5_lookup_distances.equal, `X86_64.discv5_lookup_distances.equal,
+      `RISCV64.discv5_lookup_distances.equal].contains root
     -- RequestMessage uses the same pinned Scalar reader as MsgFinish.
     -- Translate only ofBE. Encoding (toBE) must still agree literally.
     let scalar := #[`Discv5.MsgFinish.ethlib_message_body, `Discv5.RequestMessage.typed_reference,
@@ -76,6 +78,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  let lookup := flags.head? == some "--lookup"
+  let flags := if lookup then flags.drop 1 else flags
   let requests := flags.head? == some "--requests"
   let flags := if requests then flags.drop 1 else flags
   let nodes := flags == ["--nodes", "--ping"] || flags == ["--nodes", "--talk"]
@@ -86,7 +90,7 @@ def main (args : List String) : IO Unit := do
   let message := flags == ["--send-message"] || reply
   let encoder := flags == ["--packet-encode"] || message
   let loadBE := flags == ["--load-be"]
-  unless (!requests || message) && (flags.isEmpty || loadBE || encoder) do
+  unless (!lookup || requests) && (!requests || message) && (flags.isEmpty || loadBE || encoder) do
     throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")
@@ -100,6 +104,10 @@ def main (args : List String) : IO Unit := do
   let roots := (if message then ["copy", "store_be", "session_find", "equal", "send_packet", "action", "zero"]
     else if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
+  let modules := modules ++ (if !lookup then [] else
+    ["LookupDistances", "EmitDone"].map (fun n => s!"Equal.Discv5{n}{suffix}".toName))
+  let roots := roots ++ (if !lookup then [] else
+    ["lookup_distances", "emit_done"].map (fun n => s!"{namespaceName}.discv5_{n}.equal".toName))
   let modules := modules ++ (if !requests then [] else
     [s!"Equal.Discv5RequestMessage{suffix}".toName, `Proofs.Discv5RequestMessageEthLib])
   let roots := roots ++ (if !requests then [] else

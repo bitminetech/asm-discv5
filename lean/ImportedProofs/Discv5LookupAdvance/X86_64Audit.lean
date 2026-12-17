@@ -31,7 +31,7 @@ def doneGrant (a : MsgFinish.X86_64.Authority) : EmitDone.X86_64.Grants :=
 
 inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i peers d code initial) :
     LookupAdvance.Op → Cpu → Event → Cpu → Prop where
-  | body {s t part} :
+  | body {s t part} (keep : KeepQueue l (byteView s.mem) (byteView t.mem)) :
       Audit auth c (.body part) s (.body (localTrace initial l i part)) t
   | distances {s u t pos ys cand}
       (called : Handoff l code s u (childPC initial.rip .lookup_distances) (sitePC initial.rip 43))
@@ -53,16 +53,18 @@ inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i peers d code
       (called : Handoff l code s u (childPC initial.rip .emit_done) (sitePC initial.rip 67))
       (facts : QueueData l i u)
       (entry : EmitDone.X86_64.Entry (doneGrant auth) i.capacity u)
-      (run : EmitDone.X86_64.Completed u t ys) :
+      (run : EmitDone.X86_64.Completed u t ys)
+      (publication : Publication l i code (byteView u.mem) (byteView t.mem)) :
       Audit auth c .done s (.done (emit_doneEvents initial.rip (outer l).base (lookupArea l i.lookup).base) ys) t
 
 variable {auth : MsgFinish.X86_64.Authority}
 variable {c : Driver l i peers d code initial}
 
 theorem local_step {part : Local} {post : Cpu → Prop}
-    (path : Replay initial.rip (continuation initial) s (localTrace initial l i part) t) (done : post t) :
+    (path : Replay initial.rip (continuation initial) s (localTrace initial l i part) t)
+    (keep : KeepQueue l (byteView s.mem) (byteView t.mem)) (done : post t) :
     Total (Step c) (Audit auth c) (.body part) s post := by
-  refine Total.single (Step.body path rfl) ?_ .body done
+  refine Total.single (Step.body path rfl) ?_ (.body keep) done
   intro e u other
   cases other with
   | body alt length =>

@@ -68,9 +68,9 @@ theorem every_trace (same : Comparable c c')
         rw [eq,same.start]
   | done =>
     cases first with
-    | @done _ u _ _ h facts en run =>
+    | @done _ u _ _ h facts en run _ =>
       cases second with
-      | @done _ u' _ _ h' facts' en' run' =>
+      | @done _ u' _ _ h' facts' en' run' _ =>
         have pub : EmitDone.X86_64.SamePublic u u' :=
           ⟨(h.pc.trans ((congrArg (fun z => childPC z .emit_done) same.start).trans h'.pc.symm)),(h.sp.trans h'.sp.symm),(h.back.trans ((congrArg (fun z => sitePC z 67) same.start).trans h'.back.symm)),
               facts.target.trans facts'.target.symm,facts.field.trans facts'.field.symm,

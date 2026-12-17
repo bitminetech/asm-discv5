@@ -50,7 +50,8 @@ theorem finish_scan (o : Start l i peers d code initial)
     (grant : s.mem.canRead ((lookupArea l i.lookup).base+48) 8 = true) :
     ∃ t, Replay initial.pc (continuation initial) s (finishEvents initial.pc l i) t ∧
       Pinned l i code initial (sitePC initial.pc (finishSite progress)) t ∧
-      Round l i peers initial.mem d code progress i.candidates.length t.mem := by
+      Round l i peers initial.mem d code progress i.candidates.length t.mem ∧
+      t.mem = s.mem := by
   let n := BitVec.ofNat 64 i.candidates.length
   let u := askState initial.pc n n s
   have keep := travel_askState s initial.pc n n
@@ -60,6 +61,6 @@ theorem finish_scan (o : Start l i peers d code initial)
     (keep.total.trans h.totalReg) (keep.held.trans h.heldReg)
   have step := travel_outstandingState u initial.pc (BitVec.ofNat 64 progress.pending) (BitVec.ofNat 64 progress.held)
   have atEnd := step.pins (u := (sitePC initial.pc (finishSite progress))) cu ct.pc
-  exact ⟨_,a.append last,atEnd.toPinned,data⟩
+  exact ⟨_,a.append last,atEnd.toPinned,data,rfl⟩
 
 end Discv5.LookupAdvance.ARM64
