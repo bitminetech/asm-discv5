@@ -58,6 +58,8 @@ inductive ChildSafety (c : Driver p base l i d code initial) :
   | item {s u t j z ys mid}
       (called : Handoff p base l code initial mid u (childPC base .item_uint) (sitePC base 40))
       (args : ItemArgs p l (location l i.query j) z u)
+      (child : OnFindNode.Child i.query j z)
+      (stable : Preserved l (ramView p initial) (ramView p u))
       (entry : ItemUInt.RISCV64.Entry (ReqidOut.RISCV64.layout p) u (childPC base .item_uint))
       (run : ItemUInt.RISCV64.Completed (ReqidOut.RISCV64.layout p) (childPC base .item_uint) u t ys)
       (grants : ∀ e ∈ ys, ItemUInt.RISCV64.Granted (ReqidOut.RISCV64.layout p) (childPC base .item_uint) u e) :
@@ -81,6 +83,7 @@ inductive ChildSafety (c : Driver p base l i d code initial) :
   | send {s u t ys}
       (called : Handoff p base l code initial s u (childPC base .nodes_pack) (sitePC base 121))
       (args : PackArgs l d (response l i) 1 p u)
+      (stable : Preserved l (ramView p initial) (ramView p u))
       (entry : NodesPack.RISCV64.Boundary (childPC base .nodes_pack) c.send u 1)
       (run : NodesPack.RISCV64.Execution (childPC base .nodes_pack) c.send u 1 ys t)
       (race : NodesPack.RISCV64.RaceFree (childPC base .nodes_pack) c.send u 1 ys t)
@@ -94,9 +97,9 @@ theorem children {op e} (h : Audit c op s e t) : ChildSafety c op s e t := by
   | field call args en run =>
     have safe := (links.field.memorySafety _ _ _ en).2 _ _ run
     exact .field call args en run safe
-  | item call args en run =>
+  | item call args child stable en run =>
     have safe := (links.item.memorySafety _ _ _ _ _ en run).1
-    exact .item call args en run safe
+    exact .item call args child stable en run safe
   | distance call args en run =>
     have safe := (links.distance.memorySafety _ _ _ _ _ en run).1
     exact .distance call args en run safe
@@ -104,9 +107,9 @@ theorem children {op e} (h : Audit c op s e t) : ChildSafety c op s e t := by
     have race := links.pack.concurrency p (childPC base .nodes_pack) l d _ (borrow l code) c.measure u 0 en ys t run
     have effects := links.pack.effects p (childPC base .nodes_pack) l d _ (borrow l code) c.measure u 0 en ys t run
     exact .measure call args en run race effects
-  | @send _ u _ ys call args en run =>
+  | @send _ u _ ys call args stable en run =>
     have race := links.pack.concurrency p (childPC base .nodes_pack) l d _ (borrow l code) c.send u 1 en ys t run
     have effects := links.pack.effects p (childPC base .nodes_pack) l d _ (borrow l code) c.send u 1 en ys t run
-    exact .send call args en run race effects
+    exact .send call args stable en run race effects
 
 end Discv5.OnFindNode.RISCV64

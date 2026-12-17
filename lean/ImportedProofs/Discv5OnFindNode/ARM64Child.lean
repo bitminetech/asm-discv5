@@ -43,6 +43,8 @@ inductive ChildSafety (c : Driver l i d code initial) :
   | item {s u t j z ys mid}
       (called : Handoff l code initial mid u (childPC initial.pc .item_uint) (sitePC initial.pc 32))
       (args : ItemArgs l (location l i.query j) z u)
+      (child : OnFindNode.Child i.query j z)
+      (stable : Preserved l initial.mem u.mem)
       (entry : ItemUInt.ARM64.Entry u)
       (run : ItemUInt.ARM64.Completed u t ys)
       (grants : ∀ e ∈ ys, ItemUInt.ARM64.Granted u e) :
@@ -66,6 +68,7 @@ inductive ChildSafety (c : Driver l i d code initial) :
   | send {s u t ys}
       (called : Handoff l code initial s u (childPC initial.pc .nodes_pack) (sitePC initial.pc 101))
       (args : PackArgs l d (response l i) 1 u)
+      (stable : Preserved l initial.mem u.mem)
       (entry : NodesPack.ARM64.Boundary c.send u 1)
       (run : NodesPack.ARM64.Execution c.send u 1 ys t)
       (race : NodesPack.ARM64.RaceFree c.send u 1 ys t)
@@ -79,9 +82,9 @@ theorem children {op e} (h : Audit c op s e t) : ChildSafety c op s e t := by
   | field call args en run =>
     have safe := (links.field.memorySafety _ _ en).2 _ _ run
     exact .field call args en run safe
-  | item call args en run =>
+  | item call args child stable en run =>
     have safe := (links.item.memorySafety _ _ _ en run).1
-    exact .item call args en run safe
+    exact .item call args child stable en run safe
   | distance call args en run =>
     have safe := (links.distance.memorySafety _ _ _ en run).1
     exact .distance call args en run safe
@@ -89,9 +92,9 @@ theorem children {op e} (h : Audit c op s e t) : ChildSafety c op s e t := by
     have race := links.pack.concurrency l d _ (borrow l code) c.measure u 0 en ys t run
     have effects := links.pack.effects l d _ (borrow l code) c.measure u 0 en ys t run
     exact .measure call args en run race effects
-  | @send _ u _ ys call args en run =>
+  | @send _ u _ ys call args stable en run =>
     have race := links.pack.concurrency l d _ (borrow l code) c.send u 1 en ys t run
     have effects := links.pack.effects l d _ (borrow l code) c.send u 1 en ys t run
-    exact .send call args en run race effects
+    exact .send call args stable en run race effects
 
 end Discv5.OnFindNode.ARM64

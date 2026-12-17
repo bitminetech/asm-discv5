@@ -41,7 +41,8 @@ theorem measure_rule (o : Start l i d code initial) (w : Inv l i d code initial 
     obtain ⟨rfl,rfl⟩ := alt.segment_unique path len
     have args := entry.env.origin
     have call := count_handoff h
-    refine ⟨.measure call ⟨args.work,args.count,args.mode,args.total,args.zero,args.data⟩ entry child,?_⟩
+    refine ⟨.measure call ⟨args.work,args.count,args.mode,args.total,args.zero,args.data⟩
+      entry child,?_⟩
     have bound := selected_size i
     rw [chosen,Option.getD_some] at bound
     obtain ⟨pins,next,total,input,same⟩ := count_post h size data entry child
@@ -62,7 +63,8 @@ theorem send_rule (o : Start l i d code initial) (w : Inv l i d code initial .se
     obtain ⟨rfl,rfl⟩ := alt.segment_unique path len
     have args := entry.env.origin
     have call := send_handoff h
-    refine ⟨.send call ⟨args.work,args.count,args.mode,args.total,args.zero,args.data⟩ entry child,?_⟩
+    refine ⟨.send call ⟨args.work,args.count,args.mode,args.total,args.zero,args.data⟩
+      (kept.trans (unchanged_preserved call.setup.same)) entry child,?_⟩
     have bound := selected_size i
     rw [chosen,Option.getD_some] at bound
     obtain ⟨pins,chain⟩ := send_post h entry child

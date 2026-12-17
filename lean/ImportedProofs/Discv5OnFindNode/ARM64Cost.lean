@@ -66,7 +66,7 @@ theorem bounds {xs es} (run : Chain (Audit c) xs s es t) :
       rw [← eq] at bound
       exact ⟨((msg_fieldEvents initial.pc).length + Discv5.Requirements.MsgField.ARM64.bound) :: ks,
         .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @item _ u _ j z ys _ _ _ en run =>
+    | @item _ u _ j z ys _ _ _ _ _ en run =>
       obtain ⟨_,_,done,bound,_⟩ := links.item.termination _ en
       have eq := links.item.publicTrace _ _ _ _ _ _ en en
         ⟨rfl,rfl,rfl,rfl,rfl,fun _ => rfl,fun _ _ => rfl,fun _ => ⟨rfl,rfl⟩⟩ run done
@@ -84,7 +84,7 @@ theorem bounds {xs es} (run : Chain (Audit c) xs s es t) :
       obtain ⟨ns,allow,bound⟩ := (links.pack.termination l d _ (borrow l code) c.measure u 0 en).2 _ _ run
       exact ⟨((nodes_packEvents initial.pc).length + ns.sum) :: ks,
         .cons ⟨u,ns,allow,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @send _ u _ ys _ _ en run =>
+    | @send _ u _ ys _ _ _ en run =>
       obtain ⟨ns,allow,bound⟩ := (links.pack.termination l d _ (borrow l code) c.send u 1 en).2 _ _ run
       exact ⟨((nodes_pack_4Events initial.pc).length + ns.sum) :: ks,
         .cons ⟨u,ns,allow,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩

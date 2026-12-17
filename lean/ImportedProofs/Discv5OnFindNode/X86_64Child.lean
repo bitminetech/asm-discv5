@@ -46,6 +46,8 @@ inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i d code
   | item {s u t j z ys mid}
       (called : Handoff l code initial mid u (childPC initial.rip .item_uint) (sitePC initial.rip 31))
       (args : ItemArgs l (location l i.query j) z u)
+      (child : OnFindNode.Child i.query j z)
+      (stable : Preserved l (byteView initial.mem) (byteView u.mem))
       (entry : ItemUInt.X86_64.Entry (itemAuthority auth) u)
       (run : ItemUInt.X86_64.Completed u t ys)
       (grants : ∀ e ∈ ys, ItemUInt.X86_64.Granted (itemAuthority auth) u e) :
@@ -69,6 +71,7 @@ inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i d code
   | send {s u t ys}
       (called : Handoff l code initial s u (childPC initial.rip .nodes_pack) (sitePC initial.rip 92))
       (args : PackArgs l d (response l i) 1 u)
+      (stable : Preserved l (byteView initial.mem) (byteView u.mem))
       (entry : NodesPack.X86_64.Boundary auth c.send u 1)
       (run : NodesPack.X86_64.Execution c.send u 1 ys t)
       (race : NodesPack.X86_64.RaceFree auth c.send u 1 ys t)
@@ -82,9 +85,9 @@ theorem children {op e} (h : Audit auth c op s e t) : ChildSafety auth c op s e 
   | field call args en run =>
     have safe := (links.field.memorySafety _ _ _ en).2 _ _ run
     exact .field call args en run safe
-  | item call args en run =>
+  | item call args child stable en run =>
     have safe := (links.item.memorySafety _ _ _ _ en run).1
-    exact .item call args en run safe
+    exact .item call args child stable en run safe
   | distance call args en run =>
     have safe := (links.distance.memorySafety _ _ _ _ en run).1
     exact .distance call args en run safe
@@ -92,9 +95,9 @@ theorem children {op e} (h : Audit auth c op s e t) : ChildSafety auth c op s e 
     have race := links.pack.concurrency auth l d _ (borrow l code) c.measure u 0 en ys t run
     have effects := links.pack.effects auth l d _ (borrow l code) c.measure u 0 en ys t run
     exact .measure call args en run race effects
-  | @send _ u _ ys call args en run =>
+  | @send _ u _ ys call args stable en run =>
     have race := links.pack.concurrency auth l d _ (borrow l code) c.send u 1 en ys t run
     have effects := links.pack.effects auth l d _ (borrow l code) c.send u 1 en ys t run
-    exact .send call args en run race effects
+    exact .send call args stable en run race effects
 
 end Discv5.OnFindNode.X86_64

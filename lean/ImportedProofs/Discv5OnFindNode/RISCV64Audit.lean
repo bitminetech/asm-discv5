@@ -50,6 +50,8 @@ inductive Audit (c : Driver p base l i d code initial) :
   | item {s u t j z ys mid}
       (called : Handoff p base l code initial mid u (childPC base .item_uint) (sitePC base 40))
       (args : ItemArgs p l (location l i.query j) z u)
+      (child : OnFindNode.Child i.query j z)
+      (stable : Preserved l (ramView p initial) (ramView p u))
       (entry : ItemUInt.RISCV64.Entry (ReqidOut.RISCV64.layout p) u (childPC base .item_uint))
       (run : ItemUInt.RISCV64.Completed (ReqidOut.RISCV64.layout p) (childPC base .item_uint) u t ys) :
       Audit c (.item j z) s (.item (itemAddressTrace base (num j) (origin l i.query) ++ item_uintEvents base) ys) t
@@ -68,6 +70,7 @@ inductive Audit (c : Driver p base l i d code initial) :
   | send {s u t ys}
       (called : Handoff p base l code initial s u (childPC base .nodes_pack) (sitePC base 121))
       (args : PackArgs l d (response l i) 1 p u)
+      (stable : Preserved l (ramView p initial) (ramView p u))
       (entry : NodesPack.RISCV64.Boundary (childPC base .nodes_pack) c.send u 1)
       (run : NodesPack.RISCV64.Execution (childPC base .nodes_pack) c.send u 1 ys t) :
       Audit c .send s (.send (nodes_pack_4Events base) ys) t

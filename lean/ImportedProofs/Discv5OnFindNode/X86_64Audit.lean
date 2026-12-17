@@ -40,6 +40,8 @@ inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i d code initi
   | item {s u t j z ys mid}
       (called : Handoff l code initial mid u (childPC initial.rip .item_uint) (sitePC initial.rip 31))
       (args : ItemArgs l (location l i.query j) z u)
+      (child : OnFindNode.Child i.query j z)
+      (stable : Preserved l (byteView initial.mem) (byteView u.mem))
       (entry : ItemUInt.X86_64.Entry (itemAuthority auth) u)
       (run : ItemUInt.X86_64.Completed u t ys) :
       Audit auth c (.item j z) s (.item (itemAddressTrace initial.rip (location l i.query j+24#64) ++ item_uintEvents initial.rip (top l)) ys) t
@@ -58,6 +60,7 @@ inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i d code initi
   | send {s u t ys}
       (called : Handoff l code initial s u (childPC initial.rip .nodes_pack) (sitePC initial.rip 92))
       (args : PackArgs l d (response l i) 1 u)
+      (stable : Preserved l (byteView initial.mem) (byteView u.mem))
       (entry : NodesPack.X86_64.Boundary auth c.send u 1)
       (run : NodesPack.X86_64.Execution c.send u 1 ys t) :
       Audit auth c .send s (.send (nodes_pack_4Events initial.rip (top l)) ys) t

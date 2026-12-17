@@ -65,7 +65,7 @@ theorem bounds {xs es} (run : Chain (Audit auth c) xs s es t) :
       have bound := (links.field.termination _ _ _ en).2 _ _ run.1
       exact ⟨((msg_fieldEvents initial.rip (top l)).length + Discv5.Requirements.MsgField.X86_64.bound) :: ks,
         .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @item _ u _ j z ys _ _ _ en run =>
+    | @item _ u _ j z ys _ _ _ _ _ en run =>
       obtain ⟨_,_,_,bound,unique⟩ := links.item.termination _ _ en
       rw [← (unique _ _ run).2] at bound
       exact ⟨((itemAddressTrace initial.rip (location l i.query j+24#64) ++ item_uintEvents initial.rip (top l)).length + 65) :: ks,
@@ -79,7 +79,7 @@ theorem bounds {xs es} (run : Chain (Audit auth c) xs s es t) :
       obtain ⟨ns,allow,bound⟩ := (links.pack.termination auth l d _ (borrow l code) c.measure u 0 en).2 _ _ run
       exact ⟨((nodes_packEvents initial.rip (top l)).length + ns.sum) :: ks,
         .cons ⟨u,ns,allow,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @send _ u _ ys _ _ en run =>
+    | @send _ u _ ys _ _ _ en run =>
       obtain ⟨ns,allow,bound⟩ := (links.pack.termination auth l d _ (borrow l code) c.send u 1 en).2 _ _ run
       exact ⟨((nodes_pack_4Events initial.rip (top l)).length + ns.sum) :: ks,
         .cons ⟨u,ns,allow,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩

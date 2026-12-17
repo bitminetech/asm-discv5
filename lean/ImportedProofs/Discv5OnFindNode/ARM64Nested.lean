@@ -58,7 +58,8 @@ theorem item_rule (o : Start l i d code initial)
   | item alt len child =>
     obtain ⟨rfl,rfl⟩ := alt.segment_unique whole len
     obtain ⟨back,same,carry,result⟩ := item_post o pins data valid addr entry child
-    exact ⟨.item (item_handoff pins) (item_args o pins data valid addr) entry child,
+    exact ⟨.item (item_handoff pins) (item_args o pins data valid addr)
+      valid (before.kept.trans (unchanged_preserved (item_handoff pins).setup.same)) entry child,
       Parsing.resume o before back same carry,result⟩
 
 theorem distance_rule (o : Start l i d code initial)
@@ -85,7 +86,8 @@ theorem distance_rule (o : Start l i d code initial)
   | distance alt len child =>
     obtain ⟨rfl,rfl⟩ := alt.segment_unique whole len
     obtain ⟨back,same,carry,result⟩ := log_post o pins data h.fit activeSlot localId before.peer entry child
-    exact ⟨.distance (peer_handoff pins) (log_args o pins data h.fit activeSlot localId before.peer) entry child,
+    exact ⟨.distance (peer_handoff pins) (log_args o pins data h.fit activeSlot localId before.peer)
+      entry child,
       Scanning.resume o before back same carry,room,result⟩
 
 end Discv5.OnFindNode.ARM64
