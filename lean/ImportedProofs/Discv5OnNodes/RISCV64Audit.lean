@@ -78,14 +78,16 @@ inductive Audit (c : Driver p base l i d code initial) :
       (args : RecordArgs l i j u)
       (entry : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) u c.image)
       (env : NodesRecord.RISCV64.Interface entry)
-      (run : NodesRecord.RISCV64.Run entry ys t) :
+      (run : NodesRecord.RISCV64.Run entry ys t)
+      (actual : u = (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i))) :
       Audit c (.visit j x) s (.visit (nodes_recordEvents base) (visitLayout l i j x) ys
         (ys.wrapper u (childPC base .nodes_record) entry.request).length) t
   | retire {s u t ys}
       (called : Handoff p base l code initial s u (childPC base .request_end) (sitePC base 95))
       (args : EndArgs l (indexOf i) u)
       (entry : RequestEnd.RISCV64.Boundary (c.retire s u))
-      (run : RequestEnd.RISCV64.Execution (c.retire s u) ys t) :
+      (run : RequestEnd.RISCV64.Execution (c.retire s u) ys t)
+      (actual : u = (request_endCall s base l.scratch.base (record l (indexOf i)).base)) :
       Audit c .retire s (.retire (request_endEvents base) ys) t
 
 variable {c : Driver p base l i d code initial}

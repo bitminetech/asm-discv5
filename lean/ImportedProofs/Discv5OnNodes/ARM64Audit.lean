@@ -68,14 +68,16 @@ inductive Audit (c : Driver l i d code initial) :
       (args : RecordArgs l i j u)
       (entry : NodesRecord.ARM64.Entry (visitLayout l i j x) u c.image)
       (env : NodesRecord.ARM64.Interface entry)
-      (run : NodesRecord.ARM64.Run entry ys t) :
+      (run : NodesRecord.ARM64.Run entry ys t)
+      (actual : u = (nodes_recordCall initial.pc s)) :
       Audit c (.visit j x) s (.visit (nodes_recordEvents initial.pc) (visitLayout l i j x) ys
         (ys.wrapper u entry.request).length) t
   | retire {s u t ys}
       (called : Handoff l code initial s u (childPC initial.pc .request_end) (sitePC initial.pc 91))
       (args : EndArgs l (indexOf i) u)
       (entry : RequestEnd.ARM64.Boundary (c.retire s u))
-      (run : RequestEnd.ARM64.Execution (c.retire s u) ys t) :
+      (run : RequestEnd.ARM64.Execution (c.retire s u) ys t)
+      (actual : u = (request_endCall initial.pc s)) :
       Audit c .retire s (.retire (request_endEvents initial.pc) ys) t
 
 variable {c : Driver l i d code initial}

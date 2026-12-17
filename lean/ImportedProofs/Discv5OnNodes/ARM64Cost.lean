@@ -95,11 +95,11 @@ theorem bounds {xs es} (run : Chain (Audit c) xs s es t) :
       rw [← eq] at bound
       exact ⟨((msg_field_2Events initial.pc).length + Discv5.Requirements.MsgField.ARM64.bound) :: ks,
         .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @visit _ u _ j x ys _ arg en env run =>
+    | @visit _ u _ j x ys _ arg en env run _ =>
       have bound := (links.recordCall.termination _ u c.image en env).2 _ _ run
       exact ⟨((nodes_recordEvents initial.pc).length + NodesRecord.ARM64.stepLimit (ENRDecode.ARM64.instructionCeiling)) :: ks,
         .cons rfl tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩
-    | @retire s u _ ys _ arg en run =>
+    | @retire s u _ ys _ arg en run _ =>
       obtain ⟨ns,allow,bound⟩ := ((links.finish.termination _ _ _ _ _ _ _ en).2 _ _ run).2
       exact ⟨((request_endEvents initial.pc).length + ns.sum) :: ks,
         .cons ⟨_,u,ns,allow,rfl⟩ tail,Nat.add_le_add (Nat.add_le_add (le_refl _) bound) le⟩

@@ -130,12 +130,12 @@ theorem children {op e} (h : Audit c op s e t) : ChildSafety c op s e t := by
   | @recordsField _ u _ ys call arg en run =>
     have safe := (links.field.memorySafety _ _ _ en).2 _ _ run
     exact .recordsField call arg en run safe
-  | @visit _ u _ j x ys call arg en env run =>
+  | @visit _ u _ j x ys call arg en env run _ =>
     have race := links.recordCall.concurrency _ _ _ u c.image en env ys t run
     exact .visit call arg en env run (links.recordCall.reference _ _ _ u c.image en env ys t run)
       (links.recordCall.memorySafety.2 _ _ _ u c.image en env ys t run) race.1 race.2
       (links.recordCall.abi _ _ _ u c.image en env ys t run).effects
-  | @retire _ u _ ys call arg en run =>
+  | @retire _ u _ ys call arg en run _ =>
     have race := links.finish.concurrency _ _ _ _ _ _ _ _ _ en ys t run
     have effects := links.finish.effects _ _ _ _ _ _ _ _ _ en ys t run
     exact .retire call arg en run race effects

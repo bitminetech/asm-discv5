@@ -55,7 +55,7 @@ theorem retire_rule (o : Start l i d code initial)
   | retire alt count child =>
     obtain ⟨rfl,rfl⟩ := alt.segment_unique path count
     obtain ⟨pins,post,_⟩ := end_post call entry child
-    exact ⟨.retire call arg entry child,pins,.ended data done call.setup.same post⟩
+    exact ⟨.retire call arg entry child rfl,pins,.ended data done call.setup.same post⟩
 
 theorem afterEnd_rule (o : Start l i d code initial)
     (w : Inv l i d code initial .afterEnd s) (guard : Guard initial s) :

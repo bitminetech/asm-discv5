@@ -40,17 +40,17 @@ def Context (l : Layout) (i : Input) (d : SendMessage.Input) (code : Address →
   | _, _ => True
 
 theorem Entry.refined (g : Entry c) {es} (run : Execution c es t) :
-    Chain (fun op s e t => Audit c op s e t ∧ Context l i d code initial op s)
+    Chain (fun op s e t => Audit c op s e t ∧ Reached c op s ∧ Context l i d code initial op s)
       (route i) initial es t := by
   have rules : Rules (Step c)
-      (fun op s e t => Audit c op s e t ∧ Context l i d code initial op s)
+      (fun op s e t => Audit c op s e t ∧ Reached c op s ∧ Context l i d code initial op s)
       (Edge i) (route i) initial (Inv l i d code initial) := by
     intro ph op next edge s before w
     have h := g.rules _ _ _ edge _ before w
     refine ⟨h.1,?_⟩
     intro e u path
     obtain ⟨audit,after⟩ := h.2 _ _ path
-    refine ⟨⟨audit,?_⟩,after⟩
+    refine ⟨⟨audit,before,?_⟩,after⟩
     cases edge with
     | visit _ _ hit => exact ⟨hit,w.2.1⟩
     | retire => exact ⟨w.2.1,w.2.2.2⟩

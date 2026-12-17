@@ -62,7 +62,7 @@ theorem visit_rule (o : Start l i d code initial)
     have out := visit_checked o.envelope atCall.space atCall.core env child
     obtain ⟨pins,regs,rest,append⟩ := out.next loop call cursor hit
     have before := source.below loop.space.valid loop.selected call.setup.same
-    exact ⟨.visit call arg entry env child,pins,⟨_,rest,prior.trans append,
+    exact ⟨.visit call arg entry env child rfl,pins,⟨_,rest,prior.trans append,
       before.visit entry.valid out.post.same⟩,regs⟩
 
 end Discv5.OnNodes.ARM64
