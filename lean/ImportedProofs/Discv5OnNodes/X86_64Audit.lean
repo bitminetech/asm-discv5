@@ -78,7 +78,8 @@ inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i d code initi
       (entry : NodesRecord.X86_64.Entry (visitLayout l i j x) u c.image)
       (env : NodesRecord.X86_64.Interface entry)
       (run : NodesRecord.X86_64.Run entry ys t) :
-      Audit auth c (.visit j x) s (.visit (nodes_recordEvents initial.rip (top l)) (visitLayout l i j x) ys) t
+      Audit auth c (.visit j x) s (.visit (nodes_recordEvents initial.rip (top l)) (visitLayout l i j x) ys
+        (ys.wrapper u entry.request).length) t
   | retire {s u t ys}
       (called : Handoff l code initial s u (childPC initial.rip .request_end) (sitePC initial.rip 86))
       (args : EndArgs l (indexOf i) u)

@@ -69,7 +69,8 @@ inductive Audit (c : Driver l i d code initial) :
       (entry : NodesRecord.ARM64.Entry (visitLayout l i j x) u c.image)
       (env : NodesRecord.ARM64.Interface entry)
       (run : NodesRecord.ARM64.Run entry ys t) :
-      Audit c (.visit j x) s (.visit (nodes_recordEvents initial.pc) (visitLayout l i j x) ys) t
+      Audit c (.visit j x) s (.visit (nodes_recordEvents initial.pc) (visitLayout l i j x) ys
+        (ys.wrapper u entry.request).length) t
   | retire {s u t ys}
       (called : Handoff l code initial s u (childPC initial.pc .request_end) (sitePC initial.pc 91))
       (args : EndArgs l (indexOf i) u)

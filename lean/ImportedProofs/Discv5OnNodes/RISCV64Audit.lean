@@ -79,7 +79,8 @@ inductive Audit (c : Driver p base l i d code initial) :
       (entry : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) u c.image)
       (env : NodesRecord.RISCV64.Interface entry)
       (run : NodesRecord.RISCV64.Run entry ys t) :
-      Audit c (.visit j x) s (.visit (nodes_recordEvents base) (visitLayout l i j x) ys) t
+      Audit c (.visit j x) s (.visit (nodes_recordEvents base) (visitLayout l i j x) ys
+        (ys.wrapper u (childPC base .nodes_record) entry.request).length) t
   | retire {s u t ys}
       (called : Handoff p base l code initial s u (childPC base .request_end) (sitePC base 95))
       (args : EndArgs l (indexOf i) u)

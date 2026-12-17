@@ -39,7 +39,7 @@ inductive Event where
   | loadId (xs : List Access) (ys : List LoadBE.ARM64.Access)
   | identify (xs : List Access) (ys : List RequestMatch.ARM64.Access)
   | recordsField (xs : List Access) (ys : List Discv5.Model.MsgField.ARM64.Observation)
-  | visit (xs : List Access) (area : NodesRecord.Layout) (ys : NodesRecord.ARM64.History area)
+  | visit (xs : List Access) (area : NodesRecord.Layout) (ys : NodesRecord.ARM64.History area) (wrapperSteps : Nat)
   | retire (xs : List Access) (ys : List RequestEnd.ARM64.Event)
 
 def localTrace (initial : State) (l : Layout) (i : Input) : Local → List Access
@@ -125,7 +125,7 @@ inductive Step (c : Driver l i d code initial) : OnNodes.Op → State → Event 
       (path : Replay initial.pc (continuation initial) s xs u)
       (len : xs.length = (nodes_recordEvents initial.pc).length)
       (child : NodesRecord.ARM64.Run e ys t) :
-      Step c (.visit j x) s (.visit xs (visitLayout l i j x) ys) t
+      Step c (.visit j x) s (.visit xs (visitLayout l i j x) ys (ys.wrapper u e.request).length) t
   | retire {s u t xs ys}
       (path : Replay initial.pc (continuation initial) s xs u)
       (len : xs.length = (request_endEvents initial.pc).length)
