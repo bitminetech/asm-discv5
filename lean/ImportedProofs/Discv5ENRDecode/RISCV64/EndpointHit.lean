@@ -1,3 +1,4 @@
+import Proofs.Discv5LoadBE
 import ImportedProofs.Discv5ENRDecode.RISCV64.EndpointPatch
 
 namespace Discv5.ENRDecode.RISCV64
@@ -37,7 +38,7 @@ def EndpointBytes.update (prior : EndpointBytes) (slot : EndpointSlot) (value : 
   | some bytes => prior.withSlot slot bytes
 
 theorem port_fits (ok : canonicalPort input.bytes value) : portNumber input value < 2^64 := by
-  have below := EthLib.Base.ByteOrder.ofBE_lt (rowBytes input.bytes value)
+  have below := Discv5.LoadBE.reference_lt (rowBytes input.bytes value)
   rw [show (rowBytes input.bytes value).length = value.length by simp [rowBytes]] at below
   exact Nat.lt_of_lt_of_le below ((Nat.pow_le_pow_right (by decide) ok.1).trans (by decide))
 

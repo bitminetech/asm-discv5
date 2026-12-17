@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.ScalarPin
 import ImportedProofs.Discv5ENRDecode.CanonicalHead
 
 namespace Discv5.ENRDecode
@@ -73,9 +74,7 @@ theorem scalarDecodedCanonical {item : Item} {n : Nat} (decoded : item.toScalar 
   cases item with
   | list _ => contradiction
   | bytes data =>
-    change (if data.data.toList.head? = some (0 : UInt8) then
-      Except.error RlpError.leadingZeroInScalar else Except.ok (ByteOrder.ofBE data.data.toList)) =
-        .ok n at decoded
+    rw [scalar_bytes] at decoded
     split at decoded
     · contradiction
     next leading =>
@@ -122,12 +121,12 @@ theorem uint64DecodedBytes {item : Item} {value : UInt64}
   | list _ => contradiction
   | bytes bytes =>
     by_cases canonical : bytes.data.toList.head? = some (0 : UInt8)
-    · simp [Item.toScalarBelow, Item.toScalar, canonical, bind, Except.bind] at decoded
+    · simp [Item.toScalarBelow, scalar_bytes, canonical, bind, Except.bind] at decoded
     · have fit : ByteOrder.ofBE bytes.data.toList < 2 ^ 64 := by
         by_cases fit : ByteOrder.ofBE bytes.data.toList < 2 ^ 64
         · exact fit
         ·
-          simp [Item.toScalarBelow, Item.toScalar, canonical, bind, Except.bind, fit] at decoded
+          simp [Item.toScalarBelow, scalar_bytes, canonical, bind, Except.bind, fit] at decoded
       have length := canonicalByteLength canonical
       rw [Array.length_toList] at length
       change _ = bytes.size at length

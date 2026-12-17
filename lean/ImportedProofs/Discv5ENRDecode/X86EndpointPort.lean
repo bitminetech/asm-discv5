@@ -1,3 +1,4 @@
+import Proofs.Discv5LoadBE
 import ImportedProofs.Discv5ENRDecode.X86EndpointWrite
 
 namespace Discv5.ENRDecode.X86_64
@@ -60,7 +61,7 @@ theorem port_item (fit : value.offset + value.length ≤ wire.size) :
   rw [optionalPort_bytes, bytes_len fit]
   by_cases ok : canonicalPort wire value
   · rw [if_pos ok, if_pos ⟨ok.1, head.mpr ok.2⟩, ← row_bytes fit]
-    have below := EthLib.Base.ByteOrder.ofBE_lt (rowBytes wire value)
+    have below := Discv5.LoadBE.reference_lt (rowBytes wire value)
     rw [show (rowBytes wire value).length = value.length by simp [rowBytes]] at below
     have power : 256 ^ value.length ≤ 256 ^ 2 := Nat.pow_le_pow_right (by decide) ok.1
     have word : Discv5.LoadBE.reference (rowBytes wire value) < 2 ^ 16 :=

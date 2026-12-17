@@ -1,3 +1,4 @@
+import Proofs.Discv5LoadBE
 import ImportedProofs.Discv5ENRDecode.ARM64OptionalFieldNames
 import ImportedProofs.Discv5ENRDecode.LockedOptionalFields
 import Proofs.Discv5SessionPutARM64WordBytes
@@ -66,7 +67,7 @@ theorem nativePortWord {m encoded off wire row} {s : State}
   have size : bytes.length ≤ 2 := by
     simp only [bytes, inputBytes_readBytes, List.length_map, readBytes_length]
     exact valid.1
-  have bound := EthLib.Base.ByteOrder.ofBE_lt bytes
+  have bound := Discv5.LoadBE.reference_lt bytes
   have fit16 : n < 65536 := Nat.lt_of_lt_of_le bound
     ((Nat.pow_le_pow_right (n := 256) (by decide) size).trans_eq (by decide))
   have decoded := nativePortValue input fit mem ptr width

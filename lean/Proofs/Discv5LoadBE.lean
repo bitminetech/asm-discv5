@@ -2,6 +2,10 @@ import Models.Discv5LoadBE
 
 namespace Discv5.LoadBE
 
+theorem reference_foldl (bytes : List UInt8) :
+    reference bytes = bytes.foldl (fun acc b => 256 * acc + b.toNat) 0 :=
+  EthLib.Base.ByteOrder.ofBE_eq_foldl bytes
+
 theorem reference_lt (bytes : List UInt8) : reference bytes < 256 ^ bytes.length :=
   EthLib.Base.ByteOrder.ofBE_lt bytes
 

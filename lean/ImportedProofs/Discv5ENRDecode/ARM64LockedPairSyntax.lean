@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.ScalarPin
 import ImportedProofs.Discv5ENRDecode.ARM64RequiredFieldBytes
 import ImportedProofs.Discv5ENRDecode.ARM64ParserContinuation
 
@@ -55,11 +56,11 @@ theorem sequence_ofTable {wire rows}
   have word : ByteOrder.ofBE data.data.toList < 2 ^ 64 :=
     Nat.lt_of_lt_of_le below (power.trans_eq (by decide))
   have rowValue : tableSequenceNumber wire rows = ByteOrder.ofBE data.data.toList := by
-    unfold tableSequenceNumber Discv5.LoadBE.reference
-    rw [bytes]
+    unfold tableSequenceNumber
+    rw [bytes,load_eq_ofBE]
   rw [wireRowBytes_item inside kind, rowValue]
   change (do return UInt64.ofNat (← (Item.bytes data).toScalarBelow 64)) = .ok _
-  simp only [Item.toScalarBelow, Item.toScalar, if_neg leading, bind, Except.bind,
+  simp only [Item.toScalarBelow, scalar_bytes, if_neg leading, bind, Except.bind,
     if_pos word, pure, Except.pure]
 
 theorem ParserContinuation.lockedSyntax {base target encoded table out stack off wire returned t}

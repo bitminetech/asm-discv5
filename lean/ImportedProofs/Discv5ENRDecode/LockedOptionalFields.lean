@@ -1,5 +1,5 @@
+import ImportedProofs.Discv5ENRDecode.ScalarPin
 import ImportedProofs.Discv5ENRDecode.Reference
-import Reference.Discv5LoadBE
 
 namespace Discv5.ENRDecode
 
@@ -82,13 +82,13 @@ theorem optionalPort_bytes (data : ByteArray) :
     change ByteOrder.ofBE data.data.toList < 2 ^ 16 ↔ data.size ≤ 2 at width
     by_cases fits : data.size ≤ 2
     · have number : ByteOrder.ofBE data.data.toList < 65536 := width.mpr fits
-      simp [Item.toScalarBelow, Item.toScalar, canonical, bind, Except.bind,
-        Discv5.LoadBE.reference, number, fits, pure, Except.pure, Except.toOption]
+      simp [Item.toScalarBelow, scalar_bytes, canonical, bind, Except.bind,
+        load_eq_ofBE, number, fits, pure, Except.pure, Except.toOption]
     · have number : ¬ ByteOrder.ofBE data.data.toList < 65536 := fun h => fits (width.mp h)
-      simp [Item.toScalarBelow, Item.toScalar, canonical, bind, Except.bind,
+      simp [Item.toScalarBelow, scalar_bytes, canonical, bind, Except.bind,
         number, fits, Except.toOption]
   · have leading : data.data.toList.head? = some 0 := by simpa using canonical
-    simp [Item.toScalarBelow, Item.toScalar, leading, bind, Except.bind, Except.toOption]
+    simp [Item.toScalarBelow, scalar_bytes, leading, bind, Except.bind, Except.toOption]
 
 theorem checkV4Using_optional {decompress verify record checked}
     (accepted : checkV4Using decompress verify record = some checked) :
