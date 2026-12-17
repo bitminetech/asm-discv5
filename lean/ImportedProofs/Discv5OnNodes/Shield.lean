@@ -9,14 +9,15 @@ open OnAddNode (window window_base)
 
 variable {l : Layout} {a : Address}
 
-def PreservedByte (l : Layout) (a : Address) := Outside l a ∧ ¬l.stack.Contains a
+def PreservedByte (l : Layout) (a : Address) := Outside l a ∧ ¬l.stack.Contains a ∧
+  (l.workspace.Contains a ∨ l.stateRegion.Contains a)
 
 theorem workspace_safe (v : l.Valid) (inside : l.workspace.Contains a)
     (free : ¬WorkWrite l a) : PreservedByte l a := by
   have away := v.workspaceStack a inside
   obtain ⟨_,link,child,_⟩ := Layout.stack_partition v
   exact ⟨⟨fun h => free h.2,fun h => v.stateWorkspace a h.1 inside,v.workspaceActions a inside,
-    fun h => away (child.2 a h),fun h => away (link.2 a h)⟩,away⟩
+    fun h => away (child.2 a h),fun h => away (link.2 a h)⟩,away,.inl inside⟩
 
 theorem context_safe (v : l.Valid) (hit : l.context.Contains a) : PreservedByte l a := by
   apply workspace_safe v ((Layout.context_inside v).2 a hit)
@@ -50,7 +51,7 @@ theorem state_safe (v : l.Valid) (inside : l.stateRegion.Contains a)
   have away := v.stateStack a inside
   obtain ⟨_,link,child,_⟩ := Layout.stack_partition v
   exact ⟨⟨fun h => v.stateWorkspace a inside h.1,fun h => free h.2,v.stateActions a inside,
-    fun h => away (child.2 a h),fun h => away (link.2 a h)⟩,away⟩
+    fun h => away (child.2 a h),fun h => away (link.2 a h)⟩,away,.inr inside⟩
 
 /-- Neither the local identity and generator nor the session and request
     tables overlap the refresh timer, node table or selected lookup writes. -/
