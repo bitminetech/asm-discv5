@@ -404,13 +404,17 @@ class Reporting(unittest.TestCase):
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
+                                 {"discv5_nodes_pack", "discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
                                   "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
                 reply, = (c for c in owned if c["function"] == "discv5_reply")
                 talk, = (c for c in owned if c["function"] == "discv5_on_talkreq")
                 ping, = (c for c in owned if c["function"] == "discv5_on_ping")
                 nodes, = (c for c in owned if c["function"] == "discv5_nodes_send")
+                pack, = (c for c in owned if c["function"] == "discv5_nodes_pack")
+                self.assertNotIn(pack, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in pack["localCalls"]],
+                                 ["discv5_result_record", "discv5_nodes_send"])
                 self.assertNotIn(nodes, check["owned_claims"](registered, isa))
                 self.assertEqual([c["function"] for c in nodes["localCalls"]],
                                  ["discv5_reqid_out", "discv5_rlp_uint", "discv5_rlp_header",
@@ -450,8 +454,16 @@ class Reporting(unittest.TestCase):
                 self.assertEqual({c["function"] for c in nodes_deps},
                                  {c["function"] for c in talk_deps} |
                                  {"discv5_result_record", "discv5_rlp_uint"})
+                pack_deps, = (children for c, children in check["proof_order"](claims) if c == pack)
+                self.assertEqual({c["function"] for c in pack_deps},
+                                 {c["function"] for c in nodes_deps} | {"discv5_nodes_send"})
                 self.assertIn(nodes["expectedModule"], graph)
                 self.assertNotIn(nodes["proofModule"], graph)
+                native, supplier, graph = check["IMPORTED"]["encode_plan"](
+                    ROOT, isa, message=True, reply=True, talk=True, ping=True, nodes=True, pack=True)
+                self.assertIn(nodes["proofModule"], graph)
+                self.assertIn(pack["expectedModule"], graph)
+                self.assertNotIn(pack["proofModule"], graph)
                 self.assertIn(f"Equal.Discv5ResultRecord{isa.upper()}", native)
                 self.assertIn("Proofs.Discv5RLPUIntEthLib", native)
                 ping_deps, = (children for c, children in check["proof_order"](claims) if c == ping)

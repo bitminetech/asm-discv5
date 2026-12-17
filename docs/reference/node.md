@@ -2555,19 +2555,26 @@ discv5_nodes_pack(scratch, count, send, total) -> packets
 | `send` | input | u64 |
 | `total` | input | u64 |
 
+### Caller must
+
+- Supply the live state, sender endpoint, session and action queue required by [`discv5_reply`](#function-discv5_reply). Provide at least 65536 accessible scratch bytes, independently of the size header. Place the validated ID at offset 64 and its length from zero through eight at offset 72.
+- Supply at most 16 selectors at scratch offset 13408. Each is zero for the local record or names an accessible 448-byte routing slot in state. Each record must be a canonical RLP item of at most 300 bytes. Keep the eight-byte length and 300-byte record area separate from the generator cursor and session table.
+- Keep code and borrowed storage live and exclude conflicting access until return. The ID, selectors, records, count, mode, total, destination and public choices of each send are public. Protect keys, randomness and unused scratch and stack bytes. The caller controls preparation, timing and use of the returned count and encrypted actions.
+
 ### Function does
 
-- Fills each packet while its record bytes stay within 1000.
-- Uses one empty packet for no results.
-- With send 1, sends them.
+- Returns the number of packets in the [greedy partition](../../lean/ImportedProofs/Discv5NodesPack/Ref.lean). Each packet holds the longest remaining prefix with at most 1000 encoded record bytes. An empty result list produces one empty packet.
+- With `send = 0`, counts only. Otherwise calls [`discv5_nodes_send`](#function-discv5_nodes_send) once per group in order with the supplied total. Each call uses the preceding call's updated session, generator and action queue, including when there was no room for a SEND. The caller owns queued actions.
 
 ### Function never
 
+- Changes the state or action queue in count-only mode.
 - Makes an OS call.
 
 ### Limits
 
-- Stack of its own: 80 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Its own frame takes 80 bytes on x86-64 including the return address, 96 bytes on ARM64 or 112 bytes on RISC-V.
+- Including nested calls, reserve 4256 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4368 bytes on ARM64 or 4512 bytes on RISC-V.
 
 ### ABI
 
@@ -2575,6 +2582,12 @@ discv5_nodes_pack(scratch, count, send, total) -> packets
 - Symbol: `discv5_nodes_pack`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns the packet count, not a status.
 - Argument order: `scratch`, `count`, `send`, `total`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5NodesPackARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5NodesPackX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5NodesPackRISCV64.lean) covers Linux.
 
 ## Function `discv5_on_findnode`
 

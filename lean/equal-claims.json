@@ -3219,6 +3219,50 @@
       "proofModule": "Equal.Discv5NodesSendRISCV64"
     },
     {
+      "function": "discv5_nodes_pack",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 184,
+      "localCalls": [
+        {"function": "discv5_result_record", "offset": 84},
+        {"function": "discv5_nodes_send", "offset": 140}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodesPackARM64",
+      "requirements": "Discv5.NodesPack.ARM64.requirements",
+      "proofModule": "Equal.Discv5NodesPackARM64"
+    },
+    {
+      "function": "discv5_nodes_pack",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 144,
+      "localCalls": [
+        {"function": "discv5_result_record", "offset": 61},
+        {"function": "discv5_nodes_send", "offset": 116}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodesPackX86_64",
+      "requirements": "Discv5.NodesPack.X86_64.requirements",
+      "proofModule": "Equal.Discv5NodesPackX86_64"
+    },
+    {
+      "function": "discv5_nodes_pack",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 148,
+      "localCalls": [
+        {"function": "discv5_result_record", "offset": 68},
+        {"function": "discv5_nodes_send", "offset": 106}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5NodesPackRISCV64",
+      "requirements": "Discv5.NodesPack.RISCV64.requirements",
+      "proofModule": "Equal.Discv5NodesPackRISCV64"
+    },
+    {
       "function": "discv5_on_talkreq",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
