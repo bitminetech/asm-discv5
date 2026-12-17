@@ -1557,7 +1557,7 @@ def ping_load_be_sources(trusted, root):
     return sources
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1570,6 +1570,13 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if on_findnode:
+        if not pack:
+            raise ValueError("OnFindNode needs the NodesPack provider")
+        todo.append(f"Requirements.Discv5OnFindNode{arch}")
+        joint.update((f"Equal.Discv5NodesPack{arch}", f"Requirements.Discv5NodesPack{arch}"))
+        native.update(f"Equal.Discv5{name}{arch}" for name in ("MsgField", "ItemUInt", "LogDistance"))
+        native.add("Proofs.Discv5LoadBE")
     if request_end:
         if not lookup:
             raise ValueError("RequestEnd needs the LookupAdvance provider")
@@ -1649,7 +1656,7 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False):
+                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1681,7 +1688,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
 
     if encoder:
         _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes,
-                                         pack=pack, requests=requests, lookup=lookup, lookup_start=lookup_start, request_end=request_end)
+                                         pack=pack, requests=requests, lookup=lookup, lookup_start=lookup_start, request_end=request_end,
+                                         on_findnode=on_findnode)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1782,8 +1790,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             subprocess.run(lean_command + ["-R", str(translated), "-o", str((mixed / relative).with_suffix(".olean")),
                                            str(translated / relative)], check=True)
         for enabled, directory, prepare in (
-                (ping, "ping-load-be", ping_load_be_sources),
-                (lookup, "lookup-distance", lookup_distance_sources),
+                (ping or on_findnode, "ping-load-be", ping_load_be_sources),
+                (lookup or on_findnode, "lookup-distance", lookup_distance_sources),
                 (use_supplier, "routing-keccak", routing_keccak_sources)):
             if not enabled:
                 continue
@@ -1823,7 +1831,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         consumers = [name for name, enabled in (
             ("OnTalkReq", talk), ("OnPing", ping), ("NodesSend", nodes), ("NodesPack", pack),
             ("RequestStart", requests), ("RequestsResend", requests), ("LookupAdvance", lookup),
-            ("LookupStart", lookup_start), ("RequestEnd", request_end)) if enabled]
+            ("LookupStart", lookup_start), ("RequestEnd", request_end), ("OnFindNode", on_findnode)) if enabled]
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
         for name in consumers:
@@ -1836,6 +1844,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                            check=True)
         subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
                                        lean_path, path, isa,
+                                       *(["--on-findnode"] if on_findnode else []),
                                        *(["--request-end"] if request_end else []),
                                        *(["--lookup-start"] if lookup_start else []),
                                        *(["--lookup"] if lookup else []),

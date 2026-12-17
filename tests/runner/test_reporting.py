@@ -423,7 +423,7 @@ class Reporting(unittest.TestCase):
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_request_end", "discv5_lookup_start", "discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
+                                 {"discv5_on_findnode", "discv5_request_end", "discv5_lookup_start", "discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
                                   "discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
                                   "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
@@ -496,6 +496,23 @@ class Reporting(unittest.TestCase):
                 self.assertIn(f"Equal.Discv5RequestStart{isa.upper()}", lookup_graph)
                 for name in ("LookupDistances", "EmitDone"):
                     self.assertIn(f"Equal.Discv5{name}{isa.upper()}", lookup_native)
+                find, = (c for c in owned if c["function"] == "discv5_on_findnode")
+                self.assertNotIn(find, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in find["localCalls"]],
+                                 ["discv5_msg_field", "discv5_item_uint", "discv5_log_distance",
+                                  "discv5_nodes_pack", "discv5_nodes_pack"])
+                children, = (deps for c, deps in check["proof_order"](claims) if c == find)
+                self.assertTrue({call["function"] for call in find["localCalls"]} <=
+                                {c["function"] for c in children})
+                find_native, _, find_graph = check["IMPORTED"]["encode_plan"](
+                    ROOT, isa, message=True, reply=True, nodes=True, pack=True, on_findnode=True)
+                self.assertIn(find["expectedModule"], find_graph)
+                self.assertNotIn(find["proofModule"], find_graph)
+                self.assertIn(f"Equal.Discv5NodesPack{isa.upper()}", find_graph)
+                for name in ("MsgField", "ItemUInt", "LogDistance"):
+                    self.assertIn(f"Equal.Discv5{name}{isa.upper()}", find_native)
+                with self.assertRaisesRegex(ValueError, "NodesPack provider"):
+                    check["IMPORTED"]["encode_plan"](ROOT, isa, on_findnode=True)
                 end, = (c for c in owned if c["function"] == "discv5_request_end")
                 self.assertNotIn(end, check["owned_claims"](registered, isa))
                 self.assertEqual([c["function"] for c in end["localCalls"]],

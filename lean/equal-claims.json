@@ -3319,6 +3319,59 @@
       "proofModule": "Equal.Discv5LookupStartRISCV64"
     },
     {
+      "function": "discv5_on_findnode",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 432,
+      "localCalls": [
+        {"function": "discv5_msg_field", "offset": 36},
+        {"function": "discv5_item_uint", "offset": 124},
+        {"function": "discv5_log_distance", "offset": 320},
+        {"function": "discv5_nodes_pack", "offset": 380},
+        {"function": "discv5_nodes_pack", "offset": 400}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnFindNodeARM64",
+      "requirements": "Discv5.OnFindNode.ARM64.requirements",
+      "proofModule": "Equal.Discv5OnFindNodeARM64"
+    },
+    {
+      "function": "discv5_on_findnode",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 352,
+      "localCalls": [
+        {"function": "discv5_msg_field", "offset": 22},
+        {"function": "discv5_item_uint", "offset": 102},
+        {"function": "discv5_log_distance", "offset": 264},
+        {"function": "discv5_nodes_pack", "offset": 313},
+        {"function": "discv5_nodes_pack", "offset": 332}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnFindNodeX86_64",
+      "requirements": "Discv5.OnFindNode.X86_64.requirements",
+      "proofModule": "Equal.Discv5OnFindNodeX86_64"
+    },
+    {
+      "function": "discv5_on_findnode",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 392,
+      "localCalls": [
+        {"function": "discv5_msg_field", "offset": 32},
+        {"function": "discv5_item_uint", "offset": 104},
+        {"function": "discv5_log_distance", "offset": 292},
+        {"function": "discv5_nodes_pack", "offset": 342},
+        {"function": "discv5_nodes_pack", "offset": 354}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnFindNodeRISCV64",
+      "requirements": "Discv5.OnFindNode.RISCV64.requirements",
+      "proofModule": "Equal.Discv5OnFindNodeRISCV64"
+    },
+    {
       "function": "discv5_request_end",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

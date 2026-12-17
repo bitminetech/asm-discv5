@@ -2688,6 +2688,12 @@ discv5_on_findnode(scratch) -> nothing
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
 
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5OnFindNodeARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5OnFindNodeX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5OnFindNodeRISCV64.lean) covers Linux.
+
 ## Function `discv5_nodes_record`
 
 Takes one record of a NODES answer.

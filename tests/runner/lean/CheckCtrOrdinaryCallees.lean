@@ -51,6 +51,7 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
     let byteOrder := #[`ARM64.discv5_load_be.equal, `X86_64.discv5_load_be.equal,
       `Discv5.LoadBE.X86_64.completed_trace, `ARM64.discv5_item_uint.equal,
       `X86_64.discv5_item_uint.equal, `RISCV64.discv5_item_uint.equal,
+      `ARM64.discv5_log_distance.equal, `X86_64.discv5_log_distance.equal, `RISCV64.discv5_log_distance.equal,
       `ARM64.discv5_lookup_distances.equal, `X86_64.discv5_lookup_distances.equal,
       `RISCV64.discv5_lookup_distances.equal, `ARM64.discv5_candidate_insert.equal,
       `X86_64.discv5_candidate_insert.equal, `RISCV64.discv5_candidate_insert.equal].contains root
@@ -79,6 +80,8 @@ private def verify (ordinary : Environment) (theoremNames : List Name) : MetaM U
 
 def main (args : List String) : IO Unit := do
   let ordinary :: mixed :: isa :: flags := args | throw (IO.userError "expected ordinary path, mixed path and ISA")
+  let findNode := flags.head? == some "--on-findnode"
+  let flags := if findNode then flags.drop 1 else flags
   let requestEnd := flags.head? == some "--request-end"
   let flags := if requestEnd then flags.drop 1 else flags
   let start := flags.head? == some "--lookup-start"
@@ -95,7 +98,7 @@ def main (args : List String) : IO Unit := do
   let message := flags == ["--send-message"] || reply
   let encoder := flags == ["--packet-encode"] || message
   let loadBE := flags == ["--load-be"]
-  unless (!(start || requestEnd) || lookup) && (!lookup || requests) && (!requests || message) && (flags.isEmpty || loadBE || encoder) do
+  unless (!findNode || nodes) && (!(start || requestEnd) || lookup) && (!lookup || requests) && (!requests || message) && (flags.isEmpty || loadBE || encoder) do
     throw (IO.userError "unexpected CTR ordinary callee selection")
   let (suffix, namespaceName) ← match isa with
     | "arm64" => pure ("ARM64", "ARM64")
@@ -109,6 +112,8 @@ def main (args : List String) : IO Unit := do
   let roots := (if message then ["copy", "store_be", "session_find", "equal", "send_packet", "action", "zero"]
     else if encoder then ["copy", "store_be"] else ["copy", "send_packet", "action", "zero"]).map
     (fun name => s!"{namespaceName}.discv5_{name}.equal".toName)
+  let modules := modules ++ (if !findNode then [] else [s!"Equal.Discv5LogDistance{suffix}".toName])
+  let roots := roots ++ (if !findNode then [] else [s!"{namespaceName}.discv5_log_distance.equal".toName])
   let modules := modules ++ (if !requestEnd then [] else
     ["NodeFind", "NodeRemove", "CandidateFind"].map (fun n => s!"Equal.Discv5{n}{suffix}".toName))
   let roots := roots ++ (if !requestEnd then [] else
@@ -135,9 +140,9 @@ def main (args : List String) : IO Unit := do
   let roots := roots ++ (if !talk then [] else
     [s!"{namespaceName}.discv5_reqid_out.equal".toName,
      s!"{namespaceName}.discv5_rlp_bytes.equal".toName, `Discv5.RLPBytes.ethlib_equivalent])
-  let modules := modules ++ (if !ping then [] else
+  let modules := modules ++ (if !(ping || findNode) then [] else
     ["MsgField", "ItemUInt"].map (fun n => s!"Equal.Discv5{n}{suffix}".toName))
-  let roots := roots ++ (if !ping then [] else
+  let roots := roots ++ (if !(ping || findNode) then [] else
     ["msg_field", "item_uint"].map (fun n => s!"{namespaceName}.discv5_{n}.equal".toName))
   let modules := modules ++ (if ping || nodes then [s!"Equal.Discv5RLPUInt{suffix}".toName] else [])
   let roots := roots ++ (if ping || nodes then [s!"{namespaceName}.discv5_rlp_uint.equal".toName] else [])
