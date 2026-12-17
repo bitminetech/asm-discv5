@@ -71,14 +71,15 @@ theorem Scanned.skip (h : Scanned l i book d code k n m) (miss : (i.nodes n).mar
   · rw [eq]
     exact h.entries.slots
 
-theorem Table.edit (h : Table l i book m) (g : Space l d code)
-    (e : LookupEdit l code k m t) : Table l i book t := by
+theorem Table.fields (h : Table l i book m)
+    (field : ∀ {off count : Nat}, off+count ≤ 238000 → 0 < count →
+      SameBytes m t (atOffset l.stateArea off count)) : Table l i book t := by
   have keep (j : Nat) (small : j < NodeFind.slotCount) :
       SameBytes m t (memberArea l j) :=
-    e.field g (by change j < 442 at small; omega) (by decide)
+    field (by change j < 442 at small; omega) (by decide)
   constructor
   · intro r hr
-    have word := (e.field (off := 72) (count := 32) g (by decide) (by decide)).octet r hr
+    have word := (field (off := 72) (count := 32) (by decide) (by decide)).octet r hr
     exact word.trans (h.localId r hr)
   · intro j hj
     exact ((keep j hj).octet 104 (by change 104 < 105; decide)).trans (h.flags j hj)
@@ -95,5 +96,14 @@ theorem Table.edit (h : Table l i book m) (g : Space l d code)
       have eq := same.octet (32+r) (by change 32+r < 105; omega)
       rw [BitVec.ofNat_add,← BitVec.add_assoc] at eq
       exact eq.symm
+
+theorem Table.edit (h : Table l i book m) (g : Space l d code)
+    (e : LookupEdit l code k m t) : Table l i book t := h.fields (e.field g)
+
+theorem Table.same (h : Table l i book m) (v : l.Valid d)
+    (e : LookupAdvance.Unchanged l m t) : Table l i book t := by
+  apply h.fields
+  intro off count fit pos
+  exact (e.state v).inside (offset_within v.state.1 (by change off+count ≤ 245392; omega) pos)
 
 end Discv5.LookupStart
