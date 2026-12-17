@@ -46,7 +46,7 @@ variable {c' : Driver p base l i d' code other}
 variable {image' : ENRDecode.RISCV64.LinkedImage}
 
 structure RecordData (e : NodesRecord.RISCV64.Entry (visitLayout l i j x) p base s image) (f : NodesRecord.RISCV64.Entry (visitLayout l i j x) p base t image') : Prop where
-  regs : ∀ r, s.regs.get? r = t.regs.get? r
+  regs : ∀ i, Crypto.RISCV64.SailPort.readGpr s i = Crypto.RISCV64.SailPort.readGpr t i
   table : OnAddNode.RISCV64.PublicTable ((reader p s).table l.scratch.base) ((reader p t).table l.scratch.base)
   rows : ∀ k, selected i = some k → NodesRecord.RowPublic (visitLayout l i j x) (reader p s) (reader p t)
   used : NodesRecord.usedAt (visitLayout l i j x) (reader p s) = NodesRecord.usedAt (visitLayout l i j x) (reader p t)

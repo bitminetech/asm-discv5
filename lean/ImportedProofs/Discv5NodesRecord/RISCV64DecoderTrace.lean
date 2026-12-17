@@ -39,7 +39,7 @@ theorem copy_trace
 /-- A common first-return trace for the two actual Sail inputs. Both
     executions also carry the complete result and resource bound. -/
 theorem decoder_trace (a : Front e ba ea u) (b : Front f bb eb w)
-    (regs : ∀ r, s.regs.get? r = t.regs.get? r) :
+    (regs : ∀ i, Crypto.RISCV64.SailPort.readGpr s i = Crypto.RISCV64.SailPort.readGpr t i) :
     ∃ tr : Trace, ∃ left right x y, tr.steps ≤ decoderBound linked ∧
       a.lane.Scheduled 0 tr left x ∧ Finished a.lane left x ∧
       b.lane.Scheduled 0 tr right y ∧ Finished b.lane right y := by

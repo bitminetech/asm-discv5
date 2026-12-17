@@ -63,7 +63,7 @@ private theorem paired_save (r : Register) (h : Agree r s t) (sp : stackPointer 
     exact paired_put fun _ => paired_patch (paired_put fun _ => ih)
 
 private theorem at_copy (a : Front e ba ea u) (b : Front f bb eb w)
-    (regs : ∀ r, s.regs.get? r = t.regs.get? r) (r : Register)
+    (r : Register) (regs : s.regs.get? r = t.regs.get? r)
     (tmp : r ≠ .x5) : Agree r a.a b.a := by
   obtain ⟨x,mx,hx⟩ := a.copySite.preparation
   obtain ⟨y,my,hy⟩ := b.copySite.preparation
@@ -114,10 +114,10 @@ private theorem at_copy (a : Front e ba ea u) (b : Front f bb eb w)
   apply paired_advance; intro hpc hq hn
   apply paired_advance; intro hpc hq hn
   apply paired_advance; intro hpc hq hn
-  exact paired_save r (regs r) (e.header.sp.trans f.header.sp.symm) 13
+  exact paired_save r regs (e.header.sp.trans f.header.sp.symm) 13
 
 private theorem at_decoder (a : Front e ba ea u) (b : Front f bb eb w)
-    (regs : ∀ r, s.regs.get? r = t.regs.get? r) (r : Register) :
+    (r : Register) (regs : s.regs.get? r = t.regs.get? r) :
     a.lane.start.regs.get? r = b.lane.start.regs.get? r := by
   have abi := RISCV64.discv5_copy.equal.abi
   simp only [Copy.RISCV64.requirements] at abi
@@ -143,16 +143,27 @@ private theorem at_decoder (a : Front e ba ea u) (b : Front f bb eb w)
     cases r <;> first | rfl | contradiction
   unfold Agree
   rw [left.protectedRegisters _ keep,right.protectedRegisters _ keep]
-  exact at_copy a b regs r (by assumption)
+  exact at_copy a b r regs (by assumption)
+
+private theorem uncast {α β : Type} (h : α = β) {x y : Option α}
+    (same : x.map (cast h) = y.map (cast h)) : x = y := by
+  cases h
+  cases x <;> cases y <;> exact same
 
 theorem decoder_regs (a : Front e ba ea u) (b : Front f bb eb w)
-    (regs : ∀ r, s.regs.get? r = t.regs.get? r) : a.lane.s.regs = b.lane.s.regs := by
+    (regs : ∀ i, Crypto.RISCV64.SailPort.readGpr s i = Crypto.RISCV64.SailPort.readGpr t i) : a.lane.s.regs = b.lane.s.regs := by
   obtain ⟨left⟩ := a.decodeEntry
   obtain ⟨right⟩ := b.decodeEntry
   have same (i : Crypto.RISCV64.Reg) : a.lane.s.reg i = b.lane.s.reg i := by
     apply Option.some.inj
     rw [← left.view.regs.gprs i,← right.view.regs.gprs i]
-    simp only [Crypto.RISCV64.SailPort.readGpr,at_decoder a b regs]
+    have raw := regs i
+    unfold Crypto.RISCV64.SailPort.readGpr at raw ⊢
+    split
+    · rfl
+    · rename_i nz
+      simp only [if_neg nz] at raw
+      exact congrArg _ (at_decoder a b _ (uncast _ raw))
   apply Vector.ext
   intro i hi
   by_cases hz : i = 0

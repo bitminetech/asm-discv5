@@ -28,7 +28,7 @@ variable {e : Entry l p base s linked} {f : Entry l p base t linked} {w : Machin
 /-- Public inputs agree on the descriptor and wire, execution context, active
     routing decisions, lookup identifiers and reserved queue length. -/
 structure SameInput (e : Entry l p base s linked) (f : Entry l p base t linked) : Prop where
-  regs : ∀ r, s.regs.get? r = t.regs.get? r
+  regs : ∀ i, Crypto.RISCV64.SailPort.readGpr s i = Crypto.RISCV64.SailPort.readGpr t i
   item : e.item = f.item
   request : e.request = f.request
   table : OnAddNode.RISCV64.PublicTable ((reader p s).table l.workspace.base) ((reader p t).table l.workspace.base)

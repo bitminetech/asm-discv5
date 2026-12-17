@@ -57,7 +57,7 @@ theorem Entry.at_record (g : Entry c)
 variable {image' : ENRDecode.RISCV64.LinkedImage}
 
 structure DecoderContext (e : NodesRecord.RISCV64.Entry (visitLayout l i j x) p base s image) (f : NodesRecord.RISCV64.Entry (visitLayout l i j x) p base t image') : Prop where
-  regs : ∀ r, s.regs.get? r = t.regs.get? r
+  regs : ∀ i, Crypto.RISCV64.SailPort.readGpr s i = Crypto.RISCV64.SailPort.readGpr t i
 
 theorem DecoderContext.complete
     {e : NodesRecord.RISCV64.Entry (visitLayout l i j x) p base s image}
