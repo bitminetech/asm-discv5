@@ -249,6 +249,6 @@ The keys HKDF-Expand gives.
 
 | ISA | Linux | Windows | macOS | `equal` |
 |---|---|---|---|---|
-| x86-64 | ✅ | ✅ | ✅ | ✅ |
-| ARM64 | ✅ | ✅ | ✅ | ✅ |
-| RISC-V | ✅ |  |  | ✅ |
+| x86-64 | ✅ | ✅ | ✅ |  |
+| ARM64 | ✅ | ✅ | ✅ |  |
+| RISC-V | ✅ |  |  |  |
