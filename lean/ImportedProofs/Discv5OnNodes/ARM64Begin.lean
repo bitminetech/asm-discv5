@@ -40,6 +40,7 @@ theorem begin_scan (o : Start l i d code initial) (sel : Selected i)
       src,record_views initial,good,data.clock⟩
   have loop := initialLoop.keep (record_views s) clean
   have endAt := queue_at data.valid data.data
-  exact ⟨d.used,loop,endAt.same ⟨data.valid.actions.1,fun q hit => clean q (.inr (.inr hit))⟩⟩
+  exact ⟨d.used,loop,endAt.same ⟨data.valid.actions.1,fun q hit => clean q (.inr (.inr hit))⟩,
+    Origin.initial data.valid sel clean⟩
 
 end Discv5.OnNodes.ARM64

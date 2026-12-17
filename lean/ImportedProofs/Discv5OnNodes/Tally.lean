@@ -26,7 +26,7 @@ theorem Scanned.details (h : Scanned l i d code m r n) :
 theorem Scanned.known (h : Scanned l i d code m r n) (known : (chosen i).total ≠ 0) :
     Limited l i d code m r n := by
   have a := h.details
-  exact ⟨⟨_,h.choose_spec.1.pending,h.choose_spec.2⟩,a.seen,
+  exact ⟨⟨_,h.choose_spec.1.pending,h.choose_spec.2.1⟩,a.seen,
     a.total.trans (receipt_known known _ _).symm,n,r,h,by rw [if_neg known]⟩
 
 theorem request_cell (v : l.Valid d) (h : Selected i)
@@ -70,7 +70,7 @@ theorem Scanned.set (h : Scanned l i d code m r n) (views : Views s t)
       (num (limit (chosen i) (reported i)))) :
     Limited l i d code m s t := by
   have prior := h.choose_spec.1.pending
-  obtain ⟨post,queue⟩ := prior.patched h.choose_spec.2 views (off := 138) (by decide)
+  obtain ⟨post,queue⟩ := prior.patched h.choose_spec.2.1 views (off := 138) (by decide)
     (by decide) (by decide) store
   have same := prior.other (off := 138) (by decide) store (k := 137) (by decide) (by decide)
   refine ⟨⟨_,post,queue⟩,same.trans h.details.seen,?_,n,r,h,by rw [if_pos zero]; exact store⟩

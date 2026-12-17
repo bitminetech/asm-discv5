@@ -41,7 +41,7 @@ theorem visit_rule (o : Start l i d code initial)
     (host : ∀ parsed : Parsed (visitLayout l i j x),
       Nonempty (NodesRecord.X86_64.VisitHost (visitLayout l i j x) (nodes_recordCall initial.rip s) c.image parsed)) :
     Total (Step c) (Audit auth c) (.visit j x) s (Inv l i d code initial (.again (j + subtreeRecords x))) := by
-  obtain ⟨h,⟨amount,loop,prior⟩,row⟩ := w
+  obtain ⟨h,⟨amount,loop,prior,source⟩,row⟩ := w
   have call : Handoff l code initial s (nodes_recordCall initial.rip s) (childPC initial.rip .nodes_record) (sitePC initial.rip 65) :=
     visit_handoff o h
   have arg : RecordArgs l i j (nodes_recordCall initial.rip s) := visit_args row h
@@ -65,6 +65,8 @@ theorem visit_rule (o : Start l i d code initial)
       visit_interface o.envelope atCall.space atCall.core access
     have out := visit_checked o.envelope atCall.space atCall.core env child
     obtain ⟨pins,regs,rest,append⟩ := out.next o loop call cursor hit
-    exact ⟨.visit call arg entry env child,pins,⟨_,rest,prior.trans append⟩,regs⟩
+    have before := source.below loop.space.valid loop.selected call.setup.same
+    exact ⟨.visit call arg entry env child,pins,⟨_,rest,prior.trans append,
+      before.visit entry.valid out.post.same⟩,regs⟩
 
 end Discv5.OnNodes.X86_64

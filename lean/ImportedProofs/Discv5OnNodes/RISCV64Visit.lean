@@ -48,7 +48,7 @@ theorem visit_rule (o : Start p base l i d code initial)
     (host : ∀ parsed : Parsed (visitLayout l i j x),
       Nonempty (NodesRecord.RISCV64.VisitHost (visitLayout l i j x) p (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) (childPC base .nodes_record) c.image parsed)) :
     Total (Step c) (Audit c) (.visit j x) s (Inv p base l i d code initial (.again (j + subtreeRecords x))) := by
-  obtain ⟨h,⟨amount,loop,prior⟩,row⟩ := w
+  obtain ⟨h,⟨amount,loop,prior,source⟩,row⟩ := w
   have call : Handoff p base l code initial s (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) (childPC base .nodes_record) (sitePC base 78) :=
     visit_handoff _ _ _ h
   have arg : RecordArgs l i j (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) := visit_args l i j s base
@@ -71,6 +71,8 @@ theorem visit_rule (o : Start p base l i d code initial)
       visit_interface o.envelope atCall.space o.linear atCall.core access
     have out := visit_checked o.envelope atCall.space o.linear atCall.core env child
     obtain ⟨pins,regs,rest,append⟩ := out.next loop call cursor hit
-    exact ⟨.visit call arg entry env child,pins,⟨_,rest,prior.trans append⟩,regs⟩
+    have before := source.below loop.space.valid loop.selected call.setup.same
+    exact ⟨.visit call arg entry env child,pins,⟨_,rest,prior.trans append,
+      before.visit entry.valid out.post.same⟩,regs⟩
 
 end Discv5.OnNodes.RISCV64
