@@ -42,7 +42,7 @@ theorem restore_frame (entry : SaveEntry initial)
   rw [Discv5.Bucket.ARM64.slot,BitVec.add_assoc,← BitVec.ofNat_add]
   exact offset_in (stack_valid entry) (by change 8*k+j < 96; omega)
 
-theorem leave (o : Start l i d code initial) (e : Pinned l code initial (sitePC initial.pc 95) t)
+theorem leave (o : Start l i d code initial) (e : Pinned l code initial (sitePC initial.pc 111) t)
     (guard : Guard initial t)
     (read : ∀ q, (stack initial).Contains q → t.mem.canRead q 1 = true) :
     ∃ v, Replay initial.pc (continuation initial) t (finishTrace initial) v ∧ v.mem = t.mem ∧
@@ -56,7 +56,7 @@ theorem leave (o : Start l i d code initial) (e : Pinned l code initial (sitePC 
   rw [eq] at saved
   have restore := restore_frame (s := t) o.entry o.parent loaded saved read
   have top := (e.sp).trans o.sp.symm
-  have cur : AfterCursor initial 95 t := ⟨e.pc,e.live,restore,top⟩
+  have cur : AfterCursor initial 111 t := ⟨e.pc,e.live,restore,top⟩
   obtain ⟨v,path,pc,sp',live,mem,res,regs,r18,machine⟩ := finish o.entry cur
   have platform' := PacketEncode.ARM64.platform_of_kept machine r18
   exact ⟨v,path,mem,⟨pc,sp',live,regs,platform'.trans e.fixed⟩,res⟩

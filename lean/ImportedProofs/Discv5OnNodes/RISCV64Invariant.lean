@@ -162,40 +162,40 @@ def Inv (p : Placement) (base : Address) (l : Layout) (i : Input) (d : SendMessa
     Scanned l i d code (ramView p initial) (reader p s) (ramView p s) j ∧
     Visiting l i j (j + subtreeRecords x) s
   | .again j, s =>
-    Pinned p base l code initial (sitePC base 78) s ∧
+    Pinned p base l code initial (sitePC base 93) s ∧
     Scanned l i d code (ramView p initial) (reader p s) (ramView p s) j ∧
     ScanRegs l i j s
   | .known, s =>
-    Pinned p base l code initial (sitePC base 79) s ∧
+    Pinned p base l code initial (sitePC base 94) s ∧
     Scanned l i d code (ramView p initial) (reader p s) (ramView p s) ∧
     s.regs.get? .x9 = some (record l (indexOf i)).base ∧
     s.regs.get? .x23 = some (reported i)
   | .setLimit, s =>
-    Pinned p base l code initial (sitePC base 81) s ∧
+    Pinned p base l code initial (sitePC base 96) s ∧
     Scanned l i d code (ramView p initial) (reader p s) (ramView p s) ∧
     s.regs.get? .x9 = some (record l (indexOf i)).base ∧
     s.regs.get? .x23 = some (reported i) ∧
     (chosen i).total = 0
   | .increase, s =>
-    Pinned p base l code initial (sitePC base 87) s ∧
+    Pinned p base l code initial (sitePC base 102) s ∧
     Limited l i d code (ramView p initial) (reader p s) (ramView p s) ∧
     s.regs.get? .x9 = some (record l (indexOf i)).base ∧
     s.regs.get? .x5 = some (num (limit (chosen i) (reported i)))
   | .retire, s =>
-    Pinned p base l code initial (sitePC base 91) s ∧
+    Pinned p base l code initial (sitePC base 106) s ∧
     Counted l i d code (ramView p initial) (reader p s) (ramView p s) ∧
     s.regs.get? .x9 = some (record l (indexOf i)).base ∧
     (response i).extend = none
   | .extend, s =>
-    Pinned p base l code initial (sitePC base 96) s ∧
+    Pinned p base l code initial (sitePC base 111) s ∧
     Counted l i d code (ramView p initial) (reader p s) (ramView p s) ∧
     s.regs.get? .x9 = some (record l (indexOf i)).base ∧
     (response i).extend = some (i.now + 1000)
   | .afterEnd, s =>
-    Pinned p base l code initial (sitePC base 95) s ∧
+    Pinned p base l code initial (sitePC base 110) s ∧
     Result l i d code (ramView p initial) (ramView p s)
   | .leave, s =>
-    Pinned p base l code initial (sitePC base 99) s ∧
+    Pinned p base l code initial (sitePC base 114) s ∧
     Result l i d code (ramView p initial) (ramView p s)
   | .returned, s => Returned initial s ∧ Result l i d code (ramView p initial) (ramView p s)
 

@@ -39,6 +39,7 @@ structure ScanRegs (l : Layout) (i : Input) (k : Nat) (s : State) : Prop where
 
 structure Visiting (l : Layout) (i : Input) (j k : Nat) (s : State) : Prop extends ScanRegs l i k s where
   item : s.readReg64 (.gpr 24) = (OnPong.location l i.query j)
+  flags : s.pstate = Discv5.Model.Closer.ARM64.compareFlags (num j) (num (stop i.query))
 
 theorem visit_args (row : Visiting l i j k s) (pin : Pinned l code initial (sitePC initial.pc 67) s) :
     RecordArgs l i j (nodes_recordCall initial.pc s) := by

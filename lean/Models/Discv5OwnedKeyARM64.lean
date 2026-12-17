@@ -23,11 +23,11 @@ def instructions : List Instr :=
    .addSubShift .W64 .SUBS .xzr (.gpr 9) (.gpr 20) .LSL 0,
    .bCond .NE 32,
    .ldr .W32 .B8 false (.gpr 9) (.Offset (.gpr 21) 0),
-   .adr false .x1 (-15820),
+   .adr false .x1 (-15884),
    .addSubShift .W64 .ADD .x1 .x1 (.gpr 9) .LSL 0,
    .logicalShift .W64 .ORR .x0 .xzr (.gpr 19) .LSL 0,
    .logicalShift .W64 .ORR .x2 .xzr (.gpr 20) .LSL 0,
-   .bl (-17996),
+   .bl (-18060),
    .cbz .W64 true .x0 20,
    .addSubImm .W64 .ADD (.gpr 21) (.gpr 21) 2 false,
    .addSubImm .W64 .SUBS (.gpr 22) (.gpr 22) 1 false,
@@ -44,12 +44,12 @@ def instructions : List Instr :=
 abbrev Site := Fin 32
 
 def metadataSlice : Int × List UInt8 := (128, Image.metadata)
-def namesSlice : Int × List UInt8 := (-15760, Image.names)
+def namesSlice : Int × List UInt8 := (-15824, Image.names)
 
 def sitePC (base : Address) (i : Site) : Address :=
   base + BitVec.ofNat 64 (4 * i.val)
 
-def target (base : Address) : Address := base - 0x4600#64
+def target (base : Address) : Address := base - 0x4640#64
 
 def program (base : Address) : Program := Program.ofWords base Image.arm64
 
@@ -89,7 +89,7 @@ structure Entry (s : State) : Prop where
   namesImage : sliceLoaded s.mem s.pc namesSlice
   callerValid : (callerCode s).Valid
   metadataValid : s.pc.toNat + 140 ≤ 2^64
-  calleeBelow : 0x4600 ≤ s.pc.toNat
+  calleeBelow : 0x4640 ≤ s.pc.toNat
   stackLower : 96 ≤ s.sp.toNat
   stackAligned : s.sp.toNat % 16 = 0
   stackRead : ∀ i < 96, s.mem.canRead ((stack s).base + BitVec.ofNat 64 i) 1 = true

@@ -13,7 +13,7 @@ theorem fetch_image {base : Address} {m : Memory} (image : ImageLoaded base m) (
   obtain ⟨aligned, executable, word⟩ := image i
   simpa only [Program.fetchMem, aligned, if_pos, executable, word] using decoded i
 
-theorem action_target (base : Address) : sitePC base 31 + (-12316#64) = actionPC base := by
+theorem action_target (base : Address) : sitePC base 31 + (-12380#64) = actionPC base := by
   unfold sitePC actionPC
   rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
   rfl

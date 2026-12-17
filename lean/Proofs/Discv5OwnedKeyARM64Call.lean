@@ -77,8 +77,8 @@ def compareEvents (base left right : Address) (n : Nat) : List Access :=
   (Discv5.Model.ByteEqual.ARM64.callTrace (target base) left right n).map
     (fun e => ⟨e.1, e.2.map (fun a => (a, 1)), none⟩)
 
-theorem branch_target (base : Address) : sitePC base 19 + (-17996#64) = target base := by
-  change base + 76#64 + (-17996#64) = base - 0x4600#64
+theorem branch_target (base : Address) : sitePC base 19 + (-18060#64) = target base := by
+  change base + 76#64 + (-18060#64) = base - 0x4640#64
   rw [BitVec.add_assoc, BitVec.sub_eq_add_neg]
   rfl
 
@@ -96,7 +96,7 @@ theorem call_compare {initial s : State} (callee : CheckedCompare) (entry : Entr
       ∀ r : BitVec 5, 5 < r.toNat → r ≠ 30#5 → t.readReg64 (.gpr r) = s.readReg64 (.gpr r) := by
   let entered := writeAt s 30 (sitePC initial.pc 20) (target initial.pc)
   have branch : (program initial.pc).evalInst instructions[19]! s = entered := by
-    change writeAt s 30 (s.pc + 4#64) (s.pc + (-17996#64)) = _
+    change writeAt s 30 (s.pc + 4#64) (s.pc + (-18060#64)) = _
     rw [cursor.pc, branch_target, site_add _ 19 20 4#64 rfl]
   have head := cursor.instruction entry branch
     (show observe s instructions[19]! = ⟨sitePC initial.pc 19, none, none⟩ from

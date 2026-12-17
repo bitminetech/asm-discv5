@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.RISCV64Registers
 import ImportedProofs.Discv5OnNodes.EndMembers
 import ImportedProofs.Discv5OnNodes.Aligned
 import ImportedProofs.Discv5OnNodes.RISCV64Routing
@@ -53,12 +54,10 @@ structure Calls (c : Driver p base l i d code initial)
   table : RoutingAgreement ((reader p initial).table l.scratch.base) ((reader p other).table l.scratch.base)
   rows : (activeRow (reader p initial) l i).map lookupKeys =
     (activeRow (reader p other) l i).map lookupKeys
-  decoder : ∀ j x s s', Reached c (.visit j x) s → Reached c' (.visit j x) s' →
-    ∀ (e : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) c.image)
-      (f : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) (nodes_recordCall s' base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) c'.image),
-      NodesRecord.RISCV64.Interface e → NodesRecord.RISCV64.Interface f →
-      ∀ r, e.item = some r → r.wire.size ≤ 300 →
-        (ramView p initial).read64 ((visitLayout l i j x).item.base+8#64) = (ramView p other).read64 ((visitLayout l i j x).item.base+8#64) ∧ DecoderContext e f
+  fixed : fixedRegs initial = fixedRegs other
+  offset : ∀ j x, OnNodes.Child i.query j x →
+    ∀ r : NodesRecord.Descriptor (visitLayout l i j x), r.wire.size ≤ 300 →
+      (ramView p initial).read64 ((visitLayout l i j x).item.base+8#64) = (ramView p other).read64 ((visitLayout l i j x).item.base+8#64)
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
     RequestEnd.RISCV64.Choices (c.retire s (request_endCall s base l.scratch.base (record l (indexOf i)).base))
       (c'.retire s' (request_endCall s' base l.scratch.base (record l (indexOf i)).base))
@@ -71,8 +70,8 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
     (record_views p initial) (record_views p other)
   apply compare_steps (g.refined left) (g'.refined right)
   intro op s e t s' f t' first second
-  obtain ⟨one,pre,a⟩ := first
-  obtain ⟨two,pre',b⟩ := second
+  obtain ⟨one,⟨pre,atVisit⟩,a⟩ := first
+  obtain ⟨two,⟨pre',atVisit'⟩,b⟩ := second
   by_cases visit : ∃ j x, op = .visit j x
   · obtain ⟨j,x,rfl⟩ := visit
     cases one with
@@ -90,9 +89,11 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have secondTable := g'.table_at b h'
         rw [req] at firstTable
         have tables := firstTable.trans ((calls.table.before _ _ _).trans secondTable.symm)
-        have data := calls.decoder j x s s' pre pre' en en' env env'
-        have load := fun r hit small =>
-          And.intro (data r hit small).1 ((data r hit small).2.complete (routing_public tables) agree)
+        have data := calls.offset j x a.1
+        have ctx : DecoderContext en en' := ⟨visit_registers (p := p) (l := l) (i := i)
+          (d := d) (d' := d') (code := code) (j := j) (x := x) atVisit atVisit' calls.fixed⟩
+        have load := fun (r : NodesRecord.Descriptor (visitLayout l i j x)) (_ : en.item = some r) small =>
+          And.intro (data r small) (ctx.complete (routing_public tables) agree)
         exact pair_record calls.image env env' src dst req load _ run run'
   by_cases retire : op = .retire
   · subst op

@@ -35,7 +35,7 @@ variable {c' : Driver l i d' code other}
 
 theorem Entry.table_at (g : Entry c)
     (prior : Context l i d code initial (.visit j x) s)
-    (call : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 72)) :
+    (call : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 88)) :
     RoutingAgreement ((reader u).table l.scratch.base)
       (tableBefore ((reader initial).table l.scratch.base)
         (sought (reader initial) initial.mem l i) i.query j) := by

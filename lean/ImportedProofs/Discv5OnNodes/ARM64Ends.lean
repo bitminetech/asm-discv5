@@ -36,7 +36,7 @@ theorem enter_rule (o : Start l i d code initial) :
       o.entry (by rw [saved_length])⟩
   have sp := (setup_cursor initial).2.1
   exact local_step (o.initial_path.append (setup_call o.entry cur)) (by intro e; cases e)
-    ⟨⟨rfl,sp.trans o.sp,o.work,rfl,o.entry.running,fun _ _ => rfl⟩,o.save.same o.envelope,o.work⟩
+    ⟨⟨rfl,sp.trans o.sp,o.work,o.sp,rfl,o.entry.running,fun _ _ => rfl⟩,o.save.same o.envelope,o.work⟩
 
 theorem leave_rule (o : Start l i d code initial) (w : Inv l i d code initial .leave s)
     (guard : Guard initial s)

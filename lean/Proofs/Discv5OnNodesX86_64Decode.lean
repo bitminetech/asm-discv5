@@ -53,8 +53,8 @@ def childAtOffset : Nat → Option Child
   | 70 => some .msg_field
   | 108 => some .load_be
   | 131 => some .request_match
-  | 253 => some .nodes_record
-  | 335 => some .request_end
+  | 267 => some .nodes_record
+  | 349 => some .request_end
   | _ => none
 
 /-- Check the actual encoded CALL and its target for every caller site,

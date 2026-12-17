@@ -37,10 +37,10 @@ def sites : List Site :=
    ⟨46, .base 0x01229e63, .BTYPE (28, r 18, r 5, .BNE), .BTYPE (28, r 18, r 5, .BNE)⟩,
    ⟨50, .base 0x0009c283, .LOAD (0, r 19, r 5, true, 1), .LOAD (0, r 19, r 5, true, 1)⟩,
    ⟨54, .base 0xffffd597, .UTYPE (-3, r 11, .AUIPC), .UTYPE (-3, r 11, .AUIPC)⟩,
-   ⟨58, .base 0x9da58593, .ITYPE (-1574, r 11, r 11, .ADDI), .ITYPE (-1574, r 11, r 11, .ADDI)⟩,
+   ⟨58, .base 0x9ba58593, .ITYPE (-1606, r 11, r 11, .ADDI), .ITYPE (-1606, r 11, r 11, .ADDI)⟩,
    ⟨62, .compressed 0x9596, .C_ADD (r 11, r 5), .RTYPE (r 5, r 11, r 11, .ADD)⟩,
    moveSite 64 0x8526 (r 10) (r 9), moveSite 66 0x864a (r 12) (r 18),
-   ⟨68, .base 0xa6cfc0ef, .JAL (-15764, r 1), .JAL (-15764, r 1)⟩,
+   ⟨68, .base 0xa4cfc0ef, .JAL (-15796, r 1), .JAL (-15796, r 1)⟩,
    ⟨72, .compressed 0xe511, .C_BNEZ (6, c 2), .BTYPE (12, r 0, r 10, .BNE)⟩,
    ⟨74, .compressed 0x0989, .C_ADDI (2, r 19), .ITYPE (2, r 19, r 19, .ADDI)⟩,
    ⟨76, .compressed 0x1a7d, .C_ADDI (-1, r 20), .ITYPE (-1, r 20, r 20, .ADDI)⟩,
@@ -78,12 +78,12 @@ def retireDecoded (width : Nat) (i : instruction) : SailM Bool := do
   | _ => pure false
 
 def callerCode (base : Address) : Region := ⟨base, 116⟩
-def target (base : Address) : Address := base - 0x3d50#64
+def target (base : Address) : Address := base - 0x3d70#64
 def resume (base : Address) : Address := base + 72
 def calleeCode (base : Address) : Region := ⟨target base, Discv5.Model.ByteEqual.RISCV64.executableExtent⟩
 
 def metadataSlice : Int × List UInt8 := (114, Image.metadata)
-def namesSlice : Int × List UInt8 := (-13808, Image.names)
+def namesSlice : Int × List UInt8 := (-13840, Image.names)
 
 def slice (base : Address) (binding : Int × List UInt8) : Region :=
   ⟨base + BitVec.ofInt 64 binding.1, binding.2.length⟩

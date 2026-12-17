@@ -84,7 +84,7 @@ theorem prepare_run {initial s : State} {l : Layout} (v : l.Valid) (entry : Save
   obtain ⟨r21,c22⟩ := c21.reg (j := 22) entry 2 l.lengthWord (by
     exact (move_gpr initial.pc _ .x2 (.gpr 20)).trans
       (congrArg (fun value => (State.writeReg64 _ .x2 value).advancePC) len)) rfl rfl
-  have r22 := c22.call (j := 23) entry .copy (-17704) rfl rfl rfl
+  have r22 := c22.call (j := 23) entry .copy (-17768) rfl rfl rfl
   have full := r12.append (r13.append (r14.append (r15.append (r16.append (r17.append
     (r18.append (r19.append (r20.append (r21.append r22)))))))))
   simp only [handoff,preparedMemory,update,putWord,State.setPC,State.setMem,State.writeReg64] at full ⊢

@@ -11,7 +11,7 @@ open Discv5.Bucket.RISCV64 (Placement view stack stackPointer savedGpr Stable Ac
 set_option maxRecDepth 30000
 set_option maxHeartbeats 3000000
 
-abbrev SiteIndex := Fin 114
+abbrev SiteIndex := Fin 129
 def siteAt (i : SiteIndex) : Site := sites[i.val]
 def sitePC (base : Address) (i : SiteIndex) : Address := base + BitVec.ofNat 64 (siteAt i).offset
 
@@ -23,14 +23,14 @@ def sharedSite (site : Site) : Discv5.LoadBE.RISCV64.Site :=
   ⟨site.offset, sharedEncoding site.encoding, site.instr, site.scalar⟩
 
 private instance geometryDecision (i : SiteIndex) :
-    Decidable (ValidSite linkedBytes 316 (sharedSite (siteAt i))) := by
+    Decidable (ValidSite linkedBytes 350 (sharedSite (siteAt i))) := by
   unfold ValidSite
   cases (sharedSite (siteAt i)).encoding <;> infer_instance
 
 set_option maxHeartbeats 60000000 in
 set_option maxRecDepth 1000000 in
-theorem site_geometry (i : SiteIndex) : ValidSite linkedBytes 316 (sharedSite (siteAt i)) :=
-  (by decide +kernel : ∀ j : SiteIndex, ValidSite linkedBytes 316 (sharedSite (siteAt j))) i
+theorem site_geometry (i : SiteIndex) : ValidSite linkedBytes 350 (sharedSite (siteAt i)) :=
+  (by decide +kernel : ∀ j : SiteIndex, ValidSite linkedBytes 350 (sharedSite (siteAt j))) i
 
 theorem site_mem (i : SiteIndex) : siteAt i ∈ sites := List.getElem_mem i.isLt
 
@@ -42,8 +42,8 @@ theorem ready_after_save {p : Placement} {s t : Machine} {base : Address}
   intro i hi
   have own : (callerCode base).Contains (base + BitVec.ofNat 64 i) := by
     apply offset_in_region entry.callerValid
-    change i < 314 at hi
-    change i < 316
+    change i < 348 at hi
+    change i < 350
     omega
   have eq := frame.outside (p.physical (base + BitVec.ofNat 64 i))
     (fun ⟨loan, granted, eq⟩ => entry.disjoint _ loan own granted eq)
@@ -87,8 +87,8 @@ theorem retire_at {place : Placement} {s updated : Machine} {base stop : Address
     rw [← eq]
     apply offset_in_region entry.valid
     have bound := (site_geometry i).2.1
-    change (siteAt i).offset + 2 ≤ 316 at bound
-    change (siteAt i).offset < 316
+    change (siteAt i).offset + 2 ≤ 350 at bound
+    change (siteAt i).offset < 350
     omega
   exact .next _ member pc away (fetch_loaded entry i pc)
     (decode_site s entry.compressed entry.integerM entry.optionalM entry.landingPads member) native (.done _)

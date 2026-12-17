@@ -71,7 +71,7 @@ theorem Cursor.store8 (entry : SaveEntry initial) (start : Cursor initial i s)
   apply Eq.trans (read32_agrees (before := s.mem) ?_) encoded
   intro n hn
   have fit : 4*k.val+n < (callerCode initial).size := by
-    change 4*k.val+n < 408
+    change 4*k.val+n < 472
     have := k.isLt
     omega
   have inside := offset_in entry.callerCodeValid fit

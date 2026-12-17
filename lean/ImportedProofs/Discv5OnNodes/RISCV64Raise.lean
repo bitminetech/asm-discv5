@@ -46,7 +46,7 @@ theorem increase_rule (o : Start p base l i d code initial)
     (w : Inv p base l i d code initial .increase s) (guard : Guard p base initial s)
     (read : ∀ t, Kept s t → t.mem = s.mem → ByteRead p t (requestPtr l i + 137#64))
     (write : ∀ t, Kept s t → t.mem = s.mem → ENREndpoint.RISCV64.OrdinaryWrite
-      (put t .nextPC (fallPC base 89)) (requestPtr l i + 137#64) (p.physical (requestPtr l i + 137#64)) 1)
+      (put t .nextPC (fallPC base 104)) (requestPtr l i + 137#64) (p.physical (requestPtr l i + 137#64)) 1)
     (after : Guard p base initial (incremented p base l i s)) :
     Total (Step c) (Audit c) (.body .increase) s
       (Inv p base l i d code initial (if (chosen i).seen.toNat + 1 < limit (chosen i) (reported i) then .extend else .retire)) := by
@@ -73,24 +73,24 @@ theorem increase_rule (o : Start p base l i d code initial)
     simp (disch := decide) only [b,countState,advanceData,read_put_other,read_put,received]
   have keep := ka.trans kb
   have pc := setSeen_run (guard.follow keep step.mem) pin.pc loc val (write _ keep step.mem)
-  obtain ⟨patch,pins⟩ := edit1 o (num ((chosen i).seen.toNat + 1)) 89 area pin
-  rw [show fallPC base 89 = sitePC base 90 from pc_add base 89 90 _ rfl] at pins
+  obtain ⟨patch,pins⟩ := edit1 o (num ((chosen i).seen.toNat + 1)) 104 area pin
+  rw [show fallPC base 104 = sitePC base 105 from pc_add base 104 105 _ rfl] at pins
   have left' : t.regs.get? .x6 = some (num ((chosen i).seen.toNat + 1)) := by
     unfold t setSeenState stored8
     rw [read_put_other _ _ _ _ (by decide)]
-    change (put b .nextPC (fallPC base 89)).regs.get? .x6 = _
+    change (put b .nextPC (fallPC base 104)).regs.get? .x6 = _
     rw [read_put_other _ _ _ _ (by decide)]
     exact val
   have right : t.regs.get? .x5 = some (num (limit (chosen i) (reported i))) := by
     unfold t setSeenState stored8
     rw [read_put_other _ _ _ _ (by decide)]
-    change (put b .nextPC (fallPC base 89)).regs.get? .x5 = _
+    change (put b .nextPC (fallPC base 104)).regs.get? .x5 = _
     simp (disch := decide) only [b,countState,seenState,advanceData,read_put_other]
     exact limitReg
   have request : t.regs.get? .x9 = some (record l (indexOf i)).base := by
     unfold t setSeenState stored8
     rw [read_put_other _ _ _ _ (by decide)]
-    change (put b .nextPC (fallPC base 89)).regs.get? .x9 = _
+    change (put b .nextPC (fallPC base 104)).regs.get? .x9 = _
     rw [read_put_other _ _ _ _ (by decide)]
     exact loc
   obtain ⟨pd,_⟩ := needMore_run after pins.pc left' right

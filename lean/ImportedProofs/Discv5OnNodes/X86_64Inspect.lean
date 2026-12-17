@@ -61,7 +61,7 @@ theorem finished_rule (o : Start l i d code initial)
   obtain ⟨path,cursor⟩ := items_run o.entry (h.cursor o guard) row.index row.limit (o.valid _)
   have step := travel_items initial.rip (num (stop i.query)) (num (stop i.query)) s
   have pins := step.pins h cursor.pc
-  have pick : itemsNext (num (stop i.query)) (num (stop i.query)) = 66 := by
+  have pick : itemsNext (num (stop i.query)) (num (stop i.query)) = 71 := by
     simp [itemsNext]
   rw [pick] at pins
   apply local_step path (by intro e; cases e)

@@ -65,9 +65,9 @@ inductive Child where
   deriving DecidableEq
 
 def childOffset : Child → BitVec 64
-  | .copy => 15376
-  | .decode => 14480
-  | .addNode => 7712
+  | .copy => 15408
+  | .decode => 14512
+  | .addNode => 7744
 
 def childAtOffset : Nat → Option Child
   | 82 => some .copy

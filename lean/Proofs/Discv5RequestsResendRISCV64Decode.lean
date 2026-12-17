@@ -51,10 +51,10 @@ inductive Child where
   deriving DecidableEq
 
 def childOffset : Child → BitVec 64
-  | .equalBytes => 14496
-  | .message => 5120
-  | .send => 6240
-  | .copy => 14544
+  | .equalBytes => 14528
+  | .message => 5152
+  | .send => 6272
+  | .copy => 14576
 
 def childAtOffset : Nat → Option Child
   | 74 => some .equalBytes

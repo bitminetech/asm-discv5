@@ -46,12 +46,14 @@ structure Calls (c : Driver l i d code initial)
   table : RoutingAgreement ((reader initial).table l.scratch.base) ((reader other).table l.scratch.base)
   rows : (activeRow (reader initial) l i).map lookupKeys =
     (activeRow (reader other) l i).map lookupKeys
-  decoder : ∀ j x s s', Reached c (.visit j x) s → Reached c' (.visit j x) s' →
+  offset : ∀ j x, OnNodes.Child i.query j x →
+    ∀ r : NodesRecord.Descriptor (visitLayout l i j x), r.wire.size ≤ 300 →
+      (byteView initial.mem).read64 ((visitLayout l i j x).item.base+8#64) = (byteView other.mem).read64 ((visitLayout l i j x).item.base+8#64)
+  grants : ∀ j x s s', Reached c (.visit j x) s → Reached c' (.visit j x) s' →
     ∀ (e : NodesRecord.X86_64.Entry (visitLayout l i j x) (nodes_recordCall initial.rip s) c.image)
       (f : NodesRecord.X86_64.Entry (visitLayout l i j x) (nodes_recordCall other.rip s') c'.image),
       NodesRecord.X86_64.Interface e → NodesRecord.X86_64.Interface f →
-      ∀ r, e.item = some r → r.wire.size ≤ 300 →
-        (byteView initial.mem).read64 ((visitLayout l i j x).item.base+8#64) = (byteView other.mem).read64 ((visitLayout l i j x).item.base+8#64) ∧ DecoderContext e f
+      DecoderGrants e f
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
     RequestEnd.X86_64.Choices (c.retire s (request_endCall initial.rip s))
       (c'.retire s' (request_endCall other.rip s'))
@@ -64,8 +66,8 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
     (record_views initial) (record_views other)
   apply compare_steps (g.refined left) (g'.refined right)
   intro op s e t s' f t' first second
-  obtain ⟨one,pre,a⟩ := first
-  obtain ⟨two,pre',b⟩ := second
+  obtain ⟨one,⟨pre,atVisit⟩,a⟩ := first
+  obtain ⟨two,⟨pre',atVisit'⟩,b⟩ := second
   by_cases visit : ∃ j x, op = .visit j x
   · obtain ⟨j,x,rfl⟩ := visit
     cases one with
@@ -83,9 +85,12 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have secondTable := g'.table_at b h'
         rw [req] at firstTable
         have tables := firstTable.trans ((calls.table.before _ _ _).trans secondTable.symm)
-        have data := calls.decoder j x s s' pre pre' en en' env env'
-        have load := fun r hit small =>
-          And.intro (data r hit small).1 ((data r hit small).2.complete (routing_public tables) agree)
+        have data := calls.offset j x a.1
+        have grants := calls.grants j x s s' pre pre' en en' env env'
+        have regs := (visit_registers (j := j) (x := x) (l := l) (i := i) (d := d) (code := code) (initial := initial) (s := s) atVisit).trans
+          (visit_registers (j := j) (x := x) (l := l) (i := i) (d := d') (code := code) (initial := other) (s := s') atVisit').symm
+        have load := fun (r : NodesRecord.Descriptor (visitLayout l i j x)) (_ : en.item = some r) small =>
+          And.intro (data r small) (grants.complete regs (routing_public tables) agree)
         rw [show nodes_recordEvents initial.rip (top l) = nodes_recordEvents other.rip (top l) by rw [same.start]]
         exact pair_record calls.image (h.pc.trans ((congrArg (fun p => childPC p .nodes_record) same.start).trans h'.pc.symm)) env env' src dst req load _ run run'
   by_cases retire : op = .retire

@@ -76,14 +76,14 @@ def localTrace (initial : State) (l : Layout) (i : Input) : Local → List Acces
   | .known => oldTotalTrace initial.pc ((requestPtr l i)+138#64) ++
       knownTotalTrace initial.pc
   | .setLimit => fiveTrace initial.pc ++
-      [mark initial.pc 76,mark initial.pc 77] ++
+      [mark initial.pc 92,mark initial.pc 93] ++
       oneTrace initial.pc ++
-      [mark initial.pc 79,mark initial.pc 80] ++
+      [mark initial.pc 95,mark initial.pc 96] ++
       setTotalTrace initial.pc ((requestPtr l i)+138#64)
   | .increase => seenTrace initial.pc ((requestPtr l i)+137#64) ++
-      [mark initial.pc 83] ++
+      [mark initial.pc 99] ++
       setSeenTrace initial.pc ((requestPtr l i)+137#64) ++
-      [mark initial.pc 85,mark initial.pc 86]
+      [mark initial.pc 101,mark initial.pc 102]
   | .afterEnd => afterEndTrace initial.pc
   | .extend => readNowTrace initial.pc (l.scratch.base+24#64) ++
       addSecondTrace initial.pc ++

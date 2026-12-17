@@ -39,7 +39,7 @@ theorem Start.loaded (o : Start l i d code initial)
     unfold sitePC
     rw [BitVec.add_assoc,← BitVec.ofNat_add]
     exact Bucket.ARM64.offset_in o.entry.callerCodeValid
-      (by change 4*j.val+k < 408; have := j.isLt; omega)
+      (by change 4*j.val+k < 472; have := j.isLt; omega)
   have zero := byte 0 (by decide)
   simp only [BitVec.add_zero] at zero
   simp only [Memory.read32,BitVec.add_zero,zero,byte 1 (by decide),byte 2 (by decide),byte 3 (by decide)]

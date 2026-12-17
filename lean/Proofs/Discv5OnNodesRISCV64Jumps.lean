@@ -38,7 +38,7 @@ theorem msg_field_jump_2 {p : Placement} {s : Machine} {base stop : Address}
     (aligned : Sail.BitVec.access (childPC base .msg_field) 0 = 0#1) :
     BodyReplay base stop s [mark base 27]
       (called s (childPC base .msg_field) (sitePC base 28)) :=
-  call (region _ (Kept.refl _) rfl) 27 28 pc .msg_field (-2430) rfl rfl rfl aligned
+  call (region _ (Kept.refl _) rfl) 27 28 pc .msg_field (-2432) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 theorem load_be_jump {p : Placement} {s : Machine} {base stop : Address}
@@ -47,7 +47,7 @@ theorem load_be_jump {p : Placement} {s : Machine} {base stop : Address}
     (aligned : Sail.BitVec.access (childPC base .load_be) 0 = 0#1) :
     BodyReplay base stop s [mark base 35]
       (called s (childPC base .load_be) (sitePC base 36)) :=
-  call (region _ (Kept.refl _) rfl) 35 36 pc .load_be (-13414) rfl rfl rfl aligned
+  call (region _ (Kept.refl _) rfl) 35 36 pc .load_be (-13418) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 theorem request_match_jump {p : Placement} {s : Machine} {base stop : Address}
@@ -56,25 +56,25 @@ theorem request_match_jump {p : Placement} {s : Machine} {base stop : Address}
     (aligned : Sail.BitVec.access (childPC base .request_match) 0 = 0#1) :
     BodyReplay base stop s [mark base 40]
       (called s (childPC base .request_match) (sitePC base 41)) :=
-  call (region _ (Kept.refl _) rfl) 40 41 pc .request_match (-6964) rfl rfl rfl aligned
+  call (region _ (Kept.refl _) rfl) 40 41 pc .request_match (-6968) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 theorem nodes_record_jump {p : Placement} {s : Machine} {base stop : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 77))
+    (pc : s.regs.get? .PC = some (sitePC base 92))
     (aligned : Sail.BitVec.access (childPC base .nodes_record) 0 = 0#1) :
-    BodyReplay base stop s [mark base 77]
-      (called s (childPC base .nodes_record) (sitePC base 78)) :=
-  call (region _ (Kept.refl _) rfl) 77 78 pc .nodes_record (-662) rfl rfl rfl aligned
+    BodyReplay base stop s [mark base 92]
+      (called s (childPC base .nodes_record) (sitePC base 93)) :=
+  call (region _ (Kept.refl _) rfl) 92 93 pc .nodes_record (-696) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 theorem request_end_jump {p : Placement} {s : Machine} {base stop : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 94))
+    (pc : s.regs.get? .PC = some (sitePC base 109))
     (aligned : Sail.BitVec.access (childPC base .request_end) 0 = 0#1) :
-    BodyReplay base stop s [mark base 94]
-      (called s (childPC base .request_end) (sitePC base 95)) :=
-  call (region _ (Kept.refl _) rfl) 94 95 pc .request_end (-3898) rfl rfl rfl aligned
+    BodyReplay base stop s [mark base 109]
+      (called s (childPC base .request_end) (sitePC base 110)) :=
+  call (region _ (Kept.refl _) rfl) 109 110 pc .request_end (-3932) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 end Discv5.OnNodes.RISCV64

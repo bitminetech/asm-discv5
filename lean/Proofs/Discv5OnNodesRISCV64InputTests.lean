@@ -13,7 +13,7 @@ set_option maxRecDepth 38000
 set_option maxHeartbeats 4000000
 
 def idSizeJump (v : Address) := !(v == 8#64)
-def idSizeTarget (v : Address) : SiteIndex := if idSizeJump v then 99 else 18
+def idSizeTarget (v : Address) : SiteIndex := if idSizeJump v then 114 else 18
 def idSizeTrace (base : Address) : List Access := [mark base 16,mark base 17]
 
 private theorem idSizeTest : ∀ v : Address, branchTaken .BNE v 8 = idSizeJump v := by
@@ -38,13 +38,13 @@ theorem idSize_run {p : Placement} {s : Machine} {base stop : Address} {v : Addr
     (advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans arg
   have right : u.regs.get? .x17 = some 8 :=
     (read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _)
-  have edge : sitePC base 17 + (248 : BitVec 13).signExtend 64 = sitePC base 99 :=
-    pc_add base 17 99 _ rfl
+  have edge : sitePC base 17 + (282 : BitVec 13).signExtend 64 = sitePC base 114 :=
+    pc_add base 17 114 _ rfl
   have fall : fallPC base 17 = sitePC base 18 := pc_add base 17 18 _ rfl
   have next := region _ (kept_put ku .nextPC (fallPC base 17) rfl) rfl
   have path := branch_register (region u ku rfl) 17 (read_put _ _ _) next.compressed
-    (.Regidx 5) (.Regidx 17) 248 .BNE rfl v 8 left right
-    (by rw [edge]; exact site_even next 99)
+    (.Regidx 5) (.Regidx 17) 282 .BNE rfl v 8 left right
+    (by rw [edge]; exact site_even next 114)
   dsimp only at path
   rw [edge,fall,idSizeTest] at path
   refine ⟨first.append ?_,kept_put (kept_put ku .nextPC _ rfl) .PC _ rfl⟩
@@ -53,7 +53,7 @@ theorem idSize_run {p : Placement} {s : Machine} {base stop : Address} {v : Addr
 
 
 def kindJump (v : Address) := !(v == 2#64)
-def kindTarget (v : Address) : SiteIndex := if kindJump v then 99 else 33
+def kindTarget (v : Address) : SiteIndex := if kindJump v then 114 else 33
 def kindTrace (base : Address) : List Access := [mark base 31,mark base 32]
 
 private theorem kindTest : ∀ v : Address, branchTaken .BNE v 2 = kindJump v := by
@@ -78,13 +78,13 @@ theorem kind_run {p : Placement} {s : Machine} {base stop : Address} {v : Addres
     (advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans arg
   have right : u.regs.get? .x17 = some 2 :=
     (read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _)
-  have edge : sitePC base 32 + (208 : BitVec 13).signExtend 64 = sitePC base 99 :=
-    pc_add base 32 99 _ rfl
+  have edge : sitePC base 32 + (238 : BitVec 13).signExtend 64 = sitePC base 114 :=
+    pc_add base 32 114 _ rfl
   have fall : fallPC base 32 = sitePC base 33 := pc_add base 32 33 _ rfl
   have next := region _ (kept_put ku .nextPC (fallPC base 32) rfl) rfl
   have path := branch_register (region u ku rfl) 32 (read_put _ _ _) next.compressed
-    (.Regidx 5) (.Regidx 17) 208 .BNE rfl v 2 left right
-    (by rw [edge]; exact site_even next 99)
+    (.Regidx 5) (.Regidx 17) 238 .BNE rfl v 2 left right
+    (by rw [edge]; exact site_even next 114)
   dsimp only at path
   rw [edge,fall,kindTest] at path
   refine ⟨first.append ?_,kept_put (kept_put ku .nextPC _ rfl) .PC _ rfl⟩

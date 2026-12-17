@@ -37,10 +37,10 @@ theorem replay_unique {s initial : State} (entry : FrameEntry s) {a b : State}
       obtain ⟨same, observations⟩ := ih rest exitA exitB
       exact ⟨same, congrArg (List.cons _) observations⟩
 
-theorem action_outside {s : State} (low : 12192 ≤ s.pc.toNat) :
+theorem action_outside {s : State} (low : 12256 ≤ s.pc.toNat) :
     ¬ (callerCode s).Contains (actionPC s.pc) := by
   intro within
-  have numeric : (actionPC s.pc).toNat = s.pc.toNat - 12192 := BitVec.toNat_sub_of_le low
+  have numeric : (actionPC s.pc).toNat = s.pc.toNat - 12256 := BitVec.toNat_sub_of_le low
   change s.pc.toNat ≤ (actionPC s.pc).toNat ∧ _ at within
   omega
 

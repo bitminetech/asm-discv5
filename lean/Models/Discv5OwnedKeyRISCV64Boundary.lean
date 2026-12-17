@@ -86,7 +86,7 @@ structure Entry (placement : Placement) (s : Machine) (base : Address) : Prop wh
   alignment : base.toNat % 4 = 0
   callerValid : (callerCode base).Valid
   calleeValid : (calleeCode base).Valid
-  calleeBelow : 0x3d50 ≤ base.toNat
+  calleeBelow : 0x3d70 ≤ base.toNat
   callerLoaded : Loaded placement s base
   calleeLoaded : Discv5.Model.ByteEqual.RISCV64.ImageMapped (view placement s) (target base)
   codeApart : (calleeCode base).Disjoint (callerCode base)

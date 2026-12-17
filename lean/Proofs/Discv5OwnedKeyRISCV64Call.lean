@@ -16,7 +16,7 @@ set_option linter.unusedSimpArgs false
 
 def callSite : Fin 48 := 27
 def resumeSite : Fin 48 := 28
-def callDelta : BitVec 21 := -15764
+def callDelta : BitVec 21 := -15796
 
 theorem call_encoding : (siteAt callSite).scalar = .JAL (callDelta, .Regidx 1) := rfl
 theorem call_width : (siteAt callSite).encoding.width = 4 := rfl
@@ -110,8 +110,8 @@ private theorem actualChildEntry {p : Placement} {initial child : Machine} {base
     change Region.mk (key initial) (count i) = Region.mk (key initial) (input initial).size
     rw [input_size length]
   have calleeAligned : (target base).toNat % 4 = 0 := by
-    change (base - 15696#64).toNat % 4 = 0
-    rw [BitVec.toNat_sub_of_le entry.calleeBelow, show (15696#64).toNat = 15696 from rfl]
+    change (base - 15728#64).toNat % 4 = 0
+    rw [BitVec.toNat_sub_of_le entry.calleeBelow, show (15728#64).toNat = 15728 from rfl]
     have low := entry.calleeBelow
     have align := entry.alignment
     omega
@@ -197,7 +197,7 @@ theorem invoke_compare {p : Placement} {initial s : Machine} {base : Address}
   have childFrame : Frame p initial child :=
     (((frameU.put .nextPC (target base) rfl).put .x1 (resume base) rfl).put .PC (target base) rfl)
   have jump : sitePC base callSite + callDelta.signExtend 64 = target base := by
-    change base + 68#64 + (-15764#64) = base - 15696#64
+    change base + 68#64 + (-15796#64) = base - 15728#64
     rw [BitVec.add_assoc, BitVec.sub_eq_add_neg]
     rfl
   have resumes : sitePC base callSite + 4#64 = resume base := by
@@ -206,8 +206,8 @@ theorem invoke_compare {p : Placement} {initial s : Machine} {base : Address}
     rfl
   have aligned : Sail.BitVec.access (target base) 0 = 0#1 := by
     apply halfword_aligned_of_toNat
-    change (base - 15696#64).toNat % 2 = 0
-    rw [BitVec.toNat_sub_of_le entry.calleeBelow, show (15696#64).toNat = 15696 from rfl]
+    change (base - 15728#64).toNat % 2 = 0
+    rw [BitVec.toNat_sub_of_le entry.calleeBelow, show (15728#64).toNat = 15728 from rfl]
     have lo := entry.calleeBelow
     have align := entry.alignment
     omega

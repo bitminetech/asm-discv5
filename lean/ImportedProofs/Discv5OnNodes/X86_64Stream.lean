@@ -72,17 +72,17 @@ def localTrace (initial : Cpu) (l : Layout) (i : Input) : Local → List Access
       childSpanTrace initial.rip ((OnPong.location l i.query j)+24#64)
   | .again => repeatChildTrace initial.rip
   | .known => oldTotalTrace initial.rip ((requestPtr l i)+138#64) ++
-      [event initial.rip 67,event initial.rip 68]
+      [event initial.rip 72,event initial.rip 73]
   | .setLimit => takeTotalBackTrace initial.rip (top l) ++
       fiveTrace initial.rip ++
-      [event initial.rip 71,event initial.rip 72] ++
+      [event initial.rip 76,event initial.rip 77] ++
       oneTrace initial.rip ++
-      [event initial.rip 74,event initial.rip 75] ++
+      [event initial.rip 79,event initial.rip 80] ++
       setTotalTrace initial.rip ((requestPtr l i)+138#64)
   | .increase => seenTrace initial.rip ((requestPtr l i)+137#64) ++
-      [event initial.rip 78] ++
+      [event initial.rip 83] ++
       setSeenTrace initial.rip ((requestPtr l i)+137#64) ++
-      [event initial.rip 80,event initial.rip 81]
+      [event initial.rip 85,event initial.rip 86]
   | .afterEnd => afterEndTrace initial.rip
   | .extend => readNowTrace initial.rip (l.scratch.base+24#64) ++
       addSecondTrace initial.rip ++

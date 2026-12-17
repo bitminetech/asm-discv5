@@ -60,7 +60,7 @@ theorem activate_rule (o : Start l i d code initial)
   have offset : t.readReg64 (.gpr 9) = slotOffset (rowIndex i) := rfl
   obtain ⟨pu,cu⟩ := locate_run o.entry ct ptr offset
   let u := update t 23 (lookupArea l (rowIndex i)).base (sitePC initial.pc 50)
-  have move : Travel t u := ⟨rfl,rfl,rfl,rfl,rfl⟩
+  have move : Travel t u := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   have pos : u.readReg64 (.gpr 23) = (lookupArea l (rowIndex i)).base := rfl
   obtain ⟨pv,cv⟩ := activeLookup_run o.entry cu (congrArg (· + 32#64) pos) active flagRead
   let v := activeLookupState initial.pc (activeFlag i) u

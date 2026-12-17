@@ -28,6 +28,7 @@ structure Pinned (l : Layout) (code : Address → Prop) (initial : State) (next 
   pc : s.pc = next
   sp : s.sp = top l
   work : s.readReg64 (.gpr 28) = l.scratch.base
+  fp : s.readReg64 (.gpr 29) = top l
   fixed : fixedRegs s = fixedRegs initial
   live : s.status = .Running
   frame : Retained l code (pushed initial 6).mem s.mem

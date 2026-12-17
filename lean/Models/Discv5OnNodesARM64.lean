@@ -20,22 +20,22 @@ def instructions : List Instr :=
    mov 28 0,
    .ldr .W64 .X64 false (r 9) (.Offset (r 28) 72),
    .addSubImm .W64 .SUBS .xzr (r 9) 8 false,
-   .bCond .NE (340),
+   .bCond .NE (404),
    .moveWide .W64 .MOVZ (r 1) 1 0,
    .bl (-2720),
    mov 1 0,
    mov 0 28,
    .bl (-2652),
-   .cbz .W64 false (r 1) (316),
+   .cbz .W64 false (r 1) (380),
    mov 25 0,
    mov 0 28,
    .moveWide .W64 .MOVZ (r 1) 2 0,
    .bl (-2752),
-   .cbz .W64 false (r 0) (296),
+   .cbz .W64 false (r 0) (360),
    mov 24 0,
    .ldr .W64 .X64 false (r 9) (.Offset (r 24) 0),
    .addSubImm .W64 .SUBS .xzr (r 9) 2 false,
-   .bCond .NE (280),
+   .bCond .NE (344),
    add 0 (r 28) 64,
    .moveWide .W64 .MOVZ (r 1) 8 0,
    .bl (-15376),
@@ -44,7 +44,7 @@ def instructions : List Instr :=
    add 1 (r 28) 176,
    .moveWide .W64 .MOVZ (r 3) 3 0,
    .bl (-7988),
-   .cbz .W64 false (r 0) (244),
+   .cbz .W64 false (r 0) (308),
    mov 19 0,
    .moveWide .W64 .MOVZ (r 23) 0 0,
    .ldr .W32 .B8 false (r 9) (.Offset (r 19) 126),
@@ -73,7 +73,7 @@ def instructions : List Instr :=
    .addSubShift .W64 .ADD (r 21) (r 20) (r 21) .LSL 0,
    add 20 (r 20) 1,
    .addSubShift .W64 .SUBS .xzr (r 20) (r 21) .LSL 0,
-   .bCond .CS (40),
+   .bCond .CS (104),
    .addSubShift .W64 .ADD (r 24) (r 22) (r 20) .LSL 5,
    .ldr .W64 .X64 false (r 9) (.Offset (r 24) 24),
    .addSubShift .W64 .ADD (r 20) (r 20) (r 9) .LSL 0,
@@ -81,8 +81,24 @@ def instructions : List Instr :=
    mov 1 24,
    mov 2 19,
    mov 3 23,
-   .bl (-764),
-   .b (-40),
+   .moveWide .W64 .MOVZ (r 4) 0 0,
+   .moveWide .W64 .MOVZ (r 5) 0 0,
+   .moveWide .W64 .MOVZ (r 6) 0 0,
+   .moveWide .W64 .MOVZ (r 7) 0 0,
+   .moveWide .W64 .MOVZ (r 8) 0 0,
+   .moveWide .W64 .MOVZ (r 9) 0 0,
+   .moveWide .W64 .MOVZ (r 10) 0 0,
+   .moveWide .W64 .MOVZ (r 11) 0 0,
+   .moveWide .W64 .MOVZ (r 12) 0 0,
+   .moveWide .W64 .MOVZ (r 13) 0 0,
+   .moveWide .W64 .MOVZ (r 14) 0 0,
+   .moveWide .W64 .MOVZ (r 15) 0 0,
+   .moveWide .W64 .MOVZ (r 16) 0 0,
+   .moveWide .W64 .MOVZ (r 17) 0 0,
+   .moveWide .W64 .MOVZ (r 26) 0 0,
+   .moveWide .W64 .MOVZ (r 27) 0 0,
+   .bl (-828),
+   .b (-104),
    .ldr .W32 .B8 false (r 9) (.Offset (r 19) 138),
    .cbz .W32 true (r 9) (32),
    .moveWide .W64 .MOVZ (r 9) 5 0,
@@ -100,7 +116,7 @@ def instructions : List Instr :=
    mov 0 28,
    mov 1 19,
    .moveWide .W64 .MOVZ (r 2) 1 0,
-   .bl (-4568),
+   .bl (-4632),
    .b (16),
    .ldr .W64 .X64 false (r 9) (.Offset (r 28) 24),
    add 9 (r 9) 1000,
@@ -113,7 +129,7 @@ def instructions : List Instr :=
    .ldp .W64 false (r 29) .lr (.PostIndex .sp 96),
    .ret .lr]
 
-abbrev Site := Fin 102
+abbrev Site := Fin 118
 def sitePC (base : Address) (i : Site) : Address := base+BitVec.ofNat 64 (4*i.val)
 def program (base : Address) : Program := Program.ofWords base Image.arm64
 def ImageLoaded (base : Address) (m : Memory) : Prop :=
@@ -141,8 +157,8 @@ def childAt (i : Site) : Option Child :=
   | 20 => some .msg_field
   | 28 => some .load_be
   | 33 => some .request_match
-  | 71 => some .nodes_record
-  | 90 => some .request_end
+  | 87 => some .nodes_record
+  | 106 => some .request_end
   | _ => none
 
 end Discv5.OnNodes.ARM64

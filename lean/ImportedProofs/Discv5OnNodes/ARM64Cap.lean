@@ -70,7 +70,7 @@ theorem setLimit_rule (o : Start l i d code initial)
       (travel_one initial.pc b)).trans (travel_floorOne initial.pc (capped (reported i)) u)
   have pin := step.pins h ct.pc
   obtain ⟨patch,pins⟩ := edit1 o (num (limit (chosen i) (reported i)))
-    (sitePC initial.pc 82) area pin
+    (sitePC initial.pc 98) area pin
   apply local_step (((pa.append pb).append pu).append pt |>.append pw) (by intro e; cases e)
   exact ⟨pins,scan.set (record_views _) zero patch,addr,value⟩
 

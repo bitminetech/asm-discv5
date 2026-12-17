@@ -34,10 +34,10 @@ variable {e : NodesRecord.ARM64.Entry (visitLayout l i j x) s image}
   {ha hb : NodesRecord.ARM64.History (visitLayout l i j x)}
   {u w : State}
 
-open Crypto.ARM64.Imported (CPUProjection)
+open Discv5.ENRDecode.ARM64.Architectural (registers)
 
 structure DecoderData (e : NodesRecord.ARM64.Entry (visitLayout l i j x) s image) (f : NodesRecord.ARM64.Entry (visitLayout l i j x) t image) : Prop where
-  regs : CPUProjection s = CPUProjection t
+  regs : registers s = registers t
   visible : ∀ q, (NodesRecord.ARM64.deployment (visitLayout l i j x) s image).immutable q →
     ¬(visitLayout l i j x).stack.Contains q ∧ s.mem.read8 q = t.mem.read8 q
   request : sought (reader s) s.mem l i = sought (reader t) t.mem l i
@@ -65,7 +65,8 @@ theorem record_trace (pc : s.pc = t.pc) (ca : NodesRecord.ARM64.Interface e) (cb
       have same : NodesRecord.ARM64.SameInput e f :=
         ⟨data.regs,pc,data.visible,eq,request,data.table,data.rows,data.used⟩
       obtain ⟨nested,wrap⟩ := (links.recordCall.publicTrace _ _ _ _ e f ca cb same).1 ha hb u w left right
-      exact ⟨wrap,.inl nested,links.recordCall.disclosure _ _ _ _ e f ca cb same ha hb u w left right⟩
+      exact ⟨wrap,.inl nested,links.recordCall.disclosure _ _ _ _ e f ca cb same ha hb u w left right,
+        .inl (links.recordCall.publicTrace _ _ _ _ e f ca cb same).2⟩
   · exact large_trace pc first second big len left right
 
 end Discv5.OnNodes.ARM64

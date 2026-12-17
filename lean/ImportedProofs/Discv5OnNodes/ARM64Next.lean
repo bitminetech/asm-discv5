@@ -43,9 +43,9 @@ variable {e : NodesRecord.ARM64.Entry (visitLayout l i j x) u image}
 
 theorem Checked.next (out : Checked code d c history t)
     (loop : Loop l i d code (reader s) s.mem)
-    (h : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 72))
+    (h : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 88))
     (row : ScanRegs l i k u) (child : OnNodes.Child i.query j x) :
-    Pinned l code initial (sitePC initial.pc 72) t ∧ ScanRegs l i k t ∧
+    Pinned l code initial (sitePC initial.pc 88) t ∧ ScanRegs l i k t ∧
       Loop l i (withUsed d (nextUsed d.used (NodesRecord.ARM64.expected e).action))
         code (reader t) t.mem ∧
       Appended l d.used (nextUsed d.used (NodesRecord.ARM64.expected e).action) s.mem t.mem := by

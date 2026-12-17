@@ -35,7 +35,7 @@ theorem Cursor.instruction {initial s t : Cpu} {i : Site} (entry : SaveEntry ini
   have run := Replay.next start.live inside fetched (.done (step (instructionAt i) s))
   rwa [effect, observation] at run
 
-def popSite (n : Nat) : Site := ⟨91 + n % 7, by omega⟩
+def popSite (n : Nat) : Site := ⟨96 + n % 7, by omega⟩
 def popEvent (s : Cpu) (n : Nat) : Access :=
   ⟨sitePC s.rip (popSite n), if n < 4 then 2 else 1, some (spillAddress s (6 - n), 8), none⟩
 def popTrace (s : Cpu) : Nat → List Access
@@ -111,7 +111,7 @@ theorem finish_pops {initial s : Cpu} (entry : SaveEntry initial)
     (canonicalReturn : canonical (continuation initial) = true)
     (link : s.mem.readSize .q initial.regs.rsp = continuation initial) :
     Replay initial.rip (continuation initial) (afterPop initial s 0)
-      (popTrace initial 6 ++ [⟨sitePC initial.rip ⟨97, by decide⟩, 1,
+      (popTrace initial 6 ++ [⟨sitePC initial.rip ⟨102, by decide⟩, 1,
         some (initial.regs.rsp, 8), none⟩]) (finishState initial s) := by
   let v := afterPop initial s 6
   have spV : v.regs.rsp = initial.regs.rsp := by
@@ -121,13 +121,13 @@ theorem finish_pops {initial s : Cpu} (entry : SaveEntry initial)
     change v.mem.readSize .q v.regs.rsp = _
     rw [spV]
     exact link
-  have executed : step (instructionAt ⟨97, by decide⟩) v = finishState initial s := by
+  have executed : step (instructionAt ⟨102, by decide⟩) v = finishState initial s := by
     change step ⟨.ret, 1⟩ v = _
     rw [return_effect v live (by rw [childLink]; exact canonicalReturn), childLink, spV]
     rfl
-  have cursor : Cursor initial ⟨97, by decide⟩ v := ⟨rfl, live, image⟩
-  have obs : observe v (instructionAt ⟨97, by decide⟩) =
-      ⟨sitePC initial.rip ⟨97, by decide⟩, 1, some (initial.regs.rsp, 8), none⟩ := by
+  have cursor : Cursor initial ⟨102, by decide⟩ v := ⟨rfl, live, image⟩
+  have obs : observe v (instructionAt ⟨102, by decide⟩) =
+      ⟨sitePC initial.rip ⟨102, by decide⟩, 1, some (initial.regs.rsp, 8), none⟩ := by
     change (⟨v.rip, 1, some (v.regs.rsp, 8), none⟩ : Access) = _
     rw [cursor.pc, spV]
   exact (pops entry live image saved 6 (by omega)).append (cursor.instruction entry executed obs)
@@ -146,13 +146,13 @@ theorem finish_registers (initial adjusted : Cpu) :
 
 def release (initial s : Cpu) : Cpu :=
   ((s.setFlags (Flags.add .q s.regs.rsp 24 s.flags)).setReg .q .rsp
-    (s.regs.rsp + 24)).setRip (sitePC initial.rip 91)
+    (s.regs.rsp + 24)).setRip (sitePC initial.rip 96)
 
 def finishTrace (s : Cpu) : List Access :=
-  ⟨sitePC s.rip 90,4,none,none⟩ :: (popTrace s 6 ++
-    [⟨sitePC s.rip 97,1,some (s.regs.rsp,8),none⟩])
+  ⟨sitePC s.rip 95,4,none,none⟩ :: (popTrace s 6 ++
+    [⟨sitePC s.rip 102,1,some (s.regs.rsp,8),none⟩])
 
-theorem finish {initial s : Cpu} (entry : SaveEntry initial) (cursor : Cursor initial 90 s)
+theorem finish {initial s : Cpu} (entry : SaveEntry initial) (cursor : Cursor initial 95 s)
     (sp : s.regs.rsp = (stack initial).base)
     (saved : ∀ i < 6, s.mem.readSize .q (spillAddress initial (i+1)) = initial.regs.get (spillRegister i))
     (canonicalReturn : canonical (continuation initial) = true)
@@ -161,16 +161,16 @@ theorem finish {initial s : Cpu} (entry : SaveEntry initial) (cursor : Cursor in
       t.rip = continuation initial ∧ t.regs.rsp = initial.regs.rsp + 8#64 ∧ t.ms = none ∧
       t.mem = s.mem ∧ t.regs.rax = s.regs.rax ∧ Nonvolatile initial t ∧
       platformState t = platformState s := by
-  have adjust : step (instructionAt 90) s = release initial s := by
+  have adjust : step (instructionAt 95) s = release initial s := by
     change step ⟨.bin .add .q (.reg .rsp) (.imm 24),4⟩ s = _
     rw [immediate_add _ _ _ _ cursor.live]
-    have pc : s.rip + 4#64 = sitePC initial.rip 91 :=
-      cursor.pc.symm ▸ site_add initial.rip 90 91 4#64 (by decide)
+    have pc : s.rip + 4#64 = sitePC initial.rip 96 :=
+      cursor.pc.symm ▸ site_add initial.rip 95 96 4#64 (by decide)
     change ((s.setFlags _).setReg .q .rsp _).setRip (s.rip + 4#64) = _
     rw [pc]
     rfl
   have first := cursor.instruction entry adjust
-    (show observe s (instructionAt 90) = ⟨sitePC initial.rip 90,4,none,none⟩ from
+    (show observe s (instructionAt 95) = ⟨sitePC initial.rip 95,4,none,none⟩ from
       congrArg (fun p => (⟨p,4,none,none⟩ : Access)) cursor.pc)
   let u := release initial s
   have rsp : u.regs.rsp = spillAddress initial 6 := by

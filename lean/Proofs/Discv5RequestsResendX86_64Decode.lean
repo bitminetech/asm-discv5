@@ -40,10 +40,10 @@ inductive Child where
   deriving DecidableEq
 
 def childOffset : Child → Val
-  | .equalBytes => 15568
-  | .message => 5200
-  | .send => 6320
-  | .copy => 15600
+  | .equalBytes => 15584
+  | .message => 5216
+  | .send => 6336
+  | .copy => 15616
 
 def childAtOffset : Nat → Option Child
   | 59 => some .equalBytes

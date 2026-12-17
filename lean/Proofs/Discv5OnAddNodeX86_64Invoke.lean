@@ -52,7 +52,7 @@ theorem invoke_run (post : CopyResume l s t) (v : l.Valid) (h : HeaderEntry l s)
     (fun i hi hit => text _ hit ((Layout.decoder_inside v).2 _ (Layout.decoder_header v hi)))
   obtain ⟨r22,c23⟩ := c22.moveAt (j := 23) h.save .rdi .r12 3 rfl rfl
   obtain ⟨r23,c24⟩ := c23.leaAt (j := 24) h.save .rdx .r15 2264 7 rfl rfl
-  have r24 := c24.call (j := 25) h.save .decode (-15612) rfl rfl rfl valid
+  have r24 := c24.call (j := 25) h.save .decode (-15628) rfl rfl rfl valid
   have full := r20.append (r21.append (r22.append (r23.append r24)))
   have link : t.regs.rsp-8#64 = l.childSP := by
     have eq := Layout.savedSP l

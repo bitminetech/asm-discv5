@@ -53,9 +53,9 @@ variable {e : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .n
 
 theorem Checked.next (out : Checked code d c history t)
     (loop : Loop l i d code (reader p s) (ramView p s))
-    (h : Handoff p base l code initial s u (childPC base .nodes_record) (sitePC base 78))
+    (h : Handoff p base l code initial s u (childPC base .nodes_record) (sitePC base 93))
     (row : ScanRegs l i k u) (child : OnNodes.Child i.query j x) :
-    Pinned p base l code initial (sitePC base 78) t ∧ ScanRegs l i k t ∧
+    Pinned p base l code initial (sitePC base 93) t ∧ ScanRegs l i k t ∧
       Loop l i (withUsed d (nextUsed d.used (NodesRecord.RISCV64.expected e).action))
         code (reader p t) (ramView p t) ∧
       Appended l d.used (nextUsed d.used (NodesRecord.RISCV64.expected e).action) (ramView p s) (ramView p t) := by

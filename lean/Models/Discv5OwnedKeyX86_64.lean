@@ -65,11 +65,11 @@ def instructions : List Instr :=
    ⟨.bin .cmp .q (.reg .rax) (.reg .rbp), 3⟩,
    ⟨.jcc .ne 31, 2⟩,
    ⟨.movx .zero .d .b .rax (.mem (relative .r12 0)), 5⟩,
-   ⟨.lea .q .rsi (ripAddress (-14712#64)), 7⟩,
+   ⟨.lea .q .rsi (ripAddress (-14728#64)), 7⟩,
    ⟨.bin .add .q (.reg .rsi) (.reg .rax), 3⟩,
    ⟨.mov .q (.reg .rdi) (.reg .rbx), 3⟩,
    ⟨.mov .q (.reg .rdx) (.reg .rbp), 3⟩,
-   ⟨.call (.rel (-16838#64)), 5⟩,
+   ⟨.call (.rel (-16854#64)), 5⟩,
    ⟨.bin .test .q (.reg .rax) (.reg .rax), 3⟩,
    ⟨.jcc .ne 11, 2⟩,
    ⟨.bin .add .q (.reg .r12) (.imm 2), 4⟩,
@@ -93,11 +93,11 @@ abbrev Site := Fin 34
 
 def sitePC (base : Address) (i : Site) : Address := base + BitVec.ofNat 64 offsets[i.val]!
 def instructionAt (i : Site) : Instr := instructions[i.val]!
-def target (base : Address) : Address := base - 16768#64
+def target (base : Address) : Address := base - 16784#64
 def resume (base : Address) : Address := base + 70#64
 
 def metadataSlice : Int × List UInt8 := (101, Image.metadata)
-def namesSlice : Int × List UInt8 := (-14656, Image.names)
+def namesSlice : Int × List UInt8 := (-14672, Image.names)
 
 def memoryImage (base : Address) (m : Mem) : List UInt8 :=
   (List.range Image.x86_64.length).map (fun i => UInt8.ofBitVec (m.read (base + BitVec.ofNat 64 i)))
@@ -170,7 +170,7 @@ structure Entry (authority : Authority) (s : Cpu) : Prop where
   calleeCodeValid : (calleeCode s).Valid
   metadataImage : sliceLoaded s.mem s.rip metadataSlice
   namesImage : sliceLoaded s.mem s.rip namesSlice
-  calleeBelow : 16768 ≤ s.rip.toNat
+  calleeBelow : 16784 ≤ s.rip.toNat
   separateCode : (calleeCode s).Disjoint (callerCode s)
   stackLower : 64 ≤ s.regs.rsp.toNat
   stackAligned : s.regs.rsp.toNat % 16 = 8

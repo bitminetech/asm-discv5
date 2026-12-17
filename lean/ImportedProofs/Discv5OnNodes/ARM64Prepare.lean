@@ -53,7 +53,7 @@ theorem finish_prepare (o : Start l i d code initial) {r : State} {xs : List Ite
   let t := readSpanState initial.pc (num (1+childrenRecords xs)) v
   obtain ⟨pu,cu⟩ := origin_run o.entry cur
   obtain ⟨pr,cr⟩ := index_run o.entry cu
-  have shift : Travel u v := ⟨rfl,rfl,rfl,rfl,rfl⟩
+  have shift : Travel u v := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   have tv := (travel_origin initial.pc r).trans shift
   have item : v.readReg64 (.gpr 24) = field l i.query 2 := root
   obtain ⟨pt,ct⟩ := readSpan_run o.entry cr (congrArg (· + 24#64) item) span readCount

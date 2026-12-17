@@ -12,7 +12,7 @@ open Discv5.Bucket.RISCV64 (Placement view stack stackPointer savedGpr Stable Ac
 open Discv5.Bucket.RISCV64 (OrdinaryWordWrite)
 
 /-- The final compressed return uses the first half of the last four-byte fetch granule. -/
-def callerCode (base : Address) : Region := ⟨base,316⟩
+def callerCode (base : Address) : Region := ⟨base,350⟩
 
 structure Ready (p : Placement) (s : Machine) (base stop : Address) : Prop where
   valid : (callerCode base).Valid

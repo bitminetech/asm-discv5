@@ -33,11 +33,11 @@ variable {c : Driver l i d code initial}
 variable {d' : SendMessage.Input} {other s' t' u u' : State}
 variable {c' : Driver l i d' code other}
 
-open Crypto.ARM64.Imported (CPUProjection)
+open Discv5.ENRDecode.ARM64.Architectural (registers)
 variable {image' : NodesRecord.ARM64.Binding}
 
 structure RecordData (e : NodesRecord.ARM64.Entry (visitLayout l i j x) s image) (f : NodesRecord.ARM64.Entry (visitLayout l i j x) t image') : Prop where
-  regs : CPUProjection s = CPUProjection t
+  regs : registers s = registers t
   visible : ∀ q, (NodesRecord.ARM64.deployment (visitLayout l i j x) s image).immutable q →
     ¬(visitLayout l i j x).stack.Contains q ∧ s.mem.read8 q = t.mem.read8 q
   table : OnAddNode.ARM64.PublicTable ((reader s).table l.scratch.base) ((reader t).table l.scratch.base)

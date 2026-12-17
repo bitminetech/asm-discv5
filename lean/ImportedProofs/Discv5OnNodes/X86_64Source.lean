@@ -43,17 +43,20 @@ def Context (l : Layout) (i : Input) (d : SendMessage.Input) (code : Address →
   | _, _ => True
 
 theorem Entry.refined (g : Entry auth c) {es} (run : Execution c es t) :
-    Chain (fun op s e t => Audit auth c op s e t ∧ Reached c op s ∧ Context l i d code initial op s)
+    Chain (fun op s e t => Audit auth c op s e t ∧ (Reached c op s ∧
+        (match op with | .visit j x => Inv l i d code initial (.visit j x) s | _ => True)) ∧ Context l i d code initial op s)
       (route i) initial es t := by
   have rules : Rules (Step c)
-      (fun op s e t => Audit auth c op s e t ∧ Reached c op s ∧ Context l i d code initial op s)
+      (fun op s e t => Audit auth c op s e t ∧ (Reached c op s ∧
+        (match op with | .visit j x => Inv l i d code initial (.visit j x) s | _ => True)) ∧ Context l i d code initial op s)
       (Edge i) (route i) initial (Inv l i d code initial) := by
     intro ph op next edge s before w
     have h := g.rules _ _ _ edge _ before w
     refine ⟨h.1,?_⟩
     intro e u path
     obtain ⟨audit,after⟩ := h.2 _ _ path
-    refine ⟨⟨audit,before,?_⟩,after⟩
+    refine ⟨⟨audit,⟨before,?_⟩,?_⟩,after⟩
+    · cases edge <;> first | exact w | trivial
     cases edge with
     | visit _ _ hit => exact ⟨hit,w.2.1⟩
     | retire => exact ⟨w.2.1,w.2.2.2⟩
@@ -62,7 +65,7 @@ theorem Entry.refined (g : Entry auth c) {es} (run : Execution c es t) :
 
 theorem Entry.visit_source (g : Entry auth c)
     (prior : Context l i d code initial (.visit j x) s)
-    (call : Handoff l code initial s u (childPC initial.rip .nodes_record) (sitePC initial.rip 65))
+    (call : Handoff l code initial s u (childPC initial.rip .nodes_record) (sitePC initial.rip 70))
     (e : NodesRecord.X86_64.Entry (visitLayout l i j x) u c.image) :
     e.request = sought (reader initial) (byteView initial.mem) l i ∧
     (byteView u.mem).read64 ((visitLayout l i j x).item.base+8#64) =

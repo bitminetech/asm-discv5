@@ -38,7 +38,7 @@ variable {c' : Driver l i d' code other}
 
 theorem Entry.at_record (g : Entry auth c)
     (prior : Context l i d code initial (.visit j x) s)
-    (call : Handoff l code initial s u (childPC initial.rip .nodes_record) (sitePC initial.rip 65))
+    (call : Handoff l code initial s u (childPC initial.rip .nodes_record) (sitePC initial.rip 70))
     (e : NodesRecord.X86_64.Entry (visitLayout l i j x) u c.image) :
     RecordAgreement (NodesRecord.inputAt (visitLayout l i j x) (reader u) e.request)
       (accumulated (seed l i (reader initial) (byteView initial.mem)) i.query j) := by
@@ -49,20 +49,31 @@ theorem Entry.at_record (g : Entry auth c)
 
 variable {image' : ENRDecode.X86_64.LinkLayout}
 
-structure DecoderContext (e : NodesRecord.X86_64.Entry (visitLayout l i j x) s image) (f : NodesRecord.X86_64.Entry (visitLayout l i j x) t image') : Prop where
-  regs : s.regs = t.regs
+open Reference.MsgField (subtreeRecords)
+
+theorem visit_registers (pre : Inv l i d code initial (.visit j x) s) :
+    (nodes_recordCall initial.rip s).regs =
+      ⟨0,lookupAddr l i,(record l (indexOf i)).base,(record l (indexOf i)).base,
+       top l - 8,num (j + subtreeRecords x),OnPong.location l i.query j,l.scratch.base,
+       0,0,0,0,num (stop i.query),OnPong.origin l i.query,lookupAddr l i,l.scratch.base⟩ := by
+  obtain ⟨pin,_,row⟩ := pre
+  change X86.Regs.mk 0 s.regs.r14 s.regs.rbx s.regs.rbx (s.regs.rsp-8) s.regs.rbp
+    s.regs.rsi s.regs.r15 0 0 0 0 s.regs.r12 s.regs.r13 s.regs.r14 s.regs.r15 = _
+  rw [row.request,row.index,row.limit,row.origin,row.lookup,row.item,pin.sp,pin.work]
+
+structure DecoderGrants (e : NodesRecord.X86_64.Entry (visitLayout l i j x) s image) (f : NodesRecord.X86_64.Entry (visitLayout l i j x) t image') : Prop where
   authorities : ∀ d (ka : e.item = some d) (kb : f.item = some d) (small : d.wire.size ≤ 300),
     let a := ((e.list d ka).load small).e.decoder
     let b := ((f.list d kb).load small).e.decoder
     a.caller = b.caller ∧ a.point = b.point ∧ a.verify = b.verify
 
-theorem DecoderContext.complete
+theorem DecoderGrants.complete
     {e : NodesRecord.X86_64.Entry (visitLayout l i j x) s image}
     {f : NodesRecord.X86_64.Entry (visitLayout l i j x) t image'}
-    (ctx : DecoderContext e f) (table : OnAddNode.X86_64.PublicTable ((reader s).table l.scratch.base) ((reader t).table l.scratch.base))
+    (ctx : DecoderGrants e f) (regs : s.regs = t.regs) (table : OnAddNode.X86_64.PublicTable ((reader s).table l.scratch.base) ((reader t).table l.scratch.base))
     (h : RecordAgreement (NodesRecord.inputAt (visitLayout l i j x) (reader s) e.request)
       (NodesRecord.inputAt (visitLayout l i j x) (reader t) f.request)) :
     RecordData e f :=
-  ⟨ctx.regs,table,h.row,h.used,ctx.authorities⟩
+  ⟨regs,table,h.row,h.used,ctx.authorities⟩
 
 end Discv5.OnNodes.X86_64

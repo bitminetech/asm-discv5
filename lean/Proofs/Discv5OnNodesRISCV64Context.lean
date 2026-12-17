@@ -28,8 +28,8 @@ theorem site_even {p : Placement} {s : Machine} {base stop : Address}
     (h : Ready p s base stop) (i : SiteIndex) : Sail.BitVec.access (sitePC base i) 0 = 0#1 := by
   apply halfword_aligned_of_toNat
   obtain ⟨⟨even, fit⟩,_⟩ := image_site (site_mem i)
-  change (siteAt i).offset + _ ≤ 314 at fit
-  have bound : base.toNat + 316 ≤ 2^64 := h.valid
+  change (siteAt i).offset + _ ≤ 348 at fit
+  have bound : base.toNat + 350 ≤ 2^64 := h.valid
   have width : 0 < (siteAt i).encoding.width := by cases (siteAt i).encoding <;> simp [Encoding.width]
   have align := h.alignment
   rw [sitePC,BitVec.toNat_add,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (show (siteAt i).offset < 2^64 by omega),

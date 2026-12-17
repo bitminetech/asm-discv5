@@ -45,7 +45,7 @@ variable {c' : Driver p base l i d' code other}
 
 theorem Entry.at_record (g : Entry c)
     (prior : Context l i d code p initial (.visit j x) s)
-    (call : Handoff p base l code initial s u (childPC base .nodes_record) (sitePC base 78))
+    (call : Handoff p base l code initial s u (childPC base .nodes_record) (sitePC base 93))
     (e : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) u c.image) :
     RecordAgreement (NodesRecord.inputAt (visitLayout l i j x) (reader p u) e.request)
       (accumulated (seed l i (reader p initial) (ramView p initial)) i.query j) := by

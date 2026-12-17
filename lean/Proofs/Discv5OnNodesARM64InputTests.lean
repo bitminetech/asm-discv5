@@ -10,7 +10,7 @@ set_option maxHeartbeats 4000000
 open Discv5.Model.Closer.ARM64 (compareFlags compare_carry compare_zero)
 
 def idSizeNext (pos : Address) : Site :=
-  if (!(decide (pos = 8#64))) then 95 else 11
+  if (!(decide (pos = 8#64))) then 111 else 11
 
 def idSizeState (base pos : Address) (s : State) :=
   (s.setPState (compareFlags pos 8)).setPC (sitePC base (idSizeNext pos))
@@ -29,9 +29,9 @@ theorem idSize_run {initial s : State} {pos : Address} (entry : SaveEntry initia
   rw [show observe s instructions[(9 : Site).val]! = mark initial.pc 9 from
     congrArg (fun p => (⟨p,none,none⟩ : Access)) cur.pc] at cmp
   have jump : (program initial.pc).evalInst instructions[10]! t = idSizeState initial.pc pos s := by
-    change (if !(compareFlags pos 8).z then t.setPC (sitePC initial.pc 10 + 340)
+    change (if !(compareFlags pos 8).z then t.setPC (sitePC initial.pc 10 + 404)
       else t.setPC (sitePC initial.pc 10 + 4#64)) = _
-    rw [compare_zero,site_edge _ 10 95 _ rfl,site_edge _ 10 11 _ rfl]
+    rw [compare_zero,site_edge _ 10 111 _ rfl,site_edge _ 10 11 _ rfl]
     change (if (!(decide (pos = 8#64))) then t.setPC _ else t.setPC _) = _
     unfold idSizeState idSizeNext
     split <;> rfl
@@ -40,7 +40,7 @@ theorem idSize_run {initial s : State} {pos : Address} (entry : SaveEntry initia
 
 
 def kindNext (pos : Address) : Site :=
-  if (!(decide (pos = 2#64))) then 95 else 26
+  if (!(decide (pos = 2#64))) then 111 else 26
 
 def kindState (base pos : Address) (s : State) :=
   (s.setPState (compareFlags pos 2)).setPC (sitePC base (kindNext pos))
@@ -59,9 +59,9 @@ theorem kind_run {initial s : State} {pos : Address} (entry : SaveEntry initial)
   rw [show observe s instructions[(24 : Site).val]! = mark initial.pc 24 from
     congrArg (fun p => (⟨p,none,none⟩ : Access)) cur.pc] at cmp
   have jump : (program initial.pc).evalInst instructions[25]! t = kindState initial.pc pos s := by
-    change (if !(compareFlags pos 2).z then t.setPC (sitePC initial.pc 25 + 280)
+    change (if !(compareFlags pos 2).z then t.setPC (sitePC initial.pc 25 + 344)
       else t.setPC (sitePC initial.pc 25 + 4#64)) = _
-    rw [compare_zero,site_edge _ 25 95 _ rfl,site_edge _ 25 26 _ rfl]
+    rw [compare_zero,site_edge _ 25 111 _ rfl,site_edge _ 25 26 _ rfl]
     change (if (!(decide (pos = 2#64))) then t.setPC _ else t.setPC _) = _
     unfold kindState kindNext
     split <;> rfl

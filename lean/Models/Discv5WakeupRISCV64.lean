@@ -47,7 +47,7 @@ def sites : List Site :=
    Discv5.Action.RISCV64.move 96 0x856a (r 10) (r 26),
    ⟨98, .compressed 0x4599, .C_LI (6, r 11), .ITYPE (6, r 0, r 11, .ADDI)⟩,
    ⟨100, .compressed 0x4661, .C_LI (24, r 12), .ITYPE (24, r 0, r 12, .ADDI)⟩,
-   scalar 102 0xe0afd0ef (.JAL (-10742, r 1)),
+   scalar 102 0xdeafd0ef (.JAL (-10774, r 1)),
    ⟨106, .compressed 0xc111, .C_BEQZ (2, c 2), .BTYPE (4, r 0, r 10, .BEQ)⟩,
    ⟨108, .compressed 0xe900, .C_SD (2, c 2, c 0), .STORE (16, r 8, r 10, 8)⟩,
    loadSite 110 0x6082 0 (r 1), loadSite 112 0x6422 1 (r 8),
@@ -84,7 +84,7 @@ def retireDecoded (width : Nat) (i : instruction) : SailM Bool := do
   | _ => pure false
 
 def callerCode (base : Address) : Region := ⟨base, 142⟩
-def target (base : Address) : Address := base - 10640#64
+def target (base : Address) : Address := base - 10672#64
 def resume (base : Address) : Address := base + 106#64
 
 end Discv5.Wakeup.RISCV64

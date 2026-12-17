@@ -33,15 +33,15 @@ theorem identify_handoff (o : Start l i d code initial)
 
 theorem visit_handoff (o : Start l i d code initial)
     (h : Pinned l code initial (sitePC initial.rip 61) s) :
-    Handoff l code initial s (nodes_recordCall initial.rip s) (childPC initial.rip .nodes_record) (sitePC initial.rip 65) := by
-  have setup := pushed_link o h.sp (sitePC initial.rip 65)
+    Handoff l code initial s (nodes_recordCall initial.rip s) (childPC initial.rip .nodes_record) (sitePC initial.rip 70) := by
+  have setup := pushed_link o h.sp (sitePC initial.rip 70)
   exact ⟨⟨congrArg (· - 8#64) h.sp,h.live,df o h.fixed⟩,rfl,read_write_word _ _ _,setup,h.work,
     h.fixed,fun q hit => (setup q (.inl (hit.imp_right And.left))).trans (h.frame q hit)⟩
 
 theorem retire_handoff (o : Start l i d code initial)
-    (h : Pinned l code initial (sitePC initial.rip 82) s) :
-    Handoff l code initial s (request_endCall initial.rip s) (childPC initial.rip .request_end) (sitePC initial.rip 86) := by
-  have setup := pushed_link o h.sp (sitePC initial.rip 86)
+    (h : Pinned l code initial (sitePC initial.rip 87) s) :
+    Handoff l code initial s (request_endCall initial.rip s) (childPC initial.rip .request_end) (sitePC initial.rip 91) := by
+  have setup := pushed_link o h.sp (sitePC initial.rip 91)
   exact ⟨⟨congrArg (· - 8#64) h.sp,h.live,df o h.fixed⟩,rfl,read_write_word _ _ _,setup,h.work,
     h.fixed,fun q hit => (setup q (.inl (hit.imp_right And.left))).trans (h.frame q hit)⟩
 

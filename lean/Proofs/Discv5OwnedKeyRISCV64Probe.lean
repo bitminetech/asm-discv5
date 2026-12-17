@@ -48,10 +48,10 @@ private theorem arguments {p : Placement} {initial s : Machine} {base : Address}
       t.regs.get? .x12 = some (keyLength initial) := by
   obtain ⟨h21, c22⟩ := metadataAt (j := 22) entry ready.cursor i (off := 0) (by decide) ready.row rfl rfl rfl
   obtain ⟨h22, c23⟩ := c22.auipcAt (j := 23) entry .x11 (-3) rfl rfl
-  obtain ⟨h23, c24⟩ := c23.addAt (j := 24) entry .x11 .x11 (base + 54 + (-12288#64)) (-1574)
+  obtain ⟨h23, c24⟩ := c23.addAt (j := 24) entry .x11 .x11 (base + 54 + (-12288#64)) (-1606)
     (by simp (config := {decide := true}) only [prepared, writeAdvance, Gpr.read, Gpr.write, read_put_other, read_put]; rfl) rfl rfl
-  have name : base + 54 + (-12288#64) + (BitVec.ofInt 12 (-1574)).signExtend 64 = (names base).base := by
-    change base + 54#64 + (-12288#64) + (-1574#64) = base + (-13808#64)
+  have name : base + 54 + (-12288#64) + (BitVec.ofInt 12 (-1606)).signExtend 64 = (names base).base := by
+    change base + 54#64 + (-12288#64) + (-1606#64) = base + (-13840#64)
     simp only [BitVec.add_assoc]
     rfl
   obtain ⟨h24, c25⟩ := c24.sumAt (j := 25) entry .x11 .x11 .x5 (names base).base (BitVec.ofNat 64 (start i))

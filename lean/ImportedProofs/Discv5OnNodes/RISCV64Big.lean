@@ -52,6 +52,9 @@ structure RecordTrace (e : NodesRecord.RISCV64.Entry (visitLayout l i j x) p bas
   nested : NodesRecord.RISCV64.PairedTrace e f ha hb ∨
     ∃ d b, ha = .large d ∧ hb = .large b ∧ d.length = b.length
   visible : NodesRecord.RISCV64.disclosed e = NodesRecord.RISCV64.disclosed f
+  shared : (∃ h u w, NodesRecord.RISCV64.Run e h u ∧ NodesRecord.RISCV64.Run f h w ∧
+      h.wrapper s base e.request = h.wrapper t base f.request) ∨
+    ∃ d b, ha = .large d ∧ hb = .large b ∧ d.length = b.length
 
 theorem large_trace {d b : Descriptor (visitLayout l i j x)}
     (first : e.item = some d) (second : f.item = some b)
@@ -62,7 +65,7 @@ theorem large_trace {d b : Descriptor (visitLayout l i j x)}
   have firstHistory := over_limit first big left
   have secondHistory := over_limit second (by rw [← len]; exact big) right
   subst ha hb
-  refine ⟨eq.trans ?_,.inr ⟨d,b,rfl,rfl,len⟩,?_⟩
+  refine ⟨eq.trans ?_,.inr ⟨d,b,rfl,rfl,len⟩,?_,.inr ⟨d,b,rfl,rfl,len⟩⟩
   · simp only [NodesRecord.RISCV64.History.wrapper,len]
   · exact (NodesRecord.RISCV64.Dropped.disclosure (e := e) left.correct.matchesReference).trans
       (NodesRecord.RISCV64.Dropped.disclosure (e := f) right.correct.matchesReference).symm
@@ -80,7 +83,7 @@ theorem bytes_trace (first : e.item = none) (second : f.item = none)
     | bytes => rfl
     | large hit | rejected hit | checked hit => rw [second] at hit; contradiction
   subst ha hb
-  refine ⟨eq,.inl .bytes,?_⟩
+  refine ⟨eq,.inl .bytes,?_,.inl ⟨_,_,_,left,right,eq⟩⟩
   exact (NodesRecord.RISCV64.Dropped.disclosure (e := e) left.correct.matchesReference).trans
     (NodesRecord.RISCV64.Dropped.disclosure (e := f) right.correct.matchesReference).symm
 

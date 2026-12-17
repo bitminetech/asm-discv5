@@ -46,7 +46,7 @@ theorem known_rule (o : Start l i d code initial)
   obtain ⟨pathB,cursor⟩ := knownTotal_run o.entry cur value (o.valid _)
   have step := prev.trans (travel_testedTotal initial.rip (chosen i).total (oldTotalState initial.rip (chosen i).total s))
   have pins := step.pins h cursor.pc
-  have pick : knownTotalNext (chosen i).total = 69 := by
+  have pick : knownTotalNext (chosen i).total = 74 := by
     rw [test]; rfl
   rw [pick] at pins
   apply local_step (pathA.append pathB) (by intro e; cases e)
@@ -66,7 +66,7 @@ theorem hasTotal_rule (o : Start l i d code initial)
   obtain ⟨pathB,cursor⟩ := knownTotal_run o.entry cur value (o.valid _)
   have step := prev.trans (travel_testedTotal initial.rip (chosen i).total (oldTotalState initial.rip (chosen i).total s))
   have pins := step.pins h cursor.pc
-  have pick : knownTotalNext (chosen i).total = 77 := by
+  have pick : knownTotalNext (chosen i).total = 82 := by
     simp [knownTotalNext]; exact test
   rw [pick] at pins
   apply local_step (pathA.append pathB) (by intro e; cases e)

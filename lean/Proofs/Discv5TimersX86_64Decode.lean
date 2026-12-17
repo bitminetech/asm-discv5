@@ -40,10 +40,10 @@ inductive Child where
   deriving DecidableEq
 
 def childOffset : Child → Val
-  | .request_end => 6064
-  | .request_start => 6336
-  | .lookup_start => 5024
-  | .lookup_advance => 5280
+  | .request_end => 6080
+  | .request_start => 6352
+  | .lookup_start => 5040
+  | .lookup_advance => 5296
 
 def childAtOffset : Nat → Option Child
   | 71 => some .request_end

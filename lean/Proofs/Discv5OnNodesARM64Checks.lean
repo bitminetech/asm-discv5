@@ -44,7 +44,7 @@ theorem forLookup_run {initial s : State} {v : BitVec 8} (entry : SaveEntry init
   exact ⟨first.append path,rfl,cur.live,cur.image⟩
 
 def itemsNext (pos endAt : Address) : Site :=
-  if decide (endAt.toNat ≤ pos.toNat) then 73 else 64
+  if decide (endAt.toNat ≤ pos.toNat) then 89 else 64
 
 def itemsState (base pos endAt : Address) (s : State) :=
   (s.setPState (compareFlags pos endAt)).setPC (sitePC base (itemsNext pos endAt))
@@ -64,9 +64,9 @@ theorem items_run {initial s : State} {pos endAt : Address} (entry : SaveEntry i
   rw [show observe s instructions[(62 : Site).val]! = mark initial.pc 62 from
     congrArg (fun p => (⟨p,none,none⟩ : Access)) cur.pc] at cmp
   have jump : (program initial.pc).evalInst instructions[63]! t = itemsState initial.pc pos endAt s := by
-    change (if (compareFlags pos endAt).c then t.setPC (sitePC initial.pc 63 + (40))
+    change (if (compareFlags pos endAt).c then t.setPC (sitePC initial.pc 63 + (104))
       else t.setPC (sitePC initial.pc 63 + 4#64)) = _
-    rw [compare_carry,site_edge _ 63 73 _ rfl,site_edge _ 63 64 _ rfl]
+    rw [compare_carry,site_edge _ 63 89 _ rfl,site_edge _ 63 64 _ rfl]
     change (if decide (endAt.toNat ≤ pos.toNat) then t.setPC _ else t.setPC _) = _
     unfold itemsState itemsNext
     split <;> rfl

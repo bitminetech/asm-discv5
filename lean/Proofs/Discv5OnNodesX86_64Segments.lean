@@ -175,127 +175,127 @@ theorem childSpan_run {initial s : Cpu} {addr word : Address} (entry : SaveEntry
   obtain ⟨r60,c61⟩ := path
   exact ⟨r60,c61⟩
 
-def repeatChildTrace (base : Address) : List Access := [event base 65]
+def repeatChildTrace (base : Address) : List Access := [event base 70]
 
 def repeatChildState (base : Address) (s : Cpu) :=
   let t66 := s.setRip (sitePC base 55)
   t66
 
 theorem repeatChild_run {initial s : Cpu} (entry : SaveEntry initial)
-    (cur : Cursor initial 65 s)
+    (cur : Cursor initial 70 s)
     (valid : canonical (sitePC initial.rip 55) = true) :
     Replay initial.rip (continuation initial) s (repeatChildTrace initial.rip) (repeatChildState initial.rip s) ∧
       Cursor initial 55 (repeatChildState initial.rip s) := by
-  obtain ⟨r65,c66⟩ := cur.jumpAt (j := 55) entry 2 (-35) rfl rfl valid
+  obtain ⟨r65,c66⟩ := cur.jumpAt (j := 55) entry 2 (-49) rfl rfl valid
   exact ⟨r65,c66⟩
 
-def takeTotalBackTrace (base addr : Address) : List Access := [readEvent base 69 addr 8]
+def takeTotalBackTrace (base addr : Address) : List Access := [readEvent base 74 addr 8]
 
 def takeTotalBackState (base word : Address) (s : Cpu) :=
-  let t70 := movePC s .rax word (sitePC base 70)
+  let t70 := movePC s .rax word (sitePC base 75)
   t70
 
 theorem takeTotalBack_run {initial s : Cpu} {addr word : Address} (entry : SaveEntry initial)
-    (cur : Cursor initial 69 s)
+    (cur : Cursor initial 74 s)
     (location : s.regs.rsp + 0#64 = addr)
     (value : s.mem.readSize .q addr = word) :
     Replay initial.rip (continuation initial) s (takeTotalBackTrace initial.rip addr) (takeTotalBackState initial.rip word s) ∧
-      Cursor initial 70 (takeTotalBackState initial.rip word s) := by
+      Cursor initial 75 (takeTotalBackState initial.rip word s) := by
   have found : s.regs.get .rsp + (0 : Address) = addr := location
   have wordAt : s.mem.readSize .q addr = word := value
-  have path := cur.loadAt (j := 70) entry .rax .rsp 0 4 rfl rfl
+  have path := cur.loadAt (j := 75) entry .rax .rsp 0 4 rfl rfl
   dsimp only at path
   rw [found,wordAt] at path
   obtain ⟨r69,c70⟩ := path
   exact ⟨r69,c70⟩
 
-def fiveTrace (base : Address) : List Access := [event base 70]
+def fiveTrace (base : Address) : List Access := [event base 75]
 
 def fiveState (base : Address) (s : Cpu) :=
-  let t71 := movePC s .rcx 5 (sitePC base 71)
+  let t71 := movePC s .rcx 5 (sitePC base 76)
   t71
 
 theorem five_run {initial s : Cpu} (entry : SaveEntry initial)
-    (cur : Cursor initial 70 s) :
+    (cur : Cursor initial 75 s) :
     Replay initial.rip (continuation initial) s (fiveTrace initial.rip) (fiveState initial.rip s) ∧
-      Cursor initial 71 (fiveState initial.rip s) := by
-  obtain ⟨r70,c71⟩ := cur.immAt (j := 71) entry .rcx 5 5 rfl rfl
+      Cursor initial 76 (fiveState initial.rip s) := by
+  obtain ⟨r70,c71⟩ := cur.immAt (j := 76) entry .rcx 5 5 rfl rfl
   exact ⟨r70,c71⟩
 
-def oneTrace (base : Address) : List Access := [event base 73]
+def oneTrace (base : Address) : List Access := [event base 78]
 
 def oneState (base : Address) (s : Cpu) :=
-  let t74 := movePC s .rcx 1 (sitePC base 74)
+  let t74 := movePC s .rcx 1 (sitePC base 79)
   t74
 
 theorem one_run {initial s : Cpu} (entry : SaveEntry initial)
-    (cur : Cursor initial 73 s) :
+    (cur : Cursor initial 78 s) :
     Replay initial.rip (continuation initial) s (oneTrace initial.rip) (oneState initial.rip s) ∧
-      Cursor initial 74 (oneState initial.rip s) := by
-  obtain ⟨r73,c74⟩ := cur.immAt (j := 74) entry .rcx 1 5 rfl rfl
+      Cursor initial 79 (oneState initial.rip s) := by
+  obtain ⟨r73,c74⟩ := cur.immAt (j := 79) entry .rcx 1 5 rfl rfl
   exact ⟨r73,c74⟩
 
-def afterEndTrace (base : Address) : List Access := [event base 86]
+def afterEndTrace (base : Address) : List Access := [event base 91]
 
 def afterEndState (base : Address) (s : Cpu) :=
-  let t87 := s.setRip (sitePC base 90)
+  let t87 := s.setRip (sitePC base 95)
   t87
 
 theorem afterEnd_run {initial s : Cpu} (entry : SaveEntry initial)
-    (cur : Cursor initial 86 s)
-    (valid : canonical (sitePC initial.rip 90) = true) :
+    (cur : Cursor initial 91 s)
+    (valid : canonical (sitePC initial.rip 95) = true) :
     Replay initial.rip (continuation initial) s (afterEndTrace initial.rip) (afterEndState initial.rip s) ∧
-      Cursor initial 90 (afterEndState initial.rip s) := by
-  obtain ⟨r86,c87⟩ := cur.jumpAt (j := 90) entry 2 (17) rfl rfl valid
+      Cursor initial 95 (afterEndState initial.rip s) := by
+  obtain ⟨r86,c87⟩ := cur.jumpAt (j := 95) entry 2 (17) rfl rfl valid
   exact ⟨r86,c87⟩
 
-def readNowTrace (base addr : Address) : List Access := [readEvent base 87 addr 8]
+def readNowTrace (base addr : Address) : List Access := [readEvent base 92 addr 8]
 
 def readNowState (base word : Address) (s : Cpu) :=
-  let t88 := movePC s .rax word (sitePC base 88)
+  let t88 := movePC s .rax word (sitePC base 93)
   t88
 
 theorem readNow_run {initial s : Cpu} {addr word : Address} (entry : SaveEntry initial)
-    (cur : Cursor initial 87 s)
+    (cur : Cursor initial 92 s)
     (location : s.regs.r15 + 24#64 = addr)
     (value : s.mem.readSize .q addr = word) :
     Replay initial.rip (continuation initial) s (readNowTrace initial.rip addr) (readNowState initial.rip word s) ∧
-      Cursor initial 88 (readNowState initial.rip word s) := by
+      Cursor initial 93 (readNowState initial.rip word s) := by
   have found : s.regs.get .r15 + (24 : Address) = addr := location
   have wordAt : s.mem.readSize .q addr = word := value
-  have path := cur.loadAt (j := 88) entry .rax .r15 24 4 rfl rfl
+  have path := cur.loadAt (j := 93) entry .rax .r15 24 4 rfl rfl
   dsimp only at path
   rw [found,wordAt] at path
   obtain ⟨r87,c88⟩ := path
   exact ⟨r87,c88⟩
 
-def addSecondTrace (base : Address) : List Access := [event base 88]
+def addSecondTrace (base : Address) : List Access := [event base 93]
 
 def addSecondState (base : Address) (s : Cpu) :=
-  let t89 := addRegister s .rax 1000 (sitePC base 89)
+  let t89 := addRegister s .rax 1000 (sitePC base 94)
   t89
 
 theorem addSecond_run {initial s : Cpu} (entry : SaveEntry initial)
-    (cur : Cursor initial 88 s) :
+    (cur : Cursor initial 93 s) :
     Replay initial.rip (continuation initial) s (addSecondTrace initial.rip) (addSecondState initial.rip s) ∧
-      Cursor initial 89 (addSecondState initial.rip s) := by
-  obtain ⟨r88,c89⟩ := cur.addAt (j := 89) entry .rax 1000 6 rfl rfl
+      Cursor initial 94 (addSecondState initial.rip s) := by
+  obtain ⟨r88,c89⟩ := cur.addAt (j := 94) entry .rax 1000 6 rfl rfl
   exact ⟨r88,c89⟩
 
-def extendDeadlineTrace (base addr : Address) : List Access := [writeEvent base 89 addr]
+def extendDeadlineTrace (base addr : Address) : List Access := [writeEvent base 94 addr]
 
 def extendDeadlineState (base addr word : Address) (s : Cpu) :=
-  let t90 := putWord s (sitePC base 90) addr word
+  let t90 := putWord s (sitePC base 95) addr word
   t90
 
 theorem extendDeadline_run {initial s : Cpu} {addr word : Address} (entry : SaveEntry initial)
-    (cur : Cursor initial 89 s)
+    (cur : Cursor initial 94 s)
     (location : s.regs.rbx + 128#64 = addr)
     (value : s.regs.rax = word)
     (sep : ∀ z < 8, ¬(callerCode initial).Contains (addr + BitVec.ofNat 64 z)) :
     Replay initial.rip (continuation initial) s (extendDeadlineTrace initial.rip addr) (extendDeadlineState initial.rip addr word s) ∧
-      Cursor initial 90 (extendDeadlineState initial.rip addr word s) := by
-  obtain ⟨r89,c90⟩ := cur.store (j := 90) entry .rbx 128 addr word 7 location (Or.inr ⟨.rax,rfl,value⟩) rfl sep
+      Cursor initial 95 (extendDeadlineState initial.rip addr word s) := by
+  obtain ⟨r89,c90⟩ := cur.store (j := 95) entry .rbx 128 addr word 7 location (Or.inr ⟨.rax,rfl,value⟩) rfl sep
   exact ⟨r89,c90⟩
 
 end Discv5.OnNodes.X86_64

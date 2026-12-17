@@ -3727,6 +3727,22 @@ LOCAL_FUNCTION discv5_on_nodes
     mv      a1, s6
     mv      a2, s1
     mv      a3, s5
+    /* Keep the decoder register context independent of the previous visit. */
+    li      t0, 0
+    li      t1, 0
+    li      t2, 0
+    li      t3, 0
+    li      t4, 0
+    li      t5, 0
+    li      t6, 0
+    li      a4, 0
+    li      a5, 0
+    li      a6, 0
+    li      a7, 0
+    li      s0, 0
+    li      s8, 0
+    li      s9, 0
+    li      s11, 0
     call    discv5_nodes_record
     j       2b
 5:  lbu     t0, DISCV5_R_TOTAL(s1)

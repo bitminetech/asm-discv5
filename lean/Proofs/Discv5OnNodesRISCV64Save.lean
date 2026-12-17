@@ -142,11 +142,11 @@ theorem snapshot_ready {p : Placement} {s : Machine} {base : Address} (entry : S
   exact run_saved_reg current i fit value (agrees.trans known)
 
 theorem spill_opcode (i : Nat) (fit : i < 13) :
-    ∀ j : Fin 114, j.val = i + 1 →
+    ∀ j : Fin 129, j.val = i + 1 →
       (siteAt j).offset = 2 + 2 * i ∧ (siteAt j).encoding.width = 2 ∧
       (siteAt j).scalar = .STORE (BitVec.ofNat 12 (8 * i), .Regidx (saveIndex i), .Regidx 2, 8) := by
   intro j index
-  have same : j = (⟨i + 1, by omega⟩ : Fin 114) := Fin.ext index
+  have same : j = (⟨i + 1, by omega⟩ : Fin 129) := Fin.ext index
   rw [same]
   have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨
       i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 := by omega
@@ -155,7 +155,7 @@ theorem spill_opcode (i : Nat) (fit : i < 13) :
 
 theorem spill_one {p : Placement} {s : Machine} {base : Address}
     (entry : SaveEntry p s base) (n : Nat) (fit : n < 13) :
-    let index : Fin 114 := ⟨n + 1, by omega⟩
+    let index : Fin 129 := ⟨n + 1, by omega⟩
     BodyReplay base (link s) (pushState p s base n)
       [observed (pushState p s base n) (slotPC base n) (siteAt index)] (pushState p s base (n + 1)) := by
   intro index
@@ -235,7 +235,7 @@ theorem spill_path {p : Placement} {s : Machine} {base : Address}
   | zero => exact .done _
   | succ n ih =>
     have fit : n < 13 := by omega
-    let j : Fin 114 := ⟨n + 1, by omega⟩
+    let j : Fin 129 := ⟨n + 1, by omega⟩
     have observedAddress : effectiveAddress (pushState p s base n) (siteAt j) = slotAddress s n := by
       have scalar := (spill_opcode n fit j rfl).2.2
       unfold effectiveAddress

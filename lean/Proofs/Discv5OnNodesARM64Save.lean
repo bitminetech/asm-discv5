@@ -66,7 +66,7 @@ theorem caller_image_after_pushes {s : State} (entry : SaveEntry s) {bytes : Lis
     intro stackHit
     apply entry.stackSeparate _ stackHit
     have fit : 4 * i.val + j < (callerCode s).size := by
-      change 4 * i.val + j < 408
+      change 4 * i.val + j < 472
       have := i.isLt
       omega
     have := offset_in entry.callerCodeValid fit
@@ -81,7 +81,7 @@ theorem retire_at {s current next : State} (entry : SaveEntry s) (i : Site)
   have internal : current.pc ≠ continuation s := by
     intro eq
     exact entry.continuationSeparate (eq ▸ pc ▸ offset_in entry.callerCodeValid
-      (show 4 * i.val < (callerCode s).size by change 4 * i.val < 408; have := i.isLt; omega))
+      (show 4 * i.val < (callerCode s).size by change 4 * i.val < 472; have := i.isLt; omega))
   rw [← exec]
   exact .next running internal (by rw [pc]; exact fetch_image loaded i) (.done _)
 

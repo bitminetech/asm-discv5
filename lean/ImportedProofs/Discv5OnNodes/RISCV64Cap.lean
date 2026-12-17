@@ -41,13 +41,13 @@ variable {c : Driver p base l i d code initial}
 
 theorem cap_run {r req : Address}
     (guard : Guard p base initial s)
-    (h : Pinned p base l code initial (sitePC base 81) s)
+    (h : Pinned p base l code initial (sitePC base 96) s)
     (data : Scanned l i d code (ramView p initial) (reader p s) (ramView p s))
     (request : s.regs.get? .x9 = some req)
     (val : s.regs.get? .x23 = some r) :
     ∃ t, BodyReplay base (link initial) s
         (fiveTrace base ++ atCapTrace base ++ (if r.toNat < 5 then chooseTotalTrace base else [])) t ∧
-      Kept s t ∧ t.mem = s.mem ∧ Pinned p base l code initial (sitePC base 84) t ∧
+      Kept s t ∧ t.mem = s.mem ∧ Pinned p base l code initial (sitePC base 99) t ∧
       Scanned l i d code (ramView p initial) (reader p t) (ramView p t) ∧
       t.regs.get? .x9 = some req ∧ t.regs.get? .x5 = some (capped r) := by
   obtain ⟨pa,ka⟩ := five_run guard h.pc
@@ -65,7 +65,7 @@ theorem cap_run {r req : Address}
   have keep := ka.trans kb
   by_cases small : r.toNat < 5
   · rw [if_pos small]
-    have pick : atCapNext r 5 = 83 := by
+    have pick : atCapNext r 5 = 98 := by
       unfold atCapNext
       exact if_neg (fun eq => (Nat.not_le.mpr small) (of_decide_eq_true eq))
     rw [pick] at pin
@@ -81,7 +81,7 @@ theorem cap_run {r req : Address}
       unfold chooseTotalState
       exact advance_here _ _ _ _ (by decide)
   · rw [if_neg small,List.append_nil]
-    have pick : atCapNext r 5 = 84 := by
+    have pick : atCapNext r 5 = 99 := by
       unfold atCapNext
       exact if_pos (decide_eq_true (Nat.le_of_not_lt small))
     rw [pick] at pin
@@ -93,13 +93,13 @@ theorem cap_run {r req : Address}
 
 theorem floor_run {r req : Address}
     (guard : Guard p base initial s)
-    (h : Pinned p base l code initial (sitePC base 84) s)
+    (h : Pinned p base l code initial (sitePC base 99) s)
     (data : Scanned l i d code (ramView p initial) (reader p s) (ramView p s))
     (request : s.regs.get? .x9 = some req)
     (val : s.regs.get? .x5 = some r) :
     ∃ t, BodyReplay base (link initial) s
         (positiveTrace base ++ (if r = 0 then oneTrace base else [])) t ∧
-      Kept s t ∧ t.mem = s.mem ∧ Pinned p base l code initial (sitePC base 86) t ∧
+      Kept s t ∧ t.mem = s.mem ∧ Pinned p base l code initial (sitePC base 101) t ∧
       Scanned l i d code (ramView p initial) (reader p t) (ramView p t) ∧
       t.regs.get? .x9 = some req ∧ t.regs.get? .x5 = some (floorOne r) := by
   obtain ⟨pa,ka⟩ := positive_run guard h.pc val
@@ -108,7 +108,7 @@ theorem floor_run {r req : Address}
   by_cases zero : r = 0
   · subst r
     rw [if_pos rfl]
-    have pick : positiveTarget 0 = 85 := rfl
+    have pick : positiveTarget 0 = 100 := rfl
     rw [pick] at pin
     obtain ⟨pb,kb⟩ := one_run (guard.follow ka a.mem) pin.pc
     have last := travel_one base (positiveState base 0 s)
@@ -118,7 +118,7 @@ theorem floor_run {r req : Address}
     · unfold oneState
       exact advance_here _ _ _ _ (by decide)
   · rw [if_neg zero,List.append_nil]
-    have pick : positiveTarget r = 86 := by simp [positiveTarget]; exact zero
+    have pick : positiveTarget r = 101 := by simp [positiveTarget]; exact zero
     rw [pick] at pin
     refine ⟨_,pa,ka,rfl,pin,data,?_,?_⟩
     · rw [positiveState,branch_other _ _ _ (by decide) (by decide)]
@@ -129,7 +129,7 @@ theorem floor_run {r req : Address}
 theorem setLimit_rule (o : Start p base l i d code initial)
     (w : Inv p base l i d code initial .setLimit s) (guard : Guard p base initial s)
     (write : ∀ t, Kept s t → t.mem = s.mem → ENREndpoint.RISCV64.OrdinaryWrite
-      (put t .nextPC (fallPC base 86)) (requestPtr l i + 138#64) (p.physical (requestPtr l i + 138#64)) 1) :
+      (put t .nextPC (fallPC base 101)) (requestPtr l i + 138#64) (p.physical (requestPtr l i + 138#64)) 1) :
     Total (Step c) (Audit c) (.body .setLimit) s (Inv p base l i d code initial .increase) := by
   obtain ⟨h,scan,req,count,zero⟩ := w
   obtain ⟨a,pa,ka,ma,ha,da,ra,ca⟩ := cap_run guard h scan req count
@@ -139,20 +139,20 @@ theorem setLimit_rule (o : Start p base l i d code initial)
   rw [fresh_limit zero] at cb
   have pc := setTotal_run (guard.follow (ka.trans kb) (mb.trans ma)) hb.pc rb cb
     (write b (ka.trans kb) (mb.trans ma))
-  obtain ⟨patch,pins⟩ := edit1 o (num (limit (chosen i) (reported i))) 86 area hb
-  rw [show fallPC base 86 = sitePC base 87 from pc_add base 86 87 _ rfl] at pins
+  obtain ⟨patch,pins⟩ := edit1 o (num (limit (chosen i) (reported i))) 101 area hb
+  rw [show fallPC base 101 = sitePC base 102 from pc_add base 101 102 _ rfl] at pins
   have path := (pa.append pb).append pc
   rw [← List.append_assoc _ (positiveTrace base)] at path
   apply local_step path (by intro e; cases e)
   refine ⟨pins,db.set (record_views p _) zero patch,?_,?_⟩
   · unfold setTotalState stored8
     rw [read_put_other _ _ _ _ (by decide)]
-    change (put b .nextPC (fallPC base 86)).regs.get? .x9 = _
+    change (put b .nextPC (fallPC base 101)).regs.get? .x9 = _
     rw [read_put_other _ _ _ _ (by decide)]
     exact rb
   · unfold setTotalState stored8
     rw [read_put_other _ _ _ _ (by decide)]
-    change (put b .nextPC (fallPC base 86)).regs.get? .x5 = _
+    change (put b .nextPC (fallPC base 101)).regs.get? .x5 = _
     rw [read_put_other _ _ _ _ (by decide)]
     exact cb
 

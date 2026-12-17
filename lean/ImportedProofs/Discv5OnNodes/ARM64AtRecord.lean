@@ -35,7 +35,7 @@ variable {c' : Driver l i d' code other}
 
 theorem Entry.at_record (g : Entry c)
     (prior : Context l i d code initial (.visit j x) s)
-    (call : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 72))
+    (call : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 88))
     (e : NodesRecord.ARM64.Entry (visitLayout l i j x) u c.image) :
     RecordAgreement (NodesRecord.inputAt (visitLayout l i j x) (reader u) e.request)
       (accumulated (seed l i (reader initial) initial.mem) i.query j) := by
@@ -44,11 +44,11 @@ theorem Entry.at_record (g : Entry c)
   have now := loop.keep (record_views u) call.setup.same
   exact kept.compare now hit (record_views initial) (g.rows loop.selected).1 (request_at e)
 
-open Crypto.ARM64.Imported (CPUProjection)
+open Discv5.ENRDecode.ARM64.Architectural (registers)
 variable {image' : NodesRecord.ARM64.Binding}
 
 structure DecoderContext (e : NodesRecord.ARM64.Entry (visitLayout l i j x) s image) (f : NodesRecord.ARM64.Entry (visitLayout l i j x) t image') : Prop where
-  regs : CPUProjection s = CPUProjection t
+  regs : registers s = registers t
   visible : ∀ q, (NodesRecord.ARM64.deployment (visitLayout l i j x) s image).immutable q →
     ¬(visitLayout l i j x).stack.Contains q ∧ s.mem.read8 q = t.mem.read8 q
 

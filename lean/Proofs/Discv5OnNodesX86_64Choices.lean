@@ -23,7 +23,7 @@ def increment (base : Address) (v : BitVec 8) (s : Cpu) : Cpu :=
   {s with
     regs := s.regs.set .rcx (raised v)
     flags := Flags.inc .d (Value.trunc .d (v.zeroExtend 64)) s.flags
-    rip := sitePC base 79}
+    rip := sitePC base 84}
 
 private theorem increment_value : ∀ v : BitVec 8,
     Value.writeView .d (v.zeroExtend 64) (Flags.addResult .d (Value.trunc .d (v.zeroExtend 64)) 1) =
@@ -31,14 +31,14 @@ private theorem increment_value : ∀ v : BitVec 8,
   decide +kernel
 
 theorem increment_run {initial s : Cpu} {v : BitVec 8} (entry : SaveEntry initial)
-    (cur : Cursor initial 78 s) (arg : s.regs.rcx = v.zeroExtend 64) :
-    Replay initial.rip (continuation initial) s [event initial.rip 78] (increment initial.rip v s) ∧
-      Cursor initial 79 (increment initial.rip v s) := by
-  have op : instructionAt 78 = ⟨.un .inc .d (.reg .rcx),2⟩ := rfl
-  have effect : step (instructionAt 78) s = increment initial.rip v s := by
-    rw [op,step_inc_reg .d .rcx cur.live,cur.pc,site_add _ 78 79 _ rfl]
+    (cur : Cursor initial 83 s) (arg : s.regs.rcx = v.zeroExtend 64) :
+    Replay initial.rip (continuation initial) s [event initial.rip 83] (increment initial.rip v s) ∧
+      Cursor initial 84 (increment initial.rip v s) := by
+  have op : instructionAt 83 = ⟨.un .inc .d (.reg .rcx),2⟩ := rfl
+  have effect : step (instructionAt 83) s = increment initial.rip v s := by
+    rw [op,step_inc_reg .d .rcx cur.live,cur.pc,site_add _ 83 84 _ rfl]
     simp only [increment,Cpu.getReg,Regs.get,arg,Bool.false_eq_true,if_false,increment_value]
-  have obs : observe s (instructionAt 78) = event initial.rip 78 := by
+  have obs : observe s (instructionAt 83) = event initial.rip 83 := by
     unfold event
     rw [op]
     exact congrArg (fun p => (⟨p,2,none,none⟩ : Access)) cur.pc
@@ -46,7 +46,7 @@ theorem increment_run {initial s : Cpu} {v : BitVec 8} (entry : SaveEntry initia
 
 open Discv5.ChallengeFind.X86_64 (relative)
 
-def knownTotalNext (v : BitVec 8) : Site := if !(v == 0#8) then 77 else 69
+def knownTotalNext (v : BitVec 8) : Site := if !(v == 0#8) then 82 else 74
 def testedTotal (base : Address) (v : BitVec 8) (s : Cpu) : Cpu :=
   {s with
     flags := Flags.logic .d (Value.trunc .d (v.zeroExtend 64)) (s.oracle.bits s.oracle.cursor) s.flags
@@ -54,26 +54,26 @@ def testedTotal (base : Address) (v : BitVec 8) (s : Cpu) : Cpu :=
     rip := sitePC base (knownTotalNext v)}
 
 theorem knownTotal_run {initial s : Cpu} {v : BitVec 8} (entry : SaveEntry initial)
-    (cur : Cursor initial 67 s) (arg : s.regs.rax = v.zeroExtend 64)
-    (valid : canonical (sitePC initial.rip 77) = true) :
-    Replay initial.rip (continuation initial) s [event initial.rip 67,event initial.rip 68]
+    (cur : Cursor initial 72 s) (arg : s.regs.rax = v.zeroExtend 64)
+    (valid : canonical (sitePC initial.rip 82) = true) :
+    Replay initial.rip (continuation initial) s [event initial.rip 72,event initial.rip 73]
       (testedTotal initial.rip v s) ∧ Cursor initial (knownTotalNext v) (testedTotal initial.rip v s) := by
-  let t := (testedTotal initial.rip v s).setRip (sitePC initial.rip 68)
-  have op : instructionAt 67 = ⟨.bin .test .d (.reg .rax) (.reg .rax),2⟩ := rfl
-  have effect : step (instructionAt 67) s = t := by
-    rw [op,step_test_reg_reg .d .rax .rax cur.live,cur.pc,site_add _ 67 68 _ rfl]
+  let t := (testedTotal initial.rip v s).setRip (sitePC initial.rip 73)
+  have op : instructionAt 72 = ⟨.bin .test .d (.reg .rax) (.reg .rax),2⟩ := rfl
+  have effect : step (instructionAt 72) s = t := by
+    rw [op,step_test_reg_reg .d .rax .rax cur.live,cur.pc,site_add _ 72 73 _ rfl]
     simp [t,testedTotal,Cpu.setRip,Cpu.getReg,Regs.get,arg]
-  have obs : observe s (instructionAt 67) = event initial.rip 67 := by
+  have obs : observe s (instructionAt 72) = event initial.rip 72 := by
     rw [op]
     exact congrArg (fun p => (⟨p,2,none,none⟩ : Access)) cur.pc
-  have ct : Cursor initial 68 t := ⟨rfl,cur.live,cur.image⟩
+  have ct : Cursor initial 73 t := ⟨rfl,cur.live,cur.image⟩
   have z : t.flags.zf = (v == 0#8) := by
     exact (by decide +kernel : ∀ v : BitVec 8,
       ((((v.setWidth 64 &&& 4294967295#64) &&& 4294967295#64) == 0#64) = (v == 0#8))) v
-  have path := ct.selectAt (yes := 77) (no := 69) entry 2 .ne 34 _ rfl (congrArg Bool.not z) rfl rfl valid
+  have path := ct.selectAt (yes := 82) (no := 74) entry 2 .ne 34 _ rfl (congrArg Bool.not z) rfl rfl valid
   exact ⟨(cur.instruction entry effect obs).append path.1,path.2⟩
 
-def needMoreNext (a b : Address) : Site := if decide (a.toNat < b.toNat) then 87 else 82
+def needMoreNext (a b : Address) : Site := if decide (a.toNat < b.toNat) then 92 else 87
 
 def needMoreState (base a b : Address) (s : Cpu) :=
   {s with
@@ -87,23 +87,23 @@ private theorem small (v : Address) (h : v.toNat < 2^32) : Value.trunc .d v = v 
     Nat.mod_eq_of_lt h,Nat.mod_eq_of_lt v.isLt]
 
 theorem needMore_run {initial s : Cpu} {a b : Address} (entry : SaveEntry initial)
-    (cur : Cursor initial 80 s) (left : s.regs.rcx = a) (right : s.regs.rax = b)
+    (cur : Cursor initial 85 s) (left : s.regs.rcx = a) (right : s.regs.rax = b)
     (a32 : a.toNat < 2^32) (b32 : b.toNat < 2^32)
-    (valid : canonical (sitePC initial.rip 87) = true) :
-    Replay initial.rip (continuation initial) s [event initial.rip 80,event initial.rip 81]
+    (valid : canonical (sitePC initial.rip 92) = true) :
+    Replay initial.rip (continuation initial) s [event initial.rip 85,event initial.rip 86]
       (needMoreState initial.rip a b s) ∧ Cursor initial (needMoreNext a b) (needMoreState initial.rip a b s) := by
-  let t := (needMoreState initial.rip a b s).setRip (sitePC initial.rip 81)
-  have op : instructionAt 80 = ⟨.bin .cmp .d (.reg .rcx) (.reg .rax),2⟩ := rfl
-  have effect : step (instructionAt 80) s = t := by
-    rw [op,step_cmp_reg_reg .d .rcx .rax cur.live,cur.pc,site_add _ 80 81 _ rfl]
+  let t := (needMoreState initial.rip a b s).setRip (sitePC initial.rip 86)
+  have op : instructionAt 85 = ⟨.bin .cmp .d (.reg .rcx) (.reg .rax),2⟩ := rfl
+  have effect : step (instructionAt 85) s = t := by
+    rw [op,step_cmp_reg_reg .d .rcx .rax cur.live,cur.pc,site_add _ 85 86 _ rfl]
     simp [t,needMoreState,Cpu.setRip,Cpu.getReg,Regs.get,left,right]
-  have obs : observe s (instructionAt 80) = event initial.rip 80 :=
+  have obs : observe s (instructionAt 85) = event initial.rip 85 :=
     congrArg (fun p => (⟨p,2,none,none⟩ : Access)) cur.pc
-  have ct : Cursor initial 81 t := ⟨rfl,cur.live,cur.image⟩
+  have ct : Cursor initial 86 t := ⟨rfl,cur.live,cur.image⟩
   have test : Cc.b.eval t.flags = decide (a.toNat < b.toNat) := by
     change (Flags.sub .d (Value.trunc .d a) (Value.trunc .d b) s.flags).cf = _
     simp [Flags.sub,Flags.subCF,Value.uval,small a a32,small b b32]
-  have path := ct.selectAt (yes := 87) (no := 82) entry 2 .b 18 _ rfl test rfl rfl valid
+  have path := ct.selectAt (yes := 92) (no := 87) entry 2 .b 18 _ rfl test rfl rfl valid
   exact ⟨(cur.instruction entry effect obs).append path.1,path.2⟩
 
 def retainBefore (base flag : Address) (s : Cpu) : Cpu :=
@@ -145,70 +145,70 @@ theorem retain_run {initial s : Cpu} {q flag : Address} (entry : SaveEntry initi
   exact ⟨first.append (cw.instruction entry effect obs),rfl,cur.live,cur.image⟩
 
 def capBefore (base a b : Address) (s : Cpu) : Cpu :=
-  {s with flags := Flags.sub .q a b s.flags, rip := sitePC base 72}
+  {s with flags := Flags.sub .q a b s.flags, rip := sitePC base 77}
 
 def capState (base a b : Address) (s : Cpu) :=
   movePC (capBefore base a b s) .rax
-    (if decide (b.toNat ≤ a.toNat) then s.regs.rcx else s.regs.rax) (sitePC base 73)
+    (if decide (b.toNat ≤ a.toNat) then s.regs.rcx else s.regs.rax) (sitePC base 78)
 
 theorem cap_run {initial s : Cpu} {a b : Address} (entry : SaveEntry initial)
-    (cur : Cursor initial 71 s) (left : s.regs.rax = a) (right : s.regs.rcx = b) :
-    Replay initial.rip (continuation initial) s [event initial.rip 71,event initial.rip 72]
-      (capState initial.rip a b s) ∧ Cursor initial 73 (capState initial.rip a b s) := by
+    (cur : Cursor initial 76 s) (left : s.regs.rax = a) (right : s.regs.rcx = b) :
+    Replay initial.rip (continuation initial) s [event initial.rip 76,event initial.rip 77]
+      (capState initial.rip a b s) ∧ Cursor initial 78 (capState initial.rip a b s) := by
   let w := capBefore initial.rip a b s
-  have code : instructionAt 71 = ⟨.bin .cmp .q (.reg .rax) (.reg .rcx),3⟩ := rfl
-  have cmp : step (instructionAt 71) s = w := by
-    rw [code,step_cmp_reg_reg .q .rax .rcx cur.live,cur.pc,site_add _ 71 72 _ rfl]
+  have code : instructionAt 76 = ⟨.bin .cmp .q (.reg .rax) (.reg .rcx),3⟩ := rfl
+  have cmp : step (instructionAt 76) s = w := by
+    rw [code,step_cmp_reg_reg .q .rax .rcx cur.live,cur.pc,site_add _ 76 77 _ rfl]
     simp [w,capBefore,Cpu.getReg,Regs.get,left,right,Value.trunc_q]
-  have tested : observe s (instructionAt 71) = event initial.rip 71 :=
+  have tested : observe s (instructionAt 76) = event initial.rip 76 :=
     congrArg (fun p => (⟨p,3,none,none⟩ : Access)) cur.pc
   have first := cur.instruction entry cmp tested
-  have cw : Cursor initial 72 w := ⟨rfl,cur.live,cur.image⟩
+  have cw : Cursor initial 77 w := ⟨rfl,cur.live,cur.image⟩
   have pick : (!w.flags.cf) = decide (b.toNat ≤ a.toNat) := by
     change (!(Flags.sub .q a b s.flags).cf) = _
     simp [Flags.sub,Flags.subCF,Value.uval,Value.trunc_q]
     by_cases h : a.toNat < b.toNat
     · simp [h,Nat.not_le_of_gt h]
     · simp [h,Nat.le_of_not_gt h]
-  have op : instructionAt 72 = ⟨.cmov .ae .q .rax (.reg .rcx),4⟩ := rfl
-  have effect : step (instructionAt 72) w = capState initial.rip a b s := by
+  have op : instructionAt 77 = ⟨.cmov .ae .q .rax (.reg .rcx),4⟩ := rfl
+  have effect : step (instructionAt 77) w = capState initial.rip a b s := by
     rw [op]
     simp only [step,Cpu.stopped,cw.live,Op.lockIllegal,Op.anyLocked,Op.lockable,
       Operand.locked,Bool.false_and,Bool.not_false,reduceCtorEq,↓reduceIte]
     simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, Cc.eval, Cpu.readOperand,
       Cpu.getReg, Regs.get, Value.trunc_q]
-    rw [pick,cw.pc,site_add _ 72 73 _ rfl]
+    rw [pick,cw.pc,site_add _ 77 78 _ rfl]
     simp [Cpu.setReg,Value.writeView,Cpu.setRip,movePC,capState,w,capBefore]
-  have obs : observe w (instructionAt 72) = event initial.rip 72 := by
+  have obs : observe w (instructionAt 77) = event initial.rip 77 := by
     rw [op]
     exact congrArg (fun p => (⟨p,4,none,none⟩ : Access)) cw.pc
   exact ⟨first.append (cw.instruction entry effect obs),rfl,cur.live,cur.image⟩
 
 def floorOneBefore (base : Address) (s : Cpu) : Cpu :=
-  testRax s (sitePC base 75)
+  testRax s (sitePC base 80)
 
 def floorOneState (base a : Address) (s : Cpu) :=
   movePC (floorOneBefore base s) .rax
-    (if (a == 0#64) then s.regs.rcx else s.regs.rax) (sitePC base 76)
+    (if (a == 0#64) then s.regs.rcx else s.regs.rax) (sitePC base 81)
 
 theorem floorOne_run {initial s : Cpu} {a : Address} (entry : SaveEntry initial)
-    (cur : Cursor initial 74 s) (arg : s.regs.rax = a) :
-    Replay initial.rip (continuation initial) s [event initial.rip 74,event initial.rip 75]
-      (floorOneState initial.rip a s) ∧ Cursor initial 76 (floorOneState initial.rip a s) := by
+    (cur : Cursor initial 79 s) (arg : s.regs.rax = a) :
+    Replay initial.rip (continuation initial) s [event initial.rip 79,event initial.rip 80]
+      (floorOneState initial.rip a s) ∧ Cursor initial 81 (floorOneState initial.rip a s) := by
   let w := floorOneBefore initial.rip s
-  obtain ⟨first,ct,z⟩ := cur.testAt (j := 75) entry rfl rfl
-  have cw : Cursor initial 75 w := ct
+  obtain ⟨first,ct,z⟩ := cur.testAt (j := 80) entry rfl rfl
+  have cw : Cursor initial 80 w := ct
   have pick : w.flags.zf = (a == 0#64) := by rw [← arg]; exact z
-  have op : instructionAt 75 = ⟨.cmov .e .q .rax (.reg .rcx),4⟩ := rfl
-  have effect : step (instructionAt 75) w = floorOneState initial.rip a s := by
+  have op : instructionAt 80 = ⟨.cmov .e .q .rax (.reg .rcx),4⟩ := rfl
+  have effect : step (instructionAt 80) w = floorOneState initial.rip a s := by
     rw [op]
     simp only [step,Cpu.stopped,cw.live,Op.lockIllegal,Op.anyLocked,Op.lockable,
       Operand.locked,Bool.false_and,Bool.not_false,reduceCtorEq,↓reduceIte]
     simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, Cc.eval, Cpu.readOperand,
       Cpu.getReg, Regs.get, Value.trunc_q]
-    rw [pick,cw.pc,site_add _ 75 76 _ rfl]
+    rw [pick,cw.pc,site_add _ 80 81 _ rfl]
     simp [Cpu.setReg,Value.writeView,Cpu.setRip,movePC,floorOneState,w,floorOneBefore,testRax]
-  have obs : observe w (instructionAt 75) = event initial.rip 75 := by
+  have obs : observe w (instructionAt 80) = event initial.rip 80 := by
     rw [op]
     exact congrArg (fun p => (⟨p,4,none,none⟩ : Access)) cw.pc
   exact ⟨first.append (cw.instruction entry effect obs),rfl,cur.live,cur.image⟩

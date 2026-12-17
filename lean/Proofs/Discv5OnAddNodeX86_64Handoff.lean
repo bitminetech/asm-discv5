@@ -61,7 +61,7 @@ theorem prepare_run {initial s : Cpu} {l : Layout} (v : l.Valid) (entry : SaveEn
   obtain ⟨r16,c17⟩ := c16.leaAt (j := 17) entry .rdi .r12 24 5 rfl rfl
   obtain ⟨r17,c18⟩ := c17.leaAt (j := 18) entry .rsi .rbx 24 4 rfl rfl
   obtain ⟨r18,c19⟩ := c18.moveAt (j := 19) entry .rdx .rbp 3 rfl rfl
-  have r19 := c19.call (j := 20) entry .copy (-16543) rfl rfl rfl valid
+  have r19 := c19.call (j := 20) entry .copy (-16559) rfl rfl rfl valid
   have full := r12.append (r13.append (r14.append (r15.append (r16.append (r17.append (r18.append r19))))))
   simp only [handoff,beforeCall,preparedMemory,movePC,putWord,Regs.get,Regs.set,src,len] at full ⊢
   exact full

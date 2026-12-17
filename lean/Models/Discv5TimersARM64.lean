@@ -36,7 +36,7 @@ def instructions : List Instr :=
    .condSelect .W64 .CSINC (r 2) .xzr .xzr .EQ,
    mov 0 28,
    mov 1 20,
-   .bl (-7000),
+   .bl (-7064),
    add 20 (r 20) 152,
    .addSubImm .W64 .SUBS (r 21) (r 21) 1 false,
    .bCond .NE (-52),
@@ -70,7 +70,7 @@ def instructions : List Instr :=
    .moveWide .W64 .MOVZ (r 2) 513 0,
    .moveWide .W64 .MOVZ (r 3) 0 0,
    .moveWide .W64 .MOVZ (r 4) 0 0,
-   .bl (-7424),
+   .bl (-7488),
    .cbz .W64 false (r 0) (24),
    .moveWide .W32 .MOVZ (r 9) 1 0,
    .str .B8 (r 9) (.Offset (r 23) 108),
@@ -89,7 +89,7 @@ def instructions : List Instr :=
    .str .X64 (r 9) (.Offset (r 19) 168),
    mov 0 28,
    add 1 (r 19) 72,
-   .bl (-5916),
+   .bl (-5980),
    .moveWide .W64 .MOVZ (r 9) 41392 0,
    .moveWide .W64 .MOVK (r 9) 3 16,
    .moveWide .W64 .MOVK (r 9) 0 32,
@@ -98,7 +98,7 @@ def instructions : List Instr :=
    .moveWide .W64 .MOVZ (r 21) 4 0,
    mov 0 28,
    mov 1 20,
-   .bl (-6272),
+   .bl (-6336),
    add 20 (r 20) 1848,
    .addSubImm .W64 .SUBS (r 21) (r 21) 1 false,
    .bCond .NE (-20),
@@ -122,10 +122,10 @@ inductive Child where
   deriving DecidableEq
 
 def childOffset : Child → Address
-  | .request_end => 6896
-  | .request_start => 7184
-  | .lookup_start => 5600
-  | .lookup_advance => 5920
+  | .request_end => 6960
+  | .request_start => 7248
+  | .lookup_start => 5664
+  | .lookup_advance => 5984
 
 def childPC (base : Address) (child : Child) : Address := base-childOffset child
 

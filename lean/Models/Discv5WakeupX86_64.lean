@@ -13,7 +13,7 @@ def image : List UInt8 :=
    0x00, 0x00, 0x00, 0x80, 0x79, 0x7c, 0x00, 0x74, 0x0e, 0x48, 0x8b, 0x81, 0x80, 0x00,
    0x00, 0x00, 0x48, 0x39, 0xe8, 0x48, 0x0f, 0x42, 0xe8, 0x48, 0x81, 0xc1, 0x98, 0x00,
    0x00, 0x00, 0x48, 0xff, 0xca, 0x75, 0xe0, 0x4c, 0x89, 0xff, 0xbe, 0x06, 0x00, 0x00,
-   0x00, 0xba, 0x18, 0x00, 0x00, 0x00, 0xe8, 0x73, 0xd5, 0xff, 0xff, 0x48, 0x85, 0xc0,
+   0x00, 0xba, 0x18, 0x00, 0x00, 0x00, 0xe8, 0x63, 0xd5, 0xff, 0xff, 0x48, 0x85, 0xc0,
    0x74, 0x04, 0x48, 0x89, 0x68, 0x10, 0x48, 0x83, 0xc4, 0x08, 0x41, 0x5f, 0x41, 0x5e,
    0x41, 0x5d, 0x41, 0x5c, 0x5d, 0x5b, 0xc3]
 
@@ -67,7 +67,7 @@ def instructions : List Instr :=
    ⟨.mov .q (.reg .rax) (word .rcx 128), 7⟩, ⟨.bin .cmp .q (.reg .rax) (.reg .rbp), 3⟩,
    ⟨.cmov .b .q .rbp (.reg .rax), 4⟩, ⟨.bin .add .q (.reg .rcx) (.imm 152), 7⟩,
    ⟨.un .dec .q (.reg .rdx), 3⟩, ⟨.jcc .ne (-32#64), 2⟩, ⟨.mov .q (.reg .rdi) (.reg .r15), 3⟩,
-   ⟨.mov .d (.reg .rsi) (.imm 6), 5⟩, ⟨.mov .d (.reg .rdx) (.imm 24), 5⟩, ⟨.call (.rel (-10893#64)), 5⟩,
+   ⟨.mov .d (.reg .rsi) (.imm 6), 5⟩, ⟨.mov .d (.reg .rdx) (.imm 24), 5⟩, ⟨.call (.rel (-10909#64)), 5⟩,
    ⟨.bin .test .q (.reg .rax) (.reg .rax), 3⟩, ⟨.jcc .e 4, 2⟩, ⟨.mov .q (word .rax 16) (.reg .rbp), 4⟩,
    ⟨.bin .add .q (.reg .rsp) (.imm 8), 4⟩, ⟨.pop .q (.reg .r15), 2⟩, ⟨.pop .q (.reg .r14), 2⟩,
    ⟨.pop .q (.reg .r13), 2⟩, ⟨.pop .q (.reg .r12), 2⟩, ⟨.pop .q (.reg .rbp), 1⟩,
@@ -87,7 +87,7 @@ def fetch (base : Address) (s : Cpu) : Option Instr :=
   if offset ∈ offsets then decode ((memoryImage base s.mem).drop offset) else none
 
 def sitePC (base : Address) (i : Site) : Address := base + BitVec.ofNat 64 offsets[i.val]!
-def actionPC (base : Address) : Address := base - 10784#64
+def actionPC (base : Address) : Address := base - 10800#64
 def actionResume (base : Address) : Address := sitePC base 29
 
 inductive Replay (base stop : Address) : Cpu → List Access → Cpu → Prop where

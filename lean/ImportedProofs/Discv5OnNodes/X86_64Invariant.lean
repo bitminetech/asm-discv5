@@ -155,40 +155,40 @@ def Inv (l : Layout) (i : Input) (d : SendMessage.Input)
     Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) j ∧
     Visiting l i j (j + subtreeRecords x) s
   | .again j, s =>
-    Pinned l code initial (sitePC initial.rip 65) s ∧
+    Pinned l code initial (sitePC initial.rip 70) s ∧
     Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) j ∧
     ScanRegs l i j s
   | .known, s =>
-    Pinned l code initial (sitePC initial.rip 66) s ∧
+    Pinned l code initial (sitePC initial.rip 71) s ∧
     Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
     s.regs.rbx = (record l (indexOf i)).base ∧
     (byteView s.mem).read64 (top l) = (reported i)
   | .setLimit, s =>
-    Pinned l code initial (sitePC initial.rip 69) s ∧
+    Pinned l code initial (sitePC initial.rip 74) s ∧
     Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
     s.regs.rbx = (record l (indexOf i)).base ∧
     (byteView s.mem).read64 (top l) = (reported i) ∧
     (chosen i).total = 0
   | .increase, s =>
-    Pinned l code initial (sitePC initial.rip 77) s ∧
+    Pinned l code initial (sitePC initial.rip 82) s ∧
     Limited l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
     s.regs.rbx = (record l (indexOf i)).base ∧
     s.regs.rax = (num (limit (chosen i) (reported i)))
   | .retire, s =>
-    Pinned l code initial (sitePC initial.rip 82) s ∧
+    Pinned l code initial (sitePC initial.rip 87) s ∧
     Counted l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
     s.regs.rbx = (record l (indexOf i)).base ∧
     (response i).extend = none
   | .extend, s =>
-    Pinned l code initial (sitePC initial.rip 87) s ∧
+    Pinned l code initial (sitePC initial.rip 92) s ∧
     Counted l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
     s.regs.rbx = (record l (indexOf i)).base ∧
     (response i).extend = some (i.now + 1000)
   | .afterEnd, s =>
-    Pinned l code initial (sitePC initial.rip 86) s ∧
+    Pinned l code initial (sitePC initial.rip 91) s ∧
     Result l i d code (byteView initial.mem) (byteView s.mem)
   | .leave, s =>
-    Pinned l code initial (sitePC initial.rip 90) s ∧
+    Pinned l code initial (sitePC initial.rip 95) s ∧
     Result l i d code (byteView initial.mem) (byteView s.mem)
   | .returned, s => Returned initial s ∧ Result l i d code (byteView initial.mem) (byteView s.mem)
 

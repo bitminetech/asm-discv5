@@ -172,72 +172,77 @@ theorem checked_visit (o : Start l i d code initial) :
   refine .cons (authorize o 61 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
   refine .cons (authorize o 62 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
   refine .cons (authorize o 63 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 64 rfl (by exact of_decide_eq_true rfl) trivial (call_access o)) ?_
+  refine .cons (authorize o 64 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 65 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 66 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 67 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 68 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 69 rfl (by exact of_decide_eq_true rfl) trivial (call_access o)) ?_
   exact .nil
 
 theorem checked_again (o : Start l i d code initial) :
     Every (Authorized l (callerCode initial).Contains) (localTrace initial l i .again) := by
-  refine .cons (authorize o 65 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 70 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
   exact .nil
 
 theorem checked_known (o : Start l i d code initial) (within : InRange l i (.body .known)) :
     Every (Authorized l (callerCode initial).Contains) (localTrace initial l i .known) := by
-  refine .cons (authorize o 66 rfl (by exact of_decide_eq_true rfl) (request_access o within 138 1 (by decide) (by decide)) trivial) ?_
-  refine .cons (authorize o 67 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 68 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 71 rfl (by exact of_decide_eq_true rfl) (request_access o within 138 1 (by decide) (by decide)) trivial) ?_
+  refine .cons (authorize o 72 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 73 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
   exact .nil
 
 theorem checked_setLimit (o : Start l i d code initial) (within : InRange l i (.body .setLimit)) :
     Every (Authorized l (callerCode initial).Contains) (localTrace initial l i .setLimit) := by
-  refine .cons (authorize o 69 rfl (by exact of_decide_eq_true rfl) (slot_access o (.inl rfl)) trivial) ?_
-  refine .cons (authorize o 70 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 71 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 72 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 73 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 74 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 74 rfl (by exact of_decide_eq_true rfl) (slot_access o (.inl rfl)) trivial) ?_
   refine .cons (authorize o 75 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 76 rfl (by exact of_decide_eq_true rfl) trivial (request_access o within 138 1 (by decide) (by decide))) ?_
+  refine .cons (authorize o 76 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 77 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 78 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 79 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 80 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 81 rfl (by exact of_decide_eq_true rfl) trivial (request_access o within 138 1 (by decide) (by decide))) ?_
   exact .nil
 
 theorem checked_increase (o : Start l i d code initial) (within : InRange l i (.body .increase)) :
     Every (Authorized l (callerCode initial).Contains) (localTrace initial l i .increase) := by
-  refine .cons (authorize o 77 rfl (by exact of_decide_eq_true rfl) (request_access o within 137 1 (by decide) (by decide)) trivial) ?_
-  refine .cons (authorize o 78 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 79 rfl (by exact of_decide_eq_true rfl) trivial (request_access o within 137 1 (by decide) (by decide))) ?_
-  refine .cons (authorize o 80 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 81 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 82 rfl (by exact of_decide_eq_true rfl) (request_access o within 137 1 (by decide) (by decide)) trivial) ?_
+  refine .cons (authorize o 83 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 84 rfl (by exact of_decide_eq_true rfl) trivial (request_access o within 137 1 (by decide) (by decide))) ?_
+  refine .cons (authorize o 85 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 86 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
   exact .nil
 
 theorem checked_retire (o : Start l i d code initial) :
     Every (Authorized l (callerCode initial).Contains) (request_endEvents initial.rip (top l)) := by
-  refine .cons (authorize o 82 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 83 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 84 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 85 rfl (by exact of_decide_eq_true rfl) trivial (call_access o)) ?_
+  refine .cons (authorize o 87 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 88 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 89 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 90 rfl (by exact of_decide_eq_true rfl) trivial (call_access o)) ?_
   exact .nil
 
 theorem checked_afterEnd (o : Start l i d code initial) :
     Every (Authorized l (callerCode initial).Contains) (localTrace initial l i .afterEnd) := by
-  refine .cons (authorize o 86 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 91 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
   exact .nil
 
 theorem checked_extend (o : Start l i d code initial) (within : InRange l i (.body .extend)) :
     Every (Authorized l (callerCode initial).Contains) (localTrace initial l i .extend) := by
-  refine .cons (authorize o 87 rfl (by exact of_decide_eq_true rfl) (meta_access o 24 (by decide)) trivial) ?_
-  refine .cons (authorize o 88 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 89 rfl (by exact of_decide_eq_true rfl) trivial (request_access o within 128 8 (by decide) (by decide))) ?_
+  refine .cons (authorize o 92 rfl (by exact of_decide_eq_true rfl) (meta_access o 24 (by decide)) trivial) ?_
+  refine .cons (authorize o 93 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 94 rfl (by exact of_decide_eq_true rfl) trivial (request_access o within 128 8 (by decide) (by decide))) ?_
   exact .nil
 
 theorem checked_leave (o : Start l i d code initial) :
     Every (Authorized l (callerCode initial).Contains) (localTrace initial l i .leave) := by
-  refine .cons (authorize o 90 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
-  refine .cons (authorize o 91 rfl (by exact of_decide_eq_true rfl) (spill_access o 48 (by decide)) trivial) ?_
-  refine .cons (authorize o 92 rfl (by exact of_decide_eq_true rfl) (spill_access o 40 (by decide)) trivial) ?_
-  refine .cons (authorize o 93 rfl (by exact of_decide_eq_true rfl) (spill_access o 32 (by decide)) trivial) ?_
-  refine .cons (authorize o 94 rfl (by exact of_decide_eq_true rfl) (spill_access o 24 (by decide)) trivial) ?_
-  refine .cons (authorize o 95 rfl (by exact of_decide_eq_true rfl) (spill_access o 16 (by decide)) trivial) ?_
-  refine .cons (authorize o 96 rfl (by exact of_decide_eq_true rfl) (spill_access o 8 (by decide)) trivial) ?_
-  refine .cons (authorize o 97 rfl (by exact of_decide_eq_true rfl) (link_read o) trivial) ?_
+  refine .cons (authorize o 95 rfl (by exact of_decide_eq_true rfl) trivial trivial) ?_
+  refine .cons (authorize o 96 rfl (by exact of_decide_eq_true rfl) (spill_access o 48 (by decide)) trivial) ?_
+  refine .cons (authorize o 97 rfl (by exact of_decide_eq_true rfl) (spill_access o 40 (by decide)) trivial) ?_
+  refine .cons (authorize o 98 rfl (by exact of_decide_eq_true rfl) (spill_access o 32 (by decide)) trivial) ?_
+  refine .cons (authorize o 99 rfl (by exact of_decide_eq_true rfl) (spill_access o 24 (by decide)) trivial) ?_
+  refine .cons (authorize o 100 rfl (by exact of_decide_eq_true rfl) (spill_access o 16 (by decide)) trivial) ?_
+  refine .cons (authorize o 101 rfl (by exact of_decide_eq_true rfl) (spill_access o 8 (by decide)) trivial) ?_
+  refine .cons (authorize o 102 rfl (by exact of_decide_eq_true rfl) (link_read o) trivial) ?_
   exact .nil
 
 end Discv5.OnNodes.X86_64

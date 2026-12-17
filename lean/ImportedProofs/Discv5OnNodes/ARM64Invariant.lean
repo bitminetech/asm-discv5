@@ -146,46 +146,47 @@ def Inv (l : Layout) (i : Input) (d : SendMessage.Input)
   | .advance j _, s =>
     Pinned l code initial (sitePC initial.pc 64) s ∧
     Scanned l i d code initial.mem (reader s) s.mem j ∧
-    ScanRegs l i j s
+    ScanRegs l i j s ∧
+    s.pstate = Discv5.Model.Closer.ARM64.compareFlags (num j) (num (stop i.query))
   | .visit j x, s =>
     Pinned l code initial (sitePC initial.pc 67) s ∧
     Scanned l i d code initial.mem (reader s) s.mem j ∧
     Visiting l i j (j + subtreeRecords x) s
   | .again j, s =>
-    Pinned l code initial (sitePC initial.pc 72) s ∧
+    Pinned l code initial (sitePC initial.pc 88) s ∧
     Scanned l i d code initial.mem (reader s) s.mem j ∧
     ScanRegs l i j s
   | .known, s =>
-    Pinned l code initial (sitePC initial.pc 73) s ∧
+    Pinned l code initial (sitePC initial.pc 89) s ∧
     Scanned l i d code initial.mem (reader s) s.mem ∧
     s.readReg64 (.gpr 19) = (record l (indexOf i)).base ∧
     s.readReg64 (.gpr 25) = (reported i)
   | .setLimit, s =>
-    Pinned l code initial (sitePC initial.pc 75) s ∧
+    Pinned l code initial (sitePC initial.pc 91) s ∧
     Scanned l i d code initial.mem (reader s) s.mem ∧
     s.readReg64 (.gpr 19) = (record l (indexOf i)).base ∧
     s.readReg64 (.gpr 25) = (reported i) ∧
     (chosen i).total = 0
   | .increase, s =>
-    Pinned l code initial (sitePC initial.pc 82) s ∧
+    Pinned l code initial (sitePC initial.pc 98) s ∧
     Limited l i d code initial.mem (reader s) s.mem ∧
     s.readReg64 (.gpr 19) = (record l (indexOf i)).base ∧
     s.readReg64 (.gpr 9) = (num (limit (chosen i) (reported i)))
   | .retire, s =>
-    Pinned l code initial (sitePC initial.pc 87) s ∧
+    Pinned l code initial (sitePC initial.pc 103) s ∧
     Counted l i d code initial.mem (reader s) s.mem ∧
     s.readReg64 (.gpr 19) = (record l (indexOf i)).base ∧
     (response i).extend = none
   | .extend, s =>
-    Pinned l code initial (sitePC initial.pc 92) s ∧
+    Pinned l code initial (sitePC initial.pc 108) s ∧
     Counted l i d code initial.mem (reader s) s.mem ∧
     s.readReg64 (.gpr 19) = (record l (indexOf i)).base ∧
     (response i).extend = some (i.now + 1000)
   | .afterEnd, s =>
-    Pinned l code initial (sitePC initial.pc 91) s ∧
+    Pinned l code initial (sitePC initial.pc 107) s ∧
     Result l i d code initial.mem s.mem
   | .leave, s =>
-    Pinned l code initial (sitePC initial.pc 95) s ∧
+    Pinned l code initial (sitePC initial.pc 111) s ∧
     Result l i d code initial.mem s.mem
   | .returned, s => Returned initial s ∧ Result l i d code initial.mem s.mem
 

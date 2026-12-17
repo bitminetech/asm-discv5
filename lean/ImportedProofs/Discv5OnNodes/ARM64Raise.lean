@@ -53,7 +53,7 @@ theorem increase_rule (o : Start l i d code initial)
   rw [num,BitVec.add_zero] at free
   obtain ⟨pc,curC⟩ := setSeen_run o.entry curB (congrArg (· + 137#64) loc)
     (congrArg (fun w : Word => w.truncate 8) val) write free
-  obtain ⟨patch,pins⟩ := edit1 o (num ((chosen i).seen.toNat + 1)) (sitePC initial.pc 85) area pin
+  obtain ⟨patch,pins⟩ := edit1 o (num ((chosen i).seen.toNat + 1)) (sitePC initial.pc 101) area pin
   have left' : t.readReg64 (.gpr 10) = (num ((chosen i).seen.toNat + 1)) := val
   have right : t.readReg64 (.gpr 9) = (num (limit (chosen i) (reported i))) := limitReg
   have small : (num ((chosen i).seen.toNat + 1)).toNat < 2^32 := by

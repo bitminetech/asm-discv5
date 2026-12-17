@@ -48,7 +48,7 @@ theorem inspect_rule (o : Start l i d code initial)
       row.limit,
       row.origin,
       row.lookup,
-      row.count⟩⟩
+      row.count⟩,rfl⟩
 
 theorem finished_rule (o : Start l i d code initial)
     (w : Inv l i d code initial (.inspect (stop i.query)) s) (guard : Guard initial s) :
@@ -58,7 +58,7 @@ theorem finished_rule (o : Start l i d code initial)
   obtain ⟨path,cursor⟩ := items_run o.entry (h.cursor o guard) row.index row.limit
   have step := travel_items initial.pc (num (stop i.query)) (num (stop i.query)) s
   have pins := step.pins h cursor.pc
-  have pick : itemsNext (num (stop i.query)) (num (stop i.query)) = 73 := by
+  have pick : itemsNext (num (stop i.query)) (num (stop i.query)) = 89 := by
     simp [itemsNext]
   rw [pick] at pins
   apply local_step path (by intro e; cases e)

@@ -33,12 +33,12 @@ theorem invoke {base stop : Address} {s : Cpu} (cursor : Cursor base stop 25 s)
   obtain ⟨third, at28⟩ := at27.immediate (j:=28) .rdx 24 5 rfl rfl rfl
   let u := callSetup base s
   change Cursor base stop 28 u at at28
-  have code : instructions[(28 : Site).val]! = ⟨.call (.rel (-10893#64)), 5⟩ := rfl
+  have code : instructions[(28 : Site).val]! = ⟨.call (.rel (-10909#64)), 5⟩ := rfl
   have effect : step instructions[(28 : Site).val]! u = invoked base s := by
-    have can : canonical (u.rip + BitVec.ofNat 64 5 + (-10893#64)) = true := by
+    have can : canonical (u.rip + BitVec.ofNat 64 5 + (-10909#64)) = true := by
       rw [at28.pc, action_target]
       exact valid
-    rw [code, step_call_rel (-10893#64) at28.live can, at28.pc, action_target, adjacent _ 28 29 5 rfl]
+    rw [code, step_call_rel (-10909#64) at28.live can, at28.pc, action_target, adjacent _ 28 29 5 rfl]
     rfl
   have last := at28.one effect (event := writing base 28 (s.regs.rsp - 8#64) 8)
     (by

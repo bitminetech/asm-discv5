@@ -46,8 +46,8 @@ def PublicImage (c : Driver l i d code initial) (other : State) : Prop :=
 theorem Entry.stage_view (g : Entry c) (f : Entry c') (image : PublicImage c other)
     (prior : Context l i d code initial (.visit j x) s)
     (later : Context l i d' code other (.visit j x) s')
-    (call : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 72))
-    (next : Handoff l code other s' u' (childPC other.pc .nodes_record) (sitePC other.pc 72))
+    (call : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 88))
+    (next : Handoff l code other s' u' (childPC other.pc .nodes_record) (sitePC other.pc 88))
     (p : Address)
     (visible : (NodesRecord.ARM64.deployment (visitLayout l i j x) u c.image).immutable p) :
     ¬(visitLayout l i j x).stack.Contains p ∧ u.mem.read8 p = u'.mem.read8 p := by

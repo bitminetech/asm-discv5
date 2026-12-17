@@ -80,7 +80,7 @@ theorem badId_rule (o : Start l i d code initial)
     intro h
     apply bad
     exact data.size.symm.trans (congrArg BitVec.toNat (dataEq.trans h))
-  have pick : idSizeNext (BitVec.ofNat 64 i.id.length) = 95 := by simp [idSizeNext,branch]
+  have pick : idSizeNext (BitVec.ofNat 64 i.id.length) = 111 := by simp [idSizeNext,branch]
   rw [pick] at pins
   apply local_step (pathA.append path) (by intro e; cases e)
   exact ⟨pins,.rejected (not_selected (.inl bad)) (by rw [step.data]; exact clean)⟩
@@ -116,7 +116,7 @@ theorem invalidTotal_rule (o : Start l i d code initial)
   obtain ⟨path,cursor⟩ := item_uintResult_run o.entry (h.cursor o guard) test
   have step := travel_item_uintResult initial.pc 0#64 s
   have pins := step.pins h cursor.pc
-  have pick : item_uintResultTarget 0#64 = 95 := rfl
+  have pick : item_uintResultTarget 0#64 = 111 := rfl
   rw [pick] at pins
   apply local_step path (by intro e; cases e)
   exact ⟨pins,.rejected (not_selected (.inr (.inl miss))) (by rw [step.data]; exact clean)⟩
@@ -153,7 +153,7 @@ theorem noRequest_rule (o : Start l i d code initial)
   obtain ⟨path,cursor⟩ := request_matchResult_run o.entry (h.cursor o guard) test
   have step := travel_request_matchResult initial.pc 0#64 s
   have pins := step.pins h cursor.pc
-  have pick : request_matchResultTarget 0#64 = 95 := rfl
+  have pick : request_matchResultTarget 0#64 = 111 := rfl
   rw [pick] at pins
   apply local_step path (by intro e; cases e)
   exact ⟨pins,.rejected (not_selected (.inr (.inr (.inr miss)))) (by rw [step.data]; exact clean)⟩

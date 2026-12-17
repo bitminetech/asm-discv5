@@ -141,7 +141,7 @@ theorem invoke_run {l : Layout} {p : Placement} {s t : Machine} {base : Address}
     rw [registerStep,fallPC,pc_add _ 40 41 _ rfl] at run
     exact run
   have r41 : BodyReplay base (link s) z [mark base 41] u :=
-    call (kz.ready loan post) 41 42 (read_put _ _ _) .decode (-14596) rfl rfl rfl loan.aligned
+    call (kz.ready loan post) 41 42 (read_put _ _ _) .decode (-14628) rfl rfl rfl loan.aligned
       ((kz.putReg .nextPC _ rfl).ready loan post).compressed
   have path := r31.append (r32.append (r33.append (r34.append (r35.append (r36.append
     (r37.append (r38.append (r39.append (r40.append r41)))))))))

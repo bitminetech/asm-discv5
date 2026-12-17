@@ -37,7 +37,7 @@ variable {u : Machine}
 variable {c : RequestEnd.RISCV64.Driver p (childPC base .request_end) l (closing l i d (reader p s) (ramView p s)) (directory l (closing l i d (reader p s) (ramView p s)) d (ramView p s)) (queued l d (ramView p s)) (borrow l code) u} {amount : Nat}
 
 theorem end_entry (o : Start p base l i d code initial)
-    (call : Handoff p base l code initial s u (childPC base .request_end) (sitePC base 95))
+    (call : Handoff p base l code initial s u (childPC base .request_end) (sitePC base 110))
     (arg : EndArgs l (indexOf i) u)
     (h : Pending l i (withUsed d amount) code (reader p s) (ramView p s))
     (host : RequestEnd.RISCV64.PongHost c) :
@@ -90,10 +90,10 @@ theorem end_entry (o : Start p base l i d code initial)
     region := host.region }
 
 theorem end_post {ys}
-    (call : Handoff p base l code initial s u (childPC base .request_end) (sitePC base 95))
+    (call : Handoff p base l code initial s u (childPC base .request_end) (sitePC base 110))
     (env : RequestEnd.RISCV64.Boundary c)
     (run : RequestEnd.RISCV64.Execution c ys t) :
-    Pinned p base l code initial (sitePC base 95) t ∧
+    Pinned p base l code initial (sitePC base 110) t ∧
     RequestEnd.Outcome l (directory l (closing l i d (reader p s) (ramView p s)) d (ramView p s)) (queued l d (ramView p s)) (borrow l code)
       (ramView p u) (ramView p t) (RequestEnd.reference (closing l i d (reader p s) (ramView p s))) ∧
     RequestEnd.RISCV64.Settlement c ys t := by

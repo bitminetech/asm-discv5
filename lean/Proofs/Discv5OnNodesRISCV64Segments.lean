@@ -441,7 +441,7 @@ theorem childSpan_run {p : Placement} {s : Machine} {base stop v22 word v18 : Ad
     exact run
   exact ⟨r71.append (r72),k73⟩
 
-def repeatChildTrace (base : Address) := [mark base 78]
+def repeatChildTrace (base : Address) := [mark base 93]
 
 def repeatChildState (base : Address) (s : Machine) :=
   let t79 := branchState s (sitePC base 68)
@@ -449,187 +449,187 @@ def repeatChildState (base : Address) (s : Machine) :=
 
 theorem repeatChild_run {p : Placement} {s : Machine} {base stop : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 78)) :
+    (pc : s.regs.get? .PC = some (sitePC base 93)) :
     BodyReplay base stop s (repeatChildTrace base) (repeatChildState base s) ∧
       Kept s (repeatChildState base s) := by
   let t79 := branchState s (sitePC base 68)
   have k79 : Kept s t79 := kept_put (kept_put (.refl s) .nextPC _ rfl) .PC _ rfl
-  have r78 : BodyReplay base stop s [mark base 78] t79 := by
-    have next := region _ (kept_put (.refl s) .nextPC (fallPC base 78) rfl) rfl
-    exact jumpAt (region _ (.refl s) rfl) 78 68 pc (-28) rfl rfl next.compressed
+  have r78 : BodyReplay base stop s [mark base 93] t79 := by
+    have next := region _ (kept_put (.refl s) .nextPC (fallPC base 93) rfl) rfl
+    exact jumpAt (region _ (.refl s) rfl) 93 68 pc (-58) rfl rfl next.compressed
   exact ⟨r78,k79⟩
 
-def fiveTrace (base : Address) := [mark base 81]
+def fiveTrace (base : Address) := [mark base 96]
 
 def fiveState (base : Address) (s : Machine) :=
-  let t82 := advanceData s (sitePC base 82) .x5 5
+  let t82 := advanceData s (sitePC base 97) .x5 5
   t82
 
 theorem five_run {p : Placement} {s : Machine} {base stop : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 81)) :
+    (pc : s.regs.get? .PC = some (sitePC base 96)) :
     BodyReplay base stop s (fiveTrace base) (fiveState base s) ∧
       Kept s (fiveState base s) := by
-  let t82 := advanceData s (sitePC base 82) .x5 5
+  let t82 := advanceData s (sitePC base 97) .x5 5
   have k82 : Kept s t82 := advance_kept (.refl s) _ _ _ rfl
-  have r81 : BodyReplay base stop s [mark base 81] t82 := by
-    have run := add_register_immediate (region _ (.refl s) rfl) 81 pc
+  have r81 : BodyReplay base stop s [mark base 96] t82 := by
+    have run := add_register_immediate (region _ (.refl s) rfl) 96 pc
       (.Regidx 0) (.Regidx 5) (5) 0 rfl rfl
-    rw [registerStep,fallPC,pc_add _ 81 82 _ rfl] at run
+    rw [registerStep,fallPC,pc_add _ 96 97 _ rfl] at run
     exact run
   exact ⟨r81,k82⟩
 
-def chooseTotalTrace (base : Address) := [mark base 83]
+def chooseTotalTrace (base : Address) := [mark base 98]
 
 def chooseTotalState (base v23 : Address) (s : Machine) :=
-  let t84 := advanceData s (sitePC base 84) .x5 v23
+  let t84 := advanceData s (sitePC base 99) .x5 v23
   t84
 
 theorem chooseTotal_run {p : Placement} {s : Machine} {base stop v23 : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 83))
+    (pc : s.regs.get? .PC = some (sitePC base 98))
     (arg23 : s.regs.get? .x23 = some v23) :
     BodyReplay base stop s (chooseTotalTrace base) (chooseTotalState base v23 s) ∧
       Kept s (chooseTotalState base v23 s) := by
-  let t84 := advanceData s (sitePC base 84) .x5 v23
+  let t84 := advanceData s (sitePC base 99) .x5 v23
   have k84 : Kept s t84 := advance_kept (.refl s) _ _ _ rfl
-  have r83 : BodyReplay base stop s [mark base 83] t84 := by
-    have run := move_register (region _ (.refl s) rfl) 83 pc
+  have r83 : BodyReplay base stop s [mark base 98] t84 := by
+    have run := move_register (region _ (.refl s) rfl) 98 pc
       (.Regidx 23) (.Regidx 5) v23 rfl arg23
-    rw [registerStep,fallPC,pc_add _ 83 84 _ rfl] at run
+    rw [registerStep,fallPC,pc_add _ 98 99 _ rfl] at run
     exact run
   exact ⟨r83,k84⟩
 
-def oneTrace (base : Address) := [mark base 85]
+def oneTrace (base : Address) := [mark base 100]
 
 def oneState (base : Address) (s : Machine) :=
-  let t86 := advanceData s (sitePC base 86) .x5 1
+  let t86 := advanceData s (sitePC base 101) .x5 1
   t86
 
 theorem one_run {p : Placement} {s : Machine} {base stop : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 85)) :
+    (pc : s.regs.get? .PC = some (sitePC base 100)) :
     BodyReplay base stop s (oneTrace base) (oneState base s) ∧
       Kept s (oneState base s) := by
-  let t86 := advanceData s (sitePC base 86) .x5 1
+  let t86 := advanceData s (sitePC base 101) .x5 1
   have k86 : Kept s t86 := advance_kept (.refl s) _ _ _ rfl
-  have r85 : BodyReplay base stop s [mark base 85] t86 := by
-    have run := add_register_immediate (region _ (.refl s) rfl) 85 pc
+  have r85 : BodyReplay base stop s [mark base 100] t86 := by
+    have run := add_register_immediate (region _ (.refl s) rfl) 100 pc
       (.Regidx 0) (.Regidx 5) (1) 0 rfl rfl
-    rw [registerStep,fallPC,pc_add _ 85 86 _ rfl] at run
+    rw [registerStep,fallPC,pc_add _ 100 101 _ rfl] at run
     exact run
   exact ⟨r85,k86⟩
 
-def countTrace (base : Address) := [mark base 88]
+def countTrace (base : Address) := [mark base 103]
 
 def countState (base v6 : Address) (s : Machine) :=
-  let t89 := advanceData s (sitePC base 89) .x6 (v6 + 1)
+  let t89 := advanceData s (sitePC base 104) .x6 (v6 + 1)
   t89
 
 theorem count_run {p : Placement} {s : Machine} {base stop v6 : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 88))
+    (pc : s.regs.get? .PC = some (sitePC base 103))
     (arg6 : s.regs.get? .x6 = some v6) :
     BodyReplay base stop s (countTrace base) (countState base v6 s) ∧
       Kept s (countState base v6 s) := by
-  let t89 := advanceData s (sitePC base 89) .x6 (v6 + 1)
+  let t89 := advanceData s (sitePC base 104) .x6 (v6 + 1)
   have k89 : Kept s t89 := advance_kept (.refl s) _ _ _ rfl
-  have r88 : BodyReplay base stop s [mark base 88] t89 := by
-    have run := add_register_immediate (region _ (.refl s) rfl) 88 pc
+  have r88 : BodyReplay base stop s [mark base 103] t89 := by
+    have run := add_register_immediate (region _ (.refl s) rfl) 103 pc
       (.Regidx 6) (.Regidx 6) (1) v6 rfl arg6
-    rw [registerStep,fallPC,pc_add _ 88 89 _ rfl] at run
+    rw [registerStep,fallPC,pc_add _ 103 104 _ rfl] at run
     exact run
   exact ⟨r88,k89⟩
 
-def afterEndTrace (base : Address) := [mark base 95]
+def afterEndTrace (base : Address) := [mark base 110]
 
 def afterEndState (base : Address) (s : Machine) :=
-  let t96 := branchState s (sitePC base 99)
+  let t96 := branchState s (sitePC base 114)
   t96
 
 theorem afterEnd_run {p : Placement} {s : Machine} {base stop : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 95)) :
+    (pc : s.regs.get? .PC = some (sitePC base 110)) :
     BodyReplay base stop s (afterEndTrace base) (afterEndState base s) ∧
       Kept s (afterEndState base s) := by
-  let t96 := branchState s (sitePC base 99)
+  let t96 := branchState s (sitePC base 114)
   have k96 : Kept s t96 := kept_put (kept_put (.refl s) .nextPC _ rfl) .PC _ rfl
-  have r95 : BodyReplay base stop s [mark base 95] t96 := by
-    have next := region _ (kept_put (.refl s) .nextPC (fallPC base 95) rfl) rfl
-    exact jumpAt (region _ (.refl s) rfl) 95 99 pc (14) rfl rfl next.compressed
+  have r95 : BodyReplay base stop s [mark base 110] t96 := by
+    have next := region _ (kept_put (.refl s) .nextPC (fallPC base 110) rfl) rfl
+    exact jumpAt (region _ (.refl s) rfl) 110 114 pc (14) rfl rfl next.compressed
   exact ⟨r95,k96⟩
 
-def readNowTrace (base v26 : Address) := [observe (sitePC base 96) (siteAt 96) (v26 + 24#64)]
+def readNowTrace (base v26 : Address) := [observe (sitePC base 111) (siteAt 111) (v26 + 24#64)]
 
 def readNowState (base word : Address) (s : Machine) :=
-  let t97 := advanceData s (sitePC base 97) .x5 word
+  let t97 := advanceData s (sitePC base 112) .x5 word
   t97
 
 theorem readNow_run {p : Placement} {s : Machine} {base stop v26 word : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 96))
+    (pc : s.regs.get? .PC = some (sitePC base 111))
     (arg26 : s.regs.get? .x26 = some v26)
     (grant : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (v26 + 24#64))
     (data : mappedBytes (view p s) (v26 + 24#64) 8 = word) :
     BodyReplay base stop s (readNowTrace base v26) (readNowState base word s) ∧
       Kept s (readNowState base word s) := by
-  let t97 := advanceData s (sitePC base 97) .x5 word
+  let t97 := advanceData s (sitePC base 112) .x5 word
   have k97 : Kept s t97 := advance_kept (.refl s) _ _ _ rfl
-  have r96 : BodyReplay base stop s [observe (sitePC base 96) (siteAt 96) (v26 + 24#64)] t97 := by
-    have addr : effectiveAddress s (siteAt 96) = (v26 + 24#64) := by
+  have r96 : BodyReplay base stop s [observe (sitePC base 111) (siteAt 111) (v26 + 24#64)] t97 := by
+    have addr : effectiveAddress s (siteAt 111) = (v26 + 24#64) := by
       change (s.regs.get? .x26).getD 0 + 24#64 = _
       rw [arg26]
       rfl
-    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 96) rfl) rfl
-    have path := load_dword (region _ (.refl s) rfl) 96 pc (.Regidx 26) (.Regidx 5) 24 v26 rfl arg26 input
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 111) rfl) rfl
+    have path := load_dword (region _ (.refl s) rfl) 111 pc (.Regidx 26) (.Regidx 5) 24 v26 rfl arg26 input
     have loaded : mappedBytes (view p s) (v26 + (24 : BitVec 12).signExtend 64) 8 = word := data
     dsimp only at path
-    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 96 97 _ rfl] at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 111 112 _ rfl] at path
     exact path
   exact ⟨r96,k97⟩
 
-def addSecondTrace (base : Address) := [mark base 97]
+def addSecondTrace (base : Address) := [mark base 112]
 
 def addSecondState (base v5 : Address) (s : Machine) :=
-  let t98 := advanceData s (sitePC base 98) .x5 (v5 + 1000)
+  let t98 := advanceData s (sitePC base 113) .x5 (v5 + 1000)
   t98
 
 theorem addSecond_run {p : Placement} {s : Machine} {base stop v5 : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 97))
+    (pc : s.regs.get? .PC = some (sitePC base 112))
     (arg5 : s.regs.get? .x5 = some v5) :
     BodyReplay base stop s (addSecondTrace base) (addSecondState base v5 s) ∧
       Kept s (addSecondState base v5 s) := by
-  let t98 := advanceData s (sitePC base 98) .x5 (v5 + 1000)
+  let t98 := advanceData s (sitePC base 113) .x5 (v5 + 1000)
   have k98 : Kept s t98 := advance_kept (.refl s) _ _ _ rfl
-  have r97 : BodyReplay base stop s [mark base 97] t98 := by
-    have run := add_register_immediate (region _ (.refl s) rfl) 97 pc
+  have r97 : BodyReplay base stop s [mark base 112] t98 := by
+    have run := add_register_immediate (region _ (.refl s) rfl) 112 pc
       (.Regidx 5) (.Regidx 5) (1000) v5 rfl arg5
-    rw [registerStep,fallPC,pc_add _ 97 98 _ rfl] at run
+    rw [registerStep,fallPC,pc_add _ 112 113 _ rfl] at run
     exact run
   exact ⟨r97,k98⟩
 
-def extendDeadlineTrace (base v9 : Address) := [observe (sitePC base 98) (siteAt 98) (v9 + 128#64)]
+def extendDeadlineTrace (base v9 : Address) := [observe (sitePC base 113) (siteAt 113) (v9 + 128#64)]
 
 def extendDeadlineState (p : Placement) (base v9 v5 : Address) (s : Machine) :=
-  let t99 := storedWord p base 98 s (v9 + 128#64) v5
+  let t99 := storedWord p base 113 s (v9 + 128#64) v5
   t99
 
 theorem extendDeadline_run {p : Placement} {s : Machine} {base stop v9 v5 : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 98))
+    (pc : s.regs.get? .PC = some (sitePC base 113))
     (arg9 : s.regs.get? .x9 = some v9)
     (arg5 : s.regs.get? .x5 = some v5)
-    (grant : Discv5.Bucket.RISCV64.OrdinaryWordWrite (put s .nextPC (fallPC base 98)) (v9 + 128#64) (p.physical (v9 + 128#64)))
+    (grant : Discv5.Bucket.RISCV64.OrdinaryWordWrite (put s .nextPC (fallPC base 113)) (v9 + 128#64) (p.physical (v9 + 128#64)))
     (aligned : (v9 + 128#64).toNat % 8 = 0) :
     BodyReplay base stop s (extendDeadlineTrace base v9) (extendDeadlineState p base v9 v5 s) := by
-  let t99 := storedWord p base 98 s (v9 + 128#64) v5
-  have r98 : BodyReplay base stop s [observe (sitePC base 98) (siteAt 98) (v9 + 128#64)] t99 := by
-    have addr : effectiveAddress s (siteAt 98) = (v9 + 128#64) := by
+  let t99 := storedWord p base 113 s (v9 + 128#64) v5
+  have r98 : BodyReplay base stop s [observe (sitePC base 113) (siteAt 113) (v9 + 128#64)] t99 := by
+    have addr : effectiveAddress s (siteAt 113) = (v9 + 128#64) := by
       change (s.regs.get? .x9).getD 0 + 128#64 = _
       rw [arg9]
       rfl
-    have path := store_dword (region _ (.refl s) rfl) 98 pc (.Regidx 5) (.Regidx 9) 128 v9 v5 rfl arg9 arg5 grant aligned
+    have path := store_dword (region _ (.refl s) rfl) 113 pc (.Regidx 5) (.Regidx 9) 128 v9 v5 rfl arg9 arg5 grant aligned
     dsimp only at path
     rw [observed,addr] at path
     exact path

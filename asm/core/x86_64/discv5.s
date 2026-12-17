@@ -3746,6 +3746,12 @@ LOCAL_FUNCTION discv5_on_nodes
     mov     %r15, %rdi
     mov     %rbx, %rdx
     mov     %r14, %rcx
+    /* Keep the decoder register context independent of the previous visit. */
+    xor     %eax, %eax
+    xor     %r8d, %r8d
+    xor     %r9d, %r9d
+    xor     %r10d, %r10d
+    xor     %r11d, %r11d
     call    discv5_nodes_record
     jmp     2b
 5:  movzbl  DISCV5_R_TOTAL(%rbx), %eax

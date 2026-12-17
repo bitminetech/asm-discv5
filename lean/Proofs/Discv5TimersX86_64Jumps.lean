@@ -13,24 +13,24 @@ theorem request_end_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall :
     (valid : canonical (childPC initial.rip .request_end) = true) :
     Replay initial.rip (continuation initial) s [⟨sitePC initial.rip 21,5,none,some (s.regs.rsp-8,8)⟩]
       ((s.push .q (sitePC initial.rip 22)).setRip (childPC initial.rip .request_end)) :=
-  atCall.call (j := 22) entry .request_end (-6140) rfl rfl rfl valid
+  atCall.call (j := 22) entry .request_end (-6156) rfl rfl rfl valid
 
 theorem request_start_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall : Cursor initial 54 s)
     (valid : canonical (childPC initial.rip .request_start) = true) :
     Replay initial.rip (continuation initial) s [⟨sitePC initial.rip 54,5,none,some (s.regs.rsp-8,8)⟩]
       ((s.push .q (sitePC initial.rip 55)).setRip (childPC initial.rip .request_start)) :=
-  atCall.call (j := 55) entry .request_start (-6546) rfl rfl rfl valid
+  atCall.call (j := 55) entry .request_start (-6562) rfl rfl rfl valid
 
 theorem lookup_start_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall : Cursor initial 70 s)
     (valid : canonical (childPC initial.rip .lookup_start) = true) :
     Replay initial.rip (continuation initial) s [⟨sitePC initial.rip 70,5,none,some (s.regs.rsp-8,8)⟩]
       ((s.push .q (sitePC initial.rip 71)).setRip (childPC initial.rip .lookup_start)) :=
-  atCall.call (j := 71) entry .lookup_start (-5302) rfl rfl rfl valid
+  atCall.call (j := 71) entry .lookup_start (-5318) rfl rfl rfl valid
 
 theorem lookup_advance_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall : Cursor initial 75 s)
     (valid : canonical (childPC initial.rip .lookup_advance) = true) :
     Replay initial.rip (continuation initial) s [⟨sitePC initial.rip 75,5,none,some (s.regs.rsp-8,8)⟩]
       ((s.push .q (sitePC initial.rip 76)).setRip (childPC initial.rip .lookup_advance)) :=
-  atCall.call (j := 76) entry .lookup_advance (-5582) rfl rfl rfl valid
+  atCall.call (j := 76) entry .lookup_advance (-5598) rfl rfl rfl valid
 
 end Discv5.Timers.X86_64

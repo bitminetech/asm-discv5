@@ -76,49 +76,49 @@ theorem Cursor.testHigh {initial s : Cpu} {i j : Site} (entry : SaveEntry initia
   exact ⟨start.instruction entry effect obs, ⟨rfl, start.live, start.image⟩,
     by simp [testRdx, Flags.logic, Flags.fromResult, Value.isZero]⟩
 
-def item_uintResultTarget (answer : Address) : Site := if (answer == 0#64) then 90 else 17
+def item_uintResultTarget (answer : Address) : Site := if (answer == 0#64) then 95 else 17
 def item_uintResultTrace (base : Address) := [event base 15,event base 16]
 def item_uintResultState (base answer : Address) (s : Cpu) :=
   testRdx s (sitePC base (item_uintResultTarget answer))
 
 theorem item_uintResult_run {initial s : Cpu} {answer : Address} (entry : SaveEntry initial)
     (cur : Cursor initial 15 s) (arg : s.regs.rdx = answer)
-    (valid : canonical (sitePC initial.rip 90) = true) :
+    (valid : canonical (sitePC initial.rip 95) = true) :
     Replay initial.rip (continuation initial) s (item_uintResultTrace initial.rip) (item_uintResultState initial.rip answer s) ∧
       Cursor initial (item_uintResultTarget answer) (item_uintResultState initial.rip answer s) := by
   obtain ⟨a,ct,z⟩ := cur.testHigh (j := 16) entry rfl rfl
   rw [arg] at z
-  have path := ct.selectAt (yes := 90) (no := 17) entry 6 .e 301 (answer == 0#64) rfl z rfl rfl valid
+  have path := ct.selectAt (yes := 95) (no := 17) entry 6 .e 315 (answer == 0#64) rfl z rfl rfl valid
   exact ⟨a.append path.1,path.2⟩
 
-def msg_field_2ResultTarget (answer : Address) : Site := if (answer == 0#64) then 90 else 23
+def msg_field_2ResultTarget (answer : Address) : Site := if (answer == 0#64) then 95 else 23
 def msg_field_2ResultTrace (base : Address) := [event base 21,event base 22]
 def msg_field_2ResultState (base answer : Address) (s : Cpu) :=
   testRax s (sitePC base (msg_field_2ResultTarget answer))
 
 theorem msg_field_2Result_run {initial s : Cpu} {answer : Address} (entry : SaveEntry initial)
     (cur : Cursor initial 21 s) (arg : s.regs.rax = answer)
-    (valid : canonical (sitePC initial.rip 90) = true) :
+    (valid : canonical (sitePC initial.rip 95) = true) :
     Replay initial.rip (continuation initial) s (msg_field_2ResultTrace initial.rip) (msg_field_2ResultState initial.rip answer s) ∧
       Cursor initial (msg_field_2ResultTarget answer) (msg_field_2ResultState initial.rip answer s) := by
   obtain ⟨a,ct,z⟩ := cur.testAt (j := 22) entry rfl rfl
   rw [arg] at z
-  have path := ct.selectAt (yes := 90) (no := 23) entry 6 .e 275 (answer == 0#64) rfl z rfl rfl valid
+  have path := ct.selectAt (yes := 95) (no := 23) entry 6 .e 289 (answer == 0#64) rfl z rfl rfl valid
   exact ⟨a.append path.1,path.2⟩
 
-def request_matchResultTarget (answer : Address) : Site := if (answer == 0#64) then 90 else 36
+def request_matchResultTarget (answer : Address) : Site := if (answer == 0#64) then 95 else 36
 def request_matchResultTrace (base : Address) := [event base 34,event base 35]
 def request_matchResultState (base answer : Address) (s : Cpu) :=
   testRax s (sitePC base (request_matchResultTarget answer))
 
 theorem request_matchResult_run {initial s : Cpu} {answer : Address} (entry : SaveEntry initial)
     (cur : Cursor initial 34 s) (arg : s.regs.rax = answer)
-    (valid : canonical (sitePC initial.rip 90) = true) :
+    (valid : canonical (sitePC initial.rip 95) = true) :
     Replay initial.rip (continuation initial) s (request_matchResultTrace initial.rip) (request_matchResultState initial.rip answer s) ∧
       Cursor initial (request_matchResultTarget answer) (request_matchResultState initial.rip answer s) := by
   obtain ⟨a,ct,z⟩ := cur.testAt (j := 35) entry rfl rfl
   rw [arg] at z
-  have path := ct.selectAt (yes := 90) (no := 36) entry 6 .e 214 (answer == 0#64) rfl z rfl rfl valid
+  have path := ct.selectAt (yes := 95) (no := 36) entry 6 .e 228 (answer == 0#64) rfl z rfl rfl valid
   exact ⟨a.append path.1,path.2⟩
 
 end Discv5.OnNodes.X86_64

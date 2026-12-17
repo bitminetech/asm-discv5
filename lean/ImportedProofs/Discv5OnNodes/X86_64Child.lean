@@ -80,7 +80,7 @@ inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i d code
           (fieldAuthority auth).exec (event.1 + BitVec.ofNat 64 i) ∧ canonical (event.1 + BitVec.ofNat 64 i) = true)) :
       ChildSafety auth c .recordsField s (.recordsField (msg_field_2Events initial.rip (top l)) ys) t
   | visit {s u t j x ys}
-      (called : Handoff l code initial s u (childPC initial.rip .nodes_record) (sitePC initial.rip 65))
+      (called : Handoff l code initial s u (childPC initial.rip .nodes_record) (sitePC initial.rip 70))
       (args : RecordArgs l i j u)
       (entry : NodesRecord.X86_64.Entry (visitLayout l i j x) u c.image)
       (env : NodesRecord.X86_64.Interface entry)
@@ -93,7 +93,7 @@ inductive ChildSafety (auth : MsgFinish.X86_64.Authority) (c : Driver l i d code
       ChildSafety auth c (.visit j x) s (.visit (nodes_recordEvents initial.rip (top l)) (visitLayout l i j x) ys
         (ys.wrapper u entry.request).length) t
   | retire {s u t ys}
-      (called : Handoff l code initial s u (childPC initial.rip .request_end) (sitePC initial.rip 86))
+      (called : Handoff l code initial s u (childPC initial.rip .request_end) (sitePC initial.rip 91))
       (args : EndArgs l (indexOf i) u)
       (entry : RequestEnd.X86_64.Boundary auth (c.retire s u))
       (run : RequestEnd.X86_64.Execution (c.retire s u) ys t)

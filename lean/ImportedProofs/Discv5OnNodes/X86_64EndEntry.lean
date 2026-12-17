@@ -30,7 +30,7 @@ variable {u : Cpu} {auth : MsgFinish.X86_64.Authority}
 variable {c : RequestEnd.X86_64.Driver l (closing l i d (reader s) (byteView s.mem)) (directory l (closing l i d (reader s) (byteView s.mem)) d (byteView s.mem)) (queued l d (byteView s.mem)) (borrow l code) u} {amount : Nat}
 
 theorem end_entry (o : Start l i d code initial)
-    (call : Handoff l code initial s u (childPC initial.rip .request_end) (sitePC initial.rip 86))
+    (call : Handoff l code initial s u (childPC initial.rip .request_end) (sitePC initial.rip 91))
     (arg : EndArgs l (indexOf i) u)
     (h : Pending l i (withUsed d amount) code (reader s) (byteView s.mem))
     (host : RequestEnd.X86_64.PongHost auth c) :
@@ -66,10 +66,10 @@ theorem end_entry (o : Start l i d code initial)
     back := host.back }
 
 theorem end_post {ys}
-    (call : Handoff l code initial s u (childPC initial.rip .request_end) (sitePC initial.rip 86))
+    (call : Handoff l code initial s u (childPC initial.rip .request_end) (sitePC initial.rip 91))
     (env : RequestEnd.X86_64.Boundary auth c)
     (run : RequestEnd.X86_64.Execution c ys t) :
-    Pinned l code initial (sitePC initial.rip 86) t ∧
+    Pinned l code initial (sitePC initial.rip 91) t ∧
     RequestEnd.Outcome l (directory l (closing l i d (reader s) (byteView s.mem)) d (byteView s.mem)) (queued l d (byteView s.mem)) (borrow l code)
       (byteView u.mem) (byteView t.mem) (RequestEnd.reference (closing l i d (reader s) (byteView s.mem))) ∧
     RequestEnd.X86_64.Settlement auth c ys t := by

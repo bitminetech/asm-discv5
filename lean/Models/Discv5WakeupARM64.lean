@@ -33,14 +33,14 @@ def instructions : List Instr :=
    selectDeadline, .addSubImm .W64 .ADD (g 10) (g 10) 152 false,
    .addSubImm .W64 .SUBS (g 11) (g 11) 1 false, .bCond .NE (-28),
    mov .x0 (g 28), .moveWide .W64 .MOVZ .x1 6 0, .moveWide .W64 .MOVZ .x2 24 0,
-   .bl (-12316), .cbz .W64 false .x0 8, .str .X64 (g 20) (.Offset .x0 16),
+   .bl (-12380), .cbz .W64 false .x0 8, .str .X64 (g 20) (.Offset .x0 16),
    .ldp .W64 false (g 27) (g 28) (.Offset .sp 80), .ldp .W64 false (g 25) (g 26) (.Offset .sp 64),
    .ldp .W64 false (g 23) (g 24) (.Offset .sp 48), .ldp .W64 false (g 21) (g 22) (.Offset .sp 32),
    .ldp .W64 false (g 19) (g 20) (.Offset .sp 16),
    .ldp .W64 false (g 29) .lr (.PostIndex .sp 96), .ret .lr]
 
 def program (base : Address) : Program := Program.ofWords base arm64Words
-def actionPC (base : Address) : Address := base - 12192
+def actionPC (base : Address) : Address := base - 12256
 def actionResume (base : Address) : Address := sitePC base 32
 
 def ImageLoaded (base : Address) (memory : Memory) : Prop :=

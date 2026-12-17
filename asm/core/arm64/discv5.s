@@ -3706,6 +3706,23 @@ LOCAL_FUNCTION discv5_on_nodes
     mov     x1, x24
     mov     x2, x19
     mov     x3, x23
+    /* Keep the decoder register context independent of the previous visit. */
+    mov     x4, #0
+    mov     x5, #0
+    mov     x6, #0
+    mov     x7, #0
+    mov     x8, #0
+    mov     x9, #0
+    mov     x10, #0
+    mov     x11, #0
+    mov     x12, #0
+    mov     x13, #0
+    mov     x14, #0
+    mov     x15, #0
+    mov     x16, #0
+    mov     x17, #0
+    mov     x26, #0
+    mov     x27, #0
     bl      discv5_nodes_record
     b       2b
 5:  ldrb    w9, [x19, #DISCV5_R_TOTAL]

@@ -56,6 +56,7 @@ theorem visit_args (l : Layout) (i : Input) (j : Nat) (s : Machine) (base : Addr
   all_goals
     unfold nodes_recordCall called
     iterate 3 rw [read_put_other _ _ _ _ (by decide)]
+    iterate 15 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
   · iterate 3 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     exact advance_here _ _ _ _ (by decide)
   · iterate 2 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
@@ -71,6 +72,7 @@ theorem visit_cursor (row : Visiting l i j k s)
   all_goals
     unfold nodes_recordCall called
     iterate 3 rw [read_put_other _ _ _ _ (by decide)]
+    iterate 15 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     iterate 4 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
   · exact row.request
   · exact row.index

@@ -48,7 +48,7 @@ theorem extend_rule (o : Start l i d code initial)
   have word : (addSecondState initial.pc (readNowState initial.pc i.now s)).readReg64 (.gpr 9) = i.now+1000 := rfl
   obtain ⟨pathC,_⟩ := extendDeadline_run o.entry curB (congrArg (· + 128#64) addr) word
     write (free_store o area)
-  obtain ⟨patch,pins⟩ := edit8 o (i.now+1000) (sitePC initial.pc 95) area pin
+  obtain ⟨patch,pins⟩ := edit8 o (i.now+1000) (sitePC initial.pc 111) area pin
   apply local_step (pathA.append (pathB.append pathC)) (by intro e; cases e)
   exact ⟨pins,data.extend (record_views _) more patch⟩
 

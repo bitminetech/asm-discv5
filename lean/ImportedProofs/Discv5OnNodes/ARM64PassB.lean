@@ -23,14 +23,14 @@ variable {n j : Nat} {q : Address}
 
 theorem identify_handoff (h : Pinned l code initial (sitePC initial.pc 29) s) :
     Handoff l code initial s (request_matchCall initial.pc s) (childPC initial.pc .request_match) (sitePC initial.pc 34) := by
-  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fixed,h.frame⟩
+  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fp,h.fixed,h.frame⟩
 
 theorem visit_handoff (h : Pinned l code initial (sitePC initial.pc 67) s) :
-    Handoff l code initial s (nodes_recordCall initial.pc s) (childPC initial.pc .nodes_record) (sitePC initial.pc 72) := by
-  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fixed,h.frame⟩
+    Handoff l code initial s (nodes_recordCall initial.pc s) (childPC initial.pc .nodes_record) (sitePC initial.pc 88) := by
+  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fp,h.fixed,h.frame⟩
 
-theorem retire_handoff (h : Pinned l code initial (sitePC initial.pc 87) s) :
-    Handoff l code initial s (request_endCall initial.pc s) (childPC initial.pc .request_end) (sitePC initial.pc 91) := by
-  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fixed,h.frame⟩
+theorem retire_handoff (h : Pinned l code initial (sitePC initial.pc 103) s) :
+    Handoff l code initial s (request_endCall initial.pc s) (childPC initial.pc .request_end) (sitePC initial.pc 107) := by
+  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fp,h.fixed,h.frame⟩
 
 end Discv5.OnNodes.ARM64

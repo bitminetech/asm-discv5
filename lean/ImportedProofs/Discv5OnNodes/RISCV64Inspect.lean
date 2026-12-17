@@ -68,7 +68,7 @@ theorem finished_rule (_o : Start p base l i d code initial)
   obtain ⟨path,_⟩ := items_run guard h.pc row.index row.limit
   have step := travel_items base (num (stop i.query)) (num (stop i.query)) s
   have pins := step.pins h (branch_pc _ _)
-  have pick : itemsNext (num (stop i.query)) (num (stop i.query)) = 79 := by
+  have pick : itemsNext (num (stop i.query)) (num (stop i.query)) = 94 := by
     simp [itemsNext]
   rw [pick] at pins
   apply local_step path (by intro e; cases e)

@@ -28,7 +28,7 @@ structure Entry (actual : Nat) (s : State) : Prop where
   actionScratchOutside : Away (stack s) (Discv5.Action.ARM64.scratchField s) 8
   timerStateValid : (timerState s).Valid
   timerDescriptorValid : (timerDescriptor s).Valid
-  below : 12192 ≤ s.pc.toNat
+  below : 12256 ≤ s.pc.toNat
   wrapperApart : ∀ a, wrapperBoundary s a → ¬ (nestedStack s).Contains a ∧ ¬ (outputLoan s).Contains a
   continuationAligned : (continuation s).toNat % 4 = 0
   continuationExec : s.mem.canExec (continuation s) 4 = true

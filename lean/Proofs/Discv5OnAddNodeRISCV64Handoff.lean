@@ -171,7 +171,7 @@ theorem prepare_run (h : HeaderAccess l p s base stop)
     rw [registerStep,fallPC,pc_add _ 29 30 _ rfl] at run
     exact run
   have r30 : BodyReplay base stop c [mark base 30] u :=
-    call (h.region _ kc) 30 31 (read_put _ _ _) .copy (-15458) rfl rfl rfl aligned
+    call (h.region _ kc) 30 31 (read_put _ _ _) .copy (-15490) rfl rfl rfl aligned
       (h.region _ (kc.putReg .nextPC _ rfl)).compressed
   have ku : Staged l p s u := ((kc.putReg .nextPC _ rfl).putReg .x1 _ rfl).putReg .PC _ rfl
   refine ⟨u,by rw [handoff,← eq],path.append (r27.append (r28.append (r29.append r30))),ku,header,read_put _ _ _,

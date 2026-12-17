@@ -16,7 +16,7 @@ theorem action_canonical {g : Grants} {extent : Nat} {s : Cpu} (entry : Entry g 
 theorem action_outside {g : Grants} {extent : Nat} {s : Cpu} (entry : Entry g extent s) :
     ¬ (callerCode s).Contains (actionPC s.rip) := by
   have low := entry.codeBelow
-  have nat : (actionPC s.rip).toNat = s.rip.toNat - 10784 := BitVec.toNat_sub_of_le low
+  have nat : (actionPC s.rip).toNat = s.rip.toNat - 10800 := BitVec.toNat_sub_of_le low
   intro inside
   have le : s.rip.toNat ≤ (actionPC s.rip).toNat := inside.1
   rw [nat] at le

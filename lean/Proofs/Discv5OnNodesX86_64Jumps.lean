@@ -39,16 +39,16 @@ theorem request_match_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall
       ((s.push .q (sitePC initial.rip 34)).setRip (childPC initial.rip .request_match)) :=
   atCall.call (j := 34) entry .request_match (-7032) rfl rfl rfl valid
 
-theorem nodes_record_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall : Cursor initial 64 s)
+theorem nodes_record_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall : Cursor initial 69 s)
     (valid : canonical (childPC initial.rip .nodes_record) = true) :
-    Replay initial.rip (continuation initial) s [⟨sitePC initial.rip 64,5,none,some (s.regs.rsp-8,8)⟩]
-      ((s.push .q (sitePC initial.rip 65)).setRip (childPC initial.rip .nodes_record)) :=
-  atCall.call (j := 65) entry .nodes_record (-706) rfl rfl rfl valid
+    Replay initial.rip (continuation initial) s [⟨sitePC initial.rip 69,5,none,some (s.regs.rsp-8,8)⟩]
+      ((s.push .q (sitePC initial.rip 70)).setRip (childPC initial.rip .nodes_record)) :=
+  atCall.call (j := 70) entry .nodes_record (-720) rfl rfl rfl valid
 
-theorem request_end_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall : Cursor initial 85 s)
+theorem request_end_jump {initial s : Cpu} (entry : SaveEntry initial) (atCall : Cursor initial 90 s)
     (valid : canonical (childPC initial.rip .request_end) = true) :
-    Replay initial.rip (continuation initial) s [⟨sitePC initial.rip 85,5,none,some (s.regs.rsp-8,8)⟩]
-      ((s.push .q (sitePC initial.rip 86)).setRip (childPC initial.rip .request_end)) :=
-  atCall.call (j := 86) entry .request_end (-3892) rfl rfl rfl valid
+    Replay initial.rip (continuation initial) s [⟨sitePC initial.rip 90,5,none,some (s.regs.rsp-8,8)⟩]
+      ((s.push .q (sitePC initial.rip 91)).setRip (childPC initial.rip .request_end)) :=
+  atCall.call (j := 91) entry .request_end (-3906) rfl rfl rfl valid
 
 end Discv5.OnNodes.X86_64

@@ -52,7 +52,7 @@ theorem increase_rule (o : Start l i d code initial)
   have val : b.regs.rcx = (num ((chosen i).seen.toNat + 1)) := received (chosen i)
   obtain ⟨pc,curC⟩ := setSeen_run o.entry curB (congrArg (· + 137#64) loc)
     val (free_store o area)
-  obtain ⟨patch,pins⟩ := edit1 o (num ((chosen i).seen.toNat + 1)) (sitePC initial.rip 80) area pin
+  obtain ⟨patch,pins⟩ := edit1 o (num ((chosen i).seen.toNat + 1)) (sitePC initial.rip 85) area pin
   have left' : t.regs.rcx = (num ((chosen i).seen.toNat + 1)) := val
   have right : t.regs.rax = (num (limit (chosen i) (reported i))) := limitReg
   have small : (num ((chosen i).seen.toNat + 1)).toNat < 2^32 := by

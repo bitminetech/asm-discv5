@@ -59,7 +59,7 @@ theorem authorize (o : Start l i d code initial) (k : Site) {e : Access}
   intro n fit
   rw [pc,sitePC,BitVec.add_assoc,← BitVec.ofNat_add]
   apply Discv5.Bucket.ARM64.offset_in o.entry.callerCodeValid
-  change 4*k.val+n < 408
+  change 4*k.val+n < 472
   have := k.isLt
   omega
 

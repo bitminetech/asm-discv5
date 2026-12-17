@@ -21,9 +21,9 @@ theorem metadata_valid {auth : Authority} {s : Cpu} (entry : Entry auth s) : (me
   omega
 
 theorem names_valid {auth : Authority} {s : Cpu} (entry : Entry auth s) : (names s).Valid := by
-  change (s.rip + (-14656#64)).toNat + 33 ≤ 2^64
-  rw [← BitVec.sub_eq_add_neg, BitVec.toNat_sub_of_le (by have lo := entry.calleeBelow; change 14656 ≤ s.rip.toNat; omega)]
-  change s.rip.toNat - 14656 + 33 ≤ 2^64
+  change (s.rip + (-14672#64)).toNat + 33 ≤ 2^64
+  rw [← BitVec.sub_eq_add_neg, BitVec.toNat_sub_of_le (by have lo := entry.calleeBelow; change 14672 ≤ s.rip.toNat; omega)]
+  change s.rip.toNat - 14672 + 33 ≤ 2^64
   have high := s.rip.isLt
   omega
 

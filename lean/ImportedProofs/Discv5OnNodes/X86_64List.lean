@@ -67,7 +67,7 @@ theorem missing_rule (o : Start l i d code initial)
   obtain ⟨path,cursor⟩ := msg_field_2Result_run o.entry (h.cursor o guard) test (o.valid _)
   have step := travel_msg_field_2Result initial.rip (field l i.query 2) s
   have pins := step.pins h cursor.pc
-  have pick : msg_field_2ResultTarget (field l i.query 2) = 90 := by rw [zero]; rfl
+  have pick : msg_field_2ResultTarget (field l i.query 2) = 95 := by rw [zero]; rfl
   rw [pick] at pins
   apply local_step path (by intro e; cases e)
   exact ⟨pins,.rejected (not_selected (.inr (.inr (.inl absent)))) (by rw [step.data]; exact clean)⟩
@@ -110,7 +110,7 @@ theorem notList_rule (o : Start l i d code initial)
   have pins := step.pins h cursor.pc
   have branch : ((byteView s.mem).read64 (field l i.query 2)) ≠ 2#64 := by
     exact fun e => bad ((kind_eq data.decoded live).mp e)
-  have pick : kindNext ((byteView s.mem).read64 (field l i.query 2)) = 90 := by simp [kindNext]; exact branch
+  have pick : kindNext ((byteView s.mem).read64 (field l i.query 2)) = 95 := by simp [kindNext]; exact branch
   rw [pick] at pins
   apply local_step path (by intro e; cases e)
   exact ⟨pins,.rejected (not_selected (.inr (.inr (.inl (not_not.mp bad))))) (by rw [step.data]; exact clean)⟩

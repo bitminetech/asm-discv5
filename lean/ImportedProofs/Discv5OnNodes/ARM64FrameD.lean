@@ -23,38 +23,38 @@ variable {n j : Nat} {q : Address}
 
 theorem travel_five (base : Address) (s : State) :
     Travel s (fiveState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_one (base : Address) (s : State) :
     Travel s (oneState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_afterEnd (base : Address) (s : State) :
     Travel s (afterEndState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_readNow (base word : Address) (s : State) :
     Travel s (readNowState base word s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_addSecond (base : Address) (s : State) :
     Travel s (addSecondState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_purpose (base : Address) (val : BitVec 8) (s : State) :
     Travel s (purposeState base val s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_which (base : Address) (val : BitVec 8) (s : State) :
     Travel s (whichState base val s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_oldTotal (base : Address) (val : BitVec 8) (s : State) :
     Travel s (oldTotalState base val s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_seen (base : Address) (val : BitVec 8) (s : State) :
     Travel s (seenState base val s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 end Discv5.OnNodes.ARM64

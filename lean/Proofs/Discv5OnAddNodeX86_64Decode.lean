@@ -40,9 +40,9 @@ inductive Child where
   deriving DecidableEq
 
 def childOffset : Child → Val
-  | .copy => 16464
-  | .decode => 15504
-  | .addNode => 7920
+  | .copy => 16480
+  | .decode => 15520
+  | .addNode => 7936
 
 def childAtOffset : Nat → Option Child
   | 74 => some .copy

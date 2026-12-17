@@ -106,7 +106,7 @@ private theorem restore_saved (s : Machine) (i j : Nat) (value : Address) (fi : 
   · rw [if_neg hit, saved_read _ j fj, saved_read _ j fj, restoreValue, read_put_other]
     exact fun eq => hit (destination_inj fj fi eq)
 
-def restorePC (base : Address) (n : Nat) : Address := base + BitVec.ofNat 64 (284 + 2 * n)
+def restorePC (base : Address) (n : Nat) : Address := base + BitVec.ofNat 64 (318 + 2 * n)
 
 def restored (initial start : Machine) (base : Address) : Nat → Machine
   | 0 => start
@@ -114,11 +114,11 @@ def restored (initial start : Machine) (base : Address) : Nat → Machine
       (snapshot initial n)) .PC (restorePC base (n + 1))
 
 theorem restore_opcode (i : Nat) (fit : i < 13) :
-    ∀ j : Fin 114, j.val = 99 + i →
-      (siteAt j).offset = 284 + 2 * i ∧ (siteAt j).encoding.width = 2 ∧
+    ∀ j : Fin 129, j.val = 114 + i →
+      (siteAt j).offset = 318 + 2 * i ∧ (siteAt j).encoding.width = 2 ∧
         (siteAt j).scalar = .LOAD (BitVec.ofNat 12 (8 * i), .Regidx 2, .Regidx (saveIndex i), false, 8) := by
   intro j index
-  have same : j = (⟨99 + i, by omega⟩ : Fin 114) := Fin.ext index
+  have same : j = (⟨114 + i, by omega⟩ : Fin 129) := Fin.ext index
   rw [same]
   match i with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 => exact ⟨rfl, rfl, rfl⟩
@@ -173,7 +173,7 @@ theorem restore_one {p : Placement} {s start : Machine} {base : Address}
     (entry : SaveEntry p s base) (post : RestoreEntry p s start base) (atPC : start.regs.get? .PC = some (restorePC base 0))
     (stackReg : start.regs.get? .x2 = some (stack s).base)
     (n : Nat) (fit : n < 13) :
-    let si : Fin 114 := ⟨99 + n, by omega⟩
+    let si : Fin 129 := ⟨114 + n, by omega⟩
     BodyReplay base (link s) (restored s start base n)
       [observe (restorePC base n) (siteAt si) (slotAddress s n)] (restored s start base (n + 1)) := by
   intro si
@@ -183,7 +183,7 @@ theorem restore_one {p : Placement} {s start : Machine} {base : Address}
   have nextEq : restorePC base n + 2#64 = restorePC base (n + 1) := by
     unfold restorePC
     rw [BitVec.add_assoc, show 2#64 = BitVec.ofNat 64 2 from rfl, ← BitVec.ofNat_add,
-      show 284 + 2 * n + 2 = 284 + 2 * (n + 1) by omega]
+      show 318 + 2 * n + 2 = 318 + 2 * (n + 1) by omega]
   have addressAt : (stack s).base + (BitVec.ofNat 12 (8 * n)).signExtend 64 = slotAddress s n := by
     have imm : (BitVec.ofNat 12 (8 * n)).signExtend 64 = BitVec.ofNat 64 (8 * n) := by
       match n with
@@ -238,7 +238,7 @@ theorem restore_one {p : Placement} {s start : Machine} {base : Address}
 
 def restoreTrace (s : Machine) (base : Address) (n : Nat) (fit : n ≤ 13) : List Access :=
   (List.finRange n).map fun (i : Fin n) =>
-    observe (restorePC base i) (siteAt ⟨99 + i, by have := i.isLt; omega⟩) (slotAddress s i)
+    observe (restorePC base i) (siteAt ⟨114 + i, by have := i.isLt; omega⟩) (slotAddress s i)
 
 theorem restore_path {p : Placement} {s start : Machine} {base : Address} (entry : SaveEntry p s base)
     (post : RestoreEntry p s start base) (atPC : start.regs.get? .PC = some (restorePC base 0))
@@ -257,10 +257,10 @@ theorem restore_path {p : Placement} {s start : Machine} {base : Address} (entry
 
 private theorem deallocate {p : Placement} {initial s : Machine} {base : Address}
     (ready : Ready p s base (link initial))
-    (atPC : s.regs.get? .PC = some (base + 310#64)) (sp : s.regs.get? .x2 = some (stack initial).base) :
-    BodyReplay base (link initial) s [observe (base + 310#64) (siteAt 112) 0]
-      (advanceData s (base + 312#64) .x2 (stackPointer initial)) := by
-  let next := put s .nextPC (base + 312#64)
+    (atPC : s.regs.get? .PC = some (base + 344#64)) (sp : s.regs.get? .x2 = some (stack initial).base) :
+    BodyReplay base (link initial) s [observe (base + 344#64) (siteAt 127) 0]
+      (advanceData s (base + 346#64) .x2 (stackPointer initial)) := by
+  let next := put s .nextPC (base + 346#64)
   have read : (rX_bits (.Regidx 2)).run next = .ok (stack initial).base next := by
     have sr : next.regs.get? .x2 = some (stack initial).base := (read_put_other _ _ _ _ (by decide)).trans sp
     simp [rX_bits, rX, Sail.BitVec.toNatInt, regval_from_reg, run_read next .x2 _ sr]
@@ -271,51 +271,51 @@ private theorem deallocate {p : Placement} {initial s : Machine} {base : Address
       .ok () (put next .x2 (stackPointer initial)) := by
     erw [show (112 : BitVec 12).signExtend 64 = 112#64 from rfl, total]
     rfl
-  have effect : (executeScalar (siteAt 112).scalar).run
-      (put s .nextPC (base + BitVec.ofNat 64 (siteAt 112).offset + BitVec.ofNat 64 (siteAt 112).encoding.width)) =
+  have effect : (executeScalar (siteAt 127).scalar).run
+      (put s .nextPC (base + BitVec.ofNat 64 (siteAt 127).offset + BitVec.ofNat 64 (siteAt 127).encoding.width)) =
       .ok (.Retire_Success ()) (put next .x2 (stackPointer initial)) := by
-    change (executeScalar (.ITYPE (112, .Regidx 2, .Regidx 2, .ADDI))).run (put s .nextPC (base + 310#64 + 2#64)) = _
-    have fall : base + 310#64 + 2#64 = base + 312#64 := by rw [BitVec.add_assoc]; rfl
+    change (executeScalar (.ITYPE (112, .Regidx 2, .Regidx 2, .ADDI))).run (put s .nextPC (base + 344#64 + 2#64)) = _
+    have fall : base + 344#64 + 2#64 = base + 346#64 := by rw [BitVec.add_assoc]; rfl
     rw [fall]
     exact add_immediate 112 (.Regidx 2) (.Regidx 2) (stack initial).base read updated
-  exact retire_at ready 112 atPC effect
+  exact retire_at ready 127 atPC effect
     ((read_put_other _ _ _ _ (by decide)).trans (read_put _ _ _))
 
 private theorem return_link {p : Placement} {initial start s : Machine} {base : Address}
     (post : RestoreEntry p initial start base) (frame : Frame p start s) (mem : s.mem = start.mem)
-    (atPC : s.regs.get? .PC = some (base + 312#64)) (ra : s.regs.get? .x1 = some (link initial)) :
-    BodyReplay base (link initial) s [observe (base + 312#64) (siteAt 113) 0] (advance s (link initial)) := by
-  let next := put s .nextPC (base + 314#64)
-  have nextFrame := frame.put .nextPC (base + 314#64) rfl
+    (atPC : s.regs.get? .PC = some (base + 346#64)) (ra : s.regs.get? .x1 = some (link initial)) :
+    BodyReplay base (link initial) s [observe (base + 346#64) (siteAt 128) 0] (advance s (link initial)) := by
+  let next := put s .nextPC (base + 348#64)
+  have nextFrame := frame.put .nextPC (base + 348#64) rfl
   have profile := post.ready next nextFrame.stable mem
   have aligned := halfword_aligned_of_toNat _ post.linkAligned
-  have native := run_link_return next (link initial) (base + 314#64)
+  have native := run_link_return next (link initial) (base + 348#64)
     ((read_put_other _ _ _ _ (by decide)).trans ra) (read_put _ _ _) aligned profile.compressed profile.landingPads
-  have effect : (executeScalar (siteAt 113).scalar).run
-      (put s .nextPC (base + BitVec.ofNat 64 (siteAt 113).offset + BitVec.ofNat 64 (siteAt 113).encoding.width)) =
+  have effect : (executeScalar (siteAt 128).scalar).run
+      (put s .nextPC (base + BitVec.ofNat 64 (siteAt 128).offset + BitVec.ofNat 64 (siteAt 128).encoding.width)) =
       .ok (.Retire_Success ()) (put s .nextPC (link initial)) := by
-    change (execute_JALR 0 (.Regidx 1) (.Regidx 0)).run (put s .nextPC (base + 312#64 + 2#64)) = _
-    have fall : base + 312#64 + 2#64 = base + 314#64 := by rw [BitVec.add_assoc]; rfl
+    change (execute_JALR 0 (.Regidx 1) (.Regidx 0)).run (put s .nextPC (base + 346#64 + 2#64)) = _
+    have fall : base + 346#64 + 2#64 = base + 348#64 := by rw [BitVec.add_assoc]; rfl
     rw [fall]
     simpa only [next, put_replace] using native
-  exact retire_at (post.ready s frame.stable mem) 113 atPC effect (read_put _ _ _)
+  exact retire_at (post.ready s frame.stable mem) 128 atPC effect (read_put _ _ _)
 
 def exitTrace (s : Machine) (base : Address) : List Access :=
   restoreTrace s base 13 (by decide) ++
-    [observe (base + 310#64) (siteAt 112) 0, observe (base + 312#64) (siteAt 113) 0]
+    [observe (base + 344#64) (siteAt 127) 0, observe (base + 346#64) (siteAt 128) 0]
 
 private theorem finish_restored {p : Placement} {initial s spill : Machine} {base : Address}
     (entry : SaveEntry p initial base) (post : RestoreEntry p initial s base)
     (native : BodyReplay base (link initial) s (restoreTrace initial base 13 (by decide)) spill)
     (frameRestored : Frame p s spill) (eq : spill.mem = s.mem)
-    (here : spill.regs.get? .PC = some (base + 310#64))
+    (here : spill.regs.get? .PC = some (base + 344#64))
     (stackRestored : spill.regs.get? .x2 = some (stack initial).base)
     (regs : ∀ i < 13, savedGpr spill i = savedGpr initial i)
     (value : spill.regs.get? .x10 = s.regs.get? .x10) :
     ∃ t, BodyReplay base (link initial) s (exitTrace initial base) t ∧ Frame p s t ∧ t.mem = s.mem ∧
       t.regs.get? .PC = some (link initial) ∧ t.regs.get? .x10 = s.regs.get? .x10 ∧
       t.regs.get? .x2 = initial.regs.get? .x2 ∧ (∀ i < 13, savedGpr t i = savedGpr initial i) := by
-  let popped := advanceData spill (base + 312#64) .x2 (stackPointer initial)
+  let popped := advanceData spill (base + 346#64) .x2 (stackPointer initial)
   let final := advance popped (link initial)
   have release := deallocate (post.ready _ frameRestored.stable eq) here stackRestored
   have framePopped : Frame p s popped := advance_data_frame frameRestored _ .x2 _ rfl
@@ -343,7 +343,7 @@ private theorem finish_restored {p : Placement} {initial s spill : Machine} {bas
 
 theorem finish {p : Placement} {initial s : Machine} {base : Address}
     (entry : SaveEntry p initial base) (post : RestoreEntry p initial s base)
-    (pc : s.regs.get? .PC = some (base + 284#64)) (sp : s.regs.get? .x2 = some (stack initial).base) :
+    (pc : s.regs.get? .PC = some (base + 318#64)) (sp : s.regs.get? .x2 = some (stack initial).base) :
     ∃ t, BodyReplay base (link initial) s (exitTrace initial base) t ∧ Frame p s t ∧ t.mem = s.mem ∧
       t.regs.get? .PC = some (link initial) ∧ t.regs.get? .x10 = s.regs.get? .x10 ∧
       t.regs.get? .x2 = initial.regs.get? .x2 ∧ (∀ i < 13, savedGpr t i = savedGpr initial i) := by

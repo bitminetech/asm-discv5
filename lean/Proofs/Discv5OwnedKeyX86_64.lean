@@ -17,12 +17,12 @@ theorem encoded_extents :
 
 def callSite : Site := 19
 def resumeSite : Site := 20
-def callDelta : Address := -16838#64
+def callDelta : Address := -16854#64
 
 theorem call_opcode : instructionAt callSite = ⟨.call (.rel callDelta), 5⟩ := rfl
 
 theorem exact_target (base : Address) : sitePC base callSite + 5#64 + callDelta = target base := by
-  change base + 65#64 + 5#64 + (-16838#64) = base - 16768#64
+  change base + 65#64 + 5#64 + (-16854#64) = base - 16784#64
   rw [BitVec.add_assoc, BitVec.add_assoc, BitVec.sub_eq_add_neg]
   rfl
 

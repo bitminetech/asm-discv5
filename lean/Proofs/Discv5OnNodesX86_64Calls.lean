@@ -143,10 +143,15 @@ def nodes_recordCall (base : Address) (s : Cpu) :=
   let t := movePC s .rdi (s.regs.r15) (sitePC base 62)
   let u := movePC t .rdx (t.regs.rbx) (sitePC base 63)
   let v := movePC u .rcx (u.regs.r14) (sitePC base 64)
-  (v.push .q (sitePC base 65)).setRip (childPC base .nodes_record)
+  let cleared1 := zeroRegister v .rax (sitePC base 65)
+  let cleared2 := zeroRegister cleared1 .r8 (sitePC base 66)
+  let cleared3 := zeroRegister cleared2 .r9 (sitePC base 67)
+  let cleared4 := zeroRegister cleared3 .r10 (sitePC base 68)
+  let cleared5 := zeroRegister cleared4 .r11 (sitePC base 69)
+  (cleared5.push .q (sitePC base 70)).setRip (childPC base .nodes_record)
 
 def nodes_recordEvents (base sp : Address) : List Access :=
-  [event base 61,event base 62,event base 63,⟨sitePC base 64,5,none,some (sp-8,8)⟩]
+  [event base 61,event base 62,event base 63,event base 64,event base 65,event base 66,event base 67,event base 68,⟨sitePC base 69,5,none,some (sp-8,8)⟩]
 
 theorem nodes_record_call (entry : SaveEntry initial) (cur : Cursor initial 61 s)
     (valid : canonical (childPC initial.rip .nodes_record) = true) :
@@ -154,24 +159,29 @@ theorem nodes_record_call (entry : SaveEntry initial) (cur : Cursor initial 61 s
   obtain ⟨r0,c1⟩ := cur.moveAt (j := 62) entry .rdi .r15 3 rfl rfl
   obtain ⟨r1,c2⟩ := c1.moveAt (j := 63) entry .rdx .rbx 3 rfl rfl
   obtain ⟨r2,c3⟩ := c2.moveAt (j := 64) entry .rcx .r14 3 rfl rfl
-  have jump := nodes_record_jump entry c3 valid
-  exact r0.append (r1.append (r2.append (jump)))
+  obtain ⟨r3,c4⟩ := c3.zeroAt (j := 65) entry .rax 2 rfl rfl
+  obtain ⟨r4,c5⟩ := c4.zeroAt (j := 66) entry .r8 3 rfl rfl
+  obtain ⟨r5,c6⟩ := c5.zeroAt (j := 67) entry .r9 3 rfl rfl
+  obtain ⟨r6,c7⟩ := c6.zeroAt (j := 68) entry .r10 3 rfl rfl
+  obtain ⟨r7,c8⟩ := c7.zeroAt (j := 69) entry .r11 3 rfl rfl
+  have jump := nodes_record_jump entry c8 valid
+  exact r0.append (r1.append (r2.append (r3.append (r4.append (r5.append (r6.append (r7.append (jump))))))))
 
 def request_endCall (base : Address) (s : Cpu) :=
-  let t := movePC s .rdi (s.regs.r15) (sitePC base 83)
-  let u := movePC t .rsi (t.regs.rbx) (sitePC base 84)
-  let v := movePC u .rdx 1 (sitePC base 85)
-  (v.push .q (sitePC base 86)).setRip (childPC base .request_end)
+  let t := movePC s .rdi (s.regs.r15) (sitePC base 88)
+  let u := movePC t .rsi (t.regs.rbx) (sitePC base 89)
+  let v := movePC u .rdx 1 (sitePC base 90)
+  (v.push .q (sitePC base 91)).setRip (childPC base .request_end)
 
 def request_endEvents (base sp : Address) : List Access :=
-  [event base 82,event base 83,event base 84,⟨sitePC base 85,5,none,some (sp-8,8)⟩]
+  [event base 87,event base 88,event base 89,⟨sitePC base 90,5,none,some (sp-8,8)⟩]
 
-theorem request_end_call (entry : SaveEntry initial) (cur : Cursor initial 82 s)
+theorem request_end_call (entry : SaveEntry initial) (cur : Cursor initial 87 s)
     (valid : canonical (childPC initial.rip .request_end) = true) :
     Replay initial.rip (continuation initial) s (request_endEvents initial.rip s.regs.rsp) (request_endCall initial.rip s) := by
-  obtain ⟨r0,c1⟩ := cur.moveAt (j := 83) entry .rdi .r15 3 rfl rfl
-  obtain ⟨r1,c2⟩ := c1.moveAt (j := 84) entry .rsi .rbx 3 rfl rfl
-  obtain ⟨r2,c3⟩ := c2.literal (j := 85) entry .rdx 1 rfl rfl
+  obtain ⟨r0,c1⟩ := cur.moveAt (j := 88) entry .rdi .r15 3 rfl rfl
+  obtain ⟨r1,c2⟩ := c1.moveAt (j := 89) entry .rsi .rbx 3 rfl rfl
+  obtain ⟨r2,c3⟩ := c2.literal (j := 90) entry .rdx 1 rfl rfl
   have jump := request_end_jump entry c3 valid
   exact r0.append (r1.append (r2.append (jump)))
 

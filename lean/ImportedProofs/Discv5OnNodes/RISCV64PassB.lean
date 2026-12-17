@@ -59,32 +59,32 @@ theorem identify_handoff (h : Pinned p base l code initial (sitePC base 36) s) :
     exact h.fixed
 
 theorem visit_handoff (item req lookup : Address) (h : Pinned p base l code initial (sitePC base 73) s) :
-    Handoff p base l code initial s (nodes_recordCall s base l.scratch.base item req lookup) (childPC base .nodes_record) (sitePC base 78) := by
+    Handoff p base l code initial s (nodes_recordCall s base l.scratch.base item req lookup) (childPC base .nodes_record) (sitePC base 93) := by
   refine ⟨⟨?_,?_⟩,read_put _ _ _,?_,fun _ _ => rfl,?_,?_,h.frame⟩
   · unfold nodes_recordCall called
     rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
-    iterate 4 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+    iterate 19 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     exact h.sp
   · unfold nodes_recordCall called
     iterate 3 refine Known.putReg ?_ _ _
-    iterate 4 refine Known.advance ?_ _ _ _
+    iterate 19 refine Known.advance ?_ _ _ _
     exact h.live
   · unfold nodes_recordCall called link
     rw [read_put_other _ _ _ _ (by decide),read_put]
     rfl
   · unfold nodes_recordCall called
     rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
-    iterate 4 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+    iterate 19 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     exact h.work
   · unfold nodes_recordCall called fixedRegs
     rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
-    iterate 4 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+    iterate 19 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]
-    iterate 4 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
+    iterate 19 rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     exact h.fixed
 
-theorem retire_handoff (h : Pinned p base l code initial (sitePC base 91) s) :
-    Handoff p base l code initial s (request_endCall s base l.scratch.base (record l (indexOf i)).base) (childPC base .request_end) (sitePC base 95) := by
+theorem retire_handoff (h : Pinned p base l code initial (sitePC base 106) s) :
+    Handoff p base l code initial s (request_endCall s base l.scratch.base (record l (indexOf i)).base) (childPC base .request_end) (sitePC base 110) := by
   refine ⟨⟨?_,?_⟩,read_put _ _ _,?_,fun _ _ => rfl,?_,?_,h.frame⟩
   · unfold request_endCall called
     rw [read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide),read_put_other _ _ _ _ (by decide)]

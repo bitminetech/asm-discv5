@@ -51,10 +51,10 @@ inductive Child where
   deriving DecidableEq
 
 def childOffset : Child → BitVec 64
-  | .request_end => 6032
-  | .request_start => 6272
-  | .lookup_start => 4976
-  | .lookup_advance => 5232
+  | .request_end => 6064
+  | .request_start => 6304
+  | .lookup_start => 5008
+  | .lookup_advance => 5264
 
 def childAtOffset : Nat → Option Child
   | 82 => some .request_end

@@ -58,7 +58,7 @@ def localOperation : instruction → Bool
     .BTYPE (_, _, _, .BEQ) | .BTYPE (_, _, _, .BNE) |
     .LOAD (_, _, _, false, 8) | .LOAD (_, _, _, true, 1) | .STORE (_, _, _, 8) |
     .JALR (0, .Regidx 1, .Regidx 0) => true
-  | .JAL (disp, .Regidx dest) => (dest == 0 && disp == -24) || (dest == 1 && disp == -15764)
+  | .JAL (disp, .Regidx dest) => (dest == 0 && disp == -24) || (dest == 1 && disp == -15796)
   | _ => false
 
 def requirements : Requirements where

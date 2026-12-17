@@ -53,7 +53,7 @@ theorem send_node {initial s : State} {l : Layout} (entry : SaveEntry initial)
   obtain ⟨r35,c36⟩ := c35.reg (j := 36) entry 2 l.record.base (by
     exact (move_gpr initial.pc _ .x2 (.gpr 21)).trans
       (congrArg (fun value => (State.writeReg64 _ .x2 value).advancePC) record)) rfl rfl
-  have r36 := c36.call (j := 37) entry .addNode (-8992) rfl rfl rfl
+  have r36 := c36.call (j := 37) entry .addNode (-9056) rfl rfl rfl
   have full := r32.append (r33.append (r34.append (r35.append r36)))
   simp only [sendNode,update,State.setPC,State.writeReg64] at full ⊢
   exact full

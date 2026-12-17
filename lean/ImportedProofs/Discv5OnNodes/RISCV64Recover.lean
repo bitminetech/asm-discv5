@@ -66,7 +66,7 @@ theorem restore_frame (entry : SaveEntry p initial base)
   rw [view_word,view_word] at keep
   exact keep.trans (saved_after (t := pushState p initial base 13) entry distinct (fun _ _ => rfl) j hj)
 
-theorem leave (o : Start p base l i d code initial) (e : Pinned p base l code initial (sitePC base 99) t)
+theorem leave (o : Start p base l i d code initial) (e : Pinned p base l code initial (sitePC base 114) t)
     (platform : ExitPlatform p initial t base) :
     ∃ v, BodyReplay base (link initial) t (exitTrace initial base) v ∧ v.mem = t.mem ∧
       Returned initial v ∧ v.regs.get? .x10 = t.regs.get? .x10 := by

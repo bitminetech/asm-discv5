@@ -75,7 +75,7 @@ inductive ChildSafety (c : Driver l i d code initial) :
         ∀ i < 4, (Discv5.Requirements.MsgField.ARM64.codeExtent u).Contains (event.1 + BitVec.ofNat 64 i))) :
       ChildSafety c .recordsField s (.recordsField (msg_field_2Events initial.pc) ys) t
   | visit {s u t j x ys}
-      (called : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 72))
+      (called : Handoff l code initial s u (childPC initial.pc .nodes_record) (sitePC initial.pc 88))
       (args : RecordArgs l i j u)
       (entry : NodesRecord.ARM64.Entry (visitLayout l i j x) u c.image)
       (env : NodesRecord.ARM64.Interface entry)
@@ -88,7 +88,7 @@ inductive ChildSafety (c : Driver l i d code initial) :
       ChildSafety c (.visit j x) s (.visit (nodes_recordEvents initial.pc) (visitLayout l i j x) ys
         (ys.wrapper u entry.request).length) t
   | retire {s u t ys}
-      (called : Handoff l code initial s u (childPC initial.pc .request_end) (sitePC initial.pc 91))
+      (called : Handoff l code initial s u (childPC initial.pc .request_end) (sitePC initial.pc 107))
       (args : EndArgs l (indexOf i) u)
       (entry : RequestEnd.ARM64.Boundary (c.retire s u))
       (run : RequestEnd.ARM64.Execution (c.retire s u) ys t)

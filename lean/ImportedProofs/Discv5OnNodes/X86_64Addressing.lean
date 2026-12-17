@@ -57,13 +57,13 @@ structure Authorized (l : Layout) (code : Address → Prop) (e : Access) : Prop 
 
 theorem authorize (o : Start l i d code initial) (k : Site) {e : Access}
     (pc : e.pc = sitePC initial.rip k)
-    (size : offsets[k.val]! + e.length ≤ 374)
+    (size : offsets[k.val]! + e.length ≤ 388)
     (reads : Operand l e.read) (writes : Operand l e.write) : Authorized l (callerCode initial).Contains e := by
   refine ⟨?_,reads,writes⟩
   intro n fit
   rw [pc,sitePC,BitVec.add_assoc,← BitVec.ofNat_add]
   apply Discv5.Bucket.X86_64.offset_in o.entry.codeValid
-  change offsets[k.val]!+n < 374
+  change offsets[k.val]!+n < 388
   omega
 
 theorem frame_access (o : Start l i d code initial) (off w : Nat) (fit : off+w ≤ 80) :

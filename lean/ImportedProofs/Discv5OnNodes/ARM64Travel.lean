@@ -24,6 +24,7 @@ variable {n j : Nat} {q : Address}
 structure Travel (s t : State) : Prop where
   sp : t.sp = s.sp
   work : t.readReg64 (.gpr 28) = s.readReg64 (.gpr 28)
+  fp : t.readReg64 (.gpr 29) = s.readReg64 (.gpr 29)
   fixed : fixedRegs t = fixedRegs s
   live : t.status = s.status
   mem : t.mem = s.mem
@@ -32,7 +33,7 @@ theorem Travel.pins {q u : Address} (step : Travel s t)
     (h : Pinned l code initial q s) (atPC : t.pc = u) :
     Pinned l code initial u t := by
   refine ⟨atPC,step.sp.trans h.sp,step.work.trans h.work,
-    step.fixed.trans h.fixed,step.live.trans h.live,?_⟩
+    step.fp.trans h.fp,step.fixed.trans h.fixed,step.live.trans h.live,?_⟩
   rw [step.mem]
   exact h.frame
 
@@ -41,7 +42,7 @@ theorem Travel.data (step : Travel s t) :
   rw [step.mem]
 
 theorem Travel.trans {u : State} (h : Travel s t) (k : Travel t u) : Travel s u :=
-  ⟨k.sp.trans h.sp,k.work.trans h.work,k.fixed.trans h.fixed,k.live.trans h.live,
+  ⟨k.sp.trans h.sp,k.work.trans h.work,k.fp.trans h.fp,k.fixed.trans h.fixed,k.live.trans h.live,
     k.mem.trans h.mem⟩
 
 end Discv5.OnNodes.ARM64

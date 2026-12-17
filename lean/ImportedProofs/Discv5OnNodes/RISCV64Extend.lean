@@ -55,7 +55,7 @@ theorem extend_rule (o : Start p base l i d code initial)
     (w : Inv p base l i d code initial .extend s) (guard : Guard p base initial s)
     (read : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (l.scratch.base+24#64))
     (write : ∀ t, Kept s t → t.mem = s.mem → Bucket.RISCV64.OrdinaryWordWrite
-      (put t .nextPC (fallPC base 98)) (requestPtr l i + 128#64) (p.physical (requestPtr l i + 128#64))) :
+      (put t .nextPC (fallPC base 113)) (requestPtr l i + 128#64) (p.physical (requestPtr l i + 128#64))) :
     Total (Step c) (Audit c) (.body .extend) s (Inv p base l i d code initial .leave) := by
   obtain ⟨h,data,req,more⟩ := w
   have pending := data.1.choose_spec.1
@@ -81,8 +81,8 @@ theorem extend_rule (o : Start p base l i d code initial)
     unfold addSecondState; exact advance_here _ _ _ _ (by decide)
   have pathC := extendDeadline_run (guard.follow keep step.mem) pin.pc addr word
     (write _ keep step.mem) align
-  obtain ⟨patch,pins⟩ := edit8 o (i.now+1000) 98 area align pin
-  rw [show fallPC base 98 = sitePC base 99 from pc_add base 98 99 _ rfl] at pins
+  obtain ⟨patch,pins⟩ := edit8 o (i.now+1000) 113 area align pin
+  rw [show fallPC base 113 = sitePC base 114 from pc_add base 113 114 _ rfl] at pins
   apply local_step (pathA.append (pathB.append pathC)) (by intro e; cases e)
   exact ⟨pins,data.extend (record_views p _) more patch⟩
 

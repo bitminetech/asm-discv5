@@ -23,18 +23,18 @@ variable {n j : Nat} {q : Address}
 
 theorem totalField_handoff (h : Pinned l code initial (sitePC initial.pc 11) s) :
     Handoff l code initial s (msg_fieldCall initial.pc s) (childPC initial.pc .msg_field) (sitePC initial.pc 13) := by
-  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fixed,h.frame⟩
+  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fp,h.fixed,h.frame⟩
 
 theorem totalItem_handoff (h : Pinned l code initial (sitePC initial.pc 13) s) :
     Handoff l code initial s (item_uintCall initial.pc s) (childPC initial.pc .item_uint) (sitePC initial.pc 16) := by
-  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fixed,h.frame⟩
+  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fp,h.fixed,h.frame⟩
 
 theorem recordsField_handoff (h : Pinned l code initial (sitePC initial.pc 18) s) :
     Handoff l code initial s (msg_field_2Call initial.pc s) (childPC initial.pc .msg_field) (sitePC initial.pc 21) := by
-  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fixed,h.frame⟩
+  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fp,h.fixed,h.frame⟩
 
 theorem loadId_handoff (h : Pinned l code initial (sitePC initial.pc 26) s) :
     Handoff l code initial s (load_beCall initial.pc s) (childPC initial.pc .load_be) (sitePC initial.pc 29) := by
-  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fixed,h.frame⟩
+  exact ⟨⟨h.sp,h.live⟩,rfl,rfl,fun _ _ => rfl,h.work,h.fp,h.fixed,h.frame⟩
 
 end Discv5.OnNodes.ARM64

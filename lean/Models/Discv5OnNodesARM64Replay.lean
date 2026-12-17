@@ -5,7 +5,7 @@ namespace Discv5.OnNodes.ARM64
 open Arm64 Discv5.Baseline
 open Discv5.Bucket.ARM64 (Access stack continuation)
 
-def callerCode (s : State) : Region := ⟨s.pc,408⟩
+def callerCode (s : State) : Region := ⟨s.pc,472⟩
 
 structure SaveEntry (s : State) : Prop where
   running : s.status = .Running

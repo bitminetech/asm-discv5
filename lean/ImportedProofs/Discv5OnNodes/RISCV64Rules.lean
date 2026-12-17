@@ -115,14 +115,14 @@ structure Entry (c : Driver p base l i d code initial) : Prop where
   setLimit_write : ∀ s, Reached c (.body .setLimit) s →
     Inv p base l i d code initial .setLimit s →
     ∀ t, Kept s t → t.mem = s.mem → ENREndpoint.RISCV64.OrdinaryWrite
-      (put t .nextPC (fallPC base 86)) (requestPtr l i + 138#64) (p.physical (requestPtr l i + 138#64)) 1
+      (put t .nextPC (fallPC base 101)) (requestPtr l i + 138#64) (p.physical (requestPtr l i + 138#64)) 1
   increase_read : ∀ s, Reached c (.body .increase) s →
     Inv p base l i d code initial .increase s →
     ∀ t, Kept s t → t.mem = s.mem → ByteRead p t (requestPtr l i + 137#64)
   increase_write : ∀ s, Reached c (.body .increase) s →
     Inv p base l i d code initial .increase s →
     ∀ t, Kept s t → t.mem = s.mem → ENREndpoint.RISCV64.OrdinaryWrite
-      (put t .nextPC (fallPC base 89)) (requestPtr l i + 137#64) (p.physical (requestPtr l i + 137#64)) 1
+      (put t .nextPC (fallPC base 104)) (requestPtr l i + 137#64) (p.physical (requestPtr l i + 137#64)) 1
   increase_after : ∀ s, Reached c (.body .increase) s →
     Inv p base l i d code initial .increase s →
     Guard p base initial (incremented p base l i s)
@@ -135,7 +135,7 @@ structure Entry (c : Driver p base l i d code initial) : Prop where
   extend_write : ∀ s, Reached c (.body .extend) s →
     Inv p base l i d code initial .extend s →
     ∀ t, Kept s t → t.mem = s.mem → Bucket.RISCV64.OrdinaryWordWrite
-      (put t .nextPC (fallPC base 98)) (requestPtr l i + 128#64) (p.physical (requestPtr l i + 128#64))
+      (put t .nextPC (fallPC base 113)) (requestPtr l i + 128#64) (p.physical (requestPtr l i + 128#64))
 
 theorem Entry.rules (h : Entry c) :
     Rules (Step c) (Audit c) (Edge i) (route i) initial (Inv p base l i d code initial) := by

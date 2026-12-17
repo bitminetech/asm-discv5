@@ -34,24 +34,24 @@ def instructions : List Instr :=
    mov 0 20,
    mov 1 19,
    .moveWide .W64 .MOVZ (r 2) 32 0,
-   .bl (-16704),
+   .bl (-16768),
    .cbz .W64 false (r 0) 80,
    add 0 (r 20) 72,
    add 1 (r 19) 72,
    .moveWide .W64 .MOVZ (r 2) 32 0,
-   .bl (-16724),
+   .bl (-16788),
    .cbz .W64 false (r 0) 60,
    mov 0 28,
    mov 1 20,
-   .bl (-6084),
+   .bl (-6148),
    mov 0 28,
    mov 1 20,
    add 2 (r 20) 72,
-   .bl (-7348),
+   .bl (-7412),
    mov 1 0,
    add 0 (r 20) 112,
    .moveWide .W64 .MOVZ (r 2) 12 0,
-   .bl (-16868),
+   .bl (-16932),
    .ldr .W64 .X64 false (r 9) (.Offset (r 28) 24),
    add 9 (r 9) 1000,
    .str .X64 (r 9) (.Offset (r 20) 128),
@@ -78,10 +78,10 @@ inductive Child where
   deriving DecidableEq
 
 def childOffset : Child → Address
-  | .equalBytes => 16608
-  | .message => 5952
-  | .send => 7200
-  | .copy => 16704
+  | .equalBytes => 16672
+  | .message => 6016
+  | .send => 7264
+  | .copy => 16768
 
 def childPC (base : Address) (child : Child) : Address := base-childOffset child
 

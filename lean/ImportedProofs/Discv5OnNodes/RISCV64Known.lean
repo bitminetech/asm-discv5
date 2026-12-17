@@ -60,7 +60,7 @@ theorem known_rule (_o : Start p base l i d code initial)
   obtain ⟨pathB,_⟩ := knownTotal_run guardA cursor.pc value
   have step := prev.trans (travel_knownTotal base ((chosen i).total.zeroExtend 64) (oldTotalState base ((chosen i).total.zeroExtend 64) s))
   have pins := step.pins h (branch_pc _ _)
-  have pick : knownTotalTarget ((chosen i).total.zeroExtend 64) = 81 := by
+  have pick : knownTotalTarget ((chosen i).total.zeroExtend 64) = 96 := by
     rw [test]; rfl
   rw [pick] at pins
   apply local_step (pathA.append pathB) (by intro e; cases e)
@@ -86,7 +86,7 @@ theorem hasTotal_rule (_o : Start p base l i d code initial)
   obtain ⟨pathB,_⟩ := knownTotal_run guardA cursor.pc value
   have step := prev.trans (travel_knownTotal base ((chosen i).total.zeroExtend 64) (oldTotalState base ((chosen i).total.zeroExtend 64) s))
   have pins := step.pins h (branch_pc _ _)
-  have pick : knownTotalTarget ((chosen i).total.zeroExtend 64) = 87 := by
+  have pick : knownTotalTarget ((chosen i).total.zeroExtend 64) = 102 := by
     have nz : (chosen i).total.zeroExtend 64 ≠ 0#64 := by
       intro bad
       apply test

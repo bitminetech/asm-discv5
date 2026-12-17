@@ -91,7 +91,7 @@ inductive ChildSafety (c : Driver p base l i d code initial) :
           (view p u).executable (fetch.1 + BitVec.ofNat 64 i))) :
       ChildSafety c .recordsField s (.recordsField (msg_field_2Events base) ys) t
   | visit {s u t j x ys}
-      (called : Handoff p base l code initial s u (childPC base .nodes_record) (sitePC base 78))
+      (called : Handoff p base l code initial s u (childPC base .nodes_record) (sitePC base 93))
       (args : RecordArgs l i j u)
       (entry : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) u c.image)
       (env : NodesRecord.RISCV64.Interface entry)
@@ -104,7 +104,7 @@ inductive ChildSafety (c : Driver p base l i d code initial) :
       ChildSafety c (.visit j x) s (.visit (nodes_recordEvents base) (visitLayout l i j x) ys
         (ys.wrapper u (childPC base .nodes_record) entry.request).length) t
   | retire {s u t ys}
-      (called : Handoff p base l code initial s u (childPC base .request_end) (sitePC base 95))
+      (called : Handoff p base l code initial s u (childPC base .request_end) (sitePC base 110))
       (args : EndArgs l (indexOf i) u)
       (entry : RequestEnd.RISCV64.Boundary (c.retire s u))
       (run : RequestEnd.RISCV64.Execution (c.retire s u) ys t)

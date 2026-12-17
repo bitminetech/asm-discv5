@@ -23,38 +23,38 @@ variable {n j : Nat} {q : Address}
 
 theorem travel_selectRequest (base : Address) (s : State) :
     Travel s (selectRequestState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_activeLookup (base word : Address) (s : State) :
     Travel s (activeLookupState base word s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_makeHeader (base : Address) (s : State) :
     Travel s (makeHeaderState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_readOffset (base word : Address) (s : State) :
     Travel s (readOffsetState base word s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_origin (base : Address) (s : State) :
     Travel s (originState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_readSpan (base word : Address) (s : State) :
     Travel s (readSpanState base word s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_getLimit (base : Address) (s : State) :
     Travel s (getLimitState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_childSpan (base word : Address) (s : State) :
     Travel s (childSpanState base word s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem travel_repeatChild (base : Address) (s : State) :
     Travel s (repeatChildState base s) := by
-  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 end Discv5.OnNodes.ARM64

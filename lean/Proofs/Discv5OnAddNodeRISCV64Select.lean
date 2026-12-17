@@ -97,7 +97,7 @@ theorem send_node {l : Layout} {p : Placement} {s : Machine} {base stop : Addres
     rw [registerStep,fallPC,pc_add _ 47 48 _ rfl] at run
     exact run
   have r48 : BodyReplay base stop e [mark base 48] (sendNode l base s) :=
-    call (region e ke rfl) 48 49 (read_put _ _ _) .addNode (-7848) rfl rfl rfl aligned
+    call (region e ke rfl) 48 49 (read_put _ _ _) .addNode (-7880) rfl rfl rfl aligned
       (region _ (kept_put ke .nextPC _ rfl) rfl).compressed
   exact ⟨r43.append (r44.append (r45.append (r46.append (r47.append r48)))),
     kept_put (kept_put (kept_put ke .nextPC _ rfl) .x1 _ rfl) .PC _ rfl⟩

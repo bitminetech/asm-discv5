@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.ARM64Registers
 import ImportedProofs.Discv5OnNodes.ARM64StageView
 import ImportedProofs.Discv5OnNodes.EndMembers
 import ImportedProofs.Discv5OnNodes.Aligned
@@ -45,14 +46,10 @@ structure Calls (c : Driver l i d code initial)
   rows : (activeRow (reader initial) l i).map lookupKeys =
     (activeRow (reader other) l i).map lookupKeys
   publicImage : PublicImage c other
-  decoder : ∀ j x s s', Reached c (.visit j x) s → Reached c' (.visit j x) s' →
-    ∀ (e : NodesRecord.ARM64.Entry (visitLayout l i j x) (nodes_recordCall initial.pc s) c.image)
-      (f : NodesRecord.ARM64.Entry (visitLayout l i j x) (nodes_recordCall other.pc s') c'.image),
-      NodesRecord.ARM64.Interface e → NodesRecord.ARM64.Interface f →
-      ∀ r, e.item = some r → r.wire.size ≤ 300 →
-        initial.mem.read64 ((visitLayout l i j x).item.base+8#64) = other.mem.read64 ((visitLayout l i j x).item.base+8#64) ∧
-        Crypto.ARM64.Imported.CPUProjection (nodes_recordCall initial.pc s) =
-          Crypto.ARM64.Imported.CPUProjection (nodes_recordCall other.pc s')
+  fixed : fixedRegs initial = fixedRegs other
+  offset : ∀ j x, OnNodes.Child i.query j x →
+    ∀ r : NodesRecord.Descriptor (visitLayout l i j x), r.wire.size ≤ 300 →
+      initial.mem.read64 ((visitLayout l i j x).item.base+8#64) = other.mem.read64 ((visitLayout l i j x).item.base+8#64)
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
     RequestEnd.ARM64.Choices (c.retire s (request_endCall initial.pc s))
       (c'.retire s' (request_endCall other.pc s'))
@@ -65,8 +62,8 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
     (record_views initial) (record_views other)
   apply compare_steps (g.refined left) (g'.refined right)
   intro op s e t s' f t' first second
-  obtain ⟨one,pre,a⟩ := first
-  obtain ⟨two,pre',b⟩ := second
+  obtain ⟨one,⟨pre,atVisit⟩,a⟩ := first
+  obtain ⟨two,⟨pre',atVisit'⟩,b⟩ := second
   by_cases visit : ∃ j x, op = .visit j x
   · obtain ⟨j,x,rfl⟩ := visit
     cases one with
@@ -84,10 +81,13 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have secondTable := g'.table_at b h'
         rw [req] at firstTable
         have tables := firstTable.trans ((calls.table.before _ _ _).trans secondTable.symm)
-        have data := calls.decoder j x s s' pre pre' en en' env env'
-        have load := fun r hit small =>
-          let ctx : DecoderContext en en' := ⟨(data r hit small).2,g.stage_view g' calls.publicImage a b h h'⟩
-          And.intro (data r hit small).1 (ctx.complete (routing_public tables) agree)
+        have data := calls.offset j x a.1
+        have regs := visit_registers (l := l) (i := i) (d := d) (d' := d') (code := code)
+          (j := j) (x := x) (initial := initial) (other := other) (s := s) (s' := s')
+          atVisit atVisit' calls.fixed same.start
+        have load := fun (r : NodesRecord.Descriptor (visitLayout l i j x)) (_ : en.item = some r) small =>
+          let ctx : DecoderContext en en' := ⟨regs,g.stage_view g' calls.publicImage a b h h'⟩
+          And.intro (data r small) (ctx.complete (routing_public tables) agree)
         rw [show nodes_recordEvents initial.pc = nodes_recordEvents other.pc by rw [same.start]]
         exact pair_record calls.image (h.pc.trans ((congrArg (fun p => childPC p .nodes_record) same.start).trans h'.pc.symm)) env env' src dst req load _ run run'
   by_cases retire : op = .retire

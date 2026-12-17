@@ -152,105 +152,105 @@ theorem childSpan_run {initial s : State} {addr word : Address} (entry : SaveEnt
     (Discv5.Action.ARM64.add_gpr initial.pc t66 (.gpr 20) (.gpr 20) (.gpr 9)) rfl rfl
   exact ⟨r65.append (r66),c67⟩
 
-def repeatChildTrace (base : Address) : List Access := [mark base 72]
+def repeatChildTrace (base : Address) : List Access := [mark base 88]
 
 def repeatChildState (base : Address) (s : State) :=
   let t73 := s.setPC (sitePC base 62)
   t73
 
 theorem repeatChild_run {initial s : State} (entry : SaveEntry initial)
-    (cur : Cursor initial 72 s) :
+    (cur : Cursor initial 88 s) :
     Replay initial.pc (continuation initial) s (repeatChildTrace initial.pc) (repeatChildState initial.pc s) ∧
       Cursor initial 62 (repeatChildState initial.pc s) := by
-  obtain ⟨r72,c73⟩ := cur.jumpAt (j := 62) entry (-40) rfl rfl
+  obtain ⟨r72,c73⟩ := cur.jumpAt (j := 62) entry (-104) rfl rfl
   exact ⟨r72,c73⟩
 
-def fiveTrace (base : Address) : List Access := [mark base 75]
+def fiveTrace (base : Address) : List Access := [mark base 91]
 
 def fiveState (base : Address) (s : State) :=
-  let t76 := update s 9 (5) (sitePC base 76)
+  let t76 := update s 9 (5) (sitePC base 92)
   t76
 
 theorem five_run {initial s : State} (entry : SaveEntry initial)
-    (cur : Cursor initial 75 s) :
+    (cur : Cursor initial 91 s) :
     Replay initial.pc (continuation initial) s (fiveTrace initial.pc) (fiveState initial.pc s) ∧
-      Cursor initial 76 (fiveState initial.pc s) := by
-  obtain ⟨r75,c76⟩ := cur.reg (j := 76) entry 9 (5)
+      Cursor initial 92 (fiveState initial.pc s) := by
+  obtain ⟨r75,c76⟩ := cur.reg (j := 92) entry 9 (5)
     (rfl) rfl rfl
   exact ⟨r75,c76⟩
 
-def oneTrace (base : Address) : List Access := [mark base 78]
+def oneTrace (base : Address) : List Access := [mark base 94]
 
 def oneState (base : Address) (s : State) :=
-  let t79 := update s 10 (1) (sitePC base 79)
+  let t79 := update s 10 (1) (sitePC base 95)
   t79
 
 theorem one_run {initial s : State} (entry : SaveEntry initial)
-    (cur : Cursor initial 78 s) :
+    (cur : Cursor initial 94 s) :
     Replay initial.pc (continuation initial) s (oneTrace initial.pc) (oneState initial.pc s) ∧
-      Cursor initial 79 (oneState initial.pc s) := by
-  obtain ⟨r78,c79⟩ := cur.reg (j := 79) entry 10 (1)
+      Cursor initial 95 (oneState initial.pc s) := by
+  obtain ⟨r78,c79⟩ := cur.reg (j := 95) entry 10 (1)
     (rfl) rfl rfl
   exact ⟨r78,c79⟩
 
-def afterEndTrace (base : Address) : List Access := [mark base 91]
+def afterEndTrace (base : Address) : List Access := [mark base 107]
 
 def afterEndState (base : Address) (s : State) :=
-  let t92 := s.setPC (sitePC base 95)
+  let t92 := s.setPC (sitePC base 111)
   t92
 
 theorem afterEnd_run {initial s : State} (entry : SaveEntry initial)
-    (cur : Cursor initial 91 s) :
+    (cur : Cursor initial 107 s) :
     Replay initial.pc (continuation initial) s (afterEndTrace initial.pc) (afterEndState initial.pc s) ∧
-      Cursor initial 95 (afterEndState initial.pc s) := by
-  obtain ⟨r91,c92⟩ := cur.jumpAt (j := 95) entry (16) rfl rfl
+      Cursor initial 111 (afterEndState initial.pc s) := by
+  obtain ⟨r91,c92⟩ := cur.jumpAt (j := 111) entry (16) rfl rfl
   exact ⟨r91,c92⟩
 
-def readNowTrace (base addr : Address) : List Access := [⟨sitePC base 92,some (addr,8),none⟩]
+def readNowTrace (base addr : Address) : List Access := [⟨sitePC base 108,some (addr,8),none⟩]
 
 def readNowState (base word : Address) (s : State) :=
-  let t93 := update s 9 word (sitePC base 93)
+  let t93 := update s 9 word (sitePC base 109)
   t93
 
 theorem readNow_run {initial s : State} {addr word : Address} (entry : SaveEntry initial)
-    (cur : Cursor initial 92 s)
+    (cur : Cursor initial 108 s)
     (location : s.readReg64 (.gpr 28) + 24#64 = addr)
     (value : s.mem.read64 addr = word)
     (grant : s.mem.canRead addr 8 = true) :
     Replay initial.pc (continuation initial) s (readNowTrace initial.pc addr) (readNowState initial.pc word s) ∧
-      Cursor initial 93 (readNowState initial.pc word s) := by
-  obtain ⟨r92,c93⟩ := cur.load (j := 93) entry 9 28 24 addr word  (by decide) location value rfl rfl grant
+      Cursor initial 109 (readNowState initial.pc word s) := by
+  obtain ⟨r92,c93⟩ := cur.load (j := 109) entry 9 28 24 addr word  (by decide) location value rfl rfl grant
   exact ⟨r92,c93⟩
 
-def addSecondTrace (base : Address) : List Access := [mark base 93]
+def addSecondTrace (base : Address) : List Access := [mark base 109]
 
 def addSecondState (base : Address) (s : State) :=
-  let t94 := update s 9 (s.readReg64 (.gpr 9) + 1000) (sitePC base 94)
+  let t94 := update s 9 (s.readReg64 (.gpr 9) + 1000) (sitePC base 110)
   t94
 
 theorem addSecond_run {initial s : State} (entry : SaveEntry initial)
-    (cur : Cursor initial 93 s) :
+    (cur : Cursor initial 109 s) :
     Replay initial.pc (continuation initial) s (addSecondTrace initial.pc) (addSecondState initial.pc s) ∧
-      Cursor initial 94 (addSecondState initial.pc s) := by
-  obtain ⟨r93,c94⟩ := cur.reg (j := 94) entry 9 (s.readReg64 (.gpr 9) + 1000)
+      Cursor initial 110 (addSecondState initial.pc s) := by
+  obtain ⟨r93,c94⟩ := cur.reg (j := 110) entry 9 (s.readReg64 (.gpr 9) + 1000)
     (add_imm initial.pc s (.gpr 9) (.gpr 9) 1000) rfl rfl
   exact ⟨r93,c94⟩
 
-def extendDeadlineTrace (base addr : Address) : List Access := [⟨sitePC base 94,none,some (addr,8)⟩]
+def extendDeadlineTrace (base addr : Address) : List Access := [⟨sitePC base 110,none,some (addr,8)⟩]
 
 def extendDeadlineState (base addr word : Address) (s : State) :=
-  let t95 := putWord s (sitePC base 95) addr word
+  let t95 := putWord s (sitePC base 111) addr word
   t95
 
 theorem extendDeadline_run {initial s : State} {addr word : Address} (entry : SaveEntry initial)
-    (cur : Cursor initial 94 s)
+    (cur : Cursor initial 110 s)
     (location : s.readReg64 (.gpr 19) + 128#64 = addr)
     (value : s.readReg64 (.gpr 9) = word)
     (grant : s.mem.canWrite addr 8 = true)
     (sep : ∀ z < 8, ¬(callerCode initial).Contains (addr + BitVec.ofNat 64 z)) :
     Replay initial.pc (continuation initial) s (extendDeadlineTrace initial.pc addr) (extendDeadlineState initial.pc addr word s) ∧
-      Cursor initial 95 (extendDeadlineState initial.pc addr word s) := by
-  obtain ⟨r94,c95⟩ := cur.store (j := 95) entry 9 19 128 addr word location value rfl rfl grant sep
+      Cursor initial 111 (extendDeadlineState initial.pc addr word s) := by
+  obtain ⟨r94,c95⟩ := cur.store (j := 111) entry 9 19 128 addr word location value rfl rfl grant sep
   exact ⟨r94,c95⟩
 
 end Discv5.OnNodes.ARM64

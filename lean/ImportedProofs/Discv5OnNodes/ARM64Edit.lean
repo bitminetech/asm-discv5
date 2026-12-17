@@ -53,7 +53,7 @@ theorem edit1 (o : Start l i d code initial) (w : Word) (next : Address)
   have patch : Store l (reserve l code) s.mem (putOctet s next q (w.truncate 8)).mem q 1 w :=
     RequestDispatch.ARM64.store1 s.mem q w
   have keep := write_hold o.envelope area patch
-  exact ⟨patch,⟨rfl,h.sp,h.work,h.fixed,h.live,
+  exact ⟨patch,⟨rfl,h.sp,h.work,h.fp,h.fixed,h.live,
     fun z hit => (keep z hit).trans (h.frame z hit)⟩⟩
 
 theorem edit8 (o : Start l i d code initial) (w : Word) (next : Address)
@@ -64,7 +64,7 @@ theorem edit8 (o : Start l i d code initial) (w : Word) (next : Address)
   have patch : Store l (reserve l code) s.mem (putWord s next q w).mem q 8 w :=
     RequestDispatch.ARM64.store8 s.mem q w
   have keep := write_hold o.envelope area patch
-  exact ⟨patch,⟨rfl,h.sp,h.work,h.fixed,h.live,
+  exact ⟨patch,⟨rfl,h.sp,h.work,h.fp,h.fixed,h.live,
     fun z hit => (keep z hit).trans (h.frame z hit)⟩⟩
 
 end Discv5.OnNodes.ARM64

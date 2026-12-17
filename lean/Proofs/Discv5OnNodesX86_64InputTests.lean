@@ -19,7 +19,7 @@ theorem sub_zf (a b : Address) (flags : Flags) : (Flags.sub .q a b flags).zf = (
 
 open Discv5.ChallengeFind.X86_64 (relative)
 
-def idSizeNext (flag : Address) : Site := if !(flag == 8#64) then 90 else 10
+def idSizeNext (flag : Address) : Site := if !(flag == 8#64) then 95 else 10
 
 def idSizeTrace (base q : Address) :=
   [readEvent base 8 (q+72) 8,event base 9]
@@ -29,7 +29,7 @@ def idSizeState (base flag : Address) (s : Cpu) :=
 
 theorem idSize_run {initial s : Cpu} {q flag : Address} (entry : SaveEntry initial)
     (cur : Cursor initial 8 s) (arg : s.regs.r15 = q) (word : s.mem.readSize .q (q+72) = flag)
-    (valid : canonical (sitePC initial.rip 90) = true) :
+    (valid : canonical (sitePC initial.rip 95) = true) :
     Replay initial.rip (continuation initial) s (idSizeTrace initial.rip q) (idSizeState initial.rip flag s) ∧
       Cursor initial (idSizeNext flag) (idSizeState initial.rip flag s) := by
   let t : Cpu := {s with flags := Flags.sub .q flag 8 s.flags, rip := sitePC initial.rip 9}
@@ -44,11 +44,11 @@ theorem idSize_run {initial s : Cpu} {q flag : Address} (entry : SaveEntry initi
     simp only [observe,Discv5.NodeAdd.X86_64.observe,relative_addr,addr,cur.pc,Size.bytes]
   have ct : Cursor initial 9 t := ⟨rfl,cur.live,cur.image⟩
   have z : Cc.ne.eval t.flags = (!(flag == 8#64)) := congrArg Bool.not (sub_zf flag 8 s.flags)
-  have after := ct.selectAt (yes := 90) (no := 10) entry 6 .ne 331 (!(flag == 8#64)) rfl z rfl rfl valid
+  have after := ct.selectAt (yes := 95) (no := 10) entry 6 .ne 345 (!(flag == 8#64)) rfl z rfl rfl valid
   exact ⟨(cur.instruction entry effect obs).append after.1,after.2⟩
 
 
-def kindNext (flag : Address) : Site := if !(flag == 2#64) then 90 else 25
+def kindNext (flag : Address) : Site := if !(flag == 2#64) then 95 else 25
 
 def kindTrace (base q : Address) :=
   [readEvent base 23 (q+0) 8,event base 24]
@@ -58,7 +58,7 @@ def kindState (base flag : Address) (s : Cpu) :=
 
 theorem kind_run {initial s : Cpu} {q flag : Address} (entry : SaveEntry initial)
     (cur : Cursor initial 23 s) (arg : s.regs.rax = q) (word : s.mem.readSize .q (q+0) = flag)
-    (valid : canonical (sitePC initial.rip 90) = true) :
+    (valid : canonical (sitePC initial.rip 95) = true) :
     Replay initial.rip (continuation initial) s (kindTrace initial.rip q) (kindState initial.rip flag s) ∧
       Cursor initial (kindNext flag) (kindState initial.rip flag s) := by
   let t : Cpu := {s with flags := Flags.sub .q flag 2 s.flags, rip := sitePC initial.rip 24}
@@ -73,7 +73,7 @@ theorem kind_run {initial s : Cpu} {q flag : Address} (entry : SaveEntry initial
     simp only [observe,Discv5.NodeAdd.X86_64.observe,relative_addr,addr,cur.pc,Size.bytes]
   have ct : Cursor initial 24 t := ⟨rfl,cur.live,cur.image⟩
   have z : Cc.ne.eval t.flags = (!(flag == 2#64)) := congrArg Bool.not (sub_zf flag 2 s.flags)
-  have after := ct.selectAt (yes := 90) (no := 25) entry 6 .ne 265 (!(flag == 2#64)) rfl z rfl rfl valid
+  have after := ct.selectAt (yes := 95) (no := 25) entry 6 .ne 279 (!(flag == 2#64)) rfl z rfl rfl valid
   exact ⟨(cur.instruction entry effect obs).append after.1,after.2⟩
 
 

@@ -76,7 +76,7 @@ theorem inactive_run {p : Placement} {s : Machine} {base stop answer : Address}
   split <;> rename_i test <;> simp only [test,if_true] at path <;> exact path
 
 def itemsNext (pos endAt : Address) : SiteIndex :=
-  if decide (endAt.toNat ≤ pos.toNat) then 79 else 69
+  if decide (endAt.toNat ≤ pos.toNat) then 94 else 69
 
 def itemsState (base pos endAt : Address) (s : Machine) :=
   branchState s (sitePC base (itemsNext pos endAt))
@@ -88,12 +88,12 @@ theorem items_run {p : Placement} {s : Machine} {base stop pos endAt : Address}
     (pc : s.regs.get? .PC = some (sitePC base 68)) (count : s.regs.get? .x18 = some pos) (bound : s.regs.get? .x19 = some endAt) :
     BodyReplay base stop s (itemsTrace base) (itemsState base pos endAt s) ∧
       Kept s (itemsState base pos endAt s) := by
-  have edge : sitePC base 68 + ((30) : BitVec 13).signExtend 64 = sitePC base 79 :=
-    pc_add base 68 79 _ rfl
+  have edge : sitePC base 68 + ((60) : BitVec 13).signExtend 64 = sitePC base 94 :=
+    pc_add base 68 94 _ rfl
   have fall : fallPC base 68 = sitePC base 69 := pc_add base 68 69 _ rfl
   have next := region _ (kept_put (.refl s) .nextPC (fallPC base 68) rfl) rfl
   have path := branch_register (region _ (.refl s) rfl) 68 pc next.compressed
-    (.Regidx 18) (.Regidx 19) (30) .BGEU rfl pos endAt count bound (by rw [edge]; exact site_even next 79)
+    (.Regidx 18) (.Regidx 19) (60) .BGEU rfl pos endAt count bound (by rw [edge]; exact site_even next 94)
   dsimp only at path
   have pick : branchTaken .BGEU pos endAt = decide (endAt.toNat ≤ pos.toNat) := by
     simp [branchTaken,zopz0zKzJ_u,Sail.BitVec.toNatInt]
@@ -102,22 +102,22 @@ theorem items_run {p : Placement} {s : Machine} {base stop pos endAt : Address}
   unfold itemsState itemsNext
   split <;> rename_i test <;> simp only [test,if_true] at path <;> exact path
 
-def knownTotalTarget (answer : Address) : SiteIndex := if (!(answer == 0#64)) then 87 else 81
-def knownTotalTrace (base : Address) := [mark base 80]
+def knownTotalTarget (answer : Address) : SiteIndex := if (!(answer == 0#64)) then 102 else 96
+def knownTotalTrace (base : Address) := [mark base 95]
 def knownTotalState (base answer : Address) (s : Machine) := branchState s (sitePC base (knownTotalTarget answer))
 
 theorem knownTotal_run {p : Placement} {s : Machine} {base stop answer : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 80))
+    (pc : s.regs.get? .PC = some (sitePC base 95))
     (arg : s.regs.get? .x5 = some answer) :
     BodyReplay base stop s (knownTotalTrace base) (knownTotalState base answer s) ∧ Kept s (knownTotalState base answer s) := by
-  have edge : sitePC base 80 + ((22) : BitVec 13).signExtend 64 = sitePC base 87 :=
-    pc_add base 80 87 _ rfl
-  have fall : fallPC base 80 = sitePC base 81 := pc_add base 80 81 _ rfl
-  have next := region _ (kept_put (.refl s) .nextPC (fallPC base 80) rfl) rfl
-  have path := branch_register (region _ (.refl s) rfl) 80 pc next.compressed
+  have edge : sitePC base 95 + ((22) : BitVec 13).signExtend 64 = sitePC base 102 :=
+    pc_add base 95 102 _ rfl
+  have fall : fallPC base 95 = sitePC base 96 := pc_add base 95 96 _ rfl
+  have next := region _ (kept_put (.refl s) .nextPC (fallPC base 95) rfl) rfl
+  have path := branch_register (region _ (.refl s) rfl) 95 pc next.compressed
     (.Regidx 5) (.Regidx 0) (22) .BNE rfl answer 0#64 arg rfl
-    (by rw [edge]; exact site_even next 87)
+    (by rw [edge]; exact site_even next 102)
   dsimp only at path
   have pick : branchTaken .BNE answer 0#64 = (!(answer == 0#64)) := by
     simp [branchTaken,bne]
@@ -127,24 +127,24 @@ theorem knownTotal_run {p : Placement} {s : Machine} {base stop answer : Address
   split <;> rename_i test <;> simp only [test,if_true] at path <;> exact path
 
 def atCapNext (pos endAt : Address) : SiteIndex :=
-  if decide (endAt.toNat ≤ pos.toNat) then 84 else 83
+  if decide (endAt.toNat ≤ pos.toNat) then 99 else 98
 
 def atCapState (base pos endAt : Address) (s : Machine) :=
   branchState s (sitePC base (atCapNext pos endAt))
 
-def atCapTrace (base : Address) := [mark base 82]
+def atCapTrace (base : Address) := [mark base 97]
 
 theorem atCap_run {p : Placement} {s : Machine} {base stop pos endAt : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 82)) (count : s.regs.get? .x23 = some pos) (bound : s.regs.get? .x5 = some endAt) :
+    (pc : s.regs.get? .PC = some (sitePC base 97)) (count : s.regs.get? .x23 = some pos) (bound : s.regs.get? .x5 = some endAt) :
     BodyReplay base stop s (atCapTrace base) (atCapState base pos endAt s) ∧
       Kept s (atCapState base pos endAt s) := by
-  have edge : sitePC base 82 + ((6) : BitVec 13).signExtend 64 = sitePC base 84 :=
-    pc_add base 82 84 _ rfl
-  have fall : fallPC base 82 = sitePC base 83 := pc_add base 82 83 _ rfl
-  have next := region _ (kept_put (.refl s) .nextPC (fallPC base 82) rfl) rfl
-  have path := branch_register (region _ (.refl s) rfl) 82 pc next.compressed
-    (.Regidx 23) (.Regidx 5) (6) .BGEU rfl pos endAt count bound (by rw [edge]; exact site_even next 84)
+  have edge : sitePC base 97 + ((6) : BitVec 13).signExtend 64 = sitePC base 99 :=
+    pc_add base 97 99 _ rfl
+  have fall : fallPC base 97 = sitePC base 98 := pc_add base 97 98 _ rfl
+  have next := region _ (kept_put (.refl s) .nextPC (fallPC base 97) rfl) rfl
+  have path := branch_register (region _ (.refl s) rfl) 97 pc next.compressed
+    (.Regidx 23) (.Regidx 5) (6) .BGEU rfl pos endAt count bound (by rw [edge]; exact site_even next 99)
   dsimp only at path
   have pick : branchTaken .BGEU pos endAt = decide (endAt.toNat ≤ pos.toNat) := by
     simp [branchTaken,zopz0zKzJ_u,Sail.BitVec.toNatInt]
@@ -153,22 +153,22 @@ theorem atCap_run {p : Placement} {s : Machine} {base stop pos endAt : Address}
   unfold atCapState atCapNext
   split <;> rename_i test <;> simp only [test,if_true] at path <;> exact path
 
-def positiveTarget (answer : Address) : SiteIndex := if (!(answer == 0#64)) then 86 else 85
-def positiveTrace (base : Address) := [mark base 84]
+def positiveTarget (answer : Address) : SiteIndex := if (!(answer == 0#64)) then 101 else 100
+def positiveTrace (base : Address) := [mark base 99]
 def positiveState (base answer : Address) (s : Machine) := branchState s (sitePC base (positiveTarget answer))
 
 theorem positive_run {p : Placement} {s : Machine} {base stop answer : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 84))
+    (pc : s.regs.get? .PC = some (sitePC base 99))
     (arg : s.regs.get? .x5 = some answer) :
     BodyReplay base stop s (positiveTrace base) (positiveState base answer s) ∧ Kept s (positiveState base answer s) := by
-  have edge : sitePC base 84 + ((6) : BitVec 13).signExtend 64 = sitePC base 86 :=
-    pc_add base 84 86 _ rfl
-  have fall : fallPC base 84 = sitePC base 85 := pc_add base 84 85 _ rfl
-  have next := region _ (kept_put (.refl s) .nextPC (fallPC base 84) rfl) rfl
-  have path := branch_register (region _ (.refl s) rfl) 84 pc next.compressed
+  have edge : sitePC base 99 + ((6) : BitVec 13).signExtend 64 = sitePC base 101 :=
+    pc_add base 99 101 _ rfl
+  have fall : fallPC base 99 = sitePC base 100 := pc_add base 99 100 _ rfl
+  have next := region _ (kept_put (.refl s) .nextPC (fallPC base 99) rfl) rfl
+  have path := branch_register (region _ (.refl s) rfl) 99 pc next.compressed
     (.Regidx 5) (.Regidx 0) (6) .BNE rfl answer 0#64 arg rfl
-    (by rw [edge]; exact site_even next 86)
+    (by rw [edge]; exact site_even next 101)
   dsimp only at path
   have pick : branchTaken .BNE answer 0#64 = (!(answer == 0#64)) := by
     simp [branchTaken,bne]
@@ -178,24 +178,24 @@ theorem positive_run {p : Placement} {s : Machine} {base stop answer : Address}
   split <;> rename_i test <;> simp only [test,if_true] at path <;> exact path
 
 def needMoreNext (pos endAt : Address) : SiteIndex :=
-  if decide (pos.toNat < endAt.toNat) then 96 else 91
+  if decide (pos.toNat < endAt.toNat) then 111 else 106
 
 def needMoreState (base pos endAt : Address) (s : Machine) :=
   branchState s (sitePC base (needMoreNext pos endAt))
 
-def needMoreTrace (base : Address) := [mark base 90]
+def needMoreTrace (base : Address) := [mark base 105]
 
 theorem needMore_run {p : Placement} {s : Machine} {base stop pos endAt : Address}
     (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
-    (pc : s.regs.get? .PC = some (sitePC base 90)) (count : s.regs.get? .x6 = some pos) (bound : s.regs.get? .x5 = some endAt) :
+    (pc : s.regs.get? .PC = some (sitePC base 105)) (count : s.regs.get? .x6 = some pos) (bound : s.regs.get? .x5 = some endAt) :
     BodyReplay base stop s (needMoreTrace base) (needMoreState base pos endAt s) ∧
       Kept s (needMoreState base pos endAt s) := by
-  have edge : sitePC base 90 + ((16) : BitVec 13).signExtend 64 = sitePC base 96 :=
-    pc_add base 90 96 _ rfl
-  have fall : fallPC base 90 = sitePC base 91 := pc_add base 90 91 _ rfl
-  have next := region _ (kept_put (.refl s) .nextPC (fallPC base 90) rfl) rfl
-  have path := branch_register (region _ (.refl s) rfl) 90 pc next.compressed
-    (.Regidx 6) (.Regidx 5) (16) .BLTU rfl pos endAt count bound (by rw [edge]; exact site_even next 96)
+  have edge : sitePC base 105 + ((16) : BitVec 13).signExtend 64 = sitePC base 111 :=
+    pc_add base 105 111 _ rfl
+  have fall : fallPC base 105 = sitePC base 106 := pc_add base 105 106 _ rfl
+  have next := region _ (kept_put (.refl s) .nextPC (fallPC base 105) rfl) rfl
+  have path := branch_register (region _ (.refl s) rfl) 105 pc next.compressed
+    (.Regidx 6) (.Regidx 5) (16) .BLTU rfl pos endAt count bound (by rw [edge]; exact site_even next 111)
   dsimp only at path
   have pick : branchTaken .BLTU pos endAt = decide (pos.toNat < endAt.toNat) := by
     apply Bool.eq_iff_iff.mpr

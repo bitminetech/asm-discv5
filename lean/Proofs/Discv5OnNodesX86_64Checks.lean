@@ -47,7 +47,7 @@ theorem forLookup_run {initial s : Cpu} {slot : Address} {v : BitVec 8} (entry :
   exact ⟨a.append path.1,path.2⟩
 
 def itemsNext (pos endAt : Address) : Site :=
-  if decide (endAt.toNat ≤ pos.toNat) then 66 else 57
+  if decide (endAt.toNat ≤ pos.toNat) then 71 else 57
 
 def itemsState (base pos endAt : Address) (s : Cpu) :=
   {s with flags := Flags.sub .q pos endAt s.flags, rip := sitePC base (itemsNext pos endAt)}
@@ -56,7 +56,7 @@ def itemsTrace (base : Address) := [event base 55,event base 56]
 
 theorem items_run {initial s : Cpu} {pos endAt : Address} (entry : SaveEntry initial)
     (cur : Cursor initial 55 s) (count : s.regs.rbp = pos) (bound : s.regs.r12 = endAt)
-    (valid : canonical (sitePC initial.rip 66) = true) :
+    (valid : canonical (sitePC initial.rip 71) = true) :
     Replay initial.rip (continuation initial) s (itemsTrace initial.rip) (itemsState initial.rip pos endAt s) ∧
       Cursor initial (itemsNext pos endAt) (itemsState initial.rip pos endAt s) := by
   let t : Cpu := {s with flags := Flags.sub .q pos endAt s.flags, rip := sitePC initial.rip 56}
@@ -73,7 +73,7 @@ theorem items_run {initial s : Cpu} {pos endAt : Address} (entry : SaveEntry ini
     by_cases h : pos.toNat < endAt.toNat
     · simp [h,Nat.not_le_of_gt h]
     · simp [h,Nat.le_of_not_gt h]
-  have path := ct.selectAt (yes := 66) (no := 57) entry 2 .ae (30) _ rfl test rfl rfl valid
+  have path := ct.selectAt (yes := 71) (no := 57) entry 2 .ae (44) _ rfl test rfl rfl valid
   exact ⟨(cur.instruction entry effect obs).append path.1,path.2⟩
 
 end Discv5.OnNodes.X86_64

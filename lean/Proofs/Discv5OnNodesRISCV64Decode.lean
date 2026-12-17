@@ -39,7 +39,7 @@ theorem decode_site (m : Machine) (compressed : (currentlyEnabled .Ext_Zca).run 
     site.encoding.decode.run m = .ok site.instr m := by
   obtain ⟨mulAvailable, zmmul⟩ := zmmul
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
     simp only [storeSite, loadSite, Encoding.decode]
     first | unfold encdec_compressed_backwards | unfold encdec_backwards
@@ -53,7 +53,7 @@ theorem decode_site (m : Machine) (compressed : (currentlyEnabled .Ext_Zca).run 
 theorem scalar_of_site {site : Site} (member : site ∈ sites) :
     execute site.instr = executeScalar site.scalar := by
   simp only [sites, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals rfl
 
 inductive Child where
@@ -71,11 +71,11 @@ def childOffset : Child → BitVec 64
 def childAtOffset : Nat → Option Child
   | 42 => some .msg_field
   | 50 => some .item_uint
-  | 62 => some .msg_field
-  | 86 => some .load_be
-  | 100 => some .request_match
-  | 214 => some .nodes_record
-  | 266 => some .request_end
+  | 64 => some .msg_field
+  | 90 => some .load_be
+  | 104 => some .request_match
+  | 248 => some .nodes_record
+  | 300 => some .request_end
   | _ => none
 
 def callSiteMatches (site : Site) : Bool :=
@@ -83,10 +83,10 @@ def callSiteMatches (site : Site) : Bool :=
   | some child, .JAL (displacement, .Regidx dst) =>
     dst == 1 && BitVec.ofNat 64 site.offset + displacement.signExtend 64 == -childOffset child
   | none, .JAL (delta, .Regidx dst) =>
-    dst == 0 && ((site.offset == 218 && delta.signExtend 64 == (-28 : BitVec 64)) ||
-      (site.offset == 270 && delta.signExtend 64 == (14 : BitVec 64)))
+    dst == 0 && ((site.offset == 252 && delta.signExtend 64 == (-58 : BitVec 64)) ||
+      (site.offset == 304 && delta.signExtend 64 == (14 : BitVec 64)))
   | none, .JALR (offset, .Regidx src, .Regidx dst) =>
-    site.offset == 312 && offset == 0 && src == 1 && dst == 0
+    site.offset == 346 && offset == 0 && src == 1 && dst == 0
   | none, _ => true
   | some _, _ => false
 

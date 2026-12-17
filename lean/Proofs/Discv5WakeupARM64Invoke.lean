@@ -50,9 +50,9 @@ theorem invoke_action {base stop : Address} {s : State} (cursor : Cursor base st
     rfl
   have at31 : Cursor base stop 31 c := at30.advance rfl rfl rfl
   have jump : (program base).evalInst instructions[31]! c = after := by
-    change writeAt c 30 (c.pc + 4#64) (c.pc + (-12316#64)) = _
+    change writeAt c 30 (c.pc + 4#64) (c.pc + (-12380#64)) = _
     rw [at31.here, site_advance]
-    change writeAt c 30 (actionResume base) (sitePC base 31 + (-12316#64)) = _
+    change writeAt c 30 (actionResume base) (sitePC base 31 + (-12380#64)) = _
     rw [action_target]
     rfl
   have ra := cursor.step ea (event:=plain base 28)

@@ -108,13 +108,13 @@ theorem call_action {p : Placement} {initial s : Machine} {base : Address}
     rw [← site]
     exact (read_put_other _ _ _ _ (by decide)).trans cursor.pc
   have next : u.regs.get? .nextPC = some (resume base) := by rw [← fall]; exact read_put _ _ _
-  let imm : BitVec 21 := -10742
+  let imm : BitVec 21 := -10774
   have lands : base + 102#64 + imm.signExtend 64 = target base := target_at_call base
   have effect : (executeScalar (siteAt 33).scalar).run u =
       .ok (.Retire_Success ()) (put (put s .nextPC (target base)) .x1 (resume base)) := by
     have run := Discv5.Bucket.RISCV64.jump_link imm _ _ pc next (lands.symm ▸ aligned)
       (entry.platform.profile u f.stable).1
-    change (Discv5.Bucket.RISCV64.executeScalar (.JAL (-10742, .Regidx 1))).run _ = _
+    change (Discv5.Bucket.RISCV64.executeScalar (.JAL (-10774, .Regidx 1))).run _ = _
     rw [lands] at run
     simpa only [u, prepared, put_replace] using run
   have nextPC : (put (put s .nextPC (target base)) .x1 (resume base)).regs.get? .nextPC = some (target base) :=

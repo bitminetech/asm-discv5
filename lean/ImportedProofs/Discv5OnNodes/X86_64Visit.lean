@@ -35,6 +35,11 @@ variable {c : Driver l i d code initial}
 
 open Reference.MsgField (subtreeRecords)
 
+theorem x86_stage {a b : Arm64.Memory} (arch : l.isa = .x86_64) :
+    StageStep l i j x a b := by
+  intro arm
+  cases arch.symm.trans arm
+
 theorem visit_rule (o : Start l i d code initial)
     (hit : OnNodes.Child i.query j x)
     (w : Inv l i d code initial (.visit j x) s) (guard : Guard initial s)
@@ -43,13 +48,14 @@ theorem visit_rule (o : Start l i d code initial)
       Nonempty (NodesRecord.X86_64.VisitHost (visitLayout l i j x) (nodes_recordCall initial.rip s) c.image parsed)) :
     Total (Step c) (Audit auth c) (.visit j x) s (Inv l i d code initial (.again (j + subtreeRecords x))) := by
   obtain ⟨h,⟨amount,loop,prior,source⟩,row⟩ := w
-  have call : Handoff l code initial s (nodes_recordCall initial.rip s) (childPC initial.rip .nodes_record) (sitePC initial.rip 65) :=
+  have call : Handoff l code initial s (nodes_recordCall initial.rip s) (childPC initial.rip .nodes_record) (sitePC initial.rip 70) :=
     visit_handoff o h
   have arg : RecordArgs l i j (nodes_recordCall initial.rip s) := visit_args row h
   have cursor := visit_cursor o row h
   have path := nodes_record_call o.entry (h.cursor o guard) (o.child _)
   rw [h.sp] at path
-  have atCall := loop.keep (record_views (nodes_recordCall initial.rip s)) call.setup.same
+  generalize activation : nodes_recordCall initial.rip s = start at call arg cursor path access host
+  have atCall := loop.keep (record_views start) call.setup.same
   obtain ⟨parsed,fields⟩ := atCall.sources.fields j x hit
   obtain ⟨services⟩ := host parsed
   let e := record_entry o.envelope atCall.space o.arch (loop.geom _ _ hit)
@@ -66,12 +72,12 @@ theorem visit_rule (o : Start l i d code initial)
       visit_interface o.envelope atCall.space atCall.core access
     have out := visit_checked o.envelope atCall.space atCall.core env child
     obtain ⟨pins,regs,rest,append⟩ := out.next o loop call cursor hit
-    have before := source.keep loop (record_views (nodes_recordCall initial.rip s)) call.setup.same
-    exact ⟨.visit call arg entry env child rfl,pins,⟨_,rest,prior.trans append,
+    have before := source.keep loop (record_views _) call.setup.same
+    exact ⟨.visit call arg entry env child activation.symm,pins,⟨_,rest,prior.trans append,
       before.next atCall hit (record_views t')
-        (request_unique entry.init (record_views (nodes_recordCall initial.rip s)))
+        (request_unique entry.init (record_views _))
         (result := NodesRecord.X86_64.expected entry) rfl out.post out.lookup
         (child.applied out.post.same)
-        (by intro arm; have eq := o.arch.symm.trans arm; cases eq)⟩,regs⟩
+        (x86_stage o.arch)⟩,regs⟩
 
 end Discv5.OnNodes.X86_64

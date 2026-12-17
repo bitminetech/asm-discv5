@@ -27,7 +27,7 @@ variable {u : State}
 variable {c : RequestEnd.ARM64.Driver l (closing l i d (reader s) s.mem) (directory l (closing l i d (reader s) s.mem) d s.mem) (queued l d s.mem) (borrow l code) u} {amount : Nat}
 
 theorem end_entry (o : Start l i d code initial)
-    (call : Handoff l code initial s u (childPC initial.pc .request_end) (sitePC initial.pc 91))
+    (call : Handoff l code initial s u (childPC initial.pc .request_end) (sitePC initial.pc 107))
     (arg : EndArgs l (indexOf i) u)
     (h : Pending l i (withUsed d amount) code (reader s) s.mem)
     (host : RequestEnd.ARM64.PongHost c) :
@@ -61,10 +61,10 @@ theorem end_entry (o : Start l i d code initial)
     before := h.close call.setup.same }
 
 theorem end_post {ys}
-    (call : Handoff l code initial s u (childPC initial.pc .request_end) (sitePC initial.pc 91))
+    (call : Handoff l code initial s u (childPC initial.pc .request_end) (sitePC initial.pc 107))
     (env : RequestEnd.ARM64.Boundary c)
     (run : RequestEnd.ARM64.Execution c ys t) :
-    Pinned l code initial (sitePC initial.pc 91) t ∧
+    Pinned l code initial (sitePC initial.pc 107) t ∧
     RequestEnd.Outcome l (directory l (closing l i d (reader s) s.mem) d s.mem) (queued l d s.mem) (borrow l code)
       u.mem t.mem (RequestEnd.reference (closing l i d (reader s) s.mem)) ∧
     RequestEnd.ARM64.Settlement c ys t := by

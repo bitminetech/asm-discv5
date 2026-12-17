@@ -15,7 +15,7 @@ def wrapperRead (s : Cpu) (a : Address) : Prop :=
 structure Entry (g : Grants) (extent : Nat) (s : Cpu) : Prop where
   frame : FrameEntry s
   action : Discv5.Action.X86_64.Entry g extent (actionBoundary s)
-  codeBelow : 10784 ≤ s.rip.toNat
+  codeBelow : 10800 ≤ s.rip.toNat
   execCode : ∀ addr, (callerCode s).Contains addr → g.executable addr ∧ canonical addr = true
   privateStack : ∀ addr, (stack s).Contains addr → g.readable addr ∧ g.writable addr ∧ canonical addr = true
   readIncoming : ∀ addr, (returnSlot s).Contains addr → g.readable addr ∧ canonical addr = true

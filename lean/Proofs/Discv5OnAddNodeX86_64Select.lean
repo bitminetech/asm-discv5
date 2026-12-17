@@ -60,7 +60,7 @@ theorem send_node {initial s : Cpu} {l : Layout} (entry : SaveEntry initial)
   obtain ⟨r27,c28⟩ := cursor.moveAt (j := 28) entry .rdi .r15 3 rfl rfl
   obtain ⟨r28,c29⟩ := c28.leaAt (j := 29) entry .rsi .r15 2264 7 rfl rfl
   obtain ⟨r29,c30⟩ := c29.moveAt (j := 30) entry .rdx .r12 3 rfl rfl
-  have r30 := c30.call (j := 31) entry .addNode (-8051) rfl rfl rfl valid
+  have r30 := c30.call (j := 31) entry .addNode (-8067) rfl rfl rfl valid
   have full := r27.append (r28.append (r29.append r30))
   have link : s.regs.rsp-8#64 = l.childSP := by
     have eq := Layout.savedSP l

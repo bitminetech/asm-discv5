@@ -63,7 +63,7 @@ theorem restore_frame (o : Start l i d code initial)
       have endAt : (initial.regs.rsp + BitVec.ofNat 64 j).toNat < (own l).base.toNat + 16 := bad.2
       omega
 
-theorem leave (o : Start l i d code initial) (e : Pinned l code initial (sitePC initial.rip 90) t)
+theorem leave (o : Start l i d code initial) (e : Pinned l code initial (sitePC initial.rip 95) t)
     (guard : Guard initial t) :
     ∃ v, Replay initial.rip (continuation initial) t (finishTrace initial) v ∧ v.mem = t.mem ∧
       Returned initial v ∧ v.regs.rax = t.regs.rax := by

@@ -16,7 +16,7 @@ theorem fetch_image {base : Address} {m : Memory} (loaded : ImageLoaded base m) 
   simpa only [Program.fetchMem,aligned,if_pos,executable,word] using decoded i
 
 def callSites : List (Site × Child × Address) :=
-  [(24,.equalBytes,-16704), (29,.equalBytes,-16724), (33,.message,-6084), (37,.send,-7348), (41,.copy,-16868)]
+  [(24,.equalBytes,-16768), (29,.equalBytes,-16788), (33,.message,-6148), (37,.send,-7412), (41,.copy,-16932)]
 
 theorem calls_complete (i : Site) :
     childAt i = (callSites.find? (fun binding => binding.1 == i)).map (fun binding => binding.2.1) := by

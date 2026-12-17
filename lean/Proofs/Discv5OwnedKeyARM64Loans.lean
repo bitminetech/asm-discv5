@@ -15,7 +15,7 @@ def nameAddress (s : State) (i : Candidate) : Address :=
 
 theorem metadata_base (s : State) : (metadata s).base = s.pc + 128#64 := rfl
 
-theorem names_base (s : State) : (names s).base = s.pc - 15760#64 := by
+theorem names_base (s : State) : (names s).base = s.pc - 15824#64 := by
   rw [BitVec.sub_eq_add_neg]
   rfl
 
@@ -29,13 +29,13 @@ theorem metadata_valid {s : State} (entry : Entry s) : (metadata s).Valid := by
 
 theorem names_valid {s : State} (entry : Entry s) : (names s).Valid := by
   change (names s).base.toNat + 33 ≤ 2^64
-  rw [names_base, BitVec.toNat_sub_of_le (by have lo := entry.calleeBelow; change 15760 ≤ s.pc.toNat; omega)]
-  change s.pc.toNat - 15760 + 33 ≤ 2^64
+  rw [names_base, BitVec.toNat_sub_of_le (by have lo := entry.calleeBelow; change 15824 ≤ s.pc.toNat; omega)]
+  change s.pc.toNat - 15824 + 33 ≤ 2^64
   have hi := s.pc.isLt
   omega
 
 theorem callee_nat {s : State} (entry : Entry s) :
-    (target s.pc).toNat = s.pc.toNat - 0x4600 := BitVec.toNat_sub_of_le entry.calleeBelow
+    (target s.pc).toNat = s.pc.toNat - 0x4640 := BitVec.toNat_sub_of_le entry.calleeBelow
 
 theorem callee_valid {s : State} (entry : Entry s) : (calleeCode s).Valid := by
   change (target s.pc).toNat + 44 ≤ 2^64

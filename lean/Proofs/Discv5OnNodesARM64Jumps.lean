@@ -34,14 +34,14 @@ theorem request_match_jump {initial s : State} (entry : SaveEntry initial) (atCa
       ((s.writeReg64 .lr (sitePC initial.pc 34)).setPC (childPC initial.pc .request_match)) :=
   atCall.call (j := 34) entry .request_match (-7988) rfl rfl rfl
 
-theorem nodes_record_jump {initial s : State} (entry : SaveEntry initial) (atCall : Cursor initial 71 s) :
-    Replay initial.pc (continuation initial) s [mark initial.pc 71]
-      ((s.writeReg64 .lr (sitePC initial.pc 72)).setPC (childPC initial.pc .nodes_record)) :=
-  atCall.call (j := 72) entry .nodes_record (-764) rfl rfl rfl
+theorem nodes_record_jump {initial s : State} (entry : SaveEntry initial) (atCall : Cursor initial 87 s) :
+    Replay initial.pc (continuation initial) s [mark initial.pc 87]
+      ((s.writeReg64 .lr (sitePC initial.pc 88)).setPC (childPC initial.pc .nodes_record)) :=
+  atCall.call (j := 88) entry .nodes_record (-828) rfl rfl rfl
 
-theorem request_end_jump {initial s : State} (entry : SaveEntry initial) (atCall : Cursor initial 90 s) :
-    Replay initial.pc (continuation initial) s [mark initial.pc 90]
-      ((s.writeReg64 .lr (sitePC initial.pc 91)).setPC (childPC initial.pc .request_end)) :=
-  atCall.call (j := 91) entry .request_end (-4568) rfl rfl rfl
+theorem request_end_jump {initial s : State} (entry : SaveEntry initial) (atCall : Cursor initial 106 s) :
+    Replay initial.pc (continuation initial) s [mark initial.pc 106]
+      ((s.writeReg64 .lr (sitePC initial.pc 107)).setPC (childPC initial.pc .request_end)) :=
+  atCall.call (j := 107) entry .request_end (-4632) rfl rfl rfl
 
 end Discv5.OnNodes.ARM64

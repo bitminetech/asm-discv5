@@ -90,8 +90,8 @@ theorem probe {auth : Authority} {initial s : Cpu} (callee : CheckedCompare) (en
     have offLoad' : Replay initial.rip (continuation initial) a [readEvent initial.rip 14 row 1] b := by
       change Replay initial.rip (continuation initial) a [readEvent initial.rip 14 (s.regs.r12 + 0#64) 1] b at offLoad
       rwa [ready.row, BitVec.add_zero] at offLoad
-    obtain ⟨namesLEA, c16⟩ := at15.ripLeaAt (j := 16) entry .rsi (-14712#64) rfl rfl
-    let c := movePC b .rsi (sitePC initial.rip 16 + (-14712#64)) (sitePC initial.rip 16)
+    obtain ⟨namesLEA, c16⟩ := at15.ripLeaAt (j := 16) entry .rsi (-14728#64) rfl rfl
+    let c := movePC b .rsi (sitePC initial.rip 16 + (-14728#64)) (sitePC initial.rip 16)
     have at16 : Cursor initial 16 c := c16
     obtain ⟨nameAdd, c17⟩ := at16.addRegistersAt (j := 17) entry .rsi .rax rfl rfl
     obtain ⟨setKey, c18⟩ := c17.moveAt (j := 18) entry .rdi .rbx 3 rfl rfl
@@ -100,8 +100,8 @@ theorem probe {auth : Authority} {initial s : Cpu} (callee : CheckedCompare) (en
     let e := movePC d .rdi d.regs.rbx (sitePC initial.rip 18)
     let f := movePC e .rdx e.regs.rbp (sitePC initial.rip 19)
     have at19 : Cursor initial 19 f := c19
-    have nameBase : sitePC initial.rip 16 + (-14712#64) = (names initial).base := by
-      change initial.rip + 56#64 + (-14712#64) = initial.rip + (-14656#64)
+    have nameBase : sitePC initial.rip 16 + (-14728#64) = (names initial).base := by
+      change initial.rip + 56#64 + (-14728#64) = initial.rip + (-14672#64)
       rw [BitVec.add_assoc]
       rfl
     have begin : c.regs.rax = BitVec.ofNat 64 (start i) := by
@@ -111,7 +111,7 @@ theorem probe {auth : Authority} {initial s : Cpu} (callee : CheckedCompare) (en
       simp only [Nat.add_zero] at same
       rw [same, start_word]
     have endName : f.regs.rsi = nameAddress initial i := by
-      change (sitePC initial.rip 16 + (-14712#64)) + c.regs.rax = _
+      change (sitePC initial.rip 16 + (-14728#64)) + c.regs.rax = _
       rw [nameBase, begin]
       rfl
     obtain ⟨g, call, c20, stack, value, keep⟩ :=

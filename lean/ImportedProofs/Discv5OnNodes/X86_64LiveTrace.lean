@@ -69,7 +69,8 @@ theorem record_trace (pc : s.rip = t.rip) (ca : NodesRecord.X86_64.Interface e) 
       have same : NodesRecord.X86_64.SameInput e f :=
         ⟨data.regs,pc,eq,request,data.table,data.rows,data.used,data.authorities⟩
       obtain ⟨nested,wrap⟩ := (links.recordCall.publicTrace _ _ _ _ e f ca cb same).1 ha hb u w left right
-      exact ⟨wrap,.inl nested,links.recordCall.disclosure _ _ _ _ e f ca cb same ha hb u w left right⟩
+      exact ⟨wrap,.inl nested,links.recordCall.disclosure _ _ _ _ e f ca cb same ha hb u w left right,
+        .inl (links.recordCall.publicTrace _ _ _ _ e f ca cb same).2⟩
   · exact large_trace pc first second big len left right
 
 end Discv5.OnNodes.X86_64

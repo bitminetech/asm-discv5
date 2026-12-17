@@ -20,7 +20,7 @@ theorem node_jump {p : Placement} {s : Machine} {base stop : Address}
     (aligned : Sail.BitVec.access (childPC base .equalBytes) 0 = 0#1) :
     BodyReplay base stop s [mark base 28]
       (called s (childPC base .equalBytes) (sitePC base 29)) :=
-  call (region _ (Kept.refl _) rfl) 28 29 pc .equalBytes (-14570) rfl rfl rfl aligned
+  call (region _ (Kept.refl _) rfl) 28 29 pc .equalBytes (-14602) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 theorem endpoint_jump {p : Placement} {s : Machine} {base stop : Address}
@@ -29,7 +29,7 @@ theorem endpoint_jump {p : Placement} {s : Machine} {base stop : Address}
     (aligned : Sail.BitVec.access (childPC base .equalBytes) 0 = 0#1) :
     BodyReplay base stop s [mark base 33]
       (called s (childPC base .equalBytes) (sitePC base 34)) :=
-  call (region _ (Kept.refl _) rfl) 33 34 pc .equalBytes (-14588) rfl rfl rfl aligned
+  call (region _ (Kept.refl _) rfl) 33 34 pc .equalBytes (-14620) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 theorem message_jump {p : Placement} {s : Machine} {base stop : Address}
@@ -38,7 +38,7 @@ theorem message_jump {p : Placement} {s : Machine} {base stop : Address}
     (aligned : Sail.BitVec.access (childPC base .message) 0 = 0#1) :
     BodyReplay base stop s [mark base 37]
       (called s (childPC base .message) (sitePC base 38)) :=
-  call (region _ (Kept.refl _) rfl) 37 38 pc .message (-5222) rfl rfl rfl aligned
+  call (region _ (Kept.refl _) rfl) 37 38 pc .message (-5254) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 theorem send_jump {p : Placement} {s : Machine} {base stop : Address}
@@ -47,7 +47,7 @@ theorem send_jump {p : Placement} {s : Machine} {base stop : Address}
     (aligned : Sail.BitVec.access (childPC base .send) 0 = 0#1) :
     BodyReplay base stop s [mark base 41]
       (called s (childPC base .send) (sitePC base 42)) :=
-  call (region _ (Kept.refl _) rfl) 41 42 pc .send (-6354) rfl rfl rfl aligned
+  call (region _ (Kept.refl _) rfl) 41 42 pc .send (-6386) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 theorem nonce_jump {p : Placement} {s : Machine} {base stop : Address}
@@ -56,7 +56,7 @@ theorem nonce_jump {p : Placement} {s : Machine} {base stop : Address}
     (aligned : Sail.BitVec.access (childPC base .copy) 0 = 0#1) :
     BodyReplay base stop s [mark base 45]
       (called s (childPC base .copy) (sitePC base 46)) :=
-  call (region _ (Kept.refl _) rfl) 45 46 pc .copy (-14670) rfl rfl rfl aligned
+  call (region _ (Kept.refl _) rfl) 45 46 pc .copy (-14702) rfl rfl rfl aligned
     (region _ (kept_put (Kept.refl _) .nextPC _ rfl) rfl).compressed
 
 end Discv5.RequestsResend.RISCV64

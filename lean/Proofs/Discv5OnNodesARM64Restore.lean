@@ -42,7 +42,7 @@ theorem AfterCursor.instruction {initial s t : State} {i : Site} (entry : SaveEn
   rw [event] at step
   exact step
 
-def restoreSite (n : Nat) : Site := ⟨(95 + n) % 102, Nat.mod_lt _ (by decide)⟩
+def restoreSite (n : Nat) : Site := ⟨(111 + n) % 118, Nat.mod_lt _ (by decide)⟩
 
 def restoreAccess (s : State) (n : Nat) : Access :=
   ⟨sitePC s.pc (restoreSite n), some (Discv5.Bucket.ARM64.slot (privateSP s) (2 * (5 - n)), 16), none⟩
@@ -69,10 +69,10 @@ private theorem restore_encoding (n : Nat) (hn : n < 5) :
 private theorem restore_advance (base : Address) (n : Nat) (hn : n < 5) :
     sitePC base (restoreSite n) + 4#64 = sitePC base (restoreSite (n + 1)) := by
   apply site_edge
-  have sites : (95 + (n + 1)) % 102 = (95 + n) % 102 + 1 := by
-    rw [Nat.mod_eq_of_lt (by omega : 95 + n < 102), Nat.mod_eq_of_lt (by omega : 95 + (n + 1) < 102)]
+  have sites : (111 + (n + 1)) % 118 = (111 + n) % 118 + 1 := by
+    rw [Nat.mod_eq_of_lt (by omega : 111 + n < 118), Nat.mod_eq_of_lt (by omega : 111 + (n + 1) < 118)]
     omega
-  change BitVec.ofNat 64 (4 * ((95+n)%102))+4#64 = BitVec.ofNat 64 (4 * ((95+(n+1))%102))
+  change BitVec.ofNat 64 (4 * ((111+n)%118))+4#64 = BitVec.ofNat 64 (4 * ((111+(n+1))%118))
   rw [sites,show 4#64 = BitVec.ofNat 64 4 from rfl,← BitVec.ofNat_add]
   congr 1
 
@@ -139,7 +139,7 @@ private theorem restore_step {initial first : State} (entry : SaveEntry initial)
     simp only [State.setPC, State.writeReg64, old]
   exact ⟨cursor.instruction entry effect obs, rfl, live, stable.2.symm ▸ cursor.saved, stable.1.trans cursor.sp⟩
 
-theorem popBody {initial first : State} (entry : SaveEntry initial) (cursor : AfterCursor initial 95 first) (n : Nat)
+theorem popBody {initial first : State} (entry : SaveEntry initial) (cursor : AfterCursor initial 111 first) (n : Nat)
     (within : n ≤ 5) :
     Replay initial.pc (continuation initial) first (restoreTrace initial n) (restoreBody initial first n) ∧
       AfterCursor initial (restoreSite n) (restoreBody initial first n) := by
@@ -151,14 +151,14 @@ theorem popBody {initial first : State} (entry : SaveEntry initial) (cursor : Af
     exact ⟨prefixRun.append one, last⟩
 
 def finishTrace (s : State) : List Access :=
-  restoreTrace s 5 ++ [⟨sitePC s.pc 100, some (privateSP s, 16), none⟩, ⟨sitePC s.pc 101, none, none⟩]
+  restoreTrace s 5 ++ [⟨sitePC s.pc 116, some (privateSP s, 16), none⟩, ⟨sitePC s.pc 117, none, none⟩]
 
 def returnReady (initial s : State) : State :=
   (((s.writeReg64 .sp initial.sp).writeReg64 (.gpr 29) (initial.readReg64 (.gpr 29))).writeReg64
-    .lr (continuation initial)).setPC (sitePC initial.pc 101)
+    .lr (continuation initial)).setPC (sitePC initial.pc 117)
 
-private theorem topPair {initial s : State} (entry : SaveEntry initial) (cursor : AfterCursor initial 100 s) :
-    Replay initial.pc (continuation initial) s [⟨sitePC initial.pc 100, some (privateSP initial, 16), none⟩]
+private theorem topPair {initial s : State} (entry : SaveEntry initial) (cursor : AfterCursor initial 116 s) :
+    Replay initial.pc (continuation initial) s [⟨sitePC initial.pc 116, some (privateSP initial, 16), none⟩]
       (returnReady initial s) := by
   have aligned : s.spAligned = true := sp_aligned (by rw [cursor.sp]; exact stack_aligned entry)
   have left : s.mem.canRead s.sp 8 = true := by
@@ -169,7 +169,7 @@ private theorem topPair {initial s : State} (entry : SaveEntry initial) (cursor 
   have right : s.mem.canRead (s.sp + 8#64) 8 = true := by
     rw [cursor.sp]
     exact cursor.saved.grants 1 (by decide)
-  have effect : (program initial.pc).evalInst instructions[100]! s = returnReady initial s := by
+  have effect : (program initial.pc).evalInst instructions[116]! s = returnReady initial s := by
     change (program initial.pc).evalInst (.ldp .W64 false (.gpr 29) .lr (.PostIndex .sp 96)) s = _
     change (if !s.spAligned then _ else _) = _
     rw [aligned]
@@ -196,17 +196,17 @@ private theorem topPair {initial s : State} (entry : SaveEntry initial) (cursor 
       (spilled initial).read64 ((privateSP initial) + 8#64) at sb
     rw [restoreSP, cursor.sp, sa, sb, a, b]
     change _ = _
-    have pc := site_edge initial.pc 100 101 4#64 (by decide)
+    have pc := site_edge initial.pc 116 117 4#64 (by decide)
     unfold returnReady
     exact congrArg (fun x : Address => (((s.writeReg64 .sp initial.sp).writeReg64 (.gpr 29)
       (initial.readReg64 (.gpr 29))).writeReg64 .lr (continuation initial)).setPC x) (cursor.pc.symm ▸ pc)
-  have obs : observe s instructions[100]! = ⟨sitePC initial.pc 100, some ((privateSP initial), 16), none⟩ := by
+  have obs : observe s instructions[116]! = ⟨sitePC initial.pc 116, some ((privateSP initial), 16), none⟩ := by
     change (⟨s.pc, some (s.sp, 16), none⟩ : Access) = _
     rw [cursor.pc, cursor.sp]
   exact cursor.instruction entry effect obs
 
 theorem finish {initial first : State} (entry : SaveEntry initial)
-    (cursor : AfterCursor initial 95 first) :
+    (cursor : AfterCursor initial 111 first) :
     ∃ t, Replay initial.pc (continuation initial) first (finishTrace initial) t ∧
       t.pc = continuation initial ∧ t.sp = initial.sp ∧ t.status = .Running ∧
       t.mem = first.mem ∧ t.readReg64 .x0 = first.readReg64 .x0 ∧ (∀ r : BitVec 5, 19 ≤ r.toNat → r.toNat ≤ 30 → t.readReg64 (.gpr r) = initial.readReg64 (.gpr r)) ∧ t.readReg64 (.gpr 18) = first.readReg64 (.gpr 18) ∧
@@ -215,11 +215,11 @@ theorem finish {initial first : State} (entry : SaveEntry initial)
   let mid := restoreBody initial first 5
   let prepared := returnReady initial mid
   let t := prepared.setPC (continuation initial)
-  have c29 : AfterCursor initial 100 mid := restored
+  have c29 : AfterCursor initial 116 mid := restored
   have top := topPair entry c29
-  have lastStep : (program initial.pc).evalInst instructions[101]! prepared = t := by
+  have lastStep : (program initial.pc).evalInst instructions[117]! prepared = t := by
     rfl
-  have last := retire_at (current := prepared) entry 101 c29.saved.loaded cursor.live rfl lastStep
+  have last := retire_at (current := prepared) entry 117 c29.saved.loaded cursor.live rfl lastStep
   refine ⟨t, prefixRun.append (top.append last), rfl, rfl, cursor.live, rfl, rfl, ?_, rfl, rfl⟩
   intro r lo hi
   have saved : r = 19#5 ∨ r = 20#5 ∨ r = 21#5 ∨ r = 22#5 ∨ r = 23#5 ∨ r = 24#5 ∨

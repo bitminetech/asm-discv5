@@ -36,12 +36,12 @@ theorem advance_rule (o : Start l i d code initial)
     (w : Inv l i d code initial (.advance j x) s) (guard : Guard initial s)
     (read : s.mem.canRead ((OnPong.location l i.query j)+24#64) 8 = true) :
     Total (Step c) (Audit c) (.body (.advance j)) s (Inv l i d code initial (.visit j x)) := by
-  obtain ⟨h,scan,row⟩ := w
+  obtain ⟨h,scan,row,flags⟩ := w
   have span : s.mem.read64 ((OnPong.location l i.query j)+24#64) = (num (subtreeRecords x)) :=
     scan.choose_spec.1.sources.spans j x hit
   obtain ⟨pathA,curA⟩ := getChild_run o.entry (h.cursor o guard)
   have start : Travel s (update s 24 (s.readReg64 (.gpr 22) + (s.readReg64 (.gpr 20) <<< 5)) (sitePC initial.pc 65)) :=
-    ⟨rfl,rfl,rfl,rfl,rfl⟩
+    ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
   have addr : (update s 24 (s.readReg64 (.gpr 22) + (s.readReg64 (.gpr 20) <<< 5)) (sitePC initial.pc 65)).readReg64 (.gpr 24) = (OnPong.location l i.query j) := by
     change s.readReg64 (.gpr 22) + (s.readReg64 (.gpr 20) <<< 5) = _
     rw [row.index,row.origin,location_eq]
@@ -49,7 +49,7 @@ theorem advance_rule (o : Start l i d code initial)
   have step := start.trans (travel_childSpan initial.pc (num (subtreeRecords x)) (update s 24 (s.readReg64 (.gpr 22) + (s.readReg64 (.gpr 20) <<< 5)) (sitePC initial.pc 65)))
   have pins := step.pins h curB.pc
   apply local_step (pathA.append pathB) (by intro e; cases e)
-  refine ⟨pins,scan,⟨⟨?_,?_,?_,?_,?_,?_⟩,?_⟩⟩
+  refine ⟨pins,scan,⟨⟨?_,?_,?_,?_,?_,?_⟩,?_,flags⟩⟩
   · exact row.request
   · change s.readReg64 (.gpr 20) + (num (subtreeRecords x)) = _; rw [row.index,num_add]
   · exact row.limit

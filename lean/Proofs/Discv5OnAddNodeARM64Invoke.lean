@@ -65,7 +65,7 @@ theorem invoke_run (post : CopyResume l s t) (v : l.Valid) (h : HeaderEntry l s)
   obtain ⟨r29,c30⟩ := c29.reg (j := 30) h.save 2 l.output.base (by
     exact (add_gpr s.pc _ .x2 (.gpr 28) .x2).trans
       (congrArg (fun value => (State.writeReg64 _ .x2 (value+2264#64)).advancePC) post.work)) rfl rfl
-  have r30 := c30.call (j := 31) h.save .decode (-16680) rfl rfl rfl
+  have r30 := c30.call (j := 31) h.save .decode (-16744) rfl rfl rfl
   have full := r23.append (r24.append (r25.append (r26.append (r27.append (r28.append (r29.append r30))))))
   simp only [invoke,update,putWord,State.setPC,State.setMem,State.writeReg64] at full ⊢
   exact full

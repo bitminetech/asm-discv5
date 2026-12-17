@@ -26,9 +26,9 @@ theorem metadata_valid {p : Placement} {s : Machine} {base : Address} (entry : E
 
 theorem names_valid {p : Placement} {s : Machine} {base : Address} (entry : Entry p s base) :
     (names base).Valid := by
-  change (base + (-13808#64)).toNat + 33 ≤ 2^64
-  rw [← BitVec.sub_eq_add_neg, BitVec.toNat_sub_of_le (by have lo := entry.calleeBelow; change 13808 ≤ base.toNat; omega)]
-  change base.toNat - 13808 + 33 ≤ 2^64
+  change (base + (-13840#64)).toNat + 33 ≤ 2^64
+  rw [← BitVec.sub_eq_add_neg, BitVec.toNat_sub_of_le (by have lo := entry.calleeBelow; change 13840 ≤ base.toNat; omega)]
+  change base.toNat - 13840 + 33 ≤ 2^64
   have high := base.isLt
   omega
 

@@ -94,8 +94,8 @@ theorem probe {initial s : State} (callee : CheckedCompare) (entry : Entry initi
       (by decide) (by decide) off grant rfl rfl
     let b := writeAt a 9 ((a.mem.read8 row).zeroExtend 64) (sitePC initial.pc 15)
     have at15 : Cursor initial 15 b := c15
-    obtain ⟨namesADR, c16⟩ := at15.adrAt (j := 16) entry 1 (-15820#64) (by decide) rfl rfl
-    let c := writeAt b 1 (sitePC initial.pc 15 + (-15820#64)) (sitePC initial.pc 16)
+    obtain ⟨namesADR, c16⟩ := at15.adrAt (j := 16) entry 1 (-15884#64) (by decide) rfl rfl
+    let c := writeAt b 1 (sitePC initial.pc 15 + (-15884#64)) (sitePC initial.pc 16)
     have at16 : Cursor initial 16 c := c16
     obtain ⟨nameAdd, c17⟩ := at16.addRegsAt (j := 17) entry 1 .x1 (.gpr 9) (by decide) rfl rfl
     obtain ⟨setKey, c18⟩ := c17.moveAt (j := 18) entry 0 19 (by decide) (by decide) rfl rfl
@@ -104,9 +104,9 @@ theorem probe {initial s : State} (callee : CheckedCompare) (entry : Entry initi
     let e := writeAt d 0 (d.readReg64 (.gpr 19)) (sitePC initial.pc 18)
     let f := writeAt e 2 (e.readReg64 (.gpr 20)) (sitePC initial.pc 19)
     have at19 : Cursor initial 19 f := c19
-    have nameBase : sitePC initial.pc 15 + (-15820#64) = (names initial).base := by
+    have nameBase : sitePC initial.pc 15 + (-15884#64) = (names initial).base := by
       rw [names_base, BitVec.sub_eq_add_neg]
-      change initial.pc + 60#64 + (-15820#64) = _
+      change initial.pc + 60#64 + (-15884#64) = _
       rw [BitVec.add_assoc]
       rfl
     have begin : c.readReg64 (.gpr 9) = BitVec.ofNat 64 (start i) := by
@@ -118,7 +118,7 @@ theorem probe {initial s : State} (callee : CheckedCompare) (entry : Entry initi
     have endName : f.readReg64 .x1 = nameAddress initial i := by
       change c.readReg64 .x1 + c.readReg64 (.gpr 9) = _
       rw [begin]
-      change sitePC initial.pc 15 + (-15820#64) + BitVec.ofNat 64 (start i) = _
+      change sitePC initial.pc 15 + (-15884#64) + BitVec.ofNat 64 (start i) = _
       rw [nameBase]
       rfl
     obtain ⟨g, call, c20, result, preserve⟩ := call_compare callee entry at19 i ready.key endName ready.length matchSize
