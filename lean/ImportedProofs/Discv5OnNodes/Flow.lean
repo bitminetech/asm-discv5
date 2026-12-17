@@ -28,7 +28,7 @@ inductive Local where
   | activate
   | prepare
   | inspect
-  | advance
+  | advance (j : Nat)
   | again
   | known
   | setLimit
@@ -104,7 +104,7 @@ inductive Edge (i : Input) : Phase → Op → Phase → Prop where
       Edge i (.inspect j) (.body .inspect) (.advance j x)
   | finished : Edge i (.inspect (stop i.query)) (.body .inspect) .known
   | advance (j : Nat) (x : Item) (hit : Child i.query j x) :
-      Edge i (.advance j x) (.body .advance) (.visit j x)
+      Edge i (.advance j x) (.body (.advance j)) (.visit j x)
   | visit (j : Nat) (x : Item) (hit : Child i.query j x) :
       Edge i (.visit j x) (.visit j x) (.again (j + subtreeRecords x))
   | again (j : Nat) : Edge i (.again j) (.body .again) (.inspect j)

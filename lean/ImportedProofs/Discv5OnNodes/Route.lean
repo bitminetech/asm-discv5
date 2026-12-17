@@ -11,7 +11,7 @@ set_option maxRecDepth 24000
 set_option maxHeartbeats 2800000
 
 def consume (v : Visit) : List Op :=
-  [.body .inspect,.body .advance,.visit v.index v.item,.body .again]
+  [.body .inspect,.body (.advance v.index),.visit v.index v.item,.body .again]
 
 def walk (i : Input) :=
   (visits (start i.query) ((entries i.query).getD [])).flatMap consume ++ [.body .inspect]
