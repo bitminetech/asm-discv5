@@ -35,7 +35,7 @@ theorem setup_probe {initial : State}
     Preserved l code s.mem t.mem := by
   have effect := probe_effect (s := s) initial.pc l.scratch.base
     (field_header (off := 13096) v (by decide) code)
-  obtain ⟨scratch,kept⟩ := header_write (off := 13096) v sep (by decide) effect
+  obtain ⟨scratch,kept⟩ := header_write (off := 13096) v sep (by decide) (by decide) effect
   have outside := header_outside (off := 13096) v sep (by decide)
   obtain ⟨path,dest⟩ := probe_header entry cur live.work grant
     (fun k hk z hz h => outside k hk z hz (image _ h))

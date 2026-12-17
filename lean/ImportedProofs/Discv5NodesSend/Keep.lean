@@ -76,6 +76,7 @@ structure KeptBytes (l : Layout) (i : Input) (r : Request) (code : Address → P
   fields : readBytes w (Reply.payload l).base (response r).payload.length = (response r).payload
   saved : SameBytes n w (outer l)
   image : ∀ q, code q → w.read8 q = m.read8 q
+  retained : ∀ q, SendMessage.Retained l q → w.read8 q = m.read8 q
 
 theorem retained (g : Space l i r code) (data : Reply.Before m l i)
     (save : SaveFrame l code m n) (same : PartialFrame l code r n w)
@@ -85,7 +86,7 @@ theorem retained (g : Space l i r code) (data : Reply.Before m l i)
     apply protected_data g
     intro q d area st free
     exact (same _ area st free).trans (save _ area (g.data d).2.1)
-  refine ⟨preserved,OnTalkReq.before g.inner.valid data preserved,?_,⟨g.outer_valid,?_⟩,?_⟩
+  refine ⟨preserved,OnTalkReq.before g.inner.valid data preserved,?_,⟨g.outer_valid,?_⟩,?_,?_⟩
   · apply List.ext_getElem
     · rw [readBytes_length]
     intro j hj _
@@ -98,5 +99,15 @@ theorem retained (g : Space l i r code) (data : Reply.Before m l i)
   · intro q hit
     obtain ⟨f,a,b⟩ := g.text (.inl hit)
     exact (same q f a b).trans (save q f (g.separate _ hit))
+  · intro q h
+    obtain ⟨f,a,b⟩ := g.data (.inr (.inl h.1))
+    refine (same q f b ?_).trans (save q f a)
+    intro hit
+    have lo : (Reply.payload l).base.toNat ≤ q.toNat := hit.1
+    have hi : q.toNat < (Reply.payload l).base.toNat + (response r).payload.length := hit.2
+    have start := g.start
+    have limit := g.inner.limit.2
+    have safe := h.2
+    omega
 
 end Discv5.NodesSend

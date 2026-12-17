@@ -22,7 +22,7 @@ theorem join_hit {initial : State}
       DataSame l s.mem t.mem ∧ Preserved l code s.mem t.mem := by
   obtain ⟨path,dest⟩ := matched_run entry cur
   refine ⟨path,dest,?_,hit_route (s := s) initial.pc hit ptr live.work,
-    DataSame.refl v s.mem,⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl⟩⟩
+    DataSame.refl v s.mem,⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl,fun _ _ => rfl⟩⟩
   exact ⟨live.work,live.peer,live.endpoint,live.state,live.head,live.sp⟩
 
 theorem join_miss {initial : State}
@@ -36,7 +36,7 @@ theorem join_miss {initial : State}
       DataSame l s.mem t.mem ∧ Preserved l code s.mem t.mem := by
   obtain ⟨path,dest⟩ := unmatched_run entry cur
   refine ⟨path,dest,?_,miss_route (s := s) initial.pc miss ptr live.work,
-    DataSame.refl v s.mem,⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl⟩⟩
+    DataSame.refl v s.mem,⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl,fun _ _ => rfl⟩⟩
   exact ⟨live.work,live.peer,live.endpoint,live.state,live.head,live.sp⟩
 
 end Discv5.SendMessage.ARM64

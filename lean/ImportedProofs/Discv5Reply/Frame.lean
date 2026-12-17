@@ -57,6 +57,7 @@ structure Retained (l : Layout) (code : Address → Prop) (i : Input)
   message : Crypto.HMACSHA256.EncodedByteList v l.plaintext.base ⟨1304,l.messageOffset,i.plaintext⟩
   saved : SameBytes n v (upper l)
   image : ∀ q, code q → v.read8 q = m.read8 q
+  retained : ∀ q, SendMessage.Retained l q → v.read8 q = m.read8 q
 
 theorem retained (g : Space l i r code) (save : SaveFrame l code m n) (first : CallFrame l code n t)
     (finish : PartialFrame l code t u) (second : CallFrame l code u v)
@@ -70,7 +71,7 @@ theorem retained (g : Space l i r code) (save : SaveFrame l code m n) (first : C
     intro q hit
     obtain ⟨f,_,b⟩ := g.data (.inr (.inl (g.destination.2 q hit)))
     exact second q f b
-  refine ⟨stable g.valid ?_,?_,⟨g.upper_valid,?_⟩,?_⟩
+  refine ⟨stable g.valid ?_,?_,⟨g.upper_valid,?_⟩,?_,?_⟩
   · intro q d free
     obtain ⟨f,a,b⟩ := g.data d
     exact (same q f b free).trans (save _ f a)
@@ -88,6 +89,10 @@ theorem retained (g : Space l i r code) (save : SaveFrame l code m n) (first : C
   · intro q hit
     obtain ⟨f,a,b⟩ := g.preserved (.inl hit)
     exact (same q f a b).trans (save q f (g.text q hit).1)
+  · intro q h
+    obtain ⟨f,a,b⟩ := g.data (.inr (.inl h.1))
+    exact (same q f b fun hit => outside_retained g.valid (off := 5472) (size := 1304)
+      (by decide) (by decide) hit h).trans (save q f a)
 
 theorem Stable.result (frame : Reply.Stable l m n) (out : Functional l i n t) :
     Functional l i m t :=

@@ -36,7 +36,7 @@ theorem copy_front (v : l.Valid i) (sep : CodeSeparate l code) {u b : Memory}
     (copy : Changes (scope l code).protected u b l.outgoingId.Contains)
     (data : PacketEncode.Bytes b l.outgoingId.base i.localId.toList) :
     Front l i r b ∧ Preserved l code m b := by
-  have effect := field_write (off := 1240) (size := 32) v sep (by decide) (by decide)
+  have effect := field_write (off := 1240) (size := 32) v sep (by decide) (by decide) (by decide)
     ((push.widen (fun _ h => Or.inl h)).trans (copy.widen (fun _ h => Or.inr h)))
   exact ⟨front_ready v start.write start.zero iv effect.1 data,
     (start.kept.trans (iv.preserves v sep)).trans effect.2⟩
@@ -45,7 +45,7 @@ theorem count_written (v : l.Valid i) (sep : CodeSeparate l code)
     (push : Changes (scope l code).protected m n l.frame.stack.Contains)
     (store : Changes (scope l code).protected n t (noncePrefix l).Contains) :
     ScratchOnly l m t 1216 4 ∧ Preserved l code m t :=
-  field_write v sep (by decide) (by decide)
+  field_write v sep (by decide) (by decide) (by decide)
     ((push.widen (fun _ h => Or.inl h)).trans (store.widen (fun _ h => Or.inr h)))
 
 theorem field_outside (sep : CodeSeparate l code)

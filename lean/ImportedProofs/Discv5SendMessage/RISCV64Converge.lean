@@ -31,7 +31,7 @@ theorem join_hit {base stop : Address}
       DataSame l (ramView p s) (ramView p t) ∧ Preserved l code (ramView p s) (ramView p t) := by
   obtain ⟨path,_,dest⟩ := matched_run region pc ptr live.work
   refine ⟨path,dest,?_,hit_route (s := s) base l hit,
-    DataSame.refl v (ramView p s),⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl⟩⟩
+    DataSame.refl v (ramView p s),⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl,fun _ _ => rfl⟩⟩
   unfold matched branchState
   constructor
   all_goals
@@ -57,7 +57,7 @@ theorem join_miss {base stop : Address}
       DataSame l (ramView p s) (ramView p t) ∧ Preserved l code (ramView p s) (ramView p t) := by
   obtain ⟨path,_,dest⟩ := unmatched_run region pc live.work ptr
   refine ⟨path,dest,?_,miss_route (s := s) base l miss,
-    DataSame.refl v (ramView p s),⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl⟩⟩
+    DataSame.refl v (ramView p s),⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl,fun _ _ => rfl⟩⟩
   unfold unmatched
   constructor
   all_goals

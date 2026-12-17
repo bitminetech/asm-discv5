@@ -60,7 +60,7 @@ theorem setup_probe {base stop : Address}
     Preserved l code (ramView p s) (ramView p t) := by
   have effect := probe_effect (s := s) base l.scratch.base
     (field_header (off := 13096) v (by decide) code) span
-  obtain ⟨scratch,kept⟩ := header_write (off := 13096) v sep (by decide) effect
+  obtain ⟨scratch,kept⟩ := header_write (off := 13096) v sep (by decide) (by decide) effect
   obtain ⟨path,_,dest⟩ := probe_header (work := l.scratch.base) grant pc live.work
   refine ⟨path,dest,?_,?_,scratch,⟨effect.data.size,effect.data.offset,effect.data.length⟩,kept⟩
   · unfold probeHeader

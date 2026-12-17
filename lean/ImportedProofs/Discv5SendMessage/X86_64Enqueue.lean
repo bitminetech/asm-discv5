@@ -48,7 +48,10 @@ theorem execute_queue {g} (v : l.Valid i) (sep : CodeSeparate l code) (a : l.isa
   have all : Preserved l code (byteView child.mem) (byteView t.mem) := by
     refine ⟨preserve saved.1 (fun b h => .inr (.inl (saved.2 b h)))
       (fun b h st => Layout.saved_child v b ⟨h,st⟩)
-      (fun b h w => v.stackActions b ⟨saved.2 b h,w⟩),?_⟩
+      (fun b h w => v.stackActions b ⟨saved.2 b h,w⟩),?_,
+      fun b h => (preserve v.scratch.1 (fun _ z => .inr (.inr (.inr (.inl z))))
+        (fun u z st => v.stackScratch u ⟨(Layout.frame_stack v).2 u st,z⟩)
+        (fun u z w => v.scratchActions u ⟨z,w⟩)).byte b h.1⟩
     intro b h
     have one : (Crypto.Baseline.Region.mk b 1).Valid := by
       change b.toNat + 1 ≤ 2^64

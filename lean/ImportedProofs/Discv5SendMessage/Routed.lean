@@ -9,7 +9,7 @@ variable {l : Layout} {i : Input} {r m n u t : Memory} {code : Address → Prop}
     {j : Nat}
 
 theorem Preserved.refl (v : l.Valid i) (m : Memory) (code : Address → Prop) :
-    Preserved l code m m := ⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl⟩
+    Preserved l code m m := ⟨.refl _ (Layout.saved_stack v).1,fun _ _ => rfl,fun _ _ => rfl⟩
 
 def secretPtr (l : Layout) (i : Input) := (l.encoder (selected i) 0).key
 def bodyPtr (l : Layout) (i : Input) := (l.encoder (selected i) 0).message.base
@@ -33,7 +33,7 @@ theorem to_encoder (v : l.Valid i) (sep : CodeSeparate l code)
     (words : HeaderEffect (scope l code).protected n u l.output.base 1304 0)
     (call : Changes (scope l code).protected u t l.frame.stack.Contains) :
     AtEncoder l i r t ∧ Preserved l code n t := by
-  obtain ⟨effect,kept⟩ := header_write (off := 6776) v sep (by decide) words
+  obtain ⟨effect,kept⟩ := header_write (off := 6776) v sep (by decide) (by decide) words
   obtain ⟨same,rest⟩ := call_stack v sep call
   have out : SameBytes u t l.output := same.scratch.inside (Layout.output_region v).2.1
   have size := (out.first (by change 8 ≤ 1304; decide)).trans words.data.size

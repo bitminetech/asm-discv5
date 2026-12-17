@@ -110,6 +110,7 @@ theorem pair_frame (v : l.Valid i) (a : l.isa = .x86_64) (sep : CodeSeparate l c
   have keep := Layout.saved_stack v
   exact ⟨⟨first_word m sp key msg,read_write_word (m.writeSize .q sp key) (sp+8) msg⟩,stack_keeps v (frame.widen sub.2),
     frame.agree keep.1 (fun q h => .inr (.inl (keep.2 q h))) (fun q h w => disjoint q ⟨w,h⟩),
-    fun q h => frame q (.inl h) (fun w => sep.text q h |>.1 (sub.2 q w))⟩
+    fun q h => frame q (.inl h) (fun w => sep.text q h |>.1 (sub.2 q w)),
+    fun q h => frame q (.inr (.inr (.inr (.inl h.1)))) (fun w => v.stackScratch q ⟨sub.2 q w,h.1⟩)⟩
 
 end Discv5.SendMessage.X86_64
