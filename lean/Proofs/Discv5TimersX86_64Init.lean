@@ -1,0 +1,43 @@
+import Proofs.Discv5TimersX86_64Calls
+
+namespace Discv5.Timers.X86_64
+open X86 Discv5.Baseline
+open Discv5.NodeAdd.X86_64 (Access continuation)
+
+set_option maxRecDepth 38000
+set_option maxHeartbeats 4000000
+
+variable {s t : Cpu}
+variable {base stop : Address} {u : Cpu} {xs ys : List Access}
+
+theorem Replay.segment_unique (left : Replay base stop s xs t)
+    (right : Replay base stop s ys u) (size : xs.length = ys.length) : t = u ∧ xs = ys := by
+  induction left generalizing ys with
+  | done =>
+    cases right with
+    | done => exact ⟨rfl,rfl⟩
+    | next => simp at size
+  | next _ _ fetch _ ih =>
+    cases right with
+    | done => simp at size
+    | next _ _ fetch' tail =>
+      rw [fetch] at fetch'
+      cases fetch'
+      have h := ih tail (Nat.succ.inj size)
+      exact ⟨h.1,congrArg (_ :: ·) h.2⟩
+
+variable {initial s : Cpu}
+
+def setupCall (base : Address) (s : Cpu) :=
+  let t := movePC s .r15 (s.regs.rdi) (sitePC base 8)
+  t
+
+def setupEvents (base : Address) : List Access :=
+  [event base 7]
+
+theorem setup_call (entry : SaveEntry initial) (cur : Cursor initial 7 s) :
+    Replay initial.rip (continuation initial) s (setupEvents initial.rip) (setupCall initial.rip s) := by
+  obtain ⟨r0,c1⟩ := cur.moveAt (j := 8) entry .r15 .rdi 3 rfl rfl
+  exact r0
+
+end Discv5.Timers.X86_64
