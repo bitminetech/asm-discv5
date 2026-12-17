@@ -13,16 +13,18 @@ structure Progress where
   pending : Nat
   held : Nat
   free : List (Fin 32)
-  log : List Attempt
+  prior : List (Nat × Attempt)
+
+def Progress.log (p : Progress) := p.prior.map Prod.snd
 
 def beginSearch (i : Input) : Progress := ⟨i.pending,0,i.free,[]⟩
 
 def Progress.defer (p : Progress) : Progress := {p with held := p.held+1}
 
-def Progress.issued (p : Progress) (i : Input) (c : Candidate) : Progress :=
+def Progress.issued (p : Progress) (i : Input) (pos : Nat) (c : Candidate) : Progress :=
   ⟨if p.free.isEmpty then p.pending else p.pending+1,
    if p.free.isEmpty then p.held+1 else p.held,
-   p.free.tail,p.log ++ [attempt i c p.free.head?]⟩
+   p.free.tail,p.prior ++ [(pos,attempt i c p.free.head?)]⟩
 
 def Progress.complete (p : Progress) : Prop := p.pending = 0 ∧ p.held = 0
 
@@ -74,9 +76,9 @@ inductive Edge (i : Input) : Phase → Op → Phase → Prop where
   | prepare (j : Fin 16) (p : Progress) (c : Candidate) :
       Edge i (.pack j p c) (.body .prepare) (.request j p c)
   | request (j : Fin 16) (p : Progress) (c : Candidate) :
-      Edge i (.request j p c) (.request j.val (attempt i c p.free.head?)) (.result j p c)
+      Edge i (.request j p c) (.request j.val (attempt i c p.free.head?) p.prior) (.result j p c)
   | result (j : Fin 16) (p : Progress) (c : Candidate) :
-      Edge i (.result j p c) (.body (.result j.val (!p.free.isEmpty))) (.next j (p.issued i c))
+      Edge i (.result j p c) (.body (.result j.val (!p.free.isEmpty))) (.next j (p.issued i j.val c))
   | advance (j : Fin 16) (p : Progress) :
       Edge i (.next j p) (.body .advance) (.query (j.val+1) p)
   | running (p : Progress) (on : i.active ≠ 0) (fit : p.Fits i.candidates.length)

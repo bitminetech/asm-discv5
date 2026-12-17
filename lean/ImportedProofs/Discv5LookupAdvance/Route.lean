@@ -13,7 +13,7 @@ variable {i : Input} {pos : Nat} {cs : List Candidate} {p : Progress}
 
 theorem query_path (valid : i.Valid) (eq : i.candidates.drop pos = cs)
     (size : pos + cs.length = i.candidates.length) (fit : p.Fits pos) :
-    ∃ q, Path (Edge i) (.query pos p) (queryOps i pos p.pending p.free cs)
+    ∃ q, Path (Edge i) (.query pos p) (queryOps i pos p.pending p.free p.prior cs)
       (.query i.candidates.length q) ∧
       q.Fits i.candidates.length ∧
       (q.complete ↔ p.complete ∧ cs.filter eligible = []) ∧
@@ -38,10 +38,10 @@ theorem query_path (valid : i.Valid) (eq : i.candidates.drop pos = cs)
       · rw [queryOps,fresh]
         exact .cons (.skip j p c here fresh) (.cons (.advance j p) path)
       · simpa [fresh] using stop
-      · simpa [visit,fresh] using calls
+      · simpa [visit,Progress.log,fresh] using calls
     | true =>
       by_cases cap : p.pending < 3
-      · have more : (p.issued i c).Fits (pos+1) := by
+      · have more : (p.issued i pos c).Fits (pos+1) := by
           unfold Progress.Fits Progress.issued
           dsimp only
           split <;> constructor <;> omega
@@ -51,13 +51,13 @@ theorem query_path (valid : i.Valid) (eq : i.candidates.drop pos = cs)
           exact .cons (.select j p c here fresh cap)
             (.cons (.distance j p c) (.cons (.prepare j p c)
               (.cons (.request j p c) (.cons (.result j p c)
-                (.cons (.advance j (p.issued i c)) path)))))
-        · have no : ¬ (p.issued i c).complete := by
+                (.cons (.advance j (p.issued i pos c)) path)))))
+        · have no : ¬ (p.issued i pos c).complete := by
             unfold Progress.complete Progress.issued
             dsimp only
             split <;> omega
           simp [stop,no,fresh]
-        · simpa [visit,fresh,cap,Progress.issued,List.append_assoc] using calls
+        · simpa [visit,Progress.log,fresh,cap,Progress.issued,List.append_assoc] using calls
       · have more : p.defer.Fits (pos+1) := ⟨bounded,Nat.succ_le_succ deferred⟩
         obtain ⟨q,path,bound,stop,calls⟩ := next more
         refine ⟨q,?_,bound,?_,?_⟩
@@ -66,7 +66,7 @@ theorem query_path (valid : i.Valid) (eq : i.candidates.drop pos = cs)
             (.cons (.defer j p) (.cons (.advance j p.defer) path))
         · have no : ¬ p.defer.complete := fun h => Nat.succ_ne_zero _ h.2
           simp [stop,no,fresh]
-        · simpa [visit,fresh,cap,Progress.defer] using calls
+        · simpa [visit,Progress.log,fresh,cap,Progress.defer] using calls
 
 theorem program_path (i : Input) (valid : i.Valid) :
     Path (Edge i) .entry (route i) .done := by
