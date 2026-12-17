@@ -1,0 +1,36 @@
+import Requirements.Discv5LookupStartARM64
+
+namespace ARM64.discv5_lookup_start
+open Discv5.Baseline Discv5.LookupStart Discv5.LookupStart.ARM64
+
+theorem equal : Equal Discv5.LookupStart.ARM64.requirements where
+  reference := by
+    intro l i book d code initial c g es v run
+    exact ⟨(g.env.complete.2 _ _ run).2.2.1,settled g run⟩
+  abi := by
+    intro l i book d code initial c g es v run
+    exact (g.env.complete.2 _ _ run).2.1
+  memorySafety := by
+    refine ⟨links,?_⟩
+    intro l i book d code initial c g es v run
+    exact protection g run
+  termination := by
+    intro l i book d code initial c g
+    exact ⟨g.env.complete.1,fun _ _ run => g.env.bounded run⟩
+  concurrency := by
+    intro l i book d code initial c g es v run
+    exact race_free g run
+  publicTrace := by
+    intro l i book book' d d' code initial other c c' g h same es fs v w left right
+    exact every_trace same g.env h.env left right
+  disclosure := by
+    intro l i book book' d d' code initial other c c' g h same es fs v w left right
+    exact release_all same g.env h.env left right
+  timing := by
+    intro l i book book' d d' code initial other c c' g h same es fs v w left right cost
+    exact congrArg cost (every_trace same g.env h.env left right)
+  effects := by
+    intro l i book d code initial c g es v run
+    exact settled g run
+
+end ARM64.discv5_lookup_start

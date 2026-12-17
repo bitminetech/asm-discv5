@@ -2088,9 +2088,17 @@ discv5_lookup_start(scratch, target) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `target` | input | `NodeId` |
 
+### Caller must
+
+- Supply a readable 32-byte target in state or in the caller's protected read-only region, disjoint from all four lookup slots. Keep it stable while the function reads it.
+- Supply the local ID, valid member records and peer data, free request slots in table order, current time, sessions, generator and an action buffer with payload at offset 24. Own the state, scratch and nested stack regions through return. Reserve at least 65536 bytes for scratch.
+- Treat the target and its address, slot flags, member records used for seeding, local ID, available request slots, queue geometry and public send choices as public. Keep keys, request counters, random data and unused storage private.
+
 ### Function does
 
-- Ends at once with LOOKUP_DONE and 0 found when the 4 lookup slots are busy.
+- [Selects the first vacant lookup slot](../../lean/Reference/Discv5LookupStart.lean). Clears its 1848 bytes, copies the target and sets the active flag.
+- Scans all 442 node slots in order. Each slot marked 1 contributes one candidate insertion attempt. The resulting list holds at most 16 candidates. Calls `discv5_lookup_advance` once with no requests pending.
+- If all four lookup slots are busy, skips seeding and tries to append a 56-byte LOOKUP_DONE record for the target with 0 found. If the action buffer lacks room, it stays unchanged.
 
 ### Function never
 
@@ -2099,6 +2107,7 @@ discv5_lookup_start(scratch, target) -> nothing
 ### Limits
 
 - Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Including nested calls, reserve 4256 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4368 bytes on ARM64 or 4512 bytes on RISC-V.
 
 ### ABI
 
@@ -2106,6 +2115,12 @@ discv5_lookup_start(scratch, target) -> nothing
 - Symbol: `discv5_lookup_start`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `target`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5LookupStartARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5LookupStartX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5LookupStartRISCV64.lean) covers Linux.
 
 ## Function `discv5_msg_field`
 
