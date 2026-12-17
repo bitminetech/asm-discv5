@@ -55,6 +55,7 @@ structure Execution (s t : State) (trace : List Access) : Prop where
   stack : t.sp = s.sp
   ambient : ambient t = ambient s
   preserved : Nonvolatile s t
+  reserved : t.readReg64 (.gpr 18) = s.readReg64 (.gpr 18)
   frame : MemFrame s t.mem
   result : ∃ bytes, reference (requestIdValue s) (requestType s) (sequence s) (distances s) = .ok bytes ∧
     Discv5.Copy.ARM64.readBytes t.mem (destination s) bytes.length = bytes
@@ -109,7 +110,7 @@ theorem execute (store : CheckedStore) (uint : CheckedUInt) (finishMsg : Checked
       (grants_append (prepare_grants entry) storeSafe) (dispatch_grants entry)) encodeSafe)
       (grants_cons (grant_plain entry 47) (grants_nil _))) finishSafe) (restore_grants entry)
   refine ⟨t, _, ⟨⟨fetched, done.returnPC, done.live⟩, rfl, allowed, ?_, done.stack, done.preserved.ambient,
-    done.registers, done.contents.symm ▸ cursor.memoryFrame, ⟨_, ref, ?_⟩⟩⟩
+    done.registers, done.preserved.registers 18 (by decide), done.contents.symm ▸ cursor.memoryFrame, ⟨_, ref, ?_⟩⟩⟩
   · have p : (prepareTrace s).length = 16 := rfl
     have q : ((storeTrace s).map adaptStore).length = 43 := rfl
     have z : (finishTrace s).length = 7 := rfl
