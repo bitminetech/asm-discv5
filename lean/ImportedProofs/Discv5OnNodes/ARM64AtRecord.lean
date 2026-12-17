@@ -51,15 +51,14 @@ structure DecoderContext (e : NodesRecord.ARM64.Entry (visitLayout l i j x) s im
   regs : CPUProjection s = CPUProjection t
   visible : ∀ q, (NodesRecord.ARM64.deployment (visitLayout l i j x) s image).immutable q →
     ¬(visitLayout l i j x).stack.Contains q ∧ s.mem.read8 q = t.mem.read8 q
-  table : OnAddNode.ARM64.PublicTable ((reader s).table l.scratch.base) ((reader t).table l.scratch.base)
 
 theorem DecoderContext.complete
     {e : NodesRecord.ARM64.Entry (visitLayout l i j x) s image}
     {f : NodesRecord.ARM64.Entry (visitLayout l i j x) t image'}
-    (ctx : DecoderContext e f)
+    (ctx : DecoderContext e f) (table : OnAddNode.ARM64.PublicTable ((reader s).table l.scratch.base) ((reader t).table l.scratch.base))
     (h : RecordAgreement (NodesRecord.inputAt (visitLayout l i j x) (reader s) e.request)
       (NodesRecord.inputAt (visitLayout l i j x) (reader t) f.request)) :
     RecordData e f :=
-  ⟨ctx.regs,ctx.visible,ctx.table,h.row,h.used⟩
+  ⟨ctx.regs,ctx.visible,table,h.row,h.used⟩
 
 end Discv5.OnNodes.ARM64

@@ -1,4 +1,5 @@
-import ImportedProofs.Discv5OnNodes.RISCV64Routing
+import ImportedProofs.Discv5OnNodes.DecideTable
+import ImportedProofs.Discv5NodesRecord.RISCV64Disclosure
 namespace Discv5.NodesRecord.RISCV64
 open Discv5.Baseline
 open LeanRV64D Discv5.RISCV64.LinuxRAM

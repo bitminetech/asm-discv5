@@ -28,7 +28,10 @@ theorem Trail.begin (v : l.Valid d) (sel : Selected i)
     (init : Supplied l i d m) (w : Views r n)
     (same : Unchanged l m n) :
     Trail l i m n (start i.query) r d.used := by
-  refine ⟨.initial v sel same,?_⟩
+  refine ⟨.initial v sel same,?_,?_⟩
+  · intro a view _
+    rw [tableBefore,prefix_begin,List.foldl_nil]
+    exact routing_agreement (view.snapshot w v init.data same)
   intro a view src
   have data := init.keep same
   have rows := active_keep (fun _ pick => (sel.lookup_valid init.routing pick).1)
@@ -59,14 +62,22 @@ theorem Trail.next (h : Trail l i m n j r d.used) (loop : Loop l i d code r n)
     (step : result = NodesRecord.reference ENRDecode.decompressKey ENRDecode.verifySignature
       (inputAt (visitLayout l i j x) r q) x)
     (post : VisitPost l i d code j x result.action n t)
-    (lookup : (activeRow s l i).map lookupView = result.lookup.map lookupView) :
+    (lookup : (activeRow s l i).map lookupView = result.lookup.map lookupView)
+    (applied : RoutingAgreement (s.table l.scratch.base)
+      (applyItem q (r.table l.scratch.base) x)) :
     Trail l i m t (j+subtreeRecords x) s (nextUsed d.used result.action) := by
   have v := loop.space.valid
   have geom := loop.geom _ _ hit
   obtain ⟨_,data,_⟩ := post.follows v loop.core loop.geom loop.sources hit
   have node := loop.views.self_unchanged w loop.core data
     (post.same.part v geom (by decide) (.inl (by decide)))
-  refine ⟨h.source.visit geom post.same,?_⟩
+  refine ⟨h.source.visit geom post.same,?_,?_⟩
+  · intro a view src
+    have prior := h.routing a view src
+    have request := h.source.sought_eq geom view loop.views src loop.sources
+    rw [req,request] at applied
+    rw [tableBefore,hit.prefix,List.foldl_append]
+    exact applied.trans (prior.apply_item _ _)
   intro a view src
   have old := h.tracks a view src
   have agree := h.compare loop hit view src req

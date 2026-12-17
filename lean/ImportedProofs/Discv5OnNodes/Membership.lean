@@ -1,4 +1,5 @@
 import ImportedProofs.Discv5OnNodes.FinalKeys
+import ImportedProofs.Discv5OnNodes.TableKeys
 
 namespace Discv5.OnNodes
 open RequestDispatch
@@ -13,10 +14,6 @@ set_option maxHeartbeats 2800000
 
 open OnAddNode (Reader)
 open Arm64 (Memory)
-
-structure Members (a b : NodeAdd.Table) : Prop where
-  marker : ∀ j < NodeFind.slotCount, (a.slots j).marker = (b.slots j).marker
-  id : ∀ j < NodeFind.slotCount, (a.slots j).marker ≠ 0#8 → (a.slots j).id = (b.slots j).id
 
 variable {l : Layout} {d d' : SendMessage.Input} {i : Input} {r s : Reader}
     {m n t w : Memory} {code : Word → Prop} {j : Nat}

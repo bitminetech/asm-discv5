@@ -43,6 +43,16 @@ variable {c : Driver p base l i d code initial}
 variable {d' : SendMessage.Input} {other s' t' u u' : Machine}
 variable {c' : Driver p base l i d' code other}
 
+theorem Entry.table_at (g : Entry c)
+    (prior : Context l i d code p initial (.visit j x) s)
+    (call : Handoff p base l code initial s u (childPC base .nodes_record) (sitePC base 78)) :
+    RoutingAgreement ((reader p u).table l.scratch.base)
+      (tableBefore ((reader p initial).table l.scratch.base)
+        (sought (reader p initial) (ramView p initial) l i) i.query j) := by
+  obtain ⟨_,_,loop,_,source⟩ := prior
+  have kept := source.keep loop (record_views p u) call.setup.same
+  exact kept.routing _ (record_views p initial) (g.rows loop.selected).1
+
 theorem routing_public {a b : NodeAdd.Table} (h : RoutingAgreement a b) :
     OnAddNode.RISCV64.PublicTable a b := by
   refine ⟨h.localId,h.policy,h.now,h.nextRefresh,?_⟩

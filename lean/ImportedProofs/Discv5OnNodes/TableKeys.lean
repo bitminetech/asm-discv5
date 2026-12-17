@@ -1,4 +1,5 @@
-import ImportedProofs.Discv5OnNodes.TableFrame
+import ImportedProofs.Discv5OnNodes.Fold
+import ImportedProofs.Discv5OnNodes.Key
 
 namespace Discv5.OnNodes
 open RequestDispatch
@@ -14,6 +15,10 @@ set_option maxHeartbeats 2800000
 open NodeAdd (Table)
 open OnAddNode (TableSame)
 open Reference.NodeCount (slots)
+
+structure Members (a b : NodeAdd.Table) : Prop where
+  marker : ∀ j < NodeFind.slotCount, (a.slots j).marker = (b.slots j).marker
+  id : ∀ j < NodeFind.slotCount, (a.slots j).marker ≠ 0#8 → (a.slots j).id = (b.slots j).id
 
 def slotKey (s : NodeAdd.Slot) := { s with id := if s.marker = 0#8 then 0 else s.id }
 

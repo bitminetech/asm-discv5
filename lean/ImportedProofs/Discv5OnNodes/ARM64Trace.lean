@@ -1,6 +1,6 @@
-import ImportedProofs.Discv5OnNodes.FinalKeys
+import ImportedProofs.Discv5OnNodes.EndMembers
 import ImportedProofs.Discv5OnNodes.Aligned
-import ImportedProofs.Discv5OnNodes.ARM64AtRecord
+import ImportedProofs.Discv5OnNodes.ARM64Routing
 
 noncomputable section
 namespace Discv5.OnNodes.ARM64
@@ -40,7 +40,7 @@ structure Calls (c : Driver l i d code initial)
     (c' : Driver l i d' code other) : Prop where
   image : c.image = c'.image
   dist : distances initial.mem (requestPtr l i) = distances other.mem (requestPtr l i)
-  node : (reader initial).node (l.state+72#64) = (reader other).node (l.state+72#64)
+  table : RoutingAgreement ((reader initial).table l.scratch.base) ((reader other).table l.scratch.base)
   rows : (activeRow (reader initial) l i).map lookupKeys =
     (activeRow (reader other) l i).map lookupKeys
   decoder : ∀ j x s s', Reached c (.visit j x) s → Reached c' (.visit j x) s' →
@@ -49,8 +49,6 @@ structure Calls (c : Driver l i d code initial)
       NodesRecord.ARM64.Interface e → NodesRecord.ARM64.Interface f →
       ∀ r, e.item = some r → r.wire.size ≤ 300 →
         initial.mem.read64 ((visitLayout l i j x).item.base+8#64) = other.mem.read64 ((visitLayout l i j x).item.base+8#64) ∧ DecoderContext e f
-  check : ∀ s s', Reached c .retire s → Reached c' .retire s' →
-    CheckState l i d d' (reader s) (reader s') s.mem s'.mem
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
     RequestEnd.ARM64.Choices (c.retire s (request_endCall initial.pc s))
       (c'.retire s' (request_endCall other.pc s'))
@@ -59,6 +57,8 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
     (g : Entry c) (g' : Entry c')
     {es fs} (left : Execution c es t) (right : Execution c' fs t') :
     Aligned (Paired l i) es fs := by
+  have node := calls.table.initial_id g.origin.before g'.origin.before
+    (record_views initial) (record_views other)
   apply compare_steps (g.refined left) (g'.refined right)
   intro op s e t s' f t' first second
   obtain ⟨one,pre,a⟩ := first
@@ -74,11 +74,15 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have dst := g'.visit_source b h' en'
         have req := a.2.same_request b.2 (record_views initial) (record_views other) calls.dist
         have seeds := seed_agree g.origin.before g'.origin.before (record_views initial)
-          (record_views other) calls.node req calls.rows same.used
+          (record_views other) node req calls.rows same.used
         have agree := (g.at_record a h en).bridge (g'.at_record b h' en') (seeds.accumulate i.query j)
+        have firstTable := g.table_at a h
+        have secondTable := g'.table_at b h'
+        rw [req] at firstTable
+        have tables := firstTable.trans ((calls.table.before _ _ _).trans secondTable.symm)
         have data := calls.decoder j x s s' pre pre' en en' env env'
         have load := fun r hit small =>
-          And.intro (data r hit small).1 ((data r hit small).2.complete agree)
+          And.intro (data r hit small).1 ((data r hit small).2.complete (routing_public tables) agree)
         rw [show nodes_recordEvents initial.pc = nodes_recordEvents other.pc by rw [same.start]]
         exact pair_record calls.image (h.pc.trans ((congrArg (fun p => childPC p .nodes_record) same.start).trans h'.pc.symm)) env env' src dst req load _ run run'
   by_cases retire : op = .retire
@@ -91,8 +95,9 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have keys := a.1.final_keys b.1 g.origin.before g'.origin.before
           (record_views initial) (record_views other)
           (fun sel => (g.rows sel).1) (fun sel => (g'.rows sel).1)
-          calls.node calls.dist calls.rows same.used
-        have check := calls.check s s' pre pre'
+          node calls.dist calls.rows same.used
+        have check := a.1.check_state b.1 (record_views initial) (record_views other)
+          (fun sel => (g.rows sel).1) (fun sel => (g'.rows sel).1) calls.table calls.dist
         have eq := retire_trace same h h' a b
           ⟨⟨keys.row,check.peer,check.occupied⟩,keys.used,calls.retire s s' pre pre'⟩ en en' run run'
         rw [eq,same.start]

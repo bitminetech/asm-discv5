@@ -1,4 +1,5 @@
-import ImportedProofs.Discv5OnNodes.ARM64Routing
+import ImportedProofs.Discv5OnNodes.DecideTable
+import ImportedProofs.Discv5NodesRecord.ARM64Disclosure
 namespace Discv5.NodesRecord.ARM64
 open Discv5.Baseline
 open Arm64 Crypto.ARM64.Imported

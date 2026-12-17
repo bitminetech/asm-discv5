@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.RISCV64NativeUpdate
 import ImportedProofs.Discv5OnNodes.RISCV64Advance
 
 noncomputable section
@@ -75,6 +76,7 @@ theorem visit_rule (o : Start p base l i d code initial)
     exact ⟨.visit call arg entry env child rfl,pins,⟨_,rest,prior.trans append,
       before.next atCall hit (record_views p t')
         (request_unique entry.init (record_views p (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i))))
-        (result := NodesRecord.RISCV64.expected entry) rfl out.post out.lookup⟩,regs⟩
+        (result := NodesRecord.RISCV64.expected entry) rfl out.post out.lookup
+        (child.applied out.post.same)⟩,regs⟩
 
 end Discv5.OnNodes.RISCV64

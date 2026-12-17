@@ -1,4 +1,5 @@
-import ImportedProofs.Discv5OnNodes.X86_64Routing
+import ImportedProofs.Discv5OnNodes.DecideTable
+import ImportedProofs.Discv5NodesRecord.X86_64Disclosure
 namespace Discv5.NodesRecord.X86_64
 open Discv5.Baseline
 open X86

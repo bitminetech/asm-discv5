@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.Snapshot
 import ImportedProofs.Discv5OnNodes.Fold
 import ImportedProofs.Discv5OnNodes.Key
 
@@ -38,6 +39,9 @@ structure Tracks (l : Layout) (i : Input) (a : Reader) (m : Memory) (j : Nat)
 
 structure Trail (l : Layout) (i : Input) (m n : Memory) (j : Nat) (r : Reader) (u : Nat) : Prop where
   source : Origin l i m n
+  routing : ∀ a, Views a m → Sources l i m →
+    RoutingAgreement (r.table l.scratch.base)
+      (tableBefore (a.table l.scratch.base) (sought a m l i) i.query j)
   tracks : ∀ a, Views a m → Sources l i m → Tracks l i a m j r u
 
 theorem Views.self_eq (v : Views r n) (core : Core n l d) :
@@ -69,7 +73,10 @@ theorem Trail.keep (h : Trail l i m n j r u) (loop : Loop l i d code r n)
     (w : Views s t) (same : Unchanged l n t) :
     Trail l i m t j s u := by
   obtain ⟨node,row⟩ := loop.identity w same
-  refine ⟨h.source.below loop.space.valid loop.selected same,?_⟩
+  refine ⟨h.source.below loop.space.valid loop.selected same,?_,?_⟩
+  · intro a v src
+    exact (routing_agreement (loop.views.snapshot w loop.space.valid loop.core same)).trans
+      (h.routing a v src)
   intro a v src
   have old := h.tracks a v src
   exact ⟨node.trans old.node,(congrArg (Option.map lookupKeys) row).trans old.rows,

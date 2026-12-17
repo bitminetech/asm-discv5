@@ -51,7 +51,6 @@ variable {image' : ENRDecode.X86_64.LinkLayout}
 
 structure DecoderContext (e : NodesRecord.X86_64.Entry (visitLayout l i j x) s image) (f : NodesRecord.X86_64.Entry (visitLayout l i j x) t image') : Prop where
   regs : s.regs = t.regs
-  table : OnAddNode.X86_64.PublicTable ((reader s).table l.scratch.base) ((reader t).table l.scratch.base)
   authorities : ∀ d (ka : e.item = some d) (kb : f.item = some d) (small : d.wire.size ≤ 300),
     let a := ((e.list d ka).load small).e.decoder
     let b := ((f.list d kb).load small).e.decoder
@@ -60,10 +59,10 @@ structure DecoderContext (e : NodesRecord.X86_64.Entry (visitLayout l i j x) s i
 theorem DecoderContext.complete
     {e : NodesRecord.X86_64.Entry (visitLayout l i j x) s image}
     {f : NodesRecord.X86_64.Entry (visitLayout l i j x) t image'}
-    (ctx : DecoderContext e f)
+    (ctx : DecoderContext e f) (table : OnAddNode.X86_64.PublicTable ((reader s).table l.scratch.base) ((reader t).table l.scratch.base))
     (h : RecordAgreement (NodesRecord.inputAt (visitLayout l i j x) (reader s) e.request)
       (NodesRecord.inputAt (visitLayout l i j x) (reader t) f.request)) :
     RecordData e f :=
-  ⟨ctx.regs,ctx.table,h.row,h.used,ctx.authorities⟩
+  ⟨ctx.regs,table,h.row,h.used,ctx.authorities⟩
 
 end Discv5.OnNodes.X86_64
