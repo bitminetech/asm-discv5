@@ -53,7 +53,7 @@ inductive Audit (c : Driver p base l i a code initial) :
       : Audit c (.node j) s (.node (nodeEvents base) ys) t
   | message {s u t j ys}
       (whereAt : Pinned p base l a code initial j.val (sitePC base 57) s)
-      (data : Buffer (selectSlot l j) i j (message l a (ramView p initial)) (ramView p s))
+      (data : Buffer (selectSlot l j) i j (message l a (ramView p initial)) (ramView p (messageCall s base l.scratch.base (record l j.val).base)))
       (args : u = (messageCall s base l.scratch.base (record l j.val).base))
       (entry : RequestMessage.RISCV64.Entry p u (childPC base .message))
       (run : RequestMessage.RISCV64.Completed (childPC base .message) u t ys)

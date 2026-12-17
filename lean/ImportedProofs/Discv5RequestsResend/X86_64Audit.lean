@@ -42,7 +42,7 @@ inductive Audit (auth : MsgFinish.X86_64.Authority) (c : Driver l i a code initi
       : Audit auth c (.endpoint j) s (.endpoint (endpointEvents initial.rip (l.sp+8#64)) ys) t
   | message {s u t j ys}
       (whereAt : Pinned l a code initial j.val (sitePC initial.rip 28) s)
-      (data : Buffer (selectSlot l j) (feed l (byteView initial.mem) a i j.val) j (wireAt (byteView initial.mem) l j.val) (byteView s.mem))
+      (data : Buffer (selectSlot l j) (feed l (byteView initial.mem) a i j.val) j (wireAt (byteView initial.mem) l j.val) (byteView (messageCall initial.rip s).mem))
       (args : u = (messageCall initial.rip s))
       (entry : RequestMessage.X86_64.Entry auth u)
       (run : RequestMessage.X86_64.completed u t ys)

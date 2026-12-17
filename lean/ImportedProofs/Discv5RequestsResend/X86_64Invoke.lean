@@ -66,7 +66,7 @@ theorem invoke_endpoint {post : Cpu → Prop} (o : Start l i a code initial)
 
 theorem invoke_message {post : Cpu → Prop} (o : Start l i a code initial)
     (h : Pinned l a code initial j.val (sitePC initial.rip 28) s) (guard : Guard initial s)
-    (data : Buffer (selectSlot l j) (feed l (byteView initial.mem) a i j.val) j (wireAt (byteView initial.mem) l j.val) (byteView s.mem))
+    (data : Buffer (selectSlot l j) (feed l (byteView initial.mem) a i j.val) j (wireAt (byteView initial.mem) l j.val) (byteView (messageCall initial.rip s).mem))
     (en : RequestMessage.X86_64.Entry auth (messageCall initial.rip s))
     (after : ∀ t ys, RequestMessage.X86_64.completed (messageCall initial.rip s) t ys →
       SameBytes (byteView s.mem) (byteView t.mem) l.actions ∧ post t) :

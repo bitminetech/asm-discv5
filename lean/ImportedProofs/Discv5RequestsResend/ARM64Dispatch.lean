@@ -34,8 +34,8 @@ theorem format_rule (o : Start l i a code initial)
   obtain ⟨h,selected⟩ := w
   obtain ⟨g,data⟩ := selected.source o
   have hold : Holding (selectSlot l j) j s := (h.holds o).select
-  have en := (format_entry g hold data host).1
-  apply invoke_message o h guard data en
+  obtain ⟨en,atCall⟩ := format_entry g hold data host
+  apply invoke_message o h guard atCall en
   intro t ys run
   obtain ⟨back,saved,payload,stable,loan⟩ := format_return g hold data en run
   exact ⟨stable.actions,h.resume back saved.erase loan,payload,_,selected,stable,loan⟩

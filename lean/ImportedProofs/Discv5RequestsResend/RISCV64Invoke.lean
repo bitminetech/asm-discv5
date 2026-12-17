@@ -73,7 +73,7 @@ theorem invoke_endpoint {post : Machine → Prop} (o : Start p base l i a code i
 
 theorem invoke_message {post : Machine → Prop} (o : Start p base l i a code initial)
     (h : Pinned p base l a code initial j.val (sitePC base 35) s) (guard : Guard p base initial s)
-    (data : Buffer (selectSlot l j) (feed l (ramView p initial) a i j.val) j (wireAt (ramView p initial) l j.val) (ramView p s))
+    (data : Buffer (selectSlot l j) (feed l (ramView p initial) a i j.val) j (wireAt (ramView p initial) l j.val) (ramView p (messageCall s base l.scratch.base (record l j.val).base)))
     (en : RequestMessage.RISCV64.Entry p (messageCall s base l.scratch.base (record l j.val).base) (childPC base .message))
     (after : ∀ t ys, RequestMessage.RISCV64.Completed (childPC base .message) (messageCall s base l.scratch.base (record l j.val).base) t ys →
       SameBytes (ramView p s) (ramView p t) l.actions ∧ post t) :

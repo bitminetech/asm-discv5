@@ -61,7 +61,7 @@ theorem invoke_node {post : State → Prop} (o : Start l i a code initial)
 
 theorem invoke_message {post : State → Prop} (o : Start l i a code initial)
     (h : Pinned l a code initial j.val (sitePC initial.pc 52) s) (guard : Guard initial s)
-    (data : Buffer (selectSlot l j) i j (message l a initial.mem) s.mem)
+    (data : Buffer (selectSlot l j) i j (message l a initial.mem) (messageCall initial.pc s).mem)
     (en : RequestMessage.ARM64.Entry (messageCall initial.pc s))
     (after : ∀ t ys, RequestMessage.ARM64.completed (messageCall initial.pc s) t ys →
       SameBytes s.mem t.mem l.actions ∧ post t) :

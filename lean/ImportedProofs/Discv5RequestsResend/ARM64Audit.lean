@@ -41,7 +41,7 @@ inductive Audit (c : Driver l i a code initial) :
       : Audit c (.endpoint j) s (.endpoint (endpointEvents initial.pc) ys) t
   | message {s u t j ys}
       (whereAt : Pinned l a code initial j.val (sitePC initial.pc 31) s)
-      (data : Buffer (selectSlot l j) (feed l initial.mem a i j.val) j (wireAt initial.mem l j.val) s.mem)
+      (data : Buffer (selectSlot l j) (feed l initial.mem a i j.val) j (wireAt initial.mem l j.val) (messageCall initial.pc s).mem)
       (args : u = (messageCall initial.pc s))
       (entry : RequestMessage.ARM64.Entry u)
       (run : RequestMessage.ARM64.completed u t ys)

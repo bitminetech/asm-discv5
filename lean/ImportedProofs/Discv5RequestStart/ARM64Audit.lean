@@ -41,7 +41,7 @@ inductive Audit (c : Driver l i a code initial) :
       : Audit c (.node j) s (.node (nodeEvents initial.pc) ys) t
   | message {s u t j ys}
       (whereAt : Pinned l a code initial j.val (sitePC initial.pc 52) s)
-      (data : Buffer (selectSlot l j) i j (message l a initial.mem) s.mem)
+      (data : Buffer (selectSlot l j) i j (message l a initial.mem) (messageCall initial.pc s).mem)
       (args : u = (messageCall initial.pc s))
       (entry : RequestMessage.ARM64.Entry u)
       (run : RequestMessage.ARM64.completed u t ys)
