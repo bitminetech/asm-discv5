@@ -71,8 +71,10 @@ theorem visit_rule (o : Start p base l i d code initial)
       visit_interface o.envelope atCall.space o.linear atCall.core access
     have out := visit_checked o.envelope atCall.space o.linear atCall.core env child
     obtain ⟨pins,regs,rest,append⟩ := out.next loop call cursor hit
-    have before := source.below loop.space.valid loop.selected call.setup.same
+    have before := source.keep loop (record_views p (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i))) call.setup.same
     exact ⟨.visit call arg entry env child rfl,pins,⟨_,rest,prior.trans append,
-      before.visit entry.valid out.post.same⟩,regs⟩
+      before.next atCall hit (record_views p t')
+        (request_unique entry.init (record_views p (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i))))
+        (result := NodesRecord.RISCV64.expected entry) rfl out.post out.lookup⟩,regs⟩
 
 end Discv5.OnNodes.RISCV64

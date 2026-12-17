@@ -37,7 +37,7 @@ theorem finish_prepare (o : Start l i d code initial) {r : State} {xs : List Ite
       readOffsetTrace initial.pc ((OnPong.header l)+8#64)) r)
     (h : Pinned l code initial (sitePC initial.pc 56) r)
     (cur : Cursor initial 56 r)
-    (scan : Scanned l i d code initial.mem (reader r) r.mem)
+    (scan : Scanned l i d code initial.mem (reader r) r.mem (OnNodes.start i.query))
     (hit : entries i.query = some xs)
     (span : r.mem.read64 (field l i.query 2+24#64) = num (1+childrenRecords xs))
     (head : r.readReg64 (.gpr 22) = OnPong.header l)

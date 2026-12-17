@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnNodes.Progress
 import ImportedProofs.Discv5OnNodes.Origin
 import ImportedProofs.Discv5OnNodes.Counter
 import ImportedProofs.Discv5OnNodes.Closing
@@ -21,8 +22,8 @@ open OnPong (reserve borrow)
 def response (i : Input) := receipt (chosen i) (reported i) i.now
 
 def Scanned (l : Layout) (i : Input) (d : SendMessage.Input) (code : Word → Prop)
-    (m : Memory) (r : Reader) (n : Memory) :=
-  ∃ amount, Loop l i (withUsed d amount) code r n ∧ Appended l d.used amount m n ∧ Origin l i m n
+    (m : Memory) (r : Reader) (n : Memory) (cursor : Nat := stop i.query) :=
+  ∃ amount, Loop l i (withUsed d amount) code r n ∧ Appended l d.used amount m n ∧ Trail l i m n cursor r amount
 
 /-- The limit is stored only on the first reply. A later reply uses the
     original total, even if this packet reports a different one. -/

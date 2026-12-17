@@ -144,19 +144,19 @@ def Inv (l : Layout) (i : Input) (d : SendMessage.Input)
     s.regs.r14 = (lookupAddr l i)
   | .inspect j, s =>
     Pinned l code initial (sitePC initial.rip 55) s ∧
-    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
+    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) j ∧
     ScanRegs l i j s
   | .advance j _, s =>
     Pinned l code initial (sitePC initial.rip 57) s ∧
-    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
+    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) j ∧
     ScanRegs l i j s
   | .visit j x, s =>
     Pinned l code initial (sitePC initial.rip 61) s ∧
-    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
+    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) j ∧
     Visiting l i j (j + subtreeRecords x) s
   | .again j, s =>
     Pinned l code initial (sitePC initial.rip 65) s ∧
-    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧
+    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) j ∧
     ScanRegs l i j s
   | .known, s =>
     Pinned l code initial (sitePC initial.rip 66) s ∧

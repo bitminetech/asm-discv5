@@ -35,7 +35,7 @@ def InputRows (l : Layout) (i : Input) (initial : Cpu) :=
 
 theorem begin_scan (o : Start l i d code initial) (sel : Selected i)
     (rows : InputRows l i initial) (clean : Unchanged l (byteView initial.mem) (byteView s.mem)) :
-    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) := by
+    Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) (OnNodes.start i.query) := by
   have data := o.before
   obtain ⟨src,good⟩ := rows sel
   have initialLoop : Loop l i d code (reader initial) (byteView initial.mem) :=
@@ -44,6 +44,6 @@ theorem begin_scan (o : Start l i d code initial) (sel : Selected i)
   have loop := initialLoop.keep (record_views s) clean
   have endAt := queue_at data.valid data.data
   exact ⟨d.used,loop,endAt.same ⟨data.valid.actions.1,fun q hit => clean q (.inr (.inr hit))⟩,
-    Origin.initial data.valid sel clean⟩
+    Trail.begin data.valid sel data (record_views s) clean⟩
 
 end Discv5.OnNodes.X86_64

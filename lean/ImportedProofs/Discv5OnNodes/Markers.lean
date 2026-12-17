@@ -23,7 +23,7 @@ structure Markers (l : Layout) (i : Input) (m : Memory) : Prop where
   slot : ∀ k : Fin 32, marker m l k.val = (i.requests k.val).marker
   node : SameId (bytesAt m (requestPtr l i)) (i.requests (indexOf i)).nodeId
 
-theorem Scanned.markers (h : Scanned l i d code m r n) : Markers l i n :=
+theorem Scanned.markers {j : Nat} (h : Scanned l i d code m r n j) : Markers l i n :=
   let loop := h.choose_spec.1
   ⟨fun k => (loop.routing.slots k k.isLt).marker,
     (loop.routing.slots _ loop.selected.index).peer⟩

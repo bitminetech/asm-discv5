@@ -41,7 +41,7 @@ theorem finish_prepare (o : Start l i d code initial) {r : Cpu} {xs : List Item}
       listPointerTrace initial.rip (top l+8#64)) r)
     (h : Pinned l code initial (sitePC initial.rip 49) r)
     (cur : Cursor initial 49 r)
-    (scan : Scanned l i d code (byteView initial.mem) (reader r) (byteView r.mem))
+    (scan : Scanned l i d code (byteView initial.mem) (reader r) (byteView r.mem) (OnNodes.start i.query))
     (hit : entries i.query = some xs)
     (span : (byteView r.mem).read64 (field l i.query 2+24#64) = num (1+childrenRecords xs))
     (head : r.regs.r13 = OnPong.origin l i.query)

@@ -38,7 +38,7 @@ variable {c' : Driver l i d' code other}
 
 def Context (l : Layout) (i : Input) (d : SendMessage.Input) (code : Address → Prop)
     (initial : Cpu) : OnNodes.Op → Cpu → Prop
-  | .visit j x, s => OnNodes.Child i.query j x ∧ Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem)
+  | .visit j x, s => OnNodes.Child i.query j x ∧ Scanned l i d code (byteView initial.mem) (reader s) (byteView s.mem) j
   | .retire, s => Counted l i d code (byteView initial.mem) (reader s) (byteView s.mem) ∧ (response i).extend = none
   | _, _ => True
 
@@ -68,7 +68,7 @@ theorem Entry.visit_source (g : Entry auth c)
     (byteView u.mem).read64 ((visitLayout l i j x).item.base+8#64) =
       (byteView initial.mem).read64 ((visitLayout l i j x).item.base+8#64) := by
   obtain ⟨_,amount,loop,_,source⟩ := prior
-  have kept := source.below loop.space.valid loop.selected call.setup.same
+  have kept := source.source.below loop.space.valid loop.selected call.setup.same
   have now := loop.keep (record_views u) call.setup.same
   have eq := kept.sought_eq e.valid (record_views initial) (record_views u)
     (g.rows loop.selected).1 now.sources

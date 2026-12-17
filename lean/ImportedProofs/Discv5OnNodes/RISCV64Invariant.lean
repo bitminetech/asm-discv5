@@ -151,19 +151,19 @@ def Inv (p : Placement) (base : Address) (l : Layout) (i : Input) (d : SendMessa
     s.regs.get? .x21 = some (lookupAddr l i)
   | .inspect j, s =>
     Pinned p base l code initial (sitePC base 68) s ∧
-    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) ∧
+    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) j ∧
     ScanRegs l i j s
   | .advance j _, s =>
     Pinned p base l code initial (sitePC base 69) s ∧
-    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) ∧
+    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) j ∧
     ScanRegs l i j s
   | .visit j x, s =>
     Pinned p base l code initial (sitePC base 73) s ∧
-    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) ∧
+    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) j ∧
     Visiting l i j (j + subtreeRecords x) s
   | .again j, s =>
     Pinned p base l code initial (sitePC base 78) s ∧
-    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) ∧
+    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) j ∧
     ScanRegs l i j s
   | .known, s =>
     Pinned p base l code initial (sitePC base 79) s ∧

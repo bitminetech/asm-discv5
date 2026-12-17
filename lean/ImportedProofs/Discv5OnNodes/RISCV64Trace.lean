@@ -1,5 +1,5 @@
 import ImportedProofs.Discv5OnNodes.Aligned
-import ImportedProofs.Discv5OnNodes.RISCV64PairVisit
+import ImportedProofs.Discv5OnNodes.RISCV64AtRecord
 
 noncomputable section
 namespace Discv5.OnNodes.RISCV64
@@ -49,12 +49,15 @@ structure Calls (c : Driver p base l i d code initial)
     (c' : Driver p base l i d' code other) : Prop where
   image : c.image = c'.image
   dist : distances (ramView p initial) (requestPtr l i) = distances (ramView p other) (requestPtr l i)
+  node : (reader p initial).node (l.state+72#64) = (reader p other).node (l.state+72#64)
+  rows : (activeRow (reader p initial) l i).map lookupKeys =
+    (activeRow (reader p other) l i).map lookupKeys
   decoder : ∀ j x s s', Reached c (.visit j x) s → Reached c' (.visit j x) s' →
     ∀ (e : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) (nodes_recordCall s base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) c.image)
       (f : NodesRecord.RISCV64.Entry (visitLayout l i j x) p (childPC base .nodes_record) (nodes_recordCall s' base l.scratch.base (OnPong.location l i.query j) (record l (indexOf i)).base (lookupAddr l i)) c'.image),
       NodesRecord.RISCV64.Interface e → NodesRecord.RISCV64.Interface f →
       ∀ r, e.item = some r → r.wire.size ≤ 300 →
-        (ramView p initial).read64 ((visitLayout l i j x).item.base+8#64) = (ramView p other).read64 ((visitLayout l i j x).item.base+8#64) ∧ RecordData e f
+        (ramView p initial).read64 ((visitLayout l i j x).item.base+8#64) = (ramView p other).read64 ((visitLayout l i j x).item.base+8#64) ∧ DecoderContext e f
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
     EndData c c' s s' (request_endCall s base l.scratch.base (record l (indexOf i)).base) (request_endCall s' base l.scratch.base (record l (indexOf i)).base)
 
@@ -76,8 +79,13 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have src := g.visit_source a h en
         have dst := g'.visit_source b h' en'
         have req := a.2.same_request b.2 (record_views p initial) (record_views p other) calls.dist
+        have seeds := seed_agree g.origin.before g'.origin.before (record_views p initial)
+          (record_views p other) calls.node req calls.rows same.used
+        have agree := (g.at_record a h en).bridge (g'.at_record b h' en') (seeds.accumulate i.query j)
         have data := calls.decoder j x s s' pre pre' en en' env env'
-        exact pair_record calls.image env env' src dst req data _ run run'
+        have load := fun r hit small =>
+          And.intro (data r hit small).1 ((data r hit small).2.complete agree)
+        exact pair_record calls.image env env' src dst req load _ run run'
   by_cases retire : op = .retire
   · subst op
     cases one with

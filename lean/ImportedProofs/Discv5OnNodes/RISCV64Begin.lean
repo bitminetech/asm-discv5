@@ -42,7 +42,7 @@ def InputRows (l : Layout) (i : Input) (p : Placement) (initial : Machine) :=
 
 theorem begin_scan (o : Start p base l i d code initial) (sel : Selected i)
     (rows : InputRows l i p initial) (clean : Unchanged l (ramView p initial) (ramView p s)) :
-    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) := by
+    Scanned l i d code (ramView p initial) (reader p s) (ramView p s) (OnNodes.start i.query) := by
   have data := o.before
   obtain ⟨src,good⟩ := rows sel
   have initialLoop : Loop l i d code (reader p initial) (ramView p initial) :=
@@ -51,6 +51,6 @@ theorem begin_scan (o : Start p base l i d code initial) (sel : Selected i)
   have loop := initialLoop.keep (record_views p s) clean
   have endAt := queue_at data.valid data.data
   exact ⟨d.used,loop,endAt.same ⟨data.valid.actions.1,fun q hit => clean q (.inr (.inr hit))⟩,
-    Origin.initial data.valid sel clean⟩
+    Trail.begin data.valid sel data (record_views p s) clean⟩
 
 end Discv5.OnNodes.RISCV64

@@ -141,19 +141,19 @@ def Inv (l : Layout) (i : Input) (d : SendMessage.Input)
     s.readReg64 (.gpr 23) = (lookupAddr l i)
   | .inspect j, s =>
     Pinned l code initial (sitePC initial.pc 62) s ∧
-    Scanned l i d code initial.mem (reader s) s.mem ∧
+    Scanned l i d code initial.mem (reader s) s.mem j ∧
     ScanRegs l i j s
   | .advance j _, s =>
     Pinned l code initial (sitePC initial.pc 64) s ∧
-    Scanned l i d code initial.mem (reader s) s.mem ∧
+    Scanned l i d code initial.mem (reader s) s.mem j ∧
     ScanRegs l i j s
   | .visit j x, s =>
     Pinned l code initial (sitePC initial.pc 67) s ∧
-    Scanned l i d code initial.mem (reader s) s.mem ∧
+    Scanned l i d code initial.mem (reader s) s.mem j ∧
     Visiting l i j (j + subtreeRecords x) s
   | .again j, s =>
     Pinned l code initial (sitePC initial.pc 72) s ∧
-    Scanned l i d code initial.mem (reader s) s.mem ∧
+    Scanned l i d code initial.mem (reader s) s.mem j ∧
     ScanRegs l i j s
   | .known, s =>
     Pinned l code initial (sitePC initial.pc 73) s ∧

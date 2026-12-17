@@ -1,5 +1,5 @@
 import ImportedProofs.Discv5OnNodes.Aligned
-import ImportedProofs.Discv5OnNodes.ARM64PairVisit
+import ImportedProofs.Discv5OnNodes.ARM64AtRecord
 
 noncomputable section
 namespace Discv5.OnNodes.ARM64
@@ -39,12 +39,15 @@ structure Calls (c : Driver l i d code initial)
     (c' : Driver l i d' code other) : Prop where
   image : c.image = c'.image
   dist : distances initial.mem (requestPtr l i) = distances other.mem (requestPtr l i)
+  node : (reader initial).node (l.state+72#64) = (reader other).node (l.state+72#64)
+  rows : (activeRow (reader initial) l i).map lookupKeys =
+    (activeRow (reader other) l i).map lookupKeys
   decoder : ∀ j x s s', Reached c (.visit j x) s → Reached c' (.visit j x) s' →
     ∀ (e : NodesRecord.ARM64.Entry (visitLayout l i j x) (nodes_recordCall initial.pc s) c.image)
       (f : NodesRecord.ARM64.Entry (visitLayout l i j x) (nodes_recordCall other.pc s') c'.image),
       NodesRecord.ARM64.Interface e → NodesRecord.ARM64.Interface f →
       ∀ r, e.item = some r → r.wire.size ≤ 300 →
-        initial.mem.read64 ((visitLayout l i j x).item.base+8#64) = other.mem.read64 ((visitLayout l i j x).item.base+8#64) ∧ RecordData e f
+        initial.mem.read64 ((visitLayout l i j x).item.base+8#64) = other.mem.read64 ((visitLayout l i j x).item.base+8#64) ∧ DecoderContext e f
   retire : ∀ s s', Reached c .retire s → Reached c' .retire s' →
     EndData c c' s s' (request_endCall initial.pc s) (request_endCall other.pc s')
 
@@ -66,9 +69,14 @@ theorem trace (same : Comparable c c') (calls : Calls c c')
         have src := g.visit_source a h en
         have dst := g'.visit_source b h' en'
         have req := a.2.same_request b.2 (record_views initial) (record_views other) calls.dist
+        have seeds := seed_agree g.origin.before g'.origin.before (record_views initial)
+          (record_views other) calls.node req calls.rows same.used
+        have agree := (g.at_record a h en).bridge (g'.at_record b h' en') (seeds.accumulate i.query j)
         have data := calls.decoder j x s s' pre pre' en en' env env'
+        have load := fun r hit small =>
+          And.intro (data r hit small).1 ((data r hit small).2.complete agree)
         rw [show nodes_recordEvents initial.pc = nodes_recordEvents other.pc by rw [same.start]]
-        exact pair_record calls.image (h.pc.trans ((congrArg (fun p => childPC p .nodes_record) same.start).trans h'.pc.symm)) env env' src dst req data _ run run'
+        exact pair_record calls.image (h.pc.trans ((congrArg (fun p => childPC p .nodes_record) same.start).trans h'.pc.symm)) env env' src dst req load _ run run'
   by_cases retire : op = .retire
   · subst op
     cases one with
