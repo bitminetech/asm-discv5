@@ -11,7 +11,7 @@ open Discv5.LogDistance.RISCV64 (Machine Site Encoding link)
 open Discv5.Bucket.RISCV64 (Placement view stack stackPointer savedGpr Stable Access observe Frame)
 open Discv5.Bucket.RISCV64 (OrdinaryWordWrite)
 
-/-- The final compressed return uses the first half of the last four-byte fetch granule. -/
+/-- The final compressed return uses the second half of the last four-byte fetch granule. -/
 def callerCode (base : Address) : Region := ⟨base,144⟩
 
 structure Ready (p : Placement) (s : Machine) (base stop : Address) : Prop where
