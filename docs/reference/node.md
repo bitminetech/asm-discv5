@@ -2426,11 +2426,18 @@ discv5_on_pong(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply a live state and action queue, at least 65536 accessible scratch bytes, and a validated PONG list. Put the sender ID at scratch offset 176, the source endpoint at 32, the request ID at 64 and its length from zero to eight at 72.
+- Supply the public decoded list layout at scratch offset 23776. The descriptor table starts at its aligned relative offset. Keep the inspected nonempty byte strings up to 16 bytes inside the 1280-byte message area at offset 9408.
+- Maintain the 32 request slots and the routing table. Every occupied PING is a check with purpose 2. Supply the live peer and transport state required by `discv5_request_start` if a refresh is due.
+- Treat the inspected fields and offsets, IDs, addresses, matching and routing data, sequences, clock, queue sizes, selection and encoding choices, and linked call targets as public. Keep keys, randomness, stack contents, unused space and temporary bytes private. Preserve the code and mappings and exclude conflicting access to borrowed storage until return. The caller controls invocation timing and releases only the accounted actions after a successful enclosing step.
+
 ### Function does
 
-- Ends the check as passed.
-- Adds an ENDPOINT action with the IP and port the node saw.
-- Asks FINDNODE [0] for a newer record.
+- Leaves the data unchanged when the ID length differs from eight, the sequence fails canonical unsigned decoding or no PING matches the ID, sender and source.
+- Appends an 80-byte ENDPOINT action for a four-byte or sixteen-byte IP and a canonical port below 65536 when there is room. Zeroes unused IP bytes.
+- Ends the matching check as passed even if the observation was invalid or the queue was full. If the peer remains present and its stored sequence is older, starts FINDNODE [0] using the first vacant request slot. The nested transport accounts for the SEND or the lack of queue space.
 
 ### Function never
 
@@ -2440,12 +2447,20 @@ discv5_on_pong(scratch) -> nothing
 
 - Stack of its own: 80 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
 
+- Including nested calls, reserve 4336 bytes below the incoming x86-64 stack pointer plus the eight-byte return slot, 4464 bytes on ARM64 or 4624 bytes on RISC-V.
+
 ### ABI
 
 - Role: L0.
 - Symbol: `discv5_on_pong`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5OnPongARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5OnPongX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5OnPongRISCV64.lean) covers Linux.
 
 ## Function `discv5_on_talkreq`
 

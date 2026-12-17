@@ -423,7 +423,7 @@ class Reporting(unittest.TestCase):
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_on_findnode", "discv5_request_end", "discv5_lookup_start", "discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
+                                 {"discv5_on_pong", "discv5_on_findnode", "discv5_request_end", "discv5_lookup_start", "discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
                                   "discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
                                   "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
@@ -496,6 +496,26 @@ class Reporting(unittest.TestCase):
                 self.assertIn(f"Equal.Discv5RequestStart{isa.upper()}", lookup_graph)
                 for name in ("LookupDistances", "EmitDone"):
                     self.assertIn(f"Equal.Discv5{name}{isa.upper()}", lookup_native)
+                pong, = (c for c in owned if c["function"] == "discv5_on_pong")
+                self.assertNotIn(pong, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in pong["localCalls"]],
+                                 ["discv5_msg_field", "discv5_item_uint", "discv5_load_be",
+                                  "discv5_request_match", "discv5_msg_field", "discv5_msg_field",
+                                  "discv5_item_uint", "discv5_action", "discv5_copy", "discv5_copy",
+                                  "discv5_request_end", "discv5_node_find", "discv5_request_start"])
+                children, = (deps for c, deps in check["proof_order"](claims) if c == pong)
+                self.assertTrue({call["function"] for call in pong["localCalls"]} <=
+                                {c["function"] for c in children})
+                pong_native, _, pong_graph = check["IMPORTED"]["encode_plan"](
+                    ROOT, isa, message=True, requests=True, lookup=True, request_end=True, on_pong=True)
+                self.assertIn(pong["expectedModule"], pong_graph)
+                self.assertNotIn(pong["proofModule"], pong_graph)
+                for name in ("RequestEnd", "RequestStart"):
+                    self.assertIn(f"Equal.Discv5{name}{isa.upper()}", pong_graph)
+                for name in ("MsgField", "ItemUInt", "LoadBE", "RequestMatch", "Action", "Copy", "NodeFind"):
+                    self.assertIn(f"Equal.Discv5{name}{isa.upper()}", pong_native)
+                with self.assertRaisesRegex(ValueError, "RequestEnd provider"):
+                    check["IMPORTED"]["encode_plan"](ROOT, isa, on_pong=True)
                 find, = (c for c in owned if c["function"] == "discv5_on_findnode")
                 self.assertNotIn(find, check["owned_claims"](registered, isa))
                 self.assertEqual([c["function"] for c in find["localCalls"]],
