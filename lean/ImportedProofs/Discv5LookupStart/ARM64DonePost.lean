@@ -47,7 +47,7 @@ theorem full_ready (o : Start l i book d code initial) (parent : Pinned l code i
   · exact (call.setup _ (.inl (.inl text))).trans (parent.text o _ text)
 
 theorem done_post {ys : EmitDone.ARM64.Transcript}
-    (o : Start l i book d code initial) (parent : Pinned l code initial (sitePC initial.pc 25) s) (call : Handoff l code s u (childPC initial.pc .emit_done) (sitePC initial.pc 25))
+    (o : Start l i book d code initial) (parent : Pinned l code initial (sitePC initial.pc 21) s) (call : Handoff l code s u (childPC initial.pc .emit_done) (sitePC initial.pc 25))
     (ready : ReadyDone l i d code (source initial) u.mem)
     (stable : LookupAdvance.Unchanged l initial.mem s.mem) (fullTable : vacant i = none)
     (facts : QueueData l i initial u)
