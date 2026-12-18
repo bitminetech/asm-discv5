@@ -41,8 +41,6 @@ structure TimerHost (c : Driver p base l i book d code initial) : Prop where
   alignment : base.toNat % 4 = 0
   outside : ¬(callerCode base).Contains (link initial)
   callerLoaded : ImageMapped (view p initial) base linkedBytes
-  integerM : ∀ t, Stable p initial t → (currentlyEnabled .Ext_M).run t = .ok true t
-  optionalM : ∀ t, Stable p initial t → ∃ enabled, (currentlyEnabled .Ext_Zmmul).run t = .ok enabled t
   profile : ∀ t, Stable p initial t →
     (currentlyEnabled .Ext_Zca).run t = .ok true t ∧ (currentlyEnabled .Ext_Zicfilp).run t = .ok false t
   fetchRam : ∀ t, Stable p initial t → ∀ a width, (width = 2 ∨ width = 4) → Span (callerCode base) a width →
