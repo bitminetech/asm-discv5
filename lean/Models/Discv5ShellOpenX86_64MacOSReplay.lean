@@ -105,9 +105,18 @@ def loaderAccess (s : Cpu) (instr : Instr) : Access :=
   | .jmp (.indirect (.mem ea)) => ⟨s.rip, instr.len, some (ea.addr s (s.rip + BitVec.ofNat 64 instr.len), 8), none⟩
   | _ => observe s instr
 
+/-- Instruction forms in the Mach-O stubs, per-symbol helpers and shared
+binder. Each step also decodes the fetched instruction and retires it. -/
+inductive LoaderInstruction : Instr → Prop where
+  | jump (d : Val) : LoaderInstruction ⟨.jmp (.indirect (.mem {ripRel := true, disp := d})),6⟩
+  | index (x : Val) : LoaderInstruction ⟨.push .q (.imm x),5⟩
+  | branch (d : Val) : LoaderInstruction ⟨.jmp (.rel d),5⟩
+  | cookie (d : Val) : LoaderInstruction ⟨.lea .q .r11 {ripRel := true, disp := d},7⟩
+  | push : LoaderInstruction ⟨.push .q (.reg .r11),2⟩
+
 inductive LoaderRun (stop : Val) : List Nat → Cpu → List Observation → Cpu → Prop where
   | done (s) : LoaderRun stop [] s [] s
-  | next {n} {s t u : Cpu} {trace} (ins : Instr)
+  | next {n} {s t u : Cpu} {trace} (ins : Instr) (form : LoaderInstruction ins)
       (live : s.ms = none) (running : s.rip ≠ stop)
       (decoded : decode (fetch s ins.len) = some ins)
       (retired : step ins s = t)

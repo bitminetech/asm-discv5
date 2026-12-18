@@ -61,14 +61,15 @@ theorem loaderStep (e : Entry g ep s) (fr : Frame s t) {r : Region} (member : r 
     {bs : List UInt8} (loaded : Loaded s.mem r.base bs) (off : Nat)
     (ins : Instr) (size : bs.length = r.size) (fit : off + ins.len ≤ r.size) (pos : 0 < ins.len)
     (encoding : decode ((bs.drop off).take ins.len) = some ins)
-    (pc : t.rip = r.base + BitVec.ofNat 64 off) (live : t.ms = none) (eval : step ins t = u) :
+    (pc : t.rip = r.base + BitVec.ofNat 64 off) (live : t.ms = none) (eval : step ins t = u)
+    (form : LoaderInstruction ins := by constructor) :
     LoaderRun (continuation s) [ins.len] t [.loader (loaderAccess t ins)] u := by
   have away : t.rip ≠ continuation s := by
     intro wrong
     apply e.returnOutside
     rw [← wrong,pc]
     simpa only [BitVec.add_zero] using loaderCode e member fit 0 pos
-  exact .next ins live away (by rw [loaderFetch e fr member loaded off ins.len size fit pc,encoding])
+  exact .next ins form live away (by rw [loaderFetch e fr member loaded off ins.len size fit pc,encoding])
     eval (.done _)
 
 omit host in
@@ -77,6 +78,6 @@ theorem LoaderRun.append {stop ns ks trace more}
     LoaderRun stop (ns ++ ks) s (trace ++ more) u := by
   induction left with
   | done => exact right
-  | next ins live running dec eval _ ih => exact .next ins live running dec eval (ih right)
+  | next ins form live running dec eval _ ih => exact .next ins form live running dec eval (ih right)
 
 end Discv5.ShellOpen.X86_64.MacOS
