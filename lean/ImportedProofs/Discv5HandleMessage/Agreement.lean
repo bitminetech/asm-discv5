@@ -1,4 +1,4 @@
-import Proofs.Discv5SessionPutARM64WordBytes
+import Proofs.Discv5BucketARM64Memory
 import ImportedProofs.Discv5HandleMessage.Ranges
 
 namespace Discv5.HandleMessage
@@ -26,6 +26,22 @@ open RequestDispatch (Copied)
 
 variable {q w dst src : Word} {len : Nat} {n t : Memory} {code : Address → Prop}
 
+theorem unpack_read (m : Memory) (q : Word) :
+    Bucket.ARM64.wordBytes (m.read64 q) = readBytes m q 8 := by
+  rw [Bucket.ARM64.read64_bytes]
+  simp only [Bucket.ARM64.wordBytes,Bucket.ARM64.packed,readBytes]
+  simp only [BitVec.add_assoc, BitVec.reduceAdd, List.cons.injEq]
+  simp
+  generalize m.read8 q = b0
+  generalize m.read8 (q+1#64) = b1
+  generalize m.read8 (q+2#64) = b2
+  generalize m.read8 (q+3#64) = b3
+  generalize m.read8 (q+4#64) = b4
+  generalize m.read8 (q+5#64) = b5
+  generalize m.read8 (q+6#64) = b6
+  generalize m.read8 (q+7#64) = b7
+  bv_decide
+
 /-- The physical store and the ideal word update agree throughout scratch.
     No equality of permissions or of unrelated physical bytes is needed. -/
 structure Put (l : Layout) (q w : Word) (n t : Memory) : Prop where
@@ -38,7 +54,8 @@ theorem Put.agrees (h : Put l q w n t) (prior : SameBytes m n l.scratch) :
   intro z area
   by_cases hit : Zero.ARM64.Within q 8 z
   · obtain ⟨k,hk,rfl⟩ := hit
-    have eq := SessionPut.ARM64.equal_word_bytes (h.word.trans (read64_write64 m q w).symm)
+    have eq := congrArg Bucket.ARM64.wordBytes (h.word.trans (read64_write64 m q w).symm)
+    rw [unpack_read,unpack_read] at eq
     rw [← Reply.read_index _ _ _ _ hk,← Reply.read_index (m.write64 q w) q 8 k hk]
     exact List.getElem_of_eq eq (by rwa [readBytes_length])
   · rw [h.frame z area hit,prior.byte z area]
