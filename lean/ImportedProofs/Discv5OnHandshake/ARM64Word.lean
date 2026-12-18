@@ -10,7 +10,6 @@ set_option maxHeartbeats 4000000
 
 open Discv5.Bucket.ARM64 (read32_agrees offset_in write64_bytes)
 open Discv5.Copy.ARM64 (writeBytes_outside writeBytes_allPerm)
-open Discv5.Action.ARM64 (store_gpr)
 
 variable {initial s : State} {i j : Site}
 
@@ -42,9 +41,9 @@ def putWord (s : State) (pc addr val : Address) :=
   (s.setMem (s.mem.write64 addr val)).setPC pc
 
 theorem Cursor.store (entry : SaveEntry initial) (start : Cursor initial i s)
-    (src dst : BitVec 5) (off addr val : Address)
-    (address : s.readReg64 (.gpr dst) + off = addr) (value : s.readReg64 (.gpr src) = val)
-    (op : instructions[i.val]! = .str .X64 (.gpr src) (.Offset (.gpr dst) off))
+    (src : Reg) (dst : BitVec 5) (off addr val : Address)
+    (address : s.readReg64 (.gpr dst) + off = addr) (value : s.readReg64 src = val)
+    (op : instructions[i.val]! = .str .X64 src (.Offset (.gpr dst) off))
     (edge : BitVec.ofNat 64 (4*i.val)+4#64 = BitVec.ofNat 64 (4*j.val))
     (grant : s.mem.canWrite addr 8 = true)
     (sep : ∀ z < 8, ¬(callerCode initial).Contains (addr + BitVec.ofNat 64 z)) :
@@ -54,8 +53,12 @@ theorem Cursor.store (entry : SaveEntry initial) (start : Cursor initial i s)
   have effect : (program initial.pc).evalInst instructions[i.val]! s =
       putWord s (sitePC initial.pc j) addr val := by
     rw [op]
-    change (Discv5.Action.ARM64.program initial.pc).evalInst (.str .X64 (.gpr src) (.Offset (.gpr dst) off)) s = _
-    rw [store_gpr _ _ _ _ _ (by rw [address]; exact grant),address,value]
+    have store : (program initial.pc).evalInst (.str .X64 src (.Offset (.gpr dst) off)) s =
+        (s.setMem (s.mem.write64 (s.readReg64 (.gpr dst) + off) (s.readReg64 src))).advancePC := by
+      change (if !(s.mem.canWrite (s.readReg64 (.gpr dst) + off) 8) then _ else _) = _
+      rw [address,grant]
+      rfl
+    rw [store,address,value]
     change putWord s (s.pc+4#64) addr val = _
     rw [start.pc,site_edge _ i j _ edge]
   have obs : observe s instructions[i.val]! = ⟨sitePC initial.pc i,none,some (addr,8)⟩ := by
