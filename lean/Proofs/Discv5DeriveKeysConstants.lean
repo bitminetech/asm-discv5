@@ -1,5 +1,6 @@
 import Proofs.Discv5DeriveKeysChild
-import ImportedProofs.Secp256k1ECDH.ARM64.Bridge
+import ImportedProofs.Secp256k1ECDH.ARM64.Validation
+import Proofs.P256PointLoad.WordMemory
 
 namespace Discv5.DeriveKeys
 
