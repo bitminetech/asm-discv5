@@ -56,13 +56,24 @@ theorem packet_entry {layout : TranslatedMemory} {ordinary : Addr → Prop} {p :
     {l : Layout} {i : OnMessagePacket.Input} {j : Nat} {source : SendMessage.Input}
     (valid : l.Valid source) (arch : l.isa = .riscv64) (hj : j < 32)
     (args : Arguments l.scratch.base (challengeSlot l j).base m .create)
-    (data : ChallengeView l i (afterProbe i) s.mem)
+    (data : ChallengeView l i (afterProbe i) (Discv5.PacketEncode.RISCV64.ramView p m))
     (native : VirtualState layout m s) (pc : s.pc = wrappedAddress linked)
     (ptr : (s.reg 2) = l.sp - 112#64) (aligned : (s.reg 2).toNat % 16 = 0)
     (host : PacketHost l layout ordinary p copy store linked s m) :
     Context layout ordinary p copy store linked s m := by
   obtain ⟨work,selected⟩ := reply_args (.inl rfl) args native
-  have state : cpuRoot s = l.state := by rw [cpuRoot,work]; exact data.state
+  have state : cpuRoot s = l.state := by
+    have word := mapped_word_eq (p := p) native host.mapping (s.reg 10 + 8#64) (by
+      intro k hk
+      apply host.observes
+      refine ⟨rootLoan s,?_,?_⟩
+      · simp only [readLoans,dataLoans,List.mem_append,List.mem_cons]
+        exact .inl (.inl (.inl (.inl trivial)))
+      · rw [rootLoan,work]
+        have ok := (OnMessagePacket.challenge_areas valid).2.2.2.2.1.1
+        exact Crypto.ARM64.Imported.caller_region_contains_offset _ ok k hk)
+    rw [cpuRoot,← word,work,← Discv5.PacketEncode.RISCV64.view_word]
+    exact data.state
   obtain ⟨enough,frame⟩ := stack_slice valid (s.reg 2) 112 800 (by
     simp [Layout.depth,Layout.own,Layout.frame,Layout.linkBytes,PacketEncode.Frame.linkSize,
       PacketEncode.Frame.depth,arch]) ptr
