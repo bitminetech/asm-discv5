@@ -67,7 +67,9 @@ theorem decode_run (v : l.Valid d) (tag : UInt8)
       RAMFrame ram s t ∧ ((∀ batch ∈ peers, batch = []) → RAMFrame layout.owned s t) ∧
       Returned s t ∧ t.regs.get? .x10 = some (u.reg 10#5) ∧
       Envelope l (ramView p t) body tag (u.reg 10#5).toNat (inspect tag body) ∧
-      Retained l (ramView p s) (ramView p t) := by
+      Retained l (ramView p s) (ramView p t) ∧
+      (∀ q, layout.observed q → ¬(OnPong.itemsArea l).Contains q →
+        (ramView p t).read8 q = (ramView p s).read8 q) := by
   obtain ⟨t,asts,u,path,ticks,budget,safe,stack,after,sys,eff,frame,own,pc,kept,
       result,_,saved,_,_⟩ :=
     parser_progress (tag := tag) v data entry initial platform observed peers count
@@ -76,12 +78,13 @@ theorem decode_run (v : l.Valid d) (tag : UInt8)
     unfold outputView
     rw [same]; rfl
   rw [viewEq] at result
-  refine ⟨t,asts,u,path,ticks,budget,safe,stack,after,sys,eff,frame,own,abi,status,result,
-    retained_of_bytes v ?_⟩
-  intro q hit
-  have pre := initial.ram q (visible q hit)
-  have post := after.ram q (visible q hit)
-  rw [same] at pre post
-  exact post.trans ((saved q (hit.safe v).2.2).trans pre.symm)
+  have unchanged (q) (seen : layout.observed q) (outside : ¬(OnPong.itemsArea l).Contains q) :
+      (ramView p t).read8 q = (ramView p s).read8 q := by
+    have pre := initial.ram q seen
+    have post := after.ram q seen
+    rw [same] at pre post
+    exact post.trans ((saved q outside).trans pre.symm)
+  exact ⟨t,asts,u,path,ticks,budget,safe,stack,after,sys,eff,frame,own,abi,status,result,
+    retained_of_bytes v (fun q hit => unchanged q (visible q hit) (hit.safe v).2.2),unchanged⟩
 
 end Discv5.HandleMessage.RISCV64
