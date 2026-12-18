@@ -3084,20 +3084,29 @@ discv5_timers(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply an aligned `StepScratch` of at least 65,536 bytes, a live 245,392-byte state and an aligned action buffer with at least its 24-byte header. Establish accessible sizes independently of headers. Queue capacity and used payload must be multiples of eight and the used payload must fit.
+- Maintain the routing table, 32 request slots and four lookup slots, with at most three requested distances and at most 16 candidates per active lookup. Supply a consistent clock sample and valid peer, session, queue and transport data for each request retirement, request allocation, lookup start and lookup advance. Account for earlier actions when establishing later slot contents.
+- Own the state, scratch, queue and stack exclusively through return. Keep them disjoint and separate from the stable executable image. Use the core ABI, valid return path, ordinary RAM permissions and loader bindings at each reachable call, including RISC-V instruction fetch windows. Concurrent calls must use separate mutable storage.
+- Treat time, deadlines, occupancy, control fields, routing and lookup IDs, allocation decisions, action geometry, transport choices and trace bindings as public. Protect keys, private session fields, randomness and temporary storage. The caller controls invocation timing and delivery of queued actions.
+
 ### Function does
 
-- Ends requests past their deadline: failed, or answered for a FINDNODE that got some NODES.
-- Each second, pings the member whose check is most overdue.
-- Starts the refresh lookup of the local node ID when due, then every 30 minutes.
-- Moves every lookup on.
+- Inspects requests in slot order. Ends each occupied request whose deadline has arrived, treating a nonzero received count as success.
+- When the ping deadline arrives, schedules the next scan in 1,000 ms. Selects the earliest due live member without a pending check, breaking ties by slot order. If a request is allocated, marks the check pending and sets its next check 30,000 ms ahead.
+- When the nonzero refresh deadline arrives, schedules the next refresh in 1,800,000 ms and starts a lookup of the local node ID.
+- Advances all four lookups in order, accounting for each send or completion. Deadline additions use unsigned 64-bit arithmetic.
 
 ### Function never
 
-- Makes an OS call.
+- Makes an OS call or retains borrowed storage.
 
 ### Limits
 
 - Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- Including nested calls, reserve 4,328 bytes on x86-64 including the return slot, 4,464 bytes on ARM64 or 4,624 bytes on RISC-V.
+- At most 558 segments and 13,392 local instructions, plus the checked budgets for each reached callee.
 
 ### ABI
 
@@ -3105,6 +3114,12 @@ discv5_timers(scratch) -> nothing
 - Symbol: `discv5_timers`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5TimersARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5TimersX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5TimersRISCV64.lean) covers Linux.
 
 ## Function `discv5_wakeup`
 

@@ -1557,7 +1557,7 @@ def ping_load_be_sources(trusted, root):
     return sources
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False, timers=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1570,6 +1570,12 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if timers:
+        if not (request_end and lookup_start):
+            raise ValueError("Timers needs both RequestEnd and LookupStart providers")
+        todo.append(f"Requirements.Discv5Timers{arch}")
+        joint.update(f"{group}.Discv5{name}{arch}" for group in ("Equal", "Requirements")
+                     for name in ("RequestEnd", "LookupStart"))
     if on_nodes:
         if not request_end:
             raise ValueError("OnNodes needs the RequestEnd and NodesRecord providers")
@@ -1710,7 +1716,7 @@ def include_record_provider(mixed, record_path, isa):
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None):
+                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1743,7 +1749,8 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     if encoder:
         _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes,
                                          pack=pack, requests=requests, lookup=lookup, lookup_start=lookup_start, request_end=request_end,
-                                         on_findnode=on_findnode, on_pong=on_pong, on_nodes=record_path is not None)
+                                         on_findnode=on_findnode, on_pong=on_pong, on_nodes=record_path is not None,
+                                         timers=timers)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1895,7 +1902,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             ("OnTalkReq", talk), ("OnPing", ping), ("NodesSend", nodes), ("NodesPack", pack),
             ("RequestStart", requests), ("RequestsResend", requests), ("LookupAdvance", lookup),
             ("LookupStart", lookup_start), ("RequestEnd", request_end), ("OnFindNode", on_findnode),
-            ("OnPong", on_pong), ("OnNodes", record_path is not None)) if enabled]
+            ("OnPong", on_pong), ("Timers", timers), ("OnNodes", record_path is not None)) if enabled]
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
         for name in consumers:

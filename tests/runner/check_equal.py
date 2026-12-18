@@ -601,7 +601,7 @@ def encoder_caller(claim):
                                  "discv5_on_ping", "discv5_nodes_send", "discv5_nodes_pack",
                                  "discv5_request_start", "discv5_requests_resend", "discv5_lookup_advance",
                                  "discv5_lookup_start", "discv5_request_end", "discv5_on_findnode",
-                                 "discv5_on_pong", "discv5_on_nodes"}
+                                 "discv5_on_pong", "discv5_on_nodes", "discv5_timers"}
 
 
 def enr_caller(claim):
@@ -756,6 +756,7 @@ def build_expected(trusted, claims):
     imported_claims = [claim for claim in claims if imported_call(claim)]
     challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
     send_isas = {claim["isa"] for claim in claims if encoder_caller(claim)}
+    timer_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_timers"}
     on_nodes_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_nodes"}
     on_pong_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_pong"}
     on_findnode_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_findnode"}
@@ -781,7 +782,7 @@ def build_expected(trusted, claims):
             requests=encoder["isa"] in request_isas, lookup=encoder["isa"] in lookup_isas,
             lookup_start=encoder["isa"] in lookup_start_isas, request_end=encoder["isa"] in request_end_isas,
             on_findnode=encoder["isa"] in on_findnode_isas, on_pong=encoder["isa"] in on_pong_isas,
-            on_nodes=encoder["isa"] in on_nodes_isas)
+            on_nodes=encoder["isa"] in on_nodes_isas, timers=encoder["isa"] in timer_isas)
         targets.update(native)
     for caller in callers:
         # Prepare the native wrapper and its local callees with Lake. Only
@@ -1463,6 +1464,7 @@ def issue(args):
                 record_path=(identity_providers[claim["isa"]][0] if claim["isa"] in on_nodes else None),
                 message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims),
                 reply=any(c["function"] == "discv5_reply" and c["isa"] == claim["isa"] for c in claims),
+                timers=any(c["function"] == "discv5_timers" and c["isa"] == claim["isa"] for c in claims),
                 on_pong=any(c["function"] == "discv5_on_pong" and c["isa"] == claim["isa"] for c in claims),
                 on_findnode=any(c["function"] == "discv5_on_findnode" and c["isa"] == claim["isa"] for c in claims),
                 request_end=any(c["function"] == "discv5_request_end" and c["isa"] == claim["isa"] for c in claims),

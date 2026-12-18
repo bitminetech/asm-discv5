@@ -445,7 +445,7 @@ class Reporting(unittest.TestCase):
             with self.subTest(isa=isa):
                 owned = check["owned_claims"](registered, scope)
                 self.assertEqual({c["function"] for c in owned},
-                                 {"discv5_on_pong", "discv5_on_findnode", "discv5_request_end", "discv5_lookup_start", "discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
+                                 {"discv5_timers", "discv5_on_pong", "discv5_on_findnode", "discv5_request_end", "discv5_lookup_start", "discv5_lookup_advance", "discv5_request_start", "discv5_requests_resend", "discv5_nodes_pack",
                                   "discv5_nodes_send", "discv5_on_ping", "discv5_on_talkreq", "discv5_reply",
                                   "discv5_send_message", "discv5_packet_encode"})
                 sender, = (c for c in owned if c["function"] == "discv5_send_message")
@@ -518,6 +518,24 @@ class Reporting(unittest.TestCase):
                 self.assertIn(f"Equal.Discv5RequestStart{isa.upper()}", lookup_graph)
                 for name in ("LookupDistances", "EmitDone"):
                     self.assertIn(f"Equal.Discv5{name}{isa.upper()}", lookup_native)
+                timers, = (c for c in owned if c["function"] == "discv5_timers")
+                self.assertNotIn(timers, check["owned_claims"](registered, isa))
+                self.assertEqual([c["function"] for c in timers["localCalls"]],
+                                 ["discv5_request_end", "discv5_request_start",
+                                  "discv5_lookup_start", "discv5_lookup_advance"])
+                children, = (deps for c, deps in check["proof_order"](claims) if c == timers)
+                self.assertTrue({call["function"] for call in timers["localCalls"]} <=
+                                {c["function"] for c in children})
+                for provided in ("lookup_start", "request_end"):
+                    with self.assertRaisesRegex(ValueError, "both RequestEnd and LookupStart"):
+                        check["IMPORTED"]["encode_plan"](ROOT, isa, timers=True, **{provided: True})
+                _, _, timer_graph = check["IMPORTED"]["encode_plan"](
+                    ROOT, isa, message=True, requests=True, lookup=True,
+                    lookup_start=True, request_end=True, timers=True)
+                self.assertIn(timers["expectedModule"], timer_graph)
+                self.assertNotIn(timers["proofModule"], timer_graph)
+                for name in ("RequestEnd", "RequestStart", "LookupStart", "LookupAdvance"):
+                    self.assertIn(f"Equal.Discv5{name}{isa.upper()}", timer_graph)
                 pong, = (c for c in owned if c["function"] == "discv5_on_pong")
                 self.assertNotIn(pong, check["owned_claims"](registered, isa))
                 self.assertEqual([c["function"] for c in pong["localCalls"]],

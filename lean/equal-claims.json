@@ -3455,6 +3455,56 @@
       "proofModule": "Equal.Discv5OnNodesRISCV64"
     },
     {
+      "function": "discv5_timers",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 396,
+      "localCalls": [
+        {"function": "discv5_request_end", "offset": 104},
+        {"function": "discv5_request_start", "offset": 240},
+        {"function": "discv5_lookup_start", "offset": 316},
+        {"function": "discv5_lookup_advance", "offset": 352}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5TimersARM64",
+      "requirements": "Discv5.Timers.ARM64.requirements",
+      "proofModule": "Equal.Discv5TimersARM64"
+    },
+    {
+      "function": "discv5_timers",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "executableExtent": 329,
+      "localCalls": [
+        {"function": "discv5_request_end", "offset": 71},
+        {"function": "discv5_request_start", "offset": 205},
+        {"function": "discv5_lookup_start", "offset": 273},
+        {"function": "discv5_lookup_advance", "offset": 297}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5TimersX86_64",
+      "requirements": "Discv5.Timers.X86_64.requirements",
+      "proofModule": "Equal.Discv5TimersX86_64"
+    },
+    {
+      "function": "discv5_timers",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 316,
+      "localCalls": [
+        {"function": "discv5_request_end", "offset": 82},
+        {"function": "discv5_request_start", "offset": 194},
+        {"function": "discv5_lookup_start", "offset": 250},
+        {"function": "discv5_lookup_advance", "offset": 272}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5TimersRISCV64",
+      "requirements": "Discv5.Timers.RISCV64.requirements",
+      "proofModule": "Equal.Discv5TimersRISCV64"
+    },
+    {
       "function": "discv5_on_findnode",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",
