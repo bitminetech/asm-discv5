@@ -71,6 +71,40 @@ class Reporting(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     relocate(bytearray.fromhex(raw), 0, isa, symbols, [binding], {0: name}, elf=False)
 
+    def test_open_requires_two_platform_helpers_and_exact_operations(self):
+        claims = check["read_claims"](ROOT)
+        opened = [c for c in claims if c["function"] == "discv5_shell_open"]
+        self.assertEqual({(c["os"], c["isa"]) for c in opened}, set(ticks["SUPPORTED"]))
+        for row in opened:
+            calls = check["shell_calls"](row)
+            self.assertEqual([c["function"] for c in calls], ["discv5_shell_sockaddr", "discv5_shell_endpoint"])
+            with self.assertRaises(ValueError):
+                check["shell_calls"]({**row, "localCalls": calls[:-1]})
+            with self.assertRaises(ValueError):
+                check["shell_calls"]({**row, "executableExtent": row["executableExtent"] + 1})
+            env = check["environment_boundary"](row)
+            operations = env["operations"]
+            self.assertEqual(len(operations), {"linux": 5, "macos": 6, "windows": 10}[row["os"]])
+            with self.assertRaises(ValueError):
+                check["environment_boundary"]({**row, "environment": {**env, "operations": operations[1:]}})
+            if row["os"] == "macos":
+                self.assertEqual(operations[0]["symbol"], "___error")
+                self.assertEqual(operations[-1]["symbol"], "_close")
+                self.assertTrue(all(op["binding"] == "lazy" for op in operations))
+            if row["os"] == "windows":
+                imports = check["system_windows_socket_imports"](row)
+                self.assertEqual([op["symbol"] for op in imports].count("WSAGetLastError"), 2)
+                self.assertEqual(imports[-1]["symbol"], "WSACleanup")
+            if row["os"] != "linux":
+                record = {"symbol": row["function"], "node": {"address": "0x1000"}}
+                with self.assertRaises(ValueError):
+                    check["environment_evidence"](record, env)
+            direct = {check["callee_key"](row, call["function"]) for call in calls}
+            self.assertFalse(direct.intersection(check["load_only_proofs"](row)))
+            for missing in direct:
+                with self.assertRaises(ValueError):
+                    check["proof_order"]([c for c in claims if check["claim_key"](c) != missing])
+
     def test_macos_receive_bindings(self):
         claims = check["read_claims"](ROOT)
         for arch, count in (("arm64", 22), ("x86_64", 20)):

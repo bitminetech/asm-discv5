@@ -179,6 +179,30 @@ def linux_riscv64_receive_boundary(body, bindings, environment, executable_exten
     return riscv_calls(body, bindings, additional_syscalls=sites)
 
 
+def linux_open_boundary(isa, body, bindings, environment, extent):
+    """Bind the five native requests and the two local address conversions."""
+    if len(body) != (274 if isa == "riscv64" else extent):
+        raise ValueError(f"{isa}: unexpected open symbol size")
+    sites = []
+    for operation in environment["operations"]:
+        site, number = operation["offset"], operation["number"]
+        if isa == "x86_64":
+            load = b"\xb8" + number.to_bytes(4, "little")
+            if body[site:site + 2] != b"\x0f\x05":
+                raise ValueError("expected SYSCALL at the registered open site")
+        elif isa == "arm64":
+            load = (0xd2800008 | (number << 5)).to_bytes(4, "little")
+        else:
+            load = (0x893 | (number << 20)).to_bytes(4, "little")
+        if body[site - len(load):site] != load:
+            raise ValueError(f"{isa}: wrong syscall number at open {operation['operation']}")
+        sites.append(site)
+    if isa == "x86_64":
+        return x86_calls(body, bindings)
+    decode = arm64_calls if isa == "arm64" else riscv_calls
+    return decode(body, bindings, additional_syscalls=sites)
+
+
 def bind_local_calls(checked, expected, registry):
     by_key = {registry["claim_key"](claim): claim for claim in checked}
     for claim in checked:
@@ -193,7 +217,7 @@ def bind_local_calls(checked, expected, registry):
         environment = registry["environment_boundary"](claim)
         rng_import = registry["system_rng_import"](claim)
         send_imports = registry["system_windows_send_imports"](claim)
-        receive_imports = registry["system_windows_receive_imports"](claim)
+        socket_imports = registry["system_windows_socket_imports"](claim)
         macos_send_imports = registry["system_macos_send_imports"](claim)
         imports = registry["IMPORTED"]
         imported_copy = registry["imported_call"](claim) in (
@@ -202,15 +226,18 @@ def bind_local_calls(checked, expected, registry):
             imports["CTR_PACKET_X86"], *imports["ENCODE"].values(), *imports["HANDLE"].values(),
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"],
         ) or imports["identity_import"](registry["imported_call"](claim))
-        if claim["profile"] in (registry["SHELL_MACOS_ARM64_RECEIVE"], registry["SHELL_MACOS_X86_RECEIVE"]):
-            branches = macos_receive_calls(isa, body[:claim["executableExtent"]], bindings, environment)
+        if claim["profile"] in (registry["SHELL_MACOS_ARM64_RECEIVE"], registry["SHELL_MACOS_X86_RECEIVE"],
+                                registry["SHELL_MACOS_ARM64_OPEN"], registry["SHELL_MACOS_X86_OPEN"]):
+            branches = macos_loader_calls(isa, body[:claim["executableExtent"]], bindings, environment)
+        elif fn == "discv5_shell_open" and claim["os"] == "linux":
+            branches = linux_open_boundary(isa, body, bindings, environment, claim["executableExtent"])
         elif imported_copy:
             branches = None
         elif send_imports or macos_send_imports:
             extra = send_imports or (macos_send_imports if isa == "arm64" else ())
             branches = decode(body[:claim["executableExtent"]], [*bindings, *extra])
-        elif receive_imports:
-            branches = decode(body[:claim["executableExtent"]], [*bindings, *receive_imports])
+        elif socket_imports:
+            branches = decode(body[:claim["executableExtent"]], [*bindings, *socket_imports])
         elif rng_import is not None:
             body = body[:claim["executableExtent"]]
             branches = decode(body, [*bindings, rng_import])
@@ -681,7 +708,9 @@ def bind_macos_lazy_import(path, tools, environment, address, body, stub_image, 
             "commonEncoding": common_image.hex(), "artifactSha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def macos_receive_calls(isa, body, bindings, environment):
+def macos_loader_calls(isa, body, bindings, environment):
+    if "cleanup" not in environment:
+        return (arm64_calls if isa == "arm64" else x86_calls)(body, [*bindings, *environment["operations"]])
     cleanup = environment["cleanup"]
     sites = [*bindings, {"offset": cleanup["call"]}, *environment["operations"][:-1]]
     calls = (arm64_calls if isa == "arm64" else x86_calls)(body, sites)
@@ -690,7 +719,7 @@ def macos_receive_calls(isa, body, bindings, environment):
     return calls
 
 
-def macos_receive_model(claim, image):
+def macos_loader_model(claim, image):
     """Decode the appended Lean import images, with lengths checked independently."""
     arm = claim["isa"] == "arm64"
     extent = claim["executableExtent"]
@@ -706,7 +735,7 @@ def macos_receive_model(claim, image):
         stub_len = 12 if arm else 6
         helper_len = 0 if eager else (12 if arm else 10)
         if site != op["offset"] or (eager and (helper or index or length)) or (not eager and not length):
-            raise ValueError("unexpected Receive import geometry")
+            raise ValueError("unexpected Mach-O import geometry")
         thunk = image[cursor:cursor + stub_len]
         cursor += stub_len
         resolution = image[cursor:cursor + helper_len]
@@ -718,11 +747,11 @@ def macos_receive_model(claim, image):
                      "commonDelta": common - helper, "cookieDelta": cookie - base,
                      "binderSlotDelta": binder - base}, thunk, resolution, program))
     if cursor != len(image):
-        raise ValueError("incomplete or trailing Receive import data")
+        raise ValueError("incomplete or trailing Mach-O import data")
     return base, common_code, ops
 
 
-def macos_receive_archive(archive, tools, claim, body, model, native_calls):
+def macos_loader_archive(archive, tools, claim, body, model, native_calls):
     """Reconstruct shell.o's unrelocated bytes and check every relocation in the verified ranges."""
     isa = claim["isa"]
     arm = isa == "arm64"
@@ -730,7 +759,7 @@ def macos_receive_archive(archive, tools, claim, body, model, native_calls):
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     if members.count("shell.o") != 1:
         raise ValueError(f"{archive}: expected exactly one shell.o")
-    with tempfile.TemporaryDirectory(prefix="discv5-receive-") as directory:
+    with tempfile.TemporaryDirectory(prefix="discv5-loader-") as directory:
         obj = Path(directory) / "shell.o"
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "shell.o"]))
         symbols = subprocess.check_output(["llvm-nm", "--defined-only", obj], text=True)
@@ -738,8 +767,9 @@ def macos_receive_archive(archive, tools, claim, body, model, native_calls):
             ["llvm-nm", "--undefined-only", "--format=just-symbols", obj], text=True).splitlines()
         start = tools["symbol_address"](symbols, symbol)
         thunk_name = ".Lshell_send_error" if arm else ".Lshell_receive_error"
-        thunk = tools["symbol_address"](symbols, thunk_name)
-        calls = macos_receive_calls(isa, body, claim["localCalls"], claim["environment"])
+        eager = any(op["binding"] == "eager" for op, *_ in model[2])
+        thunk = tools["symbol_address"](symbols, thunk_name) if eager else None
+        calls = macos_loader_calls(isa, body, claim["localCalls"], claim["environment"])
         raw = bytearray(body)
         relocs = []
         for offset, name in native_calls.items():
@@ -765,32 +795,36 @@ def macos_receive_archive(archive, tools, claim, body, model, native_calls):
             else:
                 raw[site + 1:site + 5] = bytes(4)
                 relocs.append((start + site + 1, "X86_64_RELOC_BRANCH", name))
-        if arm:
+        images = {symbol: raw}
+        if eager and arm:
             thunk_code = bytes.fromhex("10000090100240f900021fd6")
             relocs.extend([(thunk, "ARM64_RELOC_GOT_LOAD_PAGE21", "___error"),
                            (thunk + 4, "ARM64_RELOC_GOT_LOAD_PAGEOFF12", "___error")])
-        else:
+        elif eager:
             thunk_code = bytes.fromhex("ff2500000000")
             relocs.append((thunk + 2, "X86_64_RELOC_GOT", "___error@GOTPCREL"))
-        result = tools["check_image"](obj, "macos", isa, {symbol: raw, thunk_name: thunk_code},
+        if eager:
+            images[thunk_name] = thunk_code
+        result = tools["check_image"](obj, "macos", isa, images,
                                       archive=archive, verify_loader=True, raw_macho_relocations=relocs)
         evidence = result[symbol]
         evidence["member"] = "shell.o"
         evidence["machoImportRelocations"] = [
             {"relocation": hex(at), "type": kind, "symbol": name} for at, kind, name in sorted(relocs)]
-        evidence["errnoThunk"] = result[thunk_name]
+        if eager:
+            evidence["errnoThunk"] = result[thunk_name]
         return {symbol: evidence}
 
 
-def linked_macos_receive(binary, tools, claim, body, model, address):
+def linked_macos_loader(binary, tools, claim, body, model, address):
     base, common_code, ops = model
     if address != base:
-        raise ValueError(f"{binary}: unexpected Receive link base")
+        raise ValueError(f"{binary}: unexpected Mach-O link base")
     arm = claim["isa"] == "arm64"
-    calls = macos_receive_calls(claim["isa"], body, claim["localCalls"], claim["environment"])
+    calls = macos_loader_calls(claim["isa"], body, claim["localCalls"], claim["environment"])
     if not arm:
-        tools["check_x86_calls"](binary, base, body, calls,
-                                 tail_jump=(ops[-1][0]["offset"], base + ops[-1][0]["stubDelta"]))
+        tail = (ops[-1][0]["offset"], base + ops[-1][0]["stubDelta"]) if "cleanup" in claim["environment"] else None
+        tools["check_x86_calls"](binary, base, body, calls, tail_jump=tail)
     imports = []
     for op, thunk, helper, program in ops:
         site = op["offset"]
@@ -1002,12 +1036,12 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         close_import = registry["system_macos_close_import"](claim)
         send_imports = registry["system_windows_send_imports"](claim)
         windows_close = registry["system_windows_close_imports"](claim)
-        receive_imports = registry["system_windows_receive_imports"](claim)
-        winsock_imports = windows_close or receive_imports or (send_imports if isa == "x86_64" else ())
+        socket_imports = registry["system_windows_socket_imports"](claim)
+        winsock_imports = windows_close or socket_imports or (send_imports if isa == "x86_64" else ())
         winsock_stubs = ()
         macos_send_imports = registry["system_macos_send_imports"](claim)
         macos_send_thunks = ()
-        receive_model = None
+        loader_model = None
         send_stubs = ()
         close_linked = None
         stub_image = None
@@ -1020,10 +1054,11 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             shell_calls = registry["shell_calls"](claim)
             if environment is not None and clock_import is None and close_import is None and not (send_imports or macos_send_imports or winsock_imports):
                 syscall = environment.get("offset")
-            if claim["profile"] in (registry["SHELL_MACOS_ARM64_RECEIVE"], registry["SHELL_MACOS_X86_RECEIVE"]):
-                receive_model = macos_receive_model(claim, body)
+            if claim["profile"] in (registry["SHELL_MACOS_ARM64_RECEIVE"], registry["SHELL_MACOS_X86_RECEIVE"],
+                                registry["SHELL_MACOS_ARM64_OPEN"], registry["SHELL_MACOS_X86_OPEN"]):
+                loader_model = macos_loader_model(claim, body)
                 body = body[:claim["executableExtent"]]
-                macos_receive_calls(isa, body, shell_calls, environment)
+                macos_loader_calls(isa, body, shell_calls, environment)
             elif winsock_imports:
                 extent = claim["executableExtent"]
                 stub_len = 6 if isa == "x86_64" else 12
@@ -1072,6 +1107,10 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 body, stub_image = body[:extent], body[extent:]
                 (x86_calls if isa == "x86_64" else arm64_calls)(
                     body, [*shell_calls, clock_import] if rng_import is not None else [clock_import])
+            elif fn == "discv5_shell_open" and claim["os"] == "linux":
+                linux_open_boundary(isa, body, shell_calls, environment, claim["executableExtent"])
+                if isa == "x86_64":
+                    additional_syscalls = tuple(call["offset"] for call in environment["operations"])
             elif claim["profile"] == registry["SHELL_LINUX_ARM64_SEND"]:
                 linux_arm64_send_boundary(body, shell_calls, environment)
             elif claim["profile"] == registry["SHELL_LINUX_ARM64_RECEIVE"]:
@@ -1110,9 +1149,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 native_calls = {**native_calls, rng_import["offset"]: ".Lshell_clock_entropy"}
             image = {symbol: body}
             local_data = [expected_data[isa, fn, binding["name"]] for binding in claim.get("localData", [])]
-            if receive_model:
-                archive = macos_receive_archive(directory / "libasm-discv5.a", tools, claim, body,
-                                                receive_model, native_calls)
+            if loader_model:
+                archive = macos_loader_archive(directory / "libasm-discv5.a", tools, claim, body,
+                                                loader_model, native_calls)
             else:
                 archive = tools["check_archive"](directory / "libasm-discv5.a", os_name, isa, image,
                                                  verify_loader=True, call_bindings={symbol: native_calls},
@@ -1167,9 +1206,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                         continue
                 record[name] = tools["check_image"](
                     binary, os_name, isa, image, verify_loader=True,
-                    call_bindings={} if receive_model else {symbol: native_calls},
+                    call_bindings={} if loader_model else {symbol: native_calls},
                     data_bindings={symbol: local_data}, executable_extent=claim.get("executableExtent"),
-                    entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell and not receive_model,
+                    entry_alignment=claim.get("entryAlignment", 1), verify_leaf=shell and not loader_model,
                     x86_syscall=syscall if shell and isa == "x86_64" else None,
                     x86_import_call=(clock_import or close_import)["offset"]
                     if isa == "x86_64" and (clock_import or close_import) is not None else None,
@@ -1184,19 +1223,22 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     record["loadMapping"] = "pc = fixed linked executable symbol address + byte offset"
                 if winsock_imports:
                     key = ("winsockCloseImports" if windows_close else
-                           "winsockReceiveImports" if receive_imports else "winsockSendImports")
+                           "winsockOpenImports" if fn == "discv5_shell_open" else
+                           "winsockReceiveImports" if socket_imports else "winsockSendImports")
                     record[name][key] = linked_windows_winsock(
                         binary, tools, record[name], body, winsock_stubs, environment, winsock_imports,
                         isa, shell_calls)
                 elif send_imports:
                     record[name]["winsockImports"] = linked_windows_arm64_send(
                         binary, tools, record[name], body, send_stubs, environment, shell_calls, send_imports)
-                if receive_model:
+                if loader_model:
                     address = int(record[name]["address"], 16)
-                    record[name]["macosReceiveImports"] = linked_macos_receive(
-                        binary, tools, claim, body, receive_model, address)
-                    record[name]["receiveUnwind"] = macos_send_unwind(
-                        binary, address, len(body), isa, receive=True)
+                    opening = fn == "discv5_shell_open"
+                    key = "macosOpenImports" if opening else "macosReceiveImports"
+                    record[name][key] = linked_macos_loader(binary, tools, claim, body, loader_model, address)
+                    if not opening:
+                        record[name]["receiveUnwind"] = macos_send_unwind(
+                            binary, address, len(body), isa, receive=True)
                 if close_import is not None:
                     record[name]["closeImport"] = bind_macos_lazy_import(
                         binary, tools, environment, int(record[name]["address"], 16), body, *close_linked,

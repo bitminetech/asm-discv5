@@ -65,10 +65,11 @@ discv5_shell_open(endpoint, context, event) -> status
 ### Caller must
 
 - Pass family 4 or 6. Port 0 binds any free port.
+- Supply a readable 32-byte endpoint, a readable and writable 64-byte context and a writable 56-byte event, all aligned to eight bytes. Give this call exclusive use of the context, socket, event and private stack. Keep the argument buffers, code, loader slots and stack disjoint and the endpoint stable.
+- Use a fresh or fully released context. Keep the stack ABI-aligned and readable and writable through the bounds below. On x86-64 enter with the direction flag clear and the eight-byte return word readable.
 - Call `discv5_shell_close` before reusing an opened context.
 - On macOS, keep the calling thread’s errno slot live and private and exclude thread cancellation throughout open, including rollback through libSystem `close`.
-- On Windows, provide a readable 32-byte endpoint, a readable and writable 64-byte context and a writable 56-byte event, all aligned to eight bytes. Keep the endpoint, context, event, code, import slots and private stack disjoint. Serialize all access to the context and socket.
-- On Windows, use a fresh context or one whose lifecycle and socket fields confirm release. Call outside `DllMain`, provide an ABI-aligned readable and writable stack with 656 bytes available below entry on x86-64 and 624 on ARM64, and leave the direction flag clear and the eight-byte entry return slot readable on x86-64. The stack requirements of the native system libraries are additional.
+- On Windows, call outside `DllMain`. Check both lifecycle and socket fields for confirmed release before reuse.
 - Keep a successful Windows socket in nonblocking mode. Preserve the context-owned Winsock startup reference and socket ownership until teardown.
 - On Windows, check `event.error` before using the socket. When setup fails, inspect the lifecycle field before reusing the context. Preserve an unresolved ownership record under the same rules as close. Close a successful socket before reusing its context.
 
@@ -85,7 +86,7 @@ discv5_shell_open(endpoint, context, event) -> status
 
 ### Function never
 
-- Writes outside the context fields, event and its own stack.
+- Writes to caller memory outside the context fields, event and private stack. On macOS the declared system footprint also covers the thread’s errno slot and lazy binding slots.
 - Retains pointers to the caller's buffers after it returns.
 
 ### Effects
@@ -97,7 +98,24 @@ discv5_shell_open(endpoint, context, event) -> status
 ### Limits
 
 - Stack of its own: 208 bytes on Linux x86-64, 208 bytes on Linux ARM64, 208 bytes on Linux RISC-V, 208 bytes on macOS x86-64, 208 bytes on macOS ARM64, 656 bytes below entry SP on Windows x86-64, and 624 bytes on Windows ARM64. The Windows x86-64 bound includes the nested call’s eight-byte return slot. The entry return word and native OS stack usage are additional.
+- On macOS reserve another 16 bytes below the 208-byte frame for lazy binding, giving 224 bytes in total before the system library and resolver stack requirements.
 - Windows performs at most nine Winsock calls, with at most one socket close and one Winsock cleanup attempt.
+
+### Verification
+
+The [open reference](../../lean/Reference/Discv5ShellOpen.lean) specifies the order and arguments of native operations, the original error on failure and the [ownership transfer](../../lean/Requirements/Discv5ShellOpenOwnership.lean). The OS must complete each call synchronously, assign a fresh descriptor on success and return a valid local address on successful `getsockname`. The POSIX model requires a dispatched rollback close to detach the owned descriptor, including on late error. The Windows model records unresolved release separately.
+
+The caller keeps invocation, layout, resource allocation and use of the public results independent of secrets. The loader must establish the checked code and import bindings, preserve them during the call and keep any lazy slot updates isolated. The bounds below count modeled observations including the two address helpers and native boundaries. They exclude time inside the OS and dynamic linker.
+
+| Target | Expected statement | Observation bound | Native receipt bound |
+|---|---|---:|---:|
+| Linux x86-64 | [`equal`](../../lean/Requirements/Discv5ShellOpenX86_64Linux.lean) | 175 | 5 |
+| Linux ARM64 | [`equal`](../../lean/Requirements/Discv5ShellOpenARM64Linux.lean) | 160 | 5 |
+| Linux RISC-V | [`equal`](../../lean/Requirements/Discv5ShellOpenRISCV64Linux.lean) | 180 | 5 |
+| Windows ARM64 | [`equal`](../../lean/Requirements/Discv5ShellOpenARM64Windows.lean) | 220 | 9 |
+| Windows x86-64 | [`equal`](../../lean/Requirements/Discv5ShellOpenX86_64Windows.lean) | 219 | 9 |
+| macOS ARM64 | [`equal`](../../lean/Requirements/Discv5ShellOpenARM64MacOS.lean) | 256 | 6 |
+| macOS x86-64 | [`equal`](../../lean/Requirements/Discv5ShellOpenX86_64MacOS.lean) | 243 | 6 |
 
 ### ABI
 

@@ -573,6 +573,508 @@
       "proofModule": "Equal.Discv5ShellEndpointX86_64MacOS"
     },
     {
+      "function": "discv5_shell_open",
+      "isa": "x86_64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-x86-64-open",
+      "environment": {
+        "operations": [
+          {
+            "operation": "socket",
+            "number": 41,
+            "offset": 137
+          },
+          {
+            "operation": "setsockopt",
+            "number": 54,
+            "offset": 204
+          },
+          {
+            "operation": "bind",
+            "number": 49,
+            "offset": 243
+          },
+          {
+            "operation": "getsockname",
+            "number": 51,
+            "offset": 283
+          },
+          {
+            "operation": "close",
+            "number": 3,
+            "offset": 326
+          }
+        ]
+      },
+      "localCalls": [
+        {
+          "offset": 224,
+          "function": "discv5_shell_sockaddr"
+        },
+        {
+          "offset": 301,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 1,
+      "executableExtent": 361,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellOpenX86_64Linux",
+      "requirements": "Discv5.ShellOpen.X86_64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellOpenX86_64Linux"
+    },
+    {
+      "function": "discv5_shell_open",
+      "isa": "arm64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-arm64-open",
+      "environment": {
+        "operations": [
+          {
+            "operation": "socket",
+            "number": 198,
+            "offset": 120
+          },
+          {
+            "operation": "setsockopt",
+            "number": 208,
+            "offset": 176
+          },
+          {
+            "operation": "bind",
+            "number": 200,
+            "offset": 220
+          },
+          {
+            "operation": "getsockname",
+            "number": 204,
+            "offset": 256
+          },
+          {
+            "operation": "close",
+            "number": 57,
+            "offset": 300
+          }
+        ]
+      },
+      "localCalls": [
+        {
+          "offset": 200,
+          "function": "discv5_shell_sockaddr"
+        },
+        {
+          "offset": 276,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 352,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellOpenARM64Linux",
+      "requirements": "Discv5.ShellOpen.ARM64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellOpenARM64Linux"
+    },
+    {
+      "function": "discv5_shell_open",
+      "isa": "riscv64",
+      "os": "linux",
+      "profile": "position-independent-shell-linux-rv64-open",
+      "environment": {
+        "operations": [
+          {
+            "operation": "socket",
+            "number": 198,
+            "offset": 98,
+            "archiveOffset": 98
+          },
+          {
+            "operation": "setsockopt",
+            "number": 208,
+            "offset": 140,
+            "archiveOffset": 140
+          },
+          {
+            "operation": "bind",
+            "number": 200,
+            "offset": 174,
+            "archiveOffset": 178
+          },
+          {
+            "operation": "getsockname",
+            "number": 204,
+            "offset": 202,
+            "archiveOffset": 206
+          },
+          {
+            "operation": "close",
+            "number": 57,
+            "offset": 240,
+            "archiveOffset": 248
+          }
+        ]
+      },
+      "localCalls": [
+        {
+          "offset": 160,
+          "function": "discv5_shell_sockaddr"
+        },
+        {
+          "offset": 220,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 276,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellOpenRISCV64Linux",
+      "requirements": "Discv5.ShellOpen.RISCV64.Linux.requirements",
+      "proofModule": "Equal.Discv5ShellOpenRISCV64Linux"
+    },
+    {
+      "function": "discv5_shell_open",
+      "isa": "arm64",
+      "os": "windows",
+      "profile": "linked-shell-windows-arm64-open",
+      "environment": {
+        "operations": [
+          {
+            "operation": "WSAStartup",
+            "offset": 116,
+            "stubDelta": 3476,
+            "iatPageDelta": 4096,
+            "iatOffset": 2952
+          },
+          {
+            "operation": "socket",
+            "offset": 184,
+            "stubDelta": 3420,
+            "iatPageDelta": 4096,
+            "iatOffset": 3016
+          },
+          {
+            "operation": "setsockopt",
+            "offset": 236,
+            "stubDelta": 3380,
+            "iatPageDelta": 4096,
+            "iatOffset": 3008
+          },
+          {
+            "operation": "ioctlsocket",
+            "offset": 268,
+            "stubDelta": 3360,
+            "iatPageDelta": 4096,
+            "iatOffset": 2984
+          },
+          {
+            "operation": "bind",
+            "offset": 304,
+            "stubDelta": 3336,
+            "iatPageDelta": 4096,
+            "iatOffset": 2960
+          },
+          {
+            "operation": "getsockname",
+            "offset": 332,
+            "stubDelta": 3320,
+            "iatPageDelta": 4096,
+            "iatOffset": 2976
+          },
+          {
+            "operation": "WSAGetLastError",
+            "offset": 360,
+            "stubDelta": 3304,
+            "iatPageDelta": 4096,
+            "iatOffset": 2936
+          },
+          {
+            "operation": "closesocket",
+            "offset": 372,
+            "stubDelta": 3304,
+            "iatPageDelta": 4096,
+            "iatOffset": 2968
+          },
+          {
+            "operation": "WSAGetLastError",
+            "offset": 396,
+            "stubDelta": 3268,
+            "iatPageDelta": 4096,
+            "iatOffset": 2936
+          },
+          {
+            "operation": "WSACleanup",
+            "offset": 404,
+            "stubDelta": 3284,
+            "iatPageDelta": 4096,
+            "iatOffset": 2928
+          }
+        ],
+        "library": "WS2_32.dll",
+        "apiAbi": "windows-arm64"
+      },
+      "localCalls": [
+        {
+          "offset": 288,
+          "function": "discv5_shell_sockaddr"
+        },
+        {
+          "offset": 348,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 456,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellOpenARM64Windows",
+      "requirements": "Discv5.ShellOpen.ARM64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellOpenARM64Windows"
+    },
+    {
+      "function": "discv5_shell_open",
+      "isa": "x86_64",
+      "os": "windows",
+      "profile": "linked-shell-windows-x86-64-open",
+      "environment": {
+        "operations": [
+          {
+            "operation": "WSAStartup",
+            "offset": 136,
+            "stubDelta": 3784,
+            "iatDelta": 5208
+          },
+          {
+            "operation": "socket",
+            "offset": 208,
+            "stubDelta": 3728,
+            "iatDelta": 5256
+          },
+          {
+            "operation": "setsockopt",
+            "offset": 275,
+            "stubDelta": 3677,
+            "iatDelta": 5232
+          },
+          {
+            "operation": "ioctlsocket",
+            "offset": 315,
+            "stubDelta": 3653,
+            "iatDelta": 5192
+          },
+          {
+            "operation": "bind",
+            "offset": 352,
+            "stubDelta": 3632,
+            "iatDelta": 5152
+          },
+          {
+            "operation": "getsockname",
+            "offset": 388,
+            "stubDelta": 3612,
+            "iatDelta": 5152
+          },
+          {
+            "operation": "WSAGetLastError",
+            "offset": 418,
+            "stubDelta": 3598,
+            "iatDelta": 5096
+          },
+          {
+            "operation": "closesocket",
+            "offset": 429,
+            "stubDelta": 3603,
+            "iatDelta": 5112
+          },
+          {
+            "operation": "WSAGetLastError",
+            "offset": 452,
+            "stubDelta": 3564,
+            "iatDelta": 5096
+          },
+          {
+            "operation": "WSACleanup",
+            "offset": 460,
+            "stubDelta": 3588,
+            "iatDelta": 5056
+          }
+        ],
+        "library": "WS2_32.dll",
+        "apiAbi": "win64"
+      },
+      "localCalls": [
+        {
+          "offset": 336,
+          "function": "discv5_shell_sockaddr"
+        },
+        {
+          "offset": 407,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 1,
+      "executableExtent": 510,
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellOpenX86_64Windows",
+      "requirements": "Discv5.ShellOpen.X86_64.Windows.requirements",
+      "proofModule": "Equal.Discv5ShellOpenX86_64Windows"
+    },
+    {
+      "function": "discv5_shell_open",
+      "isa": "arm64",
+      "os": "macos",
+      "profile": "linked-shell-macos-arm64-open",
+      "environment": {
+        "operations": [
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 32,
+            "binding": "lazy"
+          },
+          {
+            "operation": "socket",
+            "symbol": "_socket",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 124,
+            "binding": "lazy"
+          },
+          {
+            "operation": "setsockopt",
+            "symbol": "_setsockopt",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 172,
+            "binding": "lazy"
+          },
+          {
+            "operation": "bind",
+            "symbol": "_bind",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 208,
+            "binding": "lazy"
+          },
+          {
+            "operation": "getsockname",
+            "symbol": "_getsockname",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 236,
+            "binding": "lazy"
+          },
+          {
+            "operation": "close",
+            "symbol": "_close",
+            "library": "libSystem",
+            "apiAbi": "aapcs64",
+            "offset": 272,
+            "binding": "lazy"
+          }
+        ],
+        "runtime": {
+          "macOSMinimum": "11.0"
+        },
+        "cancellation": "disabled-during-open"
+      },
+      "localCalls": [
+        {
+          "offset": 192,
+          "function": "discv5_shell_sockaddr"
+        },
+        {
+          "offset": 252,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 4,
+      "executableExtent": 320,
+      "macosSymbol": "_discv5_shell_open",
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellOpenARM64MacOS",
+      "requirements": "Discv5.ShellOpen.ARM64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellOpenARM64MacOS"
+    },
+    {
+      "function": "discv5_shell_open",
+      "isa": "x86_64",
+      "os": "macos",
+      "profile": "linked-shell-macos-x86-64-open",
+      "environment": {
+        "operations": [
+          {
+            "operation": "__error",
+            "symbol": "___error",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 81,
+            "binding": "lazy"
+          },
+          {
+            "operation": "socket",
+            "symbol": "_socket",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 136,
+            "binding": "lazy"
+          },
+          {
+            "operation": "setsockopt",
+            "symbol": "_setsockopt",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 197,
+            "binding": "lazy"
+          },
+          {
+            "operation": "bind",
+            "symbol": "_bind",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 229,
+            "binding": "lazy"
+          },
+          {
+            "operation": "getsockname",
+            "symbol": "_getsockname",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 263,
+            "binding": "lazy"
+          },
+          {
+            "operation": "close",
+            "symbol": "_close",
+            "library": "libSystem",
+            "apiAbi": "sysv-x86-64",
+            "offset": 297,
+            "binding": "lazy"
+          }
+        ],
+        "runtime": {
+          "macOSMinimum": "11.0"
+        },
+        "cancellation": "disabled-during-open"
+      },
+      "localCalls": [
+        {
+          "offset": 216,
+          "function": "discv5_shell_sockaddr"
+        },
+        {
+          "offset": 280,
+          "function": "discv5_shell_endpoint"
+        }
+      ],
+      "entryAlignment": 1,
+      "executableExtent": 338,
+      "macosSymbol": "_discv5_shell_open",
+      "document": "shell.md",
+      "expectedModule": "Requirements.Discv5ShellOpenX86_64MacOS",
+      "requirements": "Discv5.ShellOpen.X86_64.MacOS.requirements",
+      "proofModule": "Equal.Discv5ShellOpenX86_64MacOS"
+    },
+    {
       "function": "discv5_shell_receive",
       "isa": "x86_64",
       "os": "linux",

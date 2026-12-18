@@ -186,7 +186,101 @@ def macos_receive_boundary(arm):
     }
 
 
+SHELL_LINUX_X86_OPEN = "position-independent-shell-linux-x86-64-open"
+SHELL_LINUX_ARM64_OPEN = "position-independent-shell-linux-arm64-open"
+SHELL_LINUX_RV64_OPEN = "position-independent-shell-linux-rv64-open"
+SHELL_WINDOWS_ARM64_OPEN = "linked-shell-windows-arm64-open"
+SHELL_WINDOWS_X86_OPEN = "linked-shell-windows-x86-64-open"
+SHELL_MACOS_ARM64_OPEN = "linked-shell-macos-arm64-open"
+SHELL_MACOS_X86_OPEN = "linked-shell-macos-x86-64-open"
+SHELL_OPEN_LAYOUTS = {
+    SHELL_LINUX_X86_OPEN: (1, 361, 224, 301),
+    SHELL_LINUX_ARM64_OPEN: (4, 352, 200, 276),
+    SHELL_LINUX_RV64_OPEN: (4, 276, 160, 220),
+    SHELL_WINDOWS_ARM64_OPEN: (4, 456, 288, 348),
+    SHELL_WINDOWS_X86_OPEN: (1, 510, 336, 407),
+    SHELL_MACOS_ARM64_OPEN: (4, 320, 192, 252),
+    SHELL_MACOS_X86_OPEN: (1, 338, 216, 280),
+}
+
+
+def macos_open_boundary(arm):
+    sites = [
+        (32, 81, "__error"), (124, 136, "socket"), (172, 197, "setsockopt"),
+        (208, 229, "bind"), (236, 263, "getsockname"), (272, 297, "close"),
+    ]
+    return {
+        "operations": [
+            {"operation": name, "symbol": "_" + name, "library": "libSystem",
+             "apiAbi": "aapcs64" if arm else "sysv-x86-64", "offset": a if arm else x,
+             "binding": "lazy"}
+            for a, x, name in sites
+        ],
+        "runtime": {"macOSMinimum": "11.0"},
+        "cancellation": "disabled-during-open",
+    }
+
+
 SHELL_ENVIRONMENT_TARGETS = {
+    SHELL_LINUX_X86_OPEN: (("discv5_shell_open", "x86_64", "linux"), {
+        "operations": [
+            {"operation": "socket", "number": 41, "offset": 137},
+            {"operation": "setsockopt", "number": 54, "offset": 204},
+            {"operation": "bind", "number": 49, "offset": 243},
+            {"operation": "getsockname", "number": 51, "offset": 283},
+            {"operation": "close", "number": 3, "offset": 326},
+        ],
+    }),
+    SHELL_LINUX_ARM64_OPEN: (("discv5_shell_open", "arm64", "linux"), {
+        "operations": [
+            {"operation": "socket", "number": 198, "offset": 120},
+            {"operation": "setsockopt", "number": 208, "offset": 176},
+            {"operation": "bind", "number": 200, "offset": 220},
+            {"operation": "getsockname", "number": 204, "offset": 256},
+            {"operation": "close", "number": 57, "offset": 300},
+        ],
+    }),
+    SHELL_LINUX_RV64_OPEN: (("discv5_shell_open", "riscv64", "linux"), {
+        "operations": [
+            {"operation": "socket", "number": 198, "offset": 98, "archiveOffset": 98},
+            {"operation": "setsockopt", "number": 208, "offset": 140, "archiveOffset": 140},
+            {"operation": "bind", "number": 200, "offset": 174, "archiveOffset": 178},
+            {"operation": "getsockname", "number": 204, "offset": 202, "archiveOffset": 206},
+            {"operation": "close", "number": 57, "offset": 240, "archiveOffset": 248},
+        ],
+    }),
+    SHELL_WINDOWS_ARM64_OPEN: (("discv5_shell_open", "arm64", "windows"), {
+        "operations": [
+            {"operation": "WSAStartup", "offset": 116, "stubDelta": 3476, "iatPageDelta": 4096, "iatOffset": 2952},
+            {"operation": "socket", "offset": 184, "stubDelta": 3420, "iatPageDelta": 4096, "iatOffset": 3016},
+            {"operation": "setsockopt", "offset": 236, "stubDelta": 3380, "iatPageDelta": 4096, "iatOffset": 3008},
+            {"operation": "ioctlsocket", "offset": 268, "stubDelta": 3360, "iatPageDelta": 4096, "iatOffset": 2984},
+            {"operation": "bind", "offset": 304, "stubDelta": 3336, "iatPageDelta": 4096, "iatOffset": 2960},
+            {"operation": "getsockname", "offset": 332, "stubDelta": 3320, "iatPageDelta": 4096, "iatOffset": 2976},
+            {"operation": "WSAGetLastError", "offset": 360, "stubDelta": 3304, "iatPageDelta": 4096, "iatOffset": 2936},
+            {"operation": "closesocket", "offset": 372, "stubDelta": 3304, "iatPageDelta": 4096, "iatOffset": 2968},
+            {"operation": "WSAGetLastError", "offset": 396, "stubDelta": 3268, "iatPageDelta": 4096, "iatOffset": 2936},
+            {"operation": "WSACleanup", "offset": 404, "stubDelta": 3284, "iatPageDelta": 4096, "iatOffset": 2928},
+        ],
+        "library": "WS2_32.dll", "apiAbi": "windows-arm64",
+    }),
+    SHELL_WINDOWS_X86_OPEN: (("discv5_shell_open", "x86_64", "windows"), {
+        "operations": [
+            {"operation": "WSAStartup", "offset": 136, "stubDelta": 3784, "iatDelta": 5208},
+            {"operation": "socket", "offset": 208, "stubDelta": 3728, "iatDelta": 5256},
+            {"operation": "setsockopt", "offset": 275, "stubDelta": 3677, "iatDelta": 5232},
+            {"operation": "ioctlsocket", "offset": 315, "stubDelta": 3653, "iatDelta": 5192},
+            {"operation": "bind", "offset": 352, "stubDelta": 3632, "iatDelta": 5152},
+            {"operation": "getsockname", "offset": 388, "stubDelta": 3612, "iatDelta": 5152},
+            {"operation": "WSAGetLastError", "offset": 418, "stubDelta": 3598, "iatDelta": 5096},
+            {"operation": "closesocket", "offset": 429, "stubDelta": 3603, "iatDelta": 5112},
+            {"operation": "WSAGetLastError", "offset": 452, "stubDelta": 3564, "iatDelta": 5096},
+            {"operation": "WSACleanup", "offset": 460, "stubDelta": 3588, "iatDelta": 5056},
+        ],
+        "library": "WS2_32.dll", "apiAbi": "win64",
+    }),
+    SHELL_MACOS_ARM64_OPEN: (("discv5_shell_open", "arm64", "macos"), macos_open_boundary(True)),
+    SHELL_MACOS_X86_OPEN: (("discv5_shell_open", "x86_64", "macos"), macos_open_boundary(False)),
     SHELL_MACOS_ARM64_RECEIVE: (("discv5_shell_receive", "arm64", "macos"), macos_receive_boundary(True)),
     SHELL_MACOS_X86_RECEIVE: (("discv5_shell_receive", "x86_64", "macos"), macos_receive_boundary(False)),
     SHELL_WINDOWS_ARM64_RECEIVE: (("discv5_shell_receive", "arm64", "windows"), WINDOWS_ARM64_RECEIVE),
@@ -269,6 +363,23 @@ def callee_key(claim, function):
 
 
 def load_only_proofs(claim):
+    # ShellOpen reuses syscall, loader and peer lemmas. Keep every incidental
+    # Equal import unreachable from the two platform-specific helper calls.
+    if claim["profile"] in SHELL_OPEN_LAYOUTS and claim["isa"] != "riscv64":
+        isa, platform = claim["isa"], claim["os"]
+        prefix = TARGETS[isa][0]
+        helpers = [("now", "linux")]
+        if platform != "linux":
+            helpers.append(("endpoint", "linux"))
+            if isa == "arm64":
+                helpers.extend([("sockaddr", "linux"), ("now", "windows")])
+                if platform == "macos":
+                    helpers.extend([("now", "macos"), ("endpoint", "windows")])
+        return {
+            ("discv5_shell_" + name, isa, system):
+                f"Equal.Discv5Shell{name.title()}{prefix}{PLATFORM_NAMESPACES[system]}"
+            for name, system in helpers
+        }
     # Mac receive shares Linux event models and the ARM proof imports
     # Intel service types. CheckEqual excludes these theorems from its proof.
     if claim["profile"] in (SHELL_MACOS_ARM64_RECEIVE, SHELL_MACOS_X86_RECEIVE):
@@ -380,7 +491,15 @@ def system_windows_close_imports(claim):
 
 
 def system_windows_receive_imports(claim):
+    if claim["profile"] in (SHELL_WINDOWS_ARM64_RECEIVE, SHELL_WINDOWS_X86_RECEIVE):
+        return system_windows_socket_imports(claim)
+    return []
+
+
+def system_windows_socket_imports(claim):
     typ = {
+        SHELL_WINDOWS_ARM64_OPEN: "IMAGE_REL_ARM64_BRANCH26",
+        SHELL_WINDOWS_X86_OPEN: "IMAGE_REL_AMD64_REL32",
         SHELL_WINDOWS_ARM64_RECEIVE: "IMAGE_REL_ARM64_BRANCH26",
         SHELL_WINDOWS_X86_RECEIVE: "IMAGE_REL_AMD64_REL32",
     }.get(claim["profile"])
@@ -451,6 +570,14 @@ def shell_calls(claim):
         expected = [{"offset": offset, "function": name}
                     for offset, name in zip(windows_receive_offsets,
                         ("discv5_shell_now", "discv5_shell_endpoint", "discv5_shell_now"), strict=True)]
+    if claim["profile"] in SHELL_OPEN_LAYOUTS:
+        align, extent, sockaddr, endpoint = SHELL_OPEN_LAYOUTS[claim["profile"]]
+        expected = [{"offset": sockaddr, "function": "discv5_shell_sockaddr"},
+                    {"offset": endpoint, "function": "discv5_shell_endpoint"}]
+        symbol = "_discv5_shell_open" if claim["os"] == "macos" else None
+        if (claim.get("entryAlignment"), claim.get("executableExtent"), claim.get("macosSymbol")) != (
+                align, extent, symbol):
+            raise ValueError("invalid open symbol geometry")
     if claim.get("localCalls", []) != expected:
         raise ValueError("invalid local calls for the shell boundary profile")
     return expected
@@ -473,6 +600,19 @@ def environment_locations(record, environment):
 
 def environment_evidence(record, environment):
     """Attach the native locations of each registered operation to a receipt."""
+    if record.get("symbol") == "discv5_shell_open" and (
+            "library" in environment or "runtime" in environment):
+        key = "macosOpenImports" if "runtime" in environment else "winsockOpenImports"
+        for kind in ("node", "runner"):
+            if kind not in record:
+                continue
+            linked = record[kind]
+            base = int(linked["address"], 16)
+            for op, entry in zip(environment["operations"], linked.get(key, []), strict=True):
+                if (entry.get("instruction") != hex(base + op["offset"]) or
+                    entry.get("symbol") != op.get("symbol", op["operation"]) or
+                    entry.get("artifactSha256") != linked["sha256"]):
+                    raise ValueError(f"{kind}: wrong socket setup import record")
     if "operations" in environment:
         return {**environment, "operations": [
             {**operation, "locations": environment_locations(record, operation)}
