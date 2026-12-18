@@ -57,6 +57,7 @@ structure AtSend (g : Program) (s t : CPU) (m n : RegisterMachine)
   frame : RAMFrame g.place.ordinary m n
   rights : SamePermission s t
   pre : ReadyTail g.binary g.base s t actual
+  fixed : ∀ r : Reg, r = 3 ∨ r = 4 → t.reg r = s.reg r
   packet : PacketReady t (s.reg 10#5) (s.reg 11#5) challenge
 
 theorem Masked.recordByte (mask : Masked g s t m n challenge)
@@ -124,9 +125,14 @@ theorem middle_run (entry : NativeEntry g s m actual challenge)
     ⟨t, ivOut, maskOut, ⟨mask.pc, mask.carried.sp, mask.record, mask.ctx⟩, mask.output,
       ⟨ivRun.returned, sp, record, ptr⟩, (keep 19 (by decide)).trans mask.output, ivRun.cursor,
       ⟨maskRun.returned, ?_, ?_, ?_⟩, rfl, ivRun.shape, rfl, maskRun.shape, rfl⟩,
-    view, sys, ram, rights, carry.ready q rights entry.slots entry.queueCtx image pc, packet⟩
+    view, sys, ram, rights, carry.ready q rights entry.slots entry.queueCtx image pc, ?_, packet⟩
   · exact (maskRun.saved 2 (by decide)).trans ((masked_keeps (by decide) (by decide)).trans sp)
   · exact (maskRun.saved 9 (by decide)).trans ((masked_keeps (by decide) (by decide)).trans record)
   · exact (maskRun.saved 26 (by decide)).trans ((masked_keeps (by decide) (by decide)).trans ptr)
+  · intro r hr
+    have slot : r ∈ ([2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg) := by
+      rcases hr with rfl | rfl <;> decide
+    rw [Fragment.fixed _ _ _ hr, maskRun.saved r slot, Fragment.fixed _ _ _ hr,
+      ivRun.saved r slot, Fragment.fixed _ _ _ hr, mask.fixed r hr]
 
 end Discv5.SendWhoareyou.RISCV64

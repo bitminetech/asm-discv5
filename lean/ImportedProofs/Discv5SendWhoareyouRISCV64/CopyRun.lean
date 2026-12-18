@@ -37,7 +37,7 @@ structure CopyRun {layout : TranslatedMemory} {ordinary : Addr → Prop}
   rights : SamePermission s out
   eager : KeepsEager s.mem out.mem
   cursor : out.reg 10 = (segment.target original).base + BitVec.ofNat 64 segment.bytes
-  saved : ∀ r ∈ ([2, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
+  saved : ∀ r ∈ ([2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
     out.reg r = s.reg r
 
 set_option maxHeartbeats 2400000 in
@@ -90,7 +90,7 @@ theorem run_copy_segment {binary : Binary} {base : Addr} {segment : CopySegment}
     rcases h with same | impossible
     · exact same
     · subst r
-      exact False.elim ((by decide : (1 : Reg) ∉ [2, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]) member)
+      exact False.elim ((by decide : (1 : Reg) ∉ [2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]) member)
 
 theorem CallerText.after_copy {binary : Binary} {base : Addr} {segment : CopySegment}
     {original initial source output : CPU} {layout : TranslatedMemory} {ordinary : Addr → Prop}

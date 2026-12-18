@@ -18,6 +18,18 @@ open Discv5.Action.RISCV64 (buffer argScratch)
 open Discv5.Bucket.RISCV64 (stackPointer savedGpr)
 open Discv5.LogDistance.RISCV64 (link)
 
+theorem Fragment.fixed (f : Fragment) (s : CPU) (r : Reg) (h : r = 3 ∨ r = 4) :
+    (f.run s).reg r = s.reg r := by
+  have ok : f.code.all (fun op => decide (op.registerTarget ≠ some r)) = true := by
+    rcases h with rfl | rfl <;> cases f <;> decide +kernel
+  unfold Fragment.run
+  generalize f.code = ops at ok ⊢
+  induction ops generalizing s with
+  | nil => rfl
+  | cons op ops ih =>
+    simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at ok
+    exact (ih (op.step s) ok.2).trans (op.keeps_register s r ok.1)
+
 structure TailPeers (layout : TranslatedMemory) (ordinary : Addr → Prop) where
   branch : Option (PeerWrite layout ordinary)
   queue : Nat → Option (PeerWrite layout ordinary)
@@ -78,6 +90,7 @@ theorem linked_tail {binary : Binary} {base : Addr} {s current : CPU} {p : Place
       SystemRegistersAgree entered final ∧ RAMFrame p.ordinary entered final ∧
       returned.pc = s.reg 1 ∧ returned.reg 2 = s.reg 2 ∧
       (∀ u ∈ saveLocations, u.1 ≠ 0 → returned.reg u.1 = s.reg u.1) ∧
+      (∀ r : Reg, r = 3 ∨ r = 4 → returned.reg r = current.reg r) ∧
       QueueResult p s actual challenge final := by
   let next := Callee.sendPacket.enter binary base current
   have sameMem (call : Callee) : (call.enter binary base current).mem = current.mem := rfl
@@ -117,9 +130,19 @@ theorem linked_tail {binary : Binary} {base : Addr} {s current : CPU} {p : Place
     simp [link, linked_register .sendPacket childView]
   have spAfter := (afterSend_stack (current := next) childView
     (RISCV64.discv5_send_packet.equal.abi _ _ _ _ _ _ entry done).2.1 rfl).trans spills.sp
+  have keep := RISCV64.discv5_send_packet.equal.effects _ _ _ _ _ _ entry done
+  have fixed (r : Reg) (h : r = 3 ∨ r = 4) :
+      (Fragment.leave.run (afterSend layout out next)).reg r = current.reg r := by
+    rw [Fragment.fixed _ _ _ h]
+    have same : readGpr out r = readGpr child r := by
+      rcases h with rfl | rfl <;> unfold readGpr <;>
+        simp (config := {decide := true}) only [if_false] <;> rw [keep.registers _ (by decide)]
+    unfold afterSend
+    rw [projected_reg, same, childView.regs.gprs]
+    exact Callee.sendPacket.non_link_reg binary base current r (by rcases h with rfl | rfl <;> decide)
   refine ⟨final, _, jump, trace, epilogue, _, ⟨child, _, out, jal, entry.pc, ret, entry, ptr, q, len, done, rfl, queue, ?_, restore⟩,
     ⟨child, out, afterSend layout out next, entry, done, ptr, q, ret, len, afterSend_pc resume, spAfter, rfl⟩,
-    bound, returnedView, stable, metadata, pc, sp, saved, queue_result entry inputs q published⟩
+    bound, returnedView, stable, metadata, pc, sp, saved, fixed, queue_result entry inputs q published⟩
   rw [applyHistory_regs]; exact resume
 
 end Discv5.SendWhoareyou.RISCV64

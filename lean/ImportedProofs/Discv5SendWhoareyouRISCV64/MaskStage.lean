@@ -136,6 +136,7 @@ theorem linked_mask_stage {binary : Binary} {base : Addr} {s initial : CPU}
       VirtualState layout final out ∧ SystemRegistersAgree child final ∧
       RAMFrame ordinary child final ∧ SamePermission initial out ∧
       out.pc = Callee.ctr.resume base ∧
+      (∀ r : Reg, r = 3#5 ∨ r = 4#5 → out.reg r = cpu.reg r) ∧
       out.reg 2#5 = cpu.reg 2#5 ∧ out.reg 10#5 = 0#64 ∧
       (∀ p, layout.observed p → OutsideWrapperIO cpu p → 104 ≤ (p - savedBase cpu).toNat →
         (maskInput challenge).size ≤ (p - wrapperTarget cpu).toNat → out.mem.cells p = cpu.mem.cells p) ∧
@@ -162,7 +163,7 @@ theorem linked_mask_stage {binary : Binary} {base : Addr} {s initial : CPU}
   let out := executeCtrSuccess cpu
   have counter := challengeCounter cpu challenge encoding.counter
   refine ⟨final, asts, out, ran, view, stable, frame, rightsOut, result.link.trans linkValue,
-    result.stack, result.status, ?_, result.registers, ?_⟩
+    native.keeps_platform_register code, result.stack, result.status, ?_, result.registers, ?_⟩
   · intro p _ io saved target
     exact result.memory p io saved target
   · intro i inside _

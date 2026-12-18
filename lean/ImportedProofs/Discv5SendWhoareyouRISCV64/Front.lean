@@ -118,6 +118,7 @@ structure Masked (g : Program) (s t : CPU) (m n : RegisterMachine) (challenge : 
   record : t.reg 9#5 = s.reg 11#5
   output : t.reg 19#5 = (maskListRegion s).base
   ctx : t.reg 26#5 = s.reg 10#5
+  fixed : ∀ r : Reg, r = 3 ∨ r = 4 → t.reg r = s.reg r
   payload : ∀ i : Nat, ∀ hi : i < challenge.maskedHeader.size,
     g.layout.observed (atByte ((CopySegment.masked.source s).base) i) →
     t.mem.read8 (atByte ((CopySegment.masked.source s).base) i) = challenge.maskedHeader[i].toBitVec
@@ -147,14 +148,17 @@ theorem front_run (entry : NativeEntry g s m actual challenge) (plan : Schedule 
   have loan := mask_loan q entry.access entry.mask entry.caller.alignment pre rights eager ready
   let trace := wrapperSuccessEvents (maskCPU g h)
   obtain ⟨d, args, e, link, n, aes, t, pack, jal, masked, view, stable, writes, perm,
-      pc, sp, record, output, ptr, keep, payload⟩ :=
+      pc, sp, record, output, ptr, fixed, keep, payload⟩ :=
     linked_mask_from_header entry.platform run.view sys rights ram ready run.returned
       (entry.text pre rights) loan (plan.localList .mask) (plan.localTicks _ _) (plan.jumps .ctr)
       ((List.range trace.length).map plan.mask) (by rw [List.length_map, List.length_range]; rfl)
   refine ⟨n, t, ⟨_, events, _, trace⟩,
     ⟨a, b, c, d, e, aes, ⟨ops, setup⟩, ⟨ast, jump⟩, copy_path run, ⟨args, pack⟩, ⟨link, jal⟩, masked⟩,
     ⟨h, ⟨run.returned, pre.sp, ctx, ready, loan⟩, rfl, run.shape, rfl, rfl⟩,
-    view, stable, writes, perm, ?_, pc, record, output, ptr.trans ctx, payload⟩
-  exact pre.mask ready q.ctx q.validStack q.stackCtx q.seeStack sp keep
+    view, stable, writes, perm, ?_, pc, record, output, ptr.trans ctx, ?_, payload⟩
+  · exact pre.mask ready q.ctx q.validStack q.stackCtx q.seeStack sp keep
+  · intro r hr
+    exact (fixed r hr).trans ((run.saved r (by rcases hr with rfl | rfl <;> decide)).trans
+      (Fragment.header.fixed s r hr))
 
 end Discv5.SendWhoareyou.RISCV64

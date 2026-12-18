@@ -71,7 +71,7 @@ theorem linked_copy_stage {binary : Binary} {base : Addr} {call : Callee} {s : C
         result.mem.read8 x = s.mem.read8 x) ∧
       (∀ x, result.mem.rawPerm x = s.mem.rawPerm x) ∧
       result.reg 10 = Discv5.Copy.RISCV64.pointer child + Discv5.Copy.RISCV64.count child ∧
-      (∀ r ∈ ([1, 2, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
+      (∀ r ∈ ([1, 2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         result.reg r = s.reg r ∨ r = 1) ∧
       ∀ peers : List (Option (PeerWrite layout ordinary)), peers.length = events.length →
         ScheduledCopyPath layout ordinary (call.target binary base) child peers events
@@ -95,7 +95,7 @@ theorem linked_copy_stage {binary : Binary} {base : Addr} {call : Callee} {s : C
   · intro r present
     have safe : (readGpr out r) = (readGpr child r) := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at present
-      rcases present with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases present with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       all_goals
         unfold readGpr
         simp (config := {decide := true}) only [if_false]

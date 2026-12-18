@@ -52,6 +52,7 @@ theorem linked_mask_from_header {binary : Binary} {base : Addr} {original curren
       out.pc = Callee.ctr.resume base ∧ out.reg 2#5 = current.reg 2#5 ∧
       out.reg 9#5 = original.reg 11#5 ∧ out.reg 19#5 = (maskListRegion original).base ∧
       out.reg 26#5 = current.reg 26#5 ∧
+      (∀ r : Reg, r = 3#5 ∨ r = 4#5 → out.reg r = current.reg r) ∧
       (∀ a, layout.observed a →
         ¬(wrapperAllocation (Callee.ctr.enter binary base (Fragment.mask.run current))).Contains a →
         ¬(wrapperOutputRegion (Callee.ctr.enter binary base (Fragment.mask.run current)) 72).Contains a →
@@ -88,7 +89,7 @@ theorem linked_mask_from_header {binary : Binary} {base : Addr} {original curren
     rw [← link]
     exact loan.returnAligned
   have encoded : MaskEncoding cpu challenge := Callee.mask_encoding binary base ready.encoding
-  obtain ⟨final, ops, out, ran, viewOut, stableOut, frameOut, rightsOut, pcOut, spOut, _,
+  obtain ⟨final, ops, out, ran, viewOut, stableOut, frameOut, rightsOut, pcOut, fixed, spOut, _,
     frameBytes, saved, payload⟩ :=
     linked_mask_stage linked platform enteredSys arrangedRights enteredFrame nativePeers
       ⟨loan.regions, loan.aligned, returnEven, encoded, loan.code, loan.executable, loan.literals,
@@ -104,9 +105,14 @@ theorem linked_mask_from_header {binary : Binary} {base : Addr} {original curren
     enteredSys.trans stableOut, enteredFrame.trans frameOut, rightsOut, pcOut, ?_,
     (kept 9 2 rfl (by decide) (by decide) (by decide) (by decide) (by decide)).trans ready.record,
     (kept 19 4 rfl (by decide) (by decide) (by decide) (by decide) (by decide)).trans ready.destination,
-    kept 26 11 rfl (by decide) (by decide) (by decide) (by decide) (by decide), ?_, ?_⟩
+    kept 26 11 rfl (by decide) (by decide) (by decide) (by decide) (by decide), ?_, ?_, ?_⟩
   · exact spOut.trans ((Callee.ctr.non_link_reg binary base arranged 2#5 (by decide)).trans
       (mask_keeps (by decide) (by decide) (by decide) (by decide)))
+  · intro r platformReg
+    refine (fixed r platformReg).trans ?_
+    rcases platformReg with rfl | rfl <;>
+      exact (Callee.ctr.non_link_reg binary base arranged _ (by decide)).trans
+        (mask_keeps (by decide) (by decide) (by decide) (by decide))
   · intro a observed stack output
     obtain ⟨io, allocated, resultSize⟩ := mask_frame_limits loan.regions stack output
     have data := frameBytes a observed io allocated (by rwa [encoded.length, encoded.count])

@@ -66,24 +66,34 @@ def Restored (m n : RegisterMachine) : Prop :=
   n.regs.get? .PC = readGpr m 1 ∧ readGpr n 2 = readGpr m 2 ∧
     ∀ u ∈ saveLocations, u.1 ≠ 0 → readGpr n u.1 = readGpr m u.1
 
-theorem execute (entry : NativeEntry g s m actual challenge) (plan : Schedule g) :
+theorem execute_platform (entry : NativeEntry g s m actual challenge) (plan : Schedule g) :
     ∃ n tr, Execution plan s actual challenge m n tr ∧ TraceShape g s actual challenge tr ∧
       Restored m n ∧ SystemRegistersAgree m n ∧ RAMFrame g.place.ordinary m n ∧
+      (∀ r : Reg, r = 3 ∨ r = 4 → readGpr n r = readGpr m r) ∧
       QueueResult g.place s actual challenge n := by
   obtain ⟨masked, maskCPUOut, headTrace, first, headShape, mask⟩ := front_run entry plan
   obtain ⟨start, callCPU, middleTrace, second, middleShape, call⟩ := middle_run entry plan mask
   obtain ⟨final, returned, jump, queue, ops, leave, tail, tailShape, bound, out, sys, frame,
-      pc, sp, regs, result⟩ :=
+      pc, sp, regs, fixed, result⟩ :=
     linked_tail entry.platform call.view call.system call.frame call.rights entry.space entry.isolation
       entry.queue entry.even call.pre call.packet plan.tail
   refine ⟨final, ⟨headTrace, middleTrace, queue, leave⟩, ⟨masked, start, jump, ops, first,
     ?_, second, tail⟩, ⟨headShape, middleShape, tailShape, bound⟩,
-    ⟨?_, ?_, ?_⟩, sys, frame, result⟩
+    ⟨?_, ?_, ?_⟩, sys, frame, ?_, result⟩
   · obtain ⟨h, site, _, _, _, same⟩ := headShape
     exact ⟨h, site, congrArg List.length same⟩
   · rw [out.regs.pc, pc, entry.initial.regs.gprs]
   · rw [out.regs.gprs, sp, entry.initial.regs.gprs]
   · intro slot hit nz
     rw [out.regs.gprs, regs slot hit nz, entry.initial.regs.gprs]
+  · intro r hr
+    rw [out.regs.gprs, fixed r hr, call.fixed r hr, entry.initial.regs.gprs]
+
+theorem execute (entry : NativeEntry g s m actual challenge) (plan : Schedule g) :
+    ∃ n tr, Execution plan s actual challenge m n tr ∧ TraceShape g s actual challenge tr ∧
+      Restored m n ∧ SystemRegistersAgree m n ∧ RAMFrame g.place.ordinary m n ∧
+      QueueResult g.place s actual challenge n := by
+  obtain ⟨n,tr,path,shape,restored,sys,frame,_,result⟩ := execute_platform entry plan
+  exact ⟨n,tr,path,shape,restored,sys,frame,result⟩
 
 end Discv5.SendWhoareyou.RISCV64
