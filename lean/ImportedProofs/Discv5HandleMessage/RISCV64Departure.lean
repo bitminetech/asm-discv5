@@ -34,6 +34,7 @@ variable {h : Handler} {b : Directory} {spChild : Address} {r : OnAddNode.Reader
 structure Departure (p : Placement) (base : Address) (code : Word → Prop) (initial t : Machine) (h : Handler) : Prop where
   target : t.regs.get? .PC = some (childPC base (callee h))
   back : link t = sitePC base (resume h)
+  resident : Resident t
   saved : Shield code (ramView p (pushState p initial base 13)) (ramView p t)
   stack : t.regs.get? .x2 = some (stack initial).base
   fixed : fixedRegs t = fixedRegs initial
@@ -67,7 +68,13 @@ theorem offer (here : Station p base l code initial s)
     rw [back]
     rfl
   rw [schedule] at path
-  exact ⟨path,⟨loc,target,here.saved.trans safe,stackEq.trans here.stack,regs.trans here.fixed⟩,
+  have regsAtCall : Resident t := by
+    unfold t
+    cases h <;> simp only [invokeState,routeState,skipPingState,skipPongState,skipFindNodeState,skipNodesState,
+        skipTalkReqState,handlerArgsState] <;>
+      (with_reducible (repeat first | apply Resident.advance | apply Resident.branch | apply Resident.call)) <;>
+      exact here.resident
+  exact ⟨path,⟨loc,target,regsAtCall,here.saved.trans safe,stackEq.trans here.stack,regs.trans here.fixed⟩,
     arg,keep.child spChild,stored,supplied⟩
 
 theorem Offered.entry (prepared : Offered p base l code initial t h spChild d b body id xs)
@@ -76,10 +83,9 @@ theorem Offered.entry (prepared : Offered p base l code initial t h spChild d b 
     (views : OnNodes.Views r (ramView p initial))
     (source : Needs (childLayout l spChild) (ramView p initial) d b id xs h)
     {c : HandlerDriver p (childPC base (callee h)) (childLayout l spChild) (ramView p initial) d b id xs code t h}
-    (grants : Mapping p (childPC base (callee h)) (childLayout l spChild) (ramView p initial) d b id xs code t r h c)
-    (saved : ∀ j < 13, ∃ v, savedGpr t j = some v) :
+    (grants : Mapping p (childPC base (callee h)) (childLayout l spChild) (ramView p initial) d b id xs code t r h c) :
     (service p (childPC base (callee h)) (childLayout l spChild) (ramView p initial) d b id xs code t h c).entry :=
-  handler_entry arch allocation grants prepared.departure.target prepared.departure.stack saved
+  handler_entry arch allocation grants prepared.departure.target prepared.departure.stack prepared.departure.resident
     prepared.work prepared.supplied prepared.stored views source prepared.held
 
 end Discv5.HandleMessage.RISCV64

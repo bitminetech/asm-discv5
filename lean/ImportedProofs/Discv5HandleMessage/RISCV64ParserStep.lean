@@ -120,15 +120,15 @@ theorem Station.decode (here : Station p base l code initial s) (o : Origin p ba
   refine ⟨setup,input,t,asts,u,path,ticks,bound,safe,stackOk,measured,sys,effects,frame,noPeer,ret,status,result,keep,bytes,z,?_⟩
   rcases decision with ⟨done,⟨eq,r⟩ | ⟨eq,r⟩⟩ | ⟨ok,_,r,rs,fields,decoded,table,root,pick⟩
   · rw [r] at steps
-    exact ⟨by rw [eq]; exact steps,here.next segment,label,.inl ⟨done,.inl eq⟩⟩
+    exact ⟨by rw [eq]; exact steps,here.next segment (carried.regs here.resident),label,.inl ⟨done,.inl eq⟩⟩
   · rw [r] at steps
-    exact ⟨by rw [eq]; exact steps,here.next segment,label,.inl ⟨done,.inr eq⟩⟩
+    exact ⟨by rw [eq]; exact steps,here.next segment (carried.regs here.resident),label,.inl ⟨done,.inr eq⟩⟩
   · have normal : afterRoot base l (inspect tag body) =
         decodeFailedTrace base ++ rootTrace base l := by
       generalize inspect tag body = result at pick ⊢
       cases pick <;> rfl
     rw [← normal] at r
     rw [r] at steps
-    exact ⟨steps,here.next segment,label,.inr ⟨ok,rs,fields,decoded,table,root,pick⟩⟩
+    exact ⟨steps,here.next segment (carried.regs here.resident),label,.inr ⟨ok,rs,fields,decoded,table,root,pick⟩⟩
 
 end Discv5.HandleMessage.RISCV64

@@ -55,11 +55,16 @@ theorem Station.noHandler (here : Station p base l code initial s)
   rw [schedule] at path
   obtain ⟨sp,regs⟩ := unsupported_frame base l.scratch.base tag.toBitVec s
   have frame : Station p base l code initial (routeState base l.scratch.base tag.toBitVec s none) := by
-    refine ⟨?_,?_,sp.trans here.stack,regs.trans here.fixed⟩
+    refine ⟨?_,?_,sp.trans here.stack,regs.trans here.fixed,?_⟩
     · simp only [ramView,view,same]
       exact here.data
     · simp only [ramView,view,same]
       exact here.saved
+    · simp only [routeState,skipPingState,skipPongState,skipFindNodeState,skipNodesState,
+        skipTalkReqState,handlerArgsState]
+      with_reducible
+        repeat first | apply Resident.advance | apply Resident.branch
+      exact here.resident
   exact ⟨_,path,same,frame,frame.close done⟩
 
 end Discv5.HandleMessage.RISCV64

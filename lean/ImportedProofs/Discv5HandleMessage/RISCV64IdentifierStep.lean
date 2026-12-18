@@ -67,7 +67,13 @@ theorem Station.identifier (here : Station p base l code initial s) (o : Origin 
       host.length host.after host.blank o.unique host.high host.low host.staged host.read host.aligned space
   have frame := id_framed (base := base) o.valid o.free o.unique host.high host.low
     input size.2 small kept sp path
-  have post := here.next frame
+  have regs : Resident (identifierCall p base l s q id) := by
+    simp only [identifierCall,moveCall,addressState,idDestState,idOffsetState,copyIdArgsState,
+      blankState,clearIdState,setLengthState]
+    with_reducible
+      repeat first | apply Resident.advance | apply Resident.call | apply Resident.store | apply Resident.write
+    exact here.resident
+  have post := here.next frame (regs.returned path.2.2.2.1)
   have atRow := field.trans (data.first o.valid root).2.1
   rw [atRow] at schedule
   rw [schedule] at run

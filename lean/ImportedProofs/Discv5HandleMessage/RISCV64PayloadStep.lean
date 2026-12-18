@@ -61,7 +61,14 @@ theorem Station.payload (here : Station p base l code initial s) (o : Origin p b
       host.read host.byte host.grant host.aligned host.length host.cap host.off space
   have frame := body_framed (base := base) o.valid o.free o.unique host.length host.cap host.off
     input split size.1 kept sp path
-  have post := here.next frame
+  have regs : Resident (payloadCall p base l s body offset tag) := by
+    simp only [payloadCall,moveCall,fillState,bodyLengthState,bodyCapacityState,bodyOffsetState,
+      capacityState,offsetValueState,copyBodyArgsState,beginState,tagState,bodyState,messageTagState,
+      payloadBaseState,payloadOffsetState,headState,shortBodyState,branchState,countState,plainState]
+    with_reducible
+      repeat first | apply Resident.advance | apply Resident.call | apply Resident.store | apply Resident.write
+    exact here.resident
+  have post := here.next frame (regs.returned path.2.2.2.1)
   rw [schedule] at run
   exact ⟨t,xs,run,path,dataOut,post,loc,label,ptr⟩
 

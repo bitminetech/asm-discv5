@@ -81,7 +81,7 @@ theorem Station.field (here : Station p base l code initial s) (o : Origin p bas
         rfl
     rw [← eq]
     exact check
-  refine ⟨setup,entry,t,trace,child,bound,ret,back,value,u,middle,here.next frame,label,data,?_⟩
+  refine ⟨setup,entry,t,trace,child,bound,ret,back,value,u,middle,here.next frame (regs.regs here.resident),label,data,?_⟩
   rcases branch with ⟨done,⟨e,_⟩ | ⟨e,_⟩ | ⟨e,_⟩⟩ | ⟨ok,_,more⟩
   · exact .inl ⟨done,.inl e⟩
   · exact .inl ⟨done,.inr (.inl e)⟩

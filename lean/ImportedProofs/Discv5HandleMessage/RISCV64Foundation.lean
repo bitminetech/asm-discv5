@@ -48,11 +48,12 @@ structure Station (p : Placement) (base : Address) (l : Layout) (code : Word →
   saved : Shield code (ramView p (pushState p initial base 13)) (ramView p s)
   stack : s.regs.get? .x2 = some (stack initial).base
   fixed : fixedRegs s = fixedRegs initial
+  resident : Resident s
 
 theorem Station.next (here : Station p base l code initial s)
-    (segment : Framed p l code s t) : Station p base l code initial t :=
+    (segment : Framed p l code s t) (regs : Resident t) : Station p base l code initial t :=
   ⟨here.data.trans segment.data,here.saved.trans segment.protectedBytes,
-    segment.stack.trans here.stack,segment.fixed.trans here.fixed⟩
+    segment.stack.trans here.stack,segment.fixed.trans here.fixed,regs⟩
 
 theorem Origin.begin_run (h : Origin p base l code d initial plaintext offset) :
     let s := pushState p initial base 13
@@ -61,7 +62,11 @@ theorem Origin.begin_run (h : Origin p base l code d initial plaintext offset) :
     Incoming l (ramView p s) plaintext offset ∧ Station p base l code initial s := by
   obtain ⟨path,pc,stack,work,fixed,plain,kept⟩ :=
     prologue_run h.entry h.arg h.valid h.input h.separate
-  exact ⟨path,pc,work,plain,kept,⟨fun _ _ => rfl⟩,stack,fixed⟩
+  have regs : Resident (pushState p initial base 13) := by
+    intro j hj
+    rw [Discv5.Bucket.RISCV64.saved_values_equal]
+    exact h.entry.saved j hj
+  exact ⟨path,pc,work,plain,kept,⟨fun _ _ => rfl⟩,stack,fixed,regs⟩
 
 theorem Origin.local (h : Origin p base l code d initial plaintext offset) :
     LocalSafety p base l initial (wrapper base initial l offset (reference plaintext.data.toList)) :=
