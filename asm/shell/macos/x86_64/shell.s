@@ -223,8 +223,10 @@ FUNCTION discv5_shell_open
     mov     %rax, DISCV5_EV_OPENED_ENDPOINT+8(%r12)
     mov     %rax, DISCV5_EV_OPENED_ENDPOINT+16(%r12)
     mov     %rax, DISCV5_EV_OPENED_ENDPOINT+24(%r12)
-    movq    $-1, DISCV5_SHELL_SOCKET(%rbp)
     mov     $-1, %r13
+    mov     %r13, DISCV5_SHELL_SOCKET(%rbp)
+    CALL_GLOBAL __error                     /* resolve TLS before any fallible operation */
+    mov     %rax, %r15
     mov     DISCV5_EP_FAMILY(%rbx), %rax
     mov     %rax, DISCV5_SHELL_FAMILY(%rbp)
     mov     $OS_EAFNOSUPPORT, %r14d
@@ -273,15 +275,19 @@ FUNCTION discv5_shell_open
     call    discv5_shell_endpoint
     mov     %r13, DISCV5_SHELL_SOCKET(%rbp)
     jmp     9f
-6:  ERRNO   %r14d                           /* close the socket, keep the error */
+6:  mov     (%r15), %r14d                   /* close the socket, keep the error */
     mov     %r13d, %edi
-    CALL_GLOBAL close$NOCANCEL
+    CALL_GLOBAL close
     jmp     8f
-7:  ERRNO   %r14d
+7:  mov     (%r15), %r14d
 8:  mov     %r14, DISCV5_EV_ERROR(%r12)
 9:  xor     %eax, %eax
     SLEAVE  152
 END_FUNCTION discv5_shell_open
+
+/* Preserve the relative address of the verified receive thunk after
+ * shortening open. Padding follows the return and its unwind range. */
+    .fill   6, 1, 0x90
 
 /* Keep first-use dyld work out of the interval between a failed system
  * call and the load of its errno. The GOT slot is bound at launch. */

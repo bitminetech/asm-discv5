@@ -66,6 +66,7 @@ discv5_shell_open(endpoint, context, event) -> status
 
 - Pass family 4 or 6. Port 0 binds any free port.
 - Call `discv5_shell_close` before reusing an opened context.
+- On macOS, keep the calling thread’s errno slot live and private and exclude thread cancellation throughout open, including rollback through libSystem `close`.
 - On Windows, provide a readable 32-byte endpoint, a writable 64-byte context and a writable 56-byte event, all aligned to eight bytes. Keep the endpoint, context, event, code, import slots and private stack disjoint. Serialize all access to the context and socket.
 - On Windows, use a fresh context or one whose lifecycle and socket fields confirm release. Call outside `DllMain`, provide an ABI-aligned readable and writable stack with 656 bytes available below entry on x86-64 and 624 on ARM64, and leave the direction flag clear and the eight-byte entry return slot readable on x86-64. The stack requirements of the native system libraries are additional.
 - Keep a successful Windows socket in nonblocking mode. Preserve the context-owned Winsock startup reference and socket ownership until teardown.
@@ -79,7 +80,7 @@ discv5_shell_open(endpoint, context, event) -> status
 - Windows configures IPv6 sockets with `IPV6_V6ONLY=0` and enables nonblocking mode with `ioctlsocket(FIONBIO)` and a 32-bit value of 1 before binding. [Microsoft ioctlsocket](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-ioctlsocket)
 - Binds the socket, then reads the bound address.
 - On Linux and macOS, if setup fails after acquisition, closes the socket and preserves the setup error even if close reports a late error.
-- On macOS, reads the calling thread's errno through the launch-bound `__error` slot before cleanup. Cleanup uses `close$NOCANCEL` under the same descriptor-release contract as `discv5_shell_close`.
+- On macOS, obtains the calling thread’s errno address from `__error` before issuing `socket`. On failure it reads that slot directly before cleanup.
 - On Windows setup failure, leaves the event endpoint zero and reports the original error. It attempts to close any acquired socket and releases an acquired Winsock reference after confirmed socket release or when socket acquisition failed.
 
 ### Function never

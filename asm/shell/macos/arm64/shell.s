@@ -199,6 +199,8 @@ FUNCTION discv5_shell_open
     mov     x19, x0
     mov     x20, x1
     mov     x21, x2
+    CALL_GLOBAL __error                     /* resolve TLS before any fallible operation */
+    mov     x24, x0
     mov     x9, #DISCV5_EV_OPENED_SIZE
     str     x9, [x21, #DISCV5_EV_SIZE]
     mov     x9, #DISCV5_EVENT_OPENED
@@ -255,13 +257,11 @@ FUNCTION discv5_shell_open
     bl      discv5_shell_endpoint
     str     x22, [x20, #DISCV5_SHELL_SOCKET]
     b       9f
-6:  ERRNO                                   /* close the socket, keep the error */
-    mov     w23, w0
+6:  ldr     w23, [x24]
     mov     w0, w22
-    CALL_GLOBAL close$NOCANCEL
+    CALL_GLOBAL close
     b       8f
-7:  ERRNO
-    mov     w23, w0
+7:  ldr     w23, [x24]
 8:  str     x23, [x21, #DISCV5_EV_ERROR]
 9:  mov     x0, #DISCV5_OK
     SLEAVE  144
