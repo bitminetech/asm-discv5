@@ -153,10 +153,11 @@ def main (args : List String) : IO Unit := do
   let riscvKeccak := module.toName == `Proofs.Keccak256.RISCV64Equal
   let riscvGCM := module.toName == `Proofs.AES128GCMAD.RISCVEqual
   let riscvCTR := module.toName == `Proofs.AES128CTR.RISCV64WrapperBaseline
-  -- PacketEncode uses the supplier's exact ByteOrder module in the mixed
-  -- environment. Compare the whole CTR closure, including its byte decoder.
-  let exactEncoder := riscvCTR && expectedModules == ["Requirements.Discv5PacketEncodeRISCV64"]
-  let riscvAES := riscvGCM || (riscvCTR && !exactEncoder)
+  -- Both packet consumers use the supplier's ByteOrder module. Compare the
+  -- complete upstream AES closure, including the byte decoder, in that provider.
+  let packetOpen := riscvGCM && expectedModules == ["Requirements.Discv5OnMessagePacketRISCV64"]
+  let exactPacket := packetOpen || (riscvCTR && expectedModules == ["Requirements.Discv5PacketEncodeRISCV64"])
+  let riscvAES := (riscvGCM || riscvCTR) && !exactPacket
   let localByteOrder ← if riscvKeccak || riscvAES then
     some <$> atPath discv [`EthLib.Base.ByteOrder]
   else pure none
@@ -165,11 +166,11 @@ def main (args : List String) : IO Unit := do
   let copy ← if module.toName == `Proofs.Keccak256.ARM64Equal ||
       module.toName == `Proofs.AES128GCMAD.ARMEqual then
     some <$> atPath discv [`Equal.Discv5CopyARM64]
-  else if riscv || riscvKeccak || riscvAES || exactEncoder then
+  else if riscv || riscvKeccak || riscvAES || exactPacket then
     some <$> atPath discv [`Equal.Discv5CopyRISCV64]
   else
     pure none
-  let modules := if riscv then imported ++ expectedModules.map String.toName else expectedModules.map String.toName
+  let modules := if riscv || packetOpen then imported ++ expectedModules.map String.toName else expectedModules.map String.toName
   let combined ← atPath mixed modules
   let counts ← (do
     let a ← checkModule localEnv `Proofs.Baseline
@@ -205,7 +206,7 @@ def main (args : List String) : IO Unit := do
     let copyDeclarations ← match copy with
       | none => pure 0
       | some original =>
-        checkClosure original (if riscv || riscvKeccak || riscvAES || exactEncoder then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
+        checkClosure original (if riscv || riscvKeccak || riscvAES || exactPacket then `RISCV64.discv5_copy.equal else `ARM64.discv5_copy.equal)
     let riscvDeclarations ← if riscv then do
       let leaf := `Crypto.RISCV64.SailPort.sha_call_path
       let (_, closure) := ((CollectAxioms.collect theoremName.toName).run upstream).run {}
@@ -224,7 +225,7 @@ def main (args : List String) : IO Unit := do
       roots.mapM fun (provider, leaf) => do
         unless closure.visited.contains leaf do
           throwError "the checked AES-CTR root does not depend on {leaf}"
-        if exactEncoder then checkLinkedTheorem upstream provider leaf
+        if exactPacket then checkLinkedTheorem upstream provider leaf
         else checkCtrAdapter upstream provider leaf
     else pure []
     let keccakDeclarations ← if riscvKeccak then do

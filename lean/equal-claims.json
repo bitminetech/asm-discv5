@@ -3455,6 +3455,66 @@
       "proofModule": "Equal.Discv5OnNodesRISCV64"
     },
     {
+      "function": "discv5_on_message_packet",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 220,
+      "localCalls": [
+        {"function": "discv5_session_find", "offset": 48},
+        {"function": "discv5_message_decrypt", "offset": 84},
+        {"function": "discv5_handle_message", "offset": 108},
+        {"function": "discv5_challenge_find", "offset": 132},
+        {"function": "discv5_challenge_find", "offset": 160},
+        {"function": "discv5_challenge_new", "offset": 176},
+        {"function": "discv5_send_whoareyou", "offset": 188}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnMessagePacketARM64",
+      "requirements": "Discv5.OnMessagePacket.ARM64.requirements",
+      "proofModule": "Equal.Discv5OnMessagePacketARM64"
+    },
+    {
+      "function": "discv5_on_message_packet",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 1,
+      "executableExtent": 188,
+      "localCalls": [
+        {"function": "discv5_session_find", "offset": 34},
+        {"function": "discv5_message_decrypt", "offset": 73},
+        {"function": "discv5_handle_message", "offset": 98},
+        {"function": "discv5_challenge_find", "offset": 116},
+        {"function": "discv5_challenge_find", "offset": 143},
+        {"function": "discv5_challenge_new", "offset": 157},
+        {"function": "discv5_send_whoareyou", "offset": 168}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnMessagePacketX86_64",
+      "requirements": "Discv5.OnMessagePacket.X86_64.requirements",
+      "proofModule": "Equal.Discv5OnMessagePacketX86_64"
+    },
+    {
+      "function": "discv5_on_message_packet",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 180,
+      "localCalls": [
+        {"function": "discv5_session_find", "offset": 42},
+        {"function": "discv5_message_decrypt", "offset": 78},
+        {"function": "discv5_handle_message", "offset": 96},
+        {"function": "discv5_challenge_find", "offset": 110},
+        {"function": "discv5_challenge_find", "offset": 128},
+        {"function": "discv5_challenge_new", "offset": 138},
+        {"function": "discv5_send_whoareyou", "offset": 146}
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnMessagePacketRISCV64",
+      "requirements": "Discv5.OnMessagePacket.RISCV64.requirements",
+      "proofModule": "Equal.Discv5OnMessagePacketRISCV64"
+    },
+    {
       "function": "discv5_handle_message",
       "isa": "arm64",
       "profile": "position-independent-core-imported-call",

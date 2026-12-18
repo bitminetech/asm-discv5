@@ -222,13 +222,13 @@ def relocate_text(body, address, isa, symbols, relocations, calls, translate=Non
         width = relocation_width(kind, target)
         if site >= address + len(body) or site + width <= address:
             continue
-        # Both global core entries must resolve to the registered symbol in
+        # Global core entries must resolve to the registered symbol in
         # this member. Intel RELA counts from the operand following E8.
         if kind in {"R_AARCH64_CALL26", "R_X86_64_PLT32"}:
             intel = kind == "R_X86_64_PLT32"
             callee = calls.get(site - address - int(intel))
             if (not elf or isa != ("x86_64" if intel else "arm64")
-                or callee not in {"discv5_enr_decode", "discv5_packet_encode"}
+                or callee not in {"discv5_enr_decode", "discv5_packet_encode", "discv5_message_decrypt"}
                 or target != callee + ("-0x4" if intel else "")
                 or relocations.count((site, kind, target)) != 1):
                 raise ValueError(f"unexpected ELF direct call at {site:#x} to {target}")

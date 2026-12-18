@@ -1581,7 +1581,7 @@ def ping_load_be_sources(trusted, root):
     return sources
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False, timers=False, dispatch=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False, timers=False, dispatch=False, on_packet=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1594,6 +1594,15 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if on_packet:
+        if not dispatch:
+            raise ValueError("OnMessagePacket needs the authenticated message dispatcher")
+        todo.append(f"Requirements.Discv5OnMessagePacket{arch}")
+        joint.update(f"{group}.Discv5{name}{arch}" for group in ("Equal", "Requirements")
+                     for name in ("HandleMessage", "MessageDecrypt", "ChallengeNew", "SendWhoareyou"))
+        joint.update(("Reference.Discv5OnMessagePacket", "Reference.Discv5ChallengeNew",
+                      "Models.Discv5ChallengeNewARM64", "Models.Discv5ChallengeNewImage"))
+        supplier.add({"arm64": GCM_ARM64, "x86_64": GCM_X86, "riscv64": GCM_RISCV64}[isa]["module"])
     if dispatch:
         if not (ping and talk and on_findnode and on_pong and on_nodes):
             raise ValueError("HandleMessage needs all five handler providers")
@@ -1750,7 +1759,7 @@ def include_record_provider(mixed, record_path, isa):
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False, dispatch=False):
+                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False, dispatch=False, on_packet=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1784,7 +1793,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes,
                                          pack=pack, requests=requests, lookup=lookup, lookup_start=lookup_start, request_end=request_end,
                                          on_findnode=on_findnode, on_pong=on_pong, on_nodes=record_path is not None,
-                                         timers=timers, dispatch=dispatch)
+                                         timers=timers, dispatch=dispatch, on_packet=on_packet)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1936,7 +1945,16 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             ("OnTalkReq", talk), ("OnPing", ping), ("NodesSend", nodes), ("NodesPack", pack),
             ("RequestStart", requests), ("RequestsResend", requests), ("LookupAdvance", lookup),
             ("LookupStart", lookup_start), ("RequestEnd", request_end), ("OnFindNode", on_findnode),
-            ("OnPong", on_pong), ("Timers", timers), ("HandleMessage", dispatch), ("OnNodes", record_path is not None)) if enabled]
+            ("OnPong", on_pong), ("Timers", timers), ("HandleMessage", dispatch),
+            ("OnMessagePacket", on_packet), ("OnNodes", record_path is not None)) if enabled]
+        if on_packet:
+            opener = {"arm64": GCM_ARM64, "x86_64": GCM_X86, "riscv64": GCM_RISCV64}[isa]
+            if opener["revision"] != spec["revision"]:
+                raise ValueError("packet open and seal require one pinned supplier")
+            subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
+                                           lean_path, upstream, path, opener["module"],
+                                           opener.get("checkedRoot", opener["theorem"]), opener["requirements"],
+                                           f"Requirements.Discv5OnMessagePacket{isa.upper()}"], check=True)
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
         for name in consumers:

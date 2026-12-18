@@ -2862,10 +2862,18 @@ discv5_on_message_packet(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply an aligned, exclusively owned `StepScratch` of at least 65,536 bytes, a live 245,392-byte state, an action queue with valid capacity and used count, and a private stack. Establish accessible extents independently of headers and separate writable storage from code and other concurrent calls.
+- Supply an ordinary packet accepted by packet decoding, its matching decoded header at scratch offset 136 and its 1,304-byte ByteList at offset 8,080. Provide the sender, endpoint, clock sample and consistent session, node, challenge and random state. Authentication may fail.
+- Establish the core ABI, loaded code, permissions, memory mappings, stack for nested calls and the transport and routing prerequisites of the selected message handler. Retain ownership through return and account for delivery of published actions.
+- Protect keys, rejected plaintext, private state, scratch and stack bytes. Invocation timing, lengths, addresses, table search tests and authentication success are public. Authenticated bytes enter the message handler's disclosure policy.
+
 ### Function does
 
-- Opens the message with the session of the sender node ID and endpoint, and handles it.
-- Else answers with WHOAREYOU: the one still valid for that node and endpoint, unchanged, or a new one.
+- Looks up the sender ID and endpoint. On a successful authenticated open, refreshes that session's timestamp and dispatches the plaintext, including malformed message bodies.
+- On a miss or authentication failure, clears expired challenge timestamps and reuses the matching live WHOAREYOU or creates a new one. Creation consumes two random draws.
+- Publishes the response when 120 bytes remain after the action queue header and used bytes. Otherwise leaves the queue unchanged and retains the completed challenge state changes.
 
 ### Function never
 
@@ -2881,6 +2889,13 @@ discv5_on_message_packet(scratch) -> nothing
 - Symbol: `discv5_on_message_packet`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5OnMessagePacketARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5OnMessagePacketX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5OnMessagePacketRISCV64.lean) covers Linux.
+- [Proof boundary and trusted tools](../models/on-message-packet.md)
 
 ## Function `discv5_on_whoareyou`
 

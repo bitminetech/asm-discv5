@@ -58,7 +58,7 @@ class Reporting(unittest.TestCase):
             ("arm64", 0, "R_AARCH64_CALL26", "", "00000094", "08000094"),
             ("x86_64", 1, "R_X86_64_PLT32", "-0x4", "e800000000", "e81b000000"),
         ):
-            for name in ("discv5_enr_decode", "discv5_packet_encode"):
+            for name in ("discv5_enr_decode", "discv5_packet_encode", "discv5_message_decrypt"):
                 symbols = f"00000020 T {name}\n"
                 binding = (site, kind, name + operand)
                 body = bytearray.fromhex(raw)
@@ -679,7 +679,7 @@ class Reporting(unittest.TestCase):
             claimed = check["owned_claims"](registered, scope)
             self.assertEqual({c["function"] for c in claimed},
                              {"discv5_enr_decode", "discv5_on_add_node", "discv5_nodes_record", "discv5_on_nodes",
-                              "discv5_handle_message"})
+                              "discv5_handle_message", "discv5_on_message_packet"})
             caller, = (c for c in claimed if c["function"] == "discv5_on_add_node")
             record, = (c for c in claimed if c["function"] == "discv5_nodes_record")
             receive, = (c for c in claimed if c["function"] == "discv5_on_nodes")
@@ -698,11 +698,27 @@ class Reporting(unittest.TestCase):
                 check["imported_call"]({**dispatch, "localCalls": dispatch["localCalls"][:-1]})
             with self.assertRaisesRegex(ValueError, "exact decoder"):
                 check["imported_call"]({**dispatch, "importedCall": None})
+            packet, = (c for c in claimed if c["function"] == "discv5_on_message_packet")
+            self.assertEqual([call["function"] for call in packet["localCalls"]],
+                             ["discv5_session_find", "discv5_message_decrypt", "discv5_handle_message",
+                              "discv5_challenge_find", "discv5_challenge_find", "discv5_challenge_new",
+                              "discv5_send_whoareyou"])
+            with self.assertRaisesRegex(ValueError, "authenticated message dispatcher"):
+                plan(ROOT, isa, on_packet=True)
             _, _, full = plan(ROOT, isa, message=True, reply=True, ping=True, talk=True, nodes=True,
                               pack=True, requests=True, lookup=True, request_end=True, on_nodes=True,
-                              on_findnode=True, on_pong=True, dispatch=True)
+                              on_findnode=True, on_pong=True, dispatch=True, on_packet=True)
+            self.assertIn(packet["expectedModule"], full)
+            self.assertNotIn(packet["proofModule"], full)
+            for name in ("MessageDecrypt", "ChallengeNew", "SendWhoareyou", "HandleMessage"):
+                self.assertIn(f"Equal.Discv5{name}{isa.upper()}", full)
             self.assertIn(dispatch["expectedModule"], full)
-            self.assertNotIn(dispatch["proofModule"], full)
+            _, _, dispatcher_only = plan(ROOT, isa, message=True, reply=True, ping=True, talk=True,
+                                         nodes=True, pack=True, requests=True, lookup=True, request_end=True,
+                                         on_nodes=True, on_findnode=True, on_pong=True, dispatch=True)
+            self.assertIn(dispatch["expectedModule"], dispatcher_only)
+            self.assertNotIn(dispatch["proofModule"], dispatcher_only)
+            self.assertNotIn(packet["expectedModule"], dispatcher_only)
             for name in ("Ping", "Pong", "FindNode", "Nodes", "TalkReq"):
                 self.assertIn(f"Equal.Discv5On{name}{isa.upper()}", full)
             with self.assertRaises(ValueError):
@@ -789,6 +805,8 @@ class Reporting(unittest.TestCase):
         self.assertTrue(all(c["isa"] == "x86_64" for c in scoped))
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_on_message_packet", "discv5_message_decrypt", "discv5_challenge_new",
+                          "discv5_challenge_find", "discv5_send_whoareyou",
                           "discv5_handle_message", "discv5_reqid_out", "discv5_rlp_bytes", "discv5_nodes_pack",
                           "discv5_on_findnode", "discv5_on_pong", "discv5_nodes_send", "discv5_reply",
                           "discv5_on_ping", "discv5_result_record", "discv5_on_talkreq",
@@ -825,6 +843,8 @@ class Reporting(unittest.TestCase):
         self.assertTrue(all(c["isa"] == "riscv64" for c in scoped))
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_on_message_packet", "discv5_message_decrypt", "discv5_challenge_new",
+                          "discv5_challenge_find", "discv5_send_whoareyou",
                           "discv5_handle_message", "discv5_reqid_out", "discv5_rlp_bytes", "discv5_nodes_pack",
                           "discv5_on_findnode", "discv5_on_pong", "discv5_nodes_send", "discv5_reply",
                           "discv5_on_ping", "discv5_result_record", "discv5_on_talkreq",

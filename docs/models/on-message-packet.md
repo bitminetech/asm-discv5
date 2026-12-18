@@ -1,0 +1,13 @@
+# Ordinary message packet proof boundary
+
+The [reference](../../lean/Reference/Discv5OnMessagePacket.lean) composes the session and challenge searches, authenticated open, message handler, challenge generation and action queue. The sealed EthLib Packet provider defines the challenge packet encoding. The handler uses the pinned Discovery v5 message and RLP definitions. The [caller contract](../reference/node.md#function-discv5_on_message_packet) starts after ordinary packet decoding.
+
+The external caller supplies stable executable mappings, architecture features, a valid return path and access grants for disjoint owned storage. It supplies initialized protocol state and the public inputs to the selected service. The packet proof establishes the argument registers, memory layout, stack loans, callee entries and returns at the reached call sites. Nested callees borrow storage synchronously. The queue owner keeps the delivery obligations after return. A failed authentication never dispatches plaintext. A full queue can suppress a response after expiry or allocation has committed.
+
+The bound charges the wrapper and every reached service. On x86-64 the wrapper's 64 bytes include the incoming return address. A nested call pushes its own return address immediately below those saves. The RISC-V opener charges the full wrapper allowance and proves the corresponding retirement path. The timing statements compare architectural observations at matching public inputs. They assume the target timing profile, and make no claim about speculative execution or other physical side channels.
+
+## Trusted tools and deployment
+
+The [image checker](../../tests/runner/check_equal_images.py) and [archive checker](../../tests/runner/check_byte_helper_images.py) rely on LLVM archive, disassembly, symbol, section, relocation and loader metadata extraction, Python byte processing and SHA-256. They check the Lean image and bind seven direct calls to six registered callees in the same artifact. The two challenge lookups use different argument values. The ELF open call targets the exported decryptor. RISC-V archive checks account for all seven call relaxations.
+
+The loader must preserve the verified relative layout and code bytes, with no rebinding or interposition. RISC-V uses the fixed runner and node addresses in the linked deployment, including its decryption and challenge generation targets. The [overlay checker](../../tests/runner/lean/CheckImportedOverlay.lean) compares the pinned supplier declarations in the joint environment. The RISC-V joint packet build uses the supplier's byte-order module and checks the full AES-GCM closure there.
