@@ -42,33 +42,6 @@ structure Success (h : Resources layout s) (t : CPU) where
   leaving : ReadyToLeave s (successTail final)
   completed : Completed s (exitState (successTail final))
 
-variable {t : CPU} {events : List (List Crypto.RISCV64.Access)}
-
-theorem Resources.success (h : Resources layout s)
-    (call : AtReturn layout s t events) (ok : ecdhStatus (inputs s) = 0) :
-    Nonempty (Success h t) := by
-  obtain ⟨active, pc, _⟩ := h.toAdmitted.accept call ok
-  obtain ⟨salted, saltEvents, saltMove⟩ :=
-    h.transfer active .salt pc (fun eq => by contradiction)
-  have extractReady := h.toAdmitted.extract call ok saltMove.moved
-  have extractSite := extractReady.dispatch h.geometry layout
-  obtain ⟨keyed, extractEvents, extractRun, derived⟩ :=
-    extractSite.invoke h.geometry h.grants h.hash.toHashImage h.extractLink extractReady.length extractReady.answer
-  obtain ⟨labeled, labelEvents, labelMove⟩ :=
-    h.transfer derived.active .label derived.pc (fun eq => by contradiction)
-  obtain ⟨combined, idEvents, idMove⟩ :=
-    h.transfer labelMove.moved.done.active .ids labelMove.moved.done.pc labelMove.moved.done.next
-  have expandReady := derived.expand h.toAdmitted labelMove.moved idMove.moved
-  have expandSite := expandReady.dispatch h.geometry layout
-  obtain ⟨out, expandEvents, expandRun⟩ := expand_execution
-    (expandSite.call h.geometry h.grants h.hash h.expandLink)
-  obtain ⟨bound, returned, published, leaving, complete⟩ :=
-    expandSite.complete h.geometry h.grants h.hash h.expandLink
-      h.toAdmitted expandReady.answer expandRun
-  exact ⟨⟨ok, salted, saltEvents, saltMove, extractReady, keyed, extractEvents, extractRun,
-    derived, labeled, labelEvents, labelMove, combined, idEvents, idMove, expandReady,
-    out, expandEvents, expandRun, bound, returned, published, leaving, complete⟩⟩
-
 inductive Route (h : Resources layout s) (t out : CPU) : Type where
   | reject (bad : ecdhStatus (inputs s) ≠ 0) (leave : ReadyToLeave s (statusRoute t))
       (done : Completed s (rejection t)) (eq : out = rejection t)
@@ -84,14 +57,5 @@ theorem Sequence.completed {h : Resources layout s} (run : Sequence h u) : Compl
   cases run.route with
   | reject _ _ done eq => exact eq.symm ▸ done
   | publish path eq => exact eq.symm ▸ path.completed
-
-theorem Resources.sequence (h : Resources layout s) :
-    ∃ out, Nonempty (Sequence h out) := by
-  obtain ⟨t, trace, call⟩ := h.toAdmitted.invoke
-  by_cases ok : ecdhStatus (inputs s) = 0
-  · obtain ⟨path⟩ := h.success call ok
-    exact ⟨_, ⟨⟨t, trace, call, .publish path rfl⟩⟩⟩
-  · obtain ⟨ready, done⟩ := h.toAdmitted.reject call ok
-    exact ⟨_, ⟨⟨t, trace, call, .reject ok ready done rfl⟩⟩⟩
 
 end Discv5.DeriveKeys.RISCV64
