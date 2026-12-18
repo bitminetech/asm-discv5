@@ -68,7 +68,8 @@ theorem byte_field (region : RegionReady p s base stop) (cur : s.regs.get? .PC =
     (size : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (q+16#64)) :
     ∃ u, BodyReplay base stop s (kindTrace base q ++ checkSizeTrace base q) u ∧
       Kept s u ∧ u.regs.get? .PC = some (sitePC base (longIdTarget w)) ∧
-      u.mem = s.mem ∧ u.regs.get? .x21 = some q ∧ u.regs.get? .x18 = some w := by
+      u.mem = s.mem ∧ u.regs.get? .x21 = some q ∧ u.regs.get? .x18 = some w ∧
+      u = checkSizeState base w (kindState base q 1#64 s) := by
   obtain ⟨a,k,pc⟩ := present_field region cur result present byte read
   let t := kindState base q 1#64 s
   obtain ⟨same,ptr⟩ := kind_facts base q 1#64 s
@@ -78,6 +79,6 @@ theorem byte_field (region : RegionReady p s base stop) (cur : s.regs.get? .PC =
   rw [← eq] at value
   obtain ⟨b,ku,done⟩ := checkSize_run reg pc ptr value (fun u h e => size u (k.trans h) (e.trans same))
   obtain ⟨saved,addr,len⟩ := size_facts base w t
-  exact ⟨_,a.append b,k.trans ku,done,saved.trans same,addr.trans ptr,len⟩
+  exact ⟨_,a.append b,k.trans ku,done,saved.trans same,addr.trans ptr,len,rfl⟩
 
 end Discv5.HandleMessage.RISCV64

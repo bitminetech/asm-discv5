@@ -36,6 +36,8 @@ theorem decide_root (region : RegionReady p s base stop)
     (word : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (row l 0)) :
     ∃ t xs, BodyReplay base stop s xs t ∧ xs.length ≤ 10 ∧
       Kept s t ∧ t.mem = s.mem ∧
+      (t = (decodeFailedState base v s) ∨ t = rootState base l 1#64 (decodeFailedState base v s) ∨
+        t = rootState base l 2#64 (decodeFailedState base v s)) ∧
       ((t.regs.get? .PC = some (sitePC base 95) ∧
         ((outcome = .malformed ∧ xs = decodeFailedTrace base) ∨
          (outcome = .nonList ∧ xs = decodeFailedTrace base ++ rootTrace base l))) ∨
@@ -54,7 +56,7 @@ theorem decide_root (region : RegionReady p s base stop)
   cases decoded with
   | malformed bad =>
     rw [rejected bad] at after
-    exact ⟨_,_,test,by change 1 ≤ 10; decide,keep,rfl,.inl ⟨after,.inl ⟨rfl,rfl⟩⟩⟩
+    exact ⟨_,_,test,by change 1 ≤ 10; decide,keep,rfl,.inl rfl,.inl ⟨after,.inl ⟨rfl,rfl⟩⟩⟩
   | scalar rs success parsed data kind =>
     have eq : v = 0#64 := BitVec.eq_of_toNat_eq success
     have good : decodeFailedTarget v = 46 := by rw [eq]; rfl
@@ -65,7 +67,7 @@ theorem decide_root (region : RegionReady p s base stop)
       (fun t h e => off t (keep.trans h) e) (fun t h e => word t (keep.trans h) e)
     have target : scalarRootTarget 1#64 = 95 := by rfl
     rw [target] at endPC
-    exact ⟨_,_,test.append check,by change 9 ≤ 10; decide,keep.trans k,rfl,.inl ⟨endPC,.inr ⟨rfl,rfl⟩⟩⟩
+    exact ⟨_,_,test.append check,by change 9 ≤ 10; decide,keep.trans k,rfl,.inr (.inl rfl),.inl ⟨endPC,.inr ⟨rfl,rfl⟩⟩⟩
   | list rs fields outcome success parsed data kind root path =>
     have eq : v = 0#64 := BitVec.eq_of_toNat_eq success
     have good : decodeFailedTarget v = 46 := by rw [eq]; rfl
@@ -77,7 +79,7 @@ theorem decide_root (region : RegionReady p s base stop)
     have target : scalarRootTarget 2#64 = 54 := by rfl
     rw [target] at endPC
     refine ⟨_,_,test.append check,by change 9 ≤ 10; decide,keep.trans k,rfl,
-      .inr ⟨endPC,?_,rfl,rs,fields,parsed,data,root,path⟩⟩
+      .inr (.inr rfl),.inr ⟨endPC,?_,rfl,rs,fields,parsed,data,root,path⟩⟩
     simp (disch := decide) only [rootState,scalarRootState,branchState,read_put_other,rootKindState,
       rootBaseState,rootOffsetState,tableBaseState,advance_other,work']
 

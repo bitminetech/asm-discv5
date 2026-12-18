@@ -46,6 +46,8 @@ theorem decide_root (entry : SaveEntry initial)
     (valid : canonical (sitePC initial.rip 71) = true) :
     ∃ t xs, Replay initial.rip (continuation initial) s xs t ∧ xs.length ≤ 10 ∧
       t.mem = s.mem ∧
+      (t = (decodeFailedState initial.rip v s) ∨ t = rootState initial.rip 1#64 (decodeFailedState initial.rip v s) ∨
+        t = rootState initial.rip 2#64 (decodeFailedState initial.rip v s)) ∧
       ((Cursor initial 71 t ∧
         ((outcome = .malformed ∧ xs = decodeFailedTrace initial.rip) ∨
          (outcome = .nonList ∧ xs = decodeFailedTrace initial.rip ++ rootTrace initial.rip l))) ∨
@@ -58,7 +60,7 @@ theorem decide_root (entry : SaveEntry initial)
   cases decoded with
   | malformed bad =>
     rw [rejected bad] at after
-    exact ⟨_,_,test,by change 2 ≤ 10; decide,rfl,.inl ⟨after,.inl ⟨rfl,rfl⟩⟩⟩
+    exact ⟨_,_,test,by change 2 ≤ 10; decide,rfl,.inl rfl,.inl ⟨after,.inl ⟨rfl,rfl⟩⟩⟩
   | scalar rs success parsed data kind =>
     have eq : v = 0#64 := BitVec.eq_of_toNat_eq success
     have good : decodeFailedTarget v = 29 := by rw [eq]; rfl
@@ -66,7 +68,7 @@ theorem decide_root (entry : SaveEntry initial)
     obtain ⟨check,endPC⟩ := root_run (l := l) (kind := 1#64) entry after work data.root_words.1 kind valid
     have target : scalarRootTarget 1#64 = 71 := by rfl
     rw [target] at endPC
-    exact ⟨_,_,test.append check,by change 6 ≤ 10; decide,root_mem _ _ _ _,.inl ⟨endPC,.inr ⟨rfl,rfl⟩⟩⟩
+    exact ⟨_,_,test.append check,by change 6 ≤ 10; decide,root_mem _ _ _ _,.inr (.inl rfl),.inl ⟨endPC,.inr ⟨rfl,rfl⟩⟩⟩
   | list rs fields outcome success parsed data kind root path =>
     have eq : v = 0#64 := BitVec.eq_of_toNat_eq success
     have good : decodeFailedTarget v = 29 := by rw [eq]; rfl
@@ -75,7 +77,7 @@ theorem decide_root (entry : SaveEntry initial)
     have target : scalarRootTarget 2#64 = 33 := by rfl
     rw [target] at endPC
     refine ⟨_,_,test.append check,by change 6 ≤ 10; decide,root_mem _ _ _ _,
-      .inr ⟨endPC,(root_work _ _ _ _).trans work,rfl,rs,fields,parsed,?_,root,?_⟩⟩
+      .inr (.inr rfl),.inr ⟨endPC,(root_work _ _ _ _).trans work,rfl,rs,fields,parsed,?_,root,?_⟩⟩
     · rw [root_mem]; exact data
     · rw [root_mem]; exact path
 

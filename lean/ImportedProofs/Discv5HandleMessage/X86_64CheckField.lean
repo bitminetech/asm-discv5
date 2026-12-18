@@ -50,7 +50,8 @@ theorem byte_field (entry : SaveEntry initial) (cur : Cursor initial 36 s)
     (read : canonical (sitePC initial.rip 71) = true) :
     ∃ u, Replay initial.rip (continuation initial) s (kindTrace initial.rip q ++ checkSizeTrace initial.rip q) u ∧
       Cursor initial (longIdTarget w) u ∧
-      u.mem = s.mem ∧ u.regs.r14 = q ∧ u.regs.rbp = w := by
+      u.mem = s.mem ∧ u.regs.r14 = q ∧ u.regs.rbp = w ∧
+      u = checkSizeState initial.rip w (kindState initial.rip q 1#64 s) := by
   obtain ⟨a,pc⟩ := present_field entry cur result present byte read
   let t := kindState initial.rip q 1#64 s
   obtain ⟨same,ptr⟩ := kind_facts initial.rip q 1#64 s result
@@ -58,6 +59,6 @@ theorem byte_field (entry : SaveEntry initial) (cur : Cursor initial 36 s)
   rw [← same] at value
   obtain ⟨b,done⟩ := checkSize_run entry pc ptr value read
   obtain ⟨saved,addr,len⟩ := size_facts initial.rip w t
-  exact ⟨_,a.append b,done,saved.trans same,addr.trans ptr,len⟩
+  exact ⟨_,a.append b,done,saved.trans same,addr.trans ptr,len,rfl⟩
 
 end Discv5.HandleMessage.X86_64

@@ -51,7 +51,8 @@ theorem byte_field (entry : SaveEntry initial) (cur : Cursor initial 45 s)
     (size : s.mem.canRead (q+16#64) 8 = true) :
     ∃ u, Replay initial.pc (continuation initial) s (kindTrace initial.pc q ++ checkSizeTrace initial.pc q) u ∧
       Cursor initial (longIdTarget w) u ∧
-      u.mem = s.mem ∧ u.readReg64 (.gpr 23) = q ∧ u.readReg64 (.gpr 20) = w := by
+      u.mem = s.mem ∧ u.readReg64 (.gpr 23) = q ∧ u.readReg64 (.gpr 20) = w ∧
+      u = checkSizeState initial.pc w (kindState initial.pc q 1#64 s) := by
   obtain ⟨a,pc⟩ := present_field entry cur result present byte read
   let t := kindState initial.pc q 1#64 s
   obtain ⟨same,ptr⟩ := kind_facts initial.pc q 1#64 s result
@@ -59,6 +60,6 @@ theorem byte_field (entry : SaveEntry initial) (cur : Cursor initial 45 s)
   rw [← same] at value size
   obtain ⟨b,done⟩ := checkSize_run entry pc ptr value size
   obtain ⟨saved,addr,len⟩ := size_facts initial.pc w t
-  exact ⟨_,a.append b,done,saved.trans same,addr.trans ptr,len⟩
+  exact ⟨_,a.append b,done,saved.trans same,addr.trans ptr,len,rfl⟩
 
 end Discv5.HandleMessage.ARM64

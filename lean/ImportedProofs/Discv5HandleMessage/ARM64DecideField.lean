@@ -32,6 +32,9 @@ theorem decide_field (entry : SaveEntry initial) (cur : Cursor initial 45 s)
     (size : (firstField l fields) ≠ 0#64 → s.mem.canRead ((firstField l fields)+16#64) 8 = true) :
     ∃ t xs, Replay initial.pc (continuation initial) s xs t ∧ xs.length ≤ 8 ∧
       t.mem = s.mem ∧
+      (t = missingIdState initial.pc (firstField l fields) s ∨ t = kindState initial.pc (firstField l fields) 2#64 s ∨
+        t = checkSizeState initial.pc (OnPong.width s.mem (firstField l fields))
+          (kindState initial.pc (firstField l fields) 1#64 s)) ∧
       ((Cursor initial 82 t ∧
         ((outcome = .missing ∧ xs = missingIdTrace initial.pc) ∨
          (outcome = .nested ∧ xs = kindTrace initial.pc (firstField l fields)) ∨
@@ -46,26 +49,26 @@ theorem decide_field (entry : SaveEntry initial) (cur : Cursor initial 45 s)
     obtain ⟨test,pc⟩ := missingId_run entry cur result
     have loc : missingIdTarget (firstField l []) = 82 := by rw [empty]; rfl
     rw [loc] at pc
-    exact ⟨_,_,test,by change 1 ≤ 8; decide,rfl,.inl ⟨pc,.inl ⟨rfl,rfl⟩⟩⟩
+    exact ⟨_,_,test,by change 1 ≤ 8; decide,rfl,.inl rfl,.inl ⟨pc,.inl ⟨rfl,rfl⟩⟩⟩
   | nested ys rest present kind =>
     obtain ⟨run,pc⟩ := present_field entry cur result present kind (read present)
     rw [show nestedIdTarget 2#64 = 82 from rfl] at pc
     have frame := (kind_facts initial.pc (firstField l (.list ys :: rest)) 2#64 s result).1
-    exact ⟨_,_,run,by change 5 ≤ 8; decide,frame,.inl ⟨pc,.inr (.inl ⟨rfl,rfl⟩)⟩⟩
+    exact ⟨_,_,run,by change 5 ≤ 8; decide,frame,.inr (.inl rfl),.inl ⟨pc,.inr (.inl ⟨rfl,rfl⟩)⟩⟩
   | oversized id rest present data long =>
-    obtain ⟨t,run,pc,frame,_,_⟩ :=
+    obtain ⟨t,run,pc,frame,_,_,state⟩ :=
       byte_field (w := OnPong.width s.mem (firstField l (.bytes id :: rest)))
         entry cur result present data.kind rfl (read present) (size present)
     rw [long_choice _ long] at pc
-    exact ⟨t,_,run,by change 8 ≤ 8; decide,frame,.inl ⟨pc,.inr (.inr ⟨rfl,rfl⟩)⟩⟩
+    exact ⟨t,_,run,by change 8 ≤ 8; decide,frame,.inr (.inr state),.inl ⟨pc,.inr (.inr ⟨rfl,rfl⟩)⟩⟩
   | copy id rest present data short =>
-    obtain ⟨t,run,pc,frame,q,len⟩ :=
+    obtain ⟨t,run,pc,frame,q,len,state⟩ :=
       byte_field (w := OnPong.width s.mem (firstField l (.bytes id :: rest)))
         entry cur result present data.kind rfl (read present) (size present)
     rw [short_choice _ short] at pc
     rw [data.size] at len
     rw [data.length] at short
-    refine ⟨t,_,run,by change 8 ≤ 8; decide,frame,
+    refine ⟨t,_,run,by change 8 ≤ 8; decide,frame,.inr (.inr state),
       .inr ⟨pc,rfl,id,rest,rfl,rfl,?_,short,q,len⟩⟩
     rw [frame]
     exact data
