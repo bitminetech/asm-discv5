@@ -796,6 +796,26 @@ func handshake(dir string, vec map[string]string) {
 	}
 	offCurve := append([]byte{2}, bytes.Repeat([]byte{0xff}, 32)...)
 	addDerive("derive/bad-public-key", randomKey(), offCurve, randBytes(63), randBytes(64), nil)
+	// Keep the public input fixed across both private scalar rejection paths.
+	order := crypto.S256().Params().N
+	for _, tc := range []struct {
+		name   string
+		scalar *big.Int
+	}{
+		{"zero", new(big.Int)},
+		{"order", order},
+		{"over-order", new(big.Int).Add(order, big.NewInt(1))},
+	} {
+		f.add(KDerive, "derive/"+tc.name, tc.scalar.FillBytes(make([]byte, 32)),
+			fixed(unhex(vec["dest-pubkey"]), 40), fixed(unhex(vec["challenge-data"]), 64),
+			ids, u64(InvalidKey), make([]byte, 32))
+	}
+	for _, scalar := range []*big.Int{big.NewInt(1), new(big.Int).Sub(order, big.NewInt(1))} {
+		priv, err := crypto.ToECDSA(scalar.FillBytes(make([]byte, 32)))
+		must(err)
+		addDerive("derive/valid-"+scalar.Text(16), priv, unhex(vec["dest-pubkey"]),
+			unhex(vec["challenge-data"]), ids, nil)
+	}
 	addVerify("verify/bad-public-key", offCurve, randBytes(63), randBytes(33), randBytes(32), randBytes(64))
 	f.write(dir)
 }
