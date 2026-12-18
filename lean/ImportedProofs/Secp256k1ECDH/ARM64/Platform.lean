@@ -153,12 +153,17 @@ private theorem checked_fetch {p : Arm64.Program} {pc : Word} {op : Instr}
   rw [show 4 * (off / 4) = off by omega, decoded] at safe
   exact safe
 
+theorem fetched_platform {base : Word} {routine : Image} {pc : Word} {op : Instr}
+    (site : (images base routine).fetch pc = some op) (s : State) :
+    SystemFrame s (execute op s) :=
+  instruction_frame s op (Bool.and_eq_true_iff.mp (checked_fetch (platform_image base routine) site)).1
+
 theorem serial_platform {base : Word} {s t : State} {events : List InstructionObservation}
     (run : LinkedExecution (images base) s events t) : SystemFrame s t := by
   induction run with
   | nil => exact RegisterFrame.refl _ _
   | @step before _ op routine _ _ _ site _ _ rest =>
-    exact (instruction_frame before op (Bool.and_eq_true_iff.mp (checked_fetch (platform_image base routine) site)).1).trans rest
+    exact (fetched_platform site before).trans rest
 
 /-- Extend the fetched integer schedule with the caller's per-thread FPCR. -/
 inductive ScalarSchedule {base : Word} {scope : BorrowScope}
