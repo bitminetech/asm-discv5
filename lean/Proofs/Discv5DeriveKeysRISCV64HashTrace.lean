@@ -10,14 +10,14 @@ set_option maxHeartbeats 4000000
 
 def Good (base : Addr) (xs : List (List Access)) := ∀ e ∈ xs, SafeEvent base e
 
-@[local simp] private theorem good_nil (base : Addr) : Good base [] := by simp [Good]
-@[local simp] private theorem good_cons {base : Addr} {x : List Access} {xs : List (List Access)} :
+@[local simp] theorem good_nil (base : Addr) : Good base [] := by simp [Good]
+@[local simp] theorem good_cons {base : Addr} {x : List Access} {xs : List (List Access)} :
     Good base (x :: xs) ↔ SafeEvent base x ∧ Good base xs := by
   simp only [Good, List.forall_mem_cons]
-@[local simp] private theorem good_append {base : Addr} {xs ys : List (List Access)} :
+@[local simp] theorem good_append {base : Addr} {xs ys : List (List Access)} :
     Good base (xs ++ ys) ↔ Good base xs ∧ Good base ys := by
   simp only [Good, List.forall_mem_append]
-@[local simp] private theorem fetch_only {base pc : Addr} {width : Nat} {xs : List Access} :
+@[local simp] theorem fetch_only {base pc : Addr} {width : Nat} {xs : List Access} :
     SafeEvent base (.fetch pc width :: xs) ↔
       secure (pc - base) = true ∧ SafeEvent base xs := by
   simp only [SafeEvent, List.mem_cons]
@@ -29,22 +29,22 @@ def Good (base : Addr) (xs : List (List Access)) := ∀ e ∈ xs, SafeEvent base
     · cases h
       exact first
     · exact more p w h
-@[local simp] private theorem read_only {base ptr : Addr} {width : Width} {xs : List Access} :
+@[local simp] theorem read_only {base ptr : Addr} {width : Width} {xs : List Access} :
     SafeEvent base (.read ptr width :: xs) ↔ SafeEvent base xs := by
   simp [SafeEvent]
-@[local simp] private theorem write_only {base ptr : Addr} {width : Width} {xs : List Access} :
+@[local simp] theorem write_only {base ptr : Addr} {width : Width} {xs : List Access} :
     SafeEvent base (.write ptr width :: xs) ↔ SafeEvent base xs := by
   simp [SafeEvent]
-@[local simp] private theorem event_nil {base : Addr} : SafeEvent base [] := by simp [SafeEvent]
+@[local simp] theorem event_nil {base : Addr} : SafeEvent base [] := by simp [SafeEvent]
 
-@[local simp] private theorem entry_addr (b : Addr) : routineAddress b entry = b := by
+@[local simp] theorem entry_addr (b : Addr) : routineAddress b entry = b := by
   change b + 0#64 = b
   simp
-@[local simp] private theorem extract_addr (b : Addr) : routineAddress b extract = b + 304#64 := rfl
-@[local simp] private theorem key_addr (b : Addr) : routineAddress b key = b + 816#64 := rfl
-@[local simp] private theorem finish_addr (b : Addr) : routineAddress b finish = b + 992#64 := rfl
+@[local simp] theorem extract_addr (b : Addr) : routineAddress b extract = b + 304#64 := rfl
+@[local simp] theorem key_addr (b : Addr) : routineAddress b key = b + 816#64 := rfl
+@[local simp] theorem finish_addr (b : Addr) : routineAddress b finish = b + 992#64 := rfl
 
-@[local simp] private theorem delta (base x : Addr) : (base + x) - base = x := by
+@[local simp] theorem delta (base x : Addr) : (base + x) - base = x := by
   bv_omega
 
 private def sites (word : Bool) : List Addr :=
@@ -107,6 +107,24 @@ private theorem copy_key_good (b src dst : Addr) (n : Nat) :
   constructor <;> apply copy_loop_good
   all_goals
     simp only [key_addr, BitVec.add_assoc]
+    exact loop_at _ _ _ (by decide +kernel)
+
+theorem copy_info_good (b src dst : Addr) (n : Nat) :
+    Good b (copyPayloadEvents (routineAddress b expand + 0x72#64) src dst n) := by
+  unfold copyPayloadEvents
+  rw [good_append]
+  constructor <;> apply copy_loop_good
+  all_goals
+    simp only [routineAddress, BitVec.add_assoc]
+    exact loop_at _ _ _ (by decide +kernel)
+
+theorem copy_out_good (b src dst : Addr) (n : Nat) :
+    Good b (copyPayloadEvents (routineAddress b expand + 0x198#64) src dst n) := by
+  unfold copyPayloadEvents
+  rw [good_append]
+  constructor <;> apply copy_loop_good
+  all_goals
+    simp only [routineAddress, BitVec.add_assoc]
     exact loop_at _ _ _ (by decide +kernel)
 
 private theorem entry_front_good {b : Addr} {s : CPU}
