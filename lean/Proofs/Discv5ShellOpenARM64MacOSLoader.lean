@@ -20,8 +20,8 @@ theorem LoaderRun.append {n k trace more} (left : LoaderRun owner n s trace t)
     LoaderRun owner (k + n) s (trace ++ more) u := by
   induction left with
   | done => exact right
-  | next i live away code fetch loan step _ ih =>
-    exact .next i live away code fetch loan step (ih right)
+  | next i live away code fetch shape loan step _ ih =>
+    exact .next i live away code fetch shape loan step (ih right)
 
 theorem loaderStep {base : Address} {ws : List (BitVec 32)} {instr : Instr} {len : Nat}
     (e : Entry ep owner) (fr : Frame owner s)
@@ -30,7 +30,7 @@ theorem loaderStep {base : Address} {ws : List (BitVec 32)} {instr : Instr} {len
     (span : 4*j + 4 ≤ len) (enc : decode ws[j] = some instr)
     (pc : s.pc = sitePC base j) (running : s.status = .Running)
     (loan : LoaderLoan owner s instr)
-    (step : (userProgram owner.pc).evalInst instr s = t) :
+    (step : (userProgram owner.pc).evalInst instr s = t) (shape : LoaderInstruction instr := by constructor) :
     LoaderRun owner 1 s [.user (loaderAccess s instr)] t := by
   have valid := e.regions _ (List.mem_append_left _ (List.mem_append_left _ region))
   have inside (i : Nat) (hi : i < 4) :
@@ -40,7 +40,7 @@ theorem loaderStep {base : Address} {ws : List (BitVec 32)} {instr : Instr} {len
   have same (i : Nat) (hi : i < 4) :
       s.mem.cells (s.pc + BitVec.ofNat 64 i) = owner.mem.cells (s.pc + BitVec.ofNat 64 i) :=
     frame_immutable e fr (List.mem_append_left _ region) (inside i hi)
-  refine .next instr running ?_ (fun i hi => ⟨_,region,inside i hi⟩) ?_ loan step (.done _)
+  refine .next instr running ?_ (fun i hi => ⟨_,region,inside i hi⟩) ?_ shape loan step (.done _)
   · intro wrong
     apply e.returnOutside _ region
     rw [← wrong]

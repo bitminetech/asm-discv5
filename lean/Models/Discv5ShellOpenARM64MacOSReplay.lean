@@ -32,6 +32,18 @@ def loaderAccess (s : State) : Instr → Discv5.ShellSockaddr.ARM64.Observation
   | .ldrLit width _ _ delta => ⟨s.pc, some (s.pc + delta, width.bits / 8), none⟩
   | instr => Discv5.ShellSockaddr.ARM64.observe instr s
 
+/-- Decode shapes for the linked Mach-O stub and shared helper. Each
+step must also fetch the exact instruction at the current address. -/
+inductive LoaderInstruction : Instr → Prop where
+  | address16 (d) : LoaderInstruction (.adr true (.gpr 16) d)
+  | address17 (d) : LoaderInstruction (.adr true (.gpr 17) d)
+  | load (d) : LoaderInstruction (.ldr .W64 .X64 false (.gpr 16) (.Offset (.gpr 16) d))
+  | jump : LoaderInstruction (.br (.gpr 16))
+  | index : LoaderInstruction (.ldrLit .W32 false (.gpr 16) 8)
+  | direct (d) : LoaderInstruction (.b d)
+  | cookie : LoaderInstruction (.addSubImm .W64 .ADD (.gpr 17) (.gpr 17) 0x108 false)
+  | save : LoaderInstruction (.stp .W64 (.gpr 16) (.gpr 17) (.PreIndex .sp (-16)))
+
 /-- Each stub, helper, and shared binder instruction is fetched and evaluated
 in the same physical state as the caller. The inline bind index is data. -/
 inductive LoaderRun (owner : State) : Nat → State → List Observation → State → Prop where
@@ -40,6 +52,7 @@ inductive LoaderRun (owner : State) : Nat → State → List Observation → Sta
       (running : s.status = .Running) (live : s.pc ≠ continuation owner)
       (code : InLoan (executableRegions owner) s.pc 4)
       (fetch : (userProgram owner.pc).fetchMem s.mem s.pc = some instr)
+      (decodedShape : LoaderInstruction instr)
       (loan : LoaderLoan owner s instr)
       (step : (userProgram owner.pc).evalInst instr s = t)
       (tail : LoaderRun owner n t trace u) :
