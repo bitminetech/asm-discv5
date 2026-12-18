@@ -30,7 +30,7 @@ structure Succeeded (s out : State) (i : Input) : Prop where
 def CompletedTrace (s out : State) (events : List InstructionObservation) : Prop :=
   ∃ u t before, AcceptedTrace s u t before ∧ t.pc = s.pc + 0xb0#64 ∧
     events = (before ++ decodedEvents publish t) ++ decodedEvents leave (runDecoded publish t) ∧
-    ExitAccess (runDecoded publish t) ∧ out = runDecoded leave (runDecoded publish t)
+    (runDecoded publish t).status = .Running ∧ ExitAccess (runDecoded publish t) ∧ out = runDecoded leave (runDecoded publish t)
 
 theorem ReadyToPublish.finish {s u t : State} {i before} (ready : ReadyToPublish s u t i)
     (h : Entry s) (path : LinkedExecution (images s.pc) s before t)
@@ -47,7 +47,7 @@ theorem ReadyToPublish.finish {s u t : State} {i before} (ready : ReadyToPublish
   have live := done.live.trans ready.live
   have body := path.append written
   have tail := exit_step pc (body.keeps_code (h.code .wrapper)) live access
-  refine ⟨_, _, body.append tail, ⟨u, t, before, trace, ready.pc, rfl, access, rfl⟩,
+  refine ⟨_, _, body.append tail, ⟨u, t, before, trace, ready.pc, rfl, live, access, rfl⟩,
     ⟨exit.pc.trans ?_, exit.stack.trans ?_, fun j => (exit.saved j).trans (saved j),
       exit.live.trans live, exit.status.trans done.status, ?_, ?_⟩, ?_⟩
   · simpa only [BitVec.add_assoc] using saved 1

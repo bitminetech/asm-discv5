@@ -26,6 +26,9 @@ def AcceptedTrace (s u t : State) (events : List InstructionObservation) : Prop 
     MulReturned (mulEntry u) v ∧
     AffineCall s.pc v (affineEntry v) ∧
     AffineReturned (affineEntry v) t ∧
+    LinkedExecution (images s.pc) s before u ∧
+    LinkedExecution (images s.pc) s ((before ++ mulEvents u) ++ body) v ∧
+    LinkedExecution (images s.pc) s events t ∧
     events = (((before ++ mulEvents u) ++ body) ++ affineEvents v) ++ after ∧
     (∃ admitMul : MulResources (mulBase s.pc) (mulEntry u),
       SerialEffect admitMul.invocation body (view (scopeAt (mulBase s.pc) (mulEntry u)) v)) ∧
@@ -56,7 +59,7 @@ theorem Entry.success {s : State} {i : Input} {p}
   have ready := ready_to_publish h product jump ret lift key valid
   refine ⟨u, t, (((before ++ mulEvents u) ++ body) ++ affineEvents v) ++ after,
     entered.append last, ready, ⟨before, body, v, after, trace, call, returned, jump, ret,
-      rfl, ⟨admitMul, mulTrace⟩, admitted, affTrace⟩, ?_⟩
+      path, pathToArgs, entered.append last, rfl, ⟨admitMul, mulTrace⟩, admitted, affTrace⟩, ?_⟩
   simp only [List.length_append, setupCount, ticks, count, successBound]
   omega
 
