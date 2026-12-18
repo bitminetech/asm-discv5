@@ -52,9 +52,9 @@
     ret
 .endm
 
-/* w0 = errno. */
+/* Read errno through the launch-bound thunk before any further native call. */
 .macro ERRNO
-    CALL_GLOBAL __error
+    bl      .Lshell_send_error
     ldr     w0, [x0]
 .endm
 
@@ -258,7 +258,7 @@ FUNCTION discv5_shell_open
 6:  ERRNO                                   /* close the socket, keep the error */
     mov     w23, w0
     mov     w0, w22
-    CALL_GLOBAL close
+    CALL_GLOBAL close$NOCANCEL
     b       8f
 7:  ERRNO
     mov     w23, w0
@@ -266,13 +266,6 @@ FUNCTION discv5_shell_open
 9:  mov     x0, #DISCV5_OK
     SLEAVE  144
 END_FUNCTION discv5_shell_open
-
-/* Share send's launch-bound __error thunk so a first-use binder cannot
- * overwrite the errno from receive's failed system call. */
-.macro RECV_ERRNO
-    bl      .Lshell_send_error
-    ldr     w0, [x0]
-.endm
 
 /*
  * discv5_shell_send(context, action, event) -> status 0: sends a SEND action's
@@ -480,11 +473,11 @@ FUNCTION discv5_shell_receive
     and     w22, w12, #1
     b       Lrecv_release
 Lrecv_select_alloc_error:
-    RECV_ERRNO
+    ERRNO
     mov     w23, w0
     b       Lrecv_release_disabled
 Lrecv_timed_error:
-    RECV_ERRNO
+    ERRNO
     mov     w23, w0
 Lrecv_release:
     mov     w0, #0
@@ -505,7 +498,7 @@ Lrecv_restore_cancel:
     b       8f
 Lrecv_no_queue:
     mov     w22, #0
-    RECV_ERRNO
+    ERRNO
     mov     w23, w0
     b       Lrecv_restore_cancel
 
@@ -556,7 +549,7 @@ Lrecv_datagram:
     b.hs    9f
     strb    wzr, [x10], #1
     b       1b
-7:  RECV_ERRNO
+7:  ERRNO
     mov     w9, w0
 8:  mov     x10, #DISCV5_EV_ERROR_SIZE
     str     x10, [x21, #DISCV5_EV_SIZE]

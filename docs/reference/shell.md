@@ -78,7 +78,8 @@ discv5_shell_open(endpoint, context, event) -> status
 - Windows reports `WSAEAFNOSUPPORT` for family values other than 4 or 6.
 - Windows configures IPv6 sockets with `IPV6_V6ONLY=0` and enables nonblocking mode with `ioctlsocket(FIONBIO)` and a 32-bit value of 1 before binding. [Microsoft ioctlsocket](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-ioctlsocket)
 - Binds the socket, then reads the bound address.
-- On Linux and macOS, on an error closes the socket and keeps the error.
+- On Linux and macOS, if setup fails after acquisition, closes the socket and preserves the setup error even if close reports a late error.
+- On macOS, reads the calling thread's errno through the launch-bound `__error` slot before cleanup. Cleanup uses `close$NOCANCEL` under the same descriptor-release contract as `discv5_shell_close`.
 - On Windows setup failure, leaves the event endpoint zero and reports the original error. It attempts to close any acquired socket and releases an acquired Winsock reference after confirmed socket release or when socket acquisition failed.
 
 ### Function never
