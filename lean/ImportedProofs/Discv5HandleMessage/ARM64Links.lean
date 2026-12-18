@@ -1,6 +1,7 @@
 import ImportedProofs.Discv5HandleMessage.ARM64Copy
 import ImportedProofs.Discv5HandleMessage.Nodes
-import ImportedProofs.Discv5RLPDecode.Supplier
+import ImportedProofs.Discv5RLPDecode.Bridge
+import RlpProofs.ARM64.DecodeEqual
 import Equal.Discv5CopyARM64
 import Equal.Discv5MsgFieldARM64
 import Equal.Discv5OnPingARM64
@@ -36,7 +37,7 @@ theorem links : Links :=
    ARM64.discv5_on_findnode.equal,
    ARM64.discv5_on_nodes.equal,
    ARM64.discv5_on_talkreq.equal,
-   RLPDecode.arm64Supplier,
+   RLPDecode.of_supplier Rlp.ARM64.rlp_decode.equal,
    every_call_linked⟩
 
 end Discv5.HandleMessage.ARM64
