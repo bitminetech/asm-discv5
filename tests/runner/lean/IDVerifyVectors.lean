@@ -1,4 +1,5 @@
 import Reference.Discv5IDVerify
+import Reference.Discv5DeriveKeys
 
 open Discv5.IDVerify
 
@@ -48,18 +49,39 @@ private def verify (label : String) (cursor : Cursor) : Except String Cursor := 
       throw s!"{label}: valid {actual}, expected {wantValid}"
   return cursor
 
-private def runCases (bytes : ByteArray) : Except String Nat := do
+private def deriveSession (label : String) (cursor : Cursor) : Except String Cursor := do
+  let (scalar, cursor) ← take cursor 32
+  let (peer, cursor) ← take cursor 40
+  let (challenge, cursor) ← take cursor 64
+  let (initiator, cursor) ← take cursor 32
+  let (recipient, cursor) ← take cursor 32
+  let (wantStatus, cursor) ← number cursor
+  let (wantKeys, cursor) ← take cursor 32
+  let result := Discv5.DeriveKeys.reference
+    ⟨scalar, peer.take 33, challenge.take 63, initiator, recipient⟩
+  let actual := Discv5.DeriveKeys.status result
+  unless actual == wantStatus do
+    throw s!"{label}: status {actual}, expected {wantStatus}"
+  if let some keys := result then
+    unless (Discv5.DeriveKeys.encode keys).data == wantKeys.toArray do
+      throw s!"{label}: derived session keys differ"
+  return cursor
+
+private def runCases (bytes : ByteArray) : Except String (Nat × Nat) := do
   let (magic, cursor) ← take ⟨bytes, 0⟩ 8
   unless (⟨magic.toArray⟩ : ByteArray) == "DISCV5V1".toUTF8 do
     throw "invalid handshake vector header"
   let (count, cursor) ← number cursor
   let mut cursor := cursor
   let mut checked := 0
+  let mut derived := 0
   for _ in [:count] do
     let (kind, next) ← number cursor
     let (label, body) ← name next
     match kind with
-    | 4 => cursor := (← take body 240).2
+    | 4 =>
+      cursor ← deriveSession label body
+      derived := derived + 1
     | 5 => cursor := (← take body 240).2
     | 6 =>
       cursor ← verify label body
@@ -69,10 +91,15 @@ private def runCases (bytes : ByteArray) : Except String Nat := do
     throw "bytes remain after the last handshake vector"
   unless checked > 0 do
     throw "no identity verification vectors"
-  return checked
+  unless derived > 0 do
+    throw "no key derivation vectors"
+  return (checked, derived)
 
 def main (args : List String) : IO UInt32 := do
   let [path] := args | throw (IO.userError "usage: lean --run IDVerifyVectors.lean HANDSHAKE_BIN")
   match runCases (← IO.FS.readBinFile path) with
-  | .ok count => IO.println s!"PASS Lean discv5_id_verify: {count} vectors"; return 0
+  | .ok (checked, derived) =>
+    IO.println s!"PASS Lean discv5_id_verify: {checked} vectors"
+    IO.println s!"PASS Lean discv5_derive_keys: {derived} vectors"
+    return 0
   | .error message => throw (IO.userError message)

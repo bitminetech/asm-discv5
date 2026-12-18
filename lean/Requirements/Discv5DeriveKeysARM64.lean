@@ -69,6 +69,19 @@ theorem archive_from_layout (layout : LinkLayout) :
     archive layout = archive .linuxNode := by
   cases layout <;> rfl
 
+/-- ELF and Mach-O resolve the three local Copy branches in the object.
+Only the three crypto calls retain their relocation placeholders. -/
+def unixArchive (layout : LinkLayout) : List UInt8 :=
+  (bytes layout).take 88 ++ [0, 0, 0, 0x94] ++
+  ((bytes layout).drop 92).take 100 ++ [0, 0, 0, 0x94] ++
+  ((bytes layout).drop 196).take 112 ++ [0, 0, 0, 0x94] ++
+  ((bytes layout).drop 312).take 56
+
+set_option maxRecDepth 18000 in
+theorem unix_archive_from_layout (layout : LinkLayout) :
+    unixArchive layout = unixArchive .linuxNode := by
+  cases layout <;> rfl
+
 def requirements : Discv5.Baseline.Requirements where
   image := archive .linuxNode
   reference := ∀ layout, (layoutRequirements layout).reference

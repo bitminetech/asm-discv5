@@ -287,7 +287,9 @@ def bind_local_calls(checked, expected, registry):
                         if kind == "archive" and registry["imported_call"](claim) == imports["RANDOM_RISCV64"]:
                             call_offset = imports["RANDOM_RV_HELPERS"]["ARCHIVE_COPY_OFFSET"]
                         if kind == "archive" and isa == "riscv64" and imports["identity_import"](registry["imported_call"](claim)):
-                            if registry["imported_call"](claim) == imports["ENR_RV"]:
+                            if registry["imported_call"](claim) == imports["DERIVE"]["riscv64"]:
+                                call_offset = imports["DERIVE_CHECK"]["archive_site"](isa, offset)
+                            elif registry["imported_call"](claim) == imports["ENR_RV"]:
                                 call_offset = imports["ENR_RV_CHECK"]["UNRELAXED"][offset]
                             else:
                                 helper = imports["ID_VERIFY_NONARM"]
@@ -933,7 +935,12 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec in support["ENCODE"].values():
+            if spec in support["DERIVE"].values():
+                if identity_supplier is None:
+                    raise ValueError("missing pinned DeriveKeys proof provider")
+                artifacts = support["DERIVE_CHECK"]["check_registered"](
+                    build, body, tools, Path(shutil.which("llvm-objdump")).parent, identity_supplier, isa)
+            elif spec in support["ENCODE"].values():
                 decoder = {"arm64": arm64_calls, "x86_64": x86_calls, "riscv64": riscv_calls}[isa]
                 artifacts = support["PACKET_ENCODE"]["check"](
                     build, provider, isa, systems, body, expected[isa, "discv5_copy"],

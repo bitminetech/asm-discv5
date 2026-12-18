@@ -760,11 +760,11 @@ def owned_claims(claims, scope):
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
                 and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
-        return [claim for claim in claims if claim["function"] == "discv5_id_verify"
+        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_derive_keys")
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
-    return [claim for claim in claims if claim["isa"] == scope and claim["function"] != "discv5_id_verify"
+    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_derive_keys")
             and claim["function"] != "discv5_enr_decode" and not enr_caller(claim)
             and not packet_encoder(claim) and not encoder_caller(claim)]
 
@@ -844,7 +844,10 @@ def check_context(args, claims):
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
              "tests/runner/check_id_verify_arm64.py", "tests/runner/check_id_verify_nonarm.py",
              "tests/runner/build_ethlib_identity_provider.py", "tests/runner/lean/CheckIdentityProvider.lean",
-             "tests/runner/check_secp256k1_verify_native.py",
+             "tests/runner/check_secp256k1_verify_native.py", "tests/runner/check_derive_keys.py",
+             ":(glob)lean/ImportedProofs/Secp256k1*/check_native.py",
+             "lean/ImportedProofs/Discv5HKDFExtract/check-linked.py",
+             ":(glob)lean/Proofs/Discv5DeriveKeys*.lean",
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
              "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
@@ -1302,6 +1305,20 @@ def identity_support_plan(trusted, registered):
             groups[isa].add(module)
     if (sources and not active) or any(not modules for modules in groups.values()):
         raise ValueError("identity support requires a nonempty tracked inventory for each registered overlay")
+    derived = {c["isa"] for c in registered if c["function"] == "discv5_derive_keys"}
+    if derived and derived != active:
+        raise ValueError("DeriveKeys needs all registered Identity overlays")
+    # The ordinary Lake root cannot load the separate EthLibIdentity provider.
+    # Every delegated source is built and replayed on its own ISA or all three.
+    inputs = git(trusted, "ls-files", "-z", "--", ":(glob)lean/Proofs/Discv5DeriveKeys*.lean").decode()
+    for path in inputs.rstrip("\0").split("\0") if inputs else []:
+        source = Path(path)
+        suffix = source.stem.removeprefix("Discv5DeriveKeys")
+        owners = {isa for isa in derived if suffix.startswith(isa.upper())} or derived
+        if not owners or source.parent != Path("lean/Proofs") or not (trusted / source).is_file():
+            raise ValueError(f"unowned DeriveKeys proof {path}")
+        for isa in owners:
+            groups[isa].add(f"Proofs.{source.stem}")
     return {isa: sorted(modules | shared) for isa, modules in groups.items()}
 
 
@@ -1584,6 +1601,7 @@ def issue(args):
                 enr = any(imported_call(c) in IMPORTED["ENR"].values() for c in group)
                 verify_id = any(c["function"] == "discv5_id_verify" for c in group)
                 support = list(support_plan[isa]) if verify_id else []
+                support.extend(c["expectedModule"] for c in group if c["function"] == "discv5_derive_keys")
                 if enr:
                     support.append(IMPORTED["ENR_SUPPORT"][isa])
                     if isa == "arm64" and any(c["function"] == "discv5_handle_message" and

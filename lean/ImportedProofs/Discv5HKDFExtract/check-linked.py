@@ -363,6 +363,52 @@ def expected_images(root, isa):
     }
 
 
+def check_executable(llvm, executable, os, isa, name, modeled):
+    start, text = read_text(llvm, executable, "__text" if os == "macos" else ".text")
+    symbols = linked_symbols(llvm, executable)
+    base = symbols["crypto_hmac_sha256"]
+    blob = executable.read_bytes()
+    mappings = tuple(executable_mappings(blob, os, isa))
+    problems = []
+    padding = []
+    for symbol, (relative, code) in modeled.items():
+        location = symbols[symbol]
+        if location - base != relative:
+            problems.append(f"{symbol}: expected offset {relative}, linked {location - base}")
+        offset = location - start
+        actual = text[offset:offset + len(code)]
+        if actual != code:
+            positions = ",".join(hex(i) for i, (a, b) in enumerate(zip(actual, code)) if a != b)
+            problems.append(f"{symbol}: byte mismatch at {positions}")
+        try:
+            check_mapping(blob, mappings, location, code)
+            if isa == "RISCV64" and symbol != "crypto_sha256":
+                extra = text[offset + len(code):offset + len(code) + 4]
+                if len(extra) != 4:
+                    raise ValueError(f"truncated Sail fetch padding after {symbol}")
+                check_mapping(blob, mappings, location, code + extra)
+                padding.append(f"{symbol}={extra.hex()}")
+        except ValueError as error:
+            problems.append(str(error))
+    try:
+        if isa == "ARM64":
+            a64_register_check(llvm, executable, modeled, symbols)
+        call = direct_extract_call(llvm, executable, start, text, symbols, isa, os)
+        expand = direct_expand_call(llvm, executable, start, text, symbols, isa, os)
+        base = symbols["discv5_derive_keys"]
+        width = 5 if isa == "X86_64" else 4
+        if not 0 < call < expand or base < start or base + expand + width > start + len(text):
+            raise ValueError("invalid derive_keys call range")
+        layout, wrapper_digest = check_wrapper(blob, mappings, start, text, symbols, isa,
+                                                 os, name, call, expand)
+    except ValueError as error:
+        problems.append(str(error))
+    if problems:
+        raise ValueError(f"{executable}: {problems}")
+    check_mapping(blob, mappings, start, text)
+    return symbols, (start, start + len(text)), layout, wrapper_digest, call, expand, padding
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("models", type=Path)
@@ -390,50 +436,16 @@ def main():
             executable = args.artifacts / f"{os}-{arch}" / (name + (".exe" if os == "windows" else ""))
             if sha256(executable.read_bytes()).hexdigest() != manifest[str(executable)]:
                 raise ValueError(f"manifest mismatch for {executable}")
-            start, text = read_text(args.llvm, executable, "__text" if os == "macos" else ".text")
-            symbols = linked_symbols(args.llvm, executable)
-            base = symbols["crypto_hmac_sha256"]
-            blob = executable.read_bytes()
-            isa = isas[arch]
-            mappings = tuple(executable_mappings(blob, os, isa))
-            problems = []
-            padding = []
-            for symbol, (relative, code) in modeled.items():
-                location = symbols[symbol]
-                if location - base != relative:
-                    problems.append(f"{symbol}: expected offset {relative}, linked {location - base}")
-                offset = location - start
-                actual = text[offset:offset + len(code)]
-                if actual != code:
-                    positions = ",".join(hex(i) for i, (a, b) in enumerate(zip(actual, code)) if a != b)
-                    problems.append(f"{symbol}: byte mismatch at {positions}")
-                try:
-                    check_mapping(blob, mappings, location, code)
-                    if isa == "RISCV64" and symbol != "crypto_sha256":
-                        extra = text[offset + len(code):offset + len(code) + 2]
-                        if len(extra) != 2:
-                            raise ValueError(f"truncated Sail fetch padding after {symbol}")
-                        check_mapping(blob, mappings, location, code + extra)
-                        padding.append(f"{symbol}={extra.hex()}")
-                except ValueError as error:
-                    problems.append(str(error))
             try:
-                if isa == "ARM64":
-                    a64_register_check(args.llvm, executable, modeled, symbols)
-                call = direct_extract_call(args.llvm, executable, start, text, symbols, isa, os)
-                expand = direct_expand_call(args.llvm, executable, start, text, symbols, isa, os)
-                base = symbols["discv5_derive_keys"]
-                width = 5 if isa == "X86_64" else 4
-                if not 0 < call < expand or base < start or base + expand + width > start + len(text):
-                    raise ValueError("invalid derive_keys call range")
-                layout, wrapper_digest = check_wrapper(blob, mappings, start, text, symbols, isa,
-                                                         os, name, call, expand)
+                _, _, layout, wrapper_digest, call, expand, padding = check_executable(
+                    args.llvm, executable, os, isas[arch], name, modeled)
             except ValueError as error:
-                problems.append(str(error))
-            failed |= bool(problems)
+                print(error)
+                failed = True
+                continue
             with executable.open("rb") as binary:
                 print(executable, file_digest(binary, "sha256").hexdigest(),
-                      problems or f"PASS {layout} wrapper={wrapper_digest} extract+{call:#x} expand+{expand:#x}", *padding)
+                      f"PASS {layout} wrapper={wrapper_digest} extract+{call:#x} expand+{expand:#x}", *padding)
     raise SystemExit(int(failed))
 
 

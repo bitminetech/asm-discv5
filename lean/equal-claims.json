@@ -6300,6 +6300,185 @@
       "expectedModule": "Requirements.Discv5IDVerifyRISCV64",
       "requirements": "RISCV64.discv5_id_verify.requirements",
       "proofModule": "Equal.Discv5IDVerifyRISCV64"
+    },
+    {
+      "function": "discv5_derive_keys",
+      "isa": "arm64",
+      "macosSymbol": "_discv5_derive_keys",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 368,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 140
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 232
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 244
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "replacement": "secp256k1-ecdh",
+        "calls": [
+          {
+            "symbol": "crypto_secp256k1_ecdh",
+            "offset": 88,
+            "abi": "aapcs64",
+            "module": "ImportedProofs.Secp256k1ECDH.ARM64.Call",
+            "theorem": "Discv5.Imported.Secp256k1ECDH.ARM64.Resources.call",
+            "publicTheorem": "Discv5.Imported.Secp256k1ECDH.ARM64.Call.public",
+            "textSHA256": "0406f1c431563159f1d750d4d502c7a71edc4b5488c1c4a0a5453f8425d88569"
+          },
+          {
+            "symbol": "crypto_hkdf_extract",
+            "offset": 192,
+            "abi": "aapcs64",
+            "module": "Proofs.Discv5DeriveKeysARM64HashRun",
+            "theorem": "Discv5.DeriveKeys.ARM64.ExtractSite.invoke",
+            "publicTheorem": "Discv5.DeriveKeys.ARM64.Success.extract_public",
+            "textSHA256": "7abcb08cb9026a7c626267dee4061a6af5e8a495eb6b407294f19a420f4f7391"
+          },
+          {
+            "symbol": "crypto_hkdf_expand",
+            "offset": 308,
+            "abi": "aapcs64",
+            "module": "Proofs.Discv5DeriveKeysARM64ExpandResume",
+            "theorem": "Discv5.DeriveKeys.ARM64.expand_execution",
+            "publicTheorem": "Discv5.DeriveKeys.ARM64.Success.expand_public",
+            "textSHA256": "9b995eabccbba5a0beae55321ac1683fa7d93a8da8da6db07c4a9b6b8a590d9b"
+          }
+        ]
+      },
+      "document": "handshake.md",
+      "expectedModule": "Requirements.Discv5DeriveKeysARM64",
+      "requirements": "ARM64.discv5_derive_keys.requirements",
+      "proofModule": "Equal.Discv5DeriveKeysARM64"
+    },
+    {
+      "function": "discv5_derive_keys",
+      "isa": "x86_64",
+      "macosSymbol": "_discv5_derive_keys",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 1,
+      "executableExtent": 457,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 123
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 262
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 278
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "replacement": "secp256k1-ecdh",
+        "calls": [
+          {
+            "symbol": "crypto_secp256k1_ecdh",
+            "offset": 69,
+            "abi": "sysv-amd64",
+            "module": "ImportedProofs.Secp256k1ECDH.X86_64.Call",
+            "theorem": "Discv5.Imported.Secp256k1ECDH.X86_64.Resources.call",
+            "publicTheorem": "Discv5.Imported.Secp256k1ECDH.X86_64.Call.public",
+            "textSHA256": "f566c29631ef2d007b64e947b0c560cea4228fe83b5c3d886d94194a87c62d38"
+          },
+          {
+            "symbol": "crypto_hkdf_extract",
+            "offset": 201,
+            "abi": "sysv-amd64",
+            "module": "Proofs.Discv5DeriveKeysX86_64HashRun",
+            "theorem": "Discv5.DeriveKeys.X86_64.ExtractSite.invoke",
+            "publicTheorem": "Discv5.DeriveKeys.X86_64.Success.extract_public",
+            "textSHA256": "c0b786c18f94bd7a934b74e954bd140da1ea7432178a81d83ab676c9f413c02c"
+          },
+          {
+            "symbol": "crypto_hkdf_expand",
+            "offset": 378,
+            "abi": "sysv-amd64",
+            "module": "Proofs.Discv5DeriveKeysX86_64ExpandResume",
+            "theorem": "Discv5.DeriveKeys.X86_64.expand_execution",
+            "publicTheorem": "Discv5.DeriveKeys.X86_64.Success.expand_public",
+            "textSHA256": "aa3210dbc5cac60534769d421ef075dc9faa1d747010af5a62fdf16cf650356d"
+          }
+        ]
+      },
+      "document": "handshake.md",
+      "expectedModule": "Requirements.Discv5DeriveKeysX86_64",
+      "requirements": "X86_64.discv5_derive_keys.requirements",
+      "proofModule": "Equal.Discv5DeriveKeysX86_64"
+    },
+    {
+      "function": "discv5_derive_keys",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 334,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 112
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 198
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 208
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "replacement": "secp256k1-ecdh",
+        "calls": [
+          {
+            "symbol": "crypto_secp256k1_ecdh",
+            "offset": 72,
+            "abi": "rv64gc-lp64d",
+            "module": "ImportedProofs.Secp256k1ECDH.RISCV64.Call",
+            "theorem": "Discv5.Imported.Secp256k1ECDH.RISCV64.Resources.call",
+            "publicTheorem": "Discv5.Imported.Secp256k1ECDH.RISCV64.Call.public",
+            "textSHA256": "a469c189696da2075edd57cd32535fa08c085a1807a1f5070393ae5d4df5aca2"
+          },
+          {
+            "symbol": "crypto_hkdf_extract",
+            "offset": 156,
+            "abi": "rv64gc-lp64d",
+            "module": "Proofs.Discv5DeriveKeysRISCV64HashRun",
+            "theorem": "Discv5.DeriveKeys.RISCV64.ExtractSite.invoke",
+            "publicTheorem": "Discv5.DeriveKeys.RISCV64.Success.extract_public",
+            "textSHA256": "71c766e4d09d7e58f9198607e974a49672d63a0f200dff234daaa0eeb097b140"
+          },
+          {
+            "symbol": "crypto_hkdf_expand",
+            "offset": 260,
+            "abi": "rv64gc-lp64d",
+            "module": "Proofs.Discv5DeriveKeysRISCV64ExpandSerial",
+            "theorem": "Discv5.DeriveKeys.RISCV64.expand_execution",
+            "publicTheorem": "Discv5.DeriveKeys.RISCV64.Success.expand_public",
+            "textSHA256": "d634dffea97d107ac903378eb0283b1a9ec88e1bfd9e210c321bec8d1e6e3907"
+          }
+        ]
+      },
+      "document": "handshake.md",
+      "expectedModule": "Requirements.Discv5DeriveKeysRISCV64",
+      "requirements": "RISCV64.discv5_derive_keys.requirements",
+      "proofModule": "Equal.Discv5DeriveKeysRISCV64"
     }
   ]
 }

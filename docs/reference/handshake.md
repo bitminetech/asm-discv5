@@ -53,6 +53,8 @@ discv5_derive_keys(private_key, public_key, challenge, ids, keys) -> status
 
 - Keep every output and scratch buffer apart from the inputs and from each other.
 - Pass buffers that start at a multiple of 8.
+- Keep the inputs readable and stable, and give the call exclusive access to the output and its ABI stack. Keep the continuation outside the borrowed regions.
+- Protect the private key, derived keys and spent stack. Treat the peer public key, buffer addresses, control layout and returned status as public. The caller controls invocation timing and any later release of secrets.
 
 ### Function does
 
@@ -80,6 +82,13 @@ discv5_derive_keys(private_key, public_key, challenge, ids, keys) -> status
 - Symbol: `discv5_derive_keys` (`_discv5_derive_keys` on macOS).
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `private_key`, `public_key`, `challenge`, `ids`, `keys`.
+
+### Proofs
+
+The [Lean reference](../../lean/Reference/Discv5DeriveKeys.lean) decodes the compressed peer, checks the scalar and uses the pinned EthLib `ecdh` and `deriveKeys`. The proofs cover rejection without changing the output, successful publication in initiator then recipient order, and first return through all six call sites under permitted peer activity.
+
+- [x86-64 statement](../../lean/Requirements/Discv5DeriveKeysX86_64.lean) · [ARM64 statement](../../lean/Requirements/Discv5DeriveKeysARM64.lean) · [RISC-V statement](../../lean/Requirements/Discv5DeriveKeysRISCV64.lean)
+- [Native images, execution assumptions and disclosure](../models/derive-keys.md)
 
 ## Function `discv5_id_sign`
 

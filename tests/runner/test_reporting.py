@@ -21,6 +21,37 @@ panels = runpy.run_path(str(RUNNER / "panels.py"))
 
 
 class Reporting(unittest.TestCase):
+    def test_derive_keys_requires_all_six_calls_in_the_identity_scope(self):
+        registered = check["read_claims"](ROOT)
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            group = check["scoped_claims"](registered, scope)
+            (claim, deps), = [(c, d) for c, d in check["proof_order"](group)
+                              if c["function"] == "discv5_derive_keys"]
+            self.assertEqual(claim["isa"], isa)
+            self.assertNotIn(claim, check["owned_claims"](registered, isa))
+            self.assertEqual([c["function"] for c in deps], ["discv5_copy"])
+            self.assertEqual(len(claim["localCalls"]), 3)
+            spec = check["imported_call"](claim)
+            leaves = check["IMPORTED"]["import_leaves"](spec)
+            self.assertEqual([leaf["symbol"] for leaf in leaves],
+                             ["crypto_secp256k1_ecdh", "crypto_hkdf_extract", "crypto_hkdf_expand"])
+            for altered in (dict(claim, localCalls=claim["localCalls"][:-1]),
+                            dict(claim, importedCall=dict(spec, calls=leaves[:-1])),
+                            dict(claim, importedCall=dict(spec, revision="0" * 40)),
+                            dict(claim, importedCall=dict(spec, calls=[
+                                dict(leaves[0], publicTheorem=leaves[1]["publicTheorem"]), *leaves[1:]]))):
+                with self.assertRaises(ValueError):
+                    check["imported_call"](altered)
+
+    def test_derive_keys_incomplete_relocations_are_rejected(self):
+        derive = check["IMPORTED"]["DERIVE_CHECK"]
+        for isa in derive["SITES"]:
+            spec = derive["registration"](isa)["importedCall"]
+            evidence = {"archive": {"localRelocations": []},
+                        "importedCalls": {leaf["symbol"]: {} for leaf in spec["calls"]}}
+            with self.assertRaisesRegex(ValueError, "incomplete derive_keys relocation"):
+                check["IMPORTED"]["check_receipt"]("linux-" + isa, evidence, spec)
+
     def test_record_provider_requires_complete_decoder_and_replaces_digest(self):
         include = check["IMPORTED"]["include_record_provider"]
         with tempfile.TemporaryDirectory() as tmp:

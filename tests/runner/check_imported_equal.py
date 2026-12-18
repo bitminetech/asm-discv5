@@ -64,6 +64,8 @@ CTR_PACKET_RISCV64 = PACKET_DECODE_RISCV64["CTR_PACKET_RISCV64"]
 RV_CTR = (CTR_RISCV64, CTR_PACKET_RISCV64)
 PACKET_ENCODE = runpy.run_path(str(Path(__file__).with_name("check_packet_encode_images.py")))
 ENCODE = PACKET_ENCODE["SPEC"]
+DERIVE_CHECK = runpy.run_path(str(Path(__file__).with_name("check_derive_keys.py")))
+DERIVE = {isa: DERIVE_CHECK["registration"](isa)["importedCall"] for isa in DERIVE_CHECK["SITES"]}
 ID_VERIFY_ARM64_CHECK = runpy.run_path(str(Path(__file__).with_name("check_id_verify_arm64.py")))
 VERIFY_ARM64 = ID_VERIFY_ARM64_CHECK["VERIFY_ARM64"]
 ID_VERIFY_NONARM = runpy.run_path(str(Path(__file__).with_name("check_id_verify_nonarm.py")))
@@ -85,7 +87,7 @@ ENR_SUPPORT = {"arm64": "ImportedProofs.Discv5ENRDecode.ARM64ProjectedRun",
 
 
 def identity_import(spec):
-    return spec in VERIFY.values() or spec in ENR.values()
+    return spec in VERIFY.values() or spec in ENR.values() or spec in DERIVE.values()
 
 
 
@@ -118,7 +120,7 @@ def riscv_import(spec):
 
 
 def import_leaves(spec):
-    if spec in HANDLE.values():
+    if spec in HANDLE.values() or spec in DERIVE.values():
         return spec["calls"]
     if spec in ENCODE.values():
         return spec["imports"]
@@ -144,6 +146,12 @@ ARM64_RELOCATIONS = {
 def imported_call(claim):
     """Accept the reviewed caller, link site and theorem as one binding."""
     specification = claim.get("importedCall")
+    if claim["function"] == DERIVE_CHECK["NAME"]:
+        isa = claim["isa"]
+        if (isa not in DERIVE or "os" in claim or claim.get("localData") or claim.get("supportModules")
+                or any(claim.get(k) != v for k, v in DERIVE_CHECK["registration"](isa).items())):
+            raise ValueError("DeriveKeys requires all Copy, ECDH and HKDF bindings")
+        return specification
     if claim["function"] == DISPATCH["NAME"]:
         isa = claim["isa"]
         if (isa not in HANDLE or specification != HANDLE[isa] or claim["profile"] != PROFILE or
@@ -432,6 +440,11 @@ def check_receipt(target, record, spec):
         if keys:
             raise ValueError(f"{target}: unregistered imported call")
         return
+    if spec in DERIVE.values():
+        if keys != {"importedCalls"} or DERIVE.get(target.split("-")[-1]) != spec:
+            raise ValueError(f"{target}: incomplete DeriveKeys evidence")
+        DERIVE_CHECK["check_receipt"](target, record)
+        return
     if spec in ENCODE.values():
         if keys != {"importedCalls"} or ENCODE.get(target.split("-")[-1]) != spec:
             raise ValueError(f"{target}: incorrect PacketEncode evidence")
@@ -580,7 +593,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     """Check actual linked encodings with the ISA decoder used in Lean."""
     examples = []
     for claim in claims:
-        if imported_call(claim) in (*ENCODE.values(), *HANDLE.values()):
+        if imported_call(claim) in (*ENCODE.values(), *HANDLE.values(), *DERIVE.values()):
             examples.append("import " + claim["expectedModule"])
         if imported_call(claim) in HANDLE.values():
             examples.append(f"import RlpModels.{claim['isa'].upper()}.Image")
@@ -634,7 +647,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     if any(imported_call(claim) == SHA256_RISCV64 for claim in claims):
         examples = ["import ImportedProofs.Discv5ReseedRISCV64.CallSites", *examples,
                     "open LeanRV64D Discv5.Reseed.RISCV64"]
-    if any(imported_call(claim) in ENCODE.values() for claim in claims):
+    if any(imported_call(claim) in (*ENCODE.values(), *DERIVE.values()) for claim in claims):
         examples.extend(("set_option maxRecDepth 34000", "set_option maxHeartbeats 4000000"))
     if any(imported_call(claim) in HANDLE.values() for claim in claims):
         examples.extend(("set_option maxRecDepth 65536", "set_option maxHeartbeats 12000000"))
@@ -648,6 +661,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
+            if spec in DERIVE.values():
+                examples.extend(DERIVE_CHECK["lean_bindings"](target, record))
+                continue
             if spec in HANDLE.values():
                 examples.extend(DISPATCH["lean_bindings"](claim["isa"], record))
                 continue
