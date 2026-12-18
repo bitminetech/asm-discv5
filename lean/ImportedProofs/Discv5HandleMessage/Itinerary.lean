@@ -7,9 +7,9 @@ open RequestDispatch (Chain)
 
 inductive Part (A : Type) where
   | native (trace : List A)
-  | copy
+  | copy (payload : Bool) (dst src : BitVec 64) (n : Nat)
   | decode (body : ByteArray)
-  | field
+  | field (fields : List Item)
   | handle (id : ByteArray) (rest : List Item) (h : Handler)
 
 variable {A S E : Type}

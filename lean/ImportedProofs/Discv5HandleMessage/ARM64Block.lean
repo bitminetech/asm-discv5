@@ -46,11 +46,12 @@ theorem Block.native {ops} (path : Replay initial.pc (continuation initial) s op
     obtain ⟨rfl,rfl⟩ := alt.segment_unique path len
     exact ⟨rfl,rfl⟩
 
-theorem Block.copy {dst src n ys}
+theorem Block.copy {dst src n ys payload}
+    (issued : Issued initial payload dst src n s)
     (ranges : Ranges l dst src n) (limit : n ≤ 1279)
     (progress : Transferred l code dst src n s t ys) :
-    Block c [.copy] s [.copy ys] t := by
-  refine ⟨Fixed.single (.copy progress.2.1) ?_,.single (.copy ranges limit progress)⟩
+    Block c [.copy payload dst src n] s [.copy ys] t := by
+  refine ⟨Fixed.single (.copy progress.2.1) ?_,.single (.copy issued ranges limit progress)⟩
   intro event v other
   cases other with
   | copy alt =>
@@ -58,12 +59,13 @@ theorem Block.copy {dst src n ys}
     exact ⟨rfl,rfl⟩
 
 theorem Block.field {ys} (fields : List Item)
+    (query : Queried initial l fields s)
     (entry : Discv5.Requirements.MsgField.ARM64.Entry s (OnPong.shape (table fields)))
     (child : Discv5.Requirements.MsgField.ARM64.Completed s t ys)
     (limit : ys.length ≤ Discv5.Requirements.MsgField.ARM64.bound)
     (ret : OnPong.ARM64.Returned s t) :
-    Block c [.field] s [.field ys] t := by
-  refine ⟨Fixed.single (.field child) ?_,.single (.field fields entry child limit ret)⟩
+    Block c [.field fields] s [.field ys] t := by
+  refine ⟨Fixed.single (.field child) ?_,.single (.field fields query entry child limit ret)⟩
   intro event v other
   cases other with
   | field alt =>

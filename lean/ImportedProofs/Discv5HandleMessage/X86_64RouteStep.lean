@@ -51,7 +51,7 @@ structure DispatchHost (c : Driver auth l code d b initial) (offset : Nat) (tag 
 
 def Waiting (c : Driver auth l code d b initial) (offset : Nat) (body : ByteArray)
     (outcome : Decision) (t : Cpu) :=
-  (certified c (headParts initial l offset body outcome ++ fieldParts initial l outcome) t ∧
+  (certified c (headParts initial l offset body outcome ++ fieldParts initial l body outcome) t ∧
     Restorable code initial t ∧ Retained l (byteView initial.mem) (byteView t.mem) ∧
     outcome.dispatch = none ∧
     (∀ id xs, outcome = .identified id xs none → Stored l (byteView t.mem) body id xs)) ∨

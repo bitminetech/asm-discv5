@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5HandleMessage.X86_64Issue
 import ImportedProofs.Discv5HandleMessage.Itinerary
 import ImportedProofs.Discv5HandleMessage.X86_64Determinacy
 import ImportedProofs.Discv5HandleMessage.X86_64ParserStep
@@ -58,14 +59,14 @@ inductive Step (c : Driver auth l code d b initial) :
   | native {s t ops actual}
       (path : Replay initial.rip (continuation initial) s actual t)
       (len : actual.length = List.length (α := Access) ops) : Step c (.native ops) s (.native actual) t
-  | copy {s t ys} (path : Copy.X86_64.Completed s t ys) :
-      Step c .copy s (.copy ys) t
+  | copy {s t ys payload dst src n} (path : Copy.X86_64.Completed s t ys) :
+      Step c (.copy payload dst src n) s (.copy ys) t
   | decoder {s t ys} {body : ByteArray}
       (path : RLPDecode.X86.target.run c.pl c.access (fun _ bytes => bytes)
         (2048 * (1 + body.size)) s = some (t,ys)) :
       Step c (.decode body) s (.decoder ys) t
-  | field {s t ys} (path : Discv5.Requirements.MsgField.X86_64.Completed s t ys) :
-      Step c .field s (.field ys) t
+  | field {s t ys fields} (path : Discv5.Requirements.MsgField.X86_64.Completed s t ys) :
+      Step c (.field fields) s (.field ys) t
   | handler {id xs h s t ys} (path : (selectedService c id xs h s).run ys t) :
       Step c (.handle id xs h) s (.handler h ys) t
 
@@ -74,28 +75,29 @@ def dispatchParts (initial : Cpu) (id : ByteArray)
   | none => [.native (toHandler initial none)]
   | some h => [.native (toHandler initial (some h)),.handle id xs h,.native (joinTrace initial.rip h)]
 
-def idParts (initial : Cpu) (l : Layout) : Decision → List (Part Access)
+def idParts (initial : Cpu) (l : Layout) (body : ByteArray) : Decision → List (Part Access)
   | .identified id xs target =>
-      .native (toIdentifier initial l) :: .copy :: dispatchParts initial id xs target
+      .native (toIdentifier initial l) :: .copy false (l.scratch.base+64) (idSource l body) id.size :: dispatchParts initial id xs target
   | _ => []
 
-def fieldParts (initial : Cpu) (l : Layout) (outcome : Decision) :
+def fieldParts (initial : Cpu) (l : Layout) (body : ByteArray) (outcome : Decision) :
     List (Part Access) :=
   match outcome with
   | .short | .malformed | .nonList => []
-  | _ => .native (lookupTrace initial.rip (stack initial).base) :: .field ::
-      .native (afterField initial l outcome) :: idParts initial l outcome
+  | _ => .native (lookupTrace initial.rip (stack initial).base) :: .field (rootFields body) ::
+      .native (afterField initial l outcome) :: idParts initial l body outcome
 
 def headParts (initial : Cpu) (l : Layout) (offset : Nat) (body : ByteArray)
     (outcome : Decision) : List (Part Access) :=
-  [.native (prologue initial),.native (toBody initial l offset),.copy,
+  [.native (prologue initial),.native (toBody initial l offset),
+    .copy true ((encodedArea l).base+24) (inputStart l offset+1) body.size,
     .native (toDecoder initial l),.decode body,.native (afterRoot initial l outcome)]
 
 def parts (initial : Cpu) (l : Layout) (offset : Nat) (body : ByteArray)
     (outcome : Decision) : List (Part Access) :=
   match outcome with
   | .short => [.native (shortTrace initial l)]
-  | _ => headParts initial l offset body outcome ++ fieldParts initial l outcome ++ [.native (finishTrace initial)]
+  | _ => headParts initial l offset body outcome ++ fieldParts initial l body outcome ++ [.native (finishTrace initial)]
 
 def Execution (c : Driver auth l code d b initial) (plaintext : ByteArray) (offset : Nat) :=
   Chain (Step c) (parts initial l offset (messageBody plaintext) (reference plaintext.data.toList)) initial

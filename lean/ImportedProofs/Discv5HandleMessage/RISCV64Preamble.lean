@@ -52,26 +52,27 @@ theorem certified.extend {ops more es} (h : certified c ops s) (k : Block c more
   obtain ⟨_,path⟩ := h
   exact ⟨_,path.append k⟩
 
-def copiedParts (base : Address) (initial : Machine) (l : Layout) (offset : Nat) : List (Part Access) :=
-  [.native (prologue base initial),.native (toBody base l offset),.copy]
+def copiedParts (base : Address) (initial : Machine) (l : Layout) (offset : Nat) (body : ByteArray) : List (Part Access) :=
+  [.native (prologue base initial),.native (toBody base l offset),
+    .copy true ((encodedArea l).base+24) (inputStart l offset+1) body.size]
 
-def lookupParts (base : Address) (l : Layout) (outcome : Decision) :
+def lookupParts (base : Address) (l : Layout) (body : ByteArray) (outcome : Decision) :
     List (Part Access) :=
-  [.native (lookupTrace base),.field,.native (afterField base l outcome)]
+  [.native (lookupTrace base),.field (rootFields body),.native (afterField base l outcome)]
 
-def identifierParts (base : Address) (l : Layout) : List (Part Access) :=
-  [.native (toIdentifier base l),.copy]
+def identifierParts (base : Address) (l : Layout) (body : ByteArray) (outcome : Decision) : List (Part Access) :=
+  [.native (toIdentifier base l),.copy false (l.scratch.base+64) (idSource l body) ((outcome.requestId.map ByteArray.size).getD 0)]
 
 structure EnvelopeHost (c : Driver p base l code d b initial) (offset : Nat) (tag : UInt8) (body : ByteArray) : Prop where
   payload : PayloadHost p base l code initial (pushState p initial base 13) body offset tag
-  parser : ∀ s, Reaches c (copiedParts base initial l offset) s →
+  parser : ∀ s, Reaches c (copiedParts base initial l offset body) s →
     ∀ size : RLPDecode.Site.admits .message body, ParserHost p base l code initial s c.pl c.access body size c.layout c.ram (c.cpu (decodeCall base c.pl (enterState p base l s))) c.peers
 
 theorem copy_prefix (o : Origin p base l code d initial plaintext offset)
     (size : RLPDecode.Site.admits .message body)
     (split : plaintext.data.toList = tag :: body.data.toList)
     (env : EnvelopeHost c offset tag body) :
-    ∃ t, certified c (copiedParts base initial l offset) t ∧
+    ∃ t, certified c (copiedParts base initial l offset body) t ∧
       PacketEncode.SameBytes (copied l (ramView p (pushState p initial base 13)) body) (ramView p t) l.scratch ∧
       Station p base l code initial t ∧ t.regs.get? .PC = some (sitePC base 37) ∧ Tagged l tag t ∧ t.regs.get? .x19 = some ((encodedArea l).base) := by
   obtain ⟨path,pc,work,plain,frame⟩ := o.begin_run
@@ -80,7 +81,9 @@ theorem copy_prefix (o : Origin p base l code d initial plaintext offset)
   have ranges := body_ranges o.valid plain split size.1
   have first := Block.native (c := c) path
   have second := Block.native (c := c) setup
-  have third := Block.copy (c := c) ranges size.2 transfer
+  have issue := payload_issued (s := pushState p initial base 13) (body := body) (tag := tag) (offset := offset)
+    post atReturn transfer.2.2.2.1 size.2
+  have third := Block.copy (c := c) issue ranges size.2 transfer
   exact ⟨t,⟨_,first.append (second.append third)⟩,data,post,atReturn,label,ptr⟩
 
 end Discv5.HandleMessage.RISCV64

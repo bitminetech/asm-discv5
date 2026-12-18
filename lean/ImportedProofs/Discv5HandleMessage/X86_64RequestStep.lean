@@ -35,20 +35,20 @@ structure RequestHost (c : Driver auth l code d b initial) (offset : Nat) (tag :
   lookup : ∀ s fields, Reaches c (headParts initial l offset body outcome) s →
     FieldPath l (byteView s.mem) body tag fields outcome →
     LookupHost auth l code initial s fields
-  identifier : ∀ s id xs, Reaches c (headParts initial l offset body outcome ++ lookupParts initial l outcome) s →
+  identifier : ∀ s id xs, Reaches c (headParts initial l offset body outcome ++ lookupParts initial l body outcome) s →
     outcome = .identified id xs (handler tag) →
     IdentifierHost auth l code initial s (firstField l (.bytes id :: xs)) id
 
 def preRoute (initial : Cpu) (l : Layout) (offset : Nat)
     (body : ByteArray) (outcome : Decision) :=
-  headParts initial l offset body outcome ++ lookupParts initial l outcome ++ identifierParts initial l
+  headParts initial l offset body outcome ++ lookupParts initial l body outcome ++ identifierParts initial l body outcome
 
 /-- Either validation has already reached the shared epilogue, or the
     bounded ID, its padding, and the complete record table are ready. -/
 def ReadyRoute (c : Driver auth l code d b initial) (offset : Nat) (tag : UInt8) (body : ByteArray)
     (outcome : Decision) (s : Cpu) :=
   Station l code initial s ∧ Tagged l tag s ∧
-    ((certified c (headParts initial l offset body outcome ++ fieldParts initial l outcome) s ∧
+    ((certified c (headParts initial l offset body outcome ++ fieldParts initial l body outcome) s ∧
       Restorable code initial s ∧ outcome.requestId = none) ∨
     (certified c (preRoute initial l offset body outcome) s ∧
       Cursor initial 51 s ∧ ∃ id xs, outcome = .identified id xs (handler tag) ∧
@@ -70,9 +70,11 @@ theorem request_prefix (o : Origin auth l code d initial plaintext offset)
   obtain ⟨setup,entry,t,trace,child,bound,abi,_,_,u,check,atField,label,records,result⟩ :=
     frame.field o pc held table root path lookup
   have prep := Block.native (c := c) setup
-  have found := Block.field (c := c) fields entry child bound abi
+  have query := queried frame o pc held table root
+  have found := Block.field (c := c) fields query entry child bound abi
+  rw [← rootFields_eq parsed root] at found
   have validation := Block.native (c := c) check
-  have checked : certified c (headParts initial l offset body outcome ++ lookupParts initial l outcome) u :=
+  have checked : certified c (headParts initial l offset body outcome ++ lookupParts initial l body outcome) u :=
     headPath.extend (prep.append (found.append validation))
   rcases result with ⟨done,reason⟩ | ⟨copy,id,rest,shape,identified,input,small,ptr,len⟩
   · refine ⟨u,atField,label,.inl ⟨?_,atField.close done,?_⟩⟩
@@ -84,7 +86,15 @@ theorem request_prefix (o : Origin auth l code d initial plaintext offset)
     atField.identifier o size copy label input small parsed records root rfl ptr len host
   have ranges := id_ranges o.valid input size.2 small
   have save := Block.native (c := c) go
-  have move := Block.copy (c := c) ranges (by omega) transfer
-  exact ⟨z,post,tagged,.inr ⟨checked.extend (save.append move),cursor,id,rest,identified,stored⟩⟩
+  have issue := identifier_issued (s := u) (q := firstField l (.bytes id :: rest)) (id := id)
+    (tag := tag) post cursor transfer.2.2.2.1 label len small
+  have move := Block.copy (c := c) issue ranges (by omega) transfer
+  rw [← idSource_eq o.valid parsed records root] at move
+  refine ⟨z,post,tagged,.inr ⟨?_,cursor,id,rest,identified,stored⟩⟩
+  unfold preRoute
+  apply checked.extend
+  unfold identifierParts
+  rw [identified]
+  exact save.append move
 
 end Discv5.HandleMessage.X86_64

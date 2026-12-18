@@ -59,7 +59,7 @@ structure DispatchHost (c : Driver p base l code d b initial) (offset : Nat) (ta
 
 def Waiting (c : Driver p base l code d b initial) (offset : Nat) (body : ByteArray)
     (outcome : Decision) (t : Machine) :=
-  (certified c (headParts base initial l offset body outcome ++ fieldParts base l outcome) t ∧
+  (certified c (headParts base initial l offset body outcome ++ fieldParts base l body outcome) t ∧
     Restorable p base code initial t ∧ Retained l (ramView p initial) (ramView p t) ∧
     outcome.dispatch = none ∧
     (∀ id xs, outcome = .identified id xs none → Stored l (ramView p t) body id xs)) ∨

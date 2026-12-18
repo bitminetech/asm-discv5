@@ -65,7 +65,7 @@ def Result (c : Driver l code d b initial) (body : ByteArray) (outcome : Decisio
 
 def beforeExit (initial : State) (l : Layout) (offset : Nat)
     (body : ByteArray) (outcome : Decision) :=
-  headParts initial l offset body outcome ++ fieldParts initial l outcome
+  headParts initial l offset body outcome ++ fieldParts initial l body outcome
 
 theorem long_parts (notShort : outcome ≠ .short) :
     parts initial l offset body outcome =

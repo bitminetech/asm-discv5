@@ -49,7 +49,7 @@ structure DispatchHost (c : Driver l code d b initial) (offset : Nat) (tag : UIn
 
 def Waiting (c : Driver l code d b initial) (offset : Nat) (body : ByteArray)
     (outcome : Decision) (t : State) :=
-  (certified c (headParts initial l offset body outcome ++ fieldParts initial l outcome) t ∧
+  (certified c (headParts initial l offset body outcome ++ fieldParts initial l body outcome) t ∧
     Restorable code initial t ∧ Retained l initial.mem t.mem ∧
     outcome.dispatch = none ∧
     (∀ id xs, outcome = .identified id xs none → Stored l t.mem body id xs)) ∨

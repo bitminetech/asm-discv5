@@ -46,17 +46,19 @@ inductive Audit (c : Driver auth l code d b initial) :
     Part Access → Cpu → Event → Cpu → Prop where
   | native {s t ops} (path : Replay initial.rip (continuation initial) s ops t) :
       Audit c (.native ops) s (.native ops) t
-  | copy {s t ys dst src n}
+  | copy {s t ys dst src n payload}
+      (issued : Issued initial payload dst src n s)
       (ranges : Ranges l dst src n) (limit : n ≤ 1279)
       (progress : Transferred (copyGrants auth) l code dst src n s t ys) :
-      Audit c .copy s (.copy ys) t
+      Audit c (.copy payload dst src n) s (.copy ys) t
   | decoder {s t ys body} (progress : ParseAudit c body s ys t) :
       Audit c (.decode body) s (.decoder ys) t
   | field {s t ys} (fields : List Item)
+      (query : Queried initial l fields s)
       (entry : Discv5.Requirements.MsgField.X86_64.Entry (OnPong.X86_64.fieldAuthority auth) s (OnPong.shape (table fields)))
       (child : Discv5.Requirements.MsgField.X86_64.Completed s t ys)
       (limit : ys.length ≤ Discv5.Requirements.MsgField.X86_64.bound) (ret : Returned s t) :
-      Audit c .field s (.field ys) t
+      Audit c (.field fields) s (.field ys) t
   | handler {id xs h s t ys}
       (entry : (selectedService c id xs h s).entry)
       (path : (selectedService c id xs h s).run ys t)

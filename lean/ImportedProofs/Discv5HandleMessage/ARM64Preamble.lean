@@ -44,26 +44,27 @@ theorem certified.extend {ops more es} (h : certified c ops s) (k : Block c more
   obtain ⟨_,path⟩ := h
   exact ⟨_,path.append k⟩
 
-def copiedParts (initial : State) (l : Layout) (offset : Nat) : List (Part Access) :=
-  [.native (prologue initial),.native (toBody initial l offset),.copy]
+def copiedParts (initial : State) (l : Layout) (offset : Nat) (body : ByteArray) : List (Part Access) :=
+  [.native (prologue initial),.native (toBody initial l offset),
+    .copy true ((encodedArea l).base+24) (inputStart l offset+1) body.size]
 
-def lookupParts (initial : State) (l : Layout) (outcome : Decision) :
+def lookupParts (initial : State) (l : Layout) (body : ByteArray) (outcome : Decision) :
     List (Part Access) :=
-  [.native (lookupTrace initial.pc),.field,.native (afterField initial l outcome)]
+  [.native (lookupTrace initial.pc),.field (rootFields body),.native (afterField initial l outcome)]
 
-def identifierParts (initial : State) (l : Layout) : List (Part Access) :=
-  [.native (toIdentifier initial l),.copy]
+def identifierParts (initial : State) (l : Layout) (body : ByteArray) (outcome : Decision) : List (Part Access) :=
+  [.native (toIdentifier initial l),.copy false (l.scratch.base+64) (idSource l body) ((outcome.requestId.map ByteArray.size).getD 0)]
 
 structure EnvelopeHost (c : Driver l code d b initial) (offset : Nat) (tag : UInt8) (body : ByteArray) : Prop where
   payload : PayloadHost l code initial (pushed initial 6) body offset tag
-  parser : ∀ s, Reaches c (copiedParts initial l offset) s →
+  parser : ∀ s, Reaches c (copiedParts initial l offset body) s →
     ParserHost l code initial s c.pl c.access body
 
 theorem copy_prefix (o : Origin l code d initial plaintext offset)
     (size : RLPDecode.Site.admits .message body)
     (split : plaintext.data.toList = tag :: body.data.toList)
     (env : EnvelopeHost c offset tag body) :
-    ∃ t, certified c (copiedParts initial l offset) t ∧
+    ∃ t, certified c (copiedParts initial l offset body) t ∧
       PacketEncode.SameBytes (copied l (pushed initial 6).mem body) t.mem l.scratch ∧
       Station l code initial t ∧ Cursor initial 28 t ∧ Tagged l tag t ∧ t.readReg64 (.gpr 21) = (encodedArea l).base := by
   obtain ⟨path,pc,work,plain,frame⟩ := o.begin_run
@@ -72,7 +73,9 @@ theorem copy_prefix (o : Origin l code d initial plaintext offset)
   have ranges := body_ranges o.valid plain split size.1
   have first := Block.native (c := c) path
   have second := Block.native (c := c) setup
-  have third := Block.copy (c := c) ranges size.2 transfer
+  have issue := payload_issued (s := pushed initial 6) (body := body) (tag := tag) (offset := offset)
+    post atReturn transfer.2.2.2.1 work size.2
+  have third := Block.copy (c := c) issue ranges size.2 transfer
   exact ⟨t,⟨_,first.append (second.append third)⟩,data,post,atReturn,label,ptr⟩
 
 end Discv5.HandleMessage.ARM64
