@@ -67,7 +67,7 @@ discv5_shell_open(endpoint, context, event) -> status
 - Pass family 4 or 6. Port 0 binds any free port.
 - Call `discv5_shell_close` before reusing an opened context.
 - On macOS, keep the calling thread’s errno slot live and private and exclude thread cancellation throughout open, including rollback through libSystem `close`.
-- On Windows, provide a readable 32-byte endpoint, a writable 64-byte context and a writable 56-byte event, all aligned to eight bytes. Keep the endpoint, context, event, code, import slots and private stack disjoint. Serialize all access to the context and socket.
+- On Windows, provide a readable 32-byte endpoint, a readable and writable 64-byte context and a writable 56-byte event, all aligned to eight bytes. Keep the endpoint, context, event, code, import slots and private stack disjoint. Serialize all access to the context and socket.
 - On Windows, use a fresh context or one whose lifecycle and socket fields confirm release. Call outside `DllMain`, provide an ABI-aligned readable and writable stack with 656 bytes available below entry on x86-64 and 624 on ARM64, and leave the direction flag clear and the eight-byte entry return slot readable on x86-64. The stack requirements of the native system libraries are additional.
 - Keep a successful Windows socket in nonblocking mode. Preserve the context-owned Winsock startup reference and socket ownership until teardown.
 - On Windows, check `event.error` before using the socket. When setup fails, inspect the lifecycle field before reusing the context. Preserve an unresolved ownership record under the same rules as close. Close a successful socket before reusing its context.
@@ -96,7 +96,7 @@ discv5_shell_open(endpoint, context, event) -> status
 
 ### Limits
 
-- Stack of its own: 208 bytes on Linux x86-64, 208 bytes on Linux ARM64, 208 bytes on Linux RISC-V, 208 bytes on macOS x86-64, 208 bytes on macOS ARM64, 656 bytes on Windows x86-64 including its entry return slot, and 624 bytes on Windows ARM64. Native OS stack usage is additional. On Windows x86-64, nested calls use another eight bytes for their return slot.
+- Stack of its own: 208 bytes on Linux x86-64, 208 bytes on Linux ARM64, 208 bytes on Linux RISC-V, 208 bytes on macOS x86-64, 208 bytes on macOS ARM64, 656 bytes below entry SP on Windows x86-64, and 624 bytes on Windows ARM64. The Windows x86-64 bound includes the nested call’s eight-byte return slot. The entry return word and native OS stack usage are additional.
 - Windows performs at most nine Winsock calls, with at most one socket close and one Winsock cleanup attempt.
 
 ### ABI
