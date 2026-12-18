@@ -10,7 +10,7 @@ open Secp256k1PointMul.ARM64 (pointAt scalarAt Reduced instructionCount)
 open Crypto.ARM64.Linked (LinkedExecution)
 open Secp256k1PublicKey.ARM64 (MulResources)
 open Secp256k1PointMul.ARM64 (view scopeAt view_reg view_pc view_live view_sp point_view value_view
-  execute_serial restore_linked_path inputPoint outputPoint PublicStages)
+  execute_serial restore_linked_path inputPoint outputPoint SerialEffect)
 
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 16000
@@ -30,7 +30,7 @@ theorem multiply {base : Word} {s : State}
     (admission : MulResources (mulBase base) s) :
     ∃ events t, LinkedExecution (images base) s events t ∧
       events.length = instructionCount ∧ MulReturned s t ∧
-      PublicStages admission.invocation events (view (scopeAt (mulBase base) s) t) := by
+      SerialEffect admission.invocation events (view (scopeAt (mulBase base) s) t) := by
   let sc := scopeAt (mulBase base) s
   let inv := admission.invocation
   have cpu : inv.cpu = view sc s := rfl
@@ -56,6 +56,6 @@ theorem multiply {base : Word} {s : State}
     · simpa only [outputPoint, inputPoint, seen, cpu, point_view, scalarAt, value_view,
         Secp256k1PointMul.ARM64.source, Secp256k1PointMul.ARM64.destination,
         Secp256k1PointMul.ARM64.scalar, view_reg] using done.output.value
-  · exact seen ▸ done.traces
+  · exact seen ▸ done
 
 end Discv5.Imported.Secp256k1ECDH.ARM64

@@ -11,7 +11,7 @@ open Discv5.DeriveKeys (Input)
 open Crypto.ARM64.Linked (LinkedExecution)
 open Crypto.ARM64.Imported (InstructionObservation)
 open Secp256k1PublicKey.ARM64 (MulResources)
-open Secp256k1PointMul.ARM64 (PublicStages instructionCount view scopeAt)
+open Secp256k1PointMul.ARM64 (SerialEffect instructionCount view scopeAt)
 
 set_option maxRecDepth 18000
 set_option maxHeartbeats 6000000
@@ -28,7 +28,7 @@ def AcceptedTrace (s u t : State) (events : List InstructionObservation) : Prop 
     AffineReturned (affineEntry v) t ∧
     events = (((before ++ mulEvents u) ++ body) ++ affineEvents v) ++ after ∧
     (∃ admitMul : MulResources (mulBase s.pc) (mulEntry u),
-      PublicStages admitMul.invocation body (view (scopeAt (mulBase s.pc) (mulEntry u)) v)) ∧
+      SerialEffect admitMul.invocation body (view (scopeAt (mulBase s.pc) (mulEntry u)) v)) ∧
     (∃ admitAffine : WrapperEntry (affineEntry v), AffineTrace admitAffine after)
 
 theorem Entry.success {s : State} {i : Input} {p}
