@@ -45,8 +45,8 @@ theorem Recorded.transfer {j : Nat} {c : SendWhoareyou.Challenge}
   exact ((same.slice (off := 72) (len := 63) (by omega)).octet k
     (by rw [slot_size] at hk; exact hk)).trans (record.body k hk)
 
-theorem ChallengeView.stable (v : l.Valid d) (before : ChallengeView l i i.slots m)
-    (frame : Reply.Stable l m n) : ChallengeView l i i.slots n := by
+theorem ChallengeView.stable {slots : Nat → ChallengeFind.Slot} (v : l.Valid d) (before : ChallengeView l i slots m)
+    (frame : Reply.Stable l m n) : ChallengeView l i slots n := by
   refine ⟨((work_field frame.work (k := 8) (len := 8) (by decide)).first
       (Nat.le_refl _)).trans before.state,
     ((work_field frame.work (k := 24) (len := 8) (by decide)).first
