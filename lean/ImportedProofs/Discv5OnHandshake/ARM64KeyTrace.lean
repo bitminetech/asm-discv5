@@ -37,6 +37,7 @@ theorem Invocation.physical (c : Invocation layout) (cpu : CPUProjection c.cpu =
       c.Scheduled (stationary (scope layout c.cpu)) 0 trace model ∧
       ScheduledPath (program c.cpu.pc layout) (stationary (scope layout c.cpu)) 0 s trace out ∧
       ScalarTrace (program c.cpu.pc layout) s trace out ∧
+      ScalarTrace (program c.cpu.pc layout) c.cpu trace model ∧
       CPUProjection model = CPUProjection out ∧
       MemoryLoan (scope layout c.cpu) model.mem out.mem := by
   obtain ⟨_,⟨m⟩⟩ := c.entry.sequence
@@ -46,7 +47,7 @@ theorem Invocation.physical (c : Invocation layout) (cpu : CPUProjection c.cpu =
   obtain ⟨other,model,second,eq,_⟩ := OnAddNode.ARM64.realize trace c.rights 0 c.cpu rfl
     (by exact ⟨fun _ _ h => h,fun _ _ h => h,fun _ _ h => ⟨h,rfl⟩,fun _ _ h => ⟨h,rfl⟩⟩)
   refine ⟨m.events,out,_,⟨model,(congrArg State.pc eq).symm.trans m.completed.pc,run.before c.code.external⟩,
-    path,actual,eq.symm.trans after,?_⟩
+    path,actual,second,eq.symm.trans after,?_⟩
   rw [← scalar_same trace second rfl]
   exact mem
 
