@@ -46,7 +46,7 @@ private theorem relocate (base : Val) (i : Image) :
     | multiply => exact shift3 affineOffset Secp256k1PointAffine.X86_64.exponentiateOffset 0xe0
   | lift j => exact shift2 liftOffset j.offset
 
-theorem Entry.routineBound {s : Cpu} {a : Authority} (h : Entry s a) (i : Image) :
+theorem routineBound_of_valid {s : Cpu} (h : (linked s).Valid) (i : Image) :
     (routine s.rip i).Valid ∧ ∀ p, (routine s.rip i).Contains p → (linked s).Contains p := by
   have same : routine s.rip i =
       regionSlice (linked s) (routine 0#64 i).base.toNat (routine 0#64 i).bytes := by
@@ -55,7 +55,11 @@ theorem Entry.routineBound {s : Cpu} {a : Authority} (h : Entry s a) (i : Image)
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact congrArg₂ Region.mk addr (length_fixed s.rip i)
   rw [same]
-  exact ⟨regionSlice_valid _ _ _ h.image.extent (bounds i),
-    regionSlice_inside _ _ _ h.image.extent (bounds i)⟩
+  exact ⟨regionSlice_valid _ _ _ h (bounds i),
+    regionSlice_inside _ _ _ h (bounds i)⟩
+
+theorem Entry.routineBound {s : Cpu} {a : Authority} (h : Entry s a) (i : Image) :
+    (routine s.rip i).Valid ∧ ∀ p, (routine s.rip i).Contains p → (linked s).Contains p :=
+  routineBound_of_valid (s := s) h.image.extent i
 
 end Discv5.Imported.Secp256k1ECDH.X86_64

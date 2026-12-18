@@ -48,7 +48,7 @@ private theorem relocate (base : Word) (i : Image) :
     | lift => exact shift2 liftOffset 0
     | arithmetic op => exact shift2 liftOffset op.offset
 
-theorem Entry.routineBound {s : State} (h : Entry s) (i : Image) :
+theorem routineBound_of_valid {s : State} (h : (linked s).Valid) (i : Image) :
     (routine s.pc i).Valid ∧ ∀ p, (routine s.pc i).Contains p → (linked s).Contains p := by
   have same : routine s.pc i =
       regionSlice (linked s) (routine 0#64 i).base.toNat (routine 0#64 i).bytes := by
@@ -57,7 +57,11 @@ theorem Entry.routineBound {s : State} (h : Entry s) (i : Image) :
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact congrArg₂ Region.mk addr (length_fixed s.pc i)
   rw [same]
-  exact ⟨regionSlice_valid _ _ _ h.imageGrant.valid (bounds i),
-    regionSlice_inside _ _ _ h.imageGrant.valid (bounds i)⟩
+  exact ⟨regionSlice_valid _ _ _ h (bounds i),
+    regionSlice_inside _ _ _ h (bounds i)⟩
+
+theorem Entry.routineBound {s : State} (h : Entry s) (i : Image) :
+    (routine s.pc i).Valid ∧ ∀ p, (routine s.pc i).Contains p → (linked s).Contains p :=
+  routineBound_of_valid (s := s) h.imageGrant.valid i
 
 end Discv5.Imported.Secp256k1ECDH.ARM64
