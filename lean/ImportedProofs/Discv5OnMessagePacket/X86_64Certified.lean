@@ -40,6 +40,7 @@ theorem decrypt_segment {ys k}
         (MessageDecrypt.X86_64.fullFamily (childPC initial.rip (targetChild .decrypt))
         c.decryptCopy c.gcm c.copyWord c.gcmWord)
         (sitePC initial.rip (resumeSite .decrypt)))
+      (call : AtChild initial.rip l (located l i) .decrypt s)
       (entry : MessageDecrypt.X86_64.Entry (childPC initial.rip (targetChild .decrypt)) c.decryptCopy c.gcm c.copyWord c.gcmWord c.openAuthority s
         (packetList i c.offset) i.header (i.readKey k) 1304)
       (path : Crypto.X86_64.Linked.LinkedReplay
@@ -51,7 +52,7 @@ theorem decrypt_segment {ys k}
         (MessageDecrypt.X86_64.parentScope (childPC initial.rip (targetChild .decrypt)) c.decryptCopy c.gcm s (packetList i c.offset) 1304)
         (ReportedAccess e.1 e.2.1 e.2.2)) :
     Segment c i [(.decrypt k)] s t := by
-  refine Block.single (.decrypt path ret) (.decrypt entry path ret limit safe) ?_
+  refine Block.single (.decrypt path ret) (.decrypt call entry path ret limit safe) ?_
   intro e v other
   cases other with
   | decrypt alt back =>

@@ -36,6 +36,7 @@ theorem decrypt_segment {ys k}
         (MessageDecrypt.ARM64.imageAt (childPC initial.pc (targetChild .decrypt))
         c.decryptCopy c.gcm c.decryptCalls)
         (sitePC initial.pc (resumeSite .decrypt)))
+      (call : AtChild initial.pc l (located l i) .decrypt s)
       (entry : MessageDecrypt.ARM64.Entry (childPC initial.pc (targetChild .decrypt)) c.decryptCopy c.gcm c.decryptCalls s
         (packetList i c.offset) i.header (i.readKey k) 1304)
       (path : Crypto.ARM64.Linked.LinkedExecution
@@ -47,7 +48,7 @@ theorem decrypt_segment {ys k}
         (MessageDecrypt.ARM64.parentScope (childPC initial.pc (targetChild .decrypt)) c.decryptCopy c.gcm s 1304 1304)
         (observedAccessEvent e)) :
     Segment c i [(.decrypt k)] s t := by
-  refine Block.single (.decrypt path ret) (.decrypt entry path ret limit safe) ?_
+  refine Block.single (.decrypt path ret) (.decrypt call entry path ret limit safe) ?_
   intro e v other
   cases other with
   | decrypt alt back =>

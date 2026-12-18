@@ -32,6 +32,7 @@ inductive Audit (c : Driver auth l code d b initial) (i : Input) :
       (safe : ∀ e ∈ ys, SessionFind.X86_64.Granted c.findAuthority s e) :
       Audit c i .session s (.session ys) t
   | decrypt {s t ys k}
+      (call : AtChild initial.rip l (located l i) .decrypt s)
       (entry : MessageDecrypt.X86_64.Entry (childPC initial.rip (targetChild .decrypt)) c.decryptCopy c.gcm c.copyWord c.gcmWord c.openAuthority s
         (packetList i c.offset) i.header (i.readKey k) 1304)
       (path : Crypto.X86_64.Linked.LinkedReplay

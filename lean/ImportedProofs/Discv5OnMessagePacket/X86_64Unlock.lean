@@ -31,7 +31,7 @@ theorem complete_decrypt (env : Boundary c i) {k : Nat} (hit : session i = some 
     MessageDecrypt.X86_64.packet_open c.decryptCopy c.gcm c.copyWord c.gcmWord c.openAuthority m call
       env.valid env.arch hit dec data (env.host.platform.valid _) host
   have seg := decrypt_segment (c := c) (i := i) (k := k)
-    env.host.images entry path back.pc limit safe
+    env.host.images call entry path back.pc limit safe
   have ready := Progress.advance entered seg (keep.areas env.valid hit).2.2 fx
   have prior := stable_trans ((intact.trans stable).stable env.valid) (keep.stable env.valid)
   have saved := back.retained rfl

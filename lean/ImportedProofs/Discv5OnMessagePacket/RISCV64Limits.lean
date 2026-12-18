@@ -31,7 +31,7 @@ theorem raw_step (op s e t) (h : Audit c i op s e t) : Step c i op s e t := by
   cases h with
   | native path => exact .native path rfl
   | session _ path _ _ => exact .session path
-  | decrypt _ path _ _ => exact .decrypt path
+  | decrypt _ _ _ path _ _ => exact .decrypt path
   | dispatch _ path _ _ _ => exact .dispatch path
   | scan _ path _ _ => exact .scan path
   | create _ path _ _ => exact .create path
@@ -86,7 +86,7 @@ theorem priced {plan op e}
   cases one with
   | native => exact ⟨_,.native _,le_rfl⟩
   | session _ _ bound _ => exact ⟨_,.session,bound⟩
-  | decrypt _ _ _ _ => exact ⟨_,.decrypt _,le_rfl⟩
+  | decrypt _ _ _ _ _ _ => exact ⟨_,.decrypt _,le_rfl⟩
   | dispatch entry _ bound _ _ => exact ⟨_,.dispatch prior entry bound,le_rfl⟩
   | scan _ _ bound _ => exact ⟨_,.scan _,bound⟩
   | create _ _ bound _ => exact ⟨_,.create _,bound⟩

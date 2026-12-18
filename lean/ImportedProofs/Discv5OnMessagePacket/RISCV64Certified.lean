@@ -44,6 +44,8 @@ theorem session_segment {ys}
     exact ⟨rfl,rfl⟩
 
 theorem decrypt_segment {ys k}
+      (call : AtChild (MessageDecrypt.RISCV64.callerAddress linked) l (located l i) .decrypt s)
+      (proj : Projection p l c.openLayout s (c.openCPU s))
       (entry : MessageDecrypt.RISCV64.NativeEntry c.openLayout c.openRAM c.openCopy linked (c.openCPU s) s
         (packetList i c.offset) i.header (i.readKey k) 1304)
       (path : MessageDecrypt.RISCV64.WholeRun c.openLayout c.openRAM linked (c.openCPU s)
@@ -54,7 +56,7 @@ theorem decrypt_segment {ys k}
       (safe : MessageDecrypt.RISCV64.BoundedAccess
         (MessageDecrypt.RISCV64.parentScope linked (c.openCPU s) (packetList i c.offset) 1304) ys) :
     Segment c i [(.decrypt k)] s t := by
-  refine Block.single (.decrypt path) (.decrypt entry path limit safe) ?_
+  refine Block.single (.decrypt path) (.decrypt call proj entry path limit safe) ?_
   intro e v other
   cases other with
   | decrypt alt =>

@@ -40,6 +40,8 @@ inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
       (safe : ∀ e ∈ ys, SessionFind.RISCV64.Granted p s (childPC (MessageDecrypt.RISCV64.callerAddress linked) (targetChild .session)) e) :
       Audit c i .session s (.session ys) t
   | decrypt {s t ys k}
+      (call : AtChild (MessageDecrypt.RISCV64.callerAddress linked) l (located l i) .decrypt s)
+      (proj : Projection p l c.openLayout s (c.openCPU s))
       (entry : MessageDecrypt.RISCV64.NativeEntry c.openLayout c.openRAM c.openCopy linked (c.openCPU s) s
         (packetList i c.offset) i.header (i.readKey k) 1304)
       (path : MessageDecrypt.RISCV64.WholeRun c.openLayout c.openRAM linked (c.openCPU s)

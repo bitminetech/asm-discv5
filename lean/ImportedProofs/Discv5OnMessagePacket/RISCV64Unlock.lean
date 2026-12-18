@@ -40,7 +40,7 @@ theorem complete_decrypt (env : Boundary c i) {k : Nat} (hit : session i = some 
     MessageDecrypt.RISCV64.packet_open linked (c.openCPU m) proj call
       env.valid env.arch hit dec data env.host.decryptEven host platform copy observation output loan
   have seg := decrypt_segment (c := c) (i := i) (k := k)
-    entry path ⟨n,limit,steps⟩ safe
+    call proj entry path ⟨n,limit,steps⟩ safe
   have ready := Progress.advance entered seg (keep.areas env.valid hit).2.2 fx
   have prior := stable_trans ((intact.trans stable).stable env.valid) (keep.stable env.valid)
   have saved := back.retained rfl

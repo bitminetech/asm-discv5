@@ -31,6 +31,7 @@ inductive Audit (c : Driver l code d b initial) (i : Input) :
       (safe : ∀ e ∈ ys, SessionFind.ARM64.Granted s e) :
       Audit c i .session s (.session ys) t
   | decrypt {s t ys k}
+      (call : AtChild initial.pc l (located l i) .decrypt s)
       (entry : MessageDecrypt.ARM64.Entry (childPC initial.pc (targetChild .decrypt)) c.decryptCopy c.gcm c.decryptCalls s
         (packetList i c.offset) i.header (i.readKey k) 1304)
       (path : Crypto.ARM64.Linked.LinkedExecution
