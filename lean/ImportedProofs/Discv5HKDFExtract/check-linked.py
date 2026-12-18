@@ -283,6 +283,70 @@ def direct_expand_call(llvm, executable, text_start, text, symbols, isa, os):
     return pc - symbols[derive]
 
 
+def modeled_caller(isa, layout):
+    """Read the concrete instructions and offsets for the selected link layout."""
+    models = Path(__file__).resolve().parents[2] / "Models"
+    source = namespace((models / "Discv5DeriveKeysNativeImage.lean").read_text(),
+                       f"Discv5.DeriveKeys.{isa}")
+
+    def definition(name):
+        match = re.search(rf"^def {name} : [^\n:=]+(?::=|$)(.*?)(?=\ndef |\Z)", source, re.M | re.S)
+        if not match:
+            raise ValueError(f"missing wrapper definition {name}")
+        return match[1].strip()
+
+    def selected(name):
+        return re.search(rf"^ *\| \.{layout} => (.+)$", definition(name), re.M)[1]
+
+    def numbers(literal):
+        if not re.fullmatch(r"\[\s*0x[0-9a-f]+(?:,\s*0x[0-9a-f]+)*\s*]", literal):
+            raise ValueError("expected a list of hexadecimal literals")
+        return [int(x, 16) for x in literal[1:-1].split(",")]
+
+    links = {name + "Link layout": selected(name + "Link") for name in ("ecdh", "extract", "expand")}
+    body = re.search(r"def bytes \(layout : LinkLayout\) : List UInt8 :=(.*?)\n\ndef ", source, re.S)[1]
+    wrapper = b"".join(bytes(numbers(links.get(x.strip(), x.strip()))) for x in body.split("++"))
+    if len(wrapper) != int(definition("extent"), 0):
+        raise ValueError("wrapper extent differs from the image")
+    targets = {"crypto_secp256k1_ecdh": int(selected("ecdhOffset"), 0),
+               "crypto_hkdf_extract": int(selected("extractOffset"), 0),
+               "crypto_hkdf_expand": int(selected("expandOffset"), 0),
+               "discv5_copy": int(definition("copyOffset"), 0)}
+    copy = (models / "Discv5CopyImage.lean").read_text()
+    copy_bytes = numbers(re.search(rf"def {isa.lower()} : [^=]+:=\s*(\[[^]]+])", copy)[1])
+    copy_image = b"".join(x.to_bytes(4 if isa == "ARM64" else 1, "little") for x in copy_bytes)
+    return wrapper, numbers(definition("callSites")), targets, int(definition("labelOffset"), 0), copy_image
+
+
+def check_wrapper(blob, mappings, start, text, symbols, isa, os, name, extract, expand):
+    layout = ("windows" if os == "windows" else os + "Node" if name == "node"
+              else "linuxRunner" if isa == "RISCV64" else "unixRunner")
+    code, sites, targets, label, copy = modeled_caller(isa, layout)
+    base = symbols["discv5_derive_keys"]
+    expected = ("crypto_secp256k1_ecdh", "discv5_copy", "crypto_hkdf_extract",
+                "discv5_copy", "discv5_copy", "crypto_hkdf_expand")
+    if len(sites) != len(expected) or sites[2] != extract or sites[-1] != expand:
+        raise ValueError("inconsistent call locations")
+    for site, callee in zip(sites, expected, strict=True):
+        target = branch_target(start, text, base + site, isa)
+        if target != symbols[callee] or target != base + targets[callee]:
+            raise ValueError(f"unexpected {callee} link at {base + site:#x}")
+    if start + protocol_literal(text, base - start + expand, isa) != base + label:
+        raise ValueError("protocol literal address differs from the model")
+    for address, image in ((base, code), (symbols["discv5_copy"], copy),
+                           (base + label, b"discovery v5 key agreement")):
+        offset = address - start
+        if offset < 0 or text[offset:offset + len(image)] != image:
+            raise ValueError(f"linked instructions or constants differ at {address:#x}")
+        check_mapping(blob, mappings, address, image)
+        if isa == "RISCV64" and address != base + label:
+            pad = text[offset + len(image):offset + len(image) + 2]
+            if len(pad) != 2:
+                raise ValueError("missing RV64 fetch padding")
+            check_mapping(blob, mappings, address, image + pad)
+    return layout, sha256(code).hexdigest()
+
+
 def expected_images(root, isa):
     hkdf = namespace((root / "HKDFSHA256Image.lean").read_text(), isa)
     hmac = namespace((root / "HMACSHA256Image.lean").read_text(), isa)
@@ -362,13 +426,14 @@ def main():
                 width = 5 if isa == "X86_64" else 4
                 if not 0 < call < expand or base < start or base + expand + width > start + len(text):
                     raise ValueError("invalid derive_keys call range")
-                check_mapping(blob, mappings, base, text[base-start:base-start+expand+width])
+                layout, wrapper_digest = check_wrapper(blob, mappings, start, text, symbols, isa,
+                                                         os, name, call, expand)
             except ValueError as error:
                 problems.append(str(error))
             failed |= bool(problems)
             with executable.open("rb") as binary:
                 print(executable, file_digest(binary, "sha256").hexdigest(),
-                      problems or f"PASS extract+{call:#x} expand+{expand:#x}", *padding)
+                      problems or f"PASS {layout} wrapper={wrapper_digest} extract+{call:#x} expand+{expand:#x}", *padding)
     raise SystemExit(int(failed))
 
 
