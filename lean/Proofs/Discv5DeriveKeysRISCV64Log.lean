@@ -73,6 +73,7 @@ inductive Run (env : w.Environment) : Nat → RegisterMachine → Log → Regist
       (effects : NativeEffects (applyPeer m (env tick)) n) :
       Run env tick m ⟨1, events⟩ n
   | move {tick m n base events}
+      (system : SystemRegistersAgree w.entered m)
       (path : Discv5.Reseed.RISCV64.ScheduledCopyPath w.memory w.ordinary base m
         (window env tick events.length) events n)
       (before : ∀ e ∈ events, e.pc ≠ w.initial.reg 1)
@@ -88,7 +89,7 @@ theorem Run.safe {log : Log} (path : Run env tick m log n) :
   induction path with
   | nil => simp
   | step _ _ _ _ safe _ => exact safe
-  | move _ _ seen _ => exact seen
+  | move _ _ _ seen _ => exact seen
   | append _ _ ih jh =>
     intro a hit
     exact (List.mem_append.mp hit).elim (ih a) (jh a)
@@ -97,7 +98,7 @@ theorem Run.effects {log : Log} (path : Run env tick m log n) : NativeEffects m 
   induction path with
   | nil => exact .refl _
   | step _ _ _ _ _ effects => exact (applyPeer_effects _ _).trans effects
-  | move _ _ _ effects => exact effects
+  | move _ _ _ _ effects => exact effects
   | append _ _ ih jh => exact ih.trans jh
 
 

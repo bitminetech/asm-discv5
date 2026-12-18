@@ -41,7 +41,7 @@ theorem CopyRun.scheduled (call : CopyRun piece w.initial s t w.memory p m out e
   have view := live.after call.native sys (fun a => (call.progress.perm a).symm) frame
   have path := scheduledCopy call.entry call.run grant.authority (window env tick ev.length)
     (window_length ..)
-  refine ⟨_, .move path ?_ ?_ path.nativeEffects, view.history _⟩
+  refine ⟨_, .move live.system path ?_ ?_ path.nativeEffects, view.history _⟩
   · intro e hit eq
     rw [actualCopyTrace call.entry call.run] at hit
     obtain ⟨i, bound, located⟩ := trace_pcs hit
