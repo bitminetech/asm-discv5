@@ -32,6 +32,7 @@ theorem copy_body (v : l.Valid d) (h : Incoming l m plaintext offset)
     let u := fillState initial.rip (encodedArea l).base s
     let call := moveCall initial.rip 23 u
     ∃ trace t xs, Replay initial.rip (continuation initial) s trace call ∧ trace.length ≤ 9 ∧
+      trace = fillTrace initial.rip (encodedArea l).base ++ [⟨sitePC initial.rip 22,5,none,some (s.regs.rsp-8,8)⟩] ∧
       Transferred g l code ((encodedArea l).base+24) (inputStart l offset+1) body.size call t xs ∧
       SameBytes (copied l m body) (byteView t.mem) l.scratch ∧
       Retained l (byteView s.mem) (byteView t.mem) ∧
@@ -53,7 +54,7 @@ theorem copy_body (v : l.Valid d) (h : Incoming l m plaintext offset)
   have ret := path.2.2.2.1
   obtain ⟨atReturn,_,live,_⟩ := move_back ret
   obtain ⟨label,out,back⟩ := body_back ret held dst
-  refine ⟨_,t,xs,run.append jump,?_,path,after,(keep.trans stack).trans retain,atReturn,live,label,out,back.trans sp⟩
+  refine ⟨_,t,xs,run.append jump,?_,by rw [sp],path,after,(keep.trans stack).trans retain,atReturn,live,label,out,back.trans sp⟩
   change 7 ≤ 9
   decide
 

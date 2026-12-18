@@ -43,6 +43,7 @@ theorem parse (v : l.Valid d) (size : RLPDecode.Site.admits .message body)
       t.mem.canRead (OnPong.header l + 8#64) 8 = true ∧ t.mem.canRead (row l 0) 8 = true) :
     let call := decodeCall initial.pc pl (enterState initial.pc l s)
     ∃ trace, Replay initial.pc (continuation initial) s trace call ∧ trace.length ≤ 8 ∧
+      trace = enterTrace initial.pc l ++ [mark initial.pc 33] ∧
       Rlp.Baseline.Entry Rlp.ARM64.target .decode (decoder l body size).call pl auth call ∧
     ∃ t events, Rlp.ARM64.target.run pl auth (fun _ bytes => bytes)
         (2048 * (1 + body.size)) call = some (t,events) ∧
@@ -65,14 +66,14 @@ theorem parse (v : l.Valid d) (size : RLPDecode.Site.admits .message body)
           ∃ rs fields, RLPDecode.reference .message body = .ok rs ∧
             Table l z.mem rs body ∧ itemAt rs body 0 = .list fields ∧
             FieldPath l z.mem body tag fields (inspect tag body))) := by
-  obtain ⟨trace,setup,cost,saved,data,input⟩ :=
+  obtain ⟨trace,setup,cost,exactTrace,saved,data,input⟩ :=
     decode_call (size := size) v size.2 prior space entry cur held.work ptr
       grant free linked back mapping sp aligned
   have before := (enter_run entry cur held.work grant free).2.image
   obtain ⟨t,events,path,ret,bound,safe,effects,timing,disclosure,result,keep,bytes,
       z,xs,steps,limit,eq,carried,label,stable,decision⟩ :=
     read_root v held data input separate entry before codeFree permissions
-  exact ⟨trace,setup,cost,input,t,events,path,ret,bound,safe,effects,timing,disclosure,result,keep,bytes,
+  exact ⟨trace,setup,cost,exactTrace,input,t,events,path,ret,bound,safe,effects,timing,disclosure,result,keep,bytes,
     z,xs,steps,limit,eq,carried,label,saved.trans stable,decision⟩
 
 end Discv5.HandleMessage.ARM64

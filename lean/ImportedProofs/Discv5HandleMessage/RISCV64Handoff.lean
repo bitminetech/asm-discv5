@@ -42,13 +42,14 @@ theorem handoff {h : Handler} (region : RegionReady p s base stop) (cur : s.regs
     (aligned : Sail.BitVec.access (childPC base (callee h)) 0 = 0#1) :
     let t := invokeState base h (routeState base l.scratch.base tag.toBitVec s (some h))
     ∃ trace, BodyReplay base stop s trace t ∧ trace.length ≤ 12 ∧
+      trace = routeTrace base (some h) ++ invokeTrace base h ∧
       t.regs.get? .x10 = some (l.scratch.base) ∧
       t.regs.get? .PC = some (childPC base (callee h)) ∧
       t.regs.get? .x1 = some (sitePC base (resume h)) ∧
       t.regs.get? .x2 = s.regs.get? .x2 ∧ fixedRegs t = fixedRegs s ∧
       Retained l m (ramView p t) ∧ Stored (childLayout l sp) (ramView p t) body id xs ∧
       Supplied (childLayout l sp) m (ramView p t) d b id xs h := by
-  obtain ⟨t,trace,path,bound,state,arg,pc,link,frame,stored⟩ :=
+  obtain ⟨t,trace,path,bound,exactTrace,state,arg,pc,link,frame,stored⟩ :=
     selected_handler region cur held.work held.label selected data aligned
   have keep : Retained l m (ramView p t) := by
     simp only [ramView,view,frame]
@@ -56,6 +57,6 @@ theorem handoff {h : Handler} (region : RegionReady p s base stop) (cur : s.regs
   have ok := supply v reply source (keep.child sp) (stored.child sp)
   subst t
   obtain ⟨stack,fixed⟩ := handler_frame base l.scratch.base tag.toBitVec s h
-  exact ⟨trace,path,bound,arg,pc,link,stack,fixed,keep,stored.child sp,ok⟩
+  exact ⟨trace,path,bound,exactTrace,arg,pc,link,stack,fixed,keep,stored.child sp,ok⟩
 
 end Discv5.HandleMessage.RISCV64

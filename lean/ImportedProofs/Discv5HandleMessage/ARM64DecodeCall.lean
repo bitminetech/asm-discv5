@@ -59,6 +59,7 @@ theorem decode_call (v : l.Valid d) (small : body.size ≤ 1279)
     (sp : s.sp = pl.stack.base) (aligned : s.spAligned = true) :
     let u := decodeCall initial.pc pl (enterState initial.pc l s)
     ∃ trace, Replay initial.pc (continuation initial) s trace u ∧ trace.length ≤ 8 ∧
+      trace = enterTrace initial.pc l ++ [mark initial.pc 33] ∧
       Retained l s.mem u.mem ∧ Prepared l m body u.mem.read8 ∧
       Rlp.Baseline.Entry Rlp.ARM64.target .decode (decoder l body size).call pl auth u := by
   let t := enterState initial.pc l s
@@ -70,7 +71,7 @@ theorem decode_call (v : l.Valid d) (small : body.size ≤ 1279)
   obtain ⟨a,b,_⟩ := enter_args initial.pc l s work ptr
   obtain ⟨data,entered⟩ := decode_entry (size := size) v small space next agree a b back mapping
     sp aligned
-  refine ⟨_,run.append jump,?_,hold,data,entered⟩
+  refine ⟨_,run.append jump,?_,rfl,hold,data,entered⟩
   change 6 ≤ 8
   decide
 

@@ -82,6 +82,7 @@ theorem decode_call (v : l.Valid d) (small : body.size ≤ 1279)
     (align : (cpu.reg 2#5).toNat % 16 = 0) :
     let u := decodeCall base pl (enterState p base l s)
     ∃ trace, BodyReplay base stop s trace u ∧ trace.length ≤ 8 ∧
+      trace = enterTrace base l ++ [mark base 44] ∧
       Retained l (ramView p s) (ramView p u) ∧ Prepared l m body cpu.mem.read8 ∧
       Input (decoder l body size) pl auth cpu := by
   let t := enterState p base l s
@@ -98,7 +99,7 @@ theorem decode_call (v : l.Valid d) (small : body.size ≤ 1279)
   obtain ⟨src,dst⟩ := enter_args p base l s
   obtain ⟨address,a,b,ret⟩ := decode_registers seen src dst
   have entered := parser_entry v size space mapping actual address a b sp align (ret.trans back.symm)
-  refine ⟨_,run.append jump,?_,hold,actual,entered⟩
+  refine ⟨_,run.append jump,?_,rfl,hold,actual,entered⟩
   change 8 ≤ 8
   decide
 

@@ -48,6 +48,7 @@ theorem parse {dest : Address} (target : dest = decodePC pl)
     (valid : canonical (sitePC initial.rip 71) = true) :
     let call := decodeCall initial.rip dest (enterState initial.rip l s)
     ∃ trace, Replay initial.rip (continuation initial) s trace call ∧ trace.length ≤ 8 ∧
+      trace = enterTrace initial.rip l ++ [⟨sitePC initial.rip 26,5,none,some (s.regs.rsp-8,8)⟩] ∧
       Rlp.Baseline.Entry RLPDecode.X86.target .decode (decoder l body size).call pl auth call ∧
     ∃ t events, RLPDecode.X86.target.run pl auth (fun _ bytes => bytes)
         (2048 * (1 + body.size)) call = some (t,events) ∧
@@ -70,7 +71,7 @@ theorem parse {dest : Address} (target : dest = decodePC pl)
           ∃ rs fields, RLPDecode.reference .message body = .ok rs ∧
             Table l (byteView z.mem) rs body ∧ itemAt rs body 0 = .list fields ∧
             FieldPath l (byteView z.mem) body tag fields (inspect tag body))) := by
-  obtain ⟨trace,setup,cost,saved,data,input⟩ :=
+  obtain ⟨trace,setup,cost,exactTrace,saved,data,input⟩ :=
     decode_call (size := size) target v size.2 prior space entry cur held.work ptr
       free linked back allowed mapping direction align top link sep outside scratch
   have before := (enter_run entry cur held.work free).2.image
@@ -78,7 +79,7 @@ theorem parse {dest : Address} (target : dest = decodePC pl)
   obtain ⟨t,events,path,ret,bound,safe,effects,timing,disclosure,result,keep,bytes,
       z,xs,steps,limit,eq,carried,label,stable,decision⟩ :=
     read_root v held data input separate entry loaded codeFree valid
-  exact ⟨trace,setup,cost,input,t,events,path,ret,bound,safe,effects,timing,disclosure,result,keep,bytes,
+  exact ⟨trace,setup,cost,exactTrace,input,t,events,path,ret,bound,safe,effects,timing,disclosure,result,keep,bytes,
     z,xs,steps,limit,eq,carried,label,saved.trans stable,decision⟩
 
 end Discv5.HandleMessage.X86_64

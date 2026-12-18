@@ -36,6 +36,8 @@ theorem write_id (v : l.Valid d) (held : Tagged l tag s)
     let b := blankState initial.pc l.scratch.base (BitVec.ofNat 64 id.size) s
     let u := addressState initial.pc (OnPong.start s.mem q) b
     ∃ trace t xs, Replay initial.pc (continuation initial) s trace (moveCall initial.pc 62 u) ∧ trace.length ≤ 10 ∧
+      trace = blankTrace initial.pc l.scratch.base ++
+        (addressTrace initial.pc q ++ [mark initial.pc 61]) ∧
       Transferred l code (l.scratch.base+64) (OnPong.addr l s.mem q) id.size (moveCall initial.pc 62 u) t xs ∧
       Stored l t.mem body id rest ∧
       Retained l s.mem t.mem ∧
@@ -44,12 +46,13 @@ theorem write_id (v : l.Valid d) (held : Tagged l tag s)
   let b := blankState initial.pc l.scratch.base (BitVec.ofNat 64 id.size) s
   obtain ⟨run,atAddress,same,keep,off,ready,ptr',len',sp⟩ :=
     clear_slot v held data root field ptr len entry cur length blank freeLength freeId
-  obtain ⟨trace,t,xs,call,bound,path,stored,retain,loc,live,tagged,back⟩ :=
+  obtain ⟨trace,t,xs,call,bound,exactTrace,path,stored,retain,loc,live,tagged,back⟩ :=
     copy_id (s := b) v h small parsed data root ready ptr' len' same off
       entry atAddress read env
-  refine ⟨_,t,xs,run.append call,?_,path,stored,keep.trans retain,loc,live,tagged,back.trans sp⟩
-  rw [List.length_append]
-  change 2 + trace.length ≤ 10
-  omega
+  refine ⟨_,t,xs,run.append call,?_,?_,path,stored,keep.trans retain,loc,live,tagged,back.trans sp⟩
+  · rw [List.length_append]
+    change 2 + trace.length ≤ 10
+    omega
+  · rw [exactTrace]
 
 end Discv5.HandleMessage.ARM64

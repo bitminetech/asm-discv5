@@ -63,6 +63,7 @@ theorem copy_body (v : l.Valid d) (h : Incoming l m plaintext offset)
     let u := fillState p base (encodedArea l).base (BitVec.ofNat 64 body.size) (inputStart l offset) (BitVec.ofNat 64 (body.size+1)) s
     let call := moveCall base 37 u
     ∃ trace t xs, BodyReplay base stop s trace call ∧ trace.length ≤ 9 ∧
+      trace = fillTrace base (encodedArea l).base ++ [mark base 36] ∧
       Transferred p base l code ((encodedArea l).base+24) (inputStart l offset+1) body.size call t xs ∧
       SameBytes (copied l m body) (ramView p t) l.scratch ∧
       Retained l (ramView p s) (ramView p t) ∧
@@ -84,7 +85,7 @@ theorem copy_body (v : l.Valid d) (h : Incoming l m plaintext offset)
     (BitVec.ofNat 64 body.size) (inputStart l offset) (BitVec.ofNat 64 (body.size+1)) length cap off
   obtain ⟨t,xs,path,after,retain,atReturn,label,out,back⟩ :=
     finish_body (s := u) v h split size held dst inputs same env
-  refine ⟨_,t,xs,run.append jump,?_,path,after,keep.trans retain,atReturn,label,out,back.trans sp⟩
+  refine ⟨_,t,xs,run.append jump,?_,rfl,path,after,keep.trans retain,atReturn,label,out,back.trans sp⟩
   change 9 ≤ 9
   decide
 

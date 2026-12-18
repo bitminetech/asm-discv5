@@ -72,6 +72,7 @@ theorem copy_id (v : l.Valid d) (h : Identifier l m q body id)
     (env : CopySpace g l code (moveCall initial.rip 51 (addressState initial.rip (OnPong.start m q) s))) :
     let u := addressState initial.rip (OnPong.start m q) s
     ∃ trace t xs, Replay initial.rip (continuation initial) s trace (moveCall initial.rip 51 u) ∧ trace.length ≤ 8 ∧
+      trace = addressTrace initial.rip q ++ [⟨sitePC initial.rip 50,5,none,some (s.regs.rsp-8,8)⟩] ∧
       Transferred g l code (l.scratch.base+64) (OnPong.addr l m q) id.size (moveCall initial.rip 51 u) t xs ∧
       Stored l (byteView t.mem) body id rest ∧
       Retained l (byteView s.mem) (byteView t.mem) ∧
@@ -90,7 +91,7 @@ theorem copy_id (v : l.Valid d) (h : Identifier l m q body id)
   rw [← sp] at sep outside
   obtain ⟨t,xs,path,after,retain,loc,live,label,back⟩ := finish_id (s := u)
     v h small parsed data root ready inputs prior pc.live sep outside env
-  refine ⟨_,t,xs,run.append jump,?_,path,after,retain,loc,live,label,back.trans sp⟩
+  refine ⟨_,t,xs,run.append jump,?_,by rw [sp],path,after,retain,loc,live,label,back.trans sp⟩
   change 5 ≤ 8
   decide
 

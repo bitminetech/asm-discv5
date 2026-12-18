@@ -21,12 +21,13 @@ theorem unsupported (entry : SaveEntry initial) (cur : Cursor initial 51 s)
     (valid : ∀ j, canonical (sitePC initial.rip j) = true)
     (selected : handler tag = none) :
     ∃ t trace, Replay initial.rip (continuation initial) s trace t ∧ trace.length ≤ 11 ∧
+      trace = routeTrace initial.rip none ∧
       t = routeState initial.rip tag.toBitVec s none ∧
       t.mem = s.mem ∧ Cursor initial 71 t := by
   obtain ⟨route,pc⟩ := route_run (v := tag.toBitVec) entry cur label valid
   change handler ⟨tag.toBitVec⟩ = _ at selected
   rw [selected] at route pc
-  exact ⟨_,_,route,route_bound _ _,rfl,rfl,pc⟩
+  exact ⟨_,_,route,route_bound _ _,rfl,rfl,rfl,pc⟩
 
 private theorem route_frame (base : Address) (s : Cpu) (v : BitVec 8) (h : Handler) :
     let t := routeState base v s (some h)
@@ -52,6 +53,7 @@ theorem selected_handler {h : Handler} (entry : SaveEntry initial) (cur : Cursor
     (v : l.Valid d) (dest : canonical (childPC initial.rip (callee h)) = true)
     (sep : ∀ j < 8, ¬l.scratch.Contains (s.regs.rsp-8#64+BitVec.ofNat 64 j)) :
     ∃ t trace, Replay initial.rip (continuation initial) s trace t ∧ trace.length ≤ 12 ∧
+      trace = routeTrace initial.rip (some h) ++ invokeTrace initial.rip s.regs.rsp h ∧
       t = invokeState initial.rip h (routeState initial.rip tag.toBitVec s (some h)) ∧
       t.regs.rdi = l.scratch.base ∧
       t.rip = childPC initial.rip (callee h) ∧ continuation t = sitePC initial.rip (resume h) ∧
@@ -71,7 +73,7 @@ theorem selected_handler {h : Handler} (entry : SaveEntry initial) (cur : Cursor
   have push : (invokeState initial.rip h u).mem = s.mem.writeSize .q (s.regs.rsp-8#64) (sitePC initial.rip (resume h)) := by
     change u.mem.writeSize .q (u.regs.rsp-8#64) _ = _
     rw [show u.mem = _ from memory,show u.regs.rsp = _ from stack]
-  refine ⟨_,_,route.append call,?_,rfl,src.trans work,loc,link,sp,push,?_⟩
+  refine ⟨_,_,route.append call,?_,by rw [stack],rfl,src.trans work,loc,link,sp,push,?_⟩
   · rw [List.length_append]
     change _ + 1 ≤ 12
     omega

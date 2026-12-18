@@ -32,6 +32,7 @@ theorem copy_body (v : l.Valid d) (h : Incoming l m plaintext offset)
     let u := fillState initial.pc (encodedArea l).base (BitVec.ofNat 64 body.size) s
     let call := moveCall initial.pc 28 u
     ∃ trace t xs, Replay initial.pc (continuation initial) s trace call ∧ trace.length ≤ 9 ∧
+      trace = fillTrace initial.pc (encodedArea l).base ++ [mark initial.pc 27] ∧
       Transferred l code ((encodedArea l).base+24) (inputStart l offset+1) body.size call t xs ∧
       SameBytes (copied l m body) t.mem l.scratch ∧
       Retained l s.mem t.mem ∧
@@ -51,7 +52,7 @@ theorem copy_body (v : l.Valid d) (h : Incoming l m plaintext offset)
   have ret := path.2.2.2.1
   obtain ⟨atReturn,_,live,_⟩ := move_back ret
   obtain ⟨label,out,back⟩ := body_back ret held dst
-  refine ⟨_,t,xs,run.append jump,?_,path,after,keep.trans retain,atReturn,live,label,out,back.trans sp⟩
+  refine ⟨_,t,xs,run.append jump,?_,rfl,path,after,keep.trans retain,atReturn,live,label,out,back.trans sp⟩
   change 9 ≤ 9
   decide
 

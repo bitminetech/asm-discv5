@@ -108,6 +108,7 @@ theorem decode_call {dest : Address} (target : dest = decodePC pl)
     (scratch : ∀ q, l.scratch.Contains q → canonical q = true) :
     let u := decodeCall initial.rip dest (enterState initial.rip l s)
     ∃ trace, Replay initial.rip (continuation initial) s trace u ∧ trace.length ≤ 8 ∧
+      trace = enterTrace initial.rip l ++ [⟨sitePC initial.rip 26,5,none,some (s.regs.rsp-8,8)⟩] ∧
       Retained l (byteView s.mem) (byteView u.mem) ∧ Prepared l m body u.mem.read ∧
       Rlp.Baseline.Entry RLPDecode.X86.target .decode (decoder l body size).call pl auth u := by
   let t := enterState initial.rip l s
@@ -123,6 +124,6 @@ theorem decode_call {dest : Address} (target : dest = decodePC pl)
   have post := decode_entry (s := t) (size := size) target v small space next agree a b back mapping
     direction align top link sep outside scratch
   have jumped : Replay initial.rip (continuation initial) t _ u := jump
-  exact ⟨_,run.append jumped,by change 4 ≤ 8; decide,hold.trans post.1,post.2⟩
+  exact ⟨_,run.append jumped,by change 4 ≤ 8; decide,by rw [sp],hold.trans post.1,post.2⟩
 
 end Discv5.HandleMessage.X86_64

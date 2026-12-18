@@ -49,6 +49,8 @@ theorem start_body (v : l.Valid d)
     let u := fillState p base (encodedArea l).base (BitVec.ofNat 64 body.size) (inputStart l offset) (BitVec.ofNat 64 (body.size+1)) b
     let call := moveCall base 37 u
     ∃ trace t xs, BodyReplay base stop s trace call ∧ trace.length ≤ 23 ∧
+      trace = (headTrace base l ++ tagTrace base l offset) ++
+        (fillTrace base (encodedArea l).base ++ [mark base 36]) ∧
       Transferred p base l code ((encodedArea l).base+24) (inputStart l offset+1) body.size call t xs ∧
       SameBytes (copied l (ramView p s) body) (ramView p t) l.scratch ∧
       Retained l (ramView p s) (ramView p t) ∧
@@ -64,14 +66,15 @@ theorem start_body (v : l.Valid d)
   have same : (ramView p b) = (ramView p s) := by simp only [ramView,view,eq]
   have prior : SameBytes (ramView p s) (ramView p b) l.scratch := by
     rw [same]; exact SameBytes.refl _ v.scratch.1
-  obtain ⟨trace,t,xs,jump,bound,path,after,keep,loc,held,out,sp⟩ :=
+  obtain ⟨trace,t,xs,jump,bound,exactTrace,path,after,keep,loc,held,out,sp⟩ :=
     copy_body (s := b) v h split size input prior
       atFill grant aligned length cap off env
   rw [same] at keep
   have stack := begin_stack base l body.size offset tag s
-  refine ⟨_,t,xs,run.append jump,?_,path,after,keep,loc,held,out,sp.trans stack⟩
-  rw [List.length_append]
-  change 14 + trace.length ≤ 23
-  omega
+  refine ⟨_,t,xs,run.append jump,?_,?_,path,after,keep,loc,held,out,sp.trans stack⟩
+  · rw [List.length_append]
+    change 14 + trace.length ≤ 23
+    omega
+  · rw [exactTrace]
 
 end Discv5.HandleMessage.RISCV64

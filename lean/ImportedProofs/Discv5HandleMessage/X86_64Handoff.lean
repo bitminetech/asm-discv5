@@ -38,13 +38,14 @@ theorem handoff {h : Handler} (entry : SaveEntry initial) (cur : Cursor initial 
     (outside : ∀ j < 8, ¬ProtectedByte l (s.regs.rsp-8#64+BitVec.ofNat 64 j)) :
     let t := invokeState initial.rip h (routeState initial.rip tag.toBitVec s (some h))
     ∃ trace, Replay initial.rip (continuation initial) s trace t ∧ trace.length ≤ 12 ∧
+      trace = routeTrace initial.rip (some h) ++ invokeTrace initial.rip s.regs.rsp h ∧
       t.regs.rdi = l.scratch.base ∧
       t.rip = childPC initial.rip (callee h) ∧ continuation t = sitePC initial.rip (resume h) ∧
       t.regs.rsp = s.regs.rsp-8#64 ∧ fixedRegs t = fixedRegs s ∧
       t.ms = none ∧
       Retained l m (byteView t.mem) ∧ Stored (childLayout l sp) (byteView t.mem) body id xs ∧
       Supplied (childLayout l sp) m (byteView t.mem) d b id xs h := by
-  obtain ⟨t,trace,path,bound,state,arg,pc,link,_,frame,stored⟩ :=
+  obtain ⟨t,trace,path,bound,exactTrace,state,arg,pc,link,_,frame,stored⟩ :=
     selected_handler entry cur held.label valid held.work selected data outer dest sep
   have keep : Retained l m (byteView t.mem) := by
     rw [frame]
@@ -52,6 +53,6 @@ theorem handoff {h : Handler} (entry : SaveEntry initial) (cur : Cursor initial 
   have ok := supply v reply source (keep.child sp) (stored.child sp)
   subst t
   obtain ⟨stack,fixed,live⟩ := handler_frame initial.rip tag.toBitVec s h
-  exact ⟨trace,path,bound,arg,pc,link,stack,fixed,live.trans cur.live,keep,stored.child sp,ok⟩
+  exact ⟨trace,path,bound,exactTrace,arg,pc,link,stack,fixed,live.trans cur.live,keep,stored.child sp,ok⟩
 
 end Discv5.HandleMessage.X86_64

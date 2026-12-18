@@ -56,6 +56,8 @@ theorem start_body (v : l.Valid d)
     let u := fillState initial.rip (encodedArea l).base b
     let call := moveCall initial.rip 23 u
     ∃ trace t xs, Replay initial.rip (continuation initial) s trace call ∧ trace.length ≤ 23 ∧
+      trace = (headTrace initial.rip l ++ tagTrace initial.rip l offset) ++
+        (fillTrace initial.rip (encodedArea l).base ++ [⟨sitePC initial.rip 22,5,none,some (s.regs.rsp-8,8)⟩]) ∧
       Transferred g l code ((encodedArea l).base+24) (inputStart l offset+1) body.size call t xs ∧
       SameBytes (copied l (byteView s.mem) body) (byteView t.mem) l.scratch ∧
       Retained l (byteView s.mem) (byteView t.mem) ∧
@@ -71,14 +73,15 @@ theorem start_body (v : l.Valid d)
   have same : (byteView b.mem) = (byteView s.mem) := by rw [eq]
   have prior : SameBytes (byteView s.mem) (byteView b.mem) l.scratch := by
     rw [same]; exact SameBytes.refl _ v.scratch.1
-  obtain ⟨trace,t,xs,jump,bound,path,after,keep,loc,live,held,out,sp⟩ :=
+  obtain ⟨trace,t,xs,jump,bound,exactTrace,path,after,keep,loc,live,held,out,sp⟩ :=
     copy_body (s := b) v h split size input prior
       entry atFill sizeFree offsetFree lengthFree valid sep outside env
   rw [same] at keep
   have stack := begin_stack initial.rip body.size offset tag s
-  refine ⟨_,t,xs,run.append jump,?_,path,after,keep,loc,live,held,out,sp.trans stack⟩
-  rw [List.length_append]
-  change 9 + trace.length ≤ 23
-  omega
+  refine ⟨_,t,xs,run.append jump,?_,?_,path,after,keep,loc,live,held,out,sp.trans stack⟩
+  · rw [List.length_append]
+    change 9 + trace.length ≤ 23
+    omega
+  · rw [exactTrace,stack]
 
 end Discv5.HandleMessage.X86_64

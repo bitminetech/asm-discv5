@@ -69,6 +69,7 @@ theorem parse (v : l.Valid d) (size : RLPDecode.Site.admits .message body)
         (∀ z, Kept t z → z.mem = t.mem → WordRead p z (row l 0))) :
     let call := decodeCall base pl (enterState p base l s)
     ∃ trace, BodyReplay base stop s trace call ∧ trace.length ≤ 8 ∧
+      trace = enterTrace base l ++ [mark base 44] ∧
       Input (decoder l body size) pl auth cpu ∧
     ∃ t asts u,
       BatchLocalPath layout ram call cpu peers asts (parseTrace pl l body) t u ∧
@@ -92,13 +93,13 @@ theorem parse (v : l.Valid d) (size : RLPDecode.Site.admits .message body)
           ∃ rs fields, RLPDecode.reference .message body = .ok rs ∧
             Table l (ramView p z) rs body ∧ itemAt rs body 0 = .list fields ∧
             FieldPath l (ramView p z) body tag fields (inspect tag body))) := by
-  obtain ⟨trace,setup,cost,saved,data,input⟩ :=
+  obtain ⟨trace,setup,cost,exactTrace,saved,data,input⟩ :=
     decode_call (size := size) v size.2 prior space region pc held.work ptr
       grant after linked back aligned unique linear seen same scratch mapping sp align
   obtain ⟨t,asts,u,path,ticks,bound,safe,stack,measured,sys,effects,frame,noPeer,ret,status,result,keep,bytes,
       z,xs,steps,limit,eq,carried,label,stable,decision⟩ :=
     read_root v held data input seen platform same observed visible peers count post
-  exact ⟨trace,setup,cost,input,t,asts,u,path,ticks,bound,safe,stack,measured,sys,effects,frame,noPeer,ret,status,result,keep,bytes,
+  exact ⟨trace,setup,cost,exactTrace,input,t,asts,u,path,ticks,bound,safe,stack,measured,sys,effects,frame,noPeer,ret,status,result,keep,bytes,
     z,xs,steps,limit,eq,carried,label,saved.trans stable,decision⟩
 
 end Discv5.HandleMessage.RISCV64
