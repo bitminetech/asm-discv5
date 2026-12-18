@@ -25,11 +25,12 @@ theorem unsupported (region : RegionReady p s base stop) (cur : s.regs.get? .PC 
     (work : s.regs.get? .x26 = some l.scratch.base) (label : s.regs.get? .x20 = some (tag.toBitVec.zeroExtend 64))
     (selected : handler tag = none) :
     ∃ t trace, BodyReplay base stop s trace t ∧ trace.length ≤ 11 ∧
+      t = routeState base l.scratch.base tag.toBitVec s none ∧
       Kept s t ∧ t.mem = s.mem ∧ t.regs.get? .PC = some (sitePC base 95) := by
   obtain ⟨route,k,pc⟩ := route_run (v := tag.toBitVec) region cur work label
   change handler ⟨tag.toBitVec⟩ = _ at selected
   rw [selected] at route k pc
-  exact ⟨_,_,route,route_bound _ _,k,rfl,pc⟩
+  exact ⟨_,_,route,route_bound _ _,rfl,k,rfl,pc⟩
 
 theorem selected_handler {h : Handler} (region : RegionReady p s base stop) (cur : s.regs.get? .PC = some (sitePC base 75))
     (work : s.regs.get? .x26 = some l.scratch.base) (label : s.regs.get? .x20 = some (tag.toBitVec.zeroExtend 64))
@@ -37,6 +38,7 @@ theorem selected_handler {h : Handler} (region : RegionReady p s base stop) (cur
     (data : Stored l (ramView p s) body id xs)
     (aligned : Sail.BitVec.access (childPC base (callee h)) 0 = 0#1) :
     ∃ t trace, BodyReplay base stop s trace t ∧ trace.length ≤ 12 ∧
+      t = invokeState base h (routeState base l.scratch.base tag.toBitVec s (some h)) ∧
       t.regs.get? .x10 = some l.scratch.base ∧
       t.regs.get? .PC = some (childPC base (callee h)) ∧
       t.regs.get? .x1 = some (sitePC base (resume h)) ∧ t.mem = s.mem ∧
@@ -50,7 +52,7 @@ theorem selected_handler {h : Handler} (region : RegionReady p s base stop) (cur
   have call := invoke_run h reg pc aligned
   obtain ⟨src,frameOut,back,loc⟩ := invoke_argument base l.scratch.base tag.toBitVec h s
   have bound := route_bound base (some h)
-  refine ⟨_,_,route.append call,?_,src,loc,back,frameOut,?_⟩
+  refine ⟨_,_,route.append call,?_,rfl,src,loc,back,frameOut,?_⟩
   · rw [List.length_append]
     change _ + 1 ≤ 12
     omega

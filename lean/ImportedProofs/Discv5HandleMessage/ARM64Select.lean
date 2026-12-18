@@ -20,11 +20,12 @@ theorem unsupported (entry : SaveEntry initial) (cur : Cursor initial 62 s)
     (label : s.readReg64 (.gpr 22) = tag.toBitVec.zeroExtend 64)
     (selected : handler tag = none) :
     ∃ t trace, Replay initial.pc (continuation initial) s trace t ∧ trace.length ≤ 11 ∧
+      t = routeState initial.pc tag.toBitVec s none ∧
       t.mem = s.mem ∧ Cursor initial 82 t := by
   obtain ⟨route,pc⟩ := route_run (v := tag.toBitVec) entry cur label
   change handler ⟨tag.toBitVec⟩ = _ at selected
   rw [selected] at route pc
-  exact ⟨_,_,route,route_bound _ _,rfl,pc⟩
+  exact ⟨_,_,route,route_bound _ _,rfl,rfl,pc⟩
 
 theorem selected_handler {h : Handler} (entry : SaveEntry initial) (cur : Cursor initial 62 s)
     (label : s.readReg64 (.gpr 22) = tag.toBitVec.zeroExtend 64)
@@ -32,6 +33,7 @@ theorem selected_handler {h : Handler} (entry : SaveEntry initial) (cur : Cursor
     (selected : handler tag = some h)
     (data : Stored l s.mem body id xs) :
     ∃ t trace, Replay initial.pc (continuation initial) s trace t ∧ trace.length ≤ 12 ∧
+      t = invokeState initial.pc h (routeState initial.pc tag.toBitVec s (some h)) ∧
       t.readReg64 (.gpr 0) = l.scratch.base ∧
       t.pc = childPC initial.pc (callee h) ∧ t.readReg64 .lr = sitePC initial.pc (resume h) ∧ t.mem = s.mem ∧
       Stored l t.mem body id xs := by
@@ -42,7 +44,7 @@ theorem selected_handler {h : Handler} (entry : SaveEntry initial) (cur : Cursor
   have call := invoke_run h entry pc
   obtain ⟨src,frame,back,loc⟩ := invoke_argument initial.pc tag.toBitVec h s
   have bound := route_bound initial.pc (some h)
-  refine ⟨_,_,route.append call,?_,src.trans work,loc,back,frame,?_⟩
+  refine ⟨_,_,route.append call,?_,rfl,src.trans work,loc,back,frame,?_⟩
   · rw [List.length_append]
     change _ + 1 ≤ 12
     omega
