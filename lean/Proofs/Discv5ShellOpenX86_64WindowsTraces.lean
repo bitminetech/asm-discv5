@@ -53,13 +53,13 @@ theorem last_public (pc : s.rip = t.rip) (sp : s.regs.rsp = t.regs.rsp)
   unfold clearStatus at rip ⊢
   simp only [observe, endPc, endSp, eq, rip, releaseFrame]
 
-theorem Guided.public {h : Grants} {trace other} (e : Entry g ep s) (f : Entry h ep t)
+theorem Guided.public {otherFlags : Clobbers} {h : Grants} {trace other} (e : Entry g ep s) (f : Entry h ep t)
     (same : layout ep s = layout ep t)
-    (left : Guided ep s c flags trace log) (right : Guided ep t c flags other log) : trace = other := by
+    (left : Guided ep s c flags trace log) (right : Guided ep t c otherFlags other log) (homes : SameHome flags otherFlags) : trace = other := by
   obtain ⟨l, mid, a, b, d, guide, rfl⟩ := left
   obtain ⟨r, mid', a', b', d', guide', rfl⟩ := right
   have pc : s.rip = t.rip := congrArg Layout.base same
   have sp : s.regs.rsp = t.regs.rsp := congrArg Layout.sp same
   rw [same] at guide
-  rw [first_public e f pc sp, last_public pc sp a b d a' b' d', guide.unique guide' rfl rfl rfl]
+  rw [first_public e f pc sp, last_public pc sp a b d a' b' d', guide.unique guide' rfl rfl rfl homes]
 end Discv5.ShellOpen.X86_64.Windows

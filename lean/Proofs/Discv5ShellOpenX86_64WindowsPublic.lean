@@ -65,9 +65,12 @@ private theorem exclusive {i j : Slot} {op : Operation}
   rw [eq, b] at a
   contradiction
 
-theorem Guide.unique {flags : Clobbers} {p : Layout} {q : Replies} {a b stop : Nat} {trace other effects actual}
-    (left : Guide p q flags a trace effects stop) (right : Guide p q flags b other actual 107)
-    (pos : a = b) (logs : effects = actual) (exit : stop = 107) : trace = other := by
+def SameHome (flags other : Clobbers) : Prop :=
+  ∀ op, (flags op).homeWrites.map (fun x => x.1.val) = (other op).homeWrites.map (fun x => x.1.val)
+
+theorem Guide.unique {flags otherFlags : Clobbers} {p : Layout} {q : Replies} {a b stop : Nat} {trace other effects actual}
+    (left : Guide p q flags a trace effects stop) (right : Guide p q otherFlags b other actual 107)
+    (pos : a = b) (logs : effects = actual) (exit : stop = 107) (homes : SameHome flags otherFlags) : trace = other := by
   induction left generalizing b other actual with
   | done =>
     cases right with
@@ -91,7 +94,7 @@ theorem Guide.unique {flags : Clobbers} {p : Layout} {q : Replies} {a b stop : N
       cases Fin.ext pos
       cases Option.some.inj (native.symm.trans site)
       obtain ⟨head, rest⟩ := List.cons.inj logs
-      rw [head, ih tail rfl rest exit]
+      rw [head, ih tail rfl rest exit, requestTrace, requestTrace, homes op]
     | sockaddr | endpoint => rw [pos] at native; contradiction
   | sockaddr entry shape child later ih =>
     cases right with
