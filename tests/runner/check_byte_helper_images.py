@@ -279,7 +279,8 @@ def relocate_text(body, address, isa, symbols, relocations, calls, translate=Non
     return applied
 
 
-def normalize_riscv_calls(binary, text, base, address, expected, symbols, relocations, calls, bindings):
+def normalize_riscv_calls(binary, text, base, address, expected, symbols, relocations, calls, bindings,
+                          *, external=()):
     """Validate supported AUIPC/JALR link relaxations before comparing archive bytes."""
     source_size = len(expected) + 4 * len(calls)
     offset = address - base
@@ -317,7 +318,7 @@ def normalize_riscv_calls(binary, text, base, address, expected, symbols, reloca
         copied = raw_offset + 8
         retained.append({"offset": linked_offset, "archiveOffset": raw_offset,
                          "type": "R_RISCV_CALL_PLT+R_RISCV_RELAX", "targetSymbol": target,
-                         "targetAddress": hex(symbol_address(symbols, target))})
+                         "targetAddress": None if target in external else hex(symbol_address(symbols, target))})
     normalized.extend(source[copied:])
     data_relocs, data_consumed, data_targets = relocate_riscv_data(
         source, normalized, address, symbols, relocations, calls, bindings)

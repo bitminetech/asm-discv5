@@ -3455,6 +3455,114 @@
       "proofModule": "Equal.Discv5OnNodesRISCV64"
     },
     {
+      "function": "discv5_handle_message",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 356,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 108},
+        {"function": "discv5_msg_field", "offset": 176},
+        {"function": "discv5_copy", "offset": 244},
+        {"function": "discv5_on_ping", "offset": 260},
+        {"function": "discv5_on_pong", "offset": 276},
+        {"function": "discv5_on_findnode", "offset": 292},
+        {"function": "discv5_on_nodes", "offset": 308},
+        {"function": "discv5_on_talkreq", "offset": 324}
+      ],
+      "importedCall": {
+        "abi": "aapcs64",
+        "calls": [
+          {
+            "repository": "asm-rlp",
+            "revision": "9ce1f14875ff9ec3f92aac6b10294ab85a12ef33",
+            "symbol": "rlp_decode",
+            "offset": 132,
+            "module": "ImportedProofs.Discv5HandleMessage.ARM64ParserStep",
+            "theorem": "Discv5.HandleMessage.ARM64.Station.decode",
+            "referenceTheorem": "Discv5.RLPDecode.Invocation.result_of_supplier",
+            "textSHA256": "9167e0110935a18a5e4cfd57269a9fcef40f49264b9c466dbe370bbd9419f5a9"
+          }
+        ]
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5HandleMessageARM64",
+      "requirements": "Discv5.HandleMessage.ARM64.requirements",
+      "proofModule": "Equal.Discv5HandleMessageARM64"
+    },
+    {
+      "function": "discv5_handle_message",
+      "isa": "x86_64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 1,
+      "executableExtent": 300,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 92},
+        {"function": "discv5_msg_field", "offset": 154},
+        {"function": "discv5_copy", "offset": 214},
+        {"function": "discv5_on_ping", "offset": 228},
+        {"function": "discv5_on_pong", "offset": 241},
+        {"function": "discv5_on_findnode", "offset": 254},
+        {"function": "discv5_on_nodes", "offset": 267},
+        {"function": "discv5_on_talkreq", "offset": 280}
+      ],
+      "importedCall": {
+        "abi": "sysv-amd64",
+        "calls": [
+          {
+            "repository": "asm-rlp",
+            "revision": "9ce1f14875ff9ec3f92aac6b10294ab85a12ef33",
+            "symbol": "rlp_decode",
+            "offset": 114,
+            "module": "ImportedProofs.Discv5HandleMessage.X86_64ParserStep",
+            "theorem": "Discv5.HandleMessage.X86_64.Station.decode",
+            "referenceTheorem": "Discv5.RLPDecode.Invocation.result_of_supplier",
+            "textSHA256": "d24b516232c7dcd7de9e6a7b691cf8e4003fe340ecea10928e1a7b6da1fead54"
+          }
+        ]
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5HandleMessageX86_64",
+      "requirements": "Discv5.HandleMessage.X86_64.requirements",
+      "proofModule": "Equal.Discv5HandleMessageX86_64"
+    },
+    {
+      "function": "discv5_handle_message",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 314,
+      "localCalls": [
+        {"function": "discv5_copy", "offset": 104},
+        {"function": "discv5_msg_field", "offset": 164},
+        {"function": "discv5_copy", "offset": 220},
+        {"function": "discv5_on_ping", "offset": 232},
+        {"function": "discv5_on_pong", "offset": 244},
+        {"function": "discv5_on_findnode", "offset": 256},
+        {"function": "discv5_on_nodes", "offset": 268},
+        {"function": "discv5_on_talkreq", "offset": 280}
+      ],
+      "importedCall": {
+        "abi": "rv64gc-lp64d",
+        "calls": [
+          {
+            "repository": "asm-rlp",
+            "revision": "9ce1f14875ff9ec3f92aac6b10294ab85a12ef33",
+            "symbol": "rlp_decode",
+            "offset": 128,
+            "module": "ImportedProofs.Discv5HandleMessage.RISCV64ParserStep",
+            "theorem": "Discv5.HandleMessage.RISCV64.Station.decode",
+            "referenceTheorem": "Discv5.RLPDecode.Invocation.result_of_supplier",
+            "textSHA256": "bcfe4a87629491b516ae5b710c10b5822bd6ff341dd7eccb41fdc3a268c066cf"
+          }
+        ]
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5HandleMessageRISCV64",
+      "requirements": "Discv5.HandleMessage.RISCV64.requirements",
+      "proofModule": "Equal.Discv5HandleMessageRISCV64"
+    },
+    {
       "function": "discv5_timers",
       "isa": "arm64",
       "profile": "position-independent-core-direct-call",

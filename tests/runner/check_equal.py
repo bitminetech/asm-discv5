@@ -601,7 +601,7 @@ def encoder_caller(claim):
                                  "discv5_on_ping", "discv5_nodes_send", "discv5_nodes_pack",
                                  "discv5_request_start", "discv5_requests_resend", "discv5_lookup_advance",
                                  "discv5_lookup_start", "discv5_request_end", "discv5_on_findnode",
-                                 "discv5_on_pong", "discv5_on_nodes", "discv5_timers"}
+                                 "discv5_on_pong", "discv5_on_nodes", "discv5_timers", "discv5_handle_message"}
 
 
 def enr_caller(claim):
@@ -613,10 +613,11 @@ def owned_claims(claims, scope):
         return claims
     if scope in ENCODE_SCOPES:
         return [claim for claim in claims if claim["isa"] == ENCODE_SCOPES[scope]
-                and (packet_encoder(claim) or encoder_caller(claim)) and claim["function"] != "discv5_on_nodes"]
+                and (packet_encoder(claim) or encoder_caller(claim)) and claim["function"] not in
+                ("discv5_on_nodes", "discv5_handle_message")]
     if scope in ENR_SCOPES:
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
-                and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes") or enr_caller(claim))]
+                and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
         return [claim for claim in claims if claim["function"] == "discv5_id_verify"
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
@@ -697,7 +698,7 @@ def check_context(args, claims):
              "include", "docs/models", "tests/runner/heatmap.py", "tests/runner/panels.py",
              "tests/runner/check_ethlib.py",
              "tests/runner/check_enr_decode_arm64_image.py", "tests/runner/check_enr_decode_x86_image.py",
-             "tests/runner/check_enr_decode_riscv64_image.py",
+             "tests/runner/check_enr_decode_riscv64_image.py", "tests/runner/check_handle_message_images.py",
              "lean/ImportedProofs/Discv5RLPDecode/validation/loader.py",
              "tests/runner/check_imported_equal.py", "tests/runner/check_hash_import.py",
              "tests/runner/check_id_verify_arm64.py", "tests/runner/check_id_verify_nonarm.py",
@@ -756,6 +757,7 @@ def build_expected(trusted, claims):
     imported_claims = [claim for claim in claims if imported_call(claim)]
     challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
     send_isas = {claim["isa"] for claim in claims if encoder_caller(claim)}
+    dispatch_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_handle_message"}
     timer_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_timers"}
     on_nodes_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_nodes"}
     on_pong_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_pong"}
@@ -782,7 +784,8 @@ def build_expected(trusted, claims):
             requests=encoder["isa"] in request_isas, lookup=encoder["isa"] in lookup_isas,
             lookup_start=encoder["isa"] in lookup_start_isas, request_end=encoder["isa"] in request_end_isas,
             on_findnode=encoder["isa"] in on_findnode_isas, on_pong=encoder["isa"] in on_pong_isas,
-            on_nodes=encoder["isa"] in on_nodes_isas, timers=encoder["isa"] in timer_isas)
+            on_nodes=encoder["isa"] in on_nodes_isas, timers=encoder["isa"] in timer_isas,
+            dispatch=encoder["isa"] in dispatch_isas)
         targets.update(native)
     for caller in callers:
         # Prepare the native wrapper and its local callees with Lake. Only
@@ -1070,7 +1073,7 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
         # The checker invokes Lean to resolve the pinned toolchain's sysroot.
         targets = [part for claim in target_claims for part in (claim["proofModule"], theorem_name(claim))]
         for claim in target_claims:
-            if packet_encoder(claim):
+            if packet_encoder(claim) or claim["function"] == "discv5_handle_message":
                 for leaf in IMPORTED["import_leaves"](imported_call(claim)):
                     targets.extend((leaf["module"], leaf.get("checkedRoot", leaf["theorem"])))
         subprocess.run(command + ["env", f"LEAN_PATH={directory}:{lean_path}",
@@ -1277,7 +1280,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
                 and not challenge_new(claim) and not enr_caller(claim) and not encoder_caller(claim)]
     imported = [claim for claim in claims
                 if (challenge_new(claim) and not IMPORTED["riscv_overlay"](claim)) or
-                (imported_call(claim) and not packet_encoder(claim) and not IMPORTED["gcm_import"](imported_call(claim))
+                (imported_call(claim) and not packet_encoder(claim) and not encoder_caller(claim) and not IMPORTED["gcm_import"](imported_call(claim))
                  and not IMPORTED["ctr_import"](imported_call(claim))
                  and not IMPORTED["riscv_import"](imported_call(claim))
                  and not IMPORTED["identity_import"](imported_call(claim)))]
@@ -1409,7 +1412,7 @@ def issue(args):
         identity = [claim for claim in imports if IMPORTED["identity_import"](imported_call(claim))]
         encoders = [claim for claim in imports if packet_encoder(claim)]
         other_imports = [claim for claim in imports if claim not in riscv and claim not in gcm and claim not in encoders
-                         and claim not in ctr and claim not in identity]
+                         and claim not in ctr and claim not in identity and not encoder_caller(claim)]
         gcm_source = gcm_path = None
         ctr_providers = {}
         if other_imports:
@@ -1441,6 +1444,9 @@ def issue(args):
                 support = list(support_plan[isa]) if verify_id else []
                 if enr:
                     support.append(IMPORTED["ENR_SUPPORT"][isa])
+                    if isa == "arm64" and any(c["function"] == "discv5_handle_message" and
+                                              c["isa"] == isa for c in claims):
+                        support.append("RlpProofs.ARM64.DecodeEqual")
                     support.extend(c["expectedModule"] for c in claims if enr_caller(c) and c["isa"] == isa)
                 inherited, native, provider, provider_sources = (
                     (riscv_path, riscv_source, riscv_source, (riscv_source,)) if isa == "riscv64"
@@ -1464,6 +1470,7 @@ def issue(args):
                 record_path=(identity_providers[claim["isa"]][0] if claim["isa"] in on_nodes else None),
                 message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims),
                 reply=any(c["function"] == "discv5_reply" and c["isa"] == claim["isa"] for c in claims),
+                dispatch=any(c["function"] == "discv5_handle_message" and c["isa"] == claim["isa"] for c in claims),
                 timers=any(c["function"] == "discv5_timers" and c["isa"] == claim["isa"] for c in claims),
                 on_pong=any(c["function"] == "discv5_on_pong" and c["isa"] == claim["isa"] for c in claims),
                 on_findnode=any(c["function"] == "discv5_on_findnode" and c["isa"] == claim["isa"] for c in claims),
@@ -1510,7 +1517,7 @@ def issue(args):
         if imported_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, overlay_path, docker,
                                                [claim for claim in checked
-                                                if not packet_encoder(claim) and not IMPORTED["gcm_import"](imported_call(claim))
+                                                if not packet_encoder(claim) and not encoder_caller(claim) and not IMPORTED["gcm_import"](imported_call(claim))
                                                 and not IMPORTED["ctr_import"](imported_call(claim))
                                                 and not IMPORTED["riscv_import"](imported_call(claim))
                                                 and not IMPORTED["identity_import"](imported_call(claim))])
@@ -1526,7 +1533,7 @@ def issue(args):
                                                [claim for claim in checked if IMPORTED["gcm_import"](imported_call(claim))])
         for isa, (_, path) in encoder_providers.items():
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, path, docker,
-                                               [c for c in checked if c["isa"] == isa and packet_encoder(c)])
+                                               [c for c in checked if c["isa"] == isa and (packet_encoder(c) or c["function"] == "discv5_handle_message")])
         for isa, (_, path) in ctr_providers.items():
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, path, docker,
                                                [claim for claim in checked if claim["isa"] == isa

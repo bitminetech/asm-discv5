@@ -678,7 +678,8 @@ class Reporting(unittest.TestCase):
         for scope, isa in check["ENR_SCOPES"].items():
             claimed = check["owned_claims"](registered, scope)
             self.assertEqual({c["function"] for c in claimed},
-                             {"discv5_enr_decode", "discv5_on_add_node", "discv5_nodes_record", "discv5_on_nodes"})
+                             {"discv5_enr_decode", "discv5_on_add_node", "discv5_nodes_record", "discv5_on_nodes",
+                              "discv5_handle_message"})
             caller, = (c for c in claimed if c["function"] == "discv5_on_add_node")
             record, = (c for c in claimed if c["function"] == "discv5_nodes_record")
             receive, = (c for c in claimed if c["function"] == "discv5_on_nodes")
@@ -687,6 +688,23 @@ class Reporting(unittest.TestCase):
                              ["discv5_msg_field", "discv5_item_uint", "discv5_msg_field", "discv5_load_be",
                               "discv5_request_match", "discv5_nodes_record", "discv5_request_end"])
             plan = check["IMPORTED"]["encode_plan"]
+            dispatch, = (c for c in claimed if c["function"] == "discv5_handle_message")
+            self.assertEqual([call["function"] for call in dispatch["localCalls"]],
+                             ["discv5_copy", "discv5_msg_field", "discv5_copy", "discv5_on_ping",
+                              "discv5_on_pong", "discv5_on_findnode", "discv5_on_nodes", "discv5_on_talkreq"])
+            with self.assertRaisesRegex(ValueError, "five handler"):
+                plan(ROOT, isa, dispatch=True, on_nodes=True, on_pong=True)
+            with self.assertRaisesRegex(ValueError, "exact decoder"):
+                check["imported_call"]({**dispatch, "localCalls": dispatch["localCalls"][:-1]})
+            with self.assertRaisesRegex(ValueError, "exact decoder"):
+                check["imported_call"]({**dispatch, "importedCall": None})
+            _, _, full = plan(ROOT, isa, message=True, reply=True, ping=True, talk=True, nodes=True,
+                              pack=True, requests=True, lookup=True, request_end=True, on_nodes=True,
+                              on_findnode=True, on_pong=True, dispatch=True)
+            self.assertIn(dispatch["expectedModule"], full)
+            self.assertNotIn(dispatch["proofModule"], full)
+            for name in ("Ping", "Pong", "FindNode", "Nodes", "TalkReq"):
+                self.assertIn(f"Equal.Discv5On{name}{isa.upper()}", full)
             with self.assertRaises(ValueError):
                 plan(ROOT, isa, on_nodes=True)
             native, _, graph = plan(ROOT, isa, message=True, requests=True, lookup=True,
@@ -771,6 +789,9 @@ class Reporting(unittest.TestCase):
         self.assertTrue(all(c["isa"] == "x86_64" for c in scoped))
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_handle_message", "discv5_reqid_out", "discv5_rlp_bytes", "discv5_nodes_pack",
+                          "discv5_on_findnode", "discv5_on_pong", "discv5_nodes_send", "discv5_reply",
+                          "discv5_on_ping", "discv5_result_record", "discv5_on_talkreq",
                           "discv5_on_nodes", "discv5_lookup_distances", "discv5_session_find", "discv5_store_be",
                           "discv5_request_message", "discv5_msg_field", "discv5_node_remove", "discv5_rlp_uint",
                           "discv5_msg_finish", "discv5_lookup_advance", "discv5_request_start", "discv5_send_message",
@@ -804,6 +825,9 @@ class Reporting(unittest.TestCase):
         self.assertTrue(all(c["isa"] == "riscv64" for c in scoped))
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_handle_message", "discv5_reqid_out", "discv5_rlp_bytes", "discv5_nodes_pack",
+                          "discv5_on_findnode", "discv5_on_pong", "discv5_nodes_send", "discv5_reply",
+                          "discv5_on_ping", "discv5_result_record", "discv5_on_talkreq",
                           "discv5_on_nodes", "discv5_lookup_distances", "discv5_session_find", "discv5_store_be",
                           "discv5_request_message", "discv5_msg_field", "discv5_node_remove", "discv5_rlp_uint",
                           "discv5_msg_finish", "discv5_lookup_advance", "discv5_request_start", "discv5_send_message",

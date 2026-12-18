@@ -199,7 +199,7 @@ def bind_local_calls(checked, expected, registry):
         imported_copy = registry["imported_call"](claim) in (
             imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
             imports["GCM_RISCV64"], *imports["RV_CTR"], imports["CTR_ARM64"], imports["CTR_PACKET_ARM64"], imports["CTR_X86"],
-            imports["CTR_PACKET_X86"], *imports["ENCODE"].values(),
+            imports["CTR_PACKET_X86"], *imports["ENCODE"].values(), *imports["HANDLE"].values(),
             imports["SHA256_RISCV64"], imports["HASH_RISCV64"], imports["RANDOM_RISCV64"],
         ) or imports["identity_import"](registry["imported_call"](claim))
         if claim["profile"] in (registry["SHELL_MACOS_ARM64_RECEIVE"], registry["SHELL_MACOS_X86_RECEIVE"]):
@@ -241,7 +241,7 @@ def bind_local_calls(checked, expected, registry):
                     if source["sha256"] != destination["sha256"]:
                         raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
                     if imported_copy:
-                        if (registry["imported_call"](claim) in imports["ENCODE"].values() or
+                        if (registry["imported_call"](claim) in (*imports["ENCODE"].values(), *imports["HANDLE"].values()) or
                             registry["imported_call"](claim) in imports["RV_CTR"] or
                             imports["ctr_import"](registry["imported_call"](claim)) or
                             imports["identity_import"](registry["imported_call"](claim))):
@@ -252,6 +252,8 @@ def bind_local_calls(checked, expected, registry):
                         call_offset = offset
                         if kind == "archive" and registry["imported_call"](claim) in imports["ENCODE"].values():
                             call_offset = imports["PACKET_ENCODE"]["archive_site"](isa, offset)
+                        if kind == "archive" and registry["imported_call"](claim) in imports["HANDLE"].values():
+                            call_offset = imports["DISPATCH"]["archive_site"](isa, offset)
                         if kind == "archive" and registry["imported_call"](claim) in imports["RV_CTR"]:
                             sites = imports["rv_ctr_helper"](registry["imported_call"](claim))["CALLS"]
                             call_offset, = (at for at, site, child in sites if (site, child) == (offset, name))
@@ -883,6 +885,11 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                         (support["identity_import"](spec) and isa == "riscv64") else imported_source)
             if spec in support["ENCODE"].values():
                 provider, exports = (encoder_sources or {}).get(isa, (None, None))
+            if spec in support["HANDLE"].values():
+                decoder_claim = registered.get(("discv5_enr_decode", isa, None))
+                if not decoder_claim or registry["imported_call"](decoder_claim) != support["ENR"][isa]:
+                    raise ValueError("dispatcher requires the pinned ENR decoder provider")
+                provider = decoder_claim["importedCall"]
             if provider is None:
                 raise ValueError("missing exact imported source for linked image verification")
             native_calls = build / f"linux-{isa}" / "calls.txt"
@@ -897,6 +904,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                 artifacts = support["PACKET_ENCODE"]["check"](
                     build, provider, isa, systems, body, expected[isa, "discv5_copy"],
                     expected[isa, "discv5_store_be"], expected_data[isa, fn, "protocol"], exports, decoder)
+            elif spec in support["HANDLE"].values():
+                decoder = {"arm64": arm64_calls, "x86_64": x86_calls, "riscv64": riscv_calls}[isa]
+                artifacts = support["DISPATCH"]["check"](build, isa, systems, body, decoder, spec)
             elif spec == support["ENR_RV"]:
                 if riscv_source is None or identity_supplier is None:
                     raise ValueError("missing the pinned RISC-V ENR providers")

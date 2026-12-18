@@ -2244,18 +2244,27 @@ discv5_handle_message(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Provide an aligned, exclusively owned `StepScratch` of at least 65,536 bytes, a live 245,392-byte state, a valid action queue and a private stack. Establish accessible extents independently of buffer headers. Keep the writable regions separate from one another and from executable code.
+- Supply the authenticated plaintext as a valid 1,304-byte ByteList at scratch offset 5,472, including its actual offset and length. The payload may be empty, truncated or malformed. Supply the sender, transport, routing and request context required by the reached handler.
+- Supply the core ABI, ordinary memory permissions, return path and loaded images for every reached call, including the pinned `rlp_decode` and RISC-V fetch windows. Reserve the decoder and handler frames below the dispatcher's saves. Concurrent callers must use disjoint mutable storage.
+- The authenticated message bytes, layout, lengths, call paths and each handler's declared public inputs are public. Protect keys, private transport fields, scratch and temporary stack bytes. The caller controls invocation timing and delivery of queued actions.
+
 ### Function does
 
-- Decodes the RLP with `rlp_decode` and takes a request ID of at most 8 bytes.
-- Hands PING, PONG, FINDNODE, NODES and TALKREQ to their handlers, and drops anything else.
+- Drops inputs shorter than two bytes. Decodes the bytes after the type tag with the pinned RLP decoder. Drops malformed encodings, non-lists and lists without a leading byte string of at most eight bytes.
+- Stores the request ID, zero-padded to eight bytes, and its length in scratch. Calls at most one of the PING, PONG, FINDNODE, NODES and TALKREQ handlers. Unsupported tags leave state and queued actions unchanged, including when the request ID has been stored.
+- Preserves the selected handler's state changes and queued actions. The handler validates the remaining fields.
 
 ### Function never
 
-- Makes an OS call.
+- Makes a direct OS call, retains borrowed storage or publishes an action on a dispatcher rejection.
 
 ### Limits
 
 - Stack of its own: 64 bytes on x86-64 (return address included), 96 bytes on ARM64, 112 bytes on RISC-V.
+- At most 15 execution segments. The wrapper executes at most 79 instructions on x86-64, 89 on ARM64 and 110 on RISC-V. Add the checked bounds for each reached byte copy, RLP decode, field lookup and handler.
 
 ### ABI
 
@@ -2263,6 +2272,13 @@ discv5_handle_message(scratch) -> nothing
 - Symbol: `discv5_handle_message`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5HandleMessageARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5HandleMessageX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5HandleMessageRISCV64.lean) covers Linux.
+- [Proof boundary and trusted tools](../models/handle-message.md)
 
 ## Function `discv5_reply`
 

@@ -77,6 +77,8 @@ ENR_X86 = ENR_X86_CHECK["SPEC"]
 ENR_RV_CHECK = runpy.run_path(str(Path(__file__).with_name("check_enr_decode_riscv64_image.py")))
 ENR_RV = ENR_RV_CHECK["SPEC"]
 ENR = {"arm64": ENR_ARM64, "x86_64": ENR_X86, "riscv64": ENR_RV}
+DISPATCH = runpy.run_path(str(Path(__file__).with_name("check_handle_message_images.py")))
+HANDLE = {isa: DISPATCH["specification"](isa, enr) for isa, enr in ENR.items()}
 ENR_SUPPORT = {"arm64": "ImportedProofs.Discv5ENRDecode.ARM64ProjectedRun",
                "x86_64": "ImportedProofs.Discv5ENRDecode.X86PairedRun",
                "riscv64": "ImportedProofs.Discv5ENRDecode.RISCV64.AdmissionPair"}
@@ -116,6 +118,8 @@ def riscv_import(spec):
 
 
 def import_leaves(spec):
+    if spec in HANDLE.values():
+        return spec["calls"]
     if spec in ENCODE.values():
         return spec["imports"]
     if spec == ENR_RV:
@@ -140,6 +144,14 @@ ARM64_RELOCATIONS = {
 def imported_call(claim):
     """Accept the reviewed caller, link site and theorem as one binding."""
     specification = claim.get("importedCall")
+    if claim["function"] == DISPATCH["NAME"]:
+        isa = claim["isa"]
+        if (isa not in HANDLE or specification != HANDLE[isa] or claim["profile"] != PROFILE or
+                claim.get("os") is not None or claim.get("entryAlignment") != (1 if isa == "x86_64" else 4) or
+                claim.get("executableExtent") != DISPATCH["EXTENTS"][isa] or claim.get("localData") or
+                claim.get("localCalls") != DISPATCH["local_calls"](isa)):
+            raise ValueError("HandleMessage requires the exact decoder, copy, field and handler sites")
+        return specification
     if claim["function"] == "discv5_packet_encode":
         isa = claim["isa"]
         arch = isa.upper()
@@ -425,6 +437,11 @@ def check_receipt(target, record, spec):
             raise ValueError(f"{target}: incorrect PacketEncode evidence")
         PACKET_ENCODE["check_receipt"](target, record)
         return
+    if spec in HANDLE.values():
+        if keys != {"importedCalls"} or HANDLE.get(target.split("-")[-1]) != spec:
+            raise ValueError(f"{target}: incomplete dispatcher evidence")
+        DISPATCH["check_receipt"](target, record, spec)
+        return
     if spec in ENR.values():
         if keys != {"importedCalls"}:
             raise ValueError(f"{target}: incomplete ENR evidence")
@@ -563,8 +580,10 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     """Check actual linked encodings with the ISA decoder used in Lean."""
     examples = []
     for claim in claims:
-        if imported_call(claim) in ENCODE.values():
+        if imported_call(claim) in (*ENCODE.values(), *HANDLE.values()):
             examples.append("import " + claim["expectedModule"])
+        if imported_call(claim) in HANDLE.values():
+            examples.append(f"import RlpModels.{claim['isa'].upper()}.Image")
     if any(imported_call(claim) == SHA256_X86 for claim in claims):
         examples.append("import ImportedProofs.Discv5ReseedX86_64.Image")
     if any(imported_call(claim) == RANDOM_X86 for claim in claims):
@@ -617,6 +636,8 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                     "open LeanRV64D Discv5.Reseed.RISCV64"]
     if any(imported_call(claim) in ENCODE.values() for claim in claims):
         examples.extend(("set_option maxRecDepth 34000", "set_option maxHeartbeats 4000000"))
+    if any(imported_call(claim) in HANDLE.values() for claim in claims):
+        examples.extend(("set_option maxRecDepth 65536", "set_option maxHeartbeats 12000000"))
     if any(imported_call(claim) == ENR_X86 for claim in claims):
         examples.extend(("set_option maxRecDepth 32000", "set_option maxHeartbeats 8000000"))
     if any(imported_call(claim) == ENR_RV for claim in claims):
@@ -627,6 +648,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
+            if spec in HANDLE.values():
+                examples.extend(DISPATCH["lean_bindings"](claim["isa"], record))
+                continue
             if spec in ENCODE.values():
                 examples.extend(PACKET_ENCODE["lean_bindings"](claim["isa"], record))
                 continue
@@ -1557,7 +1581,7 @@ def ping_load_be_sources(trusted, root):
     return sources
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False, timers=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False, timers=False, dispatch=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1570,6 +1594,13 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if dispatch:
+        if not (ping and talk and on_findnode and on_pong and on_nodes):
+            raise ValueError("HandleMessage needs all five handler providers")
+        todo.append(f"Requirements.Discv5HandleMessage{arch}")
+        joint.update(f"{group}.Discv5On{name}{arch}" for group in ("Equal", "Requirements")
+                     for name in ("Ping", "TalkReq", "FindNode", "Pong", "Nodes"))
+        joint.update(("Reference.Discv5HandleMessage", "Proofs.Discv5HandleMessage"))
     if timers:
         if not (request_end and lookup_start):
             raise ValueError("Timers needs both RequestEnd and LookupStart providers")
@@ -1675,6 +1706,9 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
         for name in imports:
             if on_nodes and module.startswith(record_layers) and not name.startswith(record_layers):
                 continue
+            if dispatch and name.startswith("ImportedProofs.Discv5RLPDecode."):
+                # The authenticated record provider supplies this pinned bridge.
+                continue
             if name.startswith("ImportedProofs.") or name in joint:
                 todo.append(name)
             elif name.startswith(("Models.", "Proofs.", "Reference.", "Requirements.", "Equal.")):
@@ -1716,7 +1750,7 @@ def include_record_provider(mixed, record_path, isa):
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False):
+                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False, dispatch=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1750,7 +1784,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes,
                                          pack=pack, requests=requests, lookup=lookup, lookup_start=lookup_start, request_end=request_end,
                                          on_findnode=on_findnode, on_pong=on_pong, on_nodes=record_path is not None,
-                                         timers=timers)
+                                         timers=timers, dispatch=dispatch)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1902,7 +1936,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             ("OnTalkReq", talk), ("OnPing", ping), ("NodesSend", nodes), ("NodesPack", pack),
             ("RequestStart", requests), ("RequestsResend", requests), ("LookupAdvance", lookup),
             ("LookupStart", lookup_start), ("RequestEnd", request_end), ("OnFindNode", on_findnode),
-            ("OnPong", on_pong), ("Timers", timers), ("OnNodes", record_path is not None)) if enabled]
+            ("OnPong", on_pong), ("Timers", timers), ("HandleMessage", dispatch), ("OnNodes", record_path is not None)) if enabled]
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
         for name in consumers:
