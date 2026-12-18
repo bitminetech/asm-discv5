@@ -15,7 +15,7 @@ private theorem readBigEndian_lower (wire : ByteArray) (pos k acc : Nat) (fit : 
 
 private theorem twoByteWidth {wire : ByteArray} {pos k : Nat} {fit : pos + k ≤ wire.size}
     (positive : 0 < k) (first : ∀ p : pos < wire.size, wire[pos]'p ≠ 0)
-    (bound : readBigEndian wire pos k 0 fit ≤ 300) : k = 1 ∨ k = 2 := by
+    (bound : readBigEndian wire pos k 0 fit ≤ 1279) : k = 1 ∨ k = 2 := by
   rcases k with _ | k
   · omega
   have inside : pos < wire.size := by omega
@@ -41,7 +41,7 @@ private theorem byteLength_one {n : Nat} (positive : 0 < n) (small : n < 256) :
   simp only [ByteOrder.byteLength, if_neg (Nat.ne_of_gt positive)]
   omega
 
-private theorem byteLength_two {n : Nat} (low : 256 ≤ n) (small : n ≤ 300) :
+private theorem byteLength_two {n : Nat} (low : 256 ≤ n) (small : n ≤ 1279) :
     ByteOrder.byteLength n = 2 := by
   have high : n.log2 < 16 := (Nat.log2_lt (by omega)).2 (by omega)
   have highEnough : 8 ≤ n.log2 := (Nat.le_log2 (by omega)).2 low
@@ -52,13 +52,13 @@ private theorem bigEndian_one {n : Nat} (positive : 0 < n) (small : n < 256) :
     bigEndian n = ⟨#[UInt8.ofNat n]⟩ := by
   simp only [bigEndian, ByteOrder.toBE, byteLength_one positive small, ByteOrder.toBE.go]
 
-private theorem bigEndian_two {n : Nat} (low : 256 ≤ n) (small : n ≤ 300) :
+private theorem bigEndian_two {n : Nat} (low : 256 ≤ n) (small : n ≤ 1279) :
     bigEndian n = ⟨#[UInt8.ofNat (n / 256), UInt8.ofNat n]⟩ := by
   simp only [bigEndian, ByteOrder.toBE, byteLength_two low small, ByteOrder.toBE.go]
 
 private theorem lengthBytesRead {wire : ByteArray} {pos k : Nat} {fit : pos + k ≤ wire.size}
     (positive : 0 < k) (first : ∀ p : pos < wire.size, wire[pos]'p ≠ 0)
-    (bound : readBigEndian wire pos k 0 fit ≤ 300) :
+    (bound : readBigEndian wire pos k 0 fit ≤ 1279) :
     bigEndian (readBigEndian wire pos k 0 fit) = wire.extract pos (pos + k) := by
   have openByte : pos < wire.size := by omega
   have firstPositive : 0 < (wire[pos]'openByte).toNat := by
@@ -77,7 +77,7 @@ private theorem lengthBytesRead {wire : ByteArray} {pos k : Nat} {fit : pos + k 
     have bSmall : b < 256 := (wire[pos + 1]'two).toNat_lt
     have large : 256 ≤ 256 * a + b := by change 0 < a at firstPositive; omega
     simp only [readBigEndian, Nat.mul_zero, Nat.zero_add] at bound ⊢
-    change 256 * a + b ≤ 300 at bound
+    change 256 * a + b ≤ 1279 at bound
     change bigEndian (256 * a + b) = _
     rw [bigEndian_two large bound]
     have highByte : UInt8.ofNat ((256 * a + b) / 256) = wire[pos]'openByte := by
@@ -103,7 +103,7 @@ private theorem longPrefixBytes {wire : ByteArray} {pos stop k size : Nat} {fit 
     {inside : pos < stop} {kind parsed : PayloadKind} {width : Nat}
     (tag : wire[pos]'(Nat.lt_of_lt_of_le inside fit) = UInt8.ofNat (kind.offset + 55 + k))
     (read : readPrefix.readLongLength wire (pos + 1) stop fit kind k = .ok (parsed, width, size))
-    (small : size ≤ 300) :
+    (small : size ≤ 1279) :
     lengthPrefix parsed size = .ok (wire.extract pos (pos + 1 + width)) := by
   unfold readPrefix.readLongLength at read
   split at read
@@ -136,7 +136,7 @@ private theorem prefixBytes {wire : ByteArray} {pos stop k size : Nat} {fit : st
     {inside : pos < stop} {kind : PayloadKind}
     (high : ¬wire[pos]'(Nat.lt_of_lt_of_le inside fit) < 0x80)
     (read : readPrefix wire (wire[pos]'(Nat.lt_of_lt_of_le inside fit)) (pos + 1) stop fit =
-      .ok (kind, k, size)) (small : size ≤ 300) :
+      .ok (kind, k, size)) (small : size ≤ 1279) :
     lengthPrefix kind size = .ok (wire.extract pos (pos + 1 + k)) := by
   let byte := wire[pos]'(Nat.lt_of_lt_of_le inside fit)
   have byteBound := byte.toNat_lt
@@ -176,9 +176,9 @@ private theorem prefixBytes {wire : ByteArray} {pos stop k size : Nat} {fit : st
         change byte.toNat = (192 + 55 + (byte.toNat - 247)) % 256
         omega
 
-/-- The length-prefix inversion covers every header that fits in an ENR,
+/-- The length-prefix inversion covers every header that fits after the message type byte,
     including nested lists and both legal long-length widths. -/
-theorem canonicalHeadsOfEnr {wire : ByteArray} (wireBound : wire.size ≤ 300) :
+theorem canonicalHeadsOfMessage {wire : ByteArray} (wireBound : wire.size ≤ 1279) :
     CanonicalHeads wire := by
   intro pos stop fit head result
   unfold readHead at result
@@ -202,7 +202,7 @@ theorem canonicalHeadsOfEnr {wire : ByteArray} (wireBound : wire.size ≤ 300) :
         simp only [prefixRead, bind, Except.bind] at result
         split at result
         next payloadFit =>
-          have bound : size ≤ 300 := by omega
+          have bound : size ≤ 1279 := by omega
           have original := prefixBytes (inside := inside) high prefixRead bound
           split at result
           next hBytes =>
@@ -239,6 +239,10 @@ theorem canonicalHeadsOfEnr {wire : ByteArray} (wireBound : wire.size ≤ 300) :
             rwa [Nat.add_sub_cancel_left]
         · contradiction
   · contradiction
+
+theorem canonicalHeadsOfEnr {wire : ByteArray} (wireBound : wire.size ≤ 300) :
+    CanonicalHeads wire :=
+  fun result => canonicalHeadsOfMessage (by omega : wire.size ≤ 1279) result
 
 theorem decodedItemEncoding {wire : ByteArray} {item : Item} (wireBound : wire.size ≤ 300)
     (decoded : decode wire = .ok item) : encode item = .ok wire := by
