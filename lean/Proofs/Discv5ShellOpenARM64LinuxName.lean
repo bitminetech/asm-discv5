@@ -89,7 +89,7 @@ theorem nameTrap (p : Path s c t u v 64 n effects) (e : Entry ep s)
     exact ⟨local_write_loan e p.work.frame (off := 64) (by decide),
       local_read_loan e p.work.frame (off := 192) (by decide),
       local_write_loan e p.work.frame (off := 192) (by decide)⟩
-  have step := Replay.trap (c := c) .name fetch (caller_live e p.pc) loan (.done _)
+  have step := Guided.trap (c := c) .name fetch (caller_live e p.pc) loan (.done _)
   have ret : resume c .name u = named s u c := by
     unfold resume named
     rw [source, length]

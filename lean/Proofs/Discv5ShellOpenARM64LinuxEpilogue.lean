@@ -32,8 +32,8 @@ theorem pc_step {base : Address} {i : Slot} {off : Nat} (adjacent : i.val * 4 + 
 
 theorem epilogue {ep s t} {native : Discv5.ShellOpen.Linux.Exchange} (e : Entry ep s)
     (stable : Frame s t) (running : t.status = .Running) (stack : t.sp = localBase s)
-    (position : t.pc = pcAt s.pc 79) :
-    ∃ trace, Replay s native t trace [] (returnState t) ∧ trace.length = 6 := by
+    (position : t.pc = pcAt s.pc 79) (resumed : (returnState t).pc = continuation s) :
+    ∃ trace, Guided s native t trace [] (returnState t) ∧ trace.length = 6 := by
   have rgrant (off : Nat) (fits : off + 8 ≤ 208) :
       t.mem.canRead (t.sp + BitVec.ofNat 64 off) 8 = true := by
     rw [stack]
@@ -80,27 +80,33 @@ theorem epilogue {ep s t} {native : Discv5.ShellOpen.Linux.Exchange} (e : Entry 
       (returnStatus t) = restored23 t from load_offset s.pc (returnStatus t) 48#64 (.gpr 23) (.gpr 24) aligned r48 r56) (by
       change ReadLoan s t (t.sp + 48) 16
       rw [stack]
-      exact local_read_loan e stable (off := 48) (by decide))
+      exact local_read_loan e stable (off := 48) (by decide)) (by
+      change t.sp + 48#64 = localBase s + 48#64
+      rw [stack])
   have c := retire (c := native) e (u := restored23 t) stable p83 running (by decide +kernel) (by decide)
     (show (userProgram s.pc).evalInst (.ldp .W64 false (.gpr 21) (.gpr 22) (.Offset .sp 32))
       (restored23 t) = restored21 t from load_offset s.pc (restored23 t) 32#64 (.gpr 21) (.gpr 22) aligned r32 r40) (by
       change ReadLoan s t (t.sp + 32) 16
       rw [stack]
-      exact local_read_loan e stable (off := 32) (by decide))
+      exact local_read_loan e stable (off := 32) (by decide)) (by
+      change t.sp + 32#64 = localBase s + 32#64
+      rw [stack])
   have d := retire (c := native) e (u := restored21 t) stable p84 running (by decide +kernel) (by decide)
     (show (userProgram s.pc).evalInst (.ldp .W64 false (.gpr 19) (.gpr 20) (.Offset .sp 16))
       (restored21 t) = restored19 t from load_offset s.pc (restored21 t) 16#64 (.gpr 19) (.gpr 20) aligned r16 r24) (by
       change ReadLoan s t (t.sp + 16) 16
       rw [stack]
-      exact local_read_loan e stable (off := 16) (by decide))
+      exact local_read_loan e stable (off := 16) (by decide)) (by
+      change t.sp + 16#64 = localBase s + 16#64
+      rw [stack])
   have k := retire (c := native) e (u := restored19 t) stable p85 running (by decide +kernel) (by decide)
     (show (userProgram s.pc).evalInst (.ldp .W64 false (.gpr 29) .lr (.PostIndex .sp 208))
       (restored19 t) = restoredLink t from load_last_pair s.pc (restored19 t) aligned r0 r8) (by
       change ReadLoan s t t.sp 16
       rw [stack]
-      simpa only [BitVec.add_zero] using local_read_loan e stable (off := 0) (width := 16) (by decide))
+      simpa only [BitVec.add_zero] using local_read_loan e stable (off := 0) (width := 16) (by decide)) stack
   have ret := retire (c := native) e (u := restoredLink t) stable p86 running (by decide +kernel) (by decide)
-    (show (userProgram s.pc).evalInst (.ret .lr) (restoredLink t) = returnState t from rfl)
+    (show (userProgram s.pc).evalInst (.ret .lr) (restoredLink t) = returnState t from rfl) (progress := resumed)
   exact ⟨_, ((((a.append b).append c).append d).append k).append ret, rfl⟩
 
 end Discv5.ShellOpen.ARM64.Linux

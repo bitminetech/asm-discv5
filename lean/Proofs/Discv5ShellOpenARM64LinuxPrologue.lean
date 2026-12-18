@@ -95,7 +95,7 @@ private theorem retire_first_pair (s : State)
     _ = _ := by rw [address]
 
 theorem first_pair {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Entry ep s) :
-    ∃ trace, Replay s native s trace [] (firstPush s) ∧ trace.length = 1 := by
+    ∃ trace, Guided s native s trace [] (firstPush s) ∧ trace.length = 1 := by
   have step : (userProgram s.pc).evalInst (.stp .W64 (.gpr 29) .lr (.PreIndex .sp (-208))) s = firstPush s := by
     have first : s.mem.canWrite (localBase s) 8 = true := by
       have grant := local_writable entry (.refl s) (off := 0) (width := 8) (by decide)
@@ -116,7 +116,7 @@ theorem first_pair {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : En
     simpa only [BitVec.add_zero] using local_write_loan entry (.refl s) (off := 0) (width := 16) (by decide)), rfl⟩
 
 theorem set_fp {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Entry ep s) :
-    ∃ trace, Replay s native (firstPush s) trace [] (pushed s 1) ∧ trace.length = 1 := by
+    ∃ trace, Guided s native (firstPush s) trace [] (pushed s 1) ∧ trace.length = 1 := by
   have stable : Frame s (firstPush s) :=
     pushed_frame entry (by rw [saved_length]; decide) rfl
   have step : (userProgram s.pc).evalInst (.addSubImm .W64 .ADD (.gpr 29) .sp 0 false)
@@ -128,7 +128,9 @@ theorem set_fp {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Entry 
     unfold firstPush pushed
     simp only [State.advancePC, State.setPC, State.writeReg64, State.setMem, BitVec.add_assoc]
     rfl
-  exact ⟨_, retire entry stable (i := 1) rfl entry.running rfl (by decide) step, rfl⟩
+  exact ⟨_, retire entry stable (i := 1) rfl entry.running rfl (by decide) step (progress := by
+    change s.pc + 8#64 = s.pc + 4#64 + 4#64
+    rw [BitVec.add_assoc]; rfl), rfl⟩
 
 private theorem pair_values (s : State) (k : Nat) (hk : 0 < k) (fit : k < 4) :
     (pushed s k).readReg64 (saveOrder k).1 = s.readReg64 (saveOrder k).1 ∧
@@ -140,7 +142,7 @@ private theorem pair_values (s : State) (k : Nat) (hk : 0 < k) (fit : k < 4) :
 set_option maxHeartbeats 1600000 in
 theorem save_next {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Entry ep s)
     (k : Nat) (positive : 0 < k) (fit : k < 4) :
-    ∃ trace, Replay s native (pushed s k) trace [] (pushed s (k + 1)) ∧
+    ∃ trace, Guided s native (pushed s k) trace [] (pushed s (k + 1)) ∧
       trace.length = 1 := by
   let i : Slot := ⟨k + 1, by omega⟩
   let a := localBase s + BitVec.ofNat 64 (16 * k)
@@ -194,7 +196,11 @@ theorem save_next {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Ent
     cases impossible) executed (by
       change WriteLoan s (pushed s k) ((pushed s k).sp + BitVec.ofNat 64 (16 * k)) 16
       change WriteLoan s (pushed s k) (localBase s + BitVec.ofNat 64 (16 * k)) 16
-      exact local_write_loan entry stable (by omega)), rfl⟩
+      exact local_write_loan entry stable (by omega)) rfl (by
+      change s.pc + BitVec.ofNat 64 (4 * (k + 1 + 1)) =
+        s.pc + BitVec.ofNat 64 (4 * (k + 1)) + 4#64
+      rw [BitVec.add_assoc, show 4#64 = BitVec.ofNat 64 4 from rfl,
+        ← BitVec.ofNat_add, show 4 * (k + 1) + 4 = 4 * (k + 1 + 1) by omega]), rfl⟩
 
 
 def parkedInput (s : State) : State :=
@@ -213,14 +219,14 @@ private theorem eval_move (base : Address) (s : State) (dst src : Reg) :
   rw [BitVec.shiftLeft_zero, BitVec.zero_or]
 
 private theorem before_input {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Entry ep s) :
-    ∃ trace, Replay s native (pushed s 4) trace [] (parkedInput s) ∧ trace.length = 1 := by
+    ∃ trace, Guided s native (pushed s 4) trace [] (parkedInput s) ∧ trace.length = 1 := by
   have stable : Frame s (pushed s 4) :=
     pushed_frame entry (by rw [saved_length]; decide) rfl
   exact ⟨_, retire entry stable (i := 5) rfl entry.running (by decide +kernel)
     (by decide) (eval_move s.pc (pushed s 4) (.gpr 19) .x0), rfl⟩
 
 private theorem before_context {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Entry ep s) :
-    ∃ trace, Replay s native (parkedInput s) trace [] (parkedContext s) ∧ trace.length = 1 := by
+    ∃ trace, Guided s native (parkedInput s) trace [] (parkedContext s) ∧ trace.length = 1 := by
   have stable : Frame s (parkedInput s) :=
     pushed_frame entry (by rw [saved_length]; decide) rfl
   exact ⟨_, retire entry stable (i := 6) (by
@@ -229,7 +235,7 @@ private theorem before_context {ep s} {native : Discv5.ShellOpen.Linux.Exchange}
     (by decide) (eval_move s.pc (parkedInput s) (.gpr 20) .x1), rfl⟩
 
 private theorem before_event {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Entry ep s) :
-    ∃ trace, Replay s native (parkedContext s) trace [] (parkedEvent s) ∧ trace.length = 1 := by
+    ∃ trace, Guided s native (parkedContext s) trace [] (parkedEvent s) ∧ trace.length = 1 := by
   have stable : Frame s (parkedContext s) :=
     pushed_frame entry (by rw [saved_length]; decide) rfl
   exact ⟨_, retire entry stable (i := 7) (by
@@ -239,7 +245,7 @@ private theorem before_event {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (
 
 
 theorem parked_entry {ep s} {native : Discv5.ShellOpen.Linux.Exchange} (entry : Entry ep s) :
-    ∃ trace, Replay s native s trace [] (parkedEvent s) ∧ trace.length = 8 := by
+    ∃ trace, Guided s native s trace [] (parkedEvent s) ∧ trace.length = 8 := by
   obtain ⟨a, first, ha⟩ := first_pair (native := native) entry
   obtain ⟨b, fp, hb⟩ := set_fp (native := native) entry
   obtain ⟨c, pair1, hc⟩ := save_next (native := native) entry 1 (by decide) (by decide)

@@ -31,6 +31,7 @@ theorem denied (e : Entry ep s) (env : Available ep owner r c) {code : UInt32}
   rw [reply] at raw valid
   have a := p.testError e 32 77 180 true (by decide +kernel) (by decide) (by decide +kernel)
     (by rw [raw]; exact errorTaken (code := code) valid) (by decide)
+      (by change failed c.replies.socket = _; rw [reply]; rfl)
   have b := a.negateError e 78 (errorWord code) raw (by decide +kernel) (by decide)
   have completed := report e b (errorWord code) rfl (bound := 160) (by decide)
   unfold Done nativeTrace schedule reference
@@ -53,6 +54,7 @@ theorem acquired (e : Entry ep s) (env : Available ep owner r c) {h : Socket}
     omega
   have a := p.testError e 32 33 180 false (by decide +kernel) (by decide) (by decide +kernel)
     clear (by decide)
+      (by change failed c.replies.socket = _; rw [reply]; rfl)
   have a33 := a.next (z := (a.state.writeReg64 (.gpr 22) (a.state.readReg64 .x0)).advancePC)
     e 34 (.logicalShift .W64 .ORR (.gpr 22) .xzr .x0 .LSL 0) (by decide +kernel) (by decide)
     (moved s.pc a.state (.gpr 22) .x0) rfl rfl rfl rfl rfl rfl rfl (by decide)
@@ -77,7 +79,7 @@ theorem Path.contextTag (p : Path s c t u (initial ep) i n effects) (e : Entry e
     congrFun p.work.surface Cell.tag
   rw [p.work.contextAddr, tag] at step
   rcases allowed with rfl | rfl <;>
-    exact p.next e j _ encoding (by decide) step rfl rfl rfl rfl rfl rfl rfl adjacent loan
+    exact p.next e j _ encoding (by decide) step rfl rfl rfl rfl rfl rfl rfl adjacent loan (congrArg (· + 8#64) p.work.contextAddr)
 
 theorem familyBranch (e : Entry ep s) (env : Available ep owner r c) {h : Socket}
     (reply : c.replies.socket = .ok h) :
@@ -91,11 +93,13 @@ theorem familyBranch (e : Entry ep s) (env : Available ep owner r c) {h : Socket
     have d := b.cond e .NE 44 47 true (by decide +kernel)
       (by change ConditionHolds .NE (AddWithCarry64 4#64 (~~~6#64) true).2 = true; decide +kernel)
       (by decide)
+      (by change (Discv5.ShellSockaddr.ARM64.tag s != 6#64) = _; rw [e.encoded.2.1]; rfl)
     exact ⟨_, d, fd⟩
   | ipv6 addr port =>
     have d := b.cond e .NE 44 37 false (by decide +kernel)
       (by change ConditionHolds .NE (AddWithCarry64 6#64 (~~~6#64) true).2 = false; decide +kernel)
       (by decide)
+      (by change (Discv5.ShellSockaddr.ARM64.tag s != 6#64) = _; rw [e.encoded.2.1]; rfl)
     exact ⟨_, d, fd⟩
 
 end Discv5.ShellOpen.ARM64.Linux

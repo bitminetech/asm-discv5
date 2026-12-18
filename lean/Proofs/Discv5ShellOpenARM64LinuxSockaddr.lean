@@ -128,7 +128,12 @@ theorem socketAdapter (e : Entry ep s) (w : Working s u v) (args : SockaddrInput
   have write : WriteLoan s u (u.readReg64 .x2) 32 := by
     rw [args.dest]
     exact local_write_loan e w.frame (off := 64) (by decide)
-  have exec := Replay.sockaddr (c := native) args.pc live args.link w.stack entry read write run (.done _)
+  have shape : SocketShape (layout s) u := by
+    have tagEq : (layout s).tag = (family ep).toBitVec := tag_value e (.refl s)
+    refine ⟨args.source, args.dest, args.tag.trans tagEq.symm, ?_⟩
+    change u.mem.read64 (u.readReg64 .x0 + 8#64) = _
+    rw [args.source, tag_value e w.frame, tagEq]
+  have exec := Guided.sockaddr (c := native) args.pc live args.link w.stack entry read write shape run (.done _)
   exact ⟨z, ⟨after, pos, _, exec, by simp [len]⟩, socketDestination e w args run, keep⟩
 
 end Discv5.ShellOpen.ARM64.Linux

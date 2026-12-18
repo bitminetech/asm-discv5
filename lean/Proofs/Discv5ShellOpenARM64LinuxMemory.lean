@@ -1,4 +1,4 @@
-import Requirements.Discv5ShellOpenARM64LinuxEntry
+import Proofs.Discv5ShellOpenARM64LinuxGuide
 import Proofs.Discv5BucketARM64Saved
 import Proofs.Discv5ENREndpointARM64Memory
 import Proofs.Discv5NodeRemoveARM64Memory
@@ -126,9 +126,11 @@ theorem retire {ep s u v} {c : Discv5.ShellOpen.Linux.Exchange} (e : Entry ep s)
     (stable : Frame s u) {i : Slot} {instr : Instr} (position : u.pc = pcAt s.pc i)
     (running : u.status = .Running) (ins : decoded i = some instr)
     (userInstruction : instr ≠ .system false 0) (stepped : (userProgram s.pc).evalInst instr u = v)
-    (loan : UserLoan s u instr := by trivial) :
-    Replay s c u [observe i instr u] [] v :=
-  .ordinary i instr (fetches e stable position running ins) (caller_live e position) userInstruction loan stepped (.done _)
+    (loan : UserLoan s u instr := by trivial)
+    (located : Located (layout s) u instr := by first | rfl | trivial)
+    (progress : v.pc = targetPC (layout s) c.replies i u.pc instr := by rfl) :
+    Guided s c u [observe i instr u] [] v :=
+  .ordinary i instr (fetches e stable position running ins) (caller_live e position) userInstruction loan located progress stepped (.done _)
 
 
 theorem bytes_readable (m : Memory) (addr a : Address)

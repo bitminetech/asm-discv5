@@ -80,6 +80,7 @@ theorem nameResult {owner : Nat} {r : ResourceState} (e : Entry ep s)
     rw [reply] at raw valid
     have d := p.testError e 66 72 24 true (by decide +kernel) (by decide) (by decide +kernel)
       (by rw [raw]; exact errorTaken (code := code) valid) (by decide)
+      (by change failed c.replies.name = _; rw [reply]; rfl)
     have exit := cleanup e d fd (errorWord code) raw (bound := 160) (by decide)
     left
     obtain ⟨out, log⟩ := nameProjection bound
@@ -92,6 +93,7 @@ theorem nameResult {owner : Nat} {r : ResourceState} (e : Entry ep s)
     rw [reply] at raw
     have d := p.testError e 66 67 24 false (by decide +kernel) (by decide) (by decide +kernel)
       (by rw [raw]; change decide (2^64 ≤ (0#64).toNat + 4095) = false; decide +kernel) (by decide)
+      (by change failed c.replies.name = _; rw [reply]; rfl)
     exact .inr ⟨bound, ⟨addr, reply⟩, d.state, d, fd, mem⟩
 
 end Discv5.ShellOpen.ARM64.Linux

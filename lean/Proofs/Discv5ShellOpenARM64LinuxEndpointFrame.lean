@@ -109,7 +109,21 @@ theorem endpointAdapter (e : Entry ep s) (w : Working s u v) (args : EndpointInp
     rw [args.dest]
     exact write_loan e w.frame (r := eventStorage s) (by simp [writableRegions])
       (off := 24) (of_decide_eq_true rfl)
-  have exec := Replay.endpoint (c := c) args.pc live args.link w.stack entry read write run (.done _)
+  have shape : NameShape (layout s) c.replies u := by
+    obtain ⟨m, mem⟩ := memory
+    obtain ⟨tag, _, _, _, six⟩ := bytes addr reply m
+    refine ⟨args.source, args.dest, addr, reply, ?_, ?_⟩
+    · have fam : addr.family = 2#16 ∨ addr.family = 10#16 := by
+        rw [valid.1]
+        split <;> simp
+      unfold Discv5.ShellEndpoint.ARM64.familyTag Discv5.ShellEndpoint.ARM64.family
+        Discv5.ShellEndpoint.ARM64.input
+      rw [args.source, mem]
+      rcases fam with f | f <;> simp [tag, f, Discv5.ShellEndpoint.ARM64.inet6]
+    · intro f
+      rw [args.source, mem]
+      exact ⟨(six f).1, (six f).2.1⟩
+  have exec := Guided.endpoint (c := c) args.pc live args.link w.stack entry read write shape run (.done _)
   exact ⟨z, ⟨after, pos, _, exec, by simp [len]⟩, keep⟩
 
 end Discv5.ShellOpen.ARM64.Linux

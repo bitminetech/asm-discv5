@@ -36,6 +36,9 @@ theorem convert (e : Entry ep s) (p : Path s c t u v 67 n effects)
   have w : Working s start v := a68.work.same rfl a68.work.running rfl rfl rfl rfl
   obtain ⟨last, adapter, keep⟩ := endpointAdapter e w args bytes memory valid reply
   have one := retire (c := c) e a68.work.frame a68.pc a68.work.running (by decide +kernel) (by decide) step
+    (progress := by
+      have next := congrArg State.pc step
+      exact next.symm)
   obtain ⟨_, initialRun, len⟩ := a68.run
   obtain ⟨_, childRun, childLen⟩ := adapter.run
   have replay := (initialRun.append one).append childRun

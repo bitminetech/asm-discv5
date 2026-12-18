@@ -34,6 +34,9 @@ theorem prepareAddress (e : Entry ep s) (p : Path s c t u (initial ep) 47 n effe
   have w : Working s start (initial ep) := a49.work.same rfl a49.work.running rfl rfl rfl rfl
   obtain ⟨last, adapter, value, keep⟩ := socketAdapter e w args c
   have one := retire (c := c) e a49.work.frame a49.pc a49.work.running (by decide +kernel) (by decide) step
+    (progress := by
+      have next := congrArg State.pc step
+      exact next.symm)
   obtain ⟨_, initialRun, len⟩ := a49.run
   obtain ⟨_, childRun, childLen⟩ := adapter.run
   have replay := (initialRun.append one).append childRun
@@ -109,6 +112,7 @@ theorem boundOrFailed {owner : Nat} {r : ResourceState} (e : Entry ep s)
     rw [reply] at raw valid
     have d := b.testError e 57 72 60 true (by decide +kernel) (by decide) (by decide +kernel)
       (by rw [raw]; exact errorTaken (code := code) valid) (by decide)
+      (by change failed c.replies.bind = _; rw [reply]; rfl)
     have exit := cleanup e d handle (errorWord code) raw (bound := 160) (by decide)
     left
     obtain ⟨out, log⟩ := configuredResult config
@@ -123,6 +127,7 @@ theorem boundOrFailed {owner : Nat} {r : ResourceState} (e : Entry ep s)
     rw [reply] at raw
     have d := b.testError e 57 58 60 false (by decide +kernel) (by decide) (by decide +kernel)
       (by rw [raw]; change decide (2^64 ≤ (0#64).toNat + 4095) = false; decide +kernel) (by decide)
+      (by change failed c.replies.bind = _; rw [reply]; rfl)
     exact .inr ⟨config, reply, d.state, d, handle⟩
 
 end Discv5.ShellOpen.ARM64.Linux

@@ -34,16 +34,19 @@ theorem selectFamily (e : Entry ep s) (p : Path s c t u v 20 n effects)
   | ipv4 _ _ =>
     have done := test.cond e .EQ 16 27 true (by decide +kernel)
       (by change ConditionHolds .EQ (AddWithCarry64 4#64 (~~~4#64) true).2 = true; decide +kernel) (by decide)
+      (by change (Discv5.ShellSockaddr.ARM64.tag s == 4#64) = _; rw [e.encoded.2.1]; rfl)
     exact ⟨_, done.weaken (by omega), rfl⟩
   | ipv6 _ _ =>
     have other := test.cond e .EQ 16 24 false (by decide +kernel)
       (by change ConditionHolds .EQ (AddWithCarry64 6#64 (~~~4#64) true).2 = false; decide +kernel) (by decide)
+      (by change (Discv5.ShellSockaddr.ARM64.tag s == 4#64) = _; rw [e.encoded.2.1]; rfl)
     have a24 := other.next (z := (other.state.writeReg64 .x0 10).advancePC)
       e 25 (.moveWide .W64 .MOVZ .x0 10 0) (by decide +kernel) (by decide)
       rfl rfl rfl rfl rfl rfl rfl rfl (by decide)
     have last := a24.cmp e 26 6 6 (by decide +kernel) tag (by decide)
     have done := last.cond e .NE 208 27 false (by decide +kernel)
       (by change ConditionHolds .NE (AddWithCarry64 6#64 (~~~6#64) true).2 = false; decide +kernel) (by decide)
+      (by change (Discv5.ShellSockaddr.ARM64.tag s != 6#64) = _; rw [e.encoded.2.1]; rfl)
     exact ⟨_, done, rfl⟩
 
 theorem socketCall (e : Entry ep s) (native : Exchange) :

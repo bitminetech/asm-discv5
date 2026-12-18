@@ -25,7 +25,7 @@ theorem Path.trap (op : Operation) (p : Path s c t u v (trapSlot op) n effects)
       v j (n+1) (effects ++ [record s ep c op]) := by
   have fetch := fetches e p.work.frame p.pc p.work.running
     ((syscall_sites _).mpr (by cases op <;> decide))
-  have step := Replay.trap (c := c) op fetch (caller_live e p.pc) loan (.done _)
+  have step := Guided.trap (c := c) op fetch (caller_live e p.pc) loan (.done _)
   have ret : resume c op u = (u.writeReg64 .x0 (returned c.replies op)).advancePC := by
     cases op <;> first | rfl | contradiction
   have log : observed c u op = record s ep c op := by
@@ -50,7 +50,7 @@ def resultView (ep : UDPEndpoint) (out : Output) : Surface
 
 def Complete (ep : UDPEndpoint) (s : State) (c : Exchange) (out : Output)
     (effects : List Receipt) (bound : Nat) : Prop :=
-  ∃ t trace, Finished s c t trace effects ∧ trace.length ≤ bound ∧ ReturnedABI s t ∧
+  ∃ t trace, (Guided s c s trace effects t ∧ t.pc = continuation s) ∧ trace.length ≤ bound ∧ ReturnedABI s t ∧
     Frame s t ∧ inspect s t = resultView ep out ∧
     (∀ j : Nat, 16 ≤ j → j < 64 → t.mem.cells ((context s).base + BitVec.ofNat 64 j) =
       s.mem.cells ((context s).base + BitVec.ofNat 64 j))
@@ -59,6 +59,7 @@ theorem finish (e : Entry ep s) {out : Output} (p : Path s c s u (resultView ep 
     {bound : Nat} (fit : n + 6 ≤ bound) : Complete ep s c out effects bound := by
   obtain ⟨trace, steps, len⟩ := p.run
   obtain ⟨last, done, size⟩ := epilogue (native := c) e p.work.frame p.work.running p.work.stack p.pc
+    (abi_at_return p.work.saved p.work.stack p.work.running).resumed
   have abi := abi_at_return p.work.saved p.work.stack p.work.running
   have replay := steps.append done
   rw [List.append_nil] at replay

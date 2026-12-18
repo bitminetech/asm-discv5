@@ -17,9 +17,11 @@ theorem Path.next (p : Path s c t u v i n effects) (e : Entry ep s) (j : Slot) (
     (b : z.readReg64 (.gpr 20) = u.readReg64 (.gpr 20))
     (d : z.readReg64 (.gpr 21) = u.readReg64 (.gpr 21))
     (pos : z.pc = u.pc + 4#64) (adjacent : i.val * 4 + 4 = j.val * 4)
-    (loan : UserLoan s u instr := by trivial) : Path s c t z v j (n + 1) effects :=
+    (loan : UserLoan s u instr := by trivial)
+    (located : Located (layout s) u instr := by trivial)
+    (linear : targetPC (layout s) c.replies i u.pc instr = u.pc + 4 := by rfl) : Path s c t z v j (n + 1) effects :=
   p.extend e encoding ordinary evaluated (p.work.same mem (state.trans p.work.running) sp a b d)
-    (by rw [pos, p.pc]; exact pc_step adjacent) loan
+    (by rw [pos, p.pc]; exact pc_step adjacent) loan located (pos.trans linear.symm)
 
 theorem tag_value (e : Entry ep s) (stable : Frame s u) :
     u.mem.read64 ((input s).base + 8#64) = (family ep).toBitVec := by
@@ -43,6 +45,7 @@ theorem load_tag (p : Path s c t u v 18 n effects) (e : Entry ep s) :
   rw [p.work.inputAddr, tag_value e p.work.frame] at step
   exact p.next e 19 (.ldr .W64 .X64 false (.gpr 9) (.Offset (.gpr 19) 8))
     (by decide +kernel) (by decide) step rfl rfl rfl rfl rfl rfl rfl (by decide) loan
+    (congrArg (· + 8#64) p.work.inputAddr)
 
 def initial (ep : UDPEndpoint) : Surface
   | .fd => -1
@@ -80,10 +83,12 @@ theorem clearEndpoint (p : Path s c t u v 13 n effects) (e : Entry ep s) :
     (by change u.readReg64 (.gpr 21) + 24#64 + 0#64 = _
         rw [p.work.eventAddr, BitVec.add_zero]; rfl)
     (by unfold Cell.addr; rw [BitVec.add_assoc]; rfl) (of_decide_eq_true rfl) (by decide)
+    (by change (eventStorage s).base + 24#64 + _ = _; rw [BitVec.add_assoc]; rfl)
   have d := b.clear e 16 .low .high 16 (by decide +kernel)
     (by change u.readReg64 (.gpr 21) + 24#64 + 16#64 = _
         rw [p.work.eventAddr, BitVec.add_assoc]; rfl)
     (by unfold Cell.addr; rw [BitVec.add_assoc]; rfl) (of_decide_eq_true rfl) (by decide)
+    (by change (eventStorage s).base + 24#64 + _ = _; rw [BitVec.add_assoc]; rfl)
   exact ⟨_, d⟩
 
 theorem prepare (p : Path s c t u v 8 n effects) (e : Entry ep s) :

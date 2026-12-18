@@ -72,6 +72,7 @@ theorem dualResult (e : Entry ep s) (env : Available ep owner r c) {h : Socket}
     rw [reply] at raw valid
     have b := a.testError e 46 72 104 true (by decide +kernel) (by decide) (by decide +kernel)
       (by rw [raw]; exact errorTaken (code := code) valid) (by decide)
+      (by change failed c.replies.dual = _; rw [reply]; rfl)
     have exit := cleanup e b handle (errorWord code) raw (bound := 160) (by decide)
     left
     unfold Done nativeTrace schedule reference
@@ -83,6 +84,7 @@ theorem dualResult (e : Entry ep s) (env : Available ep owner r c) {h : Socket}
     rw [reply] at raw
     have b := a.testError e 46 47 104 false (by decide +kernel) (by decide) (by decide +kernel)
       (by rw [raw]; change decide (2^64 ≤ (0#64).toNat + 4095) = false; decide +kernel) (by decide)
+      (by change failed c.replies.dual = _; rw [reply]; rfl)
     refine .inr ⟨⟨h, got⟩, fun _ => reply, b.state, ?_, handle⟩
     unfold beforeBind prefixOps
     rw [if_pos ipv6]

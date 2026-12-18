@@ -65,7 +65,7 @@ theorem Path.store32 (p : Path s c t u v i n effects) (e : Entry ep s) (j : Slot
     rfl
   rw [p.work.stack, value] at step
   exact p.extend e encoding (by intro bad; cases bad) step (p.work.write32 e off after limit x)
-    (by change u.pc + 4#64 = _; rw [p.pc]; exact pc_step adjacent) loan
+    (by change u.pc + 4#64 = _; rw [p.pc]; exact pc_step adjacent) loan (congrArg (· + BitVec.ofNat 64 off) p.work.stack)
 
 set_option maxHeartbeats 1000000 in
 theorem local_read32 (m : Memory) (a : Address) (v : BitVec 32) :

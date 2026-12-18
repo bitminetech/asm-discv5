@@ -29,7 +29,7 @@ theorem Path.cond (p : Path s c t u v i n effects) (e : Entry ep s)
     (encoding : decoded i = some (.bCond code jump))
     (holds : ConditionHolds code u.pstate = take)
     (offset : BitVec.ofNat 64 (i.val * 4) + (if take then jump else 4#64) =
-      BitVec.ofNat 64 (j.val * 4)) :
+      BitVec.ofNat 64 (j.val * 4)) (publicChoice : branchTaken (layout s) c.replies i = take) :
     Path s c t (u.setPC (pcAt s.pc j)) v j (n+1) effects := by
   have step : (userProgram s.pc).evalInst (.bCond code jump) u = u.setPC (pcAt s.pc j) := by
     have target : u.pc + (if take then jump else 4#64) = pcAt s.pc j := by
@@ -38,7 +38,9 @@ theorem Path.cond (p : Path s c t u v i n effects) (e : Entry ep s)
     rw [holds, ← target]
     cases take <;> rfl
   exact p.extend e encoding (by intro bad; cases bad) step
-    (p.work.same rfl p.work.running rfl rfl rfl rfl) rfl
+    (p.work.same rfl p.work.running rfl rfl rfl rfl) rfl (progress := by
+      change pcAt s.pc j = u.pc + (if branchTaken (layout s) c.replies i then jump else 4#64)
+      rw [publicChoice, p.pc, pcAt, pcAt, BitVec.add_assoc, offset])
 
 theorem Path.testError (p : Path s c t u v i n effects) (e : Entry ep s)
     (k j : Slot) (jump : Address) (take : Bool)
@@ -47,11 +49,11 @@ theorem Path.testError (p : Path s c t u v i n effects) (e : Entry ep s)
     (branch : decoded k = some (.bCond .CS jump))
     (holds : decide (2^64 ≤ (u.readReg64 .x0).toNat + 4095) = take)
     (offset : BitVec.ofNat 64 (k.val * 4) + (if take then jump else 4#64) =
-      BitVec.ofNat 64 (j.val * 4)) :
+      BitVec.ofNat 64 (j.val * 4)) (publicChoice : branchTaken (layout s) c.replies k = take) :
     Path s c t ((checkedErrno u).setPC (pcAt s.pc j)) v j (n+2) effects := by
   have a := p.next (z := checkedErrno u) e k _ encoding (by decide)
     rfl rfl rfl rfl rfl rfl rfl rfl adjacent
-  apply a.cond e .CS jump j take branch _ offset
+  apply a.cond e .CS jump j take branch _ offset publicChoice
   change (AddWithCarry64 (u.readReg64 .x0) 4095#64 false).2.c = take
   exact (errno_carry _).trans holds
 
@@ -84,7 +86,9 @@ theorem Path.jump (p : Path s c t u v i n effects) (e : Entry ep s) (j : Slot)
     change u.setPC (u.pc + jump) = _
     rw [p.pc, pcAt, BitVec.add_assoc, offset]; rfl
   exact p.extend e encoding (by intro bad; cases bad) step
-    (p.work.same rfl p.work.running rfl rfl rfl rfl) rfl
+    (p.work.same rfl p.work.running rfl rfl rfl rfl) rfl (progress := by
+      change pcAt s.pc j = u.pc + jump
+      rw [p.pc, pcAt, pcAt, BitVec.add_assoc, offset])
 
 theorem Path.weaken {m : Nat} (p : Path s c t u v i n effects) (le : n ≤ m) :
     Path s c t u v i m effects := by
