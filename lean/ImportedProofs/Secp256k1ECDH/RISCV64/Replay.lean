@@ -8,9 +8,10 @@ namespace Discv5.Imported.Secp256k1ECDH.RISCV64
 open Crypto.RISCV64 (CPU Addr Access Memory)
 open Crypto.RISCV64.Linked (Images Loaded Replay checkFragment fragment_replay)
 
-/-- Native library children. The wrapper has its own extended ORI decoder
-and is replayed in the Sail User environment. -/
+/-- The linked decoder handles the core paths. The publication ORI uses the
+extended decoder and the wrapper Sail User execution. -/
 inductive Image where
+  | wrapper
   | lift (routine : Secp256k1LiftX.RISCV64.Routine)
   | mul (part : Secp256k1PointMul.RISCV64.Image)
   | affine (part : Secp256k1PointAffine.RISCV64.Image)
@@ -22,14 +23,17 @@ def affineImages (base : Addr) := Secp256k1PointAffine.RISCV64.familyAt (base + 
 
 def images (base : Addr) : Images Image where
   bytes
+    | .wrapper => instructions.take 20
     | .lift routine => (liftImages base).bytes routine
     | .mul part => (mulImages base).bytes part
     | .affine part => (affineImages base).bytes part
   address
+    | .wrapper => base
     | .lift routine => (liftImages base).address routine
     | .mul part => (mulImages base).address part
     | .affine part => (affineImages base).address part
   decoder
+    | .wrapper => Secp256k1PointMul.RISCV64.decodeChunk
     | .lift routine => (liftImages base).decoder routine
     | .mul part => (mulImages base).decoder part
     | .affine part => (affineImages base).decoder part
