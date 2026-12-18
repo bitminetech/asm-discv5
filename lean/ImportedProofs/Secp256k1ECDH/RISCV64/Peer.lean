@@ -25,7 +25,7 @@ structure PeerReady (s u : CPU) : Prop where
     u.mem.cells p = (liftState s).mem.cells p
 
 def PeerTrace (s u : CPU) (events : List (List Access)) : Prop :=
-  ∃ t before, LiftTrace s t before ∧ events = before ++ observations [gate] t ∧
+  ∃ t before, LiftReturned s t ∧ LiftTrace s t before ∧ events = before ++ observations [gate] t ∧
     u = gate.step t
 
 private theorem ready {s t : CPU} (result : LiftReturned s t) : PeerReady s (gate.step t) := by
@@ -55,7 +55,7 @@ theorem Entry.peer {s : CPU} (h : Entry s) (table : LiftTable s)
   have grants : DataGrants [gate] t := by repeat' constructor
   have branch := wrapper_replay (wrapper_paths s.pc).2.2 result.pc
     (path.keeps_code h.loaded) (path.keeps_exec (h.executable .wrapper)) grants
-  refine ⟨_, _, path.append branch, ready result, ?_, t, before, trace, rfl, rfl⟩
+  refine ⟨_, _, path.append branch, ready result, ?_, t, before, result, trace, rfl, rfl⟩
   rw [List.length_append]
   change before.length + 1 ≤ stepBound + 20
   omega

@@ -30,7 +30,7 @@ structure PeerReady (s u : Cpu) : Prop where
     u.mem.read p = (liftState s).mem.read p
 
 def PeerTrace (s u : Cpu) (a : Authority) (events : List Event) : Prop :=
-  ∃ t before, LiftTrace s t a before ∧ events = before ++ publicEvents dispatch t ∧
+  ∃ t before, LiftReturned s t ∧ LiftTrace s t a before ∧ events = before ++ publicEvents dispatch t ∧
     u = execute dispatch t
 
 private theorem ready {s t u : Cpu} (result : LiftReturned s t) (gate : Dispatched s.rip t u) :
@@ -70,7 +70,7 @@ theorem Entry.peer {s : Cpu} {a : Authority} (h : Entry s a)
     ⟨⟨[], rfl, by simp⟩, ⟨[], rfl, by simp⟩, trivial⟩
   have branch := dispatch_replay result.pc result.live near image (h.executable .wrapper) data
   have final := ready result (dispatch_effect result.pc result.live near)
-  refine ⟨_, _, path.append branch, final, ?_, t, before, trace, rfl, rfl⟩
+  refine ⟨_, _, path.append branch, final, ?_, t, before, result, trace, rfl, rfl⟩
   rw [List.length_append, show (publicEvents dispatch t).length = 2 from rfl]
   omega
 

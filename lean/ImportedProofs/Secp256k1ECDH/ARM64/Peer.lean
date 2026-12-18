@@ -63,7 +63,8 @@ structure PeerReady (s u : State) : Prop where
     u.mem.cells p = (frameMem s 96#64).cells p
 
 def PeerTrace (s u : State) (trace : List InstructionObservation) : Prop :=
-  ∃ t before, hasLiftTrace s t before ∧ trace = before ++ [instructionObservation rejectGate t] ∧
+  ∃ t before, t.pc = s.pc + 0x38#64 ∧ t.status = .Running ∧
+    LinkedExecution (images s.pc) s trace u ∧ hasLiftTrace s t before ∧ trace = before ++ [instructionObservation rejectGate t] ∧
     u = execute rejectGate t
 
 private theorem ready {s t : State} (h : Entry s) (pc : t.pc = s.pc + 0x38#64)
@@ -106,6 +107,6 @@ theorem Entry.peer {s : State} (h : Entry s) :
   obtain ⟨before, t, path, bound, pc, sp, live, key, dest, frame, trace, value⟩ := h.liftReturn
   have branch := rejectGate_replay pc (path.keeps_code (h.code .wrapper)) live
   exact ⟨_, _, path.append branch, ready h pc sp live key dest frame value,
-    by rw [List.length_append, List.length_singleton]; omega, t, before, trace, rfl, rfl⟩
+    by rw [List.length_append, List.length_singleton]; omega, t, before, pc, live, path.append branch, trace, rfl, rfl⟩
 
 end Discv5.Imported.Secp256k1ECDH.ARM64
