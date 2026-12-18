@@ -30,7 +30,7 @@ private theorem offset_stack (s : Cpu) (pc1 pc2 pc3 pc4 pc5 n delta off : Addres
     let b := {t with flags := Flags.sub .q n 2 t.flags, rip := pc4}
     (addRegister b .rbx off pc5).regs.rsp = s.regs.rsp := rfl
 
-private theorem begin_stack (base : Address) (n offset : Nat) (tag : UInt8) (s : Cpu) :
+theorem begin_stack (base : Address) (n offset : Nat) (tag : UInt8) (s : Cpu) :
     (beginState base (n+1) offset tag s).regs.rsp = s.regs.rsp := by
   let v := BitVec.ofNat 64 (n+1)
   have a := offset_stack s (sitePC base 8) (sitePC base 9) (sitePC base 10)
