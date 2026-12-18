@@ -66,7 +66,61 @@ theorem plain_run {p : Placement} {s : Machine} {base stop v10 : Address}
 
 def countTrace (base v9 : Address) := [observe (sitePC base 18) (siteAt 18) (v9 + 16#64)]
 
+def countState (base word : Address) (s : Machine) :=
+  let t19 := advanceData s (sitePC base 19) .x18 word
+  t19
+
+theorem count_run {p : Placement} {s : Machine} {base stop v9 word : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 18))
+    (arg9 : s.regs.get? .x9 = some v9)
+    (grant : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (v9 + 16#64))
+    (data : mappedBytes (view p s) (v9 + 16#64) 8 = word) :
+    BodyReplay base stop s (countTrace base v9) (countState base word s) ∧
+      Kept s (countState base word s) := by
+  let t19 := advanceData s (sitePC base 19) .x18 word
+  have k19 : Kept s t19 := advance_kept (.refl s) _ _ _ rfl
+  have r18 : BodyReplay base stop s [observe (sitePC base 18) (siteAt 18) (v9 + 16#64)] t19 := by
+    have addr : effectiveAddress s (siteAt 18) = (v9 + 16#64) := by
+      change (s.regs.get? .x9).getD 0 + 16#64 = _
+      rw [arg9]
+      rfl
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 18) rfl) rfl
+    have path := load_dword (region _ (.refl s) rfl) 18 pc (.Regidx 9) (.Regidx 18) 16 v9 rfl arg9 input
+    have loaded : mappedBytes (view p s) (v9 + (16 : BitVec 12).signExtend 64) 8 = word := data
+    dsimp only at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 18 19 _ rfl] at path
+    exact path
+  exact ⟨r18,k19⟩
+
 def payloadOffsetTrace (base v9 : Address) := [observe (sitePC base 21) (siteAt 21) (v9 + 8#64)]
+
+def payloadOffsetState (base word : Address) (s : Machine) :=
+  let t22 := advanceData s (sitePC base 22) .x5 word
+  t22
+
+theorem payloadOffset_run {p : Placement} {s : Machine} {base stop v9 word : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 21))
+    (arg9 : s.regs.get? .x9 = some v9)
+    (grant : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (v9 + 8#64))
+    (data : mappedBytes (view p s) (v9 + 8#64) 8 = word) :
+    BodyReplay base stop s (payloadOffsetTrace base v9) (payloadOffsetState base word s) ∧
+      Kept s (payloadOffsetState base word s) := by
+  let t22 := advanceData s (sitePC base 22) .x5 word
+  have k22 : Kept s t22 := advance_kept (.refl s) _ _ _ rfl
+  have r21 : BodyReplay base stop s [observe (sitePC base 21) (siteAt 21) (v9 + 8#64)] t22 := by
+    have addr : effectiveAddress s (siteAt 21) = (v9 + 8#64) := by
+      change (s.regs.get? .x9).getD 0 + 8#64 = _
+      rw [arg9]
+      rfl
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 21) rfl) rfl
+    have path := load_dword (region _ (.refl s) rfl) 21 pc (.Regidx 9) (.Regidx 5) 8 v9 rfl arg9 input
+    have loaded : mappedBytes (view p s) (v9 + (8 : BitVec 12).signExtend 64) 8 = word := data
+    dsimp only at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 21 22 _ rfl] at path
+    exact path
+  exact ⟨r21,k22⟩
 
 def payloadBaseTrace (base : Address) := [mark base 22]
 
@@ -94,6 +148,33 @@ theorem payloadBase_run {p : Placement} {s : Machine} {base stop v9 v5 : Address
   exact ⟨r22,k23⟩
 
 def messageTagTrace (base v9 : Address) := [observe (sitePC base 23) (siteAt 23) (v9 + 0#64)]
+
+def messageTagState (base word : Address) (s : Machine) :=
+  let t24 := advanceData s (sitePC base 24) .x20 word
+  t24
+
+theorem messageTag_run {p : Placement} {s : Machine} {base stop v9 word : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 23))
+    (arg9 : s.regs.get? .x9 = some v9)
+    (grant : ∀ t, Kept s t → t.mem = s.mem → ByteRead p t (v9 + 0#64))
+    (data : (mappedBytes (view p s) (v9 + 0#64) 1).zeroExtend 64 = word) :
+    BodyReplay base stop s (messageTagTrace base v9) (messageTagState base word s) ∧
+      Kept s (messageTagState base word s) := by
+  let t24 := advanceData s (sitePC base 24) .x20 word
+  have k24 : Kept s t24 := advance_kept (.refl s) _ _ _ rfl
+  have r23 : BodyReplay base stop s [observe (sitePC base 23) (siteAt 23) (v9 + 0#64)] t24 := by
+    have addr : effectiveAddress s (siteAt 23) = (v9 + 0#64) := by
+      change (s.regs.get? .x9).getD 0 + 0#64 = _
+      rw [arg9]
+      rfl
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 23) rfl) rfl
+    have path := load_byte (region _ (.refl s) rfl) 23 pc (.Regidx 9) (.Regidx 20) 0 v9 rfl arg9 input
+    have loaded : (mappedBytes (view p s) (v9 + (0 : BitVec 12).signExtend 64) 1).zeroExtend 64 = word := data
+    dsimp only at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 23 24 _ rfl] at path
+    exact path
+  exact ⟨r23,k24⟩
 
 def bodyTrace (base : Address) := [mark base 24, mark base 25, mark base 26, mark base 27]
 
@@ -150,6 +231,30 @@ theorem body_run {p : Placement} {s : Machine} {base stop v26 v18 : Address}
 
 def bodyLengthTrace (base v19 : Address) := [observe (sitePC base 28) (siteAt 28) (v19 + 16#64)]
 
+def bodyLengthState (p : Placement) (base v19 v5 : Address) (s : Machine) :=
+  let t29 := storedWord p base 28 s (v19 + 16#64) v5
+  t29
+
+theorem bodyLength_run {p : Placement} {s : Machine} {base stop v19 v5 : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 28))
+    (arg19 : s.regs.get? .x19 = some v19)
+    (arg5 : s.regs.get? .x5 = some v5)
+    (grant : Discv5.Bucket.RISCV64.OrdinaryWordWrite (put s .nextPC (fallPC base 28)) (v19 + 16#64) (p.physical (v19 + 16#64)))
+    (aligned : (v19 + 16#64).toNat % 8 = 0) :
+    BodyReplay base stop s (bodyLengthTrace base v19) (bodyLengthState p base v19 v5 s) := by
+  let t29 := storedWord p base 28 s (v19 + 16#64) v5
+  have r28 : BodyReplay base stop s [observe (sitePC base 28) (siteAt 28) (v19 + 16#64)] t29 := by
+    have addr : effectiveAddress s (siteAt 28) = (v19 + 16#64) := by
+      change (s.regs.get? .x19).getD 0 + 16#64 = _
+      rw [arg19]
+      rfl
+    have path := store_dword (region _ (.refl s) rfl) 28 pc (.Regidx 5) (.Regidx 19) 16 v19 v5 rfl arg19 arg5 grant aligned
+    dsimp only at path
+    rw [observed,addr] at path
+    exact path
+  exact r28
+
 def capacityTrace (base : Address) := [mark base 29]
 
 def capacityState (base : Address) (s : Machine) :=
@@ -171,6 +276,30 @@ theorem capacity_run {p : Placement} {s : Machine} {base stop : Address}
 
 def bodyCapacityTrace (base v19 : Address) := [observe (sitePC base 30) (siteAt 30) (v19 + 0#64)]
 
+def bodyCapacityState (p : Placement) (base v19 v17 : Address) (s : Machine) :=
+  let t31 := storedWord p base 30 s (v19 + 0#64) v17
+  t31
+
+theorem bodyCapacity_run {p : Placement} {s : Machine} {base stop v19 v17 : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 30))
+    (arg19 : s.regs.get? .x19 = some v19)
+    (arg17 : s.regs.get? .x17 = some v17)
+    (grant : Discv5.Bucket.RISCV64.OrdinaryWordWrite (put s .nextPC (fallPC base 30)) (v19 + 0#64) (p.physical (v19 + 0#64)))
+    (aligned : (v19 + 0#64).toNat % 8 = 0) :
+    BodyReplay base stop s (bodyCapacityTrace base v19) (bodyCapacityState p base v19 v17 s) := by
+  let t31 := storedWord p base 30 s (v19 + 0#64) v17
+  have r30 : BodyReplay base stop s [observe (sitePC base 30) (siteAt 30) (v19 + 0#64)] t31 := by
+    have addr : effectiveAddress s (siteAt 30) = (v19 + 0#64) := by
+      change (s.regs.get? .x19).getD 0 + 0#64 = _
+      rw [arg19]
+      rfl
+    have path := store_dword (region _ (.refl s) rfl) 30 pc (.Regidx 17) (.Regidx 19) 0 v19 v17 rfl arg19 arg17 grant aligned
+    dsimp only at path
+    rw [observed,addr] at path
+    exact path
+  exact r30
+
 def offsetValueTrace (base : Address) := [mark base 31]
 
 def offsetValueState (base : Address) (s : Machine) :=
@@ -191,6 +320,30 @@ theorem offsetValue_run {p : Placement} {s : Machine} {base stop : Address}
   exact ⟨r31,k32⟩
 
 def bodyOffsetTrace (base v19 : Address) := [observe (sitePC base 32) (siteAt 32) (v19 + 8#64)]
+
+def bodyOffsetState (p : Placement) (base v19 v17 : Address) (s : Machine) :=
+  let t33 := storedWord p base 32 s (v19 + 8#64) v17
+  t33
+
+theorem bodyOffset_run {p : Placement} {s : Machine} {base stop v19 v17 : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 32))
+    (arg19 : s.regs.get? .x19 = some v19)
+    (arg17 : s.regs.get? .x17 = some v17)
+    (grant : Discv5.Bucket.RISCV64.OrdinaryWordWrite (put s .nextPC (fallPC base 32)) (v19 + 8#64) (p.physical (v19 + 8#64)))
+    (aligned : (v19 + 8#64).toNat % 8 = 0) :
+    BodyReplay base stop s (bodyOffsetTrace base v19) (bodyOffsetState p base v19 v17 s) := by
+  let t33 := storedWord p base 32 s (v19 + 8#64) v17
+  have r32 : BodyReplay base stop s [observe (sitePC base 32) (siteAt 32) (v19 + 8#64)] t33 := by
+    have addr : effectiveAddress s (siteAt 32) = (v19 + 8#64) := by
+      change (s.regs.get? .x19).getD 0 + 8#64 = _
+      rw [arg19]
+      rfl
+    have path := store_dword (region _ (.refl s) rfl) 32 pc (.Regidx 17) (.Regidx 19) 8 v19 v17 rfl arg19 arg17 grant aligned
+    dsimp only at path
+    rw [observed,addr] at path
+    exact path
+  exact r32
 
 def copyBodyArgsTrace (base : Address) := [mark base 33, mark base 34, mark base 35]
 
@@ -298,6 +451,30 @@ theorem items_run {p : Placement} {s : Machine} {base stop v26 : Address}
 
 def itemsCapacityTrace (base v11 : Address) := [observe (sitePC base 42) (siteAt 42) (v11 + 0#64)]
 
+def itemsCapacityState (p : Placement) (base v11 v5 : Address) (s : Machine) :=
+  let t43 := storedWord p base 42 s (v11 + 0#64) v5
+  t43
+
+theorem itemsCapacity_run {p : Placement} {s : Machine} {base stop v11 v5 : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 42))
+    (arg11 : s.regs.get? .x11 = some v11)
+    (arg5 : s.regs.get? .x5 = some v5)
+    (grant : Discv5.Bucket.RISCV64.OrdinaryWordWrite (put s .nextPC (fallPC base 42)) (v11 + 0#64) (p.physical (v11 + 0#64)))
+    (aligned : (v11 + 0#64).toNat % 8 = 0) :
+    BodyReplay base stop s (itemsCapacityTrace base v11) (itemsCapacityState p base v11 v5 s) := by
+  let t43 := storedWord p base 42 s (v11 + 0#64) v5
+  have r42 : BodyReplay base stop s [observe (sitePC base 42) (siteAt 42) (v11 + 0#64)] t43 := by
+    have addr : effectiveAddress s (siteAt 42) = (v11 + 0#64) := by
+      change (s.regs.get? .x11).getD 0 + 0#64 = _
+      rw [arg11]
+      rfl
+    have path := store_dword (region _ (.refl s) rfl) 42 pc (.Regidx 5) (.Regidx 11) 0 v11 v5 rfl arg11 arg5 grant aligned
+    dsimp only at path
+    rw [observed,addr] at path
+    exact path
+  exact r42
+
 def decodeArgsTrace (base : Address) := [mark base 43]
 
 def decodeArgsState (base v19 : Address) (s : Machine) :=
@@ -364,6 +541,33 @@ theorem tableBase_run {p : Placement} {s : Machine} {base stop v26 : Address}
 
 def rootOffsetTrace (base v5 : Address) := [observe (sitePC base 49) (siteAt 49) (v5 + 8#64)]
 
+def rootOffsetState (base word : Address) (s : Machine) :=
+  let t50 := advanceData s (sitePC base 50) .x6 word
+  t50
+
+theorem rootOffset_run {p : Placement} {s : Machine} {base stop v5 word : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 49))
+    (arg5 : s.regs.get? .x5 = some v5)
+    (grant : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (v5 + 8#64))
+    (data : mappedBytes (view p s) (v5 + 8#64) 8 = word) :
+    BodyReplay base stop s (rootOffsetTrace base v5) (rootOffsetState base word s) ∧
+      Kept s (rootOffsetState base word s) := by
+  let t50 := advanceData s (sitePC base 50) .x6 word
+  have k50 : Kept s t50 := advance_kept (.refl s) _ _ _ rfl
+  have r49 : BodyReplay base stop s [observe (sitePC base 49) (siteAt 49) (v5 + 8#64)] t50 := by
+    have addr : effectiveAddress s (siteAt 49) = (v5 + 8#64) := by
+      change (s.regs.get? .x5).getD 0 + 8#64 = _
+      rw [arg5]
+      rfl
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 49) rfl) rfl
+    have path := load_dword (region _ (.refl s) rfl) 49 pc (.Regidx 5) (.Regidx 6) 8 v5 rfl arg5 input
+    have loaded : mappedBytes (view p s) (v5 + (8 : BitVec 12).signExtend 64) 8 = word := data
+    dsimp only at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 49 50 _ rfl] at path
+    exact path
+  exact ⟨r49,k50⟩
+
 def rootBaseTrace (base : Address) := [mark base 50]
 
 def rootBaseState (base v5 v6 : Address) (s : Machine) :=
@@ -390,6 +594,33 @@ theorem rootBase_run {p : Placement} {s : Machine} {base stop v5 v6 : Address}
   exact ⟨r50,k51⟩
 
 def rootKindTrace (base v5 : Address) := [observe (sitePC base 51) (siteAt 51) (v5 + 0#64)]
+
+def rootKindState (base word : Address) (s : Machine) :=
+  let t52 := advanceData s (sitePC base 52) .x6 word
+  t52
+
+theorem rootKind_run {p : Placement} {s : Machine} {base stop v5 word : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 51))
+    (arg5 : s.regs.get? .x5 = some v5)
+    (grant : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (v5 + 0#64))
+    (data : mappedBytes (view p s) (v5 + 0#64) 8 = word) :
+    BodyReplay base stop s (rootKindTrace base v5) (rootKindState base word s) ∧
+      Kept s (rootKindState base word s) := by
+  let t52 := advanceData s (sitePC base 52) .x6 word
+  have k52 : Kept s t52 := advance_kept (.refl s) _ _ _ rfl
+  have r51 : BodyReplay base stop s [observe (sitePC base 51) (siteAt 51) (v5 + 0#64)] t52 := by
+    have addr : effectiveAddress s (siteAt 51) = (v5 + 0#64) := by
+      change (s.regs.get? .x5).getD 0 + 0#64 = _
+      rw [arg5]
+      rfl
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 51) rfl) rfl
+    have path := load_dword (region _ (.refl s) rfl) 51 pc (.Regidx 5) (.Regidx 6) 0 v5 rfl arg5 input
+    have loaded : mappedBytes (view p s) (v5 + (0 : BitVec 12).signExtend 64) 8 = word := data
+    dsimp only at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 51 52 _ rfl] at path
+    exact path
+  exact ⟨r51,k52⟩
 
 def fieldArgsTrace (base : Address) := [mark base 54, mark base 55]
 
@@ -445,11 +676,112 @@ theorem idBase_run {p : Placement} {s : Machine} {base stop v10 : Address}
 
 def idKindTrace (base v21 : Address) := [observe (sitePC base 59) (siteAt 59) (v21 + 0#64)]
 
+def idKindState (base word : Address) (s : Machine) :=
+  let t60 := advanceData s (sitePC base 60) .x5 word
+  t60
+
+theorem idKind_run {p : Placement} {s : Machine} {base stop v21 word : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 59))
+    (arg21 : s.regs.get? .x21 = some v21)
+    (grant : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (v21 + 0#64))
+    (data : mappedBytes (view p s) (v21 + 0#64) 8 = word) :
+    BodyReplay base stop s (idKindTrace base v21) (idKindState base word s) ∧
+      Kept s (idKindState base word s) := by
+  let t60 := advanceData s (sitePC base 60) .x5 word
+  have k60 : Kept s t60 := advance_kept (.refl s) _ _ _ rfl
+  have r59 : BodyReplay base stop s [observe (sitePC base 59) (siteAt 59) (v21 + 0#64)] t60 := by
+    have addr : effectiveAddress s (siteAt 59) = (v21 + 0#64) := by
+      change (s.regs.get? .x21).getD 0 + 0#64 = _
+      rw [arg21]
+      rfl
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 59) rfl) rfl
+    have path := load_dword (region _ (.refl s) rfl) 59 pc (.Regidx 21) (.Regidx 5) 0 v21 rfl arg21 input
+    have loaded : mappedBytes (view p s) (v21 + (0 : BitVec 12).signExtend 64) 8 = word := data
+    dsimp only at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 59 60 _ rfl] at path
+    exact path
+  exact ⟨r59,k60⟩
+
 def idLengthTrace (base v21 : Address) := [observe (sitePC base 62) (siteAt 62) (v21 + 16#64)]
+
+def idLengthState (base word : Address) (s : Machine) :=
+  let t63 := advanceData s (sitePC base 63) .x18 word
+  t63
+
+theorem idLength_run {p : Placement} {s : Machine} {base stop v21 word : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 62))
+    (arg21 : s.regs.get? .x21 = some v21)
+    (grant : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (v21 + 16#64))
+    (data : mappedBytes (view p s) (v21 + 16#64) 8 = word) :
+    BodyReplay base stop s (idLengthTrace base v21) (idLengthState base word s) ∧
+      Kept s (idLengthState base word s) := by
+  let t63 := advanceData s (sitePC base 63) .x18 word
+  have k63 : Kept s t63 := advance_kept (.refl s) _ _ _ rfl
+  have r62 : BodyReplay base stop s [observe (sitePC base 62) (siteAt 62) (v21 + 16#64)] t63 := by
+    have addr : effectiveAddress s (siteAt 62) = (v21 + 16#64) := by
+      change (s.regs.get? .x21).getD 0 + 16#64 = _
+      rw [arg21]
+      rfl
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 62) rfl) rfl
+    have path := load_dword (region _ (.refl s) rfl) 62 pc (.Regidx 21) (.Regidx 18) 16 v21 rfl arg21 input
+    have loaded : mappedBytes (view p s) (v21 + (16 : BitVec 12).signExtend 64) 8 = word := data
+    dsimp only at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 62 63 _ rfl] at path
+    exact path
+  exact ⟨r62,k63⟩
 
 def setLengthTrace (base v26 : Address) := [observe (sitePC base 65) (siteAt 65) (v26 + 72#64)]
 
+def setLengthState (p : Placement) (base v26 v18 : Address) (s : Machine) :=
+  let t66 := storedWord p base 65 s (v26 + 72#64) v18
+  t66
+
+theorem setLength_run {p : Placement} {s : Machine} {base stop v26 v18 : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 65))
+    (arg26 : s.regs.get? .x26 = some v26)
+    (arg18 : s.regs.get? .x18 = some v18)
+    (grant : Discv5.Bucket.RISCV64.OrdinaryWordWrite (put s .nextPC (fallPC base 65)) (v26 + 72#64) (p.physical (v26 + 72#64)))
+    (aligned : (v26 + 72#64).toNat % 8 = 0) :
+    BodyReplay base stop s (setLengthTrace base v26) (setLengthState p base v26 v18 s) := by
+  let t66 := storedWord p base 65 s (v26 + 72#64) v18
+  have r65 : BodyReplay base stop s [observe (sitePC base 65) (siteAt 65) (v26 + 72#64)] t66 := by
+    have addr : effectiveAddress s (siteAt 65) = (v26 + 72#64) := by
+      change (s.regs.get? .x26).getD 0 + 72#64 = _
+      rw [arg26]
+      rfl
+    have path := store_dword (region _ (.refl s) rfl) 65 pc (.Regidx 18) (.Regidx 26) 72 v26 v18 rfl arg26 arg18 grant aligned
+    dsimp only at path
+    rw [observed,addr] at path
+    exact path
+  exact r65
+
 def clearIdTrace (base v26 : Address) := [observe (sitePC base 66) (siteAt 66) (v26 + 64#64)]
+
+def clearIdState (p : Placement) (base v26 : Address) (s : Machine) :=
+  let t67 := storedWord p base 66 s (v26 + 64#64) 0
+  t67
+
+theorem clearId_run {p : Placement} {s : Machine} {base stop v26 : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 66))
+    (arg26 : s.regs.get? .x26 = some v26)
+    (grant : Discv5.Bucket.RISCV64.OrdinaryWordWrite (put s .nextPC (fallPC base 66)) (v26 + 64#64) (p.physical (v26 + 64#64)))
+    (aligned : (v26 + 64#64).toNat % 8 = 0) :
+    BodyReplay base stop s (clearIdTrace base v26) (clearIdState p base v26 s) := by
+  let t67 := storedWord p base 66 s (v26 + 64#64) 0
+  have r66 : BodyReplay base stop s [observe (sitePC base 66) (siteAt 66) (v26 + 64#64)] t67 := by
+    have addr : effectiveAddress s (siteAt 66) = (v26 + 64#64) := by
+      change (s.regs.get? .x26).getD 0 + 64#64 = _
+      rw [arg26]
+      rfl
+    have path := store_dword (region _ (.refl s) rfl) 66 pc (.Regidx 0) (.Regidx 26) 64 v26 0 rfl arg26 rfl grant aligned
+    dsimp only at path
+    rw [observed,addr] at path
+    exact path
+  exact r66
 
 def idDestTrace (base : Address) := [mark base 67]
 
@@ -474,6 +806,33 @@ theorem idDest_run {p : Placement} {s : Machine} {base stop v26 : Address}
   exact ⟨r67,k68⟩
 
 def idOffsetTrace (base v21 : Address) := [observe (sitePC base 68) (siteAt 68) (v21 + 8#64)]
+
+def idOffsetState (base word : Address) (s : Machine) :=
+  let t69 := advanceData s (sitePC base 69) .x11 word
+  t69
+
+theorem idOffset_run {p : Placement} {s : Machine} {base stop v21 word : Address}
+    (region : ∀ t, Kept s t → t.mem = s.mem → Ready p t base stop)
+    (pc : s.regs.get? .PC = some (sitePC base 68))
+    (arg21 : s.regs.get? .x21 = some v21)
+    (grant : ∀ t, Kept s t → t.mem = s.mem → WordRead p t (v21 + 8#64))
+    (data : mappedBytes (view p s) (v21 + 8#64) 8 = word) :
+    BodyReplay base stop s (idOffsetTrace base v21) (idOffsetState base word s) ∧
+      Kept s (idOffsetState base word s) := by
+  let t69 := advanceData s (sitePC base 69) .x11 word
+  have k69 : Kept s t69 := advance_kept (.refl s) _ _ _ rfl
+  have r68 : BodyReplay base stop s [observe (sitePC base 68) (siteAt 68) (v21 + 8#64)] t69 := by
+    have addr : effectiveAddress s (siteAt 68) = (v21 + 8#64) := by
+      change (s.regs.get? .x21).getD 0 + 8#64 = _
+      rw [arg21]
+      rfl
+    have input := grant _ (kept_put (.refl s) .nextPC (fallPC base 68) rfl) rfl
+    have path := load_dword (region _ (.refl s) rfl) 68 pc (.Regidx 21) (.Regidx 11) 8 v21 rfl arg21 input
+    have loaded : mappedBytes (view p s) (v21 + (8 : BitVec 12).signExtend 64) 8 = word := data
+    dsimp only at path
+    rw [observed,addr,loaded,registerStep,fallPC,pc_add _ 68 69 _ rfl] at path
+    exact path
+  exact ⟨r68,k69⟩
 
 def copyIdArgsTrace (base : Address) := [mark base 69, mark base 70, mark base 71, mark base 72, mark base 73]
 
