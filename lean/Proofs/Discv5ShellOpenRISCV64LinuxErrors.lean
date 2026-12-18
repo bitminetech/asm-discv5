@@ -163,10 +163,11 @@ theorem nameBranch (e : Entry place ep s)
     (raw : state.registers .a0 = returned c.replies .name) :
     ∃ after, Cursor ep c place s rf after
       (if (-4095#64) ≤ returned c.replies .name then 80 else 75) v log (bound + 3) ∧
-      after.registers .a0 = state.registers .a0 ∧ after.registers .s4 = state.registers .s4 := by
-  obtain ⟨s73, p73, r73, _⟩ := p72.advance e 73
+      after.registers .a0 = state.registers .a0 ∧ after.registers .s4 = state.registers .s4 ∧
+      after.machine.mem = state.machine.mem := by
+  obtain ⟨s73, p73, r73, m73⟩ := p72.advance e 73
     (by change pc s + 206#64 + 2#64 = pc s + 208#64; rw [BitVec.add_assoc]; rfl)
-  obtain ⟨s74, p74, r74, _⟩ := p73.advance e 74
+  obtain ⟨s74, p74, r74, m74⟩ := p73.advance e 74
     (by change pc s + 208#64 + 2#64 = pc s + 210#64; rw [BitVec.add_assoc]; rfl)
   have a : s74.registers .a0 = returned c.replies .name := by rw [r74, r73]; exact raw
   have t : s74.registers .t6 = -4095#64 := by rw [r74, r73]; rfl
@@ -181,7 +182,7 @@ theorem nameBranch (e : Entry place ep s)
     change (if (-4095#64) ≤ returned c.replies .name
       then pc s + 210#64 + 20#64 else pc s + 210#64 + 4#64) = _
     split <;> rw [BitVec.add_assoc] <;> rfl
-  obtain ⟨_, after, regs, _⟩ := p74.advance e _ edge (publicEdge := publicEq)
-  exact ⟨_, after, by rw [regs, r74, r73]; rfl, by rw [regs, r74, r73]; rfl⟩
+  obtain ⟨_, after, regs, mem⟩ := p74.advance e _ edge (publicEdge := publicEq)
+  exact ⟨_, after, by rw [regs, r74, r73]; rfl, by rw [regs, r74, r73]; rfl, by rw [mem, m74, m73]⟩
 
 end Discv5.ShellOpen.RISCV64.Linux
