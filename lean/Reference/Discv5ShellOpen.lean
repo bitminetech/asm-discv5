@@ -13,6 +13,10 @@ def winsock : SockaddrABI → Bool
   | .windows => true
   | _ => false
 
+def darwin : SockaddrABI → Bool
+  | .macos => true
+  | _ => false
+
 def family : UDPEndpoint → UInt64
   | .ipv4 .. => 4
   | .ipv6 .. => 6
@@ -71,10 +75,11 @@ structure Ready (abi : SockaddrABI) (e : UDPEndpoint) (owner : Nat) (r : Resourc
   name : ValidReply abi (LocalAddress e) q.name
   detach : winsock abi = false → q.close.released = true
 
-/-- Error receipts include the immediate thread-local error lookup where
-the native ABI separates it from the return value. A transfer contains
+/-- On Darwin the thread-local address is acquired before the first socket
+operation. A Windows error receipt includes WSAGetLastError where needed. A transfer contains
 only the initialized prefix sent to bind. -/
 inductive Effect where
+  | errnoAddress
   | startup (version : BitVec 16) (result : Reply (BitVec 16))
   | socket (domain kind protocol : Word) (result : Reply Socket)
   | setOption (socket : Socket) (level option : Word) (value : BitVec 32)
@@ -161,6 +166,7 @@ def reference (abi : SockaddrABI) (e : UDPEndpoint) (q : Replies) : Plan :=
       match q.startup with
       | .error err => failure (errorWord err)
       | .ok version => if version = 0x202 then acquire abi e q else dropStartup abi q 10092
+  else if darwin abi then issue .errnoAddress (acquire abi e q)
   else acquire abi e q
 
 /-- Only Windows also specifies the defensive rejection of a raw family tag.

@@ -140,6 +140,9 @@ theorem referenceSafe (env : Ready abi e owner r q) :
         simpa only [if_neg versionOk] using cleanup.weaken (m := 8) (by decide)
   · rename_i posix
     rw [beforeSocket, if_neg posix] at setup
-    exact setup.weaken (of_decide_eq_true rfl)
+    split
+    · rename_i mac
+      exact Safe.call (.errnoAddress mac) setup (of_decide_eq_true rfl)
+    · exact setup.weaken (by decide)
 
 end Discv5.ShellOpen

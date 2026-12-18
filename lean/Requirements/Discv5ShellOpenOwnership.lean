@@ -46,6 +46,7 @@ socket cannot be used before acquisition or after an attempted close. A
 startup reference cannot be dropped while a socket is outstanding. -/
 inductive Authorized (abi : SockaddrABI) (e : UDPEndpoint) (r : ResourceState) :
     Lease → Effect → Lease → Prop
+  | errnoAddress (mac : darwin abi) : Authorized abi e r .vacant .errnoAddress .vacant
   | startupOk (v) (win : winsock abi) :
       Authorized abi e r .vacant (.startup 0x202 (.ok v)) .startup
   | startupFailed (err) (win : winsock abi) :
