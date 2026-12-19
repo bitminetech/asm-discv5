@@ -82,19 +82,29 @@ theorem Mapping.admit (map : Mapping layout ram place linked start s which n)
   · intro i
     rw [entering.dst]; exact map.observed i
 
+/-- Keep the checked hash entry with its run for clients that also need
+to replay the underlying retirements across the wrapper boundary. -/
+structure Checked (kind : Discv5.Hash.RISCV64.LinkedImage) (u : CPU)
+    (env : Nat → Option (PeerWrite layout ram)) (tick : Nat) (m : RegisterMachine)
+    (events : List Access) (out : RegisterMachine) : Prop where
+  path : Run kind u env tick m events out
+  entry : ∃ place, NativeEntry (hashLayout layout u) ram place kind (hashCallView layout u u) m
+  selected : u.reg 13 ≠ 0
+
 theorem Mapping.run (map : Mapping layout ram place linked start s which n)
     (host : ScanHost layout ram linked start s input size placement)
     (image : Image linked s) (a : At linked s which n u)
     (st : ScanState linked s input rows u) (here : Live layout ram start s m u)
     (env : Nat → Option (PeerWrite layout ram)) (tick : Nat) :
-    ∃ out events v, Run (binding linked) u env tick m events out ∧ Live layout ram start s out v ∧
+    ∃ out events v, Checked (binding linked) u env tick m events out ∧ Live layout ram start s out v ∧
       ScanState linked s input rows v ∧ Effect u v ∧ AuthFrame s u v ∧
       v.pc = resumePC linked which.site ∧ v.reg 10 = 0#64 ∧
       octets v.mem (which.dst s) 32 = (EthLib.Cryptography.Hash.Keccak.keccak256 (hashMessage u).bytes).toList := by
   obtain ⟨out, events, v, run, live, effect⟩ := execute (map.admit host image a st here) here
     (by rw [a.mode]; decide) env tick
   have frame := a.effect host.buffers host.enough effect
-  exact ⟨out, events, v, run, live, frame.restore host.buffers host.enough st host.entry live.perms
+  exact ⟨out, events, v, ⟨run,⟨_,map.admit host image a st here⟩,by rw [a.mode]; decide⟩,
+    live, frame.restore host.buffers host.enough st host.entry live.perms
     effect.reads (effect.cursor st.reading.cursor), effect, frame, a.resume effect⟩
 
 end HashCall

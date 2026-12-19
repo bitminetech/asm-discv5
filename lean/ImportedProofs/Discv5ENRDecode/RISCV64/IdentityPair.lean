@@ -55,7 +55,7 @@ theorem Both.identity (left : AuthHost x) (right : AuthHost y) (regs : x.s.regs 
       right.node.node right.scan right.image h' here' pc' bytes' ok' plain' _ (peerWindow_length y.env j 5)
         y.env (j + 5)
     have tail := Both.hash regs site site' call call'
-      (left.node.cover left.hashText site call) (right.node.cover right.hashText site' call')
+      (left.node.cover left.hashText site call.path) (right.node.cover right.hashText site' call'.path)
       (Both.signature left right regs data data' id id' live live')
     exact Both.prepend (.single pre) (.single pre') rfl (Nat.le_refl _) tail
 

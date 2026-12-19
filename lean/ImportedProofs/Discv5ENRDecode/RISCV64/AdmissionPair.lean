@@ -103,7 +103,7 @@ theorem Lane.clear (host : Loader x) (enough : 10240 ≤ size) (i : Nat) :
 
 def decoderBound (linked : LinkedImage) := 16068 + lengthBudget linked
 
-theorem Both.complete (left : Loader x) (right : Loader y) (regs : x.s.regs = y.s.regs) (i j : Nat) :
+theorem Both.certified (left : Loader x) (right : Loader y) (regs : x.s.regs = y.s.regs) (i j : Nat) :
     Both x y i j x.start y.start (decoderBound linked) := by
   have sp : x.s.reg 2 = y.s.reg 2 := by simp only [CPU.reg, regs]
   have scratch : x.s.reg 11 = y.s.reg 11 := by simp only [CPU.reg, regs]
@@ -126,5 +126,12 @@ theorem Both.complete (left : Loader x) (right : Loader y) (regs : x.s.regs = y.
       simp only [CPU.reg, regs]
     exact Both.prepend path path' same (Nat.le_refl (decoderBound linked))
       (Both.length left right regs enough call call' live live')
+
+theorem Both.complete (left : Loader x) (right : Loader y) (regs : x.s.regs = y.s.regs) (i j : Nat) :
+    ∃ tr, tr.steps ≤ decoderBound linked ∧
+      (∃ out v, x.Path i x.start tr out ∧ Finished x out v) ∧
+      (∃ out v, y.Path j y.start tr out ∧ Finished y out v) := by
+  obtain ⟨tr,bound,⟨a,b,path,done⟩,⟨c,d,path',done'⟩⟩ := Both.certified left right regs i j
+  exact ⟨tr,bound,⟨a,b,path.erase,done⟩,⟨c,d,path'.erase,done'⟩⟩
 
 end Discv5.ENRDecode.RISCV64

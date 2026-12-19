@@ -34,16 +34,16 @@ variable {which : HashCall.Purpose} {es es' : List Access}
 
 theorem Both.hash (regs : x.s.regs = y.s.regs)
     (h : HashCall.At linked x.s which n u) (h' : HashCall.At linked y.s which n v)
-    (left : HashCall.Run (HashCall.binding linked) u x.env i m es mid)
-    (right : HashCall.Run (HashCall.binding linked) v y.env j l es' r)
+    (left : HashCall.Checked (HashCall.binding linked) u x.env i m es mid)
+    (right : HashCall.Checked (HashCall.binding linked) v y.env j l es' r)
     (cover : ∀ a ∈ es, a.Within x.layout.observed)
     (cover' : ∀ a ∈ es', a.Within y.layout.observed)
     (tail : Both x y (i + HashCall.time linked n) (j + HashCall.time linked n) mid r k) :
     Both x y i j m l (HashCall.limit linked + k) := by
   have sel : u.reg 13 ≠ 0 := by rw [h.mode]; decide
-  have eq := (left.same right (h.public h' regs) sel).1
+  have eq := (left.path.same right.path (h.public h' regs) sel).1
   subst es'
-  exact Both.prepend (Chain.digest h left cover) (Chain.digest h' right cover') rfl
+  exact Both.attach (.digest h left cover) (.digest h' right cover') rfl
     (Nat.add_le_add_right (HashCall.time_bound linked (HashCall.Purpose.bound h.valid)) k) tail
 
 theorem Both.digest (left : AuthHost x) (right : AuthHost y) (regs : x.s.regs = y.s.regs)
@@ -60,8 +60,8 @@ theorem Both.digest (left : AuthHost x) (right : AuthHost y) (regs : x.s.regs = 
     h'.digest data'.small (right.digest _ (signed_bound data'.small)) right.scan right.image here'
       (peerWindow_length y.env j 6) y.env (j + 6)
   have tail := Both.hash regs site site' call call'
-    ((left.digest _ (signed_bound data.small)).cover left.hashText site call)
-    ((right.digest _ (signed_bound data'.small)).cover right.hashText site' call')
+    ((left.digest _ (signed_bound data.small)).cover left.hashText site call.path)
+    ((right.digest _ (signed_bound data'.small)).cover right.hashText site' call'.path)
     (Both.verify left right regs data data' id id' dig dig' live live')
   exact Both.prepend (.single pre) (.single pre') rfl (Nat.le_refl _) tail
 

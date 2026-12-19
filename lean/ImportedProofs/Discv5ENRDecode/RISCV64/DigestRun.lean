@@ -52,7 +52,7 @@ theorem Signed.digest {place : Discv5.Copy.RISCV64.Placement}
     (env : Nat → Option (PeerWrite layout ram)) (tick : Nat) :
     ∃ ready out events v, NativeLocal layout ram linked m peers (digestPlan linked).obs ready ∧
       HashCall.At linked s .signedContent (signedSize input.bytes rows) (digestEntry linked u) ∧
-      HashCall.Run (HashCall.binding linked) (digestEntry linked u) env tick ready events out ∧
+      HashCall.Checked (HashCall.binding linked) (digestEntry linked u) env tick ready events out ∧
       Live layout ram start s out v ∧ Digested linked s t v input rows record := by
   obtain ⟨path, st, mem, a⟩ := h.enter small
   obtain ⟨ready, first, entered⟩ := LocalRun.scheduled path host.platform here time

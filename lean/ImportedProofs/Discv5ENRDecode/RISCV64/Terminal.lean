@@ -66,26 +66,70 @@ structure Finished (x : Lane linked input size) (out : RegisterMachine) (v : CPU
   publish : ∀ checked, reference size input.bytes = .checked checked →
     checked.publish = .ok (octets v.mem (x.s.reg 12) 3208)
 
+def Trace.withoutHash : Trace → Bool
+  | .hash .. => false
+  | .join x y => x.withoutHash && y.withoutHash
+  | _ => true
+
+/-- A construction witness for the decoder proof. Erasing the extra
+hash entry data gives the unchanged scheduled machine semantics. -/
+inductive Witness (x : Lane linked input size) :
+    Nat → RegisterMachine → Trace → RegisterMachine → Prop
+  | plain {i m tr out} (run : x.Path i m tr out) (noHash : tr.withoutHash = true) :
+      Witness x i m tr out
+  | hash {i m u es out}
+      (run : HashCall.Checked (HashCall.binding linked) u x.env i m es out)
+      (scope : ∀ a ∈ es, a.Within x.layout.observed) :
+      Witness x i m (.hash (HashCall.cost (HashCall.binding linked) u) es) out
+  | join {i m mid out tr more}
+      (head : Witness x i m tr mid) (tail : Witness x (i + tr.steps) mid more out) :
+      Witness x i m (.join tr more) out
+
+theorem Witness.erase {x : Lane linked input size} {i tr}
+    (h : Witness x i m tr out) : x.Path i m tr out := by
+  induction h with
+  | plain p => exact p
+  | hash run scope => exact .hash run.path scope
+  | join _ _ p q => exact .join p q
+
+theorem Witness.single {x : Lane linked input size} {i n es}
+    (h : NativeLocal x.layout x.ram linked m (peerWindow x.env i n) es out) :
+    Witness x i m (localTrace n es) out := .plain (.single h) rfl
+
+theorem Witness.digest {x : Lane linked input size} {i which es}
+    (h : HashCall.At linked x.s which n u)
+    (run : HashCall.Checked (HashCall.binding linked) u x.env i m es out)
+    (scope : ∀ a ∈ es, a.Within x.layout.observed) :
+    Witness x i m (.hash (HashCall.time linked n) es) out := by
+  rw [← h.duration]
+  exact .hash run scope
+
 def Lane.Finish (x : Lane linked input size) (i : Nat) (m : RegisterMachine) (tr : Trace) :=
-  ∃ out v, x.Path i m tr out ∧ Finished x out v
+  ∃ out v, Witness x i m tr out ∧ Finished x out v
 
 def Both (x y : Lane linked input size) (i j : Nat) (m l : RegisterMachine) (bound : Nat) : Prop :=
   ∃ tr, tr.steps ≤ bound ∧ x.Finish i m tr ∧ y.Finish j l tr
 
 variable {x y : Lane linked input size} {i j k b : Nat} {l r : RegisterMachine} {tr tr' : Trace}
 
-theorem Lane.Finish.prepend (head : x.Path i m tr mid)
+theorem Lane.Finish.prepend (head : Witness x i m tr mid)
     (tail : x.Finish (i + tr.steps) mid tr') : x.Finish i m (.join tr tr') := by
   obtain ⟨o, z, p, f⟩ := tail
   exact ⟨o, z, .join head p, f⟩
 
-theorem Both.prepend (left : x.Path i m tr mid) (right : y.Path j l tr' r)
+theorem Both.attach (left : Witness x i m tr mid) (right : Witness y j l tr' r)
     (same : tr = tr') (cost : tr.steps + k ≤ b)
     (tail : Both x y (i + tr.steps) (j + tr'.steps) mid r k) : Both x y i j m l b := by
   subst tr'
   obtain ⟨t, budget, a, c⟩ := tail
   exact ⟨.join tr t, Nat.le_trans (Nat.add_le_add_left budget _) cost,
     a.prepend left, c.prepend right⟩
+
+theorem Both.prepend (left : x.Path i m tr mid) (right : y.Path j l tr' r)
+    (same : tr = tr') (cost : tr.steps + k ≤ b)
+    (tail : Both x y (i + tr.steps) (j + tr'.steps) mid r k)
+    (plain : tr.withoutHash = true := by rfl) : Both x y i j m l b :=
+  Both.attach (.plain left plain) (.plain right (same ▸ plain)) same cost tail
 
 theorem Lane.invalid (x : Lane linked input size) (i : Nat) (here : x.Here m u)
     (image : Resident linked u) (pc : u.pc = linkedAddress linked + 1004#64)

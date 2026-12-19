@@ -70,7 +70,7 @@ theorem Mapping.node (map : Mapping layout ram place linked start s .nodeID 64)
     (env : Nat → Option (PeerWrite layout ram)) (tick : Nat) :
     ∃ ready out events t, NativeLocal layout ram linked m pre (nodePlan linked).obs ready ∧
       At linked s .nodeID 64 (nodeEntry linked u) ∧
-      Run (binding linked) (nodeEntry linked u) env tick ready events out ∧
+      Checked (binding linked) (nodeEntry linked u) env tick ready events out ∧
       Live layout ram start s out t ∧ Identified linked s v t input rows record key := by
   obtain ⟨path, st, mem, addr, link, src, len, dst, mode⟩ := stage.state.point_hash pc
   have a : At linked s .nodeID 64 (nodeEntry linked u) :=
