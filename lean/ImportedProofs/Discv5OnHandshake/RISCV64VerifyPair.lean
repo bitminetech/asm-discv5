@@ -24,11 +24,12 @@ theorem verify_pair (a b : Invocation k)
     (sa : SignatureArgs l j src a.cpu) (sb : SignatureArgs l j src b.cpu)
     (input : inputs a.cpu = identity i j src) (input' : inputs b.cpu = identity i' j src)
     (key : src.key i = src.key i') (challenge : i.challenge j = i'.challenge j)
-    (header : i.decoded = i'.decoded) (recipient : i.recipient = i'.recipient)
+    (ephemeral : (identity i j src).ephemeralKey = (identity i' j src).ephemeralKey)
+    (signature : (identity i j src).signature = (identity i' j src).signature)
+    (recipient : i.recipient = i'.recipient)
     (envA : a.Environment) (envB : b.Environment) (tickA tickB : Nat) :
     ∃ outA outB logicalA logicalB trace steps,
       a.Scheduled envA tickA trace steps outA logicalA ∧ b.Scheduled envB tickB trace steps outB logicalB := by
-  have same : inputs a.cpu = inputs b.cpu := by rw [input,input',identity,identity,key,challenge,header,recipient]
   subst t u
   have lr (c : Invocation k) {p : Pointers} (h : AtChild base l p .verify c.entered) :
       c.cpu.reg 1 = OnHandshake.RISCV64.sitePC base (OnHandshake.RISCV64.resumeSite .verify) := by
@@ -45,6 +46,11 @@ theorem verify_pair (a b : Invocation k)
     (lr a call).trans (lr b other).symm,
     sa.key.trans sb.key.symm,sa.challenge.trans sb.challenge.symm,sa.header.trans sb.header.symm,
     sa.dest.trans sb.dest.symm,sa.out.trans sb.out.symm,?_,?_,?_,?_,?_⟩
-  all_goals rw [same]
+  all_goals rw [input,input']
+  · exact key
+  · exact challenge
+  · exact ephemeral
+  · exact recipient
+  · exact signature
 
 end Discv5.IDVerify.RISCV64
