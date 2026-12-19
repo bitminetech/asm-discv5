@@ -1224,7 +1224,9 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
         # Signing reference support has no native claim yet. Import its root
         # explicitly so the kernel can reach every supporting declaration.
         if "Reference.Discv5IDSign" in supporting:
-            targets.extend(("ImportedProofs.Secp256k1Sign.Changes", "Discv5.RecordBuild.built"))
+            targets.extend(("ImportedProofs.Secp256k1Sign.Changes", "Discv5.RecordBuild.built",
+                            "ImportedProofs.Secp256k1Sign.Selection",
+                            "Discv5.Imported.Secp256k1Sign.initial_contents"))
         for claim in target_claims:
             if packet_encoder(claim) or claim["function"] == "discv5_handle_message":
                 for leaf in IMPORTED["import_leaves"](imported_call(claim)):
@@ -1331,7 +1333,8 @@ def identity_support_plan(trusted, registered):
     # registered. Replay its support without issuing any extra equal receipt.
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild", "Proofs.Discv5RecordBuild"))
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
-                  for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge", "Record", "Changes"))
+                  for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
+                               "Bridge", "Record", "Changes", "Outcome", "Selection"))
     for module in shared:
         source = trusted / "lean" / module_path(module)
         if not source.is_file() or source.is_symlink():

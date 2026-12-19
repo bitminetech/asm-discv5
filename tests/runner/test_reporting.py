@@ -28,7 +28,8 @@ class Reporting(unittest.TestCase):
             self.assertIn("Reference.Discv5IDSign", modules)
             self.assertIn("Reference.Discv5RecordBuild", modules)
             self.assertIn("Proofs.Discv5RecordBuild", modules)
-            for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge", "Record", "Changes"):
+            for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
+                         "Bridge", "Record", "Changes", "Outcome", "Selection"):
                 self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
 
     def test_identity_vectors_require_local_record_inputs(self):
