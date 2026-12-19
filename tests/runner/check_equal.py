@@ -983,7 +983,9 @@ def build_expected(trusted, claims):
     if has_imported_calls:
         targets.update(("Proofs.Baseline", "EthLib.Base.Bytes"))
     identity_isas = {c["isa"] for c in imported_claims if IMPORTED["identity_import"](imported_call(c))}
-    if any(imported_call(c) in IMPORTED["ENR"].values() for c in imported_claims):
+    # Identity checks replay the local record signing reference even when
+    # the native ENR decoder is in a separate proof job.
+    if identity_isas or any(imported_call(c) in IMPORTED["ENR"].values() for c in imported_claims):
         targets.update(("EthLib.Networking.Enr.Record", "EthLib.Networking.Enr.Address"))
     if identity_isas:
         targets.add("EthLib.Networking.Discv5.Message")

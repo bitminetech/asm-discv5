@@ -398,6 +398,8 @@ class Reporting(unittest.TestCase):
             run.assert_called_once()
             targets = run.call_args.args[0]
             self.assertIn("+EthLib.Networking.Discv5.Message:olean", targets)
+            self.assertIn("+EthLib.Networking.Enr.Record:olean", targets)
+            self.assertIn("+EthLib.Networking.Enr.Address:olean", targets)
             if isa in ("x86_64", "riscv64"):
                 self.assertIn("+EthLib.Networking.Discv5.Distance:olean", targets)
             if isa == "x86_64":
