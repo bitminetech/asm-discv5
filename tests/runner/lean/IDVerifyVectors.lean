@@ -1,4 +1,5 @@
 import Reference.Discv5IDVerify
+import Reference.Discv5IDSign
 import Reference.Discv5DeriveKeys
 
 open Discv5.IDVerify
@@ -67,7 +68,24 @@ private def deriveSession (label : String) (cursor : Cursor) : Except String Cur
       throw s!"{label}: derived session keys differ"
   return cursor
 
-private def runCases (bytes : ByteArray) : Except String (Nat × Nat) := do
+private def checkSignature (label : String) (cursor : Cursor) : Except String Cursor := do
+  let (key, cursor) ← take cursor 32
+  let (challenge, cursor) ← take cursor 64
+  let (ephemeral, cursor) ← take cursor 40
+  let (destination, cursor) ← take cursor 32
+  let (wantStatus, cursor) ← number cursor
+  let (wantBytes, cursor) ← take cursor 64
+  unless wantStatus == 0 do
+    throw s!"{label}: expected a successful signing vector"
+  let input : Discv5.IDSign.Input := ⟨key, challenge.take 63, ephemeral.take 33, destination⟩
+  match Discv5.IDSign.reference input with
+  | .error _ => throw s!"{label}: pinned identity signer rejected a valid input"
+  | .ok signature =>
+    unless signature.data == wantBytes.toArray do
+      throw s!"{label}: ID signature differs"
+  return cursor
+
+private def runCases (bytes : ByteArray) : Except String (Nat × Nat × Nat) := do
   let (magic, cursor) ← take ⟨bytes, 0⟩ 8
   unless (⟨magic.toArray⟩ : ByteArray) == "DISCV5V1".toUTF8 do
     throw "invalid handshake vector header"
@@ -75,6 +93,7 @@ private def runCases (bytes : ByteArray) : Except String (Nat × Nat) := do
   let mut cursor := cursor
   let mut checked := 0
   let mut derived := 0
+  let mut signed := 0
   for _ in [:count] do
     let (kind, next) ← number cursor
     let (label, body) ← name next
@@ -82,7 +101,9 @@ private def runCases (bytes : ByteArray) : Except String (Nat × Nat) := do
     | 4 =>
       cursor ← deriveSession label body
       derived := derived + 1
-    | 5 => cursor := (← take body 240).2
+    | 5 =>
+      cursor ← checkSignature label body
+      signed := signed + 1
     | 6 =>
       cursor ← verify label body
       checked := checked + 1
@@ -93,12 +114,15 @@ private def runCases (bytes : ByteArray) : Except String (Nat × Nat) := do
     throw "no identity verification vectors"
   unless derived > 0 do
     throw "no key derivation vectors"
-  return (checked, derived)
+  unless signed > 0 do
+    throw "no identity signing vectors"
+  return (checked, derived, signed)
 
 def main (args : List String) : IO UInt32 := do
   let [path] := args | throw (IO.userError "usage: lean --run IDVerifyVectors.lean HANDSHAKE_BIN")
   match runCases (← IO.FS.readBinFile path) with
-  | .ok (checked, derived) =>
+  | .ok (checked, derived, signed) =>
+    IO.println s!"PASS Lean discv5_id_sign reference: {signed} vectors"
     IO.println s!"PASS Lean discv5_id_verify: {checked} vectors"
     IO.println s!"PASS Lean discv5_derive_keys: {derived} vectors"
     return 0

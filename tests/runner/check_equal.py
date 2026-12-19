@@ -848,6 +848,7 @@ def check_context(args, claims):
              ":(glob)lean/ImportedProofs/Secp256k1*/check_native.py",
              "lean/ImportedProofs/Discv5HKDFExtract/check-linked.py",
              ":(glob)lean/Proofs/Discv5DeriveKeys*.lean",
+             "lean/Reference/Discv5IDSign.lean", "lean/ImportedProofs/Secp256k1Sign",
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
              "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
@@ -1219,6 +1220,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
         checker = args.trusted / "tests/runner/lean/ReplayEqual.lean"
         # The checker invokes Lean to resolve the pinned toolchain's sysroot.
         targets = [part for claim in target_claims for part in (claim["proofModule"], theorem_name(claim))]
+        # Signing reference support has no native claim yet. Import its root
+        # explicitly so the kernel can reach every supporting declaration.
+        if "Reference.Discv5IDSign" in supporting:
+            targets.extend(("ImportedProofs.Secp256k1Sign.Bridge", "Discv5.IDSign.compute_eq"))
         for claim in target_claims:
             if packet_encoder(claim) or claim["function"] == "discv5_handle_message":
                 for leaf in IMPORTED["import_leaves"](imported_call(claim)):
@@ -1321,6 +1326,15 @@ def identity_support_plan(trusted, registered):
             raise ValueError(f"unowned DeriveKeys proof {path}")
         for isa in owners:
             groups[isa].add(f"Proofs.{source.stem}")
+    # The signing vectors use this reference even before native IDSign is
+    # registered. Replay its support without issuing any extra equal receipt.
+    shared.add("Reference.Discv5IDSign")
+    shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
+                  for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge"))
+    for module in shared:
+        source = trusted / "lean" / module_path(module)
+        if not source.is_file() or source.is_symlink():
+            raise ValueError(f"missing shared identity source {module}")
     return {isa: sorted(modules | shared) for isa, modules in groups.items()}
 
 

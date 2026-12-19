@@ -21,6 +21,14 @@ panels = runpy.run_path(str(RUNNER / "panels.py"))
 
 
 class Reporting(unittest.TestCase):
+    def test_signing_reference_replays_on_each_identity_provider(self):
+        plan = check["identity_support_plan"](ROOT, check["read_claims"](ROOT))
+        self.assertEqual(set(plan), set(check["IDENTITY_SCOPES"].values()))
+        for modules in plan.values():
+            self.assertIn("Reference.Discv5IDSign", modules)
+            for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge"):
+                self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
+
     def test_derive_keys_requires_all_six_calls_in_the_identity_scope(self):
         registered = check["read_claims"](ROOT)
         for scope, isa in check["IDENTITY_SCOPES"].items():
