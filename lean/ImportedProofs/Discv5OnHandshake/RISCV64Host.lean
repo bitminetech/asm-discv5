@@ -60,6 +60,9 @@ structure Host (c : Driver p linked l code d b initial) (i : Input) : Prop where
     Nonempty (RecordHost l p c.record s)
   compare : ∀ s q, Visited c i s → AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q .equal s →
     IdHost p l s
+  nodeSaved : ∀ s q, Visited c i s →
+    AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q .node s →
+    ∀ k < 13, ∃ value, savedGpr s k = some value
   node : ∀ s q, Visited c i s → AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q .node s →
     ∃ text, NodeFind.RISCV64.RequestEndHost text p s (childPC (MessageDecrypt.RISCV64.handshakeAddress linked) (targetChild .node)) ∧
       ∀ a, text a → ¬l.stack.Contains a
