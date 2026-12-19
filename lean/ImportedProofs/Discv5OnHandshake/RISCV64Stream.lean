@@ -103,6 +103,8 @@ inductive Step (c : Driver p linked l code d b initial) (i : Input) :
       Step c i (.child .recipient) s (.copy ys) t
   | derive {s t} {ys : DeriveKeys.RISCV64.Log} (x : DeriveKeys.RISCV64.Invocation c.derive)
       (entryState : x.world.entered = s)
+      (view : DeriveKeys.RISCV64.inputs x.cpu =
+        (DeriveKeys.RISCV64.buffers x.cpu).input (PacketEncode.RISCV64.ramView p s))
       (path : x.Scheduled (fun _ => none) 0 ys.steps t)
       (log : x.Recorded (fun _ => none) 0 ys.steps t ys) :
       Step c i (.child .derive) s (.derive ys) t

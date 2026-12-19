@@ -100,6 +100,7 @@ inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
       (state : q.state = l.state)
       (slot : q.slot = (challengeSlot l j).base)
       (signed : Authenticator i j src)
+      (data : (keyBuffers l j).input (ramView p s) = derivation i j)
       (path : DeriveKeys.RISCV64.Derived c.derive (MessageDecrypt.RISCV64.handshakeAddress linked) l q i j p s t ys) :
       Audit c i (.child .derive) s (.derive ys) t
   | decrypt {s t ys k q}
