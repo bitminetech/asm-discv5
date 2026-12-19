@@ -48,7 +48,7 @@ structure Host (c : Driver auth l code d b initial) (i : Input) : Prop where
     MessageDecrypt.X86_64.HandshakeOpenHost (childPC initial.rip (targetChild .openMessage))
       c.decryptCopy c.gcm c.copyWord c.gcmWord c.openAuthority s l (packetList i c.offset)
   put : ∀ s q, Visited c i s → AtChild initial.rip l q .put s →
-    ∃ g text, PutHost l (sitePC initial.rip (resumeSite .put)) s g text
+    ∃ g text, PutHost l (sitePC initial.rip (resumeSite .put)) s g text ∧ (SessionPut.X86_64.ownCode s).Valid
   add : ∀ s q, Visited c i s → AtChild initial.rip l q .add s →
     ∃ g, OnAddNode.Handshake.X86_64.AddHost (route l i) g s
   held : ∀ q, (OnMessagePacket.saves l).Contains q → code q
