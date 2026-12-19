@@ -849,6 +849,7 @@ def check_context(args, claims):
              "lean/ImportedProofs/Discv5HKDFExtract/check-linked.py",
              ":(glob)lean/Proofs/Discv5DeriveKeys*.lean",
              "lean/Reference/Discv5IDSign.lean", "lean/ImportedProofs/Secp256k1Sign",
+             "lean/Reference/Discv5RecordBuild.lean", "lean/Proofs/Discv5RecordBuild.lean",
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
              "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
@@ -1223,7 +1224,7 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
         # Signing reference support has no native claim yet. Import its root
         # explicitly so the kernel can reach every supporting declaration.
         if "Reference.Discv5IDSign" in supporting:
-            targets.extend(("ImportedProofs.Secp256k1Sign.Bridge", "Discv5.IDSign.compute_eq"))
+            targets.extend(("ImportedProofs.Secp256k1Sign.Record", "Discv5.RecordBuild.signed_record"))
         for claim in target_claims:
             if packet_encoder(claim) or claim["function"] == "discv5_handle_message":
                 for leaf in IMPORTED["import_leaves"](imported_call(claim)):
@@ -1328,9 +1329,9 @@ def identity_support_plan(trusted, registered):
             groups[isa].add(f"Proofs.{source.stem}")
     # The signing vectors use this reference even before native IDSign is
     # registered. Replay its support without issuing any extra equal receipt.
-    shared.add("Reference.Discv5IDSign")
+    shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild", "Proofs.Discv5RecordBuild"))
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
-                  for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge"))
+                  for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge", "Record"))
     for module in shared:
         source = trusted / "lean" / module_path(module)
         if not source.is_file() or source.is_symlink():

@@ -26,7 +26,9 @@ class Reporting(unittest.TestCase):
         self.assertEqual(set(plan), set(check["IDENTITY_SCOPES"].values()))
         for modules in plan.values():
             self.assertIn("Reference.Discv5IDSign", modules)
-            for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge"):
+            self.assertIn("Reference.Discv5RecordBuild", modules)
+            self.assertIn("Proofs.Discv5RecordBuild", modules)
+            for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge", "Record"):
                 self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
 
     def test_derive_keys_requires_all_six_calls_in_the_identity_scope(self):
