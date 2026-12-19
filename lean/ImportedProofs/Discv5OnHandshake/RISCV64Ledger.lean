@@ -78,6 +78,7 @@ inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
       (args : IDVerify.RISCV64.SignatureArgs l j src x.cpu)
       (input : IDVerify.RISCV64.inputs x.cpu = identity i j src)
       (entryState : x.entered = s)
+      (mapping : ∃ h : IDVerify.RISCV64.SignatureHost l p c.signature s x.cpu, x.layout = h.memory)
       (path : x.Scheduled (fun _ => none) 0 ys count t out)
       (limit : count ≤ IDVerify.RISCV64.invocationBound)
       (safe : ∀ e ∈ ys, e.Within x.layout.observed) :
