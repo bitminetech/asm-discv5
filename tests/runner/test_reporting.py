@@ -28,8 +28,24 @@ class Reporting(unittest.TestCase):
             self.assertIn("Reference.Discv5IDSign", modules)
             self.assertIn("Reference.Discv5RecordBuild", modules)
             self.assertIn("Proofs.Discv5RecordBuild", modules)
-            for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge", "Record"):
+            for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge", "Record", "Changes"):
                 self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
+
+    def test_identity_vectors_require_local_record_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            paths = [base / name for name in ("handshake.bin", "init.bin", "step.bin")]
+            args = SimpleNamespace(id_verify_vectors=paths[0], trusted=ROOT)
+            for missing in paths:
+                for path in paths:
+                    path.write_bytes(b"" if path == missing else b"x")
+                with self.assertRaisesRegex(ValueError, "nonempty handshake, init and step"):
+                    check["check_identity_vectors"](args, "image", base / "lean", "lib")
+            paths[-1].write_bytes(b"x")
+            with patch("subprocess.run") as run:
+                check["check_identity_vectors"](args, "image", base / "lean", "lib")
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][-3:], list(map(str, paths)))
 
     def test_derive_keys_requires_all_six_calls_in_the_identity_scope(self):
         registered = check["read_claims"](ROOT)

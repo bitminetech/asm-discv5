@@ -1224,7 +1224,7 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
         # Signing reference support has no native claim yet. Import its root
         # explicitly so the kernel can reach every supporting declaration.
         if "Reference.Discv5IDSign" in supporting:
-            targets.extend(("ImportedProofs.Secp256k1Sign.Record", "Discv5.RecordBuild.signed_record"))
+            targets.extend(("ImportedProofs.Secp256k1Sign.Changes", "Discv5.RecordBuild.built"))
         for claim in target_claims:
             if packet_encoder(claim) or claim["function"] == "discv5_handle_message":
                 for leaf in IMPORTED["import_leaves"](imported_call(claim)):
@@ -1331,7 +1331,7 @@ def identity_support_plan(trusted, registered):
     # registered. Replay its support without issuing any extra equal receipt.
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild", "Proofs.Discv5RecordBuild"))
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
-                  for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge", "Record"))
+                  for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round", "Bridge", "Record", "Changes"))
     for module in shared:
         source = trusted / "lean" / module_path(module)
         if not source.is_file() or source.is_symlink():
@@ -1355,12 +1355,13 @@ def check_identity_vectors(args, image, lean, lean_path):
     fixture = args.id_verify_vectors
     if fixture is None:
         return
-    if lean_path is None or not fixture.is_file() or fixture.stat().st_size == 0:
-        raise ValueError("identity vectors require the pinned proof overlay and a nonempty fixture")
+    fixtures = (fixture, fixture.with_name("init.bin"), fixture.with_name("step.bin"))
+    if lean_path is None or any(not f.is_file() or f.stat().st_size == 0 for f in fixtures):
+        raise ValueError("identity vectors require the pinned proof overlay and nonempty handshake, init and step fixtures")
     runner = args.trusted / "tests/runner/lean/IDVerifyVectors.lean"
     command = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro"), (fixture.parent, "ro")))
     subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
-                              str(lean), "-DwarningAsError=true", STACK, "--run", str(runner), str(fixture)],
+                              str(lean), "-DwarningAsError=true", STACK, "--run", str(runner), *map(str, fixtures)],
                    check=True)
 
 

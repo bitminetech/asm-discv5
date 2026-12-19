@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1Sign.Changes
 import Reference.Discv5IDVerify
 import Reference.Discv5IDSign
 import Reference.Discv5DeriveKeys
@@ -118,12 +119,142 @@ private def runCases (bytes : ByteArray) : Except String (Nat × Nat × Nat) := 
     throw "no identity signing vectors"
   return (checked, derived, signed)
 
+namespace Records
+open EthLibIdentity.Cryptography.Secp256k1
+open Discv5.RecordBuild
+open Discv5.EntrySet (Entry)
+
+private def blob (c : Cursor) : Except String (ByteArray × Cursor) := do
+  let (n,c) ← number c
+  let (bytes,c) ← take c n
+  return (⟨bytes.toArray⟩,c)
+
+private def endpoint (port family : Nat) (addr : Vector UInt8 16) : List Entry :=
+  match family with
+  | 4 => Discv5.SetEndpoint.ipv4Entries (addr.take 4) (UInt16.ofNat port)
+  | 6 => Discv5.SetEndpoint.ipv6Entries addr (UInt16.ofNat port)
+  | _ => []
+
+private def config (c : Cursor) : Except String (Option (Fn × Discv5.RecordBuild.Input) × Cursor) := do
+  let (key,c) ← take c 32
+  let (seq,c) ← number c
+  let (port,c) ← number c
+  let (family,c) ← number c
+  let (addr,c) ← take c 16
+  unless port < 65536 && (family == 0 || family == 4 || family == 6) do
+    throw "bad record config"
+  let scalar := ofBytesBE key.toList
+  if h : 0 < scalar ∧ scalar < Fn.modulus then
+    let d : Fn := ⟨scalar,h.2⟩
+    return (some (d,initial d (UInt64.ofNat seq) (endpoint port family addr)),c)
+  return (none,c)
+
+private def initCase (label : String) (c : Cursor) : Except String Cursor := do
+  let (cfg,c) ← config c
+  let (status,c) ← number c
+  let (expected,c) ← blob c
+  match cfg with
+  | none =>
+    unless status == 2 && expected.size == 0 do throw s!"{label}: invalid-key result differs"
+  | some (d,x) =>
+    let .ok (some wire) := build x d | throw s!"{label}: initial record failed"
+    unless status == 0 && expected == wire do throw s!"{label}: initial record differs"
+  return c
+
+private def writes (event : ByteArray) : Except String (Option (List Entry)) := do
+  let (size,c) ← number ⟨event,0⟩
+  let (kind,c) ← number c
+  unless size == event.size do throw "invalid record-event fixture size"
+  match kind with
+  | 4 =>
+    let (port,c) ← number c
+    let (family,c) ← number c
+    let (addr,_) ← take c 16
+    if size != 48 || port ≥ 65536 || (family != 4 && family != 6) then return none
+    return some (endpoint port family addr)
+  | 5 =>
+    let (n,c) ← number c
+    let (key,c) ← take c 16
+    let (m,c) ← number c
+    if n == 0 || n > 16 || m > 64 || size != (48 + m + 7) / 8 * 8 then return none
+    let (value,_) ← take c m
+    let bytes := key.toList.take n
+    if Discv5.OwnedKey.ownedKeys.contains (bytes.map UInt8.toBitVec) then return none
+    return some [⟨bytes,value.toList⟩]
+  | _ => throw "unexpected event in record fixture"
+
+private def steps (label : String) (c : Cursor) : Except String (Nat × Cursor) := do
+  let (cfg,c) ← config c
+  let some (d,start) := cfg | throw s!"{label}: invalid step key"
+  let (n,c) ← number c
+  let mut current := start
+  let mut cursor := c
+  for i in [:n] do
+    let (event,c) ← blob cursor
+    let (status,c) ← number c
+    let (record,c) ← blob c
+    cursor := c
+    match ← writes event with
+    | none =>
+      unless status == 3 && record.size == 0 do throw s!"{label}/{i}: invalid-event result differs"
+    | some entries =>
+      let .ok (after,out) := change current d entries | throw s!"{label}/{i}: signing failed"
+      unless status == 0 && record == out.getD .empty do throw s!"{label}/{i}: changed ENR differs"
+      current := after
+  return (n,cursor)
+
+/-- Only the local record cases supply signed ENR expectations. Check the
+    framing of all other step cases so no later record case is skipped. -/
+private def skipStep (kind : Nat) (c : Cursor) : Except String Cursor := do
+  match kind with
+  | 2 => return (← take c 96).2
+  | 3 => return (← take c 32).2
+  | 4 => return (← take c 64).2
+  | 5 =>
+    let (n,c) ← number (← take c 112).2
+    let mut cursor := c
+    for _ in [:n] do
+      let (_,c) ← blob (← take cursor 32).2
+      cursor := (← take c 8).2
+    let (count,c) ← number cursor
+    return (← take c (80 * count)).2
+  | _ => throw s!"unknown step kind {kind}"
+
+def check (bytes : ByteArray) (kind : Nat) : Except String Nat := do
+  let (magic,c) ← take ⟨bytes,0⟩ 8
+  unless (⟨magic.toArray⟩ : ByteArray) == "DISCV5V1".toUTF8 do throw "invalid record fixture header"
+  let (n,c) ← number c
+  let mut cursor := c
+  let mut total := 0
+  for _ in [:n] do
+    let (tag,c) ← number cursor
+    let (label,c) ← name c
+    unless tag == kind do throw s!"{label}: unexpected record fixture kind {tag}"
+    if tag == 7 then
+      cursor ← initCase label c
+      total := total + 1
+    else
+      let (sub,c) ← number c
+      if sub == 1 then
+        let (count,stop) ← steps label c
+        cursor := stop
+        total := total + count
+      else cursor ← skipStep sub c
+  unless cursor.offset == bytes.size && total > 0 do throw "incomplete record fixtures"
+  return total
+
+end Records
+
 def main (args : List String) : IO UInt32 := do
-  let [path] := args | throw (IO.userError "usage: lean --run IDVerifyVectors.lean HANDSHAKE_BIN")
+  let [path,initPath,stepPath] := args | throw (IO.userError "usage: lean --run IDVerifyVectors.lean HANDSHAKE_BIN INIT_BIN STEP_BIN")
   match runCases (← IO.FS.readBinFile path) with
   | .ok (checked, derived, signed) =>
     IO.println s!"PASS Lean discv5_id_sign reference: {signed} vectors"
     IO.println s!"PASS Lean discv5_id_verify: {checked} vectors"
     IO.println s!"PASS Lean discv5_derive_keys: {derived} vectors"
+    for (file,kind) in [(initPath,7),(stepPath,8)] do
+      match Records.check (← IO.FS.readBinFile file) kind with
+      | .ok count => IO.println s!"PASS Lean ENR reference: {count} checks from {file}"
+      | .error message => throw (IO.userError message)
     return 0
   | .error message => throw (IO.userError message)
