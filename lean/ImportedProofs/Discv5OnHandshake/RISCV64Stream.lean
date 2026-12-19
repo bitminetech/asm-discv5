@@ -55,7 +55,8 @@ variable {p : Placement} {linked : LinkedImage} {l : Layout} {code : Word → Pr
 inductive Event where
   | native (ops : List Access)
   | probe (ops : List ChallengeFind.RISCV64.Access)
-  | decode (ops : ENRDecode.RISCV64.Trace)
+  /-- Uninstrumented Sail retirements. The audit supplies the full decoder trace. -/
+  | decode (steps : Nat)
   | equal (ops : List Model.ByteEqual.RISCV64.Observation)
   | node (ops : List NodeFind.RISCV64.Access)
   | verify (ops : List Crypto.RISCV64.Access) (count : Nat)
@@ -79,12 +80,11 @@ inductive Step (c : Driver p linked l code d b initial) (i : Input) :
   | probe {s t ys}
       (path : ChallengeFind.RISCV64.Completed (childPC (MessageDecrypt.RISCV64.handshakeAddress linked) (targetChild .probe)) s t ys) :
       Step c i (.child .probe) s (.probe ys) t
-  | decode {s t ys out} (x : ENRDecode.RISCV64.Lane c.record (recordList i) 10240)
-      (entryState : x.start = s)
-      (entry : Nonempty (ENRDecode.RISCV64.Entry x))
-      (idle : ∀ k, x.env k = none)
-      (path : x.Scheduled 0 ys t out) :
-      Step c i (.child .decode) s (.decode ys) t
+  | decode {s t n}
+      (path : ENRDecode.RISCV64.Retired
+        (sitePC (MessageDecrypt.RISCV64.handshakeAddress linked) (resumeSite .decode)) s n t)
+      (returned : t.regs.get? .PC = some (sitePC (MessageDecrypt.RISCV64.handshakeAddress linked) (resumeSite .decode))) :
+      Step c i (.child .decode) s (.decode n) t
   | equal {s t ys}
       (path : Requirements.ByteEqual.RISCV64.Completed s t ys) :
       Step c i (.child .equal) s (.equal ys) t

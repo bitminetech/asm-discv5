@@ -49,10 +49,13 @@ inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
       (work : q.work = l.scratch.base)
       (entryState : x.start = s)
       (entry : Nonempty (ENRDecode.RISCV64.Entry x))
+      (zero : x.s.regs[0] = 0#64) (ram : x.ram = decoderRAM l p)
       (idle : ∀ k, x.env k = none)
       (path : x.Scheduled 0 ys t out)
+      (done : ENRDecode.RISCV64.Finished x t out)
+      (retired : ENRDecode.RISCV64.Retired (x.s.reg 1) x.start ys.steps t)
       (limit : ys.steps ≤ ENRDecode.RISCV64.decoderBound c.record) :
-      Audit c i (.child .decode) s (.decode ys) t
+      Audit c i (.child .decode) s (.decode ys.steps) t
   | equal {s t ys q}
       (call : AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q .equal s)
       (work : q.work = l.scratch.base)

@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnHandshake.RISCV64RecordWitness
 import ImportedProofs.Discv5OnHandshake.RISCV64RecordResult
 import ImportedProofs.Discv5OnAddNode.RISCV64DecoderRun
 import Equal.Discv5ENRDecodeRISCV64
@@ -33,12 +34,13 @@ theorem record_run (site : AtChild base l q .decode u) (v : l.Valid msg)
     ∃ (x : Lane linked (recordList i) 10240) (t : Machine) (trace : Trace) (cpu : CPU),
       x.start = u ∧ Nonempty (Entry x) ∧ x.s.regs[0] = 0#64 ∧ x.ram = decoderRAM l p ∧
       (∀ j, x.env j = none) ∧ x.Scheduled 0 trace t cpu ∧ Finished x t cpu ∧
+      ENRDecode.RISCV64.Retired (x.s.reg 1) x.start trace.steps t ∧
       trace.steps ≤ decoderBound linked ∧ Resume base l q .decode t ∧ fixedRegs t = fixedRegs u ∧
       t.regs.get? .x10 = some (cpu.reg 10) ∧ RecordResult l i (cpu.reg 10) (ramView p t) ∧
       RecordFrame l (ramView p u) (ramView p t) := by
   obtain ⟨x,⟨entry⟩,zeroSlot,rfl,ram,idle,ret,sp,out,back,_,_,_⟩ :=
     record_invocation site v work dec rawAt header m even
-  obtain ⟨trace,t,cpu,path,done,bound⟩ := entry.complete 0
+  obtain ⟨trace,t,cpu,path,done,retired,bound⟩ := entry.physical idle
   obtain ⟨reg,result⟩ := record_result (x := x) (p := p) v dec.record_size.2 done.live.view out
     (fun a hit => back a (.inr (.inl hit))) done.published
   have stack : (t.regs.get? .x2).map id = some (cpu.reg 2) := done.live.view.regs.gprs 2
@@ -76,7 +78,7 @@ theorem record_run (site : AtChild base l q .decode u) (v : l.Valid msg)
       rw [Option.map_id,done.kept 20 (by decide)] at after
       rw [Option.map_id] at before
       exact after.trans before.symm
-  refine ⟨x,t,trace,cpu,rfl,⟨entry⟩,zeroSlot,ram,idle,path,done,bound,abi.resume arch site,
+  refine ⟨x,t,trace,cpu,rfl,⟨entry⟩,zeroSlot,ram,idle,path,done,retired,bound,abi.resume arch site,
     Prod.ext ?_ ?_,reg,result,?_⟩
   · have before : (x.start.regs.get? .x3).map id = some (x.s.reg 3) := entry.view.regs.gprs 3
     have after : (t.regs.get? .x3).map id = some (cpu.reg 3) := done.live.view.regs.gprs 3
