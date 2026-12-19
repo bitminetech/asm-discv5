@@ -56,6 +56,10 @@ structure Host (c : Driver l code d b initial) (i : Input) : Prop where
     CopyHost initial.pc l side s
   keys : ∀ s q, Visited c i s → AtChild initial.pc l q .derive s →
     ∃ g, DeriveKeys.ARM64.KeyHost c.derive s g
+  images : MessageDecrypt.ARM64.ImageLayout
+        (MessageDecrypt.ARM64.imageAt (childPC initial.pc (targetChild .openMessage))
+        c.decryptCopy c.gcm c.decryptCalls)
+        (sitePC initial.pc (resumeSite .openMessage))
   decrypt : ∀ s q, Visited c i s → AtChild initial.pc l q .openMessage s →
     MessageDecrypt.ARM64.HandshakeOpenHost (childPC initial.pc (targetChild .openMessage))
       c.decryptCopy c.gcm c.decryptCalls s l

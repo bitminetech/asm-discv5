@@ -44,6 +44,10 @@ structure Host (c : Driver auth l code d b initial) (i : Input) : Prop where
     ∃ g, CopyHost initial.rip l side g s
   keys : ∀ s q, Visited c i s → AtChild initial.rip l q .derive s →
     ∃ g, DeriveKeys.X86_64.KeyHost c.derive s g
+  images : MessageDecrypt.X86_64.ImageLayout
+        (MessageDecrypt.X86_64.fullFamily (childPC initial.rip (targetChild .openMessage))
+        c.decryptCopy c.gcm c.copyWord c.gcmWord)
+        (sitePC initial.rip (resumeSite .openMessage))
   decrypt : ∀ s q, Visited c i s → AtChild initial.rip l q .openMessage s →
     MessageDecrypt.X86_64.HandshakeOpenHost (childPC initial.rip (targetChild .openMessage))
       c.decryptCopy c.gcm c.copyWord c.gcmWord c.openAuthority s l (packetList i c.offset)
