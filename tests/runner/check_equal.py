@@ -742,7 +742,7 @@ def encoder_caller(claim):
                                  "discv5_request_start", "discv5_requests_resend", "discv5_lookup_advance",
                                  "discv5_lookup_start", "discv5_request_end", "discv5_on_findnode",
                                  "discv5_on_pong", "discv5_on_nodes", "discv5_timers", "discv5_handle_message",
-                                 "discv5_on_message_packet"}
+                                 "discv5_on_message_packet", "discv5_on_handshake"}
 
 
 def enr_caller(claim):
@@ -755,10 +755,10 @@ def owned_claims(claims, scope):
     if scope in ENCODE_SCOPES:
         return [claim for claim in claims if claim["isa"] == ENCODE_SCOPES[scope]
                 and (packet_encoder(claim) or encoder_caller(claim)) and claim["function"] not in
-                ("discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet")]
+                ("discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet", "discv5_on_handshake")]
     if scope in ENR_SCOPES:
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
-                and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet") or enr_caller(claim))]
+                and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet", "discv5_on_handshake") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
         return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_derive_keys")
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
@@ -901,6 +901,7 @@ def build_expected(trusted, claims):
     imported_claims = [claim for claim in claims if imported_call(claim)]
     challenge_isas = {claim["isa"] for claim in claims if challenge_new(claim)}
     send_isas = {claim["isa"] for claim in claims if encoder_caller(claim)}
+    handshake_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_handshake"}
     packet_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_on_message_packet"}
     dispatch_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_handle_message"}
     timer_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_timers"}
@@ -930,7 +931,8 @@ def build_expected(trusted, claims):
             lookup_start=encoder["isa"] in lookup_start_isas, request_end=encoder["isa"] in request_end_isas,
             on_findnode=encoder["isa"] in on_findnode_isas, on_pong=encoder["isa"] in on_pong_isas,
             on_nodes=encoder["isa"] in on_nodes_isas, timers=encoder["isa"] in timer_isas,
-            dispatch=encoder["isa"] in dispatch_isas, on_packet=encoder["isa"] in packet_isas)
+            dispatch=encoder["isa"] in dispatch_isas, on_packet=encoder["isa"] in packet_isas,
+            handshake=encoder["isa"] in handshake_isas)
         targets.update(native)
     for caller in callers:
         # Prepare the native wrapper and its local callees with Lake. Only
@@ -1630,6 +1632,7 @@ def issue(args):
                 record_path=(identity_providers[claim["isa"]][0] if claim["isa"] in on_nodes else None),
                 message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims),
                 reply=any(c["function"] == "discv5_reply" and c["isa"] == claim["isa"] for c in claims),
+                handshake=any(c["function"] == "discv5_on_handshake" and c["isa"] == claim["isa"] for c in claims),
                 on_packet=any(c["function"] == "discv5_on_message_packet" and c["isa"] == claim["isa"] for c in claims),
                 dispatch=any(c["function"] == "discv5_handle_message" and c["isa"] == claim["isa"] for c in claims),
                 timers=any(c["function"] == "discv5_timers" and c["isa"] == claim["isa"] for c in claims),

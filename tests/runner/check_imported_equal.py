@@ -1597,7 +1597,7 @@ def ping_load_be_sources(trusted, root):
     return sources
 
 
-def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False, timers=False, dispatch=False, on_packet=False):
+def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, on_nodes=False, timers=False, dispatch=False, on_packet=False, handshake=False):
     """Collect the pinned encoder imports for scheduling in the joint environment.
 
     The parser is only a scheduler. Lean checks the actual imports and the
@@ -1610,6 +1610,15 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
     joint = set()
+    if handshake:
+        if not (dispatch and on_nodes):
+            raise ValueError("OnHandshake needs the joint record and handler providers")
+        todo.append(f"Requirements.Discv5OnHandshake{arch}")
+        joint.update(("Reference.Discv5OnHandshake", f"Equal.Discv5IDVerify{arch}",
+                      f"Equal.Discv5DeriveKeys{arch}"))
+        joint.update(f"{group}.Discv5{name}{arch}" for group in ("Equal", "Requirements")
+                     for name in ("HandleMessage", "MessageDecrypt"))
+        supplier.add({"arm64": GCM_ARM64, "x86_64": GCM_X86, "riscv64": GCM_RISCV64}[isa]["module"])
     if on_packet:
         if not dispatch:
             raise ValueError("OnMessagePacket needs the authenticated message dispatcher")
@@ -1729,6 +1738,13 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
                          "Requirements.Discv5ENRDecode", "Requirements.Discv5NodesRecord",
                          "Equal.Discv5ENRDecode", "Equal.Discv5NodesRecord")
         for name in imports:
+            # The record provider also owns the pinned identity, ECDH and HKDF
+            # dependencies. Compile their equal roots here against that provider.
+            if handshake and name.startswith(("Proofs.Discv5DeriveKeys", "Proofs.Discv5IDVerify",
+                                              "Requirements.Discv5DeriveKeys", "Requirements.Discv5IDVerify",
+                                              "Reference.Discv5DeriveKeys", "Reference.Discv5IDVerify",
+                                              "ImportedProofs.Secp256k1")):
+                continue
             if on_nodes and module.startswith(record_layers) and not name.startswith(record_layers):
                 continue
             if dispatch and name.startswith("ImportedProofs.Discv5RLPDecode."):
@@ -1775,7 +1791,7 @@ def include_record_provider(mixed, record_path, isa):
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False, dispatch=False, on_packet=False):
+                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False, dispatch=False, on_packet=False, handshake=False):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1809,7 +1825,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes,
                                          pack=pack, requests=requests, lookup=lookup, lookup_start=lookup_start, request_end=request_end,
                                          on_findnode=on_findnode, on_pong=on_pong, on_nodes=record_path is not None,
-                                         timers=timers, dispatch=dispatch, on_packet=on_packet)
+                                         timers=timers, dispatch=dispatch, on_packet=on_packet, handshake=handshake)
         if message:
             sha = check_message_sha(crypto, isa)
             supplier.add(sha["module"])
@@ -1962,15 +1978,17 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             ("RequestStart", requests), ("RequestsResend", requests), ("LookupAdvance", lookup),
             ("LookupStart", lookup_start), ("RequestEnd", request_end), ("OnFindNode", on_findnode),
             ("OnPong", on_pong), ("Timers", timers), ("HandleMessage", dispatch),
-            ("OnMessagePacket", on_packet), ("OnNodes", record_path is not None)) if enabled]
-        if on_packet:
+            ("OnMessagePacket", on_packet), ("OnHandshake", handshake), ("OnNodes", record_path is not None)) if enabled]
+        for consumer_name, enabled in (("OnMessagePacket", on_packet), ("OnHandshake", handshake)):
+            if not enabled:
+                continue
             opener = {"arm64": GCM_ARM64, "x86_64": GCM_X86, "riscv64": GCM_RISCV64}[isa]
             if opener["revision"] != spec["revision"]:
                 raise ValueError("packet open and seal require one pinned supplier")
             subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
                                            lean_path, upstream, path, opener["module"],
                                            opener.get("checkedRoot", opener["theorem"]), opener["requirements"],
-                                           f"Requirements.Discv5OnMessagePacket{isa.upper()}"], check=True)
+                                           f"Requirements.Discv5{consumer_name}{isa.upper()}"], check=True)
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
         for name in consumers:

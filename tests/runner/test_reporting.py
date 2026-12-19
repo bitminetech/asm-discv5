@@ -744,7 +744,7 @@ class Reporting(unittest.TestCase):
             claimed = check["owned_claims"](registered, scope)
             self.assertEqual({c["function"] for c in claimed},
                              {"discv5_enr_decode", "discv5_on_add_node", "discv5_nodes_record", "discv5_on_nodes",
-                              "discv5_handle_message", "discv5_on_message_packet"})
+                              "discv5_handle_message", "discv5_on_message_packet", "discv5_on_handshake"})
             caller, = (c for c in claimed if c["function"] == "discv5_on_add_node")
             record, = (c for c in claimed if c["function"] == "discv5_nodes_record")
             receive, = (c for c in claimed if c["function"] == "discv5_on_nodes")
@@ -763,6 +763,15 @@ class Reporting(unittest.TestCase):
                 check["imported_call"]({**dispatch, "localCalls": dispatch["localCalls"][:-1]})
             with self.assertRaisesRegex(ValueError, "exact decoder"):
                 check["imported_call"]({**dispatch, "importedCall": None})
+            handshake, = (c for c in claimed if c["function"] == "discv5_on_handshake")
+            self.assertEqual(handshake["executableExtent"], {"arm64": 424, "x86_64": 433, "riscv64": 416}[isa])
+            self.assertEqual([c["function"] for c in handshake["localCalls"]],
+                             ["discv5_challenge_find", "discv5_enr_decode", "discv5_equal", "discv5_node_find",
+                              "discv5_id_verify", "discv5_copy", "discv5_copy", "discv5_derive_keys",
+                              "discv5_message_decrypt", "discv5_session_put", "discv5_node_add",
+                              "discv5_handle_message"])
+            with self.assertRaisesRegex(ValueError, "joint record"):
+                plan(ROOT, isa, handshake=True)
             packet, = (c for c in claimed if c["function"] == "discv5_on_message_packet")
             self.assertEqual([call["function"] for call in packet["localCalls"]],
                              ["discv5_session_find", "discv5_message_decrypt", "discv5_handle_message",
@@ -772,7 +781,12 @@ class Reporting(unittest.TestCase):
                 plan(ROOT, isa, on_packet=True)
             _, _, full = plan(ROOT, isa, message=True, reply=True, ping=True, talk=True, nodes=True,
                               pack=True, requests=True, lookup=True, request_end=True, on_nodes=True,
-                              on_findnode=True, on_pong=True, dispatch=True, on_packet=True)
+                              on_findnode=True, on_pong=True, dispatch=True, on_packet=True, handshake=True)
+            self.assertIn(handshake["expectedModule"], full)
+            self.assertNotIn(handshake["proofModule"], full)
+            for child in ("IDVerify", "DeriveKeys"):
+                self.assertIn(f"Equal.Discv5{child}{isa.upper()}", full)
+                self.assertNotIn(f"Requirements.Discv5{child}{isa.upper()}", full)
             self.assertIn(packet["expectedModule"], full)
             self.assertNotIn(packet["proofModule"], full)
             for name in ("MessageDecrypt", "ChallengeNew", "SendWhoareyou", "HandleMessage"):
@@ -870,6 +884,7 @@ class Reporting(unittest.TestCase):
         self.assertTrue(all(c["isa"] == "x86_64" for c in scoped))
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_on_handshake", "discv5_id_verify", "discv5_derive_keys", "discv5_session_put",
                           "discv5_on_message_packet", "discv5_message_decrypt", "discv5_challenge_new",
                           "discv5_challenge_find", "discv5_send_whoareyou",
                           "discv5_handle_message", "discv5_reqid_out", "discv5_rlp_bytes", "discv5_nodes_pack",
@@ -908,6 +923,7 @@ class Reporting(unittest.TestCase):
         self.assertTrue(all(c["isa"] == "riscv64" for c in scoped))
         self.assertEqual({c["function"] for c in scoped},
                          {"discv5_enr_decode", "discv5_load_be", "discv5_zero", "discv5_copy",
+                          "discv5_on_handshake", "discv5_id_verify", "discv5_derive_keys", "discv5_session_put",
                           "discv5_on_message_packet", "discv5_message_decrypt", "discv5_challenge_new",
                           "discv5_challenge_find", "discv5_send_whoareyou",
                           "discv5_handle_message", "discv5_reqid_out", "discv5_rlp_bytes", "discv5_nodes_pack",

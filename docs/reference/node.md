@@ -2951,14 +2951,24 @@ discv5_on_handshake(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Supply an aligned, exclusively owned `StepScratch` of at least 65,536 bytes, its live 245,392-byte state, an action queue with valid capacity and used count, and a private stack with room for nested calls. Establish accessible extents independently of untrusted headers. Keep writable storage separate from code and concurrent operations.
+- Provide a decoded handshake packet with its matching header at scratch offset 136, packet ByteList at offset 8,080, sender, endpoint, recipient and clock sample. The embedded record, ID proof, ephemeral key and encrypted message may all be invalid.
+- Establish the core ABI, loaded images, memory grants and the challenge, peer, session, routing, random and reply invariants. Supply a consistent handler directory for either a cached peer or the routing update resulting from a checked record. Retain ownership through return and account for any published actions.
+- Control preparation and invocation timing. Keep private scalars, session keys, rejected plaintext, temporary data, volatile registers and stack private. Supply the public parser context and ENR transport bytes. The public inputs and permitted disclosures are listed in the [proof boundary](../models/on-handshake.md).
+
 ### Function does
 
-- Takes the public key from the record in the packet (its node ID must match), else from the table.
-- Checks the ID proof with `discv5_id_verify` and opens the message with the derived keys.
-- Then stores the session, uses up the challenge, adds a record from the packet to the table, and handles the message.
+- Scans for a live challenge matching the sender and endpoint, clearing expired timestamps. A missing challenge ends processing.
+- Checks a supplied record and matches its node ID to the sender. Only an absent record selects the cached peer lookup.
+- Checks the identity proof, derives the responder keys and authenticates the encrypted message. On rejection, preserves the action queue and all state except the challenge scan timestamps.
+- On acceptance, installs the session, consumes the selected challenge, submits any supplied record to the routing table and dispatches the authenticated plaintext. These changes survive rejection of a malformed message body by the handler.
 
 ### Function never
 
+- Publishes a session, consumes a live challenge or dispatches a message before authentication succeeds.
+- Falls back to a cached peer after rejecting a supplied record.
 - Makes an OS call.
 
 ### Limits
@@ -2971,6 +2981,13 @@ discv5_on_handshake(scratch) -> nothing
 - Symbol: `discv5_on_handshake`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+- [ARM64 equal](../../lean/Requirements/Discv5OnHandshakeARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5OnHandshakeX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5OnHandshakeRISCV64.lean) covers Linux.
+- [Proof boundary and trusted tools](../models/on-handshake.md)
 
 ## Function `discv5_on_datagram`
 

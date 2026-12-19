@@ -155,7 +155,8 @@ def main (args : List String) : IO Unit := do
   let riscvCTR := module.toName == `Proofs.AES128CTR.RISCV64WrapperBaseline
   -- Both packet consumers use the supplier's ByteOrder module. Compare the
   -- complete upstream AES closure, including the byte decoder, in that provider.
-  let packetOpen := riscvGCM && expectedModules == ["Requirements.Discv5OnMessagePacketRISCV64"]
+  let packetOpen := riscvGCM && (expectedModules == ["Requirements.Discv5OnMessagePacketRISCV64"] ||
+    expectedModules == ["Requirements.Discv5OnHandshakeRISCV64"])
   let exactPacket := packetOpen || (riscvCTR && expectedModules == ["Requirements.Discv5PacketEncodeRISCV64"])
   let riscvAES := (riscvGCM || riscvCTR) && !exactPacket
   let localByteOrder ← if riscvKeccak || riscvAES then

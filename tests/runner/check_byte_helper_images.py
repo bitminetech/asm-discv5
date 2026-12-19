@@ -228,7 +228,8 @@ def relocate_text(body, address, isa, symbols, relocations, calls, translate=Non
             intel = kind == "R_X86_64_PLT32"
             callee = calls.get(site - address - int(intel))
             if (not elf or isa != ("x86_64" if intel else "arm64")
-                or callee not in {"discv5_enr_decode", "discv5_packet_encode", "discv5_message_decrypt"}
+                or callee not in {"discv5_enr_decode", "discv5_packet_encode", "discv5_message_decrypt",
+                                  "discv5_id_verify", "discv5_derive_keys"}
                 or target != callee + ("-0x4" if intel else "")
                 or relocations.count((site, kind, target)) != 1):
                 raise ValueError(f"unexpected ELF direct call at {site:#x} to {target}")
