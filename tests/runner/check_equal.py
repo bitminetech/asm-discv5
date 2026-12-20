@@ -1609,6 +1609,10 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordRun": ("Resources.paired", "Resources.run"),
+        "RecordPath": ("SignRetired.finish", "Finish.public", "Execution.exit_path"),
+        "RecordFront": ("Resources.front", "Resources.decline", "Front.public"),
+        "RecordBefore": ("BeforeAssets.separate", "BeforeAssets.seed", "BeforeAssets.payload"),
         "RecordContentEntry": ("PayloadRun.enclose", "Resumption.tail"),
         "RecordSignatureEntry": ("HelperPlatform.sig_loan", "signature_site", "HelperPlatform.signature"),
         "RecordCopyEntry": ("Exclusive.region", "HelperPlatform.copy", "HelperPlatform.body", "HelperPlatform.publish"),
