@@ -1415,6 +1415,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSignedRun": ("Resumption.produce", "Resumption.finish"),
+        "RecordResumption": ("Issued.retire", "Resumption.failed", "Resumption.success"),
         "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
         "RecordSignInvocation": ("SignPosition.front", "SignPosition.invocation"),
         "RecordSignLoader": ("SignGrant.constant_read", "SignPosition.literal_clear", "SignPosition.loader"),
@@ -1482,6 +1484,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSignedRun": ("Resumption.produce", "Resumption.finish"),
+        "RecordResumption": ("Issued.retire", "Resumption.failed", "Resumption.success"),
         "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
         "RecordSignInvocation": ("SignPosition.front", "SignPosition.invocation"),
         "RecordSignLoader": ("SignGrant.constant_read", "SignPosition.literal_clear", "SignPosition.loader"),
@@ -1552,6 +1556,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSignedRun": ("Resumption.produce", "Resumption.finish"),
+        "RecordResumption": ("Issued.retire", "Resumption.failed", "Resumption.success"),
         "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
         "RecordSignInvocation": ("SignPosition.front", "SignPosition.invocation", "SignImages.loaded"),
         "RecordSignLoader": ("SignGrant.constant_read", "SignPosition.literal_clear", "SignPosition.loader", "half_address"),
