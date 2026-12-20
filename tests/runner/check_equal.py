@@ -1395,6 +1395,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordLink": ("at_sequence", "AtSequence.same", "AtSequence.encode"),
+        "RecordSequence": ("encode_sequence", "sequence_trace"),
         "RecordEntry": ("open_frame", "read_word"),
         "RecordBytes": ("signature_encoding", "signature_access"),
         "RecordPair": ("response", "sign_pair"),
@@ -1402,6 +1404,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordLink": ("at_sequence", "AtSequence.same", "AtSequence.encode"),
+        "RecordSequence": ("encode_sequence", "sequence_trace"),
         "RecordEntry": ("entry_decode", "entry_effect"),
         "RecordBytes": ("signature_encoding", "signature_access"),
         "RecordPair": ("response", "sign_pair"),
@@ -1409,6 +1413,10 @@ RECORD_CALLS = {
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordLink": ("AtSequence.same", "AtSequence.encode"),
+        "RecordSequence": ("encode_sequence", "sequence_trace"),
+        "RecordUInt": ("sequence_geometry", "at_sequence", "AtSequence.entry"),
+        "RecordSaved": ("saved_slot", "saved_frame_keeps", "entry_sequence"),
         "RecordTrace": ("scalar_observations", "entry_observations", "opening_public", "entry_public"),
         "RecordStart": ("LogicalLocalPath.keeps", "CallerCode.call", "call_keeps_permissions", "begin_sequence"),
         "RecordStraight": ("straight_path", "entry_straight", "entry_data", "entry_loaded"),
