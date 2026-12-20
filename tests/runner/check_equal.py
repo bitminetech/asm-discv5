@@ -1532,6 +1532,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordPlatform": ("ListRun.platform", "AppendRun.platform", "HashRun.platform", "Front.platform", "Produced.platform", "Publication.platform", "RecordTail.platform", "status_platform", "Execution.platform"),
+        "RecordLeafPlatform": ("local_platform", "locate_platform", "branch_platform", "Transfer.platform", "FieldRun.platform", "Rounds.platform", "PayloadRun.platform"),
         "RecordConfidential": ("Resources.observed",),
         "RecordObserved": ("Observed.execution",),
         "RecordClosing": ("RecordTail.closing",),
@@ -1642,6 +1644,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordPlatform": ("Prefix.native", "Front.native", "Produced.native", "Publication.native", "RecordTail.native", "Execution.platform"),
         "RecordConfidential": ("Resources.observed",),
         "RecordObserved": ("Observed.execution",),
         "RecordClosing": ("RecordTail.closing",),
