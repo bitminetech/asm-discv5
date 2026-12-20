@@ -68,6 +68,7 @@ class Reporting(unittest.TestCase):
             self.assertIn("Proofs.Discv5IDVerifySupplierPublic", modules)
             self.assertIn("Proofs.Discv5DeriveKeysSupplierDisclosure", modules)
             self.assertIn("Models.Discv5IDSign", modules)
+            self.assertIn("Models.Discv5IDSignArchive", modules)
             self.assertIn("ImportedProofs.Secp256k1Sign.WrapperInput", modules)
             self.assertIn("Reference.Discv5RecordBuild", modules)
             self.assertIn("Proofs.Discv5RecordBuild", modules)
@@ -76,6 +77,35 @@ class Reporting(unittest.TestCase):
                          "SupplierCurve", "SupplierNonce", "SupplierScan", "SupplierResult",
                          "SupplierPublish", "SupplierMemory", "Payload"):
                 self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
+
+    def test_riscv_sign_archive_rejects_wrong_fetch_padding_and_relocations(self):
+        checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
+        start = 0x1a8
+        table = ("000001a8 T discv5_id_sign\n00000000 t .domain\n"
+                 "000001cc t .anchor\n00000230 t .restore\n")
+        expected = bytes(range(164))
+        image = b"discovery v5 identity proof".ljust(start, b"\0") + expected
+        pairs = [(0x24, "R_RISCV_PCREL_HI20", ".domain"),
+                 (0x28, "R_RISCV_PCREL_LO12_I", ".anchor"),
+                 (0x82, "R_RISCV_BRANCH", ".restore")]
+        pairs.extend((pc, "R_RISCV_CALL_PLT", "discv5_copy") for pc in (0x2e, 0x3c, 0x4a, 0x58))
+        pairs.extend(((0x6a, "R_RISCV_CALL_PLT", "discv5_hash"),
+                      (0x78, "R_RISCV_CALL_PLT", "crypto_secp256k1_sign")))
+        pairs.extend((pc, "R_RISCV_RELAX", "*ABS*") for pc in (0x24, 0x28, 0x2e, 0x3c, 0x4a, 0x58, 0x6a, 0x78))
+        relocs = [(start + pos, kind, target) for pos, kind, target in pairs]
+
+        def verify(data, entries):
+            checker["check_riscv_sign_object"]("test.a", table, 0, data, entries, expected)
+
+        verify(image, relocs)
+        for pos in (0, start + 1, start + 162, start + 163):
+            with self.subTest(offset=pos), self.assertRaises(ValueError):
+                verify(image[:pos] + bytes([image[pos] ^ 1]) + image[pos + 1:], relocs)
+        for index, (pc, kind, target) in enumerate(relocs):
+            with self.subTest(relocation=index), self.assertRaises(ValueError):
+                verify(image, relocs[:index] + [(pc + 2, kind, target)] + relocs[index + 1:])
+        with self.assertRaises(ValueError):
+            verify(image, relocs + [relocs[0]])
 
     def test_identity_vectors_require_local_record_inputs(self):
         with tempfile.TemporaryDirectory() as directory:

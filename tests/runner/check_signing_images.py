@@ -69,6 +69,7 @@ def read_models(path):
     expected = {(isa, name) for isa in SITES for name in IMAGES}
     expected.update((isa, "discv5_on_whoareyou.draw") for isa in SITES)
     expected.update((isa, f"discv5_id_sign.{layout}") for isa in SITES for layout in LAYOUTS[isa])
+    expected.add(("riscv64", "discv5_id_sign.archive"))
     require(set(result) == expected, "wrong signing image inventory")
     return result
 
@@ -78,7 +79,31 @@ def address(table, system, name):
     return TOOLS["symbol_address"](table, prefix + name)
 
 
-def archive_calls(archive, isa, system):
+def check_riscv_sign_object(archive, table, base, text, relocs, expected):
+    start = address(table, "linux", "discv5_id_sign")
+    off = start - base
+    require(len(expected) == 164 and off >= 0 and text[off:off + 164] == expected,
+            f"{archive}: wrong RISC-V IDSign object or fetch padding")
+    literal = b"discovery v5 identity proof"
+    require(off >= 0x1a8 and text[off - 0x1a8:off - 0x1a8 + len(literal)] == literal,
+            f"{archive}: wrong IDSign domain in object")
+    # Resolve local labels by address. The assembler can renumber temporary symbols.
+    actual = []
+    for pc, kind, target in relocs:
+        if start <= pc < start + 162:
+            if kind in ("R_RISCV_PCREL_HI20", "R_RISCV_PCREL_LO12_I", "R_RISCV_BRANCH"):
+                target = TOOLS["symbol_address"](table, target) - start
+            actual.append((pc - start, kind, target))
+    wanted = [(0x24, "R_RISCV_PCREL_HI20", -0x1a8),
+              (0x28, "R_RISCV_PCREL_LO12_I", 0x24), (0x82, "R_RISCV_BRANCH", 0x88)]
+    calls = (0x2e, 0x3c, 0x4a, 0x58, 0x6a, 0x78)
+    names = ("discv5_copy",) * 4 + ("discv5_hash", SIGN)
+    wanted.extend((pc, "R_RISCV_CALL_PLT", name) for pc, name in zip(calls, names, strict=True))
+    wanted.extend((pc, "R_RISCV_RELAX", "*ABS*") for pc in (0x24, 0x28, *calls))
+    require(sorted(actual) == sorted(wanted), f"{archive}: wrong IDSign relocations")
+
+
+def archive_calls(archive, isa, system, models):
     section = "__text" if system == "macos" else ".text"
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     require(members.count("discv5.o") == 1, f"{archive}: ambiguous core member")
@@ -88,6 +113,8 @@ def archive_calls(archive, isa, system):
         table = subprocess.check_output(["llvm-nm", "--defined-only", obj], text=True)
         relocs = TOOLS["text_relocations"](obj, section)
         base, text = TOOLS["text_bytes"](obj, section)
+    if isa == "riscv64":
+        check_riscv_sign_object(archive, table, base, text, relocs, models[isa, "discv5_id_sign.archive"])
     required = []
     placeholder = {"x86_64": "e800000000", "arm64": "00000094", "riscv64": "97000000e7800000"}[isa]
     for (name, op), (site, _) in zip(CALLERS, SITES[isa], strict=True):
@@ -201,6 +228,9 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
               else "linuxRunner" if isa == "riscv64" else "unixRunner")
     caller = "discv5_id_sign"
     start = address(table, system, caller)
+    if isa == "riscv64":
+        expected_pc = {"linuxNode": 0x42160, "linuxRunner": 0x463a0}[layout]
+        require(start == expected_pc, f"{binary}: wrong IDSign load address")
     wrapper = models[isa, f"{caller}.{layout}"]
     require(read(start, len(wrapper)) == wrapper, f"{binary}: different IDSign wrapper or fetch padding")
     offsets, delta = LOCAL[isa]
@@ -233,7 +263,7 @@ def check(build, source, models, isa):
         directory = build / f"{system}-{isa}"
         archive = directory / "libasm-discv5.a"
         entry = {"archive": sha256(archive.read_bytes()).hexdigest(),
-                 "relocations": archive_calls(archive, isa, system)}
+                 "relocations": archive_calls(archive, isa, system, models)}
         for exe in ("node", "runner"):
             binary = directory / (exe + (".exe" if system == "windows" else ""))
             entry[exe] = linked(binary, isa, system, models, source, signer, hmac, key, finish)

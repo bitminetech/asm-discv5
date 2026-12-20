@@ -848,6 +848,9 @@ def check_context(args, claims):
              ":(glob)lean/ImportedProofs/Secp256k1*/check_native.py",
              "lean/ImportedProofs/Discv5HKDFExtract/check-linked.py",
              ":(glob)lean/Proofs/Discv5DeriveKeys*.lean",
+             "tests/runner/check_signing_images.py", "tests/runner/lean/SigningImages.lean",
+             "lean/Models/Discv5IDSign.lean", "lean/Models/Discv5IDSignArchive.lean",
+             "lean/Models/Discv5OnWhoareyou.lean", ":(glob)lean/Proofs/Discv5OnWhoareyou*Draw.lean",
              "lean/Reference/Discv5IDSign.lean", "lean/ImportedProofs/Secp256k1Sign",
              "lean/Reference/Discv5RecordBuild.lean", "lean/Proofs/Discv5RecordBuild.lean",
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
@@ -1514,7 +1517,7 @@ def identity_support_plan(trusted, registered):
                                "Bridge", "Record", "Changes", "Outcome", "Selection",
                                "SupplierCurve", "SupplierNonce", "SupplierScan", "SupplierResult",
                                "SupplierPublish", "SupplierMemory", "WrapperInput", "Payload"))
-    shared.update(("Models.Discv5IDSign", "Models.Discv5OnWhoareyou"))
+    shared.update(("Models.Discv5IDSign", "Models.Discv5IDSignArchive", "Models.Discv5OnWhoareyou"))
     for isa in active:
         groups[isa].add(f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw")
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.{part}{isa.upper()}"

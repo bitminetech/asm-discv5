@@ -1,4 +1,4 @@
-import Models.Discv5IDSign
+import Models.Discv5IDSignArchive
 import Models.Discv5OnWhoareyou
 import Models.Secp256k1SignImage
 import Models.Secp256k1VerifyImage
@@ -24,6 +24,7 @@ private def emit (isa symbol : String) (image : Array UInt8) : IO Unit :=
   IO.println (isa ++ " " ++ symbol ++ " " ++ String.intercalate " " (image.toList.map toString))
 
 def main : IO Unit := do
+  emit "riscv64" "discv5_id_sign.archive" Discv5.IDSign.RISCV64.archiveBytes.toArray
   emit "x86_64" "discv5_on_whoareyou.draw" Discv5.OnWhoareyou.X86_64.gate
   emit "arm64" "discv5_on_whoareyou.draw" Discv5.OnWhoareyou.ARM64.gate
   emit "riscv64" "discv5_on_whoareyou.draw" Discv5.OnWhoareyou.RISCV64.gate
