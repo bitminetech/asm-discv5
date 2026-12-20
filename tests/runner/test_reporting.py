@@ -39,7 +39,9 @@ class Reporting(unittest.TestCase):
             self.assertIn("Models.Discv5OnWhoareyou", modules)
             self.assertEqual("ImportedProofs.Secp256k1Sign.LoanSail" in modules, isa == "riscv64")
             linux = "ImportedProofs.Secp256k1Sign.Linux"
-            self.assertEqual(linux + "Retire" in modules, isa == "riscv64")
+            for part in ("Retire", "MacDecode", "MacEntry", "MacKey", "MacFinish", "MacStep",
+                         "MacRetired", "MacRun", "SHAOffsets", "SHA"):
+                self.assertEqual(linux + part in modules, isa == "riscv64")
             actual = {module for module in modules if module.startswith(linux + "Part")}
             expected = {linux + f"Part{i}" for i in range(38)} if isa == "riscv64" else set()
             self.assertEqual(actual, expected)
