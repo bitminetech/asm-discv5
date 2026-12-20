@@ -1417,6 +1417,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordDigestAssets": ("DigestAssets.port", "DigestPosition.entry"),
         "RecordDigestPosition": ("Enclosed.digest_position", "DigestPosition.inside"),
         "RecordMountedEntry": ("Enclosed.mounted",),
         "RecordHashStorage": ("Enclosed.sign_storage",),
@@ -1496,6 +1497,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordDigestAssets": ("DigestPosition.link_inside", "DigestPosition.entry"),
         "RecordDigestPosition": ("caller_slot", "Enclosed.digest_position", "DigestPosition.inside"),
         "RecordMountedEntry": ("Enclosed.mounted",),
         "RecordHashStorage": ("HashRun.stable_bytes", "stable_view", "Enclosed.sign_storage"),
@@ -1578,6 +1580,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordKeccakAssets": ("DigestPosition.project", "KeccakAssets.port", "KeccakAssets.access"),
+        "RecordKeccakRegions": ("DigestPosition.frame", "DigestPosition.wrapper", "DigestPosition.memory", "keccak_stack_inside", "message_stored", "KeccakRegions.valid_call", "KeccakRegions.outer"),
         "RecordDigestPosition": ("Enclosed.digest_position", "DigestPosition.inside"),
         "RecordMountedEntry": ("retained_sail_text", "Enclosed.mounted"),
         "RecordHashStorage": ("Enclosed.sign_storage",),
