@@ -1417,6 +1417,10 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordRunBound": ("tail_limit", "status_limit", "Execution.bound"),
+        "RecordFrontBound": ("Front.bound",),
+        "RecordTailBound": ("Publication.bound", "RecordTail.bound"),
+        "RecordPayloadBound": ("PayloadRun.bound", "Enclosed.bound"),
         "RecordRun": ("Resources.paired", "Resources.run"),
         "RecordPath": ("pair_across", "Execution.exit_path", "Public.work"),
         "RecordFront": ("Resources.front", "Resources.decline", "Front.public"),
@@ -1514,6 +1518,10 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordRunBound": ("tail_limit", "status_limit", "Execution.bound"),
+        "RecordFrontBound": ("Front.bound",),
+        "RecordTailBound": ("Publication.bound", "RecordTail.bound"),
+        "RecordPayloadBound": ("PayloadRun.bound", "Enclosed.bound"),
         "RecordRun": ("Resources.paired", "Resources.run"),
         "RecordPath": ("pair_across", "Execution.exit_path", "Public.work"),
         "RecordFront": ("Resources.front", "Resources.decline", "Front.public"),
@@ -1609,6 +1617,10 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordRunBound": ("suffix_lengths", "tail_limit", "status_limit", "Execution.bound"),
+        "RecordFrontBound": ("HashRun.ticks", "prefix_lengths", "Front.bound"),
+        "RecordTailBound": ("Publication.bound", "RecordTail.bound"),
+        "RecordPayloadBound": ("PayloadRun.bound", "Enclosed.bound"),
         "RecordRun": ("Resources.paired", "Resources.run"),
         "RecordPath": ("SignRetired.finish", "Finish.public", "Execution.exit_path"),
         "RecordFront": ("Resources.front", "Resources.decline", "Front.public"),
