@@ -1417,6 +1417,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordContentTrace": ("Enclosed.public", "Enclosed.hash_public"),
         "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestAssets.port", "DigestPosition.entry"),
         "RecordDigestPosition": ("Enclosed.digest_position", "DigestPosition.inside"),
@@ -1498,6 +1499,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordContentTrace": ("Enclosed.public", "Enclosed.hash_public"),
         "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestPosition.link_inside", "DigestPosition.entry"),
         "RecordDigestPosition": ("caller_slot", "Enclosed.digest_position", "DigestPosition.inside"),
@@ -1582,6 +1584,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordContentTrace": ("Enclosed.public", "Enclosed.hash_public"),
         "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestPosition.loans", "DigestPosition.entry"),
         "RecordDigestFrame": ("DigestPosition.layout_eq", "DigestCopy.port", "Ready.hash_platform", "DigestPosition.geometry", "DigestPosition.slots"),
