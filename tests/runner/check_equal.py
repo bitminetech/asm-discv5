@@ -1389,6 +1389,8 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordResult": ("StateEffect.surround", "Buffer.of_bytes", "early_result", "signer_failed", "signer_output", "signed_result", "too_long", "commit_result"),
+    "RecordPublication": ("Buffer.byte", "StateKept.failed", "published_effect"),
     "RecordDigest": ("Buffer.packed", "content_digest"),
     "RecordBuffer": ("Buffer.join", "Buffer.keep", "Buffer.append", "Buffer.as_octets", "Buffer.next", "Buffer.content", "Buffer.signed"),
     "RecordPart": ("TableSlot.part", "Iteration.part", "StateInput.part", "octets_cons"),
