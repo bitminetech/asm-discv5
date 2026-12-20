@@ -3866,7 +3866,7 @@ LOCAL_FUNCTION discv5_on_whoareyou
     jne     9f
     STATE   %rbp
     lea     SC_HDR+DISCV5_HDR_HEADER+DISCV5_BL_FIXED(%r15), %r14
-1:  mov     %rbp, %rdi
+    mov     %rbp, %rdi
     SCR     %rsi, SC_EPH
     mov     $32, %edx
     call    discv5_random
@@ -3874,7 +3874,7 @@ LOCAL_FUNCTION discv5_on_whoareyou
     SCR     %rsi, SC_EPH+32
     CALL_GLOBAL crypto_secp256k1_public_key
     test    %rax, %rax
-    jnz     1b
+    jnz     9f                              /* one draw per challenge, request still waiting */
 
     /* Keys: the IDs are the local node's (initiator), then the remote's. */
     SCR     %rdi, SC_TMP
@@ -3894,7 +3894,7 @@ LOCAL_FUNCTION discv5_on_whoareyou
     test    %rax, %rax
     jnz     9f
     SCR     %r12, SC_HDR2
-    lea     DISCV5_ST_PRIVATE_KEY(%rbp), %rdi
+    mov     %rbp, %rdi                      /* DISCV5_ST_PRIVATE_KEY is at offset zero */
     mov     %r14, %rsi
     SCR     %rdx, SC_EPH+32
     mov     %rbx, %rcx
@@ -3910,7 +3910,7 @@ LOCAL_FUNCTION discv5_on_whoareyou
     mov     %rbx, %rsi
     lea     DISCV5_R_EP(%rbx), %rdx
     SCR     %rcx, SC_KEYS
-    SCR     %r8, SC_KEYS+16
+    lea     16(%rcx), %r8
     call    discv5_session_put
     mov     %rax, %r13
     movq    $1, DISCV5_S_COUNTER(%r13)

@@ -3849,14 +3849,14 @@ LOCAL_FUNCTION discv5_on_whoareyou
     BNEI    t0, DISCV5_REQ_WAITING, 9f
     STATE   s2
     addi    s5, s10, SC_HDR+DISCV5_HDR_HEADER+DISCV5_BL_FIXED
-1:  mv      a0, s2
+    mv      a0, s2
     SCR     a1, SC_EPH
     li      a2, 32
     call    discv5_random
     SCR     a0, SC_EPH
     SCR     a1, SC_EPH+32
     CALL_GLOBAL crypto_secp256k1_public_key
-    bnez    a0, 1b
+    bnez    a0, 9f                          /* one draw per challenge, request still waiting */
 
     /* Keys: the IDs are the local node's (initiator), then the remote's. */
     SCR     a0, SC_TMP

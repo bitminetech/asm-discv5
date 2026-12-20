@@ -3826,14 +3826,14 @@ LOCAL_FUNCTION discv5_on_whoareyou
     b.ne    9f
     STATE   x20
     add     x23, x28, #SC_HDR + DISCV5_HDR_HEADER + DISCV5_BL_FIXED
-1:  mov     x0, x20
+    mov     x0, x20
     SCR     x1, SC_EPH
     mov     x2, #32
     bl      discv5_random
     SCR     x0, SC_EPH
     SCR     x1, SC_EPH + 32
     CALL_GLOBAL crypto_secp256k1_public_key
-    cbnz    x0, 1b
+    cbnz    x0, 9f                          /* one draw per challenge, request still waiting */
 
     /* Keys: the IDs are the local node's (initiator), then the remote's. */
     SCR     x0, SC_TMP

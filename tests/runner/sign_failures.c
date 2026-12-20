@@ -6,7 +6,17 @@
 #include <string.h>
 
 static uint64_t failure;
-static unsigned calls;
+static unsigned calls, draws, reject_draw;
+extern uint64_t __real_crypto_secp256k1_public_key(const void *, void *);
+uint64_t __wrap_crypto_secp256k1_public_key(const void *secret, void *public_key) {
+    ++draws;
+    if (reject_draw) {
+        assert(draws == 1);
+        return 4;
+    }
+    return __real_crypto_secp256k1_public_key(secret, public_key);
+}
+
 extern uint64_t __real_crypto_secp256k1_sign(const void *, const void *, void *);
 uint64_t __wrap_crypto_secp256k1_sign(const void *key, const void *hash, void *sig) {
     ++calls;
@@ -50,12 +60,54 @@ static void reject_change(const uint64_t *events) {
     assert(actions[1] == 24 && actions[2] == actions[3] && actions[4] == ACT_WAKEUP);
 }
 
+/* The first request has a matching nonce and a deadline beyond this tick.
+ * Reject either the ephemeral draw or the later signature. Neither failure
+ * may install a session, consume the request, or publish a packet. */
+static void reject_handshake(uint64_t sign_error) {
+    const size_t sessions = DISCV5_ST_NODES + DISCV5_NODE_SLOTS * DISCV5_N_SIZE;
+    const size_t requests = sessions + DISCV5_SESSION_SLOTS * DISCV5_S_SIZE +
+                            DISCV5_CHALLENGE_SLOTS * DISCV5_C_SIZE;
+    uint64_t header[DISCV5_HDR_SIZE / 8] = {[2] = 7, [4] = 1, [9] = 3};
+    uint64_t packet[11] = {sizeof packet}, key[2] = {0}, empty[] = {24, 24, 0};
+    uint64_t events[18] = {sizeof events, 24, 120, 120, EV_DATAGRAM, 30303, 4, 0x0100007f, 0, 63};
+    uint64_t deadline = 1001;
+    failure = 0;
+    assert(discv5_init(config, state) == DISCV5_OK);
+    assert(discv5_packet_encode(header, state + 72, key, empty, packet) == DISCV5_OK);
+    assert(packet[1] == 24 && packet[2] == 63);
+    memcpy(events + 10, packet + 3, 63);
+    uint8_t *request = state + requests;
+    memcpy(request, state + 72, 32);
+    memcpy(request + 32, state + 32, 33);
+    memcpy(request + 72, events + 5, 32);
+    memcpy(request + 112, header + 2, 12);
+    request[124] = 1;
+    request[125] = 1;
+    request[126] = 2;
+    memcpy(request + 128, &deadline, sizeof deadline);
+    memcpy(before, state, sizeof state);
+    scratch[0] = sizeof scratch;
+    actions[0] = sizeof actions;
+    calls = draws = 0;
+    reject_draw = !sign_error;
+    failure = sign_error;
+    assert(discv5_step(state, tick, events, scratch, actions) == DISCV5_OK);
+    assert(draws == 1 && calls == (sign_error != 0));
+    assert(!memcmp(before + sessions, state + sessions, sizeof state - sessions));
+    assert(actions[1] == 24 && actions[2] == actions[3] && actions[4] == ACT_WAKEUP);
+    uint64_t count;
+    memcpy(&count, state + 144, sizeof count);
+    assert(count == 1);
+    reject_draw = failure = 0;
+}
+
 int main(void) {
     reject(DISCV5_INVALID_KEY); /* Real signer, zero key. */
     memset(config, 0xff, 32);
     reject(DISCV5_INVALID_KEY); /* Real signer, noncanonical key. */
     memset(config, 0, 32);
     ((uint8_t *)config)[31] = 1;
+    reject_handshake(0);
     const uint64_t errors[] = {4, DISCV5_NO_NONCE, DISCV5_UNRECOVERABLE_NONCE};
     for (size_t i = 0; i < sizeof errors / sizeof *errors; ++i) {
         failure = errors[i];
@@ -66,6 +118,7 @@ int main(void) {
         failure = errors[i];
         reject_change(endpoint);
         reject_change(entry);
+        reject_handshake(errors[i]);
     }
     puts("PASS signing failure propagation and record rollback");
     return 0;

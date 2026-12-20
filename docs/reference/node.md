@@ -2927,7 +2927,8 @@ discv5_on_whoareyou(scratch) -> nothing
 ### Function does
 
 - Matches the request by nonce; a request already answered once is left alone.
-- Makes an ephemeral key, derives the keys with `discv5_derive_keys`, and signs the ID proof with `discv5_id_sign`.
+- Draws one 32-byte ephemeral private key for a matching waiting request. If the draw is invalid, consumes that draw and leaves the request waiting with its original deadline. No session or packet is produced.
+- For a valid draw, derives the keys with `discv5_derive_keys` and signs the ID proof with `discv5_id_sign`.
 - Stops on a signing failure without installing a session or sending the handshake. The random bytes already drawn remain consumed.
 - Adds the local record when the challenge sequence number is older.
 - Sends the request again in a handshake packet, then the other waiting requests to the node.

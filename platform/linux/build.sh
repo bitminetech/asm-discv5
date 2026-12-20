@@ -54,5 +54,5 @@ link_vector_runner packet-offsets -DDISCV5_TEST_PACKET_OFFSETS
 clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
     "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -o "$out/node"
 clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
-    -Wl,--wrap=crypto_secp256k1_sign "$root/tests/runner/sign_failures.c" \
+    -Wl,--wrap=crypto_secp256k1_sign,--wrap=crypto_secp256k1_public_key "$root/tests/runner/sign_failures.c" \
     "$out/libasm-discv5.a" $deps -o "$out/sign-failures"
