@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordBody": ("Envelope.split", "Envelope.body_bounds", "Envelope.body_slices", "Envelope.write_body"),
     "RecordEnvelope": ("Envelope.bounds", "Envelope.region", "Envelope.preserve_prefix", "Envelope.written"),
     "RecordSpace": ("offset_nat", "offset_in", "Space.away", "Space.kept", "window_slice", "part_source", "Space.field_regions"),
     "RecordResult": ("StateEffect.surround", "Buffer.of_bytes", "early_result", "signer_failed", "signer_output", "signed_result", "too_long", "commit_result"),
@@ -1403,6 +1404,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordBodyArgs": ("body_args", "body_call", "body_events"),
         "RecordTransfer": ("transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
         "RecordListArgs": ("list_args", "ListArgs.position", "list_call", "list_events"),
@@ -1430,6 +1432,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordBodyArgs": ("body_decode", "body_args", "body_call", "body_events"),
         "RecordTransfer": ("copy_read", "copy_write", "transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
         "RecordListArgs": ("list_decode", "list_args", "ListArgs.position", "list_call", "list_events"),
@@ -1459,6 +1462,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordBodyArgs": ("body_decode", "body_args", "body_path", "body_events"),
         "RecordTransfer": ("copy_read", "transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
         "RecordReturn": ("virtual_return", "EncodedSequence.resume", "EncodedHeader.resume"),
