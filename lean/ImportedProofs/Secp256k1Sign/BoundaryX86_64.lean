@@ -58,6 +58,7 @@ theorem Prefix.launch (h : Prefix env layout a sha keccak shaWord keccakWord tic
     ∃ next trace, ∃ c : Nested false .linux (signAddress s.rip layout),
       TimedDigest env s.rip layout a sha keccak shaWord keccakWord tf next before prior trace ∧
       LinkedSchedule (family s.rip layout) a env next prior (issueTrace layout prior) c.cpu ∧
+      Crypto.Baseline.KeepsBorrowed outer (invoke layout prior).mem.read c.cpu.mem.read ∧
       c.authority = b ∧ Launch layout s.rip prior (inputs s) c ∧ Loan c outer := by
   obtain ⟨input,sp,key,out⟩ := h.ready loader.entry loader.held
   obtain ⟨next,trace,timed⟩ := h.hash.timed
@@ -78,6 +79,6 @@ theorem Prefix.launch (h : Prefix env layout a sha keccak shaWord keccakWord tic
   have resident := h.resident loader.entry loader.held loader.images loader.target agree
   obtain ⟨c,cpu,auth,launch,loan⟩ := call.launch issue loader.entry sp key out
     (h.hash.forward h.digest_call) loader.images loader.bounds resident loader.grants loader.held loader.callee
-  exact ⟨next,trace,c,timed,cpu.symm ▸ issue,auth,launch,loan⟩
+  exact ⟨next,trace,c,timed,cpu.symm ▸ issue,by rw [cpu];exact agree,auth,launch,loan⟩
 
 end Discv5.IDSign.X86_64

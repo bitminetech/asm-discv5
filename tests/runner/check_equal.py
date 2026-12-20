@@ -1345,6 +1345,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 SIGNING_CALLS = {
     "arm64": {
+        "Preserved": ("system_platform", "invoke_platform", "exit_platform", "PreservedCaller.transfer", "Entered.preserved", "Entered.complete", "Resources.complete"),
         "PublicSuffix": ("status_public", "exit_public", "status_trace", "Scheduled.exit_trace"),
         "Observed": ("Execution.first", "Entered.same_prefix", "Resources.public"),
         "Joined": ("Returned.transfer", "Resources.enter", "Entered.finish_serial", "Entered.finish"),
@@ -1430,6 +1431,11 @@ SIGNING_CALLS = {
         "Copy": ("CopyEdge.completed",)
     },
     "x86_64": {
+        "Tail": ("status_branch_supported", "status_fallback_supported", "status_branch_replay", "status_fallback_replay", "leave_checked", "leave_replay", "status_replay", "tail_grants_from_entry", "scheduled_tail"),
+        "Saved": ("Prefix.enter", "Prefix.issue_read", "Prefix.saved"),
+        "Restored": ("Prefix.child_frame", "Prefix.preserved", "Prefix.code", "Prefix.restored"),
+        "Complete": ("Prefix.finish",),
+        "Resources": ("Resources.prefix",),
         "Geometry": ("Buffers.valid", "Issued.site", "Site.private_window", "Site.frame_window", "Site.work_window", "Site.digest_window", "Site.return_window", "Site.frame_inside", "Site.work_inside", "Site.digest_inside", "Site.digest_valid", "Site.output_eq", "Site.key_eq", "Site.area", "Site.caller"),
         "Mounted": ("Site.local_address", "Site.saved_outside", "Site.stable", "Site.constant", "Site.constant_grant", "Site.clear_table", "Site.loader"),
         "Invocation": ("order_slice", "Site.initial", "Site.front", "Site.invocation"),
