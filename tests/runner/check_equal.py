@@ -1409,6 +1409,11 @@ RECORD_CALLS = {
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordTrace": ("scalar_observations", "entry_observations", "opening_public", "entry_public"),
+        "RecordStart": ("LogicalLocalPath.keeps", "CallerCode.call", "call_keeps_permissions", "begin_sequence"),
+        "RecordStraight": ("straight_path", "entry_straight", "entry_data", "entry_loaded"),
+        "RecordLoader": ("site_fetch_bytes", "CallerCode.retained", "CallerCode.after", "CallerCode.scalar"),
+        "RecordBlock": ("local_path_of_indexed", "fold_projected_ops", "entry_fold", "entry_path"),
         "RecordLocal": ("local_supported", "entry_projection", "entry_execution", "virtual_local", "LogicalLocalPath.scheduled", "ScheduledLocal.nativeEffects"),
         "RecordEntry": ("entry_ops", "entry_effect"),
         "RecordBytes": ("signature_encoding", "signature_access"),
