@@ -1520,6 +1520,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordRegisters": ("InPlace.lift", "InPlace.gate", "InPlace.locate", "InPlace.advance", "FieldRun.registers", "Round.registers", "Rounds.registers"),
         "RecordEpilogue": ("ending_path", "exit_ending", "exit_data", "exit_path", "exit_public", "ExitPoint.scheduled"),
         "RecordRestore": ("restored_abi", "Saved.slots", "ExitPoint.restore"),
         "RecordRelease": ("PublishArgs.regs", "Produced.stack", "Publication.public"),
@@ -1537,7 +1538,7 @@ RECORD_CALLS = {
         "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordScopedHash": ("scoped_run", "hash_run", "HashRun.public"),
         "RecordKeccak": ("hash_target", "keccakSteps_actual", "keccakSteps_public", "keccak_contiguous", "keccak_public_runs"),
-        "RecordHashRun": ("keccak_frame", "hashView_bytes", "hashView_permissions", "hashView_result", "digest_loans", "keccak_run"),
+        "RecordHashRun": ("InPlace.trans", "keccak_registers", "keccak_frame", "hashView_bytes", "hashView_permissions", "hashView_result", "digest_loans", "keccak_run"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("HeaderPosition.authority", "list_run", "ListRun.public"),
         "RecordAppend": ("append_run", "AppendRun.public"),
