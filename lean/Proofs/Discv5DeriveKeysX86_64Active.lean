@@ -4,7 +4,6 @@ namespace Discv5.DeriveKeys.X86_64
 
 open X86
 open Crypto.X86_64 (byteView byteView_write64 read64_write64)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.X86_64 (platformState)
 open Crypto.Baseline (Authority)

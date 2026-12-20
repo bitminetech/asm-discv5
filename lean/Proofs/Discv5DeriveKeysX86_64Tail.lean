@@ -1,5 +1,4 @@
 import Proofs.Discv5DeriveKeysX86_64Publish
-import ImportedProofs.Secp256k1Verify.X86_64.Exit
 
 namespace Discv5.DeriveKeys.X86_64
 
@@ -13,7 +12,6 @@ open Crypto.P256.PointLoad.X86_64 (parentTrace)
 open Crypto.X86_64 (savedReg)
 open Crypto.X86_64.FieldReplay (loaded)
 open Crypto.X86_64.Linked (LinkedReplay)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC Returned)
 
 def testStatus : Instr := ⟨.bin .test .q (.reg .rax) (.reg .rax), 3⟩
 def jumpInvalid : Instr := ⟨.jcc .ne 351, 6⟩

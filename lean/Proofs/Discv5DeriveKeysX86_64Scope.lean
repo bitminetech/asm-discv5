@@ -6,7 +6,6 @@ open X86
 open Crypto.Baseline (Authority Region BorrowScope)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority localBodies shaAddress)
 open Crypto.X86_64 (imageRegion)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 
 def scope (layout : LinkLayout) (s : Cpu) : BorrowScope where
   shared p := (buffers s).shared p ∨ (⟨protocol s, 26⟩ : Region).Contains p ∨

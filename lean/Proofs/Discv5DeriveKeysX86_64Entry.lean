@@ -1,5 +1,5 @@
 import Proofs.Discv5DeriveKeysX86_64Code
-import ImportedProofs.Secp256k1Verify.X86_64.Entry
+import Proofs.P256PointLoad.X86Native
 
 namespace Discv5.DeriveKeys.X86_64
 
@@ -8,6 +8,18 @@ open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.Poly1305.X86_64 (callerEnter enteredCaller callerStack entered_caller_state
   caller_enter_execution execute_append move move_effect)
 open Crypto.HMACSHA256.X86_64 (pushedMemory)
+
+open Crypto.X86_64 (savedReg)
+
+def returnPC (s : Cpu) : Val := s.mem.readSize .q (s.regs.get .rsp)
+
+structure Returned (s body out : Cpu) : Prop where
+  pc : out.rip = returnPC s
+  stack : out.regs.get .rsp = s.regs.get .rsp + 8#64
+  registers : ∀ i : Fin 6, out.regs.get (savedReg i) = s.regs.get (savedReg i)
+  status : out.regs.get .rax = body.regs.get .rax
+  memory : out.mem = body.mem
+  live : out.ms = none
 
 def storeImm (r : GPR) (off : Int) (v : Val) (len : Nat) : Instr :=
   ⟨.mov .q (.mem {base := some r, disp := off}) (.imm v), len⟩

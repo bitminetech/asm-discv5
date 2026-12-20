@@ -1,4 +1,5 @@
 import Proofs.Discv5DeriveKeysX86_64Loader
+import Proofs.P256ModPow.X86Invocation
 
 namespace Discv5.DeriveKeys.X86_64
 

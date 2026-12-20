@@ -5,7 +5,6 @@ namespace Discv5.DeriveKeys.X86_64
 
 open X86
 open Crypto.X86_64 (byteView byteView_write64 read64_write64)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Crypto.HMACSHA256 (regionSlice stackRegion)
 open Crypto.HMACSHA256.X86_64 (entryInputKey entryMessage entryScratch entryMac entryWorkspace entryReturn)
 open Crypto.HKDFSHA256.X86_64 (extractFrame extractReturnSlot)

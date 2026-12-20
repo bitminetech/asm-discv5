@@ -23,7 +23,6 @@ open Crypto.HMACSHA256.X86_64 (ScopedAuthority LinkedExecution)
 open Crypto.X86_64.FieldReplay (fetch)
 open Crypto.Secp256k1.ECDH.X86_64 renaming family → familyAt
 open Crypto.Secp256k1.ECDH.X86_64.Discv5Peer (key_fetch_unique)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Discv5.Copy.X86_64 (Observation observe)
 
 variable {b : BorrowScope} {env : Environment b} {tick : Nat}

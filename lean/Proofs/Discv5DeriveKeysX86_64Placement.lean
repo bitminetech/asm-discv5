@@ -19,7 +19,6 @@ variable {s t u v : Cpu} {layout : LinkLayout} {a : Authority}
 
 open Crypto.HMACSHA256.X86_64 (shaAddress sha256Offset)
 open Crypto.HKDFSHA256.X86_64 (extract)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 
 inductive Segment where
   | outer | key | copy | mac | sha

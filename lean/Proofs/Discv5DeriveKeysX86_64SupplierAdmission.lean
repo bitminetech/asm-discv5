@@ -64,7 +64,7 @@ theorem AtECDH.initial (e : AtECDH layout s u) (h : Layout s)
   · rw [e.outputSlice]
     exact fun p hit => apart p ⟨outIn p hit.1,tableIn p hit.2⟩
   · exact (e.constants host.image).order
-  · change canonical (Discv5.Imported.Secp256k1LiftX.X86_64.returnPC u) = true
+  · change canonical (Discv5.DeriveKeys.X86_64.returnPC u) = true
     rw [e.link]; exact host.link
   · rw [e.pc]
     exact host.address 299 (by decide)

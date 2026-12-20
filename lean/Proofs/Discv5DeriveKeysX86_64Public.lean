@@ -13,7 +13,6 @@ set_option maxRecDepth 16000
 
 variable {s u v : Cpu} {layout : LinkLayout} {base : Address} {secret : ByteArray} {a : Authority}
 
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 
 variable {t : Cpu} {b : Authority}
 

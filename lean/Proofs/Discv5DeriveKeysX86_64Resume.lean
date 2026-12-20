@@ -4,7 +4,6 @@ namespace Discv5.DeriveKeys.X86_64
 
 open X86
 open Crypto.X86_64 (byteView byteView_write64 read64_write64)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Crypto.ARM64.Imported (write64_cells_outside)
 
 variable {layout : LinkLayout} {s u t : Cpu} {auth : Crypto.Baseline.Authority} {events : List Crypto.X86_64.Event}

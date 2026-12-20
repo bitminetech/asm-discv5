@@ -13,7 +13,6 @@ open Crypto.HKDFSHA256.X86_64 renaming expandCode → expandText
 open Crypto.HMACSHA256 (regionSlice stackRegion)
 open X86
 open Crypto.X86_64 (byteView imageRegion ImageLoaded byteView_read64)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 16000

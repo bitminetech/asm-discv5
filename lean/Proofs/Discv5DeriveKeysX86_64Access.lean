@@ -5,7 +5,6 @@ namespace Discv5.DeriveKeys.X86_64
 open X86
 open Crypto.X86_64 (byteView byteView_write64 read64_write64)
 open Crypto.ARM64.Imported (write64_cells_outside)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 
 theorem Edge.pushed (edge : Edge) (layout : LinkLayout) (base : Val) (t : Cpu)
     {lo hi : Nat} (fit : hi ≤ 816) :

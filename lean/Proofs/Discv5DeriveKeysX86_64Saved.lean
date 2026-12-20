@@ -9,7 +9,6 @@ open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.X86_64 (savedReg byteView byteView_read64 byteView_write64)
 open Crypto.HMACSHA256.X86_64 (pushedMemory savedBase savedOffset frame_saved_memory
   frame_saved_outside frame_saved_word)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC Returned)
 
 structure Saved (s : Cpu) (m : Mem) : Prop where
   slots : ∀ i : Fin 6, m.readSize .q (savedBase s + BitVec.ofNat 64 (savedOffset i)) =

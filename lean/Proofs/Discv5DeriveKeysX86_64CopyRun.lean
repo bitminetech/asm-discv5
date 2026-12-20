@@ -5,7 +5,6 @@ namespace Discv5.DeriveKeys.X86_64
 
 open X86
 open Crypto.X86_64 (byteView byteView_write64 read64_write64)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open AES128GHASH.RV64 (octets)
 open Discv5.Copy.X86_64 (Entry Observation Granted destination source continuation kept readBytes)
 open Crypto.X86_64 (byteView_read)

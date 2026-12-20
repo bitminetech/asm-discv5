@@ -10,7 +10,7 @@ open Crypto.X86_64.Linked (LinkedReplay)
 open Crypto.Poly1305.X86_64 (CodeAuthority)
 open Crypto.X86_64.FieldReplay (fetch loaded)
 open Discv5.DeriveKeys.X86_64 (AtECDH LinkLayout Layout Public)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
+open Discv5.DeriveKeys.X86_64 (returnPC)
 set_option maxRecDepth 32000
 set_option maxHeartbeats 4000000
 attribute [local irreducible] initialKey expected
