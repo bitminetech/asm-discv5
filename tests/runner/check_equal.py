@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordSeal": ("Buffer.in_work", "SigInput.keep", "Envelope.Written.signature", "signed_extent"),
     "RecordSignature": ("sig_start", "sig_geometry", "SigInput.raw", "SigInput.size", "SigInput.encoded"),
     "RecordCopySpans": ("Envelope.copy_spans", "Space.publish_spans", "Space.stage_length"),
     "RecordBody": ("Envelope.split", "Envelope.body_bounds", "Envelope.body_slices", "Envelope.write_body"),
@@ -1406,6 +1407,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSeal": ("signature_position", "seal_run", "Seal.public"),
         "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordPublishArgs": ("store_length", "publish_call", "publish_events"),
         "RecordStatus": ("normalized", "status_branch", "status_events"),
@@ -1440,6 +1442,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSeal": ("signature_position", "seal_run", "Seal.public"),
         "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordCommit": ("record_saved", "copy_kept", "publish_run"),
         "RecordPublishArgs": ("publish_decode", "publish_args", "publish_call", "publish_events"),
@@ -1477,6 +1480,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSeal": ("signature_position", "SignaturePosition.authority", "seal_run", "Seal.public"),
         "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordPublishArgs": ("publish_decode", "publish_call", "publish_events"),
         "RecordStatus": ("status_decode", "normalized", "status_path", "status_branch", "status_events"),
