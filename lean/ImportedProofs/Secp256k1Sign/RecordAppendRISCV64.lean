@@ -26,6 +26,7 @@ structure AppendRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
     (u : RegisterMachine) (t : CPU) (events : List Copy.RISCV64.Access) : Prop where
   start : s.pc = linkedAddress l + BitVec.ofNat 64 (bodyStart kind)
   top : s.reg 2 + 112 = work
+  startView : VirtualState layout m (bodyCall l kind s)
   source : sourcePointer m = work
   cursor : pointer m = kind.cursor work (payload x).length
   size : (output m).size = (payload x).length
@@ -72,7 +73,7 @@ theorem append_run (space : Space state work) (pos : ToAppend kind work x sig s.
   obtain ⟨u,events,mem,done,ram,written,next⟩ := loan.body view.ram plan tick space bound
     src dst size pos.size ready.prior ready.front
   obtain ⟨mapped,eff,sys,ip,sp,st,n,_⟩ := done.resume view ram
-  refine ⟨u,projectedCPU u mem,events,pc,top,src,dst,size,stack,back,done,?_,?_,mapped,eff,sys,
+  refine ⟨u,projectedCPU u mem,events,pc,top,view,src,dst,size,stack,back,done,?_,?_,mapped,eff,sys,
     ip.trans back,sp.trans a.stack,st.trans a.state,n.trans a.count⟩
   swap
   · change mem = _

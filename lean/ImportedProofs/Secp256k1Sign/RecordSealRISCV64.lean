@@ -71,6 +71,7 @@ theorem SignaturePosition.authority (pos : SignaturePosition work x sig s init.m
 structure Seal (layout : TranslatedMemory) (p : Placement) (base state work : Address)
     (x : Input) (sig : ByteArray) (init : CPU) (s : RegisterMachine) (plan : Policy layout p) (tick : Nat)
     (t : RegisterMachine) (cpu : CPU) (events : List RLPBytes.RISCV64.Access) : Prop where
+  startView : VirtualState layout s init
   pos : SignaturePosition work x sig s init.mem
   entry : Entry p s base
   done : EncodedField p base sig.data.toList s t events
@@ -97,7 +98,7 @@ theorem seal_run (pos : SignaturePosition work x sig s init.mem) (loan : Signatu
   obtain ⟨mapped,pc,sys,effects,frame⟩ := done.returns entry view ram
   obtain ⟨stack,stateReg,_⟩ := done.registers view.regs m
   obtain ⟨_,actual⟩ := byte_schedule entry (pos.authority loan view code) done.run _ (during_length plan tick _)
-  refine ⟨t,projectedCPU t m,trace,pos,entry,done,mem,written,actual,applyHistory_view _ mapped,
+  refine ⟨t,projectedCPU t m,trace,view,pos,entry,done,mem,written,actual,applyHistory_view _ mapped,
     effects.trans (history_effects (p := p) _ t),sys,frame,pc,stack,stateReg,retained_reg view.regs ?_,?_⟩
   · exact congrArg (Option.map id) (done.restored.2.2.2.protectedRegisters .x18 rfl)
   rw [projected_reg,show readGpr t 10 = (t.regs.get? .x10).map id from rfl,next]

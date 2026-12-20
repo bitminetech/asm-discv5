@@ -1520,6 +1520,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordPassive": ("InPlace.payload_guard", "InPlace.record_guard", "InPlace.status", "InPlace.publish", "InPlace.success", "Publication.registers", "Enclosed.registers"),
+        "RecordCallRegisters": ("InPlace.opened", "EncodedSequence.registers", "ListRun.registers", "Transfer.registers", "AppendRun.registers", "HashRun.registers", "Issued.registers", "Sealed.registers", "Produced.registers"),
         "RecordRegisters": ("InPlace.lift", "InPlace.gate", "InPlace.locate", "InPlace.advance", "FieldRun.registers", "Round.registers", "Rounds.registers"),
         "RecordEpilogue": ("ending_path", "exit_ending", "exit_data", "exit_path", "exit_public", "ExitPoint.scheduled"),
         "RecordRestore": ("restored_abi", "Saved.slots", "ExitPoint.restore"),

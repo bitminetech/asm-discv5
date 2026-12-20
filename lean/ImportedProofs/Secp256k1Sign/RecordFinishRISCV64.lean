@@ -44,6 +44,7 @@ inductive Publication (layout : TranslatedMemory) (p : Placement) (l : LinkLayou
   | release {a b c d f u out events} (small : (wire x sig).length ≤ 300)
       (guard : Segment layout p l plan tick s (slice l 69 5) start a)
       (setup : Dispatch layout p l .publish plan (storeTick l tick) (execute recordGuard s) (slice l 74 3) a b)
+      (entry : u = publishing l (execute recordGuard s))
       (view : VirtualState layout b u) (args : PublishArgs l s u state work (wire x sig))
       (copy : Transfer layout p (linkedAddress l + relative l .publish) b c
         u.mem (wire x sig) events plan (copyTick l tick))
@@ -68,6 +69,7 @@ theorem Writable.permitted (w : Writable l state initial) (ready : Ready layout 
 theorem ready_commit (os : LoopPlatform layout p l state work initial entered)
     (w : Writable l state initial) (h : Candidate m s.mem state work x sk sig)
     (small : (wire x sig).length ≤ 300) (top : s.reg 2 + 112 = work)
+    (entry : u = publishing l (execute recordGuard s))
     (args : PublishArgs l s u state work (wire x sig))
     (ready : Ready layout p l initial entered u b)
     (loan : CopyLoan layout p (linkedAddress l + relative l .publish) ⟨work,2112⟩ ⟨state,2096⟩ b)
@@ -83,7 +85,7 @@ theorem ready_commit (os : LoopPlatform layout p l state work initial entered)
   obtain ⟨path,ip,ram,stack,zero⟩ := success_step atZero.caller pc
   obtain ⟨f,ran,last,_⟩ := atZero.linear os path ram _
     (window_length plan (copyTick l tick + events.length) _)
-  refine ⟨_,_,events,.release small guard setup ready.view args copy after eff ran pc sp rfl,last,ip,?_,?_⟩
+  refine ⟨_,_,events,.release small guard setup entry ready.view args copy after eff ran pc sp rfl,last,ip,?_,?_⟩
   · rw [stack,sp];exact top
   · rw [ram,zero];exact done
 
@@ -116,7 +118,7 @@ theorem Produced.finish
       stack dst (by rw [src,← top,BitVec.add_assoc];rfl) len
     obtain ⟨z,dispatch,atCall⟩ := next.publish_dispatch (bs := wire x sig) os w localSteps site store plan
       (storeTick l now)
-    exact ready_commit os w candidate small top args atCall (loan _ _ atCall args small) ran dispatch
+    exact ready_commit os w candidate small top rfl args atCall (loan _ _ atCall args small) ran dispatch
 
 theorem ExitPoint.sign_error (result : SignResult state work x sk m s.mem (s.reg 10))
     (rc : s.reg 10 ≠ 0) (pc : s.pc = linkedAddress l + (if s.reg 10 = 0 then 0xb4 else 0xfa))

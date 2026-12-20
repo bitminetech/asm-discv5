@@ -65,10 +65,10 @@ theorem Publication.public {sk' m' sig' initial' entered' s' start' v' f' xs' ys
     cases right with
     | reject => rfl
     | release fit => omega
-  | release small _ _ view args copy _ _ _ _ _ _ =>
+  | release small _ _ _ view args copy _ _ _ _ _ _ =>
     cases right with
     | reject big => omega
-    | release fit _ _ view' args' copy' _ _ _ _ _ _ =>
+    | release fit _ _ _ view' args' copy' _ _ _ _ _ _ =>
       obtain ⟨dst,src,len,stack,back⟩ := args.regs view one.stack
       obtain ⟨dst',src',len',stack',back'⟩ := args'.regs view' two.stack
       rw [size] at len

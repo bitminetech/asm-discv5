@@ -41,6 +41,7 @@ structure ListRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout) (
     (tick : Nat) (u : RegisterMachine) (t : CPU) (trace : List RLPHeader.RISCV64.Access) : Prop where
   start : s.pc = linkedAddress l + BitVec.ofNat 64 (listStart kind)
   top : s.reg 2 + 112 = work
+  startView : VirtualState layout m (listCall l kind s)
   pos : HeaderPosition kind work x m
   entry : Entry (storeLayout p) m (headPC l kind)
   done : EncodedHeader (storeLayout p) (headPC l kind) (BitVec.ofNat 64 (kind.amount (payload x).length)) m u trace
@@ -81,7 +82,7 @@ theorem list_run (pc : s.pc = linkedAddress l + BitVec.ofNat 64 (listStart kind)
   have entry := pos.entry loan
   obtain ⟨path,mapped,ip,sys,eff,frame,sp,st,count,cursor⟩ :=
     done.resume entry view memory (pos.authority loan seen code) _ (during_length (p := p) plan tick _)
-  refine ⟨u,_,trace,pc,top,pos,entry,done,stack,back,written,path,applyHistory_view _ mapped,
+  refine ⟨u,_,trace,pc,top,view,pos,entry,done,stack,back,written,path,applyHistory_view _ mapped,
     eff.trans ?_,sys,frame,?_,ip.trans back,sp.trans a.stack,st.trans a.state,count.trans a.count⟩
   · exact history_effects (p := p) _ u
   · rw [cursor,pos.dest];rfl

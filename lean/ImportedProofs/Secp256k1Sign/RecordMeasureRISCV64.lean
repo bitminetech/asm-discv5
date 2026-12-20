@@ -36,6 +36,7 @@ theorem encode_payload (g : SeedGrant layout p l state work m)
     (seq : initial.mem.read64 (initial.reg 10 + 104) = x.seq.toBitVec)
     (plan : Policy layout p) (tick : Nat) :
     ∃ last trace t q r history u v w z, EncodedSequence (storeLayout p) l x m last trace ∧
+      VirtualState layout last t ∧ t.mem = s.mem.writeBytes work (prefixBytes x 0) ∧
       Interleaved layout p.ordinary (storeLayout p) (sequenceBase l) m (during plan tick trace.length) trace q ∧
       NativeEffects m r ∧ Segment layout p l plan (tick+trace.length) t (slice l 18 1) q r ∧
       Rounds layout p l initial entered state work x sk plan (tick+trace.length+1) (execute begins t) r
@@ -44,7 +45,7 @@ theorem encode_payload (g : SeedGrant layout p l state work m)
       Segment layout p l plan (tick+trace.length+1+roundTicks history+2) (execute gate u) (slice l 33 5) w z ∧
       Ready layout p l initial entered (execute payloadGuard (execute gate u)) z ∧
       Measured l state work x sk s (execute payloadGuard (execute gate u)) := by
-  obtain ⟨last,trace,t,q,r,run,actual,eff,index,preserve,head⟩ :=
+  obtain ⟨last,trace,t,q,r,run,projected,seed,actual,eff,index,preserve,head⟩ :=
     seed_fields g os seen atCall dst space ready tableOK ptr sp seq plan tick
   obtain ⟨history,u,v,w,path,stop,check,done⟩ := encode_fields head os seen plan (tick+trace.length+1)
   obtain ⟨_,stay,_,_⟩ := gate_effect stop.ready.caller stop.atPC stop.table stop.stateReg
@@ -56,7 +57,7 @@ theorem encode_payload (g : SeedGrant layout p l state work m)
     (window_length plan (tick+trace.length+1+roundTicks history+2) _)
   have kept : StateKept s.mem (execute payloadGuard (execute gate u)).mem state := by
     rw [mem,stay.memory];exact preserve.trans (path.state_kept os)
-  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,actual,eff,index,path,check,step,after,kept,
+  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,kept,
     st.trans done.stateReg,by rw [stack];exact top,size,by rw [mem];exact done.prior,?_,?_⟩
   · intro big
     rw [ip,if_pos big,rc];exact ⟨rfl,early_result big kept⟩

@@ -76,6 +76,7 @@ theorem Started.payload (a : Started layout p l x sk s entered m)
     (space : (frameSP s).toNat + 2224 ≤ 2^64)
     (plan : Policy layout p) (tick : Nat) :
     ∃ last trace t q r history u v w z, EncodedSequence (storeLayout p) l x m last trace ∧
+      VirtualState layout last t ∧ t.mem = (sequenceCPU l s).mem.writeBytes (workPtr s) (prefixBytes x 0) ∧
       Interleaved layout p.ordinary (storeLayout p) (sequenceBase l) m (during plan tick trace.length) trace q ∧
       NativeEffects m r ∧ Segment layout p l plan (tick+trace.length) t (slice l 18 1) q r ∧
       Rounds layout p l s entered (statePtr s) (workPtr s) x sk plan (tick+trace.length+1) (execute begins t) r
@@ -84,9 +85,9 @@ theorem Started.payload (a : Started layout p l x sk s entered m)
       Segment layout p l plan (tick+trace.length+1+roundTicks history+2) (execute gate u) (slice l 33 5) w z ∧
       Ready layout p l s entered (execute payloadGuard (execute gate u)) z ∧
       Measured l (statePtr s) (workPtr s) x sk s (execute payloadGuard (execute gate u)) := by
-  obtain ⟨last,trace,t,q,r,history,u,v,w,z,run,actual,eff,index,path,check,step,after,result⟩ :=
+  obtain ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,result⟩ :=
     encode_payload g os seen a.reached rfl space a.ready a.table a.ptr a.stack a.seq plan tick
-  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,actual,eff,index,path,check,step,after,
+  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,
     a.kept.trans result.kept,result.ptr,result.stack,result.size,result.prior,?_,result.proceed⟩
   intro large
   obtain ⟨pc,rc,frame⟩ := result.decline large
