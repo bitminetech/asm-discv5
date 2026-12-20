@@ -1609,6 +1609,11 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordContentEntry": ("PayloadRun.enclose", "Resumption.tail"),
+        "RecordSignatureEntry": ("HelperPlatform.sig_loan", "signature_site", "HelperPlatform.signature"),
+        "RecordCopyEntry": ("Exclusive.region", "HelperPlatform.copy", "HelperPlatform.body", "HelperPlatform.publish"),
+        "RecordLocalCalls": ("Ready.registers", "HelperImages.head_seen", "HelperPlatform.header"),
+        "RecordResident": ("helper_sites", "header_site", "copy_site", "HelperImages.read", "HelperImages.list", "HelperImages.code"),
         "RecordContentTrace": ("Enclosed.public", "Enclosed.hash_public"),
         "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestPosition.loans", "DigestPosition.entry"),
