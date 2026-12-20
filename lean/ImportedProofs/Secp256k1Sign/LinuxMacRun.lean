@@ -18,10 +18,12 @@ inductive MacTrace (base : Addr) (layout : TranslatedMemory) (ordinary : Addr �
   | nil (m) : MacTrace base layout ordinary m [] [] [] m
   | cons {before next final peer peers ast asts e events} {s t : CPU}
       (view : VirtualState layout (applyPeer before peer) s)
+      (authority : FetchAuthority layout (applyPeer before peer) s)
       (projected : MacRetired base s e t ast)
       (retired : stepScalar.run (applyPeer before peer) = .ok (some ast) next)
       (after : VirtualState layout next t)
       (frame : RAMFrame layout.owned (applyPeer before peer) next)
+      (effects : NativeEffects (applyPeer before peer) next)
       (tail : MacTrace base layout ordinary next peers events asts final) :
       MacTrace base layout ordinary before (peer :: peers) (e :: events) (ast :: asts) final
 
@@ -30,7 +32,7 @@ theorem MacTrace.path {m out : RegisterMachine} {peers events asts}
     PeerLocalPath layout ordinary m peers asts out := by
   induction h with
   | nil => exact .nil _
-  | cons _ _ retired _ frame _ ih => exact .cons retired frame ih
+  | cons _ _ _ retired _ frame _ _ ih => exact .cons retired frame ih
 
 theorem retire_mac {P : Addr → Prop} {s out initial : CPU}
     {events : List (List Access)} {m entered : RegisterMachine} {tick : Nat} {schedule : MemorySchedule P}
@@ -73,7 +75,7 @@ theorem retire_mac {P : Addr → Prop} {s out initial : CPU}
       have cRights : SamePermission initial c := fun p => (rights p).trans (scheduleRights tick s p)
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
-      obtain ⟨ast, machine, op, ran, nextView, nextSystem, nextFrame⟩ :=
+      obtain ⟨ast, machine, op, ran, nextView, nextSystem, nextFrame, effects⟩ :=
         mac_retired head liveCode fits aligned (fetches _ List.mem_cons_self)
           updated (platform.native _ (system.trans stable))
           (fun _ => platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
@@ -85,7 +87,7 @@ theorem retire_mac {P : Addr → Prop} {s out initial : CPU}
         ih (liveCode.step head) (fun e h => fetches e (List.mem_cons_of_mem _ h))
           nextView ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryFrame) remaining (by simpa using ticks)
-      exact ⟨final, ast :: asts, .cons updated op ran nextView nextFrame executed,
+      exact ⟨final, ast :: asts, .cons updated fetch op ran nextView nextFrame effects executed,
         after, (stable.trans nextSystem).trans finalSystem,
         (kept.trans ordinaryFrame).trans finalFrame, finalRights⟩
 

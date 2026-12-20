@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ReseedRISCV64.WholeEffects
 import ImportedProofs.Secp256k1Sign.LinuxLinked
 import ImportedProofs.Secp256k1PointAffine.RISCV64.UserReplay
 import ImportedProofs.Discv5ReseedRISCV64.Peer
@@ -53,13 +54,13 @@ theorem Checked.run {P : Addr → Prop} {s out initial : CPU}
     (system : SystemRegistersAgree entered m) (rights : SamePermission initial s)
     (metadata : RAMFrame ordinary entered m)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
-    ∃ final asts, UserPeerTrace layout ordinary m peers events asts final ∧
+    ∃ final asts, UserPeerTrace layout ordinary m peers events asts final ∧ NativeEffects m final ∧
       VirtualState layout final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
       SamePermission initial out := by
   induction run generalizing m peers with
   | nil =>
     cases peers with
-    | nil => exact ⟨m, [], .nil _, view, fun _ _ => rfl, RAMFrame.refl _ _, rights⟩
+    | nil => exact ⟨m, [], .nil _, .refl _, view, fun _ _ => rfl, RAMFrame.refl _ _, rights⟩
     | cons => simp at ticks
   | @step tick s t r op events fetched permit tail ih =>
     cases peers with
@@ -84,18 +85,19 @@ theorem Checked.run {P : Addr → Prop} {s out initial : CPU}
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
       have liveProfile := platform.native resumed (system.trans stable)
-      obtain ⟨ast, next, ran, projectedOp, nextView, nextSystem, nextFrame, _⟩ :=
+      obtain ⟨ast, next, ran, projectedOp, nextView, nextSystem, nextFrame, effects⟩ :=
         cert.step liveCode updated liveProfile
           (platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
           fetch (data _) fetched even fetchExec permit
       have ordinaryFrame := frame_widen nextFrame platform.ownsOrdinary
       have nextRights : SamePermission initial (op.step c) :=
         fun p => (cRights p).trans (op.permissions c p).symm
-      obtain ⟨final,asts,executed,after,finalSystem,finalFrame,finalRights⟩ :=
+      obtain ⟨final,asts,executed,rest,after,finalSystem,finalFrame,finalRights⟩ :=
         ih (liveCode.after_step permit) nextView ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryFrame) remaining (by simpa using ticks)
       exact ⟨final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _)
-        projectedOp ran nextView nextFrame executed, after, (stable.trans nextSystem).trans finalSystem,
+        projectedOp ran nextView nextFrame executed,
+        ((applyPeer_effects m peer).trans effects).trans rest, after, (stable.trans nextSystem).trans finalSystem,
         (kept.trans ordinaryFrame).trans finalFrame, finalRights⟩
 
 end Discv5.IDSign.RISCV64.Linux

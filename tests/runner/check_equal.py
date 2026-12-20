@@ -1367,6 +1367,12 @@ SIGNING_CALLS = {
         "Call": ("call_decoded", "call_effect")
     },
     "riscv64": {
+        "Execution": ("Resources.start", "Start.finish", "Execution.post"),
+        "Paired": ("Start.pair", "Resources.public"),
+        "Budget": ("wrapper_prefix_budget", "tail_budget", "Execution.budget"),
+        "Protection": ("Linux.MacRetired.window", "Linux.MacTrace.protected_access", "Linux.Trace.protected_access"),
+        "Effects": ("Linux.Trace.effects", "CopyPrefix.effects", "Execution.effects"),
+        "Safety": ("Execution.within", "Execution.race_free", "Execution.first_return"),
         "ExitPath": ("exit_positions", "exit_pc_before", "exit_path", "status_layout", "status_pc_before", "status_path"),
         "TailLoader": ("tail_grants_of_loader",),
         "TailRun": ("LogicalLocalPath.append", "tail_path", "tail_run"),

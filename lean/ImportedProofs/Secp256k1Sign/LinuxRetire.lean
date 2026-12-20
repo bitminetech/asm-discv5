@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ReseedRISCV64.WholeEffects
 import ImportedProofs.Secp256k1Sign.LinuxSigner
 import ImportedProofs.Secp256k1Sign.LoanRISCV64
 
@@ -38,7 +39,7 @@ theorem retire_signer {base : Addr} {scope : BorrowScope} {c : Nested base}
     (system : SystemRegistersAgree entered m) (rights : SamePermission initial s)
     (metadata : RAMFrame ordinary entered m)
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
-    ∃ final asts, UserPeerTrace layout ordinary m peers events asts final ∧
+    ∃ final asts, UserPeerTrace layout ordinary m peers events asts final ∧ NativeEffects m final ∧
       VirtualState layout final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
       SamePermission initial out := by
   exact (signer base).run run code scheduleRights loan.text.parent (fun _ => aligned)

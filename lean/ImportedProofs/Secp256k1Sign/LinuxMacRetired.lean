@@ -51,10 +51,12 @@ inductive MacRetired (base : Addr) (s : CPU) : List Access → CPU → instructi
       (member : r ∈ localBodies)
       (fetched : r.fetch (Crypto.HMACSHA256.RISCV64.decodeAt r) Crypto.HMACSHA256.RISCV64.Op.width
         (routineAddress base r) s.pc s.mem.read8 = some op)
+      (window : s.mem.canExec s.pc 4 = true)
       (decode : hmacInstruction (op.width,ast) = some op) :
       MacRetired base s (op.accesses s) (op.step s) ast
   | digest {i : Instruction} {ast}
-      (fetch : fetched (shaAddress base) s = some i) (decode : scalarOp ast = some i.op) :
+      (fetch : fetched (shaAddress base) s = some i) (window : s.mem.canExec s.pc 4 = true)
+      (decode : scalarOp ast = some i.op) :
       MacRetired base s (i.observations s) (i.step s) ast
 
 attribute [local irreducible] Crypto.RISCV64.image Crypto.RISCV64.decodeAt
@@ -72,12 +74,12 @@ private theorem local_retired {r : Crypto.HMACSHA256.Routine} {op : Crypto.HMACS
     (fetch : FetchAuthority layout m s)
     (data : ∀ w, VirtualData layout (setNextPC m (s.advance w).pc) s) :
     ∃ ast out, MacRetired base s (op.accesses s) (op.step s) ast ∧ stepScalar.run m = .ok (some ast) out ∧
-      VirtualState layout out (op.step s) ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out := by
+      VirtualState layout out (op.step s) ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out ∧ NativeEffects m out := by
   have pc := hit s.pc op.width List.mem_cons_self 0 (fetched_positive found)
   have active : linkedCode base s.pc := by simpa using pc
-  obtain ⟨ast,out,run,projection,after,system,frame,_⟩ :=
+  obtain ⟨ast,out,run,projection,after,system,frame,effects,window⟩ :=
     mac_step member found allowed active code.localExec view profile (later _) fetch (data _)
-  exact ⟨ast,out,.localOp member found projection,run,after,system,frame⟩
+  exact ⟨ast,out,.localOp member found window projection,run,after,system,frame,effects⟩
 
 private theorem sha_case {returned : Bool} {s next : CPU} {event} {addr : Addr}
     (checked : checkedStep addr s = some (next,event,returned)) :
@@ -102,13 +104,13 @@ private theorem digest_retired {returned : Bool} {s next : CPU} {event} {m : Reg
     (fetch : FetchAuthority layout m s)
     (data : ∀ w, VirtualData layout (setNextPC m (s.advance w).pc) s) :
     ∃ ast out, MacRetired base s event next ast ∧ stepScalar.run m = .ok (some ast) out ∧
-      VirtualState layout out next ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out := by
+      VirtualState layout out next ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out ∧ NativeEffects m out := by
   obtain ⟨i,parsed,rfl,rfl,rights⟩ := sha_case step
   have decoded := (fetch_loaded (shaAddress base) s code.shaLoaded).symm.trans parsed
-  obtain ⟨ast,out,run,projection,after,system,frame,_⟩ :=
+  obtain ⟨ast,out,run,projection,after,system,frame,effects⟩ :=
     sha_retired (i := i) view profile (later i.bytes) fetch (data i.bytes) code.shaLoaded
       decoded fits aligned code.shaExec rights
-  exact ⟨ast,out,MacRetired.digest parsed projection,run,after,system,frame⟩
+  exact ⟨ast,out,MacRetired.digest parsed (pathFetchPermission decoded fits aligned code.shaExec).2 projection,run,after,system,frame,effects⟩
 
 theorem mac_retired {s next : CPU} {event} {m : RegisterMachine}
     (step : ProgramStep base s event next) (code : EntrySailText base s)
@@ -119,7 +121,7 @@ theorem mac_retired {s next : CPU} {event} {m : RegisterMachine}
     (fetch : FetchAuthority layout m s)
     (data : ∀ w, VirtualData layout (setNextPC m (s.advance w).pc) s) :
     ∃ ast out, MacRetired base s event next ast ∧ stepScalar.run m = .ok (some ast) out ∧
-      VirtualState layout out next ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out := by
+      VirtualState layout out next ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out ∧ NativeEffects m out := by
   cases step with
   | hmac member found allowed =>
     exact local_retired member found allowed code hit view profile later fetch data

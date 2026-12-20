@@ -26,7 +26,7 @@ inductive Trace (base : Addr) (layout : TranslatedMemory) (ordinary : Addr → P
     RegisterMachine → List (Option (PeerWrite layout ordinary)) →
     List (List Access) → List instruction → RegisterMachine → Prop where
   | curve {m peers events asts out}
-      (h : UserPeerTrace layout ordinary m peers events asts out) :
+      (h : UserPeerTrace layout ordinary m peers events asts out) (effects : NativeEffects m out) :
       Trace base layout ordinary m peers events asts out
   | mac {m peers events asts out}
       (h : MacTrace (base + destination .mac) layout ordinary m peers events asts out) :
@@ -48,7 +48,7 @@ theorem Trace.path {m out peers events asts}
     (h : Trace base layout ordinary m peers events asts out) :
     PeerLocalPath layout ordinary m peers asts out := by
   induction h with
-  | curve h => exact h.path
+  | curve h _ => exact h.path
   | mac h => exact h.path
   | join _ _ a b => exact path_append a b
 
@@ -56,7 +56,8 @@ theorem Trace.length {m out peers events asts}
     (h : Trace base layout ordinary m peers events asts out) :
     asts.length = events.length ∧ peers.length = events.length := by
   induction h with
-  | curve h =>
+  | curve h effects =>
+    clear effects
     induction h with
     | nil => exact ⟨rfl,rfl⟩
     | cons => simp_all only [List.length_cons, and_self]

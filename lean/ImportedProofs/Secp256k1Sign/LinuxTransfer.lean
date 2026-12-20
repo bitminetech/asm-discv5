@@ -39,30 +39,30 @@ theorem retire {scope : BorrowScope} {c : Nested base}
   induction run generalizing m peers with
   | empty =>
     cases peers with
-    | nil => exact ⟨m, [], .curve (.nil _), view, fun _ _ => rfl, RAMFrame.refl _ _, rights⟩
+    | nil => exact ⟨m, [], .curve (.nil _) (.refl _), view, fun _ _ => rfl, RAMFrame.refl _ _, rights⟩
     | cons => simp at ticks
   | parent run =>
-    obtain ⟨final, asts, trace, after⟩ := (signer base).run run live.loaded.parent scheduleRights
+    obtain ⟨final, asts, trace, effects, after⟩ := (signer base).run run live.loaded.parent scheduleRights
       loan.text.parent placement.parent.aligned placement.parent.executable seen platform
       view system rights metadata peers ticks
-    exact ⟨final, asts, .curve trace, after⟩
+    exact ⟨final, asts, .curve trace effects, after⟩
   | product run =>
-    obtain ⟨final, asts, trace, after⟩ := (multiply (base + destination .multiply)).run run live.loaded.product scheduleRights
+    obtain ⟨final, asts, trace, effects, after⟩ := (multiply (base + destination .multiply)).run run live.loaded.product scheduleRights
       loan.text.product placement.product.aligned placement.product.executable seen platform
       view system rights metadata peers ticks
-    exact ⟨final, asts, .curve trace, after⟩
+    exact ⟨final, asts, .curve trace effects, after⟩
   | inverse run =>
-    obtain ⟨final, asts, trace, after⟩ := (affine (base + destination .affine)).run run live.loaded.inverse scheduleRights
+    obtain ⟨final, asts, trace, effects, after⟩ := (affine (base + destination .affine)).run run live.loaded.inverse scheduleRights
       loan.text.inverse placement.inverse.aligned placement.inverse.executable seen platform
       view system rights metadata peers ticks
-    exact ⟨final, asts, .curve trace, after⟩
+    exact ⟨final, asts, .curve trace effects, after⟩
   | @field j k s ev t active run =>
     have placed := placement.field j active
-    obtain ⟨final, asts, trace, after⟩ := (field_checked (fieldKind j) (fieldAddr base j)).run
+    obtain ⟨final, asts, trace, effects, after⟩ := (field_checked (fieldKind j) (fieldAddr base j)).run
       (field_schedule run) (live.field_loaded j active) scheduleRights
       (fun _ => loan.text.field j active) (fun _ => placed.1) (fun _ => placed.2) seen platform
       view system rights metadata peers ticks
-    exact ⟨final, asts, .curve trace, after⟩
+    exact ⟨final, asts, .curve trace effects, after⟩
   | digest fetches run =>
     obtain ⟨final, asts, trace, after⟩ := retire_mac run live.digest placement.shaFits placement.shaAligned
       (fun p hp => held p (.inl (.inl hp))) (fun p hp => held p (.inr (.inl hp)))

@@ -162,7 +162,7 @@ theorem mac_step {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU} {ba
     (data : VirtualData layout (setNextPC m (s.advance op.width).pc) s) :
     ∃ ast out, stepScalar.run m = .ok (some ast) out ∧ hmacInstruction (op.width, ast) = some op ∧
       VirtualState layout out (op.step s) ∧ SystemRegistersAgree m out ∧ RAMFrame layout.owned m out ∧
-      NativeEffects m out := by
+      NativeEffects m out ∧ s.mem.canExec s.pc 4 = true := by
   have body := local_hmac_only member fetched hit
   let off := (s.pc - routineAddress base r).toNat
   obtain ⟨legacy,within,_⟩ := linked_fetch_bytes r base s op fetched
@@ -186,6 +186,6 @@ theorem mac_step {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU} {ba
   have read := fetchVirtual layout m s view compressed fetch (halfwordAddress s.pc even) executable
   obtain ⟨out,retired,state,system,frame,effects⟩ :=
     mac_projected view even legal nextProfile data (List.all_eq_true.mp allowed) projection
-  exact ⟨ast,out,stepScalar_of_fetch read bits compressed retired,projection,state,system,frame,effects⟩
+  exact ⟨ast,out,stepScalar_of_fetch read bits compressed retired,projection,state,system,frame,effects,executable⟩
 
 end Discv5.IDSign.RISCV64.Linux
