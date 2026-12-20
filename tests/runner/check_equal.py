@@ -1342,6 +1342,11 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 SIGNING_CALLS = {
     "arm64": {
+        "Geometry": ("Hashed.site", "Site.private_window", "Site.frame_window", "Site.work_window", "Site.digest_window", "Site.frame_inside", "Site.work_inside", "Site.digest_inside", "Site.digest_valid", "Site.output_eq", "Site.key_eq", "Site.aligned", "Site.area", "Site.caller", "Site.protected_bytes", "Site.loan"),
+        "Mounted": ("Site.local_address", "Site.saved_outside", "Site.stable", "Site.constant", "Site.constant_grant", "Site.clear_table", "Site.loader"),
+        "Invocation": ("order_slice", "Site.initial", "Site.front", "Site.invocation", "CallerEntry.launch"),
+        "Restored": ("Site.exit_access", "Site.visible", "Launch.saved_frame", "Scheduled.returned"),
+        "Suffix": ("Scheduled.resident", "CallerEntry.status_path", "Scheduled.suffix"),
         "Native": ("call_bound", "fragment_bound", "hash_fetched_trace", "copy_bound"),
         "Frame": ("CallerEntry.wrapperPreserved", "CallerEntry.saveAccess"),
         "LocalData": ("CallerEntry.entryNative",),
@@ -1383,6 +1388,7 @@ SIGNING_CALLS = {
         "Copy": ("CopyEdge.completed",)
     },
     "x86_64": {
+        "Issue": ("setup_pc", "Dispatched.issued", "issue_signer"),
         "Replay": ("path_replay", "entry_supported", "signer_setup_supported"),
         "Call": ("Edge.replay",),
         "Copy": ("CopySequence.arguments",),

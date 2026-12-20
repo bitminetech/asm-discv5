@@ -26,16 +26,21 @@ structure PublicAddresses (c d : Nested fast os base) : Prop where
   output : c.cpu.regs.get .rdx = d.cpu.regs.get .rdx
 
 
-structure Launch (layout : LinkLayout) (start : Address) (s : X86.Cpu) (x : Input)
-    (c : Nested fast os base) : Prop where
-  pc : s.rip = start + 123#64
-  input : AtSigner (byteView s.mem) (s.regs.get .rbx) (s.regs.get .rsp + 160#64) x
-  call : c.cpu = invoke layout s
-  live : s.ms = none
-  target : canonical (start + BitVec.ofInt 64 (signOffset layout)) = true
+/-- The nested call starts with the scheduled memory, including any legal
+    writes by other threads outside the caller's protected regions. -/
+structure Issued (layout : LinkLayout) (start : Address) (s : Cpu) (x : Input) (child : Cpu) : Prop where
+  pc : child.rip = start + BitVec.ofInt 64 (signOffset layout)
+  stack : child.regs.get .rsp = s.regs.get .rsp - 8#64
+  key : child.regs.get .rdi = s.regs.get .rbx
+  digest : child.regs.get .rsi = s.regs.get .rsp + 160#64
+  output : child.regs.get .rdx = s.regs.get .r15
+  live : child.ms = none
+  link : child.mem.readSize .q (child.regs.get .rsp) = start + 142#64
+  ready : AtSigner (byteView child.mem) (child.regs.get .rdi) (child.regs.get .rsi) x
   exit : canonical (start + 153#64) = true
-  apart : ∀ i < 32, ∀ j < 8,
-    s.regs.get .rbx + BitVec.ofNat 64 i ≠ s.regs.get .rsp - 8#64 + BitVec.ofNat 64 j
+
+def Launch (layout : LinkLayout) (start : Address) (s : Cpu) (x : Input)
+    (c : Nested fast os base) : Prop := Issued layout start s x c.cpu
 
 structure Resumed (start : Address) (s : X86.Cpu) (x : Input)
     (c : Nested fast os base) (out : X86.Cpu) : Prop where
@@ -47,26 +52,17 @@ structure Resumed (start : Address) (s : X86.Cpu) (x : Input)
 
 variable {c d : Nested fast os base}
 
-theorem Launch.dispatches (h : Launch layout start s x c) :
-    Dispatched layout start s c.cpu := by
-  rw [h.call]
-  exact dispatch layout start s h.pc h.live h.target
-
-theorem Launch.ready (h : Launch layout start s x c) : Ready c x := by
-  exact arguments_ready h.dispatches h.input h.apart
-
 theorem Launch.resumed (h : Launch layout start s x c) {out}
     (post : Published fast os base c.cpu out) : Resumed start s x c out := by
-  have args := h.dispatches
+  have args : Issued layout start s x c.cpu := h
   have resume : out.rip = start + 142#64 := by
-    rw [post.pc,args.memory,args.stack]
-    exact read_write_word _ _ _
+    exact post.pc.trans args.link
   have target : canonical (out.rip + 11#64) = true := by
     rw [resume,BitVec.add_assoc]
-    exact h.exit
+    exact args.exit
   have agree : Agrees (expected c.cpu) (reference x) := by
     rw [expected]
-    exact (AtSigner.bound h.ready).agrees
+    exact (AtSigner.bound args.ready).agrees
   have raw := writes agree post.status post.unchanged post.length post.byte
   have translated : (translate out).regs.get .rax = BitVec.ofNat 64 (status (reference x)) ∧
       Writes (byteView c.cpu.mem) (byteView (translate out).mem)
@@ -100,8 +96,8 @@ theorem launch_pair {one two : BorrowScope} (a : Launch layout start s x c) (b :
     ∃ u v events, Scheduled c left k events u ∧ Scheduled d right j events v ∧
       Resumed start s x c u ∧ Resumed start t y d v ∧
       u.regs.get .rax = v.regs.get .rax := by
-  have p := a.dispatches
-  have q := b.dispatches
+  have p : Issued layout start s x c.cpu := a
+  have q : Issued layout start t y d.cpu := b
   have addresses : PublicAddresses c d := by
     constructor
     · rw [p.stack,q.stack,stack]
@@ -110,7 +106,7 @@ theorem launch_pair {one two : BorrowScope} (a : Launch layout start s x c) (b :
     · rw [p.output,q.output,dst]
   have eq : (expected c.cpu).status = (expected d.cpu).status := by
     rw [expected,expected]
-    exact signer_status a.ready b.ready release
+    exact signer_status p.ready q.ready release
   have same : PublicCall c.cpu d.cpu :=
     ⟨addresses.stack,addresses.key,addresses.hash,addresses.output,eq⟩
   obtain ⟨_,_,events,p₁,p₂,h₁,h₂⟩ := c.invocation.paired d.invocation same
