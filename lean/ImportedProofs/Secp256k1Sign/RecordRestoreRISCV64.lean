@@ -51,8 +51,8 @@ theorem restored_abi {initial ready final : CPU} (returned : Returned ready fina
 
 
 structure Saved (s v : CPU) : Prop where
-  frame : ∀ i < 104, v.mem.read8 (frameSP s + BitVec.ofNat 64 i) =
-    (openedState s).mem.read8 (frameSP s + BitVec.ofNat 64 i)
+  frame : ∀ i < 104, v.mem.cells (frameSP s + BitVec.ofNat 64 i) =
+    (openedState s).mem.cells (frameSP s + BitVec.ofNat 64 i)
   gp : v.reg 3 = s.reg 3
   tp : v.reg 4 = s.reg 4
   s8 : v.reg 24 = s.reg 24
@@ -66,7 +66,7 @@ theorem Saved.slots (h : Saved s v) (slot : Reg × Nat) (member : slot ∈ saveL
   apply Discv5.Reseed.RISCV64.read64_of_bytes
   intro j
   rw [BitVec.add_assoc,← BitVec.ofNat_add]
-  exact h.frame _ (by have := j.isLt;omega)
+  exact Crypto.ARM64.Imported.read8_of_cell _ (h.frame _ (by have := j.isLt;omega))
 
 theorem ExitPoint.restore (endpt : ExitPoint l (statePtr s) (workPtr s) x sk s.mem v)
     (even : s.reg 1 &&& ~~~(1#64) = s.reg 1) (kept : Saved s v) :

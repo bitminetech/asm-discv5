@@ -1411,6 +1411,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordEpilogue": ("exit_observations", "exit_public"),
         "RecordRestore": ("Saved.slots", "ExitPoint.restore"),
         "RecordRelease": ("Publication.public",),
         "RecordFinish": ("Produced.finish", "ExitPoint.sign_error", "ExitPoint.too_long", "Produced.publish_args"),
@@ -1463,6 +1464,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordEpilogue": ("exit_public",),
         "RecordRestore": ("Saved.slots", "ExitPoint.restore"),
         "RecordRelease": ("Publication.public",),
         "RecordFinish": ("Produced.finish", "ExitPoint.sign_error", "ExitPoint.too_long", "Produced.publish_args"),
@@ -1518,6 +1520,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordEpilogue": ("ending_path", "exit_ending", "exit_data", "exit_path", "exit_public", "ExitPoint.scheduled"),
         "RecordRestore": ("restored_abi", "Saved.slots", "ExitPoint.restore"),
         "RecordRelease": ("PublishArgs.regs", "Produced.stack", "Publication.public"),
         "RecordStore": ("Ready.update", "Ready.stored", "Ready.publish_dispatch", "Ready.copied"),
