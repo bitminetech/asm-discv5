@@ -858,6 +858,7 @@ def check_context(args, claims):
              "lean/Models/Discv5OnWhoareyou.lean", ":(glob)lean/Proofs/Discv5OnWhoareyou*Draw.lean",
              "lean/Reference/Discv5IDSign.lean", "lean/ImportedProofs/Secp256k1Sign",
              "lean/Reference/Discv5RecordBuild.lean", "lean/Reference/Discv5RecordChange.lean",
+             "lean/Reference/Discv5Init.lean",
              "lean/Proofs/Discv5RecordBuild.lean",
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
@@ -1237,6 +1238,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             targets.extend(("ImportedProofs.Secp256k1Sign.Changes", "Discv5.RecordBuild.built",
                             "ImportedProofs.Secp256k1Sign.Selection",
                             "Discv5.Imported.Secp256k1Sign.initial_contents"))
+            targets.extend(("Reference.Discv5Init", "Discv5.Init.failure"))
+            for part, theorems in INIT_SHARED.items():
+                for theorem in theorems:
+                    targets.extend((f"ImportedProofs.Secp256k1Sign.{part}", f"Discv5.Init.{theorem}"))
             for part, theorems in RECORD_SHARED.items():
                 for theorem in theorems:
                     targets.extend((f"ImportedProofs.Secp256k1Sign.{part}", f"Discv5.RecordBuild.{theorem}"))
@@ -1396,6 +1401,13 @@ def export_images(args, claims, image, lean, lean_path, work):
     data_path.write_bytes(b"".join(row.removeprefix(b"DATA ") for row in rows if row.startswith(b"DATA ")))
     return path, data_path
 
+
+INIT_SHARED = {
+    "InitKey": ("scalar_some", "scalar_none", "finite", "sizes", "public_key"),
+    "InitEntries": ("Small.valid", "writes_small", "insert_id", "insert_public", "base_small", "ordered"),
+    "InitCapacity": ("room",),
+    "InitStatus": ("signing_valid", "sign_outcomes", "link", "outcomes"),
+}
 
 RECORD_SHARED = {
     "RecordChangeAction": ("Change.Outcome.emitted", "Change.appended", "Change.Appended.public"),
@@ -2264,7 +2276,8 @@ def identity_support_plan(trusted, registered):
             groups[isa].add(f"Proofs.{source.stem}")
     # The signing vectors use the identity and record references.
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild",
-                   "Reference.Discv5RecordChange", "Proofs.Discv5RecordBuild"))
+                   "Reference.Discv5RecordChange", "Reference.Discv5Init", "Proofs.Discv5RecordBuild"))
+    shared.update(f"ImportedProofs.Secp256k1Sign.{part}" for part in INIT_SHARED)
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
                   for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
                                "Bridge", "Record", "Changes", "Outcome", "Selection",

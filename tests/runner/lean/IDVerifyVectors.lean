@@ -1,3 +1,4 @@
+import Reference.Discv5Init
 import Reference.Discv5RecordChange
 import Reference.Discv5IDVerify
 import Reference.Discv5IDSign
@@ -139,7 +140,7 @@ private def endpoint (port family : Nat) (addr : Vector UInt8 16) : List Entry :
   | 6 => Discv5.SetEndpoint.ipv6Entries addr (UInt16.ofNat port)
   | _ => []
 
-private def config (c : Cursor) : Except String (Option (Fn × Discv5.RecordBuild.Input) × Cursor) := do
+private def config (c : Cursor) : Except String (Discv5.Init.Config × Cursor) := do
   let (key,c) ← take c 32
   let (seq,c) ← number c
   let (port,c) ← number c
@@ -147,22 +148,26 @@ private def config (c : Cursor) : Except String (Option (Fn × Discv5.RecordBuil
   let (addr,c) ← take c 16
   unless port < 65536 && (family == 0 || family == 4 || family == 6) do
     throw "bad record config"
-  let scalar := ofBytesBE key.toList
-  if h : 0 < scalar ∧ scalar < Fn.modulus then
-    let d : Fn := ⟨scalar,h.2⟩
-    return (some (d,initial d (UInt64.ofNat seq) (endpoint port family addr)),c)
-  return (none,c)
+  let entropy := Vector.ofFn fun i : Fin 32 => UInt8.ofNat (i.val * 7 + 1)
+  let cfg : Discv5.Init.Config :=
+    ⟨key,UInt64.ofNat seq,entropy,1000,UInt16.ofNat port,UInt64.ofNat family,addr,0,0,0,0,0⟩
+  return (cfg,c)
 
 private def initCase (label : String) (c : Cursor) : Except String Cursor := do
   let (cfg,c) ← config c
   let (status,c) ← number c
   let (expected,c) ← blob c
-  match cfg with
+  let (actual,node) := Discv5.Init.reference cfg
+  unless actual == status do throw s!"{label}: init status differs"
+  match node with
   | none =>
-    unless status == 2 && expected.size == 0 do throw s!"{label}: invalid-key result differs"
-  | some (d,x) =>
-    let .ok (some wire) := build x d | throw s!"{label}: initial record failed"
-    unless status == 0 && expected == wire do throw s!"{label}: initial record differs"
+    unless status != 0 && expected.size == 0 do throw s!"{label}: unexpected empty node"
+  | some st =>
+    unless status == 0 && expected == st.wire && st.record.seq == cfg.seq &&
+        st.privateKey == cfg.key && st.publicKey.size == 33 && st.now == 1000 &&
+        st.nextPing == 2000 && st.bucketLimit == 0 && st.tableLimit == 0 &&
+        st.subnet4 == 0 && st.subnet6 == 0 && st.limitLan == 0 do
+      throw s!"{label}: initial node differs"
   return c
 
 private def writes (event : ByteArray) : Except String (Option (List Entry)) := do
@@ -189,7 +194,8 @@ private def writes (event : ByteArray) : Except String (Option (List Entry)) := 
 
 private def steps (label : String) (c : Cursor) : Except String (Nat × Cursor) := do
   let (cfg,c) ← config c
-  let some (d,start) := cfg | throw s!"{label}: invalid step key"
+  let some d := cfg.scalar | throw s!"{label}: invalid step key"
+  let start := cfg.record d
   let (n,c) ← number c
   let mut current := start
   let mut cursor := c
