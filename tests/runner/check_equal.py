@@ -1416,6 +1416,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordHashStorage": ("Enclosed.sign_storage",),
+        "RecordStartStorage": ("Started.storage", "PayloadRun.storage"),
         "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
         "RecordReturnPath": ("Saved.exit_access", "ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
@@ -1491,6 +1493,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordHashStorage": ("HashRun.stable_bytes", "stable_view", "Enclosed.sign_storage"),
+        "RecordStartStorage": ("byteView_rights", "Started.storage", "PayloadRun.storage"),
         "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
         "RecordReturnPath": ("ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
@@ -1569,6 +1573,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordHashStorage": ("Enclosed.sign_storage",),
+        "RecordStartStorage": ("saved_bytes_readable", "Started.storage", "PayloadRun.storage"),
         "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
         "RecordReturnPath": ("ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
@@ -1612,7 +1618,7 @@ RECORD_CALLS = {
         "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
         "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
-        "RecordScopedHash": ("scoped_run", "hash_run", "HashRun.public"),
+        "RecordScopedHash": ("hashView_reads", "scoped_run", "hash_run", "HashRun.public"),
         "RecordKeccak": ("hash_target", "keccakSteps_actual", "keccakSteps_public", "keccak_contiguous", "keccak_public_runs"),
         "RecordHashRun": ("InPlace.trans", "keccak_registers", "keccak_frame", "hashView_bytes", "hashView_permissions", "hashView_result", "digest_loans", "keccak_run"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),

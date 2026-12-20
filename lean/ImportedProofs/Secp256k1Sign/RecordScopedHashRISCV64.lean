@@ -30,11 +30,37 @@ def ScopedRun (layout : TranslatedMemory) (p : Placement) (linked : LinkedImage)
   HashNativeRun (hashLayout layout s) p.ordinary linked (hashCallView layout s s)
     (scopedKeccak linked s env tick) m events v
 
+theorem hashView_reads (s t : CPU) (q : Addr) (n : Nat) (read : s.mem.canRead q n = true) :
+    (hashView s t).mem.canRead q n = true := by
+  classical
+  have byte (p : Addr) (ok : s.mem.canRead p 1 = true) : (hashView s t).mem.canRead p 1 = true := by
+    by_cases off : outsideHash s p
+    · rw [Crypto.ARM64.Imported.canRead_cells_eq _ s.mem p 1 (by
+        intro j hj
+        have z : j = 0 := by omega
+        simp [z,hashView,off])]
+      exact ok
+    · rw [Crypto.ARM64.Imported.canRead_cells_eq _ (s.mem.write8 p (t.mem.read8 p)) p 1 (by
+        intro j hj
+        have z : j = 0 := by omega
+        simp [z,hashView,off])]
+      exact Crypto.ARM64.Imported.canRead_write8 _ _ _ _ _ ok
+  induction n generalizing q with
+  | zero => rfl
+  | succ n ih =>
+    have split (mem : Arm64.Memory) : mem.canRead q (n+1) = true ↔
+        mem.canRead q 1 = true ∧ mem.canRead (q+1) n = true := by
+      simp [Arm64.Memory.canRead,Arm64.Memory.allPerm,Arm64.Memory.allNoLazyFree]
+      tauto
+    obtain ⟨head,tail⟩ := (split _).mp read
+    exact (split _).mpr ⟨byte _ head,ih _ tail⟩
+
 theorem scoped_run (grant : HashEntry layout p linked s m)
     (env : Policy layout p) (tick : Nat) (selected : s.reg 13 = 1) :
     ∃ v t events, ScopedRun layout p linked s env tick m events v ∧
       VirtualState layout v t ∧ SystemRegistersAgree m v ∧ RAMFrame p.ordinary m v ∧
       HashReturn s t (hashReference s) ∧ InPlace s t ∧ Discv5.Reseed.RISCV64.SamePermission s t ∧
+      (∀ q n, s.mem.canRead q n = true → t.mem.canRead q n = true) ∧
       ∀ q, outsideHash s q → t.mem.cells q = s.mem.cells q := by
   obtain ⟨v,t,events,ran,view,sys,ram,result,regs,frame⟩ :=
     keccak_run grant (scopedKeccak linked s env tick) selected
@@ -42,7 +68,7 @@ theorem scoped_run (grant : HashEntry layout p linked s m)
     (hashReturnView_octet s t q).trans ((Crypto.ARM64.Imported.read8_of_cell q (frame q off)).trans
       (hashCallMemory_octet layout s s.mem q))
   obtain ⟨mapped,returned⟩ := hashView_result (hashReturnView_lift view) (hashReturnView_abi result) same
-  refine ⟨v,_,events,ran,mapped,sys,ram,returned,⟨regs.gp,regs.tp,regs.s8,regs.s9⟩,hashView_permissions _ _,?_⟩
+  refine ⟨v,_,events,ran,mapped,sys,ram,returned,⟨regs.gp,regs.tp,regs.s8,regs.s9⟩,hashView_permissions _ _,hashView_reads _ _,?_⟩
   intro q off
   simp [hashView,off]
 
@@ -70,6 +96,7 @@ structure HashRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout) (
   stateReg : t.reg 9 = state
   count : t.reg 18 = BitVec.ofNat 64 (payload x).length
   rc : t.reg 10 = 0
+  readable : ∀ q n, (digestCall l s).mem.canRead q n = true → t.mem.canRead q n = true
 
 theorem hash_run (body : AppendRun layout p l state work .content x [] u n plan now v s events)
     (code : CallerCode l s) (fit : (payload x).length ≤ 233) (st : u.reg 9 = state)
@@ -79,13 +106,13 @@ theorem hash_run (body : AppendRun layout p l state work .content x [] u n plan 
     (env : Policy layout p) (tick : Nat) :
     ∃ w t seen, HashRun layout p l state work x s m env tick w t seen := by
   obtain ⟨_,_,_,back,sp,stateReg,count,src,size,dst,select,mem,buffer⟩ := body.digest code fit
-  obtain ⟨w,t,seen,run,view,sys,ram,returned,regs,perms,frame⟩ := scoped_run grant env tick select
+  obtain ⟨w,t,seen,run,view,sys,ram,returned,regs,perms,readable,frame⟩ := scoped_run grant env tick select
   obtain ⟨rc,value⟩ := digest_run returned select size fit buffer
   have top : (digestCall l s).reg 2 + 112 = work := by rw [sp];exact body.top
   refine ⟨w,t,seen,grant,run,view,sys,ram,HashNativeRun.nativeEffects run,src,size,dst,select,top,
     back,regs,perms,frame,?_,returned.returns.trans back,by rw [returned.sp];exact top,
     (returned.saved (9,16) (by decide +kernel) (by decide)).trans (stateReg.trans st),
-    (returned.saved (18,24) (by decide +kernel) (by decide)).trans (count.trans len),rc⟩
+    (returned.saved (18,24) (by decide +kernel) (by decide)).trans (count.trans len),rc,readable⟩
   apply room.hashed fit body.result.prior
   · intro q outside away
     have h := frame q ⟨outside,by rw [dst];exact away⟩
