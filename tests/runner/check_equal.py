@@ -1415,6 +1415,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordReturnPath": ("Saved.exit_access", "ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
         "RecordTail": ("RecordTail.public",),
         "RecordSignConnect": ("Enclosed.to_signer",),
@@ -1488,6 +1489,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordReturnPath": ("ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
         "RecordTail": ("RecordTail.public",),
         "RecordSignConnect": ("Enclosed.to_signer",),
@@ -1564,6 +1566,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordReturnPath": ("ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
         "RecordTail": ("RecordTail.public",),
         "RecordSignConnect": ("Enclosed.to_signer",),
