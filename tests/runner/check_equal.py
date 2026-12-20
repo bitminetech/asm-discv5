@@ -1415,6 +1415,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
         "RecordSignInvocation": ("SignPosition.front", "SignPosition.invocation"),
         "RecordSignLoader": ("SignGrant.constant_read", "SignPosition.literal_clear", "SignPosition.loader"),
         "RecordSignGrant": ("order_slice", "SignGrant.clear", "SignPosition.initial"),
@@ -1481,6 +1482,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
         "RecordSignInvocation": ("SignPosition.front", "SignPosition.invocation"),
         "RecordSignLoader": ("SignGrant.constant_read", "SignPosition.literal_clear", "SignPosition.loader"),
         "RecordSignGrant": ("order_slice", "SignGrant.clear", "SignPosition.initial"),
@@ -1550,6 +1552,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
         "RecordSignInvocation": ("SignPosition.front", "SignPosition.invocation", "SignImages.loaded"),
         "RecordSignLoader": ("SignGrant.constant_read", "SignPosition.literal_clear", "SignPosition.loader", "half_address"),
         "RecordSignGrant": ("order_slice", "SignGrant.clear", "SignPosition.initial"),
