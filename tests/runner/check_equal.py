@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordEnvelope": ("Envelope.bounds", "Envelope.region", "Envelope.preserve_prefix", "Envelope.written"),
     "RecordSpace": ("offset_nat", "offset_in", "Space.away", "Space.kept", "window_slice", "part_source", "Space.field_regions"),
     "RecordResult": ("StateEffect.surround", "Buffer.of_bytes", "early_result", "signer_failed", "signer_output", "signed_result", "too_long", "commit_result"),
     "RecordPublication": ("Buffer.byte", "StateKept.failed", "published_effect"),
@@ -1402,6 +1403,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
         "RecordGuardTrace": ("payload_events", "record_events"),
         "RecordGuard": ("sub_reg", "payload_guard", "record_guard"),
         "RecordPublic": ("FieldRun.setup", "advance_observations", "FieldRun.advance", "Round.public", "Rounds.public"),
@@ -1425,6 +1427,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
         "RecordGuardTrace": ("payload_events", "record_events"),
         "RecordGuard": ("guard_decode", "payload_guard", "record_guard"),
         "RecordPublic": ("gate_events", "locate_events", "advance_events", "FieldRun.setup", "Round.public", "Rounds.public"),
@@ -1450,6 +1453,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
         "RecordGuardTrace": ("payload_events", "record_events"),
         "RecordGuard": ("guard_decode", "payload_guard", "record_guard"),
         "RecordPublic": ("gate_events", "locate_events", "advance_events", "setup_events", "FieldRun.public", "Round.public", "Rounds.public"),
