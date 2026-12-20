@@ -1401,6 +1401,12 @@ SIGNING_CALLS = {
         "Copy": ("CopyEdge.completed",)
     },
     "x86_64": {
+        "Geometry": ("Buffers.valid", "Issued.site", "Site.private_window", "Site.frame_window", "Site.work_window", "Site.digest_window", "Site.return_window", "Site.frame_inside", "Site.work_inside", "Site.digest_inside", "Site.digest_valid", "Site.output_eq", "Site.key_eq", "Site.area", "Site.caller"),
+        "Mounted": ("Site.local_address", "Site.saved_outside", "Site.stable", "Site.constant", "Site.constant_grant", "Site.clear_table", "Site.loader"),
+        "Invocation": ("order_slice", "Site.initial", "Site.front", "Site.invocation"),
+        "Nested": ("scheduled_platform", "TextBounds.text", "Site.protected_bytes", "HashStage.forward", "Issued.launch"),
+        "Resident": ("Buffers.outside", "Held.protection", "Prefix.digest_call", "Prefix.ready", "Prefix.outside", "Prefix.resident"),
+        "Boundary": ("HashStage.timed", "Prefix.launch"),
         "Issue": ("setup_pc", "Dispatched.issued", "issue_signer"),
         "Replay": ("path_replay", "entry_supported", "signer_setup_supported"),
         "Call": ("Edge.replay",),
