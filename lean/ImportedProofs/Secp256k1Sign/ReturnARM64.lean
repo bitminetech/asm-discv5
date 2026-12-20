@@ -20,21 +20,21 @@ structure Frame (entry body : State) : Prop where
     entry.readReg64 (savedRegister i.val)
   access : ExitAccess body
 
-theorem Resumed.returned {fast os base start s x} {c : Call fast os base}
-    {out : Crypto.ARM64.CallFrame.State} {entry : State}
-    (h : Resumed start s x c out) (frame : Frame entry (translate out.cpu)) :
-    let final := doneState (translate out.cpu)
+theorem Resumed.returned {fast os base start s x} {c : Nested fast os base}
+    {out : Arm64.State} {entry : State}
+    (h : Resumed start s x c out) (frame : Frame entry (translate out)) :
+    let final := doneState (translate out)
     final.pc = entry.readReg64 .lr ∧ final.sp = entry.sp ∧
     (∀ i : Fin 12, final.readReg64 (savedRegister i.val) = entry.readReg64 (savedRegister i.val)) ∧
     final.readReg64 .x0 = BitVec.ofNat 64 (status (reference x)) ∧
-    Writes c.cpu.mem final.mem (s.readReg64 .x24) (out.cpu.readReg64 .x0) (reference x) ∧
-    final.status = out.cpu.status := by
+    Writes c.cpu.mem final.mem (s.readReg64 .x24) (out.readReg64 .x0) (reference x) ∧
+    final.status = out.status := by
   have e := exit_effect _ frame.access
   unfold doneState
   refine ⟨?_,?_,fun i => (e.saved i).trans (frame.saved i),e.status.trans h.result,?_,
-    e.live.trans (status_effect out.cpu).2.2.2.2⟩
+    e.live.trans (status_effect out).2.2.2.2⟩
   · have link := frame.saved 1
-    change (translate out.cpu).mem.read64 ((translate out.cpu).sp + 192#64 + 8#64) =
+    change (translate out).mem.read64 ((translate out).sp + 192#64 + 8#64) =
       entry.readReg64 .lr at link
     rw [BitVec.add_assoc] at link
     exact e.pc.trans link

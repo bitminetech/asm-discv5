@@ -1,9 +1,11 @@
-import ImportedProofs.Secp256k1Sign.SetupX86_64
+import ImportedProofs.Secp256k1Sign.LoanX86_64
 
 namespace Discv5.IDSign.X86_64
 open Crypto.Secp256k1.Sign.X86_64
 open Discv5.Imported.Secp256k1Sign.Supplier (AtSigner Writes status)
-open Discv5.Imported.Secp256k1Sign.Supplier.X86_64 (Ready same_path PublicAddresses)
+open Discv5.Imported.Secp256k1Sign.Supplier (signer_status writes Agrees)
+open Crypto.Baseline (BorrowScope CallAccess)
+open Crypto.X86_64 (ReportedAccess)
 open X86
 open Crypto.X86_64 (byteView)
 open Discv5.Bucket.X86_64 (read_write_word)
@@ -14,8 +16,18 @@ attribute [local irreducible] IDSign.reference Crypto.Secp256k1.Sign.reference e
 
 variable {fast os base} {layout : LinkLayout} {start : Address} {s t : X86.Cpu} {x y : Input}
 
+def Ready (c : Nested fast os base) (x : IDSign.Input) :=
+  AtSigner (Crypto.X86_64.byteView c.cpu.mem) (c.cpu.regs.get .rdi) (c.cpu.regs.get .rsi) x
+
+structure PublicAddresses (c d : Nested fast os base) : Prop where
+  stack : c.cpu.regs.get .rsp = d.cpu.regs.get .rsp
+  key : c.cpu.regs.get .rdi = d.cpu.regs.get .rdi
+  hash : c.cpu.regs.get .rsi = d.cpu.regs.get .rsi
+  output : c.cpu.regs.get .rdx = d.cpu.regs.get .rdx
+
+
 structure Launch (layout : LinkLayout) (start : Address) (s : X86.Cpu) (x : Input)
-    (c : Call fast os base) : Prop where
+    (c : Nested fast os base) : Prop where
   pc : s.rip = start + 123#64
   input : AtSigner (byteView s.mem) (s.regs.get .rbx) (s.regs.get .rsp + 160#64) x
   call : c.cpu = invoke layout s
@@ -26,14 +38,14 @@ structure Launch (layout : LinkLayout) (start : Address) (s : X86.Cpu) (x : Inpu
     s.regs.get .rbx + BitVec.ofNat 64 i ≠ s.regs.get .rsp - 8#64 + BitVec.ofNat 64 j
 
 structure Resumed (start : Address) (s : X86.Cpu) (x : Input)
-    (c : Call fast os base) (out : X86.Cpu) : Prop where
+    (c : Nested fast os base) (out : X86.Cpu) : Prop where
   pc : (translate out).rip = start + 153#64
   stack : (translate out).regs.get .rsp = s.regs.get .rsp
   result : (translate out).regs.get .rax = BitVec.ofNat 64 (status (reference x))
   written : Writes (byteView c.cpu.mem) (byteView (translate out).mem)
     (s.regs.get .r15) (out.regs.get .rax) (reference x)
 
-variable {c d : Call fast os base}
+variable {c d : Nested fast os base}
 
 theorem Launch.dispatches (h : Launch layout start s x c) :
     Dispatched layout start s c.cpu := by
@@ -43,9 +55,8 @@ theorem Launch.dispatches (h : Launch layout start s x c) :
 theorem Launch.ready (h : Launch layout start s x c) : Ready c x := by
   exact arguments_ready h.dispatches h.input h.apart
 
-theorem Launch.resumed (h : Launch layout start s x c) {env trace out}
-    (run : c.Execution env trace out) : Resumed start s x c out := by
-  have post := run.2.2.1
+theorem Launch.resumed (h : Launch layout start s x c) {out}
+    (post : Published fast os base c.cpu out) : Resumed start s x c out := by
   have args := h.dispatches
   have resume : out.rip = start + 142#64 := by
     rw [post.pc,args.memory,args.stack]
@@ -53,7 +64,16 @@ theorem Launch.resumed (h : Launch layout start s x c) {env trace out}
   have target : canonical (out.rip + 11#64) = true := by
     rw [resume,BitVec.add_assoc]
     exact h.exit
-  obtain ⟨result,writes⟩ := translated_answer h.ready run target
+  have agree : Agrees (expected c.cpu) (reference x) := by
+    rw [expected]
+    exact (AtSigner.bound h.ready).agrees
+  have raw := writes agree post.status post.unchanged post.length post.byte
+  have translated : (translate out).regs.get .rax = BitVec.ofNat 64 (status (reference x)) ∧
+      Writes (byteView c.cpu.mem) (byteView (translate out).mem)
+        (c.cpu.regs.get .rdx) (out.regs.get .rax) (reference x) := by
+    rw [status_effect _ post.live target]
+    exact ⟨raw.code,raw⟩
+  obtain ⟨result,writes⟩ := translated
   rw [args.output] at writes
   refine ⟨?_,?_,result,writes⟩
   · rw [status_effect out post.live target]
@@ -64,12 +84,20 @@ theorem Launch.resumed (h : Launch layout start s x c) {env trace out}
     change out.regs.get .rsp = _
     rw [post.stack,args.stack,BitVec.sub_add_cancel]
 
-theorem launch_pair (a : Launch layout start s x c) (b : Launch layout start t y d)
-    (left : c.Environment) (right : d.Environment)
+def Scheduled (c : Nested fast os base) {scope : BorrowScope} (env : Crypto.X86_64.Environment scope)
+    (tick : Nat) (events : List Crypto.X86_64.Event) (out : X86.Cpu) : Prop :=
+  Interleaved fast os base c.authority env tick c.cpu events out ∧
+      Published fast os base c.cpu out ∧ Preserved c scope out ∧
+      events.length ≤ instructionBudget fast os base ∧
+      ∀ e ∈ events, CallAccess scope (ReportedAccess e.1 e.2.1 e.2.2)
+
+theorem launch_pair {one two : BorrowScope} (a : Launch layout start s x c) (b : Launch layout start t y d)
+    (l : Loan c one) (r : Loan d two) (k j : Nat)
+    (left : Crypto.X86_64.Environment one) (right : Crypto.X86_64.Environment two)
     (stack : s.regs.get .rsp = t.regs.get .rsp) (key : s.regs.get .rbx = t.regs.get .rbx)
     (dst : s.regs.get .r15 = t.regs.get .r15)
     (release : status (reference x) = status (reference y)) :
-    ∃ u v events, c.Execution left events u ∧ d.Execution right events v ∧
+    ∃ u v events, Scheduled c left k events u ∧ Scheduled d right j events v ∧
       Resumed start s x c u ∧ Resumed start t y d v ∧
       u.regs.get .rax = v.regs.get .rax := by
   have p := a.dispatches
@@ -80,7 +108,17 @@ theorem launch_pair (a : Launch layout start s x c) (b : Launch layout start t y
     · rw [p.key,q.key,key]
     · rw [p.digest,q.digest,stack]
     · rw [p.output,q.output,dst]
-  obtain ⟨u,v,events,h,k,_,_,rc⟩ := same_path c d left right x y a.ready b.ready addresses release
-  exact ⟨u,v,events,h,k,a.resumed h,b.resumed k,rc⟩
+  have eq : (expected c.cpu).status = (expected d.cpu).status := by
+    rw [expected,expected]
+    exact signer_status a.ready b.ready release
+  have same : PublicCall c.cpu d.cpu :=
+    ⟨addresses.stack,addresses.key,addresses.hash,addresses.output,eq⟩
+  obtain ⟨_,_,events,p₁,p₂,h₁,h₂⟩ := c.invocation.paired d.invocation same
+  obtain ⟨u,h⟩ := l.schedule left k p₁ h₁
+  obtain ⟨v,i⟩ := r.schedule right j p₂ h₂
+  have post := h.2.1
+  have post' := i.2.1
+  refine ⟨u,v,events,h,i,a.resumed post,b.resumed post',?_⟩
+  rw [post.status,post'.status,eq]
 
 end Discv5.IDSign.X86_64

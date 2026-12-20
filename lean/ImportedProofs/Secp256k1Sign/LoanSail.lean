@@ -13,7 +13,7 @@ open Crypto.ARM64.Imported (canExec_cells_eq)
 
 set_option maxRecDepth 26000
 set_option maxHeartbeats 3600000
-variable {base : Addr} {scope : BorrowScope} {c : SailCall base}
+variable {base : Addr} {scope : BorrowScope} {c : Nested base}
 
 /-- Lift the supplier's RISCVTransfer induction at the enclosing schedule's
     tick, retaining protection of the caller's stack between subpaths. -/
@@ -67,13 +67,13 @@ theorem Loan.transfer (loan : Loan c scope) {env : MemorySchedule scope.protecte
 
 theorem Loan.sail (loan : Loan c scope) (env : MemorySchedule scope.protected) (tick : Nat)
     (ram : ∀ p, scope.protected p → RAMWindow p 1)
-    {child events result} (witness : c.Execution child events result) :
+    {events serial} (path : SignPath base c.cpu events serial) (cert : SignResult c.cpu serial) :
     ∃ out final, SailPath base env tick c.machine c.cpu events final out ∧
       StateAgrees final out ∧ SystemRegistersAgree c.machine final ∧
       Published base c.cpu out ∧ Preserved c scope out ∧
       events.length ≤ instructionBudget base ∧
       ∀ e ∈ events, ∀ b ∈ e, CallAccess scope (memoryEvent b) := by
-  obtain ⟨out,run,post,kept,bound,safe⟩ := loan.schedule env tick witness
+  obtain ⟨out,run,post,kept,bound,safe⟩ := loan.schedule env tick path cert
   obtain ⟨final,retired,view,system⟩ := loan.transfer run c.layout ram safe c.board c.original
   exact ⟨out,final,retired,view,system,post,kept,bound,safe⟩
 

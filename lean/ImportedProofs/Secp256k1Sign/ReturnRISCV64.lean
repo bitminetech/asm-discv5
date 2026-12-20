@@ -49,7 +49,7 @@ theorem exit_effect (s : CPU) : Returned s (exitState s) := by
       Width.load, BitVec.add_assoc]
 
 
-theorem Resumed.returned {base start s x} {c : SailCall base} {out : CPU}
+theorem Resumed.returned {base start s x} {c : Nested base} {out : CPU}
     (h : Resumed start s x c out) :
     Returned (translate out) (exitState (translate out)) ∧
     (exitState (translate out)).reg 2 = s.reg 2 + 304#64 ∧

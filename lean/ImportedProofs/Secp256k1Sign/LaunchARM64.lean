@@ -1,9 +1,11 @@
-import ImportedProofs.Secp256k1Sign.SetupARM64
+import ImportedProofs.Secp256k1Sign.LoanARM64
 
 namespace Discv5.IDSign.ARM64
 open Crypto.Secp256k1.Sign.ARM64
 open Discv5.Imported.Secp256k1Sign.Supplier (AtSigner Writes status)
-open Discv5.Imported.Secp256k1Sign.Supplier.ARM64 (Ready same_path PublicAddresses)
+open Discv5.Imported.Secp256k1Sign.Supplier (signer_status writes Agrees)
+open Crypto.Baseline (BorrowScope CallAccess)
+open Crypto.ARM64.Imported (BorrowEnvironment observedAccessEvent)
 
 set_option maxRecDepth 26000
 set_option maxHeartbeats 3000000
@@ -11,21 +13,32 @@ attribute [local irreducible] IDSign.reference Crypto.Secp256k1.Sign.reference e
 
 variable {fast os base} {layout : LinkLayout} {start : Address} {s t : Arm64.State} {x y : Input}
 
+def Ready (c : Nested fast os base) (x : IDSign.Input) :=
+  AtSigner c.cpu.mem (c.cpu.readReg64 .x0) (c.cpu.readReg64 .x1) x
+
+structure PublicAddresses (c d : Nested fast os base) : Prop where
+  stack : c.cpu.sp = d.cpu.sp
+  key : c.cpu.readReg64 .x0 = d.cpu.readReg64 .x0
+  hash : c.cpu.readReg64 .x1 = d.cpu.readReg64 .x1
+  output : c.cpu.readReg64 .x2 = d.cpu.readReg64 .x2
+  link : c.cpu.readReg64 .lr = d.cpu.readReg64 .lr
+
+
 structure Launch (layout : LinkLayout) (start : Address) (s : Arm64.State) (x : Input)
-    (c : Call fast os base) : Prop where
+    (c : Nested fast os base) : Prop where
   pc : s.pc = start + 0x7c#64
   input : AtSigner s.mem (s.readReg64 .x19) (s.sp + 160#64) x
   call : c.cpu = invoke layout s
 
 structure Resumed (start : Address) (s : Arm64.State) (x : Input)
-    (c : Call fast os base) (out : Crypto.ARM64.CallFrame.State) : Prop where
-  pc : (translate out.cpu).pc = start + 0x98#64
-  stack : (translate out.cpu).sp = s.sp
-  result : (translate out.cpu).readReg64 .x0 = BitVec.ofNat 64 (status (reference x))
-  written : Writes c.cpu.mem (translate out.cpu).mem
-    (s.readReg64 .x24) (out.cpu.readReg64 .x0) (reference x)
+    (c : Nested fast os base) (out : Arm64.State) : Prop where
+  pc : (translate out).pc = start + 0x98#64
+  stack : (translate out).sp = s.sp
+  result : (translate out).readReg64 .x0 = BitVec.ofNat 64 (status (reference x))
+  written : Writes c.cpu.mem (translate out).mem
+    (s.readReg64 .x24) (out.readReg64 .x0) (reference x)
 
-variable {c d : Call fast os base}
+variable {c d : Nested fast os base}
 
 theorem Launch.dispatches (h : Launch layout start s x c) :
     Dispatched layout start s c.cpu := by
@@ -35,25 +48,42 @@ theorem Launch.dispatches (h : Launch layout start s x c) :
 theorem Launch.ready (h : Launch layout start s x c) : Ready c x := by
   exact arguments_ready h.dispatches h.input
 
-theorem Launch.resumed (h : Launch layout start s x c) {env trace out}
-    (run : c.Execution env trace out) : Resumed start s x c out := by
-  have post := run.2.2.1.1
+theorem Launch.resumed (h : Launch layout start s x c) {out}
+    (post : Published fast os base c.cpu out) : Resumed start s x c out := by
   have args := h.dispatches
-  obtain ⟨result,writes⟩ := translated_answer h.ready run
+  have agree : Agrees (expected c.cpu) (reference x) := by
+    rw [expected]
+    exact (AtSigner.bound h.ready).agrees
+  have raw := writes agree post.status post.unchanged post.length post.byte
+  have translated : (translate out).readReg64 .x0 = BitVec.ofNat 64 (status (reference x)) ∧
+      Writes c.cpu.mem (translate out).mem
+        (c.cpu.readReg64 .x2) (out.readReg64 .x0) (reference x) := by
+    have e := status_effect out
+    rw [e.2.2.1]
+    exact ⟨e.1.trans raw.code,raw⟩
+  obtain ⟨result,writes⟩ := translated
   rw [args.output] at writes
-  have e := status_effect out.cpu
+  have e := status_effect out
   refine ⟨?_,e.2.2.2.1.trans (post.stack.trans args.stack),result,writes⟩
   rw [e.2.1,post.pc,args.link,BitVec.add_assoc]
   rfl
 
-theorem launch_pair (a : Launch layout start s x c) (b : Launch layout start t y d)
-    (left : c.Environment) (right : d.Environment)
+def Scheduled (c : Nested fast os base) {scope : BorrowScope} (env : BorrowEnvironment scope (fun _ => True))
+    (tick : Nat) (events : List Crypto.ARM64.Imported.InstructionObservation) (out : Arm64.State) : Prop :=
+  Interleaved fast os base c.authority env tick c.cpu events out ∧
+      Published fast os base c.cpu out ∧ Preserved c scope out ∧
+      events.length ≤ instructionBudget fast os base ∧
+      ∀ e ∈ events, CallAccess scope (observedAccessEvent e)
+
+theorem launch_pair {one two : BorrowScope} (a : Launch layout start s x c) (b : Launch layout start t y d)
+    (l : Loan c one) (r : Loan d two) (k j : Nat)
+    (left : BorrowEnvironment one (fun _ => True)) (right : BorrowEnvironment two (fun _ => True))
     (stack : s.sp = t.sp) (key : s.readReg64 .x19 = t.readReg64 .x19)
     (dst : s.readReg64 .x24 = t.readReg64 .x24)
     (release : status (reference x) = status (reference y)) :
-    ∃ u v events, c.Execution left events u ∧ d.Execution right events v ∧
+    ∃ u v events, Scheduled c left k events u ∧ Scheduled d right j events v ∧
       Resumed start s x c u ∧ Resumed start t y d v ∧
-      u.cpu.readReg64 .x0 = v.cpu.readReg64 .x0 := by
+      u.readReg64 .x0 = v.readReg64 .x0 := by
   have p := a.dispatches
   have q := b.dispatches
   have addresses : PublicAddresses c d := by
@@ -63,7 +93,17 @@ theorem launch_pair (a : Launch layout start s x c) (b : Launch layout start t y
     · rw [p.digest,q.digest,stack]
     · rw [p.output,q.output,dst]
     · rw [p.link,q.link]
-  obtain ⟨u,v,events,h,k,_,_,rc⟩ := same_path c d left right x y a.ready b.ready addresses release
-  exact ⟨u,v,events,h,k,a.resumed h,b.resumed k,rc⟩
+  have eq : (expected c.cpu).status = (expected d.cpu).status := by
+    rw [expected,expected]
+    exact signer_status a.ready b.ready release
+  have same : PublicCall c.cpu d.cpu :=
+    ⟨addresses.stack,addresses.key,addresses.hash,addresses.output,addresses.link,eq⟩
+  obtain ⟨_,_,events,p₁,p₂,h₁,h₂⟩ := c.invocation.paired c.fpcr d.fpcr d.invocation same
+  obtain ⟨u,h⟩ := l.schedule left k p₁ h₁
+  obtain ⟨v,i⟩ := r.schedule right j p₂ h₂
+  have post := h.2.1
+  have post' := i.2.1
+  refine ⟨u,v,events,h,i,a.resumed post,b.resumed post',?_⟩
+  rw [post.status,post'.status,eq]
 
 end Discv5.IDSign.ARM64

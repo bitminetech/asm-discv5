@@ -28,7 +28,7 @@ structure Frame (entry body : Cpu) : Prop where
   saved : ∀ i : Fin 6, body.mem.readSize .q (savedBase entry + BitVec.ofNat 64 (savedOffset i)) =
     entry.regs.get (savedReg i)
 
-theorem Resumed.returned {fast os base start s x} {c : Call fast os base} {out entry : Cpu}
+theorem Resumed.returned {fast os base start s x} {c : Nested fast os base} {out entry : Cpu}
     (h : Resumed start s x c out) (frame : Frame entry (translate out)) :
     let final := execute leave (translate out)
     Returned entry (translate out) final ∧

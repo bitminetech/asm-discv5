@@ -1,4 +1,4 @@
-import ImportedProofs.Secp256k1Sign.ReturnARM64
+import ImportedProofs.Secp256k1Sign.SetupARM64
 
 namespace Discv5.IDSign.ARM64
 open Crypto.Secp256k1.Sign.ARM64
@@ -10,27 +10,35 @@ set_option maxHeartbeats 4000000
 set_option maxRecDepth 28000
 attribute [local irreducible] expected Crypto.Secp256k1.Sign.reference
 
-variable {fast os base} {c : Call fast os base} {scope : BorrowScope}
+/-- A call inside Discovery uses the enclosing function's grants. The
+    supplier Invocation supplies the native paths and their result proofs. -/
+structure Nested (fast : Bool) (os : Crypto.Secp256k1.SignImage.ARM64.System) (base : BitVec 64) where
+  cpu : Arm64.State
+  authority : Crypto.Baseline.Authority
+  fpcr : BitVec 32
+  invocation : Invocation fast os base authority cpu
+
+variable {fast os base} {c : Nested fast os base} {scope : BorrowScope}
 
 /-- The caller keeps its frame protected during the nested signing trace. -/
-structure Loan (c : Call fast os base) (scope : BorrowScope) : Prop where
+structure Loan (c : Nested fast os base) (scope : BorrowScope) : Prop where
   held : ∀ p, (borrowScope fast os base c.cpu).protected p → scope.protected p
   grants : ScopedPermissions scope c.cpu.mem
 
 theorem Loan.text (h : Loan c scope) : ProtectedCode fast os base scope := by
-  exact ⟨fun p hp => h.held p (c.text.text p hp)⟩
+  exact ⟨fun p hp => h.held p (.inl (.inl (.inl hp)))⟩
 
-def Preserved (c : Call fast os base) (scope : BorrowScope) (out : Arm64.State) :=
+def Preserved (c : Nested fast os base) (scope : BorrowScope) (out : Arm64.State) :=
   ∀ p, scope.protected p → ¬ (borrowScope fast os base c.cpu).exclusive p →
     out.mem.cells p = c.cpu.mem.cells p
 
 theorem Loan.schedule (h : Loan c scope) (env : BorrowEnvironment scope (fun _ => True)) (tick : Nat)
-    {child events result} (witness : c.Execution child events result) :
+    {events serial} (path : SignPath fast os base c.authority c.fpcr c.cpu events serial)
+    (cert : SignResult c.cpu serial) :
     ∃ out, Interleaved fast os base c.authority env tick c.cpu events out ∧
       Published fast os base c.cpu out ∧ Preserved c scope out ∧
       events.length ≤ instructionBudget fast os base ∧
       ∀ e ∈ events, CallAccess scope (observedAccessEvent e) := by
-  obtain ⟨serial,path,cert⟩ := witness.1
   obtain ⟨out,run,⟨regs,cells⟩,_,safe⟩ :=
     path.interleave h.text h.grants env tick c.cpu rfl (fun _ _ => rfl)
   have post := c.invocation.publish_result cert path.system_frame regs
