@@ -1514,6 +1514,10 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordRun": ("Resources.paired", "Resources.run"),
+        "RecordPath": ("pair_across", "Execution.exit_path", "Public.work"),
+        "RecordFront": ("Resources.front", "Resources.decline", "Front.public"),
+        "RecordBefore": ("BeforeAssets.separate", "entry_direction", "BeforeAssets.loop", "BeforeAssets.seed", "BeforeAssets.payload"),
         "RecordAfterRights": ("ResidentCall.retained", "AfterAssets.retained", "AtSigner.returned"),
         "RecordTailEntry": ("AfterAssets.updated", "AfterAssets.octet_entry", "AfterAssets.body_entry", "Resumption.tail"),
         "RecordPublishEntry": ("PublicationAssets.updated", "PublicationAssets.loan"),
