@@ -256,7 +256,7 @@ private theorem completed {s : State} (entry : Entry s) :
   have inside : (code s).Contains ev.pc := by simpa using (call_granted entry seen).1 0 (by decide)
   exact entry.linkOutside (eq ▸ inside)
 
-private theorem replay_facts {s t : State} {trace : List Access} (entry : Entry s)
+theorem replay_facts {s t : State} {trace : List Access} (entry : Entry s)
     (run : Completed s t trace) :
     trace = callTrace s ∧ t.readReg64 .x0 = (output s).base + BitVec.ofNat 64 (result s).length := by
   obtain ⟨_, expected, value⟩ := completed entry

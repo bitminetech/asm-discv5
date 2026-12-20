@@ -308,7 +308,7 @@ private theorem completed {layout : Placement} {base : Address} {s : Machine} (e
   intro ev seen eq
   exact entry.linkOutside (eq ▸ (call_granted entry seen).1)
 
-private theorem completed_facts {layout : Placement} {base : Address} {s t : Machine} {trace : List Access}
+theorem completed_facts {layout : Placement} {base : Address} {s t : Machine} {trace : List Access}
     (entry : Entry layout s base) (run : Completed layout base s t trace) :
     trace = callTrace layout s base ∧ t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 (output layout s).size) := by
   obtain ⟨_, expected, ptr⟩ := completed entry

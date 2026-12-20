@@ -272,7 +272,7 @@ private theorem completed {authority : Authority} {s : Cpu} (entry : Entry autho
   have inside : (code s).Contains ev.ip := by simpa using (grant.2.1 0 grant.1).1
   exact entry.returnOutside (eq ▸ inside)
 
-private theorem completed_facts {authority : Authority} {s t : Cpu} {trace : List Access}
+theorem completed_facts {authority : Authority} {s t : Cpu} {trace : List Access}
     (entry : Entry authority s) (run : Completed s t trace) :
     trace = callTrace s ∧ t.regs.rsp = s.regs.rsp + 8#64 ∧
       t.regs.rax = (output s).base + BitVec.ofNat 64 (result s).length := by
