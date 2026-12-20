@@ -1240,6 +1240,18 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                                 "Discv5.IDSign.RISCV64.Linux.retire_signer",
                                 "ImportedProofs.Secp256k1Sign.LinuxMacRun",
                                 "Discv5.IDSign.RISCV64.Linux.retire_mac"))
+                for part, theorems in (
+                    ("Curve", ("multiply", "affine", "lift_x")),
+                    ("Field", ("field_checked", "field_schedule")),
+                    ("Consumers", ("ecdh", "public_key", "decompress", "verify")),
+                    ("Text", ("Live.after",)),
+                    ("Trace", ("Trace.path", "Trace.length", "Live.field_loaded")),
+                    ("Transfer", ("retire",)),
+                    ("Pair", ("Context.retired", "launch_linux_pair")),
+                ):
+                    for theorem in theorems:
+                        targets.extend((f"ImportedProofs.Secp256k1Sign.Linux{part}",
+                                        f"Discv5.IDSign.RISCV64.Linux.{theorem}"))
             if isa != "arm64":
                 targets.extend((f"ImportedProofs.Secp256k1Sign.Return{isa.upper()}",
                                 f"Discv5.IDSign.{isa.upper()}.exit_ops"))
@@ -1396,7 +1408,11 @@ def identity_support_plan(trusted, registered):
             groups[isa].update(f"ImportedProofs.Secp256k1Sign.Linux{part}"
                                for part in ("Decode", "Image", "Linked", "Run", "Shape", "Signer", "Retire",
                                             "MacDecode", "MacEntry", "MacKey", "MacFinish", "MacStep",
-                                            "MacRetired", "MacRun", "SHAOffsets", "SHA"))
+                                            "MacRetired", "MacRun", "SHAOffsets", "SHA",
+                                            "PointMul", "PointAdd", "PointDouble", "FieldMul", "FieldAdd", "FieldSub",
+                                            "Affine", "Power", "Product", "Lift", "ECDH", "Public",
+                                            "Verify", "Decompress", "Body", "Curve", "Consumers", "Field",
+                                            "Text", "Trace", "Transfer", "Pair"))
             groups[isa].update(f"ImportedProofs.Secp256k1Sign.LinuxPart{i}" for i in range(38))
         for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash", "Setup", "Launch", "Return", "Loan", "Keep"):
             groups[isa].add(f"ImportedProofs.Secp256k1Sign.{prefix}{isa.upper()}")
