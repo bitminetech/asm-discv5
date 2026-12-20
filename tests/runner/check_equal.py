@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordSigned": ("Hashed.keep", "Hashed.signed"),
     "RecordHashed": ("Space.off_digest", "HashSpace.hashed", "Hashed.ready", "Hashed.before"),
     "RecordAppend": ("Envelope.Written.content", "SigWritten.record", "ToAppend.keep", "Envelope.BodyWritten.assemble", "Assembled.candidate"),
     "RecordCandidate": ("Envelope.BodyWritten.candidate", "Candidate.extent", "Candidate.decline", "Candidate.commit", "Candidate.disclosure"),
@@ -1410,6 +1411,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordHashRun": ("hash_run", "HashRun.public"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("list_run", "ListRun.public"),
@@ -1451,6 +1453,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordHashRun": ("hash_link", "hash_run", "HashRun.public"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("list_return", "list_run", "ListRun.public"),
@@ -1495,6 +1498,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordScopedHash": ("scoped_run", "hash_run", "HashRun.public"),
         "RecordKeccak": ("hash_target", "keccakSteps_actual", "keccakSteps_public", "keccak_contiguous", "keccak_public_runs"),
         "RecordHashRun": ("keccak_frame", "hashView_bytes", "hashView_result", "digest_loans", "keccak_run"),
