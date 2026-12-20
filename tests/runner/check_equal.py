@@ -1417,6 +1417,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestAssets.port", "DigestPosition.entry"),
         "RecordDigestPosition": ("Enclosed.digest_position", "DigestPosition.inside"),
         "RecordMountedEntry": ("Enclosed.mounted",),
@@ -1497,6 +1498,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestPosition.link_inside", "DigestPosition.entry"),
         "RecordDigestPosition": ("caller_slot", "Enclosed.digest_position", "DigestPosition.inside"),
         "RecordMountedEntry": ("Enclosed.mounted",),
@@ -1580,6 +1582,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestPosition.loans", "DigestPosition.entry"),
         "RecordDigestFrame": ("DigestPosition.layout_eq", "DigestCopy.port", "Ready.hash_platform", "DigestPosition.geometry", "DigestPosition.slots"),
         "RecordKeccakAssets": ("DigestPosition.project", "KeccakAssets.port", "KeccakAssets.access"),
