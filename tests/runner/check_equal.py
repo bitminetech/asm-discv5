@@ -1416,6 +1416,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordMountedEntry": ("Enclosed.mounted",),
         "RecordHashStorage": ("Enclosed.sign_storage",),
         "RecordStartStorage": ("Started.storage", "PayloadRun.storage"),
         "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
@@ -1493,6 +1494,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordMountedEntry": ("Enclosed.mounted",),
         "RecordHashStorage": ("HashRun.stable_bytes", "stable_view", "Enclosed.sign_storage"),
         "RecordStartStorage": ("byteView_rights", "Started.storage", "PayloadRun.storage"),
         "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
@@ -1573,6 +1575,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordMountedEntry": ("retained_sail_text", "Enclosed.mounted"),
         "RecordHashStorage": ("Enclosed.sign_storage",),
         "RecordStartStorage": ("saved_bytes_readable", "Started.storage", "PayloadRun.storage"),
         "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
