@@ -25,7 +25,8 @@ theorem Resumption.produce (h : Resumption base (statePtr initial) x sk m initia
     (header : HeaderWindow (statePtr initial) (workPtr initial) (listCall l base .record s))
     (raw : ∀ t xs, ListRun l base (statePtr initial) (workPtr initial) .record x s t xs →
       SignatureWindow (statePtr initial) (workPtr initial) (signatureCall l t))
-    (loan : ∀ sig t u ys, Sealed l base (statePtr initial) (workPtr initial) x sk m sig t u ys →
+    (loan : ∀ sig t u xs ys, ListRun l base (statePtr initial) (workPtr initial) .record x s t xs →
+      Sealed l base (statePtr initial) (workPtr initial) x sk m sig t u ys →
       CopyLoan (scratchInput (workPtr initial)) (scratchOutput (workPtr initial)) (bodyCall l base .record u)) :
     ∃ sig t u v xs ys events, Produced l base (statePtr initial) (workPtr initial) x sk m sig s t u v xs ys events := by
   obtain ⟨pc,signed⟩ := h.success ok

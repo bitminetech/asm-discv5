@@ -41,12 +41,13 @@ theorem produce (signed : SignResult state work x sk m (byteView s.mem) 0)
     (header : HeaderWindow a state work (listCall l base .record s))
     (raw : ∀ t xs, ListRun a l base state work .record x s t xs →
       SignatureWindow b state work (signatureCall l base t))
-    (loan : ∀ sig t u ys, Sealed b l base state work x sk m sig t u ys →
+    (loan : ∀ sig t u xs ys, ListRun a l base state work .record x s t xs →
+      Sealed b l base state work x sk m sig t u ys →
       CopyLoan g (scratchInput work) (scratchOutput work) (bodyCall l base .record u)) :
     ∃ sig t u v xs ys events, Produced a b g l base state work x sk m sig s t u v xs ys events := by
   obtain ⟨t,xs,first⟩ := list_run pc top live signed.fits len signed.prior (by rw [top];exact slot) header
   obtain ⟨sig,u,ys,second⟩ := first.seal signed st len (by rw [first.stack];exact slot) (raw t xs first)
-  obtain ⟨v,events,copy,rest⟩ := second.assemble space (by rw [second.stack];exact slot) (loan sig t u ys second)
+  obtain ⟨v,events,copy,rest⟩ := second.assemble space (by rw [second.stack];exact slot) (loan sig t u xs ys first second)
   obtain ⟨candidate,cursor,ip,sp,ptr,dest⟩ := rest
   exact ⟨sig,t,u,v,xs,ys,events,first,second,copy,candidate,cursor,ip,sp,ptr,dest⟩
 
