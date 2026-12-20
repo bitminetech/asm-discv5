@@ -1417,6 +1417,9 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordContentEntry": ("SignGrant.buffer_access", "PayloadRun.enclose"),
+        "RecordLocalCalls": ("BufferAccess.updated", "BufferAccess.header", "BufferAccess.signature_window", "copy_admission", "BufferAccess.body"),
+        "RecordResident": ("ResidentCall.transport", "ResidentCall.updated"),
         "RecordContentTrace": ("Enclosed.public", "Enclosed.hash_public"),
         "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestAssets.port", "DigestPosition.entry"),
