@@ -1455,6 +1455,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordInterleave": ("during_length", "history_effects", "FieldPosition.authority", "Ready.history"),
         "RecordUIntSchedule": ("sequence_schedule",),
         "RecordByteSchedule": ("byte_schedule",),
         "RecordListArgs": ("list_decode", "list_args", "ListArgs.position", "list_path", "list_events"),

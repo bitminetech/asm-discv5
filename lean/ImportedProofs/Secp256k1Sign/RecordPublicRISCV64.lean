@@ -43,13 +43,13 @@ theorem setup_events (l : LinkLayout) (part : Part) (s : CPU) :
     CPU.advance,CPU.put,CPU.reg,Part.sizeAddress,List.append_assoc]
 
 theorem FieldRun.public
-    (left : FieldRun layout p l initial entered state work x sk i e part s m peers peer a b c ev t)
-    (right : FieldRun layout' p l initial' entered' state work x sk' i e part s' m' peers' peer' a' b' c' ev' t') :
+    (left : FieldRun layout p l initial entered state work x sk i e part s m peers peer policy tick a b c ev t)
+    (right : FieldRun layout' p l initial' entered' state work x sk' i e part s' m' peers' peer' policy' tick' a' b' c' ev' t') :
     setupEvents l part s = setupEvents l part s' ∧ ev = ev' := by
   constructor
   · rw [setup_events,setup_events,left.pc,right.pc,left.slot,right.slot]
   apply field_trace (left.pos.entry left.loan left.view.ram) (right.pos.entry right.loan right.view.ram)
-    _ left.done right.done
+    _ left.serial.choose_spec.1 right.serial.choose_spec.1
   refine ⟨left.pos.cursor.trans right.pos.cursor.symm,left.pos.ptr.trans right.pos.ptr.symm,
     BitVec.eq_of_toNat_eq ?_,(left.pos.bytes left.loan left.view.ram).trans
       (right.pos.bytes right.loan right.view.ram).symm,left.back.trans right.back.symm,left.stack.trans right.stack.symm⟩

@@ -9,9 +9,6 @@ open Discv5.LogDistance.RISCV64 (Site)
 set_option maxRecDepth 32000
 set_option maxHeartbeats 2600000
 
-abbrev Policy (layout : TranslatedMemory) (p : Placement) :=
-  Nat → Option (PeerWrite layout p.ordinary)
-
 variable {layout : TranslatedMemory} {p : Placement} {l : LinkLayout} {state work : Addr}
   {initial s t : CPU} {entered m u : RegisterMachine} {x : Input} {sk : Vector UInt8 32}
   {i tick : Nat} {e : EntrySet.Entry} {policy : Policy layout p}
@@ -52,9 +49,9 @@ inductive Round (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
       (check : Segment layout p l policy tick s (slice l 19 2) m g)
       (loc : Segment layout p l policy (tick+2) (execute gate s) (slice l 21 4) g a)
       (first : FieldRun layout p l initial entered state work x sk i e .key (execute locate (execute gate s)) a
-        (window policy (tick+6) (argsBlock l .key)) (policy (tick+8)) k h r key b)
+        (window policy (tick+6) (argsBlock l .key)) (policy (tick+8)) policy (tick+9) k h r key b)
       (second : FieldRun layout p l initial entered state work x sk i e .value b r
-        (window policy (tick+9+key.length) (argsBlock l .value)) (policy (tick+11+key.length)) v w z value d)
+        (window policy (tick+9+key.length) (argsBlock l .value)) (policy (tick+11+key.length)) policy (tick+12+key.length) v w z value d)
       (step : Segment layout p l policy (tick+12+key.length+value.length) d (slice l 31 2) z u) :
       Round layout p l initial entered state work x sk i e policy tick s m
         ⟨wrapperObservations s (slice l 19 2),wrapperObservations (execute gate s) (slice l 21 4),
@@ -63,7 +60,7 @@ inductive Round (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
 
 theorem Head.round
     (start : Head layout p l initial entered state work x sk i (linkedAddress l + 0x2a) (prefixBytes x i) s m)
-    (os : LoopPlatform layout p l state work initial entered) (it : Iteration x i e)
+    (os : LoopPlatform layout p l state work initial entered) (seen : ObservedWork layout work) (it : Iteration x i e)
     (plan : Policy layout p) (base : Nat) :
     ∃ events t u, Round layout p l initial entered state work x sk i e plan base s m events t u ∧
       Head layout p l initial entered state work x sk (i+1) (linkedAddress l + 0x2a) (prefixBytes x (i+1)) t u := by
@@ -78,13 +75,13 @@ theorem Head.round
   obtain ⟨a,loc,next,_⟩ := ready.linear os two kept.memory _ (window_length plan (base+2) _)
   have k := cur.keep next kept pc (index.trans cur.index)
   obtain ⟨_,_,r,key,b,first⟩ := Head.field (part := .key) it os k slot _
-    (window_length plan (base+6) _) (plan (base+8))
+    (window_length plan (base+6) _) (plan (base+8)) seen plan (base+9)
   have valuePC : resume l .key = linkedAddress l + BitVec.ofNat 64 (argsOffset .value) := by
     rw [resume,BitVec.add_assoc];rfl
   have atValue := first.next
   rw [valuePC] at atValue
   obtain ⟨_,_,z,value,d,second⟩ := Head.field (part := .value) it os atValue first.kept _
-    (window_length plan (base+9+key.length) _) (plan (base+11+key.length))
+    (window_length plan (base+9+key.length) _) (plan (base+11+key.length)) seen plan (base+12+key.length)
   obtain ⟨three,stay,back,inc⟩ := advance_effect second.next.ready.caller (by rw [second.next.atPC,resume,BitVec.add_assoc];rfl) second.next.index
   obtain ⟨u,step,last,_⟩ := second.next.ready.linear os three stay.memory _
     (window_length plan (base+12+key.length+value.length) _)
@@ -121,7 +118,7 @@ inductive Rounds (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
 
 theorem encode_fields
     (start : Head layout p l initial entered state work x sk 0 (linkedAddress l + 0x2a) (prefixBytes x 0) s m)
-    (os : LoopPlatform layout p l state work initial entered)
+    (os : LoopPlatform layout p l state work initial entered) (seen : ObservedWork layout work)
     (env : Policy layout p) (base : Nat) :
     ∃ history t q r, Rounds layout p l initial entered state work x sk env base s m x.entries.length history t q ∧
       Head layout p l initial entered state work x sk x.entries.length (linkedAddress l + 0x2a) (payload x) t q ∧
@@ -134,7 +131,7 @@ theorem encode_fields
     (by rw [← prefix_zero]; exact ⟨[],s,m,.zero,start⟩)
     (by
       rintro j e it ⟨history,t,q,ran,head⟩
-      obtain ⟨ev,v,r,step,next⟩ := head.round os it env (base+roundTicks history)
+      obtain ⟨ev,v,r,step,next⟩ := head.round os seen it env (base+roundTicks history)
       rw [← it.cursor]
       exact ⟨_,v,r,.succ ran it step,next⟩)
   obtain ⟨history,t,q,ran,head⟩ := all

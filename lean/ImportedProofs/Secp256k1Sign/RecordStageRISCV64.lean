@@ -1,4 +1,4 @@
-import ImportedProofs.Secp256k1Sign.RecordReadyRISCV64
+import ImportedProofs.Secp256k1Sign.RecordInterleaveRISCV64
 
 namespace Discv5.RecordBuild.RISCV64
 open LeanRV64D
@@ -27,7 +27,8 @@ structure FieldRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
     (initial : CPU) (entered : RegisterMachine) (state work : Addr)
     (x : Input) (sk : Vector UInt8 32) (i : Nat) (e : EntrySet.Entry) (part : Part)
     (s : CPU) (m : RegisterMachine) (peers : List (Option (PeerWrite layout p.ordinary)))
-    (peer : Option (PeerWrite layout p.ordinary)) (mid u v : RegisterMachine)
+    (peer : Option (PeerWrite layout p.ordinary))
+    (policy : Policy layout p) (tick : Nat) (mid u v : RegisterMachine)
     (events : List RLPBytes.RISCV64.Access) (t : CPU) : Prop where
   pc : s.pc = linkedAddress l + BitVec.ofNat 64 (argsOffset part)
   slot : s.reg 20 = location state i
@@ -37,7 +38,10 @@ structure FieldRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
   view : VirtualState layout u (fieldCall l part s)
   stack : u.regs.get? .x2 = some (work - 112)
   back : link u = resume l part
-  done : EncodedField p (bytePC l) (part.contents e) u v events
+  serial : ∃ last, EncodedField p (bytePC l) (part.contents e) u last events ∧
+    v = Reseed.RISCV64.applyHistory (during policy tick events.length).reverse last
+  actual : RLPBytes.RISCV64.Scheduled.Interleaved layout p.ordinary p (bytePC l) u
+    (during policy tick events.length) events v
   effects : NativeEffects m v
   next : Head layout p l initial entered state work x sk i (resume l part)
     (part.prefix x i e ++ field (part.contents e)) t v
@@ -64,8 +68,9 @@ theorem Head.field (it : Iteration x i e)
       (linkedAddress l + BitVec.ofNat 64 (argsOffset part)) (part.prefix x i e) s m)
     (slot : s.reg 20 = location state i)
     (schedule : List (Option (PeerWrite layout p.ordinary))) (ticks : schedule.length = (argsBlock l part).length)
-    (atCall : Option (PeerWrite layout p.ordinary)) :
-    ∃ a b c trace r, FieldRun layout p l initial entered state work x sk i e part s m schedule atCall
+    (atCall : Option (PeerWrite layout p.ordinary))
+    (seen : ObservedWork layout work) (policy : Policy layout p) (tick : Nat) :
+    ∃ a b c trace r, FieldRun layout p l initial entered state work x sk i e part s m schedule atCall policy tick
       a b c trace r := by
   obtain ⟨a,b,setup,ready⟩ := start.ready.setup os start.atPC it slot schedule ticks atCall
   have args := field_args l part s
@@ -89,16 +94,21 @@ theorem Head.field (it : Iteration x i e)
     ready.write os view sys frame (off := (part.prefix x i e).length)
       (bs := RecordBuild.field (part.contents e)) (by omega) rfl
   obtain ⟨sp,ptr,index,loc,cur⟩ := done.registers ready.view.regs after
-  refine ⟨a,b,c,trace,_,start.atPC,slot,setup,loan,pos,ready.view,stack,back,done,
-    setup.effects.trans effects,⟨next,pc.trans back,sp.trans (args.stack.trans start.stack),table,?_,
+  have auth := pos.authority os seen loan ready.view
+  obtain ⟨_,actual⟩ := byte_schedule entry auth done.run _ (during_length policy tick _)
+  let history := (during policy tick trace.length).reverse
+  have resumed := next.history os history
+  refine ⟨a,b,_,trace,_,start.atPC,slot,setup,loan,pos,ready.view,stack,back,⟨c,done,rfl⟩,actual,
+    setup.effects.trans (effects.trans (history_effects (p := p) history c)),⟨resumed,pc.trans back,sp.trans (args.stack.trans start.stack),table,?_,
     ptr.trans (args.state.trans start.stateReg),index.trans (args.index.trans start.index),prior⟩,
     loc.trans (args.slot.trans slot)⟩
   rw [cur,args.pointer,start.cursor,List.length_append,BitVec.ofNat_add,BitVec.add_assoc]
 
-theorem FieldRun.bound (run : FieldRun layout p l initial entered state work x sk i e part s m
-    peers peer mid u v events t) :
+theorem FieldRun.bound {policy : Policy layout p} {tick : Nat}
+    (run : FieldRun layout p l initial entered state work x sk i e part s m
+    peers peer policy tick mid u v events t) :
     events.length ≤ 79 + 7 * (part.contents e).length := by
   have count := run.pos.size.trans (run.pos.table.part run.pos.iteration part).1
-  exact count ▸ run.done.bound
+  exact count ▸ run.serial.choose_spec.1.bound
 
 end Discv5.RecordBuild.RISCV64
