@@ -1411,6 +1411,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordLoopFrame": ("FieldRun.state_kept", "Round.state_kept", "Rounds.state_kept"),
         "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
         "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
@@ -1455,6 +1456,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordLoopFrame": ("FieldRun.state_kept", "Round.state_kept", "Rounds.state_kept"),
         "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
         "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
@@ -1502,6 +1504,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordLoopFrame": ("FieldRun.state_kept", "Round.state_kept", "Rounds.state_kept"),
         "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
         "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),

@@ -46,6 +46,8 @@ structure FieldRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
   next : Head layout p l initial entered state work x sk i (resume l part)
     (part.prefix x i e ++ field (part.contents e)) t v
   kept : t.reg 20 = location state i
+  memory : t.mem = s.mem.writeBytes (work + BitVec.ofNat 64 (part.prefix x i e).length)
+    (RecordBuild.field (part.contents e))
 
 variable {layout : TranslatedMemory} {p : Placement} {l : LinkLayout} {state work pc : Addr}
   {initial s t : CPU} {entered m mid u v : RegisterMachine} {x : Input} {sk : Vector UInt8 32}
@@ -101,8 +103,11 @@ theorem Head.field (it : Iteration x i e)
   refine ⟨a,b,_,trace,_,start.atPC,slot,setup,loan,pos,ready.view,stack,back,⟨c,done,rfl⟩,actual,
     setup.effects.trans (effects.trans (history_effects (p := p) history c)),⟨resumed,pc.trans back,sp.trans (args.stack.trans start.stack),table,?_,
     ptr.trans (args.state.trans start.stateReg),index.trans (args.index.trans start.index),prior⟩,
-    loc.trans (args.slot.trans slot)⟩
-  rw [cur,args.pointer,start.cursor,List.length_append,BitVec.ofNat_add,BitVec.add_assoc]
+    loc.trans (args.slot.trans slot),?_⟩
+  · rw [cur,args.pointer,start.cursor,List.length_append,BitVec.ofNat_add,BitVec.add_assoc]
+  · change after = _
+    unfold after
+    rw [args.memory]
 
 theorem FieldRun.bound {policy : Policy layout p} {tick : Nat}
     (run : FieldRun layout p l initial entered state work x sk i e part s m
