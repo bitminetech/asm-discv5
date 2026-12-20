@@ -1342,6 +1342,15 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 SIGNING_CALLS = {
     "arm64": {
+        "Native": ("call_bound", "fragment_bound", "hash_fetched_trace", "copy_bound"),
+        "Frame": ("CallerEntry.wrapperPreserved", "CallerEntry.saveAccess"),
+        "LocalData": ("CallerEntry.entryNative",),
+        "CopyObservation": ("CopyObservation.replay",),
+        "CopyRun": ("CallerEntry.domainRun",),
+        "Copies": ("CallerEntry.copyPayload",),
+        "Digest": ("hashEntry", "prepareHash"),
+        "DigestRun": ("hashRun", "CallerEntry.hashPayload"),
+        "Prepared": ("Hashed.prepared", "Hashed.issued", "CallerEntry.until_signer"),
         "Call": ("call_decoded", "call_effect")
     },
     "riscv64": {
