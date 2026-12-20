@@ -1418,6 +1418,9 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordHelperEvents": ("Allowed.append", "EventsSafe.allowed", "Rounds.helpers", "PayloadRun.helpers", "RecordTail.helpers", "Execution.helpers"),
+        "RecordLeafAccess": ("EncodedSequence.access", "EncodedHeader.access", "EncodedField.access", "Transfer.access"),
+        "RecordLeafLoans": ("Started.access", "FieldRun.access", "ListRun.access", "Sealed.access", "AppendRun.access", "Produced.publish_access"),
         "RecordGuarantees": ("Observed.guarantees", "Resources.witness"),
         "RecordPlatform": ("ListRun.platform", "AppendRun.platform", "HashRun.platform", "Front.platform", "Produced.platform", "Publication.platform", "RecordTail.platform", "status_platform", "Execution.platform"),
         "RecordLeafPlatform": ("uint_platform", "header_platform", "bytes_platform", "Transfer.platform", "child_platform", "branch_platform", "FieldRun.platform", "Rounds.platform", "PayloadRun.platform"),
@@ -1533,6 +1536,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordHelperEvents": ("Allowed.append", "EventsSafe.allowed", "Rounds.helpers", "PayloadRun.helpers", "RecordTail.helpers", "Execution.helpers"),
+        "RecordLeafAccess": ("EncodedSequence.access", "EncodedHeader.access", "EncodedField.access", "Transfer.access"),
         "RecordGuarantees": ("Observed.guarantees", "Resources.witness"),
         "RecordPlatform": ("ListRun.platform", "AppendRun.platform", "HashRun.platform", "Front.platform", "Produced.platform", "Publication.platform", "RecordTail.platform", "status_platform", "Execution.platform"),
         "RecordLeafPlatform": ("local_platform", "locate_platform", "branch_platform", "Transfer.platform", "FieldRun.platform", "Rounds.platform", "PayloadRun.platform"),
