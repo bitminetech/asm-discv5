@@ -1411,6 +1411,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordFinish": ("Produced.finish", "ExitPoint.sign_error", "ExitPoint.too_long", "Produced.publish_args"),
         "RecordProduced": ("produce", "Produced.public"),
         "RecordEnclosed": ("Measured.enclose", "Enclosed.digest", "Enclosed.issue"),
         "RecordStartRun": ("start_record", "Started.payload"),
@@ -1460,6 +1461,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordFinish": ("Produced.finish", "ExitPoint.sign_error", "ExitPoint.too_long", "Produced.publish_args"),
         "RecordProduced": ("produce", "Produced.public"),
         "RecordEnclosed": ("Measured.enclose", "Enclosed.digest", "Enclosed.issue"),
         "RecordStartRun": ("start_record", "Started.payload"),
@@ -1512,6 +1514,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordStore": ("Ready.update", "Ready.stored", "Ready.publish_dispatch", "Ready.copied"),
+        "RecordFinish": ("Produced.finish", "ExitPoint.sign_error", "ExitPoint.too_long", "Writable.permitted", "ready_commit"),
         "RecordProduced": ("Sealed.ready", "produce", "Produced.public"),
         "RecordEnclosed": ("Measured.enclose", "Enclosed.digest", "Enclosed.issue"),
         "RecordRoute": ("Ready.header", "Ready.body"),

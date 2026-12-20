@@ -131,7 +131,7 @@ theorem final_commit {u : CPU} (c : Candidate initial s.mem state work x sk sig)
       VirtualState layout (applyHistory (during plan tick events.length).reverse t) cpu ∧
       NativeEffects m (applyHistory (during plan tick events.length).reverse t) ∧
       SystemRegistersAgree m t ∧ cpu.pc = linkedAddress l + 0xf8 ∧ cpu.reg 2 = s.reg 2 ∧
-      EndResult initial cpu.mem state 0 x sk := by
+      cpu.mem = published s.mem state (wire x sig) ∧ EndResult initial cpu.mem state 0 x sk := by
   obtain ⟨store,back,top,dst,src,countEq⟩ := args
   have a := view.regs.gprs 10
   have b := view.regs.gprs 11
@@ -147,7 +147,7 @@ theorem final_commit {u : CPU} (c : Candidate initial s.mem state work x sk sig)
   obtain ⟨t,events,done,ram⟩ := loan.publish view.ram plan tick c.space small
     (by rw [sourcePointer,b];rfl) (by rw [pointer,a];rfl) len c.ready store
   obtain ⟨mapped,effect,sys,ip,sp,_⟩ := done.resume view ram
-  refine ⟨t,events,_,done,mapped,effect,sys,?_,sp.trans top,?_⟩
+  refine ⟨t,events,_,done,mapped,effect,sys,?_,sp.trans top,rfl,?_⟩
   · rw [ip,link,ret];rfl
   · exact c.commit small (fun _ _ => rfl)
 
