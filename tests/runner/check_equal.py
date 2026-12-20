@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordDigest": ("Buffer.packed", "content_digest"),
     "RecordBuffer": ("Buffer.join", "Buffer.keep", "Buffer.append", "Buffer.as_octets", "Buffer.next", "Buffer.content", "Buffer.signed"),
     "RecordPart": ("TableSlot.part", "Iteration.part", "StateInput.part", "octets_cons"),
     "RecordTable": ("StateKept.trans", "StateKept.octets", "StateKept.word", "StateInput.keep", "location_step"),
@@ -1398,6 +1399,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordHash": ("digest_run",),
         "RecordWrite": ("EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
         "RecordHeader": ("encode_header", "header_trace"),
         "RecordRead": ("octets_read", "part_bytes", "encode_part"),
@@ -1411,6 +1413,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordHash": ("digest_run",),
         "RecordWrite": ("write_projection", "EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
         "RecordHeader": ("encode_header", "header_trace"),
         "RecordRead": ("octets_read", "part_bytes", "encode_part"),
@@ -1424,6 +1427,7 @@ RECORD_CALLS = {
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordHash": ("digest_reference", "digest_run", "digest_native"),
         "RecordWrite": ("Exclusive.tail", "store_projection", "copy_projection", "EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
         "RecordHeader": ("encode_header", "header_trace"),
         "RecordRead": ("octets_read", "part_bytes", "encode_part"),
