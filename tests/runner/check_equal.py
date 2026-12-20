@@ -1455,6 +1455,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordUIntSchedule": ("sequence_schedule",),
+        "RecordByteSchedule": ("byte_schedule",),
         "RecordListArgs": ("list_decode", "list_args", "ListArgs.position", "list_path", "list_events"),
         "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
         "RecordGuardTrace": ("payload_events", "record_events"),

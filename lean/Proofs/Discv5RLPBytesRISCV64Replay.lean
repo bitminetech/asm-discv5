@@ -193,9 +193,6 @@ private theorem insn_target {layout : Placement} {initial : Machine} {base : Add
   have aligned := entry.codeAligned
   omega
 
-
-
-
 private theorem advance_context {layout : Placement} {base : Address} {initial s : Machine}
     (ctx : Context layout base initial s) (next : Address) (r : Register) (value : RegisterType r)
     (allowed : WritableRegister r = true) :
@@ -263,7 +260,6 @@ private theorem store_context {layout : Placement} {base : Address} {initial s :
   · intro a belongs
     exact (stable a (entry.platform.separateSource a addr belongs inside)).trans (ctx.inputStable a belongs)
 
-
 private theorem store_step {layout : Placement} {base : Address} {initial s : Machine}
     (entry : Entry layout initial base) (ctx : Context layout base initial s)
     (index : Fin 36) (pc next addr : Address) (value : BitVec 8)
@@ -292,11 +288,99 @@ private theorem store_step {layout : Placement} {base : Address} {initial s : Ma
         (patchRAM (put s .nextPC next) (layout.physical addr) value) := fun _ h => h
     exact (retains_put s .nextPC next).trans (patch.trans (retains_put _ .PC next))
 
+namespace Scheduled
+
+/-- A memory edit preserves the byte encoder's executable context and commutes
+    with each store in its exclusive output range. -/
+structure Edit (p : Placement) (base : Address) (initial : Machine) where
+  update : Std.ExtHashMap Nat (BitVec 8) → Std.ExtHashMap Nat (BitVec 8)
+  stable : ∀ s, Context p base initial s → Context p base initial {s with mem := update s.mem}
+  commute : ∀ m addr byte, (output p initial).Contains addr →
+    update (m.insert (p.physical addr).toNat byte) = (update m).insert (p.physical addr).toNat byte
+
+def Edit.atState {p : Placement} {base : Address} {initial : Machine}
+    (d : Edit p base initial) (s : Machine) : Machine := {s with mem := d.update s.mem}
+
+inductive Spine (p : Placement) (base : Address) (initial : Machine) :
+    Machine → List Access → Machine → Prop where
+  | done (s) : Spine p base initial s [] s
+  | one {s t ev} (step : ∀ d : Edit p base initial,
+      RegisterRun p base (d.atState s) [ev] (d.atState t)) : Spine p base initial s [ev] t
+  | trans {s t u a b} (first : Spine p base initial s a t)
+      (second : Spine p base initial t b u) : Spine p base initial s (a ++ b) u
+
+theorem Spine.serial {p : Placement} {base : Address} {initial s t : Machine} {events : List Access}
+    (h : Spine p base initial s events t) : RegisterRun p base s events t := by
+  induction h with
+  | done => exact .done _
+  | one step => exact step ⟨id, fun _ h => h, fun _ _ _ _ => rfl⟩
+  | trans _ _ a b => exact a.trans b
+
+end Scheduled
+open Scheduled
+
+private theorem uniform_linear {layout : Placement} {initial s : Machine} {base : Address}
+    (entry : Entry layout initial base) (ctx : Context layout base initial s)
+    (index : Fin 36) (pc next : Address) (r : Register) (value : RegisterType r)
+    (allowed : WritableRegister r = true) (notNext : .nextPC ≠ r)
+    (atPC : s.regs.get? .PC = some pc) (sitePC : pc = base + BitVec.ofNat 64 (siteAt index).offset)
+    (increment : pc + BitVec.ofNat 64 (siteAt index).encoding.width = next)
+    (known : observe pc (siteAt index) (source s) (pointer s) (storeValue s (siteAt index)) =
+      observe pc (siteAt index) 0 0 0)
+    (noOutput : (observe pc (siteAt index) 0 0 0).write = none)
+    (execute : ∀ d : Edit layout base initial, (executeScalar (siteAt index).scalar).run (put (d.atState s) .nextPC next) =
+      .ok (.Retire_Success ()) (put (put (d.atState s) .nextPC next) r value)) :
+    Spine layout base initial s [event base index] (advance s next r value) := by
+  apply Spine.one
+  intro d
+  exact linear entry (d.stable _ ctx) index pc next r value allowed notNext atPC sitePC
+    increment known noOutput (execute d)
+
+private theorem uniform_branch_step {layout : Placement} {initial s : Machine} {base : Address}
+    (entry : Entry layout initial base) (ctx : Context layout base initial s)
+    (index : Fin 36) (pc fall target : Address) (take : Bool)
+    (atPC : s.regs.get? .PC = some pc) (sitePC : pc = base + BitVec.ofNat 64 (siteAt index).offset)
+    (increment : pc + BitVec.ofNat 64 (siteAt index).encoding.width = fall)
+    (obs : observe pc (siteAt index) (source s) (pointer s) (storeValue s (siteAt index)) = observe pc (siteAt index) 0 0 0)
+    (noOutput : (observe pc (siteAt index) 0 0 0).write = none)
+    (execute : ∀ d : Edit layout base initial, (executeScalar (siteAt index).scalar).run (put (d.atState s) .nextPC fall) =
+      .ok (.Retire_Success ()) (if take then put (put (d.atState s) .nextPC fall) .nextPC target else put (d.atState s) .nextPC fall)) :
+    Spine layout base initial s [event base index] (branched s fall target take) := by
+  apply Spine.one
+  intro d
+  have eq : d.atState (branched s fall target take) = branched (d.atState s) fall target take := by
+    cases take <;> rfl
+  rw [eq]
+  exact branch_step entry (d.stable _ ctx) index pc fall target take atPC sitePC
+    increment obs noOutput (execute d)
+
+private theorem uniform_store_step {layout : Placement} {base : Address} {initial s : Machine}
+    (entry : Entry layout initial base) (ctx : Context layout base initial s)
+    (index : Fin 36) (pc next addr : Address) (value : BitVec 8)
+    (atPC : s.regs.get? .PC = some pc) (sitePC : pc = base + BitVec.ofNat 64 (siteAt index).offset)
+    (increment : pc + BitVec.ofNat 64 (siteAt index).encoding.width = next)
+    (ptr : pointer s = addr) (byte : storeValue s (siteAt index) = value)
+    (noRead : (observe pc (siteAt index) (source s) addr value).read = (observe pc (siteAt index) addr addr value).read)
+    (observation : (observe pc (siteAt index) addr addr value).write = some (addr, value))
+    (inside : (output layout initial).Contains addr)
+    (exec : ∀ d : Edit layout base initial, (executeScalar (siteAt index).scalar).run (put (d.atState s) .nextPC next) =
+      .ok (.Retire_Success ()) (patchRAM (put (d.atState s) .nextPC next) (layout.physical addr) value)) :
+    Spine layout base initial s [event base index addr value] (storePost layout s next addr value) := by
+  apply Spine.one
+  intro d
+  have eq : d.atState (storePost layout s next addr value) =
+      storePost layout (d.atState s) next addr value := by
+    unfold Edit.atState storePost put patchRAM
+    simp only [d.commute _ _ _ inside]
+  rw [eq]
+  exact store_step entry (d.stable _ ctx) index pc next addr value atPC sitePC
+    increment ptr byte noRead observation (exec d)
+
 private theorem return_at {layout : Placement} {initial s : Machine} {base : Address}
     (entry : Entry layout initial base) (ctx : Context layout base initial s)
     (index : Fin 36) (atIndex : index = 7 ∨ index = 35)
     (pc : s.regs.get? .PC = some (base + BitVec.ofNat 64 (siteAt index).offset)) :
-    ∃ t, RegisterRun layout base s [event base index] t ∧ t.regs.get? .PC = some (link initial) ∧
+    ∃ t, Spine layout base initial s [event base index] t ∧ t.regs.get? .PC = some (link initial) ∧
       t.regs.get? .x10 = s.regs.get? .x10 := by
   let address := base + BitVec.ofNat 64 (siteAt index).offset
   let fall := address + BitVec.ofNat 64 (siteAt index).encoding.width
@@ -306,21 +390,23 @@ private theorem return_at {layout : Placement} {initial s : Machine} {base : Add
   have live := ctx.kept.trans (update_keeps s .nextPC fall rfl)
   have linkReg : before.regs.get? .x1 = some dest :=
     (live.protectedRegisters .x1 rfl).trans entry.linkValue
-  obtain ⟨compressed, pads⟩ := entry.platform.profile before live
+
   have aligned := halfword_aligned_of_toNat dest entry.linkAligned
-  have exec := run_link_return before dest fall linkReg (read_put _ _ _) aligned compressed pads
+
   have instruction : (siteAt index).scalar = .JALR (0, .Regidx 1, .Regidx 0) := by
     rcases atIndex with rfl | rfl <;> rfl
   have obs : observe address (siteAt index) (source s) (pointer s) (storeValue s (siteAt index)) =
       observe address (siteAt index) 0 0 0 := by rcases atIndex with rfl | rfl <;> rfl
   have noWrite : (observe address (siteAt index) 0 0 0).write = none := by
     rcases atIndex with rfl | rfl <;> rfl
-  have run : RegisterRun layout base s [event base index] t := by
-    apply branch_step entry ctx index address fall dest true pc rfl rfl obs noWrite
+  have run : Spine layout base initial s [event base index] t := by
+    apply uniform_branch_step entry ctx index address fall dest true pc rfl rfl obs noWrite
     rw [instruction]
-    exact exec
+    intro d
+    obtain ⟨compressed, pads⟩ := entry.platform.profile (d.atState before)
+      ⟨live.protectedRegisters,live.tags,live.effects,live.counter,live.choice⟩
+    exact run_link_return (d.atState before) dest fall linkReg (read_put _ _ _) aligned compressed pads
   exact ⟨t, run, branch_pc _ _ _ _, branch_other _ _ _ _ _ (by decide) (by decide)⟩
-
 
 private theorem nonzero_at {layout : Placement} {initial s : Machine} {base : Address}
     (entry : Entry layout initial base) (ctx : Context layout base initial s)
@@ -331,11 +417,11 @@ private theorem nonzero_at {layout : Placement} {initial s : Machine} {base : Ad
     (displacement : BitVec.ofNat 64 loc + sign_extend (m := 64) offset = BitVec.ofNat 64 target)
     (pc : s.regs.get? .PC = some (base + BitVec.ofNat 64 loc)) (value : Address)
     (r7 : s.regs.get? .x7 = some value) :
-    RegisterRun layout base s [event base index]
+    Spine layout base initial s [event base index]
       (branched s (base + BitVec.ofNat 64 fall) (base + BitVec.ofNat 64 target) (decide (value ≠ 0#64))) := by
   let before := put s .nextPC (base + BitVec.ofNat 64 fall)
   have env := ctx.kept.trans (update_keeps s .nextPC (base + BitVec.ofNat 64 fall) rfl)
-  have c := (entry.platform.profile before env).1
+
   have here : before.regs.get? .PC = some (base + BitVec.ofNat 64 loc) :=
     (read_put_other _ _ _ _ (by decide)).trans pc
   have r7b : before.regs.get? .x7 = some value :=
@@ -345,13 +431,17 @@ private theorem nonzero_at {layout : Placement} {initial s : Machine} {base : Ad
   have aligned : Sail.BitVec.access (base + BitVec.ofNat 64 loc + sign_extend (m := 64) offset) 0 = 0#1 := by
     rw [targetEq]
     exact insn_target entry target targetSmall targetEven
-  have exec := branch_nonzero before (base + BitVec.ofNat 64 loc) value offset here r7b aligned c
-  refine branch_step entry ctx index (base + BitVec.ofNat 64 loc) (base + BitVec.ofNat 64 fall)
+
+  refine uniform_branch_step entry ctx index (base + BitVec.ofNat 64 loc) (base + BitVec.ofNat 64 fall)
     (base + BitVec.ofNat 64 target) (decide (value ≠ 0#64)) pc (by rw [site]) ?_ ?_ ?_ ?_
   · rw [width, add_offset base loc 4, nextEq]
   · unfold observe; rw [branch]
   · unfold observe; rw [branch]
   · rw [branch]
+    intro d
+    have c := (entry.platform.profile (d.atState before)
+      ⟨env.protectedRegisters,env.tags,env.effects,env.counter,env.choice⟩).1
+    have exec := branch_nonzero (d.atState before) (base + BitVec.ofNat 64 loc) value offset here r7b aligned c
     rw [targetEq] at exec
     by_cases zero : value = 0#64 <;> simpa [zero] using exec
 
@@ -359,7 +449,7 @@ private theorem count_round {layout : Placement} {initial s : Machine} {base : A
     (entry : Entry layout initial base) (ctx : Context layout base initial s) (word : BitVec 64) (n : Nat)
     (pc : s.regs.get? .PC = some (base + 50#64))
     (r7 : s.regs.get? .x7 = some word) (r6 : s.regs.get? .x6 = some (BitVec.ofNat 64 n)) :
-    ∃ t, RegisterRun layout base s [event base 16, event base 17, event base 18] t ∧ Context layout base initial t ∧
+    ∃ t, Spine layout base initial s [event base 16, event base 17, event base 18] t ∧ Context layout base initial t ∧
       t.regs.get? .PC = some (if word >>> 8 = 0#64 then base + 60#64 else base + 50#64) ∧
       t.regs.get? .x7 = some (word >>> 8) ∧ t.regs.get? .x6 = some (BitVec.ofNat 64 (n + 1)) ∧
       t.regs.get? .x10 = s.regs.get? .x10 ∧ (∀ r, r = Register.x12 ∨ r = Register.x11 → t.regs.get? r = s.regs.get? r) := by
@@ -367,22 +457,24 @@ private theorem count_round {layout : Placement} {initial s : Machine} {base : A
   let rem := word >>> 8
   let s1 := advance s (base + 52#64) .x6 count
   have ctx1 := advance_context ctx (base + 52#64) .x6 count rfl
-  have e1 : RegisterRun layout base s [event base 16] s1 := by
-    apply linear entry ctx 16 (base + 50#64) (base + 52#64) .x6 count rfl (by decide)
+  have e1 : Spine layout base initial s [event base 16] s1 := by
+    apply uniform_linear entry ctx 16 (base + 50#64) (base + 52#64) .x6 count rfl (by decide)
       pc rfl (add_offset base 50 2) rfl rfl
+    intro d
     rw [show count = BitVec.ofNat 64 n + 1#64 from BitVec.ofNat_add n 1]
     exact increment_count _ _ ((read_put_other s .nextPC .x6 (base + 52#64) (by decide)).trans r6)
   let s2 := advance s1 (base + 56#64) .x7 rem
   have ctx2 := advance_context ctx1 (base + 56#64) .x7 rem rfl
-  have e2 : RegisterRun layout base s1 [event base 17] s2 := by
-    apply linear entry ctx1 17 (base + 52#64) (base + 56#64) .x7 rem rfl (by decide)
+  have e2 : Spine layout base initial s1 [event base 17] s2 := by
+    apply uniform_linear entry ctx1 17 (base + 52#64) (base + 56#64) .x7 rem rfl (by decide)
       (advance_pc _ _ _ _) rfl (add_offset base 52 4) rfl rfl
+    intro d
     exact count_shift _ _ ((read_put_other s1 .nextPC .x7 (base + 56#64) (by decide)).trans
       ((advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans r7))
   let take := decide (rem ≠ 0#64)
   let t := branched s2 (base + 60#64) (base + 50#64) take
   have remReg : s2.regs.get? .x7 = some rem := advance_written _ _ _ _ (by decide)
-  have e3 : RegisterRun layout base s2 [event base 18] t :=
+  have e3 : Spine layout base initial s2 [event base 18] t :=
     nonzero_at entry ctx2 18 (-6) 56 60 50 (by decide) (by decide) rfl rfl rfl rfl rfl
       (advance_pc _ _ _ _) rem remReg
   refine ⟨t, e1.trans (e2.trans e3), branch_context ctx2 _ _ _, ?_, ?_, ?_, ?_, ?_⟩
@@ -405,7 +497,7 @@ private theorem count_loop {layout : Placement} {initial s : Machine} {base : Ad
     (word : BitVec 64) (acc n : Nat) (size : lengthBytes word = n)
     (pc : s.regs.get? .PC = some (if n = 0 then base + 60#64 else base + 50#64))
     (r7 : s.regs.get? .x7 = some word) (r6 : s.regs.get? .x6 = some (BitVec.ofNat 64 acc)) :
-    ∃ t, RegisterRun layout base s (countTrace base n) t ∧ Context layout base initial t ∧
+    ∃ t, Spine layout base initial s (countTrace base n) t ∧ Context layout base initial t ∧
       t.regs.get? .PC = some (base + 60#64) ∧ t.regs.get? .x6 = some (BitVec.ofNat 64 (acc + n)) ∧
       t.regs.get? .x10 = s.regs.get? .x10 ∧ (∀ r, r = Register.x12 ∨ r = Register.x11 → t.regs.get? r = s.regs.get? r) := by
   induction n generalizing s word acc with
@@ -425,12 +517,11 @@ private theorem count_loop {layout : Placement} {initial s : Machine} {base : Ad
     exact ⟨t, first.trans tail, frame, finish, by simpa [Nat.add_assoc, Nat.add_comm 1 n] using answer,
       finalPtr.trans ptr, fun r hr => (finalTag r hr).trans (tagReg r hr)⟩
 
-
 private theorem long_start {layout : Placement} {initial s : Machine} {base : Address}
     (entry : Entry layout initial base) (ctx : Context layout base initial s)
     (pc : s.regs.get? .PC = some (base + 46#64))
     (atLen : s.regs.get? .x12 = some (inputValue initial)) (large : ¬ (inputValue initial).toNat ≤ 55) :
-    ∃ t, RegisterRun layout base s ([event base 14, event base 15] ++
+    ∃ t, Spine layout base initial s ([event base 14, event base 15] ++
       countTrace base (lengthBytes (inputValue initial))) t ∧ Context layout base initial t ∧
       t.regs.get? .PC = some (base + 60#64) ∧
       t.regs.get? .x6 = some (BitVec.ofNat 64 (lengthBytes (inputValue initial))) ∧
@@ -438,17 +529,19 @@ private theorem long_start {layout : Placement} {initial s : Machine} {base : Ad
   let value := inputValue initial
   let s1 := advance s (base + 48#64) .x7 value
   have ctx1 := advance_context ctx (base + 48#64) .x7 value rfl
-  have e1 : RegisterRun layout base s [event base 14] s1 := by
+  have e1 : Spine layout base initial s [event base 14] s1 := by
     let before := put s .nextPC (base + 48#64)
     have known := read_put_other s .nextPC .x12 (base + 48#64) (by decide)
-    apply linear entry ctx 14 (base + 46#64) (base + 48#64) .x7 value rfl (by decide)
+    apply uniform_linear entry ctx 14 (base + 46#64) (base + 48#64) .x7 value rfl (by decide)
       pc rfl (add_offset base 46 2) rfl rfl
-    exact move_length before value (known.trans atLen)
+    intro d
+    exact move_length (d.atState before) value (known.trans atLen)
   let s2 := advance s1 (base + 50#64) .x6 0#64
   have ctx2 := advance_context ctx1 (base + 50#64) .x6 0#64 rfl
-  have e2 : RegisterRun layout base s1 [event base 15] s2 := by
-    apply linear entry ctx1 15 (base + 48#64) (base + 50#64) .x6 0#64 rfl (by decide)
+  have e2 : Spine layout base initial s1 [event base 15] s2 := by
+    apply uniform_linear entry ctx1 15 (base + 48#64) (base + 50#64) .x6 0#64 rfl (by decide)
       (advance_pc _ _ _ _) rfl (add_offset base 48 2) rfl rfl
+    intro d
     exact reset_count _
   have nonzero : lengthBytes value ≠ 0 := by
     have h : 0 < lengthBytes value := Discv5.RLPHeader.lengthBytes_positive value (Nat.lt_of_not_ge large)
@@ -476,7 +569,7 @@ private theorem write_round {layout : Placement} {initial s : Machine} {base : A
     (pc : s.regs.get? .PC = some (base + 74#64))
     (atLen : s.regs.get? .x12 = some (inputValue initial)) (counter : s.regs.get? .x7 = some (bitCount (n + 1)))
     (addr : Address) (pointerReg : s.regs.get? .x10 = some addr) (within : (output layout initial).Contains addr) :
-    ∃ t, RegisterRun layout base s
+    ∃ t, Spine layout base initial s
       [event base 23, event base 24, event base 25 addr (Discv5.StoreBE.byteAt (inputValue initial) n),
         event base 26, event base 27] t ∧ Context layout base initial t ∧
       t.regs.get? .PC = some (if n = 0 then base + 90#64 else base + 74#64) ∧
@@ -489,14 +582,15 @@ private theorem write_round {layout : Placement} {initial s : Machine} {base : A
   have shiftByte : shifted.truncate 8 = byte := Discv5.StoreBE.shifted_byte _ _ small
   let s1 := advance s (base + 76#64) .x7 next
   have ctx1 := advance_context ctx (base + 76#64) .x7 next rfl
-  have e1 : RegisterRun layout base s [event base 23] s1 := by
-    apply linear entry ctx 23 (base + 74#64) (base + 76#64) .x7 next rfl (by decide)
+  have e1 : Spine layout base initial s [event base 23] s1 := by
+    apply uniform_linear entry ctx 23 (base + 74#64) (base + 76#64) .x7 next rfl (by decide)
       pc rfl (add_offset base 74 2) rfl rfl
+    intro d
     rw [show next = bitCount (n + 1) - 8#64 from (Discv5.StoreBE.decrement_count n).symm]
     exact decrement_shift _ _ ((read_put_other s .nextPC .x7 (base + 76#64) (by decide)).trans counter)
   let s2 := advance s1 (base + 80#64) .x28 shifted
   have ctx2 := advance_context ctx1 (base + 80#64) .x28 shifted rfl
-  have e2 : RegisterRun layout base s1 [event base 24] s2 := by
+  have e2 : Spine layout base initial s1 [event base 24] s2 := by
     let before := put s1 .nextPC (base + 80#64)
     have ctxBefore := ctx1.keep (update_keeps s1 .nextPC (base + 80#64) rfl) rfl
     have r11 : before.regs.get? .x12 = some word :=
@@ -504,18 +598,18 @@ private theorem write_round {layout : Placement} {initial s : Machine} {base : A
         ((advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans atLen)
     have r7 : before.regs.get? .x7 = some next :=
       (read_put_other _ _ _ _ (by decide)).trans (advance_written _ _ _ _ (by decide))
-    apply linear entry ctx1 24 (base + 76#64) (base + 80#64) .x28 shifted rfl (by decide)
+    apply uniform_linear entry ctx1 24 (base + 76#64) (base + 80#64) .x28 shifted rfl (by decide)
       (advance_pc _ _ _ _) rfl (add_offset base 76 4) rfl rfl
-    exact shift_length before next word r7 r11
+    intro d
+    exact shift_length (d.atState before) next word r7 r11
   have ptr2 : s2.regs.get? .x10 = some addr :=
     (advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans
       ((advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans pointerReg)
   let s3 := storePost layout s2 (base + 84#64) addr byte
   have ctx3 := store_context entry ctx2 (base + 84#64) addr byte within
-  have e3 : RegisterRun layout base s2 [event base 25 addr byte] s3 := by
+  have e3 : Spine layout base initial s2 [event base 25 addr byte] s3 := by
     let u := put s2 .nextPC (base + 84#64)
     have now := ctx2.keep (update_keeps s2 .nextPC (base + 84#64) rfl) rfl
-    have grant := entry.platform.storeRAM u now.kept now.machine addr within
     have x28 : u.regs.get? .x28 = some shifted :=
       (read_put_other _ _ _ _ (by decide)).trans (advance_written _ _ _ _ (by decide))
     have ptrEq : pointer s2 = addr := by change (s2.regs.get? .x10).getD 0 = _; rw [ptr2]; rfl
@@ -523,15 +617,19 @@ private theorem write_round {layout : Placement} {initial s : Machine} {base : A
       change ((s2.regs.get? .x28).getD 0).truncate 8 = _
       rw [advance_written _ _ _ _ (by decide)]
       exact shiftByte
-    apply store_step entry ctx2 25 (base + 80#64) (base + 84#64) addr byte
-      (advance_pc _ _ _ _) rfl (add_offset base 80 4) ptrEq byteEq rfl rfl
+    apply uniform_store_step entry ctx2 25 (base + 80#64) (base + 84#64) addr byte
+      (advance_pc _ _ _ _) rfl (add_offset base 80 4) ptrEq byteEq rfl rfl within
+    intro d
+    have same := d.stable u now
+    have grant := entry.platform.storeRAM (d.atState u) same.kept same.machine addr within
     rw [← shiftByte]
     exact store_length_byte grant ((read_put_other _ _ _ _ (by decide)).trans ptr2) x28
   let s4 := advance s3 (base + 86#64) .x10 (addr + 1#64)
   have ctx4 := advance_context ctx3 (base + 86#64) .x10 (addr + 1#64) rfl
-  have e4 : RegisterRun layout base s3 [event base 26] s4 := by
-    apply linear entry ctx3 26 (base + 84#64) (base + 86#64) .x10 (addr + 1#64) rfl (by decide)
+  have e4 : Spine layout base initial s3 [event base 26] s4 := by
+    apply uniform_linear entry ctx3 26 (base + 84#64) (base + 86#64) .x10 (addr + 1#64) rfl (by decide)
       (store_pc _ _ _ _ _) rfl (add_offset base 84 2) rfl rfl
+    intro d
     exact increment_pointer _ _ ((read_put_other _ _ _ _ (by decide)).trans
       ((storeOther _ _ _ _ _ _ (by decide) (by decide)).trans ptr2))
   have nextReg : s4.regs.get? .x7 = some next :=
@@ -541,7 +639,7 @@ private theorem write_round {layout : Placement} {initial s : Machine} {base : A
           (advance_written _ _ _ _ (by decide))))
   let take := decide (next ≠ 0#64)
   let t := branched s4 (base + 90#64) (base + 74#64) take
-  have e5 : RegisterRun layout base s4 [event base 27] t :=
+  have e5 : Spine layout base initial s4 [event base 27] t :=
     nonzero_at entry ctx4 27 (-12) 86 90 74 (by decide) (by decide) rfl rfl rfl rfl rfl
       (advance_pc _ _ _ _) next nextReg
   refine ⟨t, e1.trans (e2.trans (e3.trans (e4.trans e5))), branch_context ctx4 _ _ _, ?_, ?_, ?_, ?_, ?_⟩
@@ -573,7 +671,7 @@ private theorem write_loop {layout : Placement} {initial s : Machine} {base : Ad
     (atLen : s.regs.get? .x12 = some (inputValue initial))
     (counter : s.regs.get? .x7 = some (bitCount n))
     (ptr : s.regs.get? .x10 = some (pointer initial + BitVec.ofNat 64 i)) :
-    ∃ t, RegisterRun layout base s (writeTrace base (inputValue initial) n (pointer initial + BitVec.ofNat 64 i)) t ∧
+    ∃ t, Spine layout base initial s (writeTrace base (inputValue initial) n (pointer initial + BitVec.ofNat 64 i)) t ∧
       Context layout base initial t ∧ t.regs.get? .PC = some (base + 90#64) ∧
       t.regs.get? .x12 = some (inputValue initial) ∧ t.regs.get? .x11 = s.regs.get? .x11 ∧
       t.regs.get? .x10 = some (pointer initial + BitVec.ofNat 64 (i + n)) := by
@@ -591,7 +689,6 @@ private theorem write_loop {layout : Placement} {initial s : Machine} {base : Ad
     rw [← add_offset (pointer initial) i 1] at tail
     refine ⟨t, first.trans tail, last, ret, lastLen, lastSrc.trans endSrc, ?_⟩
     simpa [Nat.add_assoc, Nat.add_comm 1 n] using value
-
 
 private theorem load_step {layout : Placement} {initial s : Machine} {base : Address}
     (entry : Entry layout initial base) (ctx : Context layout base initial s)
@@ -664,6 +761,37 @@ private theorem taken_load {layout : Placement} {initial s : Machine} {base : Ad
   · rw [scalar]
     exact value ▸ execute
 
+private theorem uniform_load_step {layout : Placement} {initial s : Machine} {base : Address}
+    (entry : Entry layout initial base) (ctx : Context layout base initial s)
+    (index : Fin 36) (indices : index = 2 ∨ index = 29)
+    (pc next addr : Address) (atPC : s.regs.get? .PC = some pc)
+    (sitePC : pc = base + BitVec.ofNat 64 (siteAt index).offset)
+    (inc : pc + 4#64 = next) (ptr : s.regs.get? .x11 = some addr)
+    (inside : (input initial).Contains addr) :
+    Spine layout base initial s [event base index addr]
+      (advance s next .x5 ((virtualMemory layout initial addr).zeroExtend 64)) := by
+  apply Spine.one
+  intro d
+  exact load_step entry (d.stable _ ctx) index indices pc next addr atPC sitePC inc ptr inside
+
+private theorem uniform_taken_load {layout : Placement} {initial s : Machine} {base : Address}
+    (entry : Entry layout initial base) (ctx : Context layout base initial s)
+    (index : Fin 36) (indices : index = 5 ∨ index = 30)
+    (pc next addr : Address) (atPC : s.regs.get? .PC = some pc)
+    (sitePC : pc = base + BitVec.ofNat 64 (siteAt index).offset)
+    (inc : pc + 4#64 = next) (ptr : s.regs.get? .x10 = some addr)
+    (bit : BitVec 8) (haveByte : s.regs.get? .x5 = some (bit.zeroExtend 64))
+    (inside : (output layout initial).Contains addr) :
+    Spine layout base initial s [event base index addr bit] (storePost layout s next addr bit) := by
+  apply Spine.one
+  intro d
+  have eq : d.atState (storePost layout s next addr bit) =
+      storePost layout (d.atState s) next addr bit := by
+    unfold Edit.atState storePost put patchRAM
+    simp only [d.commute _ _ _ inside]
+  rw [eq]
+  exact taken_load entry (d.stable _ ctx) index indices pc next addr atPC sitePC inc ptr bit haveByte inside
+
 private theorem copy_round {layout : Placement} {initial s : Machine} {base : Address} (i headCount n : Nat)
     (entry : Entry layout initial base) (ctx : Context layout base initial s)
     (pc : s.regs.get? .PC = some (base + 90#64))
@@ -671,7 +799,7 @@ private theorem copy_round {layout : Placement} {initial s : Machine} {base : Ad
     (src : s.regs.get? .x11 = some (source initial + BitVec.ofNat 64 i))
     (dst : s.regs.get? .x10 = some (pointer initial + BitVec.ofNat 64 (headCount + i)))
     (sourceValid : i < (input initial).size) (destValid : headCount + i < (output layout initial).size) :
-    ∃ t, RegisterRun layout base s
+    ∃ t, Spine layout base initial s
       [event base 28, event base 29 (source initial + BitVec.ofNat 64 i),
         event base 30 (pointer initial + BitVec.ofNat 64 (headCount + i))
           (virtualMemory layout initial (source initial + BitVec.ofNat 64 i)),
@@ -694,7 +822,7 @@ private theorem copy_round {layout : Placement} {initial s : Machine} {base : Ad
   have inDest : (output layout initial).Contains p := in_region entry.outputExtent (headCount + i) destValid
   let s1 := branched s (base + 92#64) (base + 108#64) false
   have ctx1 := branch_context ctx (base + 92#64) (base + 108#64) false
-  have r1 : RegisterRun layout base s [event base 28] s1 := by
+  have r1 : Spine layout base initial s [event base 28] s1 := by
     let before := put s .nextPC (base + 92#64)
     have env := ctx.kept.trans (update_keeps s .nextPC (base + 92#64) rfl)
     have here : before.regs.get? .PC = some (base + 90#64) :=
@@ -704,44 +832,48 @@ private theorem copy_round {layout : Placement} {initial s : Machine} {base : Ad
     have even : Sail.BitVec.access (base + 90#64 + 18#64) 0 = 0#1 := by
       rw [add_offset base 90 18]
       exact insn_target entry 108 (by decide) (by decide)
-    have eq := run_branch before (base + 90#64) nBits here bits even (entry.platform.profile before env).1
-    apply branch_step entry ctx 28 (base + 90#64) (base + 92#64) (base + 108#64) false
+    apply uniform_branch_step entry ctx 28 (base + 90#64) (base + 92#64) (base + 108#64) false
       pc rfl (add_offset base 90 2) rfl rfl
+    intro d
+    have eq := run_branch (d.atState before) (base + 90#64) nBits here bits even (entry.platform.profile (d.atState before) ⟨env.protectedRegisters,env.tags,env.effects,env.counter,env.choice⟩).1
     simpa [nz] using eq
   have q1 : s1.regs.get? .x11 = some q := (branch_other _ _ _ _ _ (by decide) (by decide)).trans src
   let s2 := advance s1 (base + 96#64) .x5 (b.zeroExtend 64)
   have ctx2 := advance_context ctx1 (base + 96#64) .x5 (b.zeroExtend 64) rfl
-  have r2 : RegisterRun layout base s1 [event base 29 q] s2 :=
-    load_step entry ctx1 29 (.inr rfl) _ _ q (branch_pc _ _ _ _) rfl (add_offset base 92 4) q1 inSource
+  have r2 : Spine layout base initial s1 [event base 29 q] s2 :=
+    uniform_load_step entry ctx1 29 (.inr rfl) _ _ q (branch_pc _ _ _ _) rfl (add_offset base 92 4) q1 inSource
   have p2 : s2.regs.get? .x10 = some p :=
     (advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans
       ((branch_other _ _ _ _ _ (by decide) (by decide)).trans dst)
   let s3 := storePost layout s2 (base + 100#64) p b
   have ctx3 := store_context entry ctx2 (base + 100#64) p b inDest
-  have r3 : RegisterRun layout base s2 [event base 30 p b] s3 :=
-    taken_load entry ctx2 30 (.inr rfl) _ _ p (advance_pc _ _ _ _) rfl (add_offset base 96 4) p2 b
+  have r3 : Spine layout base initial s2 [event base 30 p b] s3 :=
+    uniform_taken_load entry ctx2 30 (.inr rfl) _ _ p (advance_pc _ _ _ _) rfl (add_offset base 96 4) p2 b
       (advance_written _ _ _ _ (by decide)) inDest
   let s4 := advance s3 (base + 102#64) .x10 (p + 1#64)
   have ctx4 := advance_context ctx3 (base + 102#64) .x10 (p + 1#64) rfl
-  have r4 : RegisterRun layout base s3 [event base 31] s4 := by
-    apply linear entry ctx3 31 (base + 100#64) (base + 102#64) .x10 (p+1#64) rfl (by decide)
+  have r4 : Spine layout base initial s3 [event base 31] s4 := by
+    apply uniform_linear entry ctx3 31 (base + 100#64) (base + 102#64) .x10 (p+1#64) rfl (by decide)
       (store_pc _ _ _ _ _) rfl (add_offset base 100 2) rfl rfl
+    intro d
     exact increment_pointer _ _ ((read_put_other _ _ _ _ (by decide)).trans
       ((storeOther _ _ _ _ _ _ (by decide) (by decide)).trans p2))
   let s5 := advance s4 (base + 104#64) .x11 (q + 1#64)
   have ctx5 := advance_context ctx4 (base + 104#64) .x11 (q + 1#64) rfl
-  have r5 : RegisterRun layout base s4 [event base 32] s5 := by
-    apply linear entry ctx4 32 (base + 102#64) (base + 104#64) .x11 (q+1#64) rfl (by decide)
+  have r5 : Spine layout base initial s4 [event base 32] s5 := by
+    apply uniform_linear entry ctx4 32 (base + 102#64) (base + 104#64) .x11 (q+1#64) rfl (by decide)
       (advance_pc _ _ _ _) rfl (add_offset base 102 2) rfl rfl
+    intro d
     exact advance_source _ _ ((read_put_other _ _ _ _ (by decide)).trans
       ((advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans
         ((storeOther _ _ _ _ _ _ (by decide) (by decide)).trans
           ((advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans q1))))
   let s6 := advance s5 (base + 106#64) .x12 (BitVec.ofNat 64 n)
   have ctx6 := advance_context ctx5 (base + 106#64) .x12 (BitVec.ofNat 64 n) rfl
-  have r6 : RegisterRun layout base s5 [event base 33] s6 := by
-    apply linear entry ctx5 33 (base + 104#64) (base + 106#64) .x12 (BitVec.ofNat 64 n) rfl (by decide)
+  have r6 : Spine layout base initial s5 [event base 33] s6 := by
+    apply uniform_linear entry ctx5 33 (base + 104#64) (base + 106#64) .x12 (BitVec.ofNat 64 n) rfl (by decide)
       (advance_pc _ _ _ _) rfl (add_offset base 104 2) rfl rfl
+    intro d
     have d : nBits - 1#64 = BitVec.ofNat 64 n := by
       change BitVec.ofNat 64 (n + 1) - BitVec.ofNat 64 1 = _
       rw [BitVec.ofNat_add]
@@ -754,17 +886,18 @@ private theorem copy_round {layout : Placement} {initial s : Machine} {base : Ad
             ((advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans
               ((branch_other _ _ _ _ _ (by decide) (by decide)).trans count))))))
   let t := branched s6 (base + 108#64) (base + 90#64) true
-  have r7 : RegisterRun layout base s6 [event base 34] t := by
+  have r7 : Spine layout base initial s6 [event base 34] t := by
     let before := put s6 .nextPC (base + 108#64)
     have env := ctx6.kept.trans (update_keeps s6 .nextPC (base + 108#64) rfl)
     have aligned : Sail.BitVec.access (base + 106#64 - 16#64) 0 = 0#1 := by
       rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
       exact insn_target entry 90 (by decide) (by decide)
-    have jump := run_jump_back_16 before (base + 106#64) (base + 108#64)
-      ((read_put_other _ _ _ _ (by decide)).trans (advance_pc _ _ _ _))
-      (read_put _ _ _) aligned (entry.platform.profile before env).1
-    apply branch_step entry ctx6 34 (base + 106#64) (base + 108#64) (base + 90#64) true
+    apply uniform_branch_step entry ctx6 34 (base + 106#64) (base + 108#64) (base + 90#64) true
       (advance_pc _ _ _ _) rfl (add_offset base 106 2) rfl rfl
+    intro d
+    have jump := run_jump_back_16 (d.atState before) (base + 106#64) (base + 108#64)
+      ((read_put_other _ _ _ _ (by decide)).trans (advance_pc _ _ _ _))
+      (read_put _ _ _) aligned (entry.platform.profile (d.atState before) ⟨env.protectedRegisters,env.tags,env.effects,env.counter,env.choice⟩).1
     simpa only [BitVec.sub_eq_add_neg, BitVec.add_assoc] using jump
   refine ⟨t, r1.trans (r2.trans (r3.trans (r4.trans (r5.trans (r6.trans r7))))),
     branch_context ctx6 _ _ _, branch_pc _ _ _ _, ?_, ?_, ?_⟩
@@ -786,7 +919,7 @@ private theorem copy_loop {layout : Placement} {initial s : Machine} {base : Add
     (count : s.regs.get? .x12 = some (BitVec.ofNat 64 n)) (fit : n < 2^64)
     (src : s.regs.get? .x11 = some (source initial + BitVec.ofNat 64 i))
     (dst : s.regs.get? .x10 = some (pointer initial + BitVec.ofNat 64 (headCount + i))) :
-    ∃ t, RegisterRun layout base s
+    ∃ t, Spine layout base initial s
       (copyTrace base (pointer initial + BitVec.ofNat 64 (headCount + i)) (source initial + BitVec.ofNat 64 i)
         (readBytes layout initial (source initial + BitVec.ofNat 64 i) n)) t ∧
       t.regs.get? .PC = some (link initial) ∧
@@ -795,7 +928,7 @@ private theorem copy_loop {layout : Placement} {initial s : Machine} {base : Add
   | zero =>
     let u := branched s (base + 92#64) (base + 108#64) true
     have next := branch_context ctx (base + 92#64) (base + 108#64) true
-    have step : RegisterRun layout base s [event base 28] u := by
+    have step : Spine layout base initial s [event base 28] u := by
       let before := put s .nextPC (base + 92#64)
       have env := ctx.kept.trans (update_keeps s .nextPC (base + 92#64) rfl)
       have here : before.regs.get? .PC = some (base + 90#64) :=
@@ -805,9 +938,11 @@ private theorem copy_loop {layout : Placement} {initial s : Machine} {base : Add
       have even : Sail.BitVec.access (base + 90#64 + 18#64) 0 = 0#1 := by
         rw [add_offset base 90 18]
         exact insn_target entry 108 (by decide) (by decide)
-      have eq := run_branch before (base + 90#64) 0#64 here bits even (entry.platform.profile before env).1
-      apply branch_step entry ctx 28 (base + 90#64) (base + 92#64) (base + 108#64) true
+
+      apply uniform_branch_step entry ctx 28 (base + 90#64) (base + 92#64) (base + 108#64) true
         pc rfl (add_offset base 90 2) rfl rfl
+      intro d
+      have eq := run_branch (d.atState before) (base + 90#64) 0#64 here bits even (entry.platform.profile (d.atState before) ⟨env.protectedRegisters,env.tags,env.effects,env.counter,env.choice⟩).1
       simpa only [add_offset base 90 18] using eq
     obtain ⟨t, finish, ret, out⟩ := return_at entry next 35 (.inr rfl) (branch_pc _ _ _ _)
     exact ⟨t, step.trans finish, ret, out.trans ((branch_other _ _ _ _ _ (by decide) (by decide)).trans dst)⟩
@@ -877,7 +1012,7 @@ private theorem long_finish {layout : Placement} {initial s : Machine} {base : A
     (ptr : s.regs.get? .x10 = some (pointer initial))
     (atLen : s.regs.get? .x12 = some (inputValue initial))
     (large : ¬ (inputValue initial).toNat ≤ 55) :
-    ∃ t, RegisterRun layout base s
+    ∃ t, Spine layout base initial s
       ([event base 19, event base 20 (pointer initial) (Discv5.RLPHeader.prefixByte (inputValue initial) 0x80#64),
         event base 21, event base 22] ++
         writeTrace base (inputValue initial) (lengthBytes (inputValue initial)) (pointer initial + 1#64)) t ∧
@@ -890,9 +1025,10 @@ private theorem long_finish {layout : Placement} {initial s : Machine} {base : A
   let byte := Discv5.RLPHeader.prefixByte (inputValue initial) 0x80#64
   let s2 := advance s (base + 64#64) .x28 outTag
   have ctx2 := advance_context ctx (base + 64#64) .x28 outTag rfl
-  have e2 : RegisterRun layout base s [event base 19] s2 := by
-    apply linear entry ctx 19 (base + 60#64) (base + 64#64) .x28 outTag rfl (by decide)
+  have e2 : Spine layout base initial s [event base 19] s2 := by
+    apply uniform_linear entry ctx 19 (base + 60#64) (base + 64#64) .x28 outTag rfl (by decide)
       pc rfl (add_offset base 60 4) rfl rfl
+    intro d
     exact add_tag_offset _ _ ((read_put_other _ _ _ _ (by decide)).trans count)
   let s3 := storePost layout s2 (base + 68#64) addr byte
   have inside := output_first entry
@@ -904,10 +1040,9 @@ private theorem long_finish {layout : Placement} {initial s : Machine} {base : A
     rw [show byte = BitVec.ofNat 8 (183+n) from if_neg large]
     change (BitVec.ofNat 64 n + BitVec.ofNat 64 183).setWidth 8 = _
     rw [← BitVec.ofNat_add, BitVec.setWidth_ofNat_of_le (by decide), Nat.add_comm]
-  have e3 : RegisterRun layout base s2 [event base 20 addr byte] s3 := by
+  have e3 : Spine layout base initial s2 [event base 20 addr byte] s3 := by
     let u := put s2 .nextPC (base + 68#64)
     have now := ctx2.keep (update_keeps s2 .nextPC (base + 68#64) rfl) rfl
-    have grant := entry.platform.storeRAM u now.kept now.machine addr inside
     have x28 : u.regs.get? .x28 = some outTag :=
       (read_put_other _ _ _ _ (by decide)).trans (advance_written _ _ _ _ (by decide))
     have ptrEq : pointer s2 = addr := by change (s2.regs.get? .x10).getD 0 = _; rw [ptr2]; rfl
@@ -915,20 +1050,24 @@ private theorem long_finish {layout : Placement} {initial s : Machine} {base : A
       change ((s2.regs.get? .x28).getD 0).truncate 8 = _
       rw [advance_written _ _ _ _ (by decide)]
       exact byteRelation
-    apply store_step entry ctx2 20 (base + 64#64) (base + 68#64) addr byte
-      (advance_pc _ _ _ _) rfl (add_offset base 64 4) ptrEq byteEq rfl rfl
+    apply uniform_store_step entry ctx2 20 (base + 64#64) (base + 68#64) addr byte
+      (advance_pc _ _ _ _) rfl (add_offset base 64 4) ptrEq byteEq rfl rfl inside
+    intro d
+    have same := d.stable u now
+    have grant := entry.platform.storeRAM (d.atState u) same.kept same.machine addr inside
     rw [← byteRelation]
     exact store_length_byte grant ((read_put_other _ _ _ _ (by decide)).trans ptr2) x28
   let s4 := advance s3 (base + 70#64) .x10 (addr + 1#64)
   have ctx4 := advance_context ctx3 (base + 70#64) .x10 (addr + 1#64) rfl
-  have e4 : RegisterRun layout base s3 [event base 21] s4 := by
-    apply linear entry ctx3 21 (base + 68#64) (base + 70#64) .x10 (addr + 1#64) rfl (by decide)
+  have e4 : Spine layout base initial s3 [event base 21] s4 := by
+    apply uniform_linear entry ctx3 21 (base + 68#64) (base + 70#64) .x10 (addr + 1#64) rfl (by decide)
       (store_pc _ _ _ _ _) rfl (add_offset base 68 2) rfl rfl
+    intro d
     exact increment_pointer _ _ ((read_put_other _ _ _ _ (by decide)).trans
       ((storeOther _ _ _ _ _ _ (by decide) (by decide)).trans ptr2))
   let s5 := advance s4 (base + 74#64) .x7 (bitCount n)
   have ctx5 := advance_context ctx4 (base + 74#64) .x7 (bitCount n) rfl
-  have e5 : RegisterRun layout base s4 [event base 22] s5 := by
+  have e5 : Spine layout base initial s4 [event base 22] s5 := by
     let u := put s4 .nextPC (base + 74#64)
     have x6 : u.regs.get? .x6 = some (BitVec.ofNat 64 n) :=
       (read_put_other _ _ _ _ (by decide)).trans
@@ -940,10 +1079,11 @@ private theorem long_finish {layout : Placement} {initial s : Machine} {base : A
       rw [Discv5.StoreBE.initial_count]
       have small : n < 2^64 := by have lim : n ≤ 8 := Discv5.RLPHeader.lengthBytes_bound (inputValue initial); omega
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt small]
-    apply linear entry ctx4 22 (base + 70#64) (base + 74#64) .x7 (bitCount n) rfl (by decide)
+    apply uniform_linear entry ctx4 22 (base + 70#64) (base + 74#64) .x7 (bitCount n) rfl (by decide)
       (advance_pc _ _ _ _) rfl (add_offset base 70 4) rfl rfl
+    intro d
     rw [← scale]
-    exact scale_shift u _ x6
+    exact scale_shift (d.atState u) _ x6
   have nonzero : n ≠ 0 := by
     have pos : 0 < n := Discv5.RLPHeader.lengthBytes_positive _ (Nat.lt_of_not_ge large)
     omega
@@ -980,7 +1120,7 @@ private theorem short_header {layout : Placement} {initial s : Machine} {base : 
     (atLen : s.regs.get? .x12 = some (inputValue initial))
     (ptr : s.regs.get? .x10 = some (pointer initial))
     (small : (inputValue initial).toNat ≤ 55) :
-    ∃ t, RegisterRun layout base s (headerTrace base (pointer initial) (inputValue initial)) t ∧
+    ∃ t, Spine layout base initial s (headerTrace base (pointer initial) (inputValue initial)) t ∧
       Context layout base initial t ∧ t.regs.get? .PC = some (base + 90#64) ∧
       t.regs.get? .x10 = some (pointer initial + BitVec.ofNat 64 (header (inputValue initial)).length) ∧
       t.regs.get? .x12 = some (inputValue initial) ∧ t.regs.get? .x11 = s.regs.get? .x11 := by
@@ -994,48 +1134,54 @@ private theorem short_header {layout : Placement} {initial s : Machine} {base : 
     rfl
   let s1 := advance s (base + 38#64) .x6 tag
   have ctx1 := advance_context ctx (base + 38#64) .x6 tag rfl
-  have a : RegisterRun layout base s [event base 10] s1 := by
-    apply linear entry ctx 10 (base + 34#64) (base + 38#64) .x6 tag rfl (by decide) pc rfl
+  have a : Spine layout base initial s [event base 10] s1 := by
+    apply uniform_linear entry ctx 10 (base + 34#64) (base + 38#64) .x6 tag rfl (by decide) pc rfl
       (add_offset base 34 4) rfl rfl
+    intro d
     exact short_tag _ _ ((read_put_other _ _ _ _ (by decide)).trans atLen)
   have p1 : s1.regs.get? .x10 = some p :=
     (advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans ptr
   let s2 := storePost layout s1 (base + 42#64) p mark
   have inside := output_first entry
   have ctx2 := store_context entry ctx1 (base + 42#64) p mark inside
-  have b : RegisterRun layout base s1 [event base 11 p mark] s2 := by
+  have b : Spine layout base initial s1 [event base 11 p mark] s2 := by
     let before := put s1 .nextPC (base + 42#64)
     have now := ctx1.keep (update_keeps s1 .nextPC (base + 42#64) rfl) rfl
-    have grant := entry.platform.storeRAM before now.kept now.machine p inside
+
     have pEq : pointer s1 = p := by unfold pointer; rw [p1]; rfl
     have value : storeValue s1 (siteAt 11) = mark := by
       change ((s1.regs.get? .x6).getD 0).truncate 8 = _
       rw [advance_written _ _ _ _ (by decide)]
       exact byte
-    apply store_step entry ctx1 11 (base + 38#64) (base + 42#64) p mark
-      (advance_pc _ _ _ _) rfl (add_offset base 38 4) pEq value rfl rfl
+    apply uniform_store_step entry ctx1 11 (base + 38#64) (base + 42#64) p mark
+      (advance_pc _ _ _ _) rfl (add_offset base 38 4) pEq value rfl rfl inside
+    intro d
+    have same := d.stable before now
+    have grant := entry.platform.storeRAM (d.atState before) same.kept same.machine p inside
     rw [← byte]
     exact store_short_byte grant ((read_put_other _ _ _ _ (by decide)).trans p1)
       ((read_put_other _ _ _ _ (by decide)).trans (advance_written _ _ _ _ (by decide)))
   let s3 := advance s2 (base + 44#64) .x10 (p+1#64)
   have ctx3 := advance_context ctx2 (base + 44#64) .x10 (p+1#64) rfl
-  have c : RegisterRun layout base s2 [event base 12] s3 := by
-    apply linear entry ctx2 12 (base + 42#64) (base + 44#64) .x10 (p+1#64) rfl (by decide)
+  have c : Spine layout base initial s2 [event base 12] s3 := by
+    apply uniform_linear entry ctx2 12 (base + 42#64) (base + 44#64) .x10 (p+1#64) rfl (by decide)
       (store_pc _ _ _ _ _) rfl (add_offset base 42 2) rfl rfl
+    intro d
     exact increment_pointer _ _ ((read_put_other _ _ _ _ (by decide)).trans
       ((storeOther _ _ _ _ _ _ (by decide) (by decide)).trans p1))
   let t := branched s3 (base + 46#64) (base + 90#64) true
-  have d : RegisterRun layout base s3 [event base 13] t := by
+  have d : Spine layout base initial s3 [event base 13] t := by
     let before := put s3 .nextPC (base + 46#64)
     have env := ctx3.kept.trans (update_keeps s3 .nextPC (base + 46#64) rfl)
     have atPC := (read_put_other s3 .nextPC .PC (base + 46#64) (by decide)).trans (advance_pc _ _ _ _)
     have even : Sail.BitVec.access (base + 44#64 + 46#64) 0 = 0#1 := by
       rw [add_offset base 44 46]
       exact insn_target entry 90 (by decide) (by decide)
-    have jump := jump_forward before (base + 44#64) (base + 46#64) atPC
-      (read_put _ _ _) even (entry.platform.profile before env).1
-    apply branch_step entry ctx3 13 (base + 44#64) (base + 46#64) (base + 90#64) true
+    apply uniform_branch_step entry ctx3 13 (base + 44#64) (base + 46#64) (base + 90#64) true
       (advance_pc _ _ _ _) rfl (add_offset base 44 2) rfl rfl
+    intro d
+    have jump := jump_forward (d.atState before) (base + 44#64) (base + 46#64) atPC
+      (read_put _ _ _) even (entry.platform.profile (d.atState before) ⟨env.protectedRegisters,env.tags,env.effects,env.counter,env.choice⟩).1
     rwa [add_offset base 44 46] at jump
   have same (r : Register) (h : r = .x11 ∨ r = .x12) : t.regs.get? r = s.regs.get? r := by
     rcases h with rfl | rfl <;>
@@ -1067,20 +1213,21 @@ private theorem Args.branch {initial s : Machine} (args : Args initial s) (fall 
     (branch_other _ _ _ _ _ (by decide) (by decide)).trans args.len⟩
 
 private theorem input_branch {layout : Placement} {s : Machine} {base : Address} (entry : Entry layout s base) :
-    ∃ t, RegisterRun layout base s [event base 0, event base 1] t ∧ Context layout base s t ∧ Args s t ∧
+    ∃ t, Spine layout base s s [event base 0, event base 1] t ∧ Context layout base s t ∧ Args s t ∧
       t.regs.get? .PC = some (if inputValue s = 1#64 then base + 6#64 else base + 26#64) := by
   let u := advance s (base + 2#64) .x5 1#64
   have ctx := Context.refl entry
   have orig : Args s s := ⟨entry.pointerValue,entry.sourceValue,entry.lengthValue⟩
   have env := advance_context ctx (base + 2#64) .x5 1#64 rfl
   have args := orig.update (base + 2#64) .x5 1#64 (by decide) (by decide) (by decide)
-  have r0 : RegisterRun layout base s [event base 0] u := by
-    apply linear entry ctx 0 base (base + 2#64) .x5 1#64 rfl (by decide) entry.pc
+  have r0 : Spine layout base s s [event base 0] u := by
+    apply uniform_linear entry ctx 0 base (base + 2#64) .x5 1#64 rfl (by decide) entry.pc
       (BitVec.add_zero _).symm rfl rfl rfl
+    intro d
     exact one _
   let take := decide (inputValue s ≠ 1#64)
   let t := branched u (base + 6#64) (base + 26#64) take
-  have r1 : RegisterRun layout base u [event base 1] t := by
+  have r1 : Spine layout base s u [event base 1] t := by
     let before := put u .nextPC (base + 6#64)
     have frame := env.kept.trans (update_keeps u .nextPC (base + 6#64) rfl)
     have atPC := (read_put_other u .nextPC .PC (base + 6#64) (by decide)).trans (advance_pc _ _ _ _)
@@ -1089,10 +1236,11 @@ private theorem input_branch {layout : Placement} {s : Machine} {base : Address}
     have aligned : Sail.BitVec.access (base + 2#64 + 24#64) 0 = 0#1 := by
       rw [add_offset base 2 24]
       exact insn_target entry 26 (by decide) (by decide)
-    have b := compare_one before (base + 2#64) (inputValue s) atPC count reg aligned
-      (entry.platform.profile before frame).1
-    apply branch_step entry env 1 (base + 2#64) (base + 6#64) (base + 26#64) take
+    apply uniform_branch_step entry env 1 (base + 2#64) (base + 6#64) (base + 26#64) take
       (advance_pc _ _ _ _) rfl (add_offset base 2 4) rfl rfl
+    intro d
+    have b := compare_one (d.atState before) (base + 2#64) (inputValue s) atPC count reg aligned
+      (entry.platform.profile (d.atState before) ⟨frame.protectedRegisters,frame.tags,frame.effects,frame.counter,frame.choice⟩).1
     rw [add_offset base 2 24] at b
     by_cases h : inputValue s = 1#64 <;> simpa [take,h] using b
   refine ⟨t, r0.trans r1, branch_context env _ _ _, args.branch _ _ _, ?_⟩
@@ -1102,7 +1250,7 @@ private theorem input_branch {layout : Placement} {s : Machine} {base : Address}
 private theorem literal_branch {layout : Placement} {initial s : Machine} {base : Address}
     (entry : Entry layout initial base) (ctx : Context layout base initial s) (args : Args initial s)
     (pc : s.regs.get? .PC = some (base + 6#64)) (one : inputValue initial = 1#64) :
-    ∃ t, RegisterRun layout base s [event base 2 (source initial), event base 3, event base 4] t ∧
+    ∃ t, Spine layout base initial s [event base 2 (source initial), event base 3, event base 4] t ∧
       Context layout base initial t ∧ Args initial t ∧
       t.regs.get? .x5 = some ((virtualMemory layout initial (source initial)).zeroExtend 64) ∧
       t.regs.get? .PC = some (if (virtualMemory layout initial (source initial)).toNat < 128
@@ -1116,14 +1264,15 @@ private theorem literal_branch {layout : Placement} {initial s : Machine} {base 
   let u := advance s (base + 10#64) .x5 v
   have envU := advance_context ctx (base + 10#64) .x5 v rfl
   have argsU := args.update (base + 10#64) .x5 v (by decide) (by decide) (by decide)
-  have r0 : RegisterRun layout base s [event base 2 q] u :=
-    load_step entry ctx 2 (.inl rfl) _ _ q pc rfl (add_offset base 6 4) args.src inside
+  have r0 : Spine layout base initial s [event base 2 q] u :=
+    uniform_load_step entry ctx 2 (.inl rfl) _ _ q pc rfl (add_offset base 6 4) args.src inside
   let w := advance u (base + 14#64) .x6 128#64
   have envW := advance_context envU (base + 14#64) .x6 128#64 rfl
   have argsW := argsU.update (base + 14#64) .x6 128#64 (by decide) (by decide) (by decide)
-  have r1 : RegisterRun layout base u [event base 3] w := by
-    apply linear entry envU 3 (base + 10#64) (base + 14#64) .x6 128#64 rfl (by decide)
+  have r1 : Spine layout base initial u [event base 3] w := by
+    apply uniform_linear entry envU 3 (base + 10#64) (base + 14#64) .x6 128#64 rfl (by decide)
       (advance_pc _ _ _ _) rfl (add_offset base 10 4) rfl rfl
+    intro d
     exact limit_byte _
   have byteW : w.regs.get? .x5 = some v :=
     (advance_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans (advance_written _ _ _ _ (by decide))
@@ -1131,7 +1280,7 @@ private theorem literal_branch {layout : Placement} {initial s : Machine} {base 
   let t := branched w (base + 18#64) (base + 26#64) take
   have word : v.toNat = byte.toNat := by
     exact BitVec.toNat_setWidth_of_le (by decide : 8 ≤ 64)
-  have r2 : RegisterRun layout base w [event base 4] t := by
+  have r2 : Spine layout base initial w [event base 4] t := by
     let before := put w .nextPC (base + 18#64)
     have env := envW.kept.trans (update_keeps w .nextPC (base + 18#64) rfl)
     have atPC := (read_put_other w .nextPC .PC (base + 18#64) (by decide)).trans (advance_pc _ _ _ _)
@@ -1140,9 +1289,10 @@ private theorem literal_branch {layout : Placement} {initial s : Machine} {base 
     have aligned : Sail.BitVec.access (base + 14#64 + 12#64) 0 = 0#1 := by
       rw [add_offset base 14 12]
       exact insn_target entry 26 (by decide) (by decide)
-    have b := compare_byte before (base + 14#64) v atPC val max aligned (entry.platform.profile before env).1
-    apply branch_step entry envW 4 (base + 14#64) (base + 18#64) (base + 26#64) take
+    apply uniform_branch_step entry envW 4 (base + 14#64) (base + 18#64) (base + 26#64) take
       (advance_pc _ _ _ _) rfl (add_offset base 14 4) rfl rfl
+    intro d
+    have b := compare_byte (d.atState before) (base + 14#64) v atPC val max aligned (entry.platform.profile (d.atState before) ⟨env.protectedRegisters,env.tags,env.effects,env.counter,env.choice⟩).1
     rw [add_offset base 14 12, word] at b
     by_cases h : byte.toNat < 128 <;> simpa [take,h] using b
   refine ⟨t, r0.trans (r1.trans r2), branch_context envW _ _ _, argsW.branch _ _ _,
@@ -1155,7 +1305,7 @@ private theorem literal_tail {layout : Placement} {initial s : Machine} {base : 
     (pc : s.regs.get? .PC = some (base + 18#64))
     (byte : s.regs.get? .x5 = some ((virtualMemory layout initial (source initial)).zeroExtend 64))
     (small : literal layout initial) :
-    ∃ t, RegisterRun layout base s [event base 5 (pointer initial) (virtualMemory layout initial (source initial)),
+    ∃ t, Spine layout base initial s [event base 5 (pointer initial) (virtualMemory layout initial (source initial)),
       event base 6, event base 7] t ∧ t.regs.get? .PC = some (link initial) ∧
       t.regs.get? .x10 = some (pointer initial + BitVec.ofNat 64 (output layout initial).size) := by
   let p := pointer initial
@@ -1163,12 +1313,13 @@ private theorem literal_tail {layout : Placement} {initial s : Machine} {base : 
   let u := storePost layout s (base + 22#64) p b
   have inside := output_first entry
   have envU := store_context entry ctx (base + 22#64) p b inside
-  have r0 := taken_load entry ctx 5 (.inl rfl) _ _ p pc rfl (add_offset base 18 4) args.dest b byte inside
+  have r0 := uniform_taken_load entry ctx 5 (.inl rfl) _ _ p pc rfl (add_offset base 18 4) args.dest b byte inside
   let v := advance u (base + 24#64) .x10 (p + 1#64)
   have envV := advance_context envU (base + 24#64) .x10 (p + 1#64) rfl
-  have r1 : RegisterRun layout base u [event base 6] v := by
-    apply linear entry envU 6 (base + 22#64) (base + 24#64) .x10 (p + 1#64) rfl (by decide)
+  have r1 : Spine layout base initial u [event base 6] v := by
+    apply uniform_linear entry envU 6 (base + 22#64) (base + 24#64) .x10 (p + 1#64) rfl (by decide)
       (store_pc _ _ _ _ _) rfl (add_offset base 22 2) rfl rfl
+    intro d
     exact increment_pointer _ _ ((read_put_other _ _ _ _ (by decide)).trans
       ((storeOther _ _ _ _ _ _ (by decide) (by decide)).trans args.dest))
   obtain ⟨t, r2, pcFinal, dstFinal⟩ := return_at entry envV 7 (.inl rfl) (advance_pc _ _ _ _)
@@ -1180,19 +1331,20 @@ private theorem literal_tail {layout : Placement} {initial s : Machine} {base : 
 private theorem header_branch {layout : Placement} {initial s : Machine} {base : Address}
     (entry : Entry layout initial base) (ctx : Context layout base initial s) (args : Args initial s)
     (pc : s.regs.get? .PC = some (base + 26#64)) :
-    ∃ t, RegisterRun layout base s [event base 8, event base 9] t ∧ Context layout base initial t ∧
+    ∃ t, Spine layout base initial s [event base 8, event base 9] t ∧ Context layout base initial t ∧
       Args initial t ∧ t.regs.get? .PC = some (if (inputValue initial).toNat ≤ 55
         then base + 34#64 else base + 46#64) := by
   let u := advance s (base + 30#64) .x5 55#64
   have envU := advance_context ctx (base + 30#64) .x5 55#64 rfl
   have argsU := args.update (base + 30#64) .x5 55#64 (by decide) (by decide) (by decide)
-  have r1 : RegisterRun layout base s [event base 8] u := by
-    apply linear entry ctx 8 (base + 26#64) (base + 30#64) .x5 55#64 rfl (by decide)
+  have r1 : Spine layout base initial s [event base 8] u := by
+    apply uniform_linear entry ctx 8 (base + 26#64) (base + 30#64) .x5 55#64 rfl (by decide)
       pc rfl (add_offset base 26 4) rfl rfl
+    intro d
     exact limit_header _
   let take := decide (55 < (inputValue initial).toNat)
   let t := branched u (base + 34#64) (base + 46#64) take
-  have r2 : RegisterRun layout base u [event base 9] t := by
+  have r2 : Spine layout base initial u [event base 9] t := by
     let before := put u .nextPC (base + 34#64)
     have env := envU.kept.trans (update_keeps u .nextPC (base + 34#64) rfl)
     have atPC := (read_put_other u .nextPC .PC (base + 34#64) (by decide)).trans (advance_pc _ _ _ _)
@@ -1201,10 +1353,11 @@ private theorem header_branch {layout : Placement} {initial s : Machine} {base :
     have even : Sail.BitVec.access (base + 30#64 + sign_extend (m := 64) 16#13) 0 = 0#1 := by
       rw [show sign_extend (m := 64) 16#13 = 16#64 from rfl, add_offset base 30 16]
       exact insn_target entry 46 (by decide) (by decide)
-    have b := branch_header before (base + 30#64) 55#64 (inputValue initial) 16#13 atPC r5 r12 even
-      (entry.platform.profile before env).1
-    apply branch_step entry envU 9 (base + 30#64) (base + 34#64) (base + 46#64) take
+    apply uniform_branch_step entry envU 9 (base + 30#64) (base + 34#64) (base + 46#64) take
       (advance_pc _ _ _ _) rfl (add_offset base 30 4) rfl rfl
+    intro d
+    have b := branch_header (d.atState before) (base + 30#64) 55#64 (inputValue initial) 16#13 atPC r5 r12 even
+      (entry.platform.profile (d.atState before) ⟨env.protectedRegisters,env.tags,env.effects,env.counter,env.choice⟩).1
     rw [show sign_extend (m := 64) 16#13 = 16#64 from rfl, add_offset base 30 16] at b
     simpa [take] using b
   refine ⟨t, r1.trans r2, branch_context envU _ _ _, argsU.branch _ _ _, ?_⟩
@@ -1215,14 +1368,14 @@ private theorem header_branch {layout : Placement} {initial s : Machine} {base :
 private theorem header_tail {layout : Placement} {initial s : Machine} {base : Address}
     (entry : Entry layout initial base) (ctx : Context layout base initial s) (args : Args initial s)
     (pc : s.regs.get? .PC = some (base + 26#64)) (h : ¬literal layout initial) :
-    ∃ t, RegisterRun layout base s ([event base 8, event base 9] ++
+    ∃ t, Spine layout base initial s ([event base 8, event base 9] ++
       headerTrace base (pointer initial) (inputValue initial) ++
       copyTrace base (pointer initial + BitVec.ofNat 64 (header (inputValue initial)).length)
         (source initial) (dataBytes layout initial)) t ∧
       t.regs.get? .PC = some (link initial) ∧
       t.regs.get? .x10 = some (pointer initial + BitVec.ofNat 64 (output layout initial).size) := by
   obtain ⟨u, checks, env, inputs, atPC⟩ := header_branch entry ctx args pc
-  have emit : ∃ v, RegisterRun layout base u (headerTrace base (pointer initial) (inputValue initial)) v ∧
+  have emit : ∃ v, Spine layout base initial u (headerTrace base (pointer initial) (inputValue initial)) v ∧
       Context layout base initial v ∧ v.regs.get? .PC = some (base + 90#64) ∧
       v.regs.get? .x10 = some (pointer initial + BitVec.ofNat 64 (header (inputValue initial)).length) ∧
       v.regs.get? .x12 = some (inputValue initial) ∧ v.regs.get? .x11 = some (source initial) := by
@@ -1249,8 +1402,8 @@ private theorem header_tail {layout : Placement} {initial s : Machine} {base : A
   exact ⟨t, by simpa [headCount,dataBytes,n,List.append_assoc] using checks.trans (run.trans finish),
     ret, by simpa [size] using endPtr⟩
 
-theorem replay_registers {layout : Placement} {s : Machine} {base : Address} (entry : Entry layout s base) :
-    ∃ t, RegisterRun layout base s (callTrace layout s base) t ∧ t.regs.get? .PC = some (link s) ∧
+theorem Scheduled.uniform_replay {layout : Placement} {s : Machine} {base : Address} (entry : Entry layout s base) :
+    ∃ t, Spine layout base s s (callTrace layout s base) t ∧ t.regs.get? .PC = some (link s) ∧
       t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 (output layout s).size) := by
   obtain ⟨u, first, env, args, pc⟩ := input_branch entry
   by_cases one : inputValue s = 1#64
@@ -1264,6 +1417,12 @@ theorem replay_registers {layout : Placement} {s : Machine} {base : Address} (en
         ret, out⟩
   · obtain ⟨t, tail, ret, out⟩ := header_tail entry env args (by simpa [one] using pc) (fun h => one h.1)
     exact ⟨t, by simpa [callTrace, one, List.append_assoc] using first.trans tail, ret, out⟩
+
+theorem replay_registers {layout : Placement} {s : Machine} {base : Address} (entry : Entry layout s base) :
+    ∃ t, RegisterRun layout base s (callTrace layout s base) t ∧ t.regs.get? .PC = some (link s) ∧
+      t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 (output layout s).size) := by
+  obtain ⟨t,run,ret,ptr⟩ := Scheduled.uniform_replay entry
+  exact ⟨t,run.serial,ret,ptr⟩
 
 theorem replay {layout : Placement} {s : Machine} {base : Address} (entry : Entry layout s base) :
     ∃ t, Retires layout base s (callTrace layout s base) t ∧ t.regs.get? .PC = some (link s) ∧
