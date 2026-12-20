@@ -1418,6 +1418,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordConfidential": ("Resources.observed",),
+        "RecordObserved": ("Observed.execution",),
         "RecordClosing": ("RecordTail.closing",),
         "RecordStoreEvents": ("zero_events", "store_sites_public", "Produced.store_point"),
         "RecordTailEvents": ("Produced.sites_public",),
@@ -1528,6 +1530,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordConfidential": ("Resources.observed",),
+        "RecordObserved": ("Observed.execution",),
         "RecordClosing": ("RecordTail.closing",),
         "RecordStoreEvents": ("zero_events", "store_sites_public", "Produced.store_point"),
         "RecordTailEvents": ("Produced.sites_public",),
@@ -1636,6 +1640,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordConfidential": ("Resources.observed",),
+        "RecordObserved": ("Observed.execution",),
         "RecordClosing": ("RecordTail.closing",),
         "RecordStoreEvents": ("zero_events", "store_sites_public", "store_point"),
         "RecordTailEvents": ("tail_sites_public",),
