@@ -1233,7 +1233,12 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             for theorem in ("decoded", "effect", "one_draw"):
                 targets.extend((draw, f"Discv5.OnWhoareyou.{isa.upper()}.{theorem}"))
             if isa == "riscv64":
-                targets.extend((draw, "Discv5.OnWhoareyou.RISCV64.projected"))
+                targets.extend((draw, "Discv5.OnWhoareyou.RISCV64.projected",
+                                "ImportedProofs.Secp256k1Sign.LoanSail",
+                                "Discv5.IDSign.RISCV64.Loan.sail"))
+            if isa != "arm64":
+                targets.extend((f"ImportedProofs.Secp256k1Sign.Return{isa.upper()}",
+                                f"Discv5.IDSign.{isa.upper()}.exit_ops"))
             signing = "ImportedProofs.Secp256k1Sign.Supplier"
             for name in ("published_wire", "failure_no_write", "invalid_record_call"):
                 targets.extend((signing + "Publish", f"Discv5.Imported.Secp256k1Sign.Supplier.{name}"))
@@ -1245,6 +1250,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                             f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered",
                             f"Proofs.Discv5DeriveKeys{isa.upper()}PeerTrace",
                             f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered_pair",
+                            f"ImportedProofs.Secp256k1Sign.Loan{isa.upper()}",
+                            f"Discv5.IDSign.{isa.upper()}.Loan.schedule",
+                            f"ImportedProofs.Secp256k1Sign.Return{isa.upper()}",
+                            f"Discv5.IDSign.{isa.upper()}.Resumed.returned",
                             f"ImportedProofs.Secp256k1Sign.Launch{isa.upper()}",
                             f"Discv5.IDSign.{isa.upper()}.launch_pair",
                             f"ImportedProofs.Secp256k1Sign.Setup{isa.upper()}",
@@ -1376,7 +1385,9 @@ def identity_support_plan(trusted, registered):
     shared.update(("Models.Discv5IDSign", "Models.Discv5OnWhoareyou"))
     for isa in active:
         groups[isa].add(f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw")
-        for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash", "Setup", "Launch"):
+        if isa == "riscv64":
+            groups[isa].add("ImportedProofs.Secp256k1Sign.LoanSail")
+        for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash", "Setup", "Launch", "Return", "Loan"):
             groups[isa].add(f"ImportedProofs.Secp256k1Sign.{prefix}{isa.upper()}")
     for module in shared:
         source = trusted / "lean" / module_path(module)
