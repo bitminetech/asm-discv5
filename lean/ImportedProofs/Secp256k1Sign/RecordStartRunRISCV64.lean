@@ -81,7 +81,8 @@ theorem Started.payload (a : Started layout p l x sk s entered m)
       NativeEffects m r ∧ Segment layout p l plan (tick+trace.length) t (slice l 18 1) q r ∧
       Rounds layout p l s entered (statePtr s) (workPtr s) x sk plan (tick+trace.length+1) (execute begins t) r
         x.entries.length history u v ∧
-      Segment layout p l plan (tick+trace.length+1+roundTicks history) u (slice l 19 2) v w ∧
+      (Segment layout p l plan (tick+trace.length+1+roundTicks history) u (slice l 19 2) v w ∧
+        u.pc = linkedAddress l + 0x2a ∧ u.reg 9 = statePtr s ∧ (execute gate u).pc = linkedAddress l + 0x5e) ∧
       Segment layout p l plan (tick+trace.length+1+roundTicks history+2) (execute gate u) (slice l 33 5) w z ∧
       Ready layout p l s entered (execute payloadGuard (execute gate u)) z ∧
       LocalWrite (workPtr s) false (sequenceCPU l s).mem (execute payloadGuard (execute gate u)).mem ∧

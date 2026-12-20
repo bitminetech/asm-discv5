@@ -33,7 +33,8 @@ inductive PayloadRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout
       (index : Segment layout p l plan (tick+trace.length) t (slice l 18 1) q r)
       (path : Rounds layout p l s entered (statePtr s) (workPtr s) x sk plan (tick+trace.length+1) (execute begins t) r
         x.entries.length history u v)
-      (check : Segment layout p l plan (tick+trace.length+1+roundTicks history) u (slice l 19 2) v w)
+      (check : (Segment layout p l plan (tick+trace.length+1+roundTicks history) u (slice l 19 2) v w ∧
+        u.pc = linkedAddress l + 0x2a ∧ u.reg 9 = statePtr s ∧ (execute gate u).pc = linkedAddress l + 0x5e))
       (step : Segment layout p l plan (tick+trace.length+1+roundTicks history+2) (execute gate u) (slice l 33 5) w z)
       (ready : Ready layout p l s entered (execute payloadGuard (execute gate u)) z)
       (touched : LocalWrite (workPtr s) false (sequenceCPU l s).mem (execute payloadGuard (execute gate u)).mem)

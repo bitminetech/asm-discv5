@@ -42,7 +42,8 @@ theorem encode_payload (g : SeedGrant layout p l state work m)
       NativeEffects m r ∧ Segment layout p l plan (tick+trace.length) t (slice l 18 1) q r ∧
       Rounds layout p l initial entered state work x sk plan (tick+trace.length+1) (execute begins t) r
         x.entries.length history u v ∧
-      Segment layout p l plan (tick+trace.length+1+roundTicks history) u (slice l 19 2) v w ∧
+      (Segment layout p l plan (tick+trace.length+1+roundTicks history) u (slice l 19 2) v w ∧
+        u.pc = linkedAddress l + 0x2a ∧ u.reg 9 = state ∧ (execute gate u).pc = linkedAddress l + 0x5e) ∧
       Segment layout p l plan (tick+trace.length+1+roundTicks history+2) (execute gate u) (slice l 33 5) w z ∧
       Ready layout p l initial entered (execute payloadGuard (execute gate u)) z ∧
       LocalWrite work false s.mem (execute payloadGuard (execute gate u)).mem ∧
@@ -62,7 +63,8 @@ theorem encode_payload (g : SeedGrant layout p l state work m)
     exact touched.trans (path.local_write os)
   have kept : StateKept s.mem (execute payloadGuard (execute gate u)).mem state := by
     rw [mem,stay.memory];exact preserve.trans (path.state_kept os)
-  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,localChange,kept,
+  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,
+    ⟨check,stop.atPC,stop.stateReg,done.atPC⟩,step,after,localChange,kept,
     st.trans done.stateReg,by rw [stack];exact top,size,by rw [mem];exact done.prior,?_,?_⟩
   · intro big
     rw [ip,if_pos big,rc];exact ⟨rfl,early_result big kept⟩
