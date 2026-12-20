@@ -760,11 +760,11 @@ def owned_claims(claims, scope):
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
                 and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet", "discv5_on_handshake") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
-        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_derive_keys")
+        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_derive_keys")
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
-    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_derive_keys")
+    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_derive_keys")
             and claim["function"] != "discv5_enr_decode" and not enr_caller(claim)
             and not packet_encoder(claim) and not encoder_caller(claim)]
 
@@ -1418,6 +1418,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordReport": ("tail_ticks_public", "report_public", "Observed.first_return"),
         "RecordSafety": ("Observed.safe", "Observed.race_free", "Observed.no_effects"),
         "RecordWrapperCoverage": ("Opening.covered", "Observed.covered"),
         "RecordFrameCoverage": ("incoming_covered", "ReturnPath.covered"),
@@ -1543,6 +1544,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordReport": ("tail_ticks_public", "report_public", "Observed.first_return"),
         "RecordSafety": ("Observed.safe", "Observed.race_free", "Observed.no_effects"),
         "RecordWrapperCoverage": ("Opening.covered", "Observed.covered"),
         "RecordFrameCoverage": ("pushed_view", "popped_view", "stack_view", "leave_view", "incoming_covered", "ReturnPath.covered"),
@@ -2332,7 +2334,7 @@ def issue(args):
                     exported.write_bytes(subprocess.check_output(export + [
                         "env", f"LEAN_PATH={path}", str(lean), STACK, "-DwarningAsError=true", "--run",
                         "tests/runner/lean/SigningImages.lean"]))
-                    if any(c["function"] == "discv5_id_sign" for c in group):
+                    if any(c["function"] in ("discv5_id_sign", "discv5_record_build") for c in group):
                         signing_exports[isa] = exported
                     else:
                         checker = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))

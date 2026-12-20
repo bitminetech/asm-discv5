@@ -205,6 +205,32 @@ class Reporting(unittest.TestCase):
             run.assert_called_once()
             self.assertEqual(run.call_args.args[0][-3:], list(map(str, paths)))
 
+    def test_record_build_requires_every_encoder_copy_hash_and_sign_site(self):
+        registered = check["read_claims"](ROOT)
+        helper = check["IMPORTED"]["SIGN_CHECK"]
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            ordered = check["proof_order"](check["scoped_claims"](registered, scope))
+            (claim, deps), = [(c, d) for c, d in ordered if c["function"] == "discv5_record_build"]
+            self.assertEqual(claim, helper["record_registration"](isa))
+            self.assertNotIn(claim, check["owned_claims"](registered, isa))
+            self.assertEqual({c["function"] for c in deps}, {
+                "discv5_rlp_uint", "discv5_rlp_bytes", "discv5_rlp_header", "discv5_hash", "discv5_copy"})
+            spec = check["imported_call"](claim)
+            self.assertTrue(check["IMPORTED"]["identity_import"](spec))
+            calls = claim["localCalls"]
+            self.assertEqual(len(calls), 10)
+            for i in range(len(calls)):
+                with self.subTest(isa=isa, index=i), self.assertRaises(ValueError):
+                    check["imported_call"](dict(claim, localCalls=calls[:i] + calls[i+1:]))
+            wrong = helper["registration"](isa)["importedCall"]
+            for changed in (wrong, dict(spec, offset=spec["offset"] + 4), dict(spec, revision="0" * 40),
+                            dict(spec, theorem=wrong["theorem"]), dict(spec, textSHA256="0" * 64)):
+                with self.assertRaises(ValueError):
+                    check["imported_call"](dict(claim, importedCall=changed))
+            if isa == "riscv64":
+                sites = [helper["archive_site"](isa, claim["function"], pc) for pc in helper["RECORD_SITES"][isa]]
+                self.assertEqual(sites, [36, 78, 94, 134, 146, 172, 190, 220, 236, 248, 284])
+
     def test_id_sign_owns_pinned_callees_and_layout(self):
         registered = check["read_claims"](ROOT)
         for scope, isa in check["IDENTITY_SCOPES"].items():

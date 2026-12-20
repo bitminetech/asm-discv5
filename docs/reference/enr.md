@@ -830,6 +830,15 @@ discv5_record_build(state) -> status
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `state`.
 
+### Proofs
+
+The `equal` statements connect the [Lean record reference](../../lean/Reference/Discv5RecordBuild.lean) to the [pinned signer](../../lean/ImportedProofs/Secp256k1Sign/RecordSigner.lean). On success the length and encoded bytes match the signed EthLib record. Every failure preserves all 2096 state bytes, including any previous record. The size check after signing can discard a signature without publishing it.
+
+The two executions share the public addresses, entry table, sequence, status and published record. They can differ in the key, unused bytes, stack contents and permitted peer activity. The timing model assigns costs to architectural observations. The caller protects temporary data and controls invocation timing and release of results. The loader provides the executable images, relocations and constant pools at the proved addresses, with the continuation outside the callee's borrowed regions.
+
+- [x86-64 statement](../../lean/Requirements/Discv5RecordBuildX86_64.lean) · [ARM64 statement](../../lean/Requirements/Discv5RecordBuildARM64.lean) · [Linux RISC-V statement](../../lean/Requirements/Discv5RecordBuildRISCV64.lean)
+- [Linked images and relocations](../../tests/runner/check_signing_images.py) · [Initial and updated record vectors](../../tests/runner/lean/IDVerifyVectors.lean)
+
 ## Function `discv5_set_endpoint`
 
 Sets "ip" and "udp", or "ip6" and "udp6", from an endpoint.

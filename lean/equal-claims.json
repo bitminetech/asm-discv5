@@ -6694,6 +6694,204 @@
       "expectedModule": "Requirements.Discv5DeriveKeysRISCV64",
       "requirements": "RISCV64.discv5_derive_keys.requirements",
       "proofModule": "Equal.Discv5DeriveKeysRISCV64"
+    },
+    {
+      "function": "discv5_record_build",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 320,
+      "localCalls": [
+        {
+          "function": "discv5_rlp_uint",
+          "offset": 44
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 68
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 80
+        },
+        {
+          "function": "discv5_rlp_header",
+          "offset": 128
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 140
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 168
+        },
+        {
+          "function": "discv5_rlp_header",
+          "offset": 216
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 228
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 240
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 280
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "module": "ImportedProofs.Secp256k1Sign.RecordSignScheduleARM64",
+        "theorem": "Discv5.RecordBuild.ARM64.sign_pair_readable",
+        "requirements": "Crypto.Secp256k1.Sign.ARM64.secp256k1_sign.requirements",
+        "publicTheorem": "Discv5.RecordBuild.ARM64.serial_pair",
+        "referenceTheorem": "Discv5.RecordBuild.ARM64.response",
+        "symbol": "crypto_secp256k1_sign",
+        "abi": "aapcs64",
+        "offset": 184,
+        "textSHA256": "2a267829b6a674eb745f4f8cfc5117834a9cd12437bd71f737ad813f9b9ea4fa"
+      },
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RecordBuildARM64",
+      "requirements": "ARM64.discv5_record_build.requirements",
+      "proofModule": "Equal.Discv5RecordBuildARM64"
+    },
+    {
+      "function": "discv5_record_build",
+      "isa": "x86_64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 1,
+      "executableExtent": 345,
+      "localCalls": [
+        {
+          "function": "discv5_rlp_uint",
+          "offset": 27
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 68
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 85
+        },
+        {
+          "function": "discv5_rlp_header",
+          "offset": 135
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 150
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 182
+        },
+        {
+          "function": "discv5_rlp_header",
+          "offset": 242
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 263
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 278
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 320
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "module": "ImportedProofs.Secp256k1Sign.RecordPairX86_64",
+        "theorem": "Discv5.RecordBuild.X86_64.sign_pair",
+        "requirements": "Crypto.Secp256k1.Sign.X86_64.secp256k1_sign.requirements",
+        "publicTheorem": "Crypto.Secp256k1.Sign.X86_64.Invocation.paired",
+        "referenceTheorem": "Discv5.RecordBuild.X86_64.response",
+        "symbol": "crypto_secp256k1_sign",
+        "abi": "sysv-amd64",
+        "offset": 206,
+        "textSHA256": "1391fe088631f632dfcc1f4a7d8d5706943bf25f83212583559ae9466b88385c"
+      },
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RecordBuildX86_64",
+      "requirements": "X86_64.discv5_record_build.requirements",
+      "proofModule": "Equal.Discv5RecordBuildX86_64"
+    },
+    {
+      "function": "discv5_record_build",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 282,
+      "localCalls": [
+        {
+          "function": "discv5_rlp_uint",
+          "offset": 36
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 74
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 86
+        },
+        {
+          "function": "discv5_rlp_header",
+          "offset": 122
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 130
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 152
+        },
+        {
+          "function": "discv5_rlp_header",
+          "offset": 192
+        },
+        {
+          "function": "discv5_rlp_bytes",
+          "offset": 204
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 212
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 244
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "module": "ImportedProofs.Secp256k1Sign.RecordPairRISCV64",
+        "theorem": "Discv5.RecordBuild.RISCV64.sign_pair",
+        "requirements": "Crypto.Secp256k1.Sign.RISCV64.secp256k1_sign.requirements",
+        "publicTheorem": "Crypto.Secp256k1.Sign.RISCV64.Invocation.paired",
+        "referenceTheorem": "Discv5.RecordBuild.RISCV64.response",
+        "symbol": "crypto_secp256k1_sign",
+        "abi": "rv64gc-lp64d",
+        "offset": 166,
+        "textSHA256": "2b11d06e859397c988a3ebc4a588370f0ce2df9a31b0f8815e1e8a8faa452e74"
+      },
+      "document": "enr.md",
+      "expectedModule": "Requirements.Discv5RecordBuildRISCV64",
+      "requirements": "RISCV64.discv5_record_build.requirements",
+      "proofModule": "Equal.Discv5RecordBuildRISCV64"
     }
   ]
 }

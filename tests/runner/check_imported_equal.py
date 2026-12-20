@@ -72,6 +72,8 @@ ID_VERIFY_NONARM = runpy.run_path(str(Path(__file__).with_name("check_id_verify_
 VERIFY = {"arm64": VERIFY_ARM64, **ID_VERIFY_NONARM["VERIFY"]}
 SIGN_CHECK = runpy.run_path(str(Path(__file__).with_name("check_signing_images.py")))
 SIGN = {isa: SIGN_CHECK["registration"](isa)["importedCall"] for isa in SIGN_CHECK["SITES"]}
+RECORD = {isa: SIGN_CHECK["record_registration"](isa)["importedCall"] for isa in SIGN_CHECK["SITES"]}
+SIGNING = (*SIGN.values(), *RECORD.values())
 
 
 ENR_CHECK = runpy.run_path(str(Path(__file__).with_name("check_enr_decode_arm64_image.py")))
@@ -89,7 +91,7 @@ ENR_SUPPORT = {"arm64": "ImportedProofs.Discv5ENRDecode.ARM64ProjectedRun",
 
 
 def identity_import(spec):
-    return spec in SIGN.values() or spec in VERIFY.values() or spec in ENR.values() or spec in DERIVE.values()
+    return spec in SIGNING or spec in VERIFY.values() or spec in ENR.values() or spec in DERIVE.values()
 
 
 
@@ -148,11 +150,11 @@ ARM64_RELOCATIONS = {
 def imported_call(claim):
     """Accept the reviewed caller, link site and theorem as one binding."""
     specification = claim.get("importedCall")
-    if claim["function"] == SIGN_CHECK["NAME"]:
+    if claim["function"] in (SIGN_CHECK["NAME"], SIGN_CHECK["RECORD"]):
         isa = claim["isa"]
         if (isa not in SIGN or "os" in claim or claim.get("localData") or claim.get("supportModules")
-                or any(claim.get(k) != v for k, v in SIGN_CHECK["registration"](isa).items())):
-            raise ValueError("IDSign requires all four Copy calls, Hash and the pinned signing bridge")
+                or any(claim.get(k) != v for k, v in SIGN_CHECK["signing_claim"](isa, claim["function"]).items())):
+            raise ValueError("signing requires the exact local calls and pinned signing bridge")
         return specification
     if claim["function"] == DERIVE_CHECK["NAME"]:
         isa = claim["isa"]
@@ -469,9 +471,9 @@ def check_receipt(target, record, spec):
         checker = ENR_CHECK if spec == ENR_ARM64 else ENR_X86_CHECK if spec == ENR_X86 else ENR_RV_CHECK
         checker["check_receipt"](target, record)
         return
-    if spec in SIGN.values():
+    if spec in SIGNING:
         if keys != {"importedCall"}:
-            raise ValueError(f"{target}: missing IDSign evidence")
+            raise ValueError(f"{target}: missing signing evidence")
         SIGN_CHECK["check_receipt"](target, record, spec)
         return
     if spec in ID_VERIFY_NONARM["VERIFY"].values():
@@ -606,7 +608,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     """Check actual linked encodings with the ISA decoder used in Lean."""
     examples = []
     for claim in claims:
-        if imported_call(claim) in (*ENCODE.values(), *HANDLE.values(), *DERIVE.values(), *SIGN.values()):
+        if imported_call(claim) in (*ENCODE.values(), *HANDLE.values(), *DERIVE.values(), *SIGNING):
             examples.append("import " + claim["expectedModule"])
         if imported_call(claim) in HANDLE.values():
             examples.append(f"import RlpModels.{claim['isa'].upper()}.Image")
@@ -660,7 +662,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     if any(imported_call(claim) == SHA256_RISCV64 for claim in claims):
         examples = ["import ImportedProofs.Discv5ReseedRISCV64.CallSites", *examples,
                     "open LeanRV64D Discv5.Reseed.RISCV64"]
-    if any(imported_call(claim) in (*ENCODE.values(), *DERIVE.values(), *SIGN.values()) for claim in claims):
+    if any(imported_call(claim) in (*ENCODE.values(), *DERIVE.values(), *SIGNING) for claim in claims):
         examples.extend(("set_option maxRecDepth 34000", "set_option maxHeartbeats 4000000"))
     if any(imported_call(claim) in HANDLE.values() for claim in claims):
         examples.extend(("set_option maxRecDepth 65536", "set_option maxHeartbeats 12000000"))
@@ -674,7 +676,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
             continue
         for target, record in sorted(claim["artifacts"].items()):
             check_receipt(target, record, spec)
-            if spec in SIGN.values():
+            if spec in SIGNING:
                 examples.extend(SIGN_CHECK["lean_bindings"](target, record))
                 continue
             if spec in DERIVE.values():
@@ -1277,6 +1279,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     if identity:
         visit(f"Requirements.Discv5IDVerify{suffix}", modules)
         visit(f"Requirements.Discv5IDSign{suffix}", modules)
+        visit(f"Requirements.Discv5RecordBuild{suffix}", modules)
         # The independent binary check exports only the supplier's image definitions.
         for module in dependencies(trusted / "tests/runner/lean/SigningImages.lean"):
             if not module.startswith("Models."):

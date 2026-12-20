@@ -98,20 +98,62 @@ def registration(isa):
     }
 
 
+def record_registration(isa):
+    arch = isa.upper()
+    ns = f"Discv5.RecordBuild.{arch}"
+    arm = isa == "arm64"
+    return {
+        "function": RECORD, "isa": isa,
+        "profile": "position-independent-core-imported-call",
+        "entryAlignment": 1 if isa == "x86_64" else 4,
+        "executableExtent": RECORD_SIZE[isa],
+        "localCalls": [{"function": name, "offset": pc}
+                       for name, pc in zip(RECORD_CALLEES, RECORD_SITES[isa], strict=True) if name != SIGN],
+        "importedCall": {
+            **registration(isa)["importedCall"],
+            "module": f"ImportedProofs.Secp256k1Sign.Record{'SignSchedule' if arm else 'Pair'}{arch}",
+            "theorem": f"{ns}.sign_pair_readable" if arm else f"{ns}.sign_pair",
+            "publicTheorem": f"{ns}.serial_pair" if arm else f"Crypto.Secp256k1.Sign.{arch}.Invocation.paired",
+            "referenceTheorem": f"{ns}.response",
+            "offset": RECORD_SITES[isa][RECORD_CALLEES.index(SIGN)],
+        },
+        "document": "enr.md",
+        "expectedModule": f"Requirements.Discv5RecordBuild{arch}",
+        "requirements": f"{arch}.{RECORD}.requirements",
+        "proofModule": f"Equal.Discv5RecordBuild{arch}",
+    }
+
+
+def archive_site(isa, caller, site):
+    if isa != "riscv64":
+        return site
+    if caller == RECORD:
+        return site + 4 * RECORD_SITES[isa].index(site)
+    return UNRELAXED[site]
+
+
+def signing_claim(isa, caller):
+    if caller == RECORD:
+        return record_registration(isa)
+    require(caller == NAME, f"{isa}: unexpected signing caller {caller}")
+    return registration(isa)
+
+
 def archive_layout(isa, system):
     return "archive" if isa == "riscv64" else system + ".archive"
 
 
-def archive_evidence(archive, isa, system, models):
+def archive_evidence(archive, isa, system, models, caller=NAME):
     with tempfile.TemporaryDirectory() as tmp:
         obj = Path(tmp) / "discv5.o"
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "discv5.o"]))
         table = subprocess.check_output(["llvm-nm", "--defined-only", obj], text=True)
-    start = address(table, system, NAME)
-    code = models[isa, NAME + "." + archive_layout(isa, system)]
+    start = address(table, system, caller)
+    code = models[isa, caller + "." + archive_layout(isa, system)]
     bindings = {}
-    for site, name in zip(LOCAL[isa][0], CHILDREN, strict=True):
-        raw = UNRELAXED[site] if isa == "riscv64" else site
+    for call in signing_claim(isa, caller)["localCalls"]:
+        site, name = call["offset"], call["function"]
+        raw = archive_site(isa, caller, site)
         dest = TOOLS["symbol_address"](table, name)
         if isa == "arm64" and system != "windows":
             word = int.from_bytes(code[raw:raw+4], "little")
@@ -126,11 +168,11 @@ def archive_evidence(archive, isa, system, models):
             "bytes": code.hex(), "length": len(code), "localBindings": bindings}
 
 
-def sign_relocation(isa, system):
+def sign_relocation(isa, system, caller=NAME):
     name = ("_" if system == "macos" else "") + SIGN
     if (isa, system) == ("x86_64", "linux"):
         name += "-0x4"
-    return {"offset": SITES[isa][3][0] + int(isa == "x86_64"), "type": TYPES[isa][system], "symbol": name}
+    return {"offset": SITES[isa][CALLERS.index((caller, 'sign'))][0] + int(isa == "x86_64"), "type": TYPES[isa][system], "symbol": name}
 
 
 def check_registered(build, expected, source, export, isa):
@@ -138,31 +180,33 @@ def check_registered(build, expected, source, export, isa):
     return signing_receipts(build, expected, models, isa, check(build, source, models, isa))
 
 
-def signing_receipts(build, expected, models, isa, verified):
-    normalized = {"arm64": "windows.archive", "x86_64": "linux.archive", "riscv64": "archive"}[isa]
-    require(expected == models[isa, NAME + "." + normalized], "wrong IDSign requirements image")
+def signing_receipts(build, expected, models, isa, verified, caller=NAME):
+    claim = signing_claim(isa, caller)
+    normalized = archive_layout(isa, "windows" if isa == "arm64" and caller == NAME else "linux")
+    require(expected == models[isa, caller + "." + normalized], f"wrong {caller} requirements image")
     result = {}
     for target, checked in verified.items():
         system = target.split("-")[0]
         archive = build / target / "libasm-discv5.a"
-        evidence = archive_evidence(archive, isa, system, models)
+        evidence = archive_evidence(archive, isa, system, models, caller)
         require(evidence["sha256"] == checked["archive"], f"{target}: inconsistent archive")
-        imported = {"archive": sign_relocation(isa, system), "textSHA256": SIGN_DIGEST[isa]}
+        imported = {"archive": sign_relocation(isa, system, caller), "textSHA256": SIGN_DIGEST[isa]}
         record = {"profile": f"{system}-{ABI[isa]}-position-independent-core-imported-call",
                   "loadMapping": ("linked ELF address" if isa == "riscv64" else "linked virtual address plus loader slide"),
-                  "symbol": NAME, "nativeSymbol": ("_" if system == "macos" else "") + NAME,
+                  "symbol": caller, "nativeSymbol": claim.get("macosSymbol", caller) if system == "macos" else caller,
                   "archive": evidence, "importedCall": imported}
         for kind in ("node", "runner"):
             row = checked[kind]
             symbols = row["symbols"]
-            owner = symbols[NAME]
+            owner = symbols[caller]
             pc = owner["entry"]
             layout = owner["layout"]
-            code = models[isa, NAME + "." + layout]
+            code = models[isa, caller + "." + layout]
             width = 5 if isa == "x86_64" else 4
             binary = build / target / (kind + (".exe" if system == "windows" else ""))
             TOOLS["check_linked_mapping"](binary, system, pc, len(code))
-            TOOLS["check_linked_mapping"](binary, system, pc + LOCAL[isa][1], 27)
+            if caller == NAME:
+                TOOLS["check_linked_mapping"](binary, system, pc + LOCAL[isa][1], 27)
             for sym, child in symbols.items():
                 if sym.startswith("crypto_"):
                     TOOLS["check_linked_mapping"](binary, system, child["entry"], child["size"])
@@ -172,10 +216,12 @@ def signing_receipts(build, expected, models, isa, verified):
             imported[kind] = {"instruction": hex(call["site"]), "destination": hex(call["target"]),
                               "callEncoding": call["instruction"],
                               "provider": {name: value for name, value in symbols.items() if name.startswith("crypto_")}}
-            record[kind] = {"sha256": row["executable"], "address": hex(pc), "length": EXTENT[isa],
+            record[kind] = {"sha256": row["executable"], "address": hex(pc), "length": claim["executableExtent"],
                             "bytes": code.hex(), "layout": layout, "localBindings": sites,
-                            "domain": hex(owner["domain"]), "digests": owner["digests"]}
-        check_receipt(target, record, registration(isa)["importedCall"])
+                            "digests": symbols[NAME]["digests"]}
+            if caller == NAME:
+                record[kind]["domain"] = hex(owner["domain"])
+        check_receipt(target, record, claim["importedCall"])
         result[target] = record
     return result
 
@@ -196,27 +242,34 @@ def call_target(isa, pc, code):
 
 def check_receipt(target, record, spec):
     system, isa = target.split("-")
-    require(spec == registration(isa)["importedCall"], f"{target}: unregistered signer")
+    caller = record["symbol"]
+    claim = signing_claim(isa, caller)
+    extent = claim["executableExtent"]
+    local = {c["offset"] for c in claim["localCalls"]}
+    require(spec == claim["importedCall"], f"{target}: unregistered signer")
+    require(record["nativeSymbol"] == (claim.get("macosSymbol", caller) if system == "macos" else caller),
+            f"{target}: incorrect native signing caller")
     imported = record["importedCall"]
     require(set(imported) == {"archive", "textSHA256", "node", "runner"} and
-            imported["textSHA256"] == spec["textSHA256"] and imported["archive"] == sign_relocation(isa, system),
+            imported["textSHA256"] == spec["textSHA256"] and imported["archive"] == sign_relocation(isa, system, caller),
             f"{target}: wrong signer relocation")
     archive = record["archive"]
-    expected = 164 if isa == "riscv64" else EXTENT[isa]
+    expected = (164 if caller == NAME else 328) if isa == "riscv64" else extent
     require(archive["length"] == expected == len(bytes.fromhex(archive["bytes"])) and
-            set(map(int, archive["localBindings"])) == set(LOCAL[isa][0]), f"{target}: wrong object")
+            set(map(int, archive["localBindings"])) == local, f"{target}: wrong object")
     for kind in ("node", "runner"):
         row, called = record[kind], imported[kind]
         start = int(row["address"], 16)
         code = bytes.fromhex(row["bytes"])
         layout = ("windows" if system == "windows" else system + "Node" if kind == "node"
                   else "linuxRunner" if isa == "riscv64" else "unixRunner")
-        require(row["layout"] == layout and row["length"] == EXTENT[isa] and
-                len(code) == EXTENT[isa] + (2 if isa == "riscv64" else 0) and
-                row["domain"] == hex(start + LOCAL[isa][1]) and start % registration(isa)["entryAlignment"] == 0,
+        require(row["layout"] == layout and row["length"] == extent and
+                len(code) == extent + (2 if isa == "riscv64" else 0) and
+                (row["domain"] == hex(start + LOCAL[isa][1]) if caller == NAME else "domain" not in row) and
+                start % claim["entryAlignment"] == 0,
                 f"{target}/{kind}: invalid signing layout")
         sites = {int(pc): binding for pc, binding in row["localBindings"].items()}
-        require(len(sites) == len(row["localBindings"]) and set(sites) == set(LOCAL[isa][0]),
+        require(len(sites) == len(row["localBindings"]) and set(sites) == local,
                 f"{target}: missing local signing call")
         sites[spec["offset"]] = called
         for pc, binding in sites.items():
@@ -233,7 +286,41 @@ def check_receipt(target, record, spec):
                     for row in provider.values()), f"{target}: missing signer image")
 
 
+def record_bindings(target, record):
+    system, isa = target.split("-")
+    scope = "Discv5.RecordBuild." + isa.upper()
+    fmt = "" if isa == "riscv64" else " true" if (
+        system == "windows" or (isa == "x86_64" and system == "macos")) else " false"
+    raw = list(bytes.fromhex(record["archive"]["bytes"]))
+    yield f"example : {scope}.archiveBytes{fmt} = {raw} := by decide +kernel"
+    for kind in ("node", "runner"):
+        row = record[kind]
+        base, layout = int(row["address"], 16), row["layout"]
+        image = list(bytes.fromhex(row["bytes"]))
+        yield f"example : {scope}.bytes .{layout} = {image} := by decide +kernel"
+        yield (f"example : {scope}.archiveFrom{fmt} .{layout} = {scope}.archiveBytes{fmt} "
+               f":= {scope}.archive_from_layout{fmt} .{layout}")
+        calls = {int(pc): binding for pc, binding in row["localBindings"].items()}
+        calls[record_registration(isa)["importedCall"]["offset"]] = record["importedCall"][kind]
+        for site, edge in zip(RECORD_SITES[isa], RECORD_EDGES, strict=True):
+            dest = int(calls[site]["destination"], 16)
+            yield (f"example : {scope}.site .{edge} = {site} ∧ "
+                   f"{scope}.targetOffset .{layout} .{edge} = ({dest - base} : Int) := by decide +kernel")
+        if isa == "riscv64":
+            yield f"example : {scope}.linkedAddress .{layout} = {base:#x}#64 := by decide +kernel"
+        for name, pc in row["digests"].items():
+            field = "sha" if name == "crypto_sha256" else "keccak"
+            if isa == "riscv64":
+                expr = f"Discv5.Hash.RISCV64.{field}Address (Discv5.IDSign.RISCV64.hashImage .{layout})"
+            else:
+                expr = f"({scope}.linkedDigest .{layout} {base:#x}#64).{field}"
+            yield f"example : {expr} = {pc:#x}#64 := by decide +kernel"
+
+
 def lean_bindings(target, record):
+    if record["symbol"] == RECORD:
+        yield from record_bindings(target, record)
+        return
     system, isa = target.split("-")
     scope = "Discv5.IDSign." + isa.upper()
     if isa == "riscv64":
@@ -549,7 +636,10 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
     bound[caller].update(drawReturn=resume, drawBranch=gate.hex())
     layout = ("windows" if system == "windows" else system + "Node" if binary.stem == "node"
               else "linuxRunner" if isa == "riscv64" else "unixRunner")
-    bound[RECORD].update(check_record_link(binary, isa, system, layout, table, read, models))
+    built = check_record_link(binary, isa, system, layout, table, read, models)
+    built["localCalls"] = {pc: dest for pc, dest in built["calls"].items()
+                           if pc != record_registration(isa)["importedCall"]["offset"]}
+    bound[RECORD].update(built)
     caller = "discv5_id_sign"
     start = address(table, system, caller)
     if isa == "riscv64":

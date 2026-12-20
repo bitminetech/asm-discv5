@@ -289,8 +289,8 @@ def bind_local_calls(checked, expected, registry):
                         if kind == "archive" and isa == "riscv64" and imports["identity_import"](registry["imported_call"](claim)):
                             if registry["imported_call"](claim) == imports["DERIVE"]["riscv64"]:
                                 call_offset = imports["DERIVE_CHECK"]["archive_site"](isa, offset)
-                            elif registry["imported_call"](claim) == imports["SIGN"]["riscv64"]:
-                                call_offset = imports["SIGN_CHECK"]["UNRELAXED"][offset]
+                            elif registry["imported_call"](claim) in imports["SIGNING"]:
+                                call_offset = imports["SIGN_CHECK"]["archive_site"](isa, fn, offset)
                             elif registry["imported_call"](claim) == imports["ENR_RV"]:
                                 call_offset = imports["ENR_RV_CHECK"]["UNRELAXED"][offset]
                             else:
@@ -947,9 +947,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec in support["SIGN"].values():
+            if spec in support["SIGNING"]:
                 images, verified = checked_curve(isa)
-                artifacts = support["SIGN_CHECK"]["signing_receipts"](build, body, images, isa, verified)
+                artifacts = support["SIGN_CHECK"]["signing_receipts"](build, body, images, isa, verified, fn)
             elif spec in support["DERIVE"].values():
                 if identity_supplier is None:
                     raise ValueError("missing pinned DeriveKeys proof provider")

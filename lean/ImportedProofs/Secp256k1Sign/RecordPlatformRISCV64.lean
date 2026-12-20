@@ -38,9 +38,10 @@ theorem Front.native {e r child c}
     (h : Front layout p l initial entered x sk schedule plan tick e r s child c) :
     NativeEffects entered child := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,first,built,go,_,hashed,call⟩ := h.ran
+  have digest := _root_.RISCV64.discv5_hash.equal.effects.2 _ _ _ _ _ _ _ _ hashed.run
   exact first.native.trans (built.setup.effects.trans (built.header.effects.trans
     (built.copy.effects.trans (built.body.effects.trans (go.effects.trans
-      (hashed.effects.trans call.effects))))))
+      (digest.trans call.effects))))))
 
 theorem Produced.native {mem sig v f xs ys events}
     (h : Produced layout p l state work x sk mem sig initial entered plan tick s m v f xs ys events) :
