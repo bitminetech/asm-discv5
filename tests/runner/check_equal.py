@@ -1389,6 +1389,9 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordChangeJournal": ("Change.Snapshot.restore", "Change.reject_table", "Change.reject_signature", "Change.publication", "Change.failure"),
+    "RecordChangeResult": ("Change.ethlib_change", "Change.full_rollback", "Change.failed_rollback", "Change.signed_record", "Change.action_fits"),
+    "RecordChangeTable": ("Change.singleton", "Change.table_preserved", "Change.byte_table", "Change.Request.valid_writes", "Change.increment", "Change.undo"),
     "RecordOutcome": ("outcomes", "EndResult.published"),
     "RecordDigestSpace": ("SignSpace.hash_space", "SignSpace.slice_below", "content_length", "SignSpace.content_slice"),
     "RecordStable": ("storage_slice", "widen_local", "TableKept.word", "TableKept.source"),
