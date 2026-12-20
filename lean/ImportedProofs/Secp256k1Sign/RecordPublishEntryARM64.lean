@@ -48,7 +48,7 @@ theorem PublicationAssets.loan (h : PublicationAssets l base state work s.mem)
   have update : RecordWrite state work false v.mem (publishEntry l v).mem := by
     rw [publishEntry,store];exact length_write _ _ _ _ _
   have retained : CopyAsset work (target l base .publish) (base + 0x11c) (publishEntry l v).mem := by
-    apply before.helper.transport _ (fun q _ => update.exec q 4) (update.exec _ _)
+    apply before.helper.transport _ (fun q ok => (update.exec q 4).trans ok)
     intro q hit
     apply update.outside
     rintro ((⟨j,hj,eq⟩ | ⟨no,_⟩) | ⟨j,hj,eq⟩)

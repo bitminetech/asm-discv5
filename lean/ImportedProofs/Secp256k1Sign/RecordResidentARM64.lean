@@ -25,9 +25,9 @@ variable {work pc back : Address} {n : Nat} {word : Nat → BitVec 32} {m t : Me
 
 theorem ResidentCall.transport (h : ResidentCall work pc back n word m)
     (cells : ∀ q, (⟨pc,4*n⟩ : Region).Contains q → t.cells q = m.cells q)
-    (exec : ∀ q, (⟨pc,4*n⟩ : Region).Contains q → t.canExec q 4 = m.canExec q 4)
-    (link : t.canExec back 4 = m.canExec back 4) : ResidentCall work pc back n word t := by
-  refine ⟨?_,h.valid,h.apart,h.separate,h.aligned,h.outside,link.trans h.resume⟩
+    (exec : ∀ q, m.canExec q 4 = true → t.canExec q 4 = true)
+    : ResidentCall work pc back n word t := by
+  refine ⟨?_,h.valid,h.apart,h.separate,h.aligned,h.outside,exec _ h.resume⟩
   intro k
   obtain ⟨aligned,fetch,bits⟩ := h.image k
   let a := pc + BitVec.ofNat 64 (4 * k.val)
@@ -37,7 +37,7 @@ theorem ResidentCall.transport (h : ResidentCall work pc back n word m)
     apply cells
     simpa only [a,BitVec.ofNat_add,BitVec.add_assoc] using
       (offset_in (i := 4*k.val+j) extent (by omega))
-  refine ⟨aligned,(exec _ (offset_in extent (by omega))).trans fetch,?_⟩
+  refine ⟨aligned,exec _ fetch,?_⟩
   have low := congrArg (fun data : BitVec 64 => data.setWidth 32)
     (readSized_cells_eq _ _ a .W32 false same)
   have eq : t.read32 a = m.read32 a := by
@@ -47,6 +47,6 @@ theorem ResidentCall.transport (h : ResidentCall work pc back n word m)
 
 theorem ResidentCall.updated (h : ResidentCall work pc back n word m)
     (kept : RecordBuild.Stable work 2032 96 m t) : ResidentCall work pc back n word t :=
-  h.transport (fun q hit => kept.outside q (h.apart q hit)) (fun q _ => kept.exec q 4) (kept.exec _ _)
+  h.transport (fun q hit => kept.outside q (h.apart q hit)) (fun q ok => (kept.exec q 4).trans ok)
 
 end Discv5.RecordBuild.ARM64

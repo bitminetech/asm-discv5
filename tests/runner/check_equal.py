@@ -1417,6 +1417,9 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSignerExit": ("AtSigner.returned", "AtSigner.readable_pair"),
+        "RecordAfterRights": ("sign_buffer_rights", "sign_publication_rights", "AfterAssets.retained"),
+        "RecordTextRights": ("TextRights.fetch", "ResidentCall.text", "sign_text_rights"),
         "RecordSignSchedule": ("schedule_readable", "sign_pair_readable"),
         "RecordSignSerial": ("rejected_rights", "serial_pair"),
         "RecordSignOutput": ("return_reads", "output_rights"),
