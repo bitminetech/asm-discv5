@@ -1403,6 +1403,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordTransfer": ("transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
         "RecordListArgs": ("list_args", "ListArgs.position", "list_call", "list_events"),
         "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
@@ -1429,6 +1430,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordTransfer": ("copy_read", "copy_write", "transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
         "RecordListArgs": ("list_decode", "list_args", "ListArgs.position", "list_call", "list_events"),
         "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
@@ -1457,6 +1459,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordTransfer": ("copy_read", "transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
         "RecordReturn": ("virtual_return", "EncodedSequence.resume", "EncodedHeader.resume"),
         "RecordInterleave": ("during_length", "history_effects", "FieldPosition.authority", "Ready.history"),
