@@ -1,5 +1,6 @@
 import Proofs.Discv5DeriveKeysX86_64Geometry
 import Proofs.Discv5DeriveKeysChild
+import Proofs.Discv5DeriveKeysX86_64SupplierSerial
 
 namespace Discv5.DeriveKeys.X86_64
 
@@ -7,7 +8,7 @@ open X86
 open Crypto.X86_64 (byteView byteView_write64 read64_write64)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Crypto.HMACSHA256 (regionSlice regionSlice_inside)
-open Discv5.Imported.Secp256k1ECDH
+open Crypto.Secp256k1.ECDH.X86_64 (NativeResult)
 
 structure AfterECDH (s t : Cpu) : Prop where
   pc : t.rip = s.rip + 0x4a#64
@@ -23,33 +24,35 @@ structure AfterECDH (s t : Cpu) : Prop where
     (byteView t.mem).cells a = (byteView s.mem).cells a
   live : t.ms = none
 
-variable {layout : LinkLayout} {s u t : Cpu} {auth : Crypto.Baseline.Authority} {events : List Crypto.X86_64.Event}
+variable {layout : LinkLayout} {s u t : Cpu}
 
 theorem AtECDH.childFrame (e : AtECDH layout s u) (h : Layout s)
-    (call : Discv5.Imported.Secp256k1ECDH.X86_64.Call u t auth events (inputs s)) :
+    (call : NativeResult u t) :
     ChildFrame (byteView u.mem) (byteView t.mem) (Discv5.DeriveKeys.X86_64.stack s) 1264 1296 := by
   refine ⟨h.valid, (by change 1296 + 33 ≤ 2088; decide), by decide, ?_⟩
   intro a below outside
   rw [← e.stackSlice] at below
   rw [← e.outputSlice] at outside
-  have eq := call.result.frame a below (fun _ => outside)
+  have eq := call.outside a below outside
   simp [byteView, Arm64.Memory.ofFn, eq]
 
 theorem AtECDH.returned (e : AtECDH layout s u) (h : Layout s)
-    (call : Discv5.Imported.Secp256k1ECDH.X86_64.Call u t auth events (inputs s)) :
+    (call : NativeResult u t) :
     AfterECDH s t ∧ Retains (byteView u.mem) (byteView t.mem) (workspace s) 0 24 ∧
       Retains (byteView u.mem) (byteView t.mem) (frameSP s) 760 816 := by
   have changed := e.childFrame h call
-  have keep := call.result.registers
-  have answer := call.derive
+  have keep := call.saved
+  obtain ⟨pk,sk⟩ := Supplier.X86_64.arguments e h
+  obtain ⟨rc,point⟩ := Supplier.X86_64.native_agrees call pk sk
+  have answer := derived_octets point
   rw [e.out] at answer
-  refine ⟨⟨call.result.pc.trans e.link, ?_, ?_, ?_, ?_, ?_, answer.1, answer.2,
-    fun a away => (changed.outside a away).trans (e.outside a away), call.result.live⟩, ?_, ?_⟩
-  · rw [call.result.stack, e.stack]; bv_omega
+  refine ⟨⟨call.returns.trans e.link, ?_, ?_, ?_, ?_, ?_, answer.1, answer.2,
+    fun a away => (changed.outside a away).trans (e.outside a away), call.live⟩, ?_, ?_⟩
+  · rw [call.stack, e.stack]; bv_omega
   · exact Eq.trans (show t.regs.get .r12 = u.regs.get .r12 from keep ⟨2, by decide⟩) e.challenge
   · exact Eq.trans (show t.regs.get .r13 = u.regs.get .r13 from keep ⟨3, by decide⟩) e.ids
   · exact Eq.trans (show t.regs.get .r14 = u.regs.get .r14 from keep ⟨4, by decide⟩) e.destination
-  · rw [call.result.status]
+  · rw [rc]
     exact status_zero _
   · exact changed.keeps _ 1272 0 24 (by
       change workspace s = frameSP s - 1272#64 + BitVec.ofNat 64 1272

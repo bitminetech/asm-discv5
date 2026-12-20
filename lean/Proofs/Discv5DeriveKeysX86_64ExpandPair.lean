@@ -41,7 +41,7 @@ theorem ExpandSite.public (l : ExpandSite layout s u secret) (k : ExpandSite lay
       (keyList (inputs t) other) (context (inputs t)) 32 32 := by
   have place : expansion u = expansion v := by
     rw [l.placement, k.placement, p.workspace]
-    simp only [expansion, expandBuffers, l.stack, k.stack, p.frame]
+    simp only [expansion, expandBuffers, Crypto.HKDFSHA256.X86_64.expandBuffersWith, l.stack, k.stack, p.frame]
   rw [place]
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, ?_⟩
   · exact (prk_size _ _).trans (prk_size _ _).symm

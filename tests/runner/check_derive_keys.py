@@ -24,7 +24,7 @@ HASHES = {
     "arm64": ("218ae32c610b80b5220bc45f3c44e239bb44cf61ab1df49c674a48f3d0754919",
               "7abcb08cb9026a7c626267dee4061a6af5e8a495eb6b407294f19a420f4f7391",
               "f0ddd6c1f47d4ef3ce571b8c86d6bbc1dc1d35728ec498160875c3d470ee588f"),
-    "x86_64": ("f566c29631ef2d007b64e947b0c560cea4228fe83b5c3d886d94194a87c62d38",
+    "x86_64": ("0e149a37939567ba09933a38dbeb5d20eba7feece541825a6317078c6b7b248b",
                "c0b786c18f94bd7a934b74e954bd140da1ea7432178a81d83ab676c9f413c02c",
                "aa3210dbc5cac60534769d421ef075dc9faa1d747010af5a62fdf16cf650356d"),
     "riscv64": ("a469c189696da2075edd57cd32535fa08c085a1807a1f5070393ae5d4df5aca2",
@@ -42,8 +42,8 @@ def registration(isa):
     roots = [(0, f"ImportedProofs.Secp256k1ECDH.{arch}.Call", f"{ecdh}.Resources.call", f"{ecdh}.Call.public"),
              (2, prefix + "HashRun", f"{proof}.ExtractSite.invoke", f"{proof}.Success.extract_public"),
              (5, prefix + expand, f"{proof}.expand_execution", f"{proof}.Success.expand_public")]
-    if isa == "arm64":
-        roots[0] = (0, prefix + "Admission", f"{proof}.Entered.call", "Discv5.DeriveKeys.Supplier.ARM64.paired_returns")
+    if isa in CURVE:
+        roots[0] = (0, prefix + "Admission", f"{proof}.Entered.call", f"Discv5.DeriveKeys.Supplier.{arch}.paired_returns")
     calls = [{"symbol": SYMBOLS[i], "offset": SITES[isa][i], "abi": ABI[isa],
               "module": module, "theorem": theorem, "publicTheorem": public, "textSHA256": digest}
              for (i, module, theorem, public), digest in zip(roots, HASHES[isa], strict=True)]
@@ -174,17 +174,23 @@ def providers(build, supplier, llvm):
     return {(row["target"], row["artifact"]): row for row in rows}
 
 
-def check_arm_curve(curve):
+CURVE = {
+    "arm64": (268, 0x1940, 100, ((52, 0xa10), (160, 0xbf0), (172, 0x1370))),
+    "x86_64": (317, 0x2228, 90, ((34, 3792), (179, 4384), (200, 7120))),
+}
+
+
+def check_curve(isa, curve):
     base = curve["entry"]
-    if (curve["size"] != 268 or curve["pool"] != base + 0x1940 or base % 16
-            or curve["textSHA256"] != HASHES["arm64"][0]
-            or [tuple(pair) for pair in curve["literals"]] != [(100, base + 0x19a8)]
-            or [tuple(pair) for pair in curve["calls"]] != [
-                (52, base + 0xa10), (160, base + 0xbf0), (172, base + 0x1370)]):
-        raise ValueError("wrong ARM64 ECDH code, call edges or constant pool")
+    size, pool, order, calls = CURVE[isa]
+    if (curve["size"] != size or curve["pool"] != base + pool or base % 16
+            or curve["textSHA256"] != HASHES[isa][0]
+            or [tuple(pair) for pair in curve["literals"]] != [(order, base + pool + 104)]
+            or [tuple(pair) for pair in curve["calls"]] != [(pc, base + delta) for pc, delta in calls]):
+        raise ValueError(f"wrong {isa} ECDH code, call edges or constant pool")
 
 
-def arm_curve(checked, tools, path, target, kind):
+def linked_curve(isa, checked, tools, path, target, kind):
     source = checked[target][kind]
     child = source["symbols"][SYMBOLS[0]]
     call = source["symbols"][NAME]["curveCalls"]["ecdh"]
@@ -196,16 +202,16 @@ def arm_curve(checked, tools, path, target, kind):
     tools["check_linked_mapping"](path, system, child["pool"], 400)
     curve = {**child, "target": target, "artifact": path.name, "textSHA256": child["sha256"],
              "sha256": source["executable"], "mapped_text": [start, start + len(body)]}
-    check_arm_curve(curve)
+    check_curve(isa, curve)
     return curve
 
 
 def check_registered(build, expected, tools, llvm, supplier, isa, verified=None):
     arch = isa.upper()
     models = HKDF["expected_images"](supplier / "lean/Models", arch)
-    if isa == "arm64" and not verified:
-        raise ValueError("missing pinned ARM64 ECDH images")
-    native = providers(build, supplier, llvm) if isa != "arm64" else None
+    if isa in CURVE and not verified:
+        raise ValueError("missing pinned ECDH images")
+    native = providers(build, supplier, llvm) if isa not in CURVE else None
     specification = registration(isa)
     results = {}
     for system in (("linux",) if isa == "riscv64" else ("linux", "windows", "macos")):
@@ -220,7 +226,7 @@ def check_registered(build, expected, tools, llvm, supplier, isa, verified=None)
         for kind in ("node", "runner"):
             name = kind + (".exe" if system == "windows" else "")
             path = build / target / name
-            curve = (arm_curve(verified, tools, path, target, kind) if isa == "arm64"
+            curve = (linked_curve(isa, verified, tools, path, target, kind) if isa in CURVE
                      else native[target, name])
             symbols, span, layout, digest, _, _, padding = HKDF["check_executable"](
                 llvm, path, system, arch, kind, models)
@@ -248,7 +254,7 @@ def check_registered(build, expected, tools, llvm, supplier, isa, verified=None)
                 if sha256(data[offset:offset + size]).hexdigest() != imported[symbol]["textSHA256"]:
                     raise ValueError(f"{path}: wrong code for {symbol}")
                 imported[symbol][kind] = {**binding, "sha256": curve["sha256"], "length": size}
-                if isa == "arm64":
+                if isa in CURVE:
                     imported[symbol][kind]["bytes"] = data[offset:offset + size].hex()
             record[kind] = {"sha256": curve["sha256"], "address": hex(base), "length": len(body),
                             "layout": layout, "bytes": body.hex(), "localBindings": local,
@@ -307,8 +313,8 @@ def check_receipt(target, record):
         body, sites, offsets, label, _ = HKDF["modeled_caller"](isa.upper(), layout)
         base = int(row["address"], 16)
         curve = row["curve"]
-        if isa == "arm64":
-            check_arm_curve(curve)
+        if isa in CURVE:
+            check_curve(isa, curve)
         if (row["layout"] != layout or bytes.fromhex(row["bytes"]) != body or row["length"] != len(body)
                 or row["label"] != hex(base + label) or tuple(sites) != SITES[isa]
                 or row["sha256"] != curve["sha256"] or row["mapped_text"] != curve["mapped_text"]
@@ -321,7 +327,7 @@ def check_receipt(target, record):
         width = 5 if isa == "x86_64" else 4
         for site, symbol in zip(sites, SYMBOLS, strict=True):
             edge = local[site] if symbol == COPY else imports[symbol][kind]
-            if isa == "arm64" and symbol != COPY:
+            if isa in CURVE and symbol != COPY:
                 code = bytes.fromhex(edge["bytes"])
                 if len(code) != edge["length"] or sha256(code).hexdigest() != imports[symbol]["textSHA256"]:
                     raise ValueError(f"{target}/{kind}: wrong imported bytes for {symbol}")
@@ -360,6 +366,16 @@ def lean_bindings(target, record):
                 code = list(bytes.fromhex(record["importedCalls"][symbol][kind]["bytes"]))
                 yield f"example : ({program}).code = {code} := by decide +kernel"
             yield (f"example : (Crypto.Secp256k1.ECDH.ARM64.constants {row['curve']['entry']}).base"
+                   f" = {row['curve']['pool']} := by decide +kernel")
+        elif isa == "x86_64":
+            for symbol, expression in (
+                (SYMBOLS[0], "((Crypto.Secp256k1.ECDH.X86_64.family 0).bytes .main).flatMap Array.toList"),
+                (SYMBOLS[2], "Crypto.HKDFSHA256.X86_64.extract.image.toList"),
+                (SYMBOLS[5], "Crypto.HKDFSHA256.X86_64.expand.image.toList"),
+            ):
+                code = list(bytes.fromhex(record["importedCalls"][symbol][kind]["bytes"]))
+                yield f"example : {expression} = {code} := by decide +kernel"
+            yield (f"example : (Crypto.Secp256k1.ECDH.X86_64.constants {row['curve']['entry']}).base"
                    f" = {row['curve']['pool']} := by decide +kernel")
         for edge in row["localBindings"].values():
             delta = int(edge["destination"], 16) - base

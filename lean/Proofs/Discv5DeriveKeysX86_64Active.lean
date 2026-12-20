@@ -51,7 +51,7 @@ theorem Admitted.accept (h : Admitted layout s a) {events}
     (statusRoute t).mem = t.mem := by
   have e := h.resume run
   have yes := e.accepted.mpr ok
-  have kept : platformState t = platformState (opening s) := run.platform
+  have kept : platformState t = platformState (opening s) := run.run.keeps_platform
   have same : platformState (opening s) = platformState s :=
     path_platform (s := s) (entry_supported layout) h.opened.live
   rw [statusRoute, if_pos yes, e.toAfterECDH.branch h.branch, if_pos ok]

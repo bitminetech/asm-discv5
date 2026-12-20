@@ -21,7 +21,8 @@ open Crypto.X86_64 (Environment platformState ReportedAccess)
 open Crypto.Baseline (BorrowScope AccessEvent CallAccess KeepsBorrowed)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority LinkedExecution)
 open Crypto.X86_64.FieldReplay (fetch)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (familyAt key_fetch_unique)
+open Crypto.Secp256k1.ECDH.X86_64 renaming family → familyAt
+open Crypto.Secp256k1.ECDH.X86_64.Discv5Peer (key_fetch_unique)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Discv5.Copy.X86_64 (Observation observe)
 
@@ -100,10 +101,10 @@ theorem Retire.unique (l : Retire layout s a i t e u) (r : Retire layout s a j t
       cases Option.some.inj (left.symm.trans right)
       cases Option.some.inj (data.symm.trans more)
       exact ⟨rfl, rfl⟩
-  | key _ known left form data =>
+  | key _ known left _ data =>
     cases r with
-    | key _ other right valid more =>
-      obtain ⟨rfl, obs⟩ := key_fetch_unique known other form valid left right
+    | key _ other right _ more =>
+      obtain ⟨rfl, obs⟩ := key_fetch_unique known other left right
       cases Option.some.inj (data.symm.trans (obs.trans more))
       exact ⟨rfl, rfl⟩
   | hash left =>

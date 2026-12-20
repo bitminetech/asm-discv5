@@ -7,7 +7,6 @@ open Crypto.X86_64 (byteView byteView_write64 read64_write64)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.Baseline (Authority)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (scope)
 
 def opening (s : Cpu) := execute entry s
 
@@ -25,7 +24,7 @@ variable {layout : LinkLayout} {s t : Cpu} {a : Authority}
 
 def AtReturn (layout : LinkLayout) (s t : Cpu) (a : Authority) (events : List Crypto.X86_64.Event) :=
   let child := ecdhEntry layout s (opening s)
-  Discv5.Imported.Secp256k1ECDH.X86_64.Call child t (restrict (scope child) a) events (inputs s)
+  ECDHCall (ecdhBase layout s) child t a events
 
 theorem Admitted.opened (h : Admitted layout s a) : Entered s (opening s) :=
   entry_effect s h.live

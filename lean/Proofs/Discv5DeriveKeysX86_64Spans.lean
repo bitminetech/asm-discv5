@@ -20,9 +20,8 @@ variable {s t u v : Cpu} {layout : LinkLayout} {a : Authority}
 open Crypto.Keccak256 (byteLength)
 open Crypto.X86_64.FieldReplay (fetch)
 open Crypto.HMACSHA256.X86_64 (shaAddress localBodies)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (familyAt bounds decode_inside)
-open private Discv5.Imported.Secp256k1ECDH.X86_64.checked_fetch
-  Discv5.Imported.Secp256k1ECDH.X86_64.routineOffset from Proofs.Discv5DeriveKeysX86_64Unique
+open Crypto.Secp256k1.ECDH.X86_64 renaming family → familyAt
+open Crypto.Secp256k1.ECDH.X86_64.Discv5Peer (decode_inside)
 open private ExpandTrace.hmac_interval ExpandTrace.routineEnd ExpandTrace.sha_fetch_inside
   from Proofs.Discv5DeriveKeysX86_64ExpandPublic
 
@@ -47,14 +46,13 @@ theorem outer_span {i : Instr}
   simpa only [Segment.contains, Segment.offset, Segment.size, BitVec.add_zero, BitVec.ofNat_eq_ofNat, length]
     using fetch_limit f positive
 
-theorem key_span {i : Instr} {r : Discv5.Imported.Secp256k1ECDH.X86_64.Image}
+theorem key_span {i : Instr} {r : Crypto.Secp256k1.ECDH.X86_64.Image}
     (known : loaded ((familyAt (ecdhBase layout s)).bytes r) ((familyAt (ecdhBase layout s)).address r) t)
     (f : fetch ((familyAt (ecdhBase layout s)).decoder r) ((familyAt (ecdhBase layout s)).bytes r)
       ((familyAt (ecdhBase layout s)).address r) t = some i) :
     Site.key.contains layout s t.rip := by
-  obtain ⟨off, eq, inside, _⟩ := Discv5.Imported.Secp256k1ECDH.X86_64.checked_fetch known f
+  have bound := Supplier.X86_64.inside known f
   refine ⟨.key, rfl, ?_⟩
-  have limit : Discv5.Imported.Secp256k1ECDH.X86_64.routineOffset r + byteLength ((familyAt 0#64).bytes r) ≤ 0x23b8 := bounds r
   change (t.rip - ecdhBase layout s).toNat < 0x23b8
   omega
 

@@ -98,8 +98,8 @@ theorem Grants.callData (g : Grants layout s a) (sp : t.regs.get .rsp = frameSP 
   rintro p ⟨i, bound, rfl⟩
   change i < 8 at bound
   apply g.stackWrite.write
-  have hit := caller_region_contains_offset _ g.stackWrite.extent (1264+i)
-    (by change 1264+i < 2088; omega)
+  have hit := caller_region_contains_offset _ g.stackWrite.extent (1264 + i)
+    (by change 1264 + i < 2088; omega)
   rw [BitVec.ofNat_add, ← BitVec.add_assoc,
     show (stack s).base + BitVec.ofNat 64 1264 = t.regs.get .rsp - 8#64 by
       simp only [stack, sp]; bv_omega] at hit

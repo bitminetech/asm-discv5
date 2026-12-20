@@ -24,7 +24,7 @@ def expansion (u : Cpu) := expandBuffers u 56 120 224 56
 
 theorem ExpandSite.placement (e : ExpandSite layout s u secret) :
     expansion u = expandRegions (workspace s) (expansion u).stack := by
-  simp only [expansion, expandBuffers, expandRegions, e.prkPtr, e.infoPtr, e.lengthPtr,
+  simp only [expansion, expandBuffers, Crypto.HKDFSHA256.X86_64.expandBuffersWith, expandRegions, e.prkPtr, e.infoPtr, e.lengthPtr,
     e.scratchPtr, e.outputPtr]
 
 theorem ExpandSite.areas (e : ExpandSite layout s u secret) (h : Layout s) :
@@ -41,7 +41,7 @@ theorem ExpandSite.areas (e : ExpandSite layout s u secret) (h : Layout s) :
     ⟨Layout.workSlice (s := s) 696 56, h.valid,
       by change 1968 + 56 ≤ 2088; decide⟩,
     ⟨?_, h.valid, by change 408 + 864 ≤ 2088; decide⟩⟩
-  simp only [expandRegions, expansion, expandBuffers, e.stack, regionSlice, Discv5.DeriveKeys.X86_64.stack]
+  simp only [expandRegions, expansion, expandBuffers, Crypto.HKDFSHA256.X86_64.expandBuffersWith, e.stack, regionSlice, Discv5.DeriveKeys.X86_64.stack]
   congr 1
   bv_omega
 

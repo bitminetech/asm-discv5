@@ -4,7 +4,7 @@ namespace Discv5.DeriveKeys.X86_64
 open X86
 open Crypto.Baseline (Authority BorrowScope)
 open Crypto.X86_64 (Environment Event)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (key_fetch_unique)
+open Crypto.Secp256k1.ECDH.X86_64.Discv5Peer (key_fetch_unique)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 18000
@@ -56,10 +56,10 @@ theorem Retire.independent (l : Retire layout s a i t e u) (r : Retire layout s 
       cases Option.some.inj (left.symm.trans right)
       cases Option.some.inj (data.symm.trans more)
       exact ⟨rfl, rfl⟩
-  | key _ known left form data =>
+  | key _ known left _ data =>
     cases r with
-    | key _ other right valid more =>
-      obtain ⟨rfl, obs⟩ := key_fetch_unique known other form valid left right
+    | key _ other right _ more =>
+      obtain ⟨rfl, obs⟩ := key_fetch_unique known other left right
       cases Option.some.inj (data.symm.trans (obs.trans more))
       exact ⟨rfl, rfl⟩
   | hash left =>

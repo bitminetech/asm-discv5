@@ -1,5 +1,6 @@
 import Proofs.Discv5DeriveKeysX86_64Return
 import Proofs.Discv5DeriveKeysConstants
+import Proofs.Discv5DeriveKeysX86_64SupplierFirst
 
 namespace Discv5.DeriveKeys.X86_64
 
@@ -9,7 +10,10 @@ open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Crypto.Baseline (Region)
 open Crypto.ARM64.Imported (caller_region_contains_offset read8_of_cell)
 open Crypto.HMACSHA256 (regionSlice_valid regionSlice_inside)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (routineBound_of_valid linked familyAt)
+open Crypto.Secp256k1.ECDH.X86_64 renaming family → familyAt
+open Crypto.Secp256k1.ECDH.X86_64 (codeRegion)
+open Crypto.Secp256k1.ECDH.X86_64.Discv5Peer (routineOffset image_address image_fixed bounds)
+open Crypto.HMACSHA256 (regionSlice)
 open Crypto.X86_64.FieldReplay (loaded)
 
 set_option maxRecDepth 18000
@@ -18,13 +22,27 @@ set_option maxHeartbeats 2000000
 def ecdhBase (layout : LinkLayout) (s : Cpu) := s.rip + BitVec.ofInt 64 (ecdhOffset layout)
 def ecdhImage (layout : LinkLayout) (s : Cpu) : Region := ⟨ecdhBase layout s, 0x23b8⟩
 
+def linked (u : Cpu) : Region := ⟨u.rip, 0x23b8⟩
+
+theorem routineBound_of_valid {s : Cpu} (valid : (linked s).Valid)
+    (i : Crypto.Secp256k1.ECDH.X86_64.Image) :
+    (codeRegion s.rip i).Valid ∧ ∀ p, (codeRegion s.rip i).Contains p → (linked s).Contains p := by
+  have fits : routineOffset i + Crypto.Keccak256.byteLength ((familyAt 0#64).bytes i) ≤ (linked s).bytes :=
+    (bounds i).trans (by change 0x2228 ≤ 0x23b8;decide)
+  have slice : codeRegion s.rip i = regionSlice (linked s) (routineOffset i)
+      (Crypto.Keccak256.byteLength ((familyAt 0#64).bytes i)) := by
+    unfold codeRegion
+    rw [image_address,image_fixed]
+    rfl
+  rw [slice]
+  exact ⟨regionSlice_valid _ _ _ valid fits,regionSlice_inside _ _ _ valid fits⟩
+
 def ECDHCode (base : Address) (state : Cpu) : Prop :=
   ∀ i, loaded ((familyAt base).bytes i) ((familyAt base).address i) state
 
 structure ECDHImage (layout : LinkLayout) (s : Cpu) : Prop where
   valid : (ecdhImage layout s).Valid
   apart : (stack s).Disjoint (ecdhImage layout s)
-  away : ¬ (ecdhImage layout s).Contains (s.rip + 0x4a#64)
   alignment : (ecdhBase layout s).toNat % 8 = 0
   loaded : ECDHCode (ecdhBase layout s) s
   table : FieldConstants (byteView s.mem) (ecdhBase layout s + 0x2228#64)

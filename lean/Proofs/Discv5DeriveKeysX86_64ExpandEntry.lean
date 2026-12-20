@@ -29,17 +29,14 @@ theorem ExpandSite.call (site : ExpandSite layout s u secret)
   have ret := site.slot h
   obtain ⟨text, keyText, finishText, shaText⟩ := i.fetch u
   obtain ⟨len, out⟩ := site.readArguments h g (hmacBase layout s)
-  refine ⟨rfl, site.parameters, w.valid i.apart, room, align,
+  refine ⟨⟨rfl, site.parameters, w.valid i.apart, room, align,
     w.prk.aligned (by decide) h.frameFacts.2.2 (by decide),
     w.info.aligned (by decide) h.frameFacts.2.2 (by decide),
     w.length.aligned (by decide) h.frameFacts.2.2 (by decide),
     w.scratch.aligned (by decide) h.frameFacts.2.2 (by decide),
     w.output.aligned (by decide) h.frameFacts.2.2 (by decide), site.address,
     site.live, site.direction, ?_, i.body.transfer site.outside,
-    i.key.transfer site.outside, i.finish.transfer site.outside, i.shaAt site.outside,
-    text, i.key.valid, i.finish.valid, i.shaValid, keyText, finishText, shaText,
-    fun p hit => ⟨i.shaRead p hit, .inl (.inl (.inr (.inr (.inr hit))))⟩,
-    fun p hit hw => i.apart p (.inr (.inr (.inr hit))) (w.exclusive p hw.2.1), ?_,
+    text, ?_,
     fun p hit => ⟨(g.stackRead.read p (w.prk.inside p hit)).2, .inl (.inr (.inl hit))⟩,
     fun p hit => ⟨(g.stackRead.read p (w.info.inside p hit)).2, .inl (.inr (.inr (.inl hit)))⟩,
     len, fun p hit => ⟨(g.stackRead.read p (w.scratch.inside p hit)).2, .inr (.inl hit)⟩,
@@ -49,7 +46,11 @@ theorem ExpandSite.call (site : ExpandSite layout s u secret)
       fun link => ret.apart w.output (by decide) p ⟨link, hit⟩⟩,
     fun p hit => ⟨(g.stackRead.read p (w.stack.inside p hit)).2, .inr (.inr (.inr hit))⟩,
     fun p hit away => ⟨(g.stackWrite.write p (w.stack.inside p hit)).2, .inr (.inr hit), away⟩,
-    fun _ hit write => write.2.2 hit⟩
+    fun _ hit write => write.2.2 hit⟩,
+    i.key.transfer site.outside, i.finish.transfer site.outside, i.shaAt site.outside,
+    i.key.valid, i.finish.valid, i.shaValid, keyText, finishText, shaText,
+    fun p hit => ⟨i.shaRead p hit, .inl (.inl (.inr (.inr (.inr hit))))⟩,
+    fun p hit hw => i.apart p (.inr (.inr (.inr hit))) (w.exclusive p hw.2.1)⟩
   · change canonical (returnPC u) = true
     rw [site.link]; exact target
   · intro p hit

@@ -6606,10 +6606,10 @@
             "symbol": "crypto_secp256k1_ecdh",
             "offset": 69,
             "abi": "sysv-amd64",
-            "module": "ImportedProofs.Secp256k1ECDH.X86_64.Call",
-            "theorem": "Discv5.Imported.Secp256k1ECDH.X86_64.Resources.call",
-            "publicTheorem": "Discv5.Imported.Secp256k1ECDH.X86_64.Call.public",
-            "textSHA256": "f566c29631ef2d007b64e947b0c560cea4228fe83b5c3d886d94194a87c62d38"
+            "module": "Proofs.Discv5DeriveKeysX86_64Admission",
+            "theorem": "Discv5.DeriveKeys.X86_64.Entered.call",
+            "publicTheorem": "Discv5.DeriveKeys.Supplier.X86_64.paired_returns",
+            "textSHA256": "0e149a37939567ba09933a38dbeb5d20eba7feece541825a6317078c6b7b248b"
           },
           {
             "symbol": "crypto_hkdf_extract",

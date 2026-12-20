@@ -1,4 +1,4 @@
-import Proofs.Discv5DeriveKeysDisclosure
+import Proofs.Discv5DeriveKeysX86_64PublicInputs
 import Proofs.Discv5DeriveKeysX86_64Sequence
 
 namespace Discv5.DeriveKeys.X86_64
@@ -15,23 +15,7 @@ variable {s u v : Cpu} {layout : LinkLayout} {base : Address} {secret : ByteArra
 
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 
-structure Public (s t : Cpu) : Prop where
-  pc : s.rip = t.rip
-  stack : s.regs.get .rsp = t.regs.get .rsp
-  link : returnPC s = returnPC t
-  pointers : buffers s = buffers t
-  disclosure : Disclosure (inputs s) (inputs t)
-
 variable {t : Cpu} {b : Authority}
-
-theorem Public.frame (p : Public s t) : frameSP s = frameSP t := by
-  unfold frameSP
-  rw [p.stack]
-
-theorem Public.workspace (p : Public s t) :
-    Discv5.DeriveKeys.X86_64.workspace s = Discv5.DeriveKeys.X86_64.workspace t := by
-  unfold Discv5.DeriveKeys.X86_64.workspace
-  rw [p.frame]
 
 theorem Public.hashBase (p : Public s t) (layout : LinkLayout) :
     hmacBase layout s = hmacBase layout t := by
@@ -43,13 +27,19 @@ theorem Sequence.publicECDH {l : Resources layout s a} {k : Resources layout t b
     one.ecdhEvents = two.ecdhEvents ∧ ecdhStatus (inputs s) = ecdhStatus (inputs t) := by
   have first := l.opened.dispatch l.geometry layout
   have second := k.opened.dispatch k.geometry layout
-  have agree := (first.keys l.geometry).public (second.keys k.geometry) p.disclosure.peer
-    (p.disclosure.scalar one.ecdh.derive.1 two.ecdh.derive.1)
-    (by rw [first.pc, second.pc, p.pc])
-    (by rw [first.stack, second.stack, p.frame])
-    (by rw [first.publicKey, second.publicKey, p.pointers])
-    (by rw [first.privateKey, second.privateKey, p.pointers])
-    (by rw [first.out, second.out, p.workspace])
-  exact one.ecdh.public two.ecdh agree
+  have same : ecdhBase layout s = ecdhBase layout t := by unfold ecdhBase;rw [p.pc]
+  constructor
+  · have right := two.ecdh
+    unfold AtReturn at right
+    rw [← same] at right
+    exact Supplier.X86_64.paired_returns one.ecdh.ready.asCall right.ready.asCall first second
+      l.geometry k.geometry p one.ecdh.run one.ecdh.result right.run right.result
+  · have verdict := p.disclosure.scalar (l.toAdmitted.resume one.ecdh).result
+      (k.toAdmitted.resume two.ecdh).result
+    have eq : (inputs s).lift = (inputs t).lift := by simp [Input.lift, p.disclosure.peer]
+    rw [ecdhStatus, ecdhStatus, ← eq]
+    by_cases good : (inputs s).lift.isSome = true
+    · simp only [if_pos good, verdict good]
+    · rw [if_neg good, if_neg good]
 
 end Discv5.DeriveKeys.X86_64

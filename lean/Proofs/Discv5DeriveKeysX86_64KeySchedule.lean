@@ -21,7 +21,6 @@ open Crypto.X86_64 (Environment platformState ReportedAccess)
 open Crypto.Baseline (BorrowScope AccessEvent CallAccess KeepsBorrowed)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority LinkedExecution)
 open Crypto.X86_64.FieldReplay (fetch)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (familyAt key_fetch_unique)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Discv5.Copy.X86_64 (Observation observe)
 
@@ -35,7 +34,8 @@ theorem narrow (rights : ScopedAuthority b a) (child : BorrowScope) :
 theorem key_safe {es : List Event} (rights : ScopedAuthority b a)
     (run : AtReturn layout s t a es) :
     Safe layout s a b (ecdhEntry layout s (opening s)) (linkedTrace es) t :=
-  linked_safe run.run (narrow rights _) run.entry.entry.executable run.entry.entry.code
+  linked_safe run.run (narrow rights _) (fun i =>
+    ⟨(run.ready.entry.executable i).code,(run.ready.entry.executable i).separate⟩) run.ready.entry.code
     .key (fun _ _ _ _ live known found form seen => .key live known found form seen)
 
 theorem Wrapper.start (w : Wrapper layout s a) (rights : ScopedAuthority b a)

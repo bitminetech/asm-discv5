@@ -1,6 +1,7 @@
 import Proofs.Discv5DeriveKeysX86_64Saved
 import Proofs.Discv5DeriveKeysInputs
-import ImportedProofs.Secp256k1ECDH.X86_64.Bridge
+import Proofs.Discv5DeriveKeysOctets
+import Proofs.Secp256k1ECDH.X86Entry
 
 namespace Discv5.DeriveKeys.X86_64
 
@@ -9,7 +10,11 @@ open Crypto.X86_64 (byteView byteView_write64 read64_write64)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Crypto.Baseline (Region)
 open Crypto.ARM64.Imported (caller_outside_delta write64_cells_outside)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (KeyInputs)
+open AES128GHASH.RV64 (octets)
+
+structure KeyInputs (s : Cpu) (i : Input) : Prop where
+  publicKey : octets (byteView s.mem) (s.regs.get .rdi) 33 = i.publicKey.toList
+  privateKey : octets (byteView s.mem) (s.regs.get .rsi) 32 = i.privateKey.toList
 
 def buffers (s : Cpu) : Buffers :=
   ⟨s.regs.get .rdi, s.regs.get .rsi, s.regs.get .rdx, s.regs.get .rcx, s.regs.get .r8⟩

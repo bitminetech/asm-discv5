@@ -22,7 +22,6 @@ open Crypto.X86_64 (Environment platformState ReportedAccess)
 open Crypto.Baseline (BorrowScope AccessEvent CallAccess KeepsBorrowed)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority LinkedExecution)
 open Crypto.X86_64.FieldReplay (fetch)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (familyAt key_fetch_unique)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Discv5.Copy.X86_64 (Observation observe)
 

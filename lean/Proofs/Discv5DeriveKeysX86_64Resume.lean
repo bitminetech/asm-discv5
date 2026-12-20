@@ -23,9 +23,9 @@ theorem Entered.afterPush (e : Entered s u) (layout : LinkLayout) {lo hi : Nat}
   bv_omega
 
 theorem Entered.resume (e : Entered s u) (h : Layout s)
-    (call : Discv5.Imported.Secp256k1ECDH.X86_64.Call (ecdhEntry layout s u) t auth events (inputs s)) :
+    (call : ECDHCall (ecdhBase layout s) (ecdhEntry layout s u) t auth events) :
     Resumed s t := by
-  obtain ⟨afterChild, kept, restore⟩ := (e.dispatch h layout).returned h call
+  obtain ⟨afterChild, kept, restore⟩ := (e.dispatch h layout).returned h call.result
   have point : Header (byteView u.mem) (work u) 64 33 := e.metadata.initialized
   have origin : work u = workspace s := by simp only [work, workspace, e.stack]
   rw [origin] at point

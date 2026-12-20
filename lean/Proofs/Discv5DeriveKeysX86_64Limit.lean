@@ -21,7 +21,6 @@ open Crypto.X86_64 (Environment platformState ReportedAccess)
 open Crypto.Baseline (BorrowScope AccessEvent CallAccess KeepsBorrowed)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority LinkedExecution)
 open Crypto.X86_64.FieldReplay (fetch)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (familyAt key_fetch_unique)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
 open Discv5.Copy.X86_64 (Observation observe)
 
@@ -30,13 +29,13 @@ variable {b : BorrowScope} {env : Environment b} {tick : Nat}
 open Crypto.P256.PointLoad.X86_64 (parent_trace_length)
 open Crypto.HMACSHA256.X86_64 (entryStepBound)
 open Crypto.HKDFSHA256.X86_64 (expandStepBound)
-open Discv5.Imported.Secp256k1ECDH.X86_64 (instructionLimit)
+open Crypto.Secp256k1.ECDH.X86_64 (nativeBound)
 
-attribute [local irreducible] entryStepBound expandStepBound instructionLimit
+attribute [local irreducible] entryStepBound expandStepBound nativeBound
 
 variable {h : Resources layout s a}
 
-def limit := instructionLimit + entryStepBound 63 33 + expandStepBound 32 90 + 247
+def limit := nativeBound + entryStepBound 63 33 + expandStepBound 32 90 + 247
 
 theorem Success.bound (y : Success h t) :
     y.events.length ≤ entryStepBound 63 33 + expandStepBound 32 90 + 228 := by

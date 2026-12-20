@@ -1282,6 +1282,17 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                     module = "PeerTrace" if name == "peer_paths" else "SupplierPair"
                     targets.extend((f"Proofs.Discv5DeriveKeysARM64{module}",
                                     f"Crypto.Secp256k1.ECDH.ARM64.Discv5Peer.{name}"))
+            if isa == "x86_64":
+                for part, ns, names in (
+                    ("Pair", "Crypto.Secp256k1.ECDH.X86_64.Discv5Peer", ("accepted_returns", "peer_paths")),
+                    ("Unique", "Crypto.Secp256k1.ECDH.X86_64.Discv5Peer", ("checked_fetch", "key_fetch_unique")),
+                    ("First", "Discv5.DeriveKeys.Supplier.X86_64", ("unique", "paired_returns")),
+                    ("Serial", "Discv5.DeriveKeys.Supplier.X86_64", ("native_agrees",)),
+                    ("Admission", "Discv5.DeriveKeys.X86_64", ("AtECDH.initial", "AtECDH.placement", "AtECDH.tables")),
+                    ("Lift", "Discv5.DeriveKeys.X86_64", ("AtECDH.lift",)),
+                ):
+                    for name in names:
+                        targets.extend((f"Proofs.Discv5DeriveKeysX86_64Supplier{part}", f"{ns}.{name}"))
             signing = "ImportedProofs.Secp256k1Sign.Supplier"
             for name in ("published_wire", "failure_no_write", "invalid_record_call"):
                 targets.extend((signing + "Publish", f"Discv5.Imported.Secp256k1Sign.Supplier.{name}"))
