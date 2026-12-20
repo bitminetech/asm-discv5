@@ -101,7 +101,7 @@ discv5_shell_open(endpoint, context, event) -> status
 - On macOS reserve another 16 bytes below the 208-byte frame for lazy binding, giving 224 bytes in total before the system library and resolver stack requirements.
 - Windows performs at most nine Winsock calls, with at most one socket close and one Winsock cleanup attempt.
 
-### Verification
+### Proofs
 
 The [open reference](../../lean/Reference/Discv5ShellOpen.lean) specifies the order and arguments of native operations, the original error on failure and the [ownership transfer](../../lean/Requirements/Discv5ShellOpenOwnership.lean). The OS must complete each call synchronously, assign a fresh descriptor on success and return a valid local address on successful `getsockname`. The POSIX model requires a dispatched rollback close to detach the owned descriptor, including on late error. The Windows model records unresolved release separately.
 

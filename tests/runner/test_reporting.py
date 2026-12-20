@@ -21,6 +21,16 @@ panels = runpy.run_path(str(RUNNER / "panels.py"))
 
 
 class Reporting(unittest.TestCase):
+    def test_registered_contracts_have_reviewable_sections_and_links(self):
+        docs = {p.name: p.read_text() for p in (ROOT / "docs/reference").glob("*.md")}
+        for claim in check["read_claims"](ROOT):
+            with self.subTest(module=claim["expectedModule"]):
+                section = check["function_section"](docs[claim["document"]], claim["function"])
+                for heading in ("Caller must", "Function does", "Function never", "Proofs"):
+                    self.assertIn(f"### {heading}\n", section)
+                self.assertRegex(section, r"(?m)^- Role: L[0-3]\.$")
+                self.assertIn(f"(../../lean/{check['module_path'](claim['expectedModule'])})", section)
+
     def test_signing_reference_replays_on_each_identity_provider(self):
         plan = check["identity_support_plan"](ROOT, check["read_claims"](ROOT))
         self.assertEqual(set(plan), set(check["IDENTITY_SCOPES"].values()))

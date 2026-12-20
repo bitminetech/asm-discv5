@@ -1749,8 +1749,15 @@ discv5_request_end(scratch, request, ok) -> nothing
 | `request` | state | `Request` |
 | `ok` | input | u64 in a register |
 
+### Caller must
+
+- Own the completed request, routing and lookup tables, transport state, action queue, scratch and call stack exclusively.
+- Supply the memory permissions, linked callees, instruction and stack budgets, and execution environment in the target requirements below.
+- Treat the request purpose, success flag, time, routing fields, identifiers, lookup contents, request availability, addresses, queue layout and declared transport decisions as public. Protect keys, private transport data, unused bytes and stack contents throughout the call.
+
 ### Function does
 
+- Releases the completed request slot before advancing a lookup.
 - A check: marks the node live, or counts a failure; a node that is not live, or failed 3 times in a row, leaves the table.
 - A lookup request: marks its candidate answered or failed, and moves the lookup on.
 
