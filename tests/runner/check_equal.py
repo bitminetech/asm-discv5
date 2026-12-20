@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordSignSpace": ("SignSpace.valid", "SignSpace.workspace_valid", "SignSpace.key_valid", "SignSpace.message_valid", "SignSpace.result_valid", "SignSpace.message_inside", "SignSpace.result_inside", "SignSpace.key_result", "SignSpace.message_result", "SignSpace.lower_key", "SignSpace.lower_workspace", "SignSpace.lower_message", "SignSpace.lower_result", "SignSpace.lower_byte", "SignSpace.aligned_buffers"),
     "RecordOffset": ("contains_offset", "skip_digest"),
     "RecordWritten": ("Update.record", "length_write", "data_write", "record_write"),
     "RecordUpdate": ("Update.refl", "Update.trans", "Update.extend", "Update.bytes", "Update.writes", "Update.exec", "local_write", "local_outside"),
@@ -1414,6 +1415,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSignPosition": ("SignPosition.key_eq", "SignPosition.message_eq", "SignPosition.output_eq", "SignPosition.private_window", "SignPosition.frame_window", "SignPosition.work_window", "SignPosition.frame_inside", "SignPosition.work_inside", "SignPosition.area", "SignPosition.caller"),
         "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
         "RecordSavedSign": ("Issued.saved",),
         "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
@@ -1475,6 +1477,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSignPosition": ("SignPosition.key_eq", "SignPosition.message_eq", "SignPosition.output_eq", "SignPosition.private_window", "SignPosition.frame_window", "SignPosition.work_window", "SignPosition.frame_inside", "SignPosition.work_inside", "SignPosition.area", "SignPosition.caller"),
         "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
         "RecordSavedSign": ("Issued.saved",),
         "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
@@ -1539,6 +1542,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSignPosition": ("SignPosition.key_eq", "SignPosition.message_eq", "SignPosition.output_eq", "SignPosition.private_window", "SignPosition.frame_window", "SignPosition.work_window", "SignPosition.frame_inside", "SignPosition.work_inside", "SignPosition.area", "SignPosition.caller"),
         "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
         "RecordSavedSign": ("Issued.saved",),
         "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
