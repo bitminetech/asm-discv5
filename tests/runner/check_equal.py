@@ -1411,6 +1411,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordHashRun": ("hash_run", "HashRun.public"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
@@ -1453,6 +1454,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordHashRun": ("hash_link", "hash_run", "HashRun.public"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
@@ -1498,6 +1500,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordScopedHash": ("scoped_run", "hash_run", "HashRun.public"),
         "RecordKeccak": ("hash_target", "keccakSteps_actual", "keccakSteps_public", "keccak_contiguous", "keccak_public_runs"),
