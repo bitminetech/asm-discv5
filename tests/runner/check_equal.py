@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordBuffer": ("Buffer.join", "Buffer.keep", "Buffer.append", "Buffer.as_octets", "Buffer.next", "Buffer.content", "Buffer.signed"),
     "RecordPart": ("TableSlot.part", "Iteration.part", "StateInput.part", "octets_cons"),
     "RecordTable": ("StateKept.trans", "StateKept.octets", "StateKept.word", "StateInput.keep", "location_step"),
     "RecordSigner": ("signature_agrees", "Ready.agrees", "Ready.publishes", "Ready.public", "Ready.remapped"),
@@ -1397,6 +1398,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordWrite": ("EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
+        "RecordHeader": ("encode_header", "header_trace"),
         "RecordRead": ("octets_read", "part_bytes", "encode_part"),
         "RecordField": ("encode_field", "field_trace"),
         "RecordLink": ("at_sequence", "AtSequence.same", "AtSequence.encode"),
@@ -1408,6 +1411,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordWrite": ("write_projection", "EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
+        "RecordHeader": ("encode_header", "header_trace"),
         "RecordRead": ("octets_read", "part_bytes", "encode_part"),
         "RecordField": ("encode_field", "field_trace"),
         "RecordLink": ("at_sequence", "AtSequence.same", "AtSequence.encode"),
@@ -1419,6 +1424,8 @@ RECORD_CALLS = {
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordWrite": ("Exclusive.tail", "store_projection", "copy_projection", "EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
+        "RecordHeader": ("encode_header", "header_trace"),
         "RecordRead": ("octets_read", "part_bytes", "encode_part"),
         "RecordField": ("encode_field", "field_trace"),
         "RecordLink": ("AtSequence.same", "AtSequence.encode"),
