@@ -71,7 +71,8 @@ theorem FieldPosition.entry (pos : FieldPosition state work x sk i e part s m)
 
 theorem FieldPosition.run (pos : FieldPosition state work x sk i e part s m)
     (loan : FieldWindow layout p base state work s) (ram : layout.Agrees s m) :
-    ∃ t trace after, EncodedField p base (part.contents e) s t trace ∧ layout.Agrees t after ∧
+    let after := m.writeBytes (work + BitVec.ofNat 64 (part.prefix x i e).length) (field (part.contents e))
+    ∃ t trace, EncodedField p base (part.contents e) s t trace ∧ layout.Agrees t after ∧
       StateInput after state x sk ∧ Buffer after work (part.prefix x i e ++ field (part.contents e)) ∧
       t.regs.get? .x10 = some (work + BitVec.ofNat 64 (part.prefix x i e ++ field (part.contents e)).length) ∧
       t.regs.get? .x9 = s.regs.get? .x9 ∧ t.regs.get? .x18 = s.regs.get? .x18 ∧
@@ -85,7 +86,7 @@ theorem FieldPosition.run (pos : FieldPosition state work x sk i e part s m)
     exact loan.exclusive _ (by omega) q seen
   obtain ⟨ram',buf⟩ := done.project ram loan.mapping pos.prior (by omega) pos.cursor exclusive
   have regs := done.restored.2.2.2.protectedRegisters
-  refine ⟨t,trace,_,done,ram',pos.table.keep (loan.toSpace.kept _ _ _ (by omega)),buf,?_,
+  refine ⟨t,trace,done,ram',pos.table.keep (loan.toSpace.kept _ _ _ (by omega)),buf,?_,
     regs .x9 rfl,regs .x18 rfl,regs .x19 rfl,regs .x20 rfl⟩
   rw [done.cursor,pos.cursor,List.length_append,BitVec.ofNat_add,BitVec.add_assoc]
 
