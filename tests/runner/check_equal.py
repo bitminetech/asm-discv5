@@ -1418,6 +1418,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordTailEvents": ("Produced.sites_public",),
+        "RecordFrontEvents": ("Front.sites_public",),
         "RecordOpening": ("PayloadRun.opening", "Opening.public"),
         "RecordLoopEvents": ("table_events", "loop_start", "loop_view"),
         "RecordStartEvents": ("load_events", "jump_event", "prepared_effect", "incoming_view"),
@@ -1524,6 +1526,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordTailEvents": ("Produced.sites_public",),
+        "RecordFrontEvents": ("Front.sites_public",),
         "RecordOpening": ("PayloadRun.opening", "Opening.public"),
         "RecordLoopEvents": ("incoming_public", "loop_end", "loop_view"),
         "RecordStartEvents": ("reserve_public", "parent_append", "arg_observations", "incoming_view"),
@@ -1628,6 +1632,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordTailEvents": ("tail_sites_public",),
+        "RecordFrontEvents": ("Enclosed.sites_public",),
         "RecordOpening": ("PayloadRun.opening", "index_view", "Opening.public"),
         "RecordRunFrame": ("Front.retained", "Execution.frame"),
         "RecordFootprint": ("SignPosition.writes", "record_footprint"),
