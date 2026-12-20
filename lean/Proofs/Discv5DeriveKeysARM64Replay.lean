@@ -1,5 +1,5 @@
 import Proofs.Discv5DeriveKeysARM64Entry
-import ImportedProofs.Secp256k1ECDH.ARM64.Call
+import Proofs.ARM64.LinkedExecution
 
 namespace Discv5.DeriveKeys.ARM64
 

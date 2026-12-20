@@ -70,7 +70,6 @@ theorem Mapped.entry (m : Mapped layout s) (e : AtECDH layout s u)
   · rw [outSlice]
     exact fun p hit => m.separate p ⟨outIn p hit.1,hit.2⟩
   · rw [(m.literals e).order]
-    rfl
 
 theorem Mapped.tables (m : Mapped layout s) (e : AtECDH layout s u) :
     TableValues (ecdhBase layout s) u := by

@@ -7,13 +7,12 @@ open Crypto.ARM64.Imported (caller_region_read caller_region_write runDecoded)
 open Crypto.ARM64.Linked (LinkedExecution)
 open Crypto.HMACSHA256.ARM64 (frameMem savedRegister)
 open Crypto.P256.ModPow.ARM64 (mask_aligned)
-open Discv5.Imported.Secp256k1PointMul.ARM64 (linked_readable)
 
 variable {s t : State} {layout : LinkLayout}
 
 theorem linked_forward {ι : Type} {images : ι → Arm64.Program} {events}
     (run : LinkedExecution images s events t) : Forward s.mem t.mem :=
-  ⟨run.keeps_permissions, linked_readable run⟩
+  ⟨run.keeps_permissions, Crypto.BlsFp2SignBit.ARM64.keeps_readable run⟩
 
 theorem Layout.alignedFrame (h : Layout s) (n : Nat) (fit : n ≤ 2160) (multiple : n % 16 = 0) :
     (s.sp - BitVec.ofNat 64 n) &&& 15#64 = 0#64 := by

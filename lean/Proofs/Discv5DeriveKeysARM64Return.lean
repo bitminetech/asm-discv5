@@ -7,7 +7,6 @@ namespace Discv5.DeriveKeys.ARM64
 open Arm64 (State)
 open Crypto.ARM64.Imported (runDecoded)
 open Crypto.HMACSHA256 (regionSlice regionSlice_inside)
-open Discv5.Imported.Secp256k1ECDH
 
 structure AfterECDH (s t : State) : Prop where
   pc : t.pc = s.pc + 0x5c#64

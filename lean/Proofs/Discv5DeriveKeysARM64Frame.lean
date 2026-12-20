@@ -1,6 +1,6 @@
 import Proofs.Discv5DeriveKeysARM64Saved
 import Proofs.Discv5DeriveKeysInputs
-import ImportedProofs.Secp256k1ECDH.ARM64.Bridge
+import Proofs.Discv5DeriveKeysOctets
 
 namespace Discv5.DeriveKeys.ARM64
 
@@ -8,7 +8,11 @@ open Arm64 (State)
 open Crypto.ARM64.Imported (runDecoded)
 open Crypto.Baseline (Region)
 open Crypto.ARM64.Imported (caller_outside_delta write64_cells_outside)
-open Discv5.Imported.Secp256k1ECDH.ARM64 (KeyInputs)
+open AES128GHASH.RV64 (octets)
+
+structure KeyInputs (s : State) (i : Input) : Prop where
+  publicKey : octets s.mem (s.readReg64 .x0) 33 = i.publicKey.toList
+  privateKey : octets s.mem (s.readReg64 .x1) 32 = i.privateKey.toList
 
 def buffers (s : State) : Buffers :=
   ⟨s.readReg64 .x0, s.readReg64 .x1, s.readReg64 .x2, s.readReg64 .x3, s.readReg64 .x4⟩

@@ -1,5 +1,5 @@
 import Proofs.Discv5DeriveKeysOutcome
-import Proofs.Discv5DeriveKeysBytes
+import Proofs.Discv5DeriveKeysOctets
 
 namespace Discv5.DeriveKeys
 

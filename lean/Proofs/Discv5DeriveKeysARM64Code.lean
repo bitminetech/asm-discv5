@@ -1,5 +1,5 @@
 import Models.Discv5DeriveKeysNativeImage
-import ImportedProofs.Secp256k1ECDH.ARM64.Front
+import Proofs.Secp256k1ECDH.ARMEntry
 
 namespace Discv5.DeriveKeys.ARM64
 

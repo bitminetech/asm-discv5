@@ -1,4 +1,4 @@
-import Proofs.Discv5DeriveKeysBytes
+import Proofs.Discv5DeriveKeysOctets
 import Proofs.HMACSHA256.EncodedByteList
 import Proofs.ARM64.ImportedZeroPad
 

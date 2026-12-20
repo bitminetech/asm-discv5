@@ -1,5 +1,7 @@
 import Proofs.Discv5DeriveKeysChild
-import ImportedProofs.Secp256k1ECDH.ARM64.Validation
+import Proofs.Secp256k1PublicKey.Arithmetic
+import ImportedProofs.Secp256k1PointAffine.Arithmetic
+import ImportedProofs.Secp256k1LiftX.Reference
 import Proofs.P256PointLoad.WordMemory
 
 namespace Discv5.DeriveKeys
@@ -9,7 +11,7 @@ open Crypto.Baseline (Region)
 open Crypto.P256.ModAdd.ARM64 (readLimbs)
 open Crypto.P256.PointLoad (read_limbs_on read_word_on)
 open Discv5.Imported.Secp256k1LiftX (prime sqrtExponent)
-open Discv5.Imported.Secp256k1ECDH.ARM64 (orderLimbs)
+open Crypto.Secp256k1.PublicKey (orderWords)
 
 /-- The three linked constant pools use the same 400-byte suffix. Only the
 offset from the start of the crypto image changes. -/
@@ -18,7 +20,7 @@ structure FieldConstants (m : Memory) (p : Address) : Prop where
   inverse : m.read64 (p + 32#64) = 0xd838091dd2253531#64
   one : (readLimbs m (p + 40#64)).value = 0x1000003d1
   r2 : (readLimbs m (p + 72#64)).value = 0x1000007a2000e90a1
-  order : readLimbs m (p + 104#64) = orderLimbs
+  order : readLimbs m (p + 104#64) = orderWords
   triple : (readLimbs m (p + 272#64)).value = 0x1500005025
   seven : (readLimbs m (p + 304#64)).value = 0x700001ab7
   inverseExponent : (readLimbs m (p + 336#64)).value = Discv5.Imported.Secp256k1PointAffine.inverseExponent

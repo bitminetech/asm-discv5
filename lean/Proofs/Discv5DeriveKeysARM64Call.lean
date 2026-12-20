@@ -1,4 +1,5 @@
 import Proofs.Discv5DeriveKeysARM64Replay
+import Proofs.P256ModPow.ARMSystemFrame
 
 namespace Discv5.DeriveKeys.ARM64
 

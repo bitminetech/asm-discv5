@@ -6,7 +6,6 @@ open Arm64 (State)
 open Crypto.ARM64.Imported (runDecoded)
 open Crypto.Baseline (Region)
 open Crypto.HMACSHA256 (regionSlice stackRegion regionSlice_inside regionSlices_disjoint)
-open Discv5.Imported.Secp256k1ECDH
 
 set_option maxRecDepth 12000
 set_option maxHeartbeats 900000
@@ -36,14 +35,14 @@ theorem Layout.outputAway {s : State} (h : Layout s) : OutputAway (workspace s) 
   exact h.buffersValid.distinct _ ⟨h.workInside 720 32 (by decide) _ inside, hit⟩
 
 theorem AtECDH.stackSlice {s u : State} {layout : LinkLayout} (e : AtECDH layout s u) :
-    Discv5.Imported.Secp256k1ECDH.ARM64.stack u = regionSlice (Discv5.DeriveKeys.ARM64.stack s) 0 1312 := by
-  simp only [Discv5.Imported.Secp256k1ECDH.ARM64.stack, e.stack, stackRegion, regionSlice, Discv5.DeriveKeys.ARM64.stack]
+    Crypto.Secp256k1.ECDH.ARM64.frame u = regionSlice (Discv5.DeriveKeys.ARM64.stack s) 0 1312 := by
+  simp only [Crypto.Secp256k1.ECDH.ARM64.frame, e.stack, stackRegion, regionSlice, Discv5.DeriveKeys.ARM64.stack]
   congr 1
   bv_omega
 
 theorem AtECDH.outputSlice {s u : State} {layout : LinkLayout} (e : AtECDH layout s u) :
-    ARM64.output u = regionSlice (Discv5.DeriveKeys.ARM64.stack s) 1336 33 := by
-  rw [ARM64.output, e.out]
+    Crypto.Secp256k1.ECDH.ARM64.output u = regionSlice (Discv5.DeriveKeys.ARM64.stack s) 1336 33 := by
+  rw [Crypto.Secp256k1.ECDH.ARM64.output, e.out]
   exact Layout.workSlice 24 33
 
 theorem AtECDH.bounds {s u : State} {layout : LinkLayout} (e : AtECDH layout s u) (h : Layout s) :
@@ -55,12 +54,12 @@ theorem AtECDH.bounds {s u : State} {layout : LinkLayout} (e : AtECDH layout s u
   omega
 
 theorem AtECDH.separated {s u : State} {layout : LinkLayout} (e : AtECDH layout s u) (h : Layout s) :
-    (Discv5.Imported.Secp256k1ECDH.ARM64.stack u).Disjoint (ARM64.output u) ∧
-    (Discv5.Imported.Secp256k1ECDH.ARM64.stack u).Disjoint (ARM64.secret u) ∧
-    (Discv5.Imported.Secp256k1ECDH.ARM64.stack u).Disjoint (ARM64.input u) ∧
-    (ARM64.output u).Disjoint (ARM64.secret u) ∧
-    (ARM64.output u).Disjoint (ARM64.input u) := by
-  rw [e.stackSlice, e.outputSlice, ARM64.secret, ARM64.input, e.privateKey, e.publicKey]
+    (Crypto.Secp256k1.ECDH.ARM64.frame u).Disjoint (Crypto.Secp256k1.ECDH.ARM64.output u) ∧
+    (Crypto.Secp256k1.ECDH.ARM64.frame u).Disjoint (Crypto.Secp256k1.ECDH.ARM64.input u) ∧
+    (Crypto.Secp256k1.ECDH.ARM64.frame u).Disjoint (Crypto.Secp256k1.ECDH.ARM64.peerInput u) ∧
+    (Crypto.Secp256k1.ECDH.ARM64.output u).Disjoint (Crypto.Secp256k1.ECDH.ARM64.input u) ∧
+    (Crypto.Secp256k1.ECDH.ARM64.output u).Disjoint (Crypto.Secp256k1.ECDH.ARM64.peerInput u) := by
+  rw [e.stackSlice, e.outputSlice, Crypto.Secp256k1.ECDH.ARM64.input, Crypto.Secp256k1.ECDH.ARM64.peerInput, e.privateKey, e.publicKey]
   have below := regionSlice_inside _ 0 1312 h.valid (by change 0 + 1312 ≤ 2160; decide)
   have output := regionSlice_inside _ 1336 33 h.valid (by change 1336 + 33 ≤ 2160; decide)
   exact ⟨regionSlices_disjoint _ _ _ _ _ h.valid (by decide) (by change 1336 + 33 ≤ 2160; decide),

@@ -1,3 +1,4 @@
+import Proofs.AES128GCMAE.ARMContract
 import Proofs.Discv5DeriveKeysARM64Loader
 import Proofs.Discv5DeriveKeysPermissions
 
@@ -7,7 +8,6 @@ open Arm64 (State)
 open Crypto.Baseline (Region)
 open Crypto.AES128GCMAE.ARM64 (Readable Writable)
 open Crypto.HMACSHA256 (regionSlice regionSlice_valid regionSlice_inside)
-open Discv5.Imported.Secp256k1ECDH
 
 structure Grants (layout : LinkLayout) (s : State) : Prop where
   stackWrite : Writable s.mem (stack s)
@@ -40,10 +40,10 @@ theorem grant_slice {s t : State} (kept : Forward s.mem t.mem) {r : Region}
 
 theorem AtECDH.grants {layout : LinkLayout} {s u : State} (e : AtECDH layout s u)
     (g : Grants layout s) (kept : Forward s.mem u.mem) :
-    Writable u.mem (Discv5.Imported.Secp256k1ECDH.ARM64.stack u) ∧
-    Writable u.mem (ARM64.output u) ∧ Readable u.mem (ARM64.secret u) ∧
-    Readable u.mem (ARM64.input u) := by
-  rw [e.stackSlice, e.outputSlice, ARM64.secret, ARM64.input, e.privateKey, e.publicKey]
+    Writable u.mem (Crypto.Secp256k1.ECDH.ARM64.frame u) ∧
+    Writable u.mem (Crypto.Secp256k1.ECDH.ARM64.output u) ∧ Readable u.mem (Crypto.Secp256k1.ECDH.ARM64.input u) ∧
+    Readable u.mem (Crypto.Secp256k1.ECDH.ARM64.peerInput u) := by
+  rw [e.stackSlice, e.outputSlice, Crypto.Secp256k1.ECDH.ARM64.input, Crypto.Secp256k1.ECDH.ARM64.peerInput, e.privateKey, e.publicKey]
   exact ⟨grant_slice kept g.stackWrite _ _ (by change 0 + 1312 ≤ 2160; decide),
     grant_slice kept g.stackWrite _ _ (by change 1336 + 33 ≤ 2160; decide),
     keep_readable kept g.scalar, keep_readable kept g.peer⟩
