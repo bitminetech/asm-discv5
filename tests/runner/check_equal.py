@@ -1418,6 +1418,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordGuarantees": ("Observed.guarantees", "Resources.witness"),
         "RecordPlatform": ("ListRun.platform", "AppendRun.platform", "HashRun.platform", "Front.platform", "Produced.platform", "Publication.platform", "RecordTail.platform", "status_platform", "Execution.platform"),
         "RecordLeafPlatform": ("uint_platform", "header_platform", "bytes_platform", "Transfer.platform", "child_platform", "branch_platform", "FieldRun.platform", "Rounds.platform", "PayloadRun.platform"),
         "RecordConfidential": ("Resources.observed",),
@@ -1532,6 +1533,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordGuarantees": ("Observed.guarantees", "Resources.witness"),
         "RecordPlatform": ("ListRun.platform", "AppendRun.platform", "HashRun.platform", "Front.platform", "Produced.platform", "Publication.platform", "RecordTail.platform", "status_platform", "Execution.platform"),
         "RecordLeafPlatform": ("local_platform", "locate_platform", "branch_platform", "Transfer.platform", "FieldRun.platform", "Rounds.platform", "PayloadRun.platform"),
         "RecordConfidential": ("Resources.observed",),
@@ -1644,6 +1646,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordGuarantees": ("Observed.guarantees", "Resources.witness"),
         "RecordPlatform": ("Prefix.native", "Front.native", "Produced.native", "Publication.native", "RecordTail.native", "Execution.platform"),
         "RecordConfidential": ("Resources.observed",),
         "RecordObserved": ("Observed.execution",),
