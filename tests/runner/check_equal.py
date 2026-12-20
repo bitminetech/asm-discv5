@@ -1402,6 +1402,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordGuardTrace": ("payload_events", "record_events"),
+        "RecordGuard": ("sub_reg", "payload_guard", "record_guard"),
         "RecordPublic": ("FieldRun.setup", "advance_observations", "FieldRun.advance", "Round.public", "Rounds.public"),
         "RecordRound": ("LoopHead.round", "Round.bound", "encode_fields", "Rounds.bound"),
         "RecordStage": ("field_execution", "FieldStage.run", "FieldRun.bound", "FieldRun.public"),
@@ -1423,6 +1425,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordGuardTrace": ("payload_events", "record_events"),
+        "RecordGuard": ("guard_decode", "payload_guard", "record_guard"),
         "RecordPublic": ("gate_events", "locate_events", "advance_events", "FieldRun.setup", "Round.public", "Rounds.public"),
         "RecordRound": ("Head.round", "Round.bound", "encode_fields", "Rounds.bound"),
         "RecordStage": ("Head.keep", "Head.field", "FieldRun.bound", "FieldRun.public"),
@@ -1446,6 +1450,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordGuardTrace": ("payload_events", "record_events"),
+        "RecordGuard": ("guard_decode", "payload_guard", "record_guard"),
         "RecordPublic": ("gate_events", "locate_events", "advance_events", "setup_events", "FieldRun.public", "Round.public", "Rounds.public"),
         "RecordRound": ("window_length", "Head.round", "Round.bound", "encode_fields", "Rounds.bound"),
         "RecordStage": ("Head.keep", "Head.field", "FieldRun.bound"),
