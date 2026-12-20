@@ -1234,6 +1234,8 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                 targets.extend((signing + "Publish", f"Discv5.Imported.Secp256k1Sign.Supplier.{name}"))
             targets.extend((f"Proofs.{IDENTITY_SUPPORT_PREFIX[isa]}Supplier",
                             f"Discv5.IDVerify.Supplier.{isa.upper()}.paired",
+                            f"Proofs.{IDENTITY_SUPPORT_PREFIX[isa]}SupplierTrace",
+                            f"Discv5.IDVerify.Supplier.{isa.upper()}.at_verifier",
                             f"Proofs.Discv5DeriveKeys{isa.upper()}Supplier",
                             f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered",
                             f"Proofs.Discv5DeriveKeys{isa.upper()}PeerTrace",
@@ -1302,7 +1304,7 @@ IDENTITY_SUPPORT_PREFIX = {
 IDENTITY_SUPPORT_SHARED = {
     "Discv5IDVerifyCurve", "Discv5IDVerifyECDSA", "Discv5IDVerifyFields",
     "Discv5IDVerifyKey", "Discv5IDVerifyReference", "Discv5IDVerifySHA256",
-    "Discv5IDVerifySupplier", "Discv5IDVerifySupplierMemory",
+    "Discv5IDVerifySupplier", "Discv5IDVerifySupplierMemory", "Discv5IDVerifySupplierPublic",
 }
 
 

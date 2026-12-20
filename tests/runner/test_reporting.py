@@ -37,9 +37,17 @@ class Reporting(unittest.TestCase):
         for isa, modules in plan.items():
             self.assertIn("Reference.Discv5IDSign", modules)
             for target in plan:
-                for prefix in ("Supplier", "Wrapper", "Path"):
+                for suffix in ("Supplier", "SupplierTrace"):
+                    name = f"Proofs.{check['IDENTITY_SUPPORT_PREFIX'][target]}{suffix}"
+                    self.assertEqual(name in modules, target == isa)
+                for suffix in ("Supplier", "PeerTrace"):
+                    name = f"Proofs.Discv5DeriveKeys{target.upper()}{suffix}"
+                    self.assertEqual(name in modules, target == isa)
+                for prefix in ("Supplier", "Wrapper", "Path", "Status"):
                     module = f"ImportedProofs.Secp256k1Sign.{prefix}{target.upper()}"
                     self.assertEqual(module in modules, target == isa)
+            self.assertIn("Proofs.Discv5IDVerifySupplierPublic", modules)
+            self.assertIn("Proofs.Discv5DeriveKeysSupplierDisclosure", modules)
             self.assertIn("Models.Discv5IDSign", modules)
             self.assertIn("ImportedProofs.Secp256k1Sign.WrapperInput", modules)
             self.assertIn("Reference.Discv5RecordBuild", modules)
