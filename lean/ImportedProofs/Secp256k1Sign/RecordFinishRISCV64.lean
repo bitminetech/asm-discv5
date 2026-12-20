@@ -54,6 +54,7 @@ inductive Publication (layout : TranslatedMemory) (p : Placement) (l : LinkLayou
         (resumeAt plan (copyTick l tick) events c) f)
       (atZero : out.pc = linkedAddress l + 0xf8)
       (frame : out.reg 2 = s.reg 2)
+      (memory : out.mem = published s.mem state (wire x sig))
       (eq : d = execute successOps out) :
       Publication layout p l state work x sig plan tick s start d f events
 
@@ -85,7 +86,7 @@ theorem ready_commit (os : LoopPlatform layout p l state work initial entered)
   obtain ⟨path,ip,ram,stack,zero⟩ := success_step atZero.caller pc
   obtain ⟨f,ran,last,_⟩ := atZero.linear os path ram _
     (window_length plan (copyTick l tick + events.length) _)
-  refine ⟨_,_,events,.release small guard setup entry ready.view args copy after eff ran pc sp rfl,last,ip,?_,?_⟩
+  refine ⟨_,_,events,.release small guard setup entry ready.view args copy after eff ran pc sp mem rfl,last,ip,?_,?_⟩
   · rw [stack,sp];exact top
   · rw [ram,zero];exact done
 

@@ -67,7 +67,7 @@ theorem Publication.registers
     (h : Publication layout p l state work x sig plan tick s m t n events) : InPlace s t := by
   cases h with
   | reject => exact InPlace.record_guard s
-  | release _ _ _ entry view _ copy post _ _ _ _ eq =>
+  | release _ _ _ entry view _ copy post _ _ _ _ _ eq =>
     rw [eq]
     have step := copy.registers view post
     rw [entry] at step

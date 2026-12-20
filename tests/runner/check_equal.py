@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordWritten": ("Update.record", "length_write", "data_write", "record_write"),
     "RecordUpdate": ("Update.refl", "Update.trans", "Update.extend", "Update.bytes", "Update.writes", "Update.exec", "local_write", "local_outside"),
     "RecordSigned": ("Hashed.keep", "Hashed.signed"),
     "RecordHashed": ("Space.off_digest", "HashSpace.hashed", "Hashed.ready", "Hashed.before"),
@@ -1412,6 +1413,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordFinalUpdate": ("Produced.final_update",),
+        "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
         "RecordBodyUpdate": ("ListRun.local_write", "AppendRun.local_write", "Seal.local_write"),
         "RecordLoopUpdate": ("FieldRun.local_write", "Round.local_write", "Rounds.local_write"),
         "RecordEpilogue": ("exit_observations", "exit_public"),
@@ -1467,6 +1470,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordFinalUpdate": ("Produced.final_update",),
+        "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
         "RecordBodyUpdate": ("ListRun.local_write", "AppendRun.local_write", "Seal.local_write"),
         "RecordLoopUpdate": ("return_write", "FieldRun.local_write", "Round.local_write", "Rounds.local_write"),
         "RecordEpilogue": ("exit_public",),
@@ -1525,6 +1530,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordFinalUpdate": ("Produced.final_update",),
+        "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
         "RecordBodyUpdate": ("ListRun.local_write", "AppendRun.local_write", "Seal.local_write"),
         "RecordLoopUpdate": ("FieldRun.local_write", "Round.local_write", "Rounds.local_write"),
         "RecordPassive": ("InPlace.payload_guard", "InPlace.record_guard", "InPlace.status", "InPlace.publish", "InPlace.success", "Publication.registers", "Enclosed.registers"),
