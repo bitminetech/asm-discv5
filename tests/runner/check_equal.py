@@ -1418,6 +1418,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordPush": ("push_preserves", "FieldArgs.position"),
+        "RecordArgs": ("args_decode", "field_args"),
         "RecordWindow": ("FieldPosition.sizes", "FieldPosition.entry", "FieldPosition.run"),
         "RecordHash": ("digest_run",),
         "RecordWrite": ("write_projection", "EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
@@ -1433,6 +1435,7 @@ RECORD_CALLS = {
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordArgs": ("args_decode", "args_data", "prepare_field", "field_args", "FieldArgs.position"),
         "RecordWindow": ("FieldPosition.bytes", "FieldPosition.entry", "FieldPosition.run"),
         "RecordHash": ("digest_reference", "digest_run", "digest_native"),
         "RecordWrite": ("Exclusive.tail", "store_projection", "copy_projection", "EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
