@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordUpdate": ("Update.refl", "Update.trans", "Update.extend", "Update.bytes", "Update.writes", "Update.exec", "local_write", "local_outside"),
     "RecordSigned": ("Hashed.keep", "Hashed.signed"),
     "RecordHashed": ("Space.off_digest", "HashSpace.hashed", "Hashed.ready", "Hashed.before"),
     "RecordAppend": ("Envelope.Written.content", "SigWritten.record", "ToAppend.keep", "Envelope.BodyWritten.assemble", "Assembled.candidate"),
@@ -1411,6 +1412,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordLoopUpdate": ("FieldRun.local_write", "Round.local_write", "Rounds.local_write"),
         "RecordEpilogue": ("exit_observations", "exit_public"),
         "RecordRestore": ("Saved.slots", "ExitPoint.restore"),
         "RecordRelease": ("Publication.public",),
@@ -1464,6 +1466,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordLoopUpdate": ("return_write", "FieldRun.local_write", "Round.local_write", "Rounds.local_write"),
         "RecordEpilogue": ("exit_public",),
         "RecordRestore": ("Saved.slots", "ExitPoint.restore"),
         "RecordRelease": ("Publication.public",),
@@ -1520,6 +1523,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordLoopUpdate": ("FieldRun.local_write", "Round.local_write", "Rounds.local_write"),
         "RecordPassive": ("InPlace.payload_guard", "InPlace.record_guard", "InPlace.status", "InPlace.publish", "InPlace.success", "Publication.registers", "Enclosed.registers"),
         "RecordCallRegisters": ("InPlace.opened", "EncodedSequence.registers", "ListRun.registers", "Transfer.registers", "AppendRun.registers", "HashRun.registers", "Issued.registers", "Sealed.registers", "Produced.registers"),
         "RecordRegisters": ("InPlace.lift", "InPlace.gate", "InPlace.locate", "InPlace.advance", "FieldRun.registers", "Round.registers", "Rounds.registers"),
