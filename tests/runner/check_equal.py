@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordHashed": ("Space.off_digest", "HashSpace.hashed", "Hashed.ready", "Hashed.before"),
     "RecordAppend": ("Envelope.Written.content", "SigWritten.record", "ToAppend.keep", "Envelope.BodyWritten.assemble", "Assembled.candidate"),
     "RecordCandidate": ("Envelope.BodyWritten.candidate", "Candidate.extent", "Candidate.decline", "Candidate.commit", "Candidate.disclosure"),
     "RecordSeal": ("Buffer.in_work", "SigInput.keep", "Envelope.Written.signature", "signed_extent"),
@@ -1409,6 +1410,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordHashRun": ("hash_run", "HashRun.public"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("list_run", "ListRun.public"),
         "RecordAppend": ("append_run", "AppendRun.public"),
@@ -1449,6 +1451,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordHashRun": ("hash_link", "hash_run", "HashRun.public"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("list_return", "list_run", "ListRun.public"),
         "RecordAppend": ("append_return", "append_run", "AppendRun.public"),
@@ -1492,6 +1495,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordHashRun": ("keccak_frame", "hashView_bytes", "hashView_result", "digest_loans", "keccak_run"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("HeaderPosition.authority", "list_run", "ListRun.public"),
         "RecordAppend": ("append_run", "AppendRun.public"),
