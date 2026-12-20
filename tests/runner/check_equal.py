@@ -1514,6 +1514,9 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordContentEntry": ("list_direction", "body_direction", "ListRun.direction", "BufferAccess.list_entry", "BufferAccess.body_entry", "PayloadRun.enclose"),
+        "RecordLocalCalls": ("SignGrant.buffer_access", "BufferAccess.header", "BufferAccess.signature_window", "copy_admission"),
+        "RecordResident": ("ResidentCall.transport", "ResidentCall.updated", "ResidentCall.entered", "SignGrant.slot"),
         "RecordContentTrace": ("Enclosed.public", "Enclosed.hash_public"),
         "RecordToSigner": ("Enclosed.reach",),
         "RecordDigestAssets": ("DigestPosition.link_inside", "DigestPosition.entry"),
