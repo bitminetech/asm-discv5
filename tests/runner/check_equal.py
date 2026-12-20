@@ -1351,18 +1351,23 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordSigner": ("signature_agrees", "Ready.agrees", "Ready.publishes", "Ready.public", "Ready.remapped"),
+    "RecordLoop": ("prefix_zero", "prefix_end", "prefix_rest", "prefix_bound", "prefix_next", "iteration", "encode_loop", "plan_public", "plan_bound"),
     "RecordState": ("reference_eq", "signature_width", "size_precedence", "no_signature", "unchanged", "success", "outside", "record_length", "record_byte"),
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordPair": ("response", "sign_pair"),
         "RecordCode": ("linked", "decoded"),
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordPair": ("response", "sign_pair"),
         "RecordCode": ("linked",),
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordPair": ("response", "sign_pair"),
         "RecordCode": ("image_bytes", "encoding_at", "decoded"),
         "RecordCall": ("member", "shape", "retired", "scheduled"),
     },
