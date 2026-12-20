@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordStable": ("storage_slice", "widen_local", "TableKept.word", "TableKept.source"),
     "RecordSignSpace": ("SignSpace.valid", "SignSpace.workspace_valid", "SignSpace.key_valid", "SignSpace.message_valid", "SignSpace.result_valid", "SignSpace.message_inside", "SignSpace.result_inside", "SignSpace.key_result", "SignSpace.message_result", "SignSpace.lower_key", "SignSpace.lower_workspace", "SignSpace.lower_message", "SignSpace.lower_result", "SignSpace.lower_byte", "SignSpace.aligned_buffers"),
     "RecordOffset": ("contains_offset", "skip_digest"),
     "RecordWritten": ("Update.record", "length_write", "data_write", "record_write"),
@@ -1415,6 +1416,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
         "RecordReturnPath": ("Saved.exit_access", "ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
         "RecordTail": ("RecordTail.public",),
@@ -1489,6 +1491,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
         "RecordReturnPath": ("ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
         "RecordTail": ("RecordTail.public",),
@@ -1566,6 +1569,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordMounted": ("SignPosition.local_address", "SignPosition.image_state", "Mounted.table", "Mounted.grants", "Mounted.images"),
         "RecordReturnPath": ("ExitPoint.return_path", "ReturnPath.public"),
         "RecordTailRun": ("Resumption.complete",),
         "RecordTail": ("RecordTail.public",),
