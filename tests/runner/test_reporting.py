@@ -36,7 +36,10 @@ class Reporting(unittest.TestCase):
         self.assertEqual(set(plan), set(check["IDENTITY_SCOPES"].values()))
         for isa, modules in plan.items():
             self.assertIn("Reference.Discv5IDSign", modules)
+            self.assertIn("Models.Discv5OnWhoareyou", modules)
             for target in plan:
+                name = f"Proofs.Discv5OnWhoareyou{target.upper()}Draw"
+                self.assertEqual(name in modules, target == isa)
                 for suffix in ("Supplier", "SupplierTrace"):
                     name = f"Proofs.{check['IDENTITY_SUPPORT_PREFIX'][target]}{suffix}"
                     self.assertEqual(name in modules, target == isa)

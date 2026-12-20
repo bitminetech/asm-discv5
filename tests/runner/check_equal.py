@@ -1229,6 +1229,11 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             targets.extend(("ImportedProofs.Secp256k1Sign.Changes", "Discv5.RecordBuild.built",
                             "ImportedProofs.Secp256k1Sign.Selection",
                             "Discv5.Imported.Secp256k1Sign.initial_contents"))
+            draw = f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw"
+            for theorem in ("decoded", "effect", "one_draw"):
+                targets.extend((draw, f"Discv5.OnWhoareyou.{isa.upper()}.{theorem}"))
+            if isa == "riscv64":
+                targets.extend((draw, "Discv5.OnWhoareyou.RISCV64.projected"))
             signing = "ImportedProofs.Secp256k1Sign.Supplier"
             for name in ("published_wire", "failure_no_write", "invalid_record_call"):
                 targets.extend((signing + "Publish", f"Discv5.Imported.Secp256k1Sign.Supplier.{name}"))
@@ -1368,8 +1373,9 @@ def identity_support_plan(trusted, registered):
                                "Bridge", "Record", "Changes", "Outcome", "Selection",
                                "SupplierCurve", "SupplierNonce", "SupplierScan", "SupplierResult",
                                "SupplierPublish", "SupplierMemory", "WrapperInput", "Payload"))
-    shared.add("Models.Discv5IDSign")
+    shared.update(("Models.Discv5IDSign", "Models.Discv5OnWhoareyou"))
     for isa in active:
+        groups[isa].add(f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw")
         for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash", "Setup", "Launch"):
             groups[isa].add(f"ImportedProofs.Secp256k1Sign.{prefix}{isa.upper()}")
     for module in shared:

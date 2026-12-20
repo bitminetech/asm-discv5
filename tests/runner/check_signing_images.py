@@ -67,6 +67,7 @@ def read_models(path):
         require((isa, name) not in result and data, f"duplicate or empty model {isa}/{name}")
         result[isa, name] = bytes(map(int, data))
     expected = {(isa, name) for isa in SITES for name in IMAGES}
+    expected.update((isa, "discv5_on_whoareyou.draw") for isa in SITES)
     expected.update((isa, f"discv5_id_sign.{layout}") for isa in SITES for layout in LAYOUTS[isa])
     require(set(result) == expected, "wrong signing image inventory")
     return result
@@ -190,6 +191,12 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
         require(key.call_target(isa, insn, 0, pc) == dest, f"{binary}: {name} misses {op}")
         edges = bound.setdefault(name, {"curveCalls": {}})["curveCalls"]
         edges[op] = {"site": pc, "instruction": insn.hex(), "target": dest}
+    caller = "discv5_on_whoareyou"
+    gate = models[isa, caller + ".draw"]
+    site = bound[caller]["curveCalls"]["public_key"]["site"]
+    resume = site + (5 if isa == "x86_64" else 4)
+    require(read(resume, len(gate)) == gate, f"{binary}: invalid ephemeral rejection branch")
+    bound[caller].update(drawReturn=resume, drawBranch=gate.hex())
     layout = ("windows" if system == "windows" else system + "Node" if binary.stem == "node"
               else "linuxRunner" if isa == "riscv64" else "unixRunner")
     caller = "discv5_id_sign"
