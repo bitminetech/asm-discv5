@@ -1405,6 +1405,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordPublishArgs": ("store_length", "publish_call", "publish_events"),
         "RecordStatus": ("normalized", "status_branch", "status_events"),
         "RecordCryptoArgs": ("digest_call", "digest_args", "digest_events", "sign_call", "sign_args", "sign_events", "signature_call", "signature_args", "signature_events"),
         "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
@@ -1437,6 +1438,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordCommit": ("record_saved", "copy_kept", "publish_run"),
+        "RecordPublishArgs": ("publish_decode", "publish_args", "publish_call", "publish_events"),
         "RecordStatus": ("compact_status", "key_compare", "key_adjust", "normalized", "key_test", "status_branch", "status_events", "status_decode"),
         "RecordCryptoArgs": ("crypto_decode", "digest_call", "digest_args", "digest_events", "sign_call", "sign_args", "sign_events", "signature_call", "signature_args", "signature_events"),
         "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
@@ -1471,6 +1474,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordPublishArgs": ("publish_decode", "publish_call", "publish_events"),
         "RecordStatus": ("status_decode", "normalized", "status_path", "status_branch", "status_events"),
         "RecordCryptoArgs": ("digest_decode", "digest_args", "digest_events", "sign_decode", "sign_args", "sign_events", "signature_decode", "signature_args", "signature_events"),
         "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
