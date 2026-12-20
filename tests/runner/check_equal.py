@@ -1423,6 +1423,9 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordPublic": ("gate_events", "locate_events", "advance_events", "FieldRun.setup", "Round.public", "Rounds.public"),
+        "RecordRound": ("Head.round", "Round.bound", "encode_fields", "Rounds.bound"),
+        "RecordStage": ("Head.keep", "Head.field", "FieldRun.bound", "FieldRun.public"),
         "RecordCall": ("scale_platform", "checked", "enter_effect", "replay"),
         "RecordGrant": ("keep_image", "LoopGrant.window", "LoopGrant.after", "args_direction"),
         "RecordAdvance": ("index_effect", "compare_effect", "gate_effect", "locate_effect", "advance_effect"),
