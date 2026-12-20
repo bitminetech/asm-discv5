@@ -1415,6 +1415,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSignGrant": ("order_slice", "SignGrant.clear", "SignPosition.initial"),
         "RecordSignSite": ("HashRun.sign_position", "SignPosition.protect", "SignPosition.saved"),
         "RecordSignPosition": ("SignPosition.key_eq", "SignPosition.message_eq", "SignPosition.output_eq", "SignPosition.private_window", "SignPosition.frame_window", "SignPosition.work_window", "SignPosition.frame_inside", "SignPosition.work_inside", "SignPosition.area", "SignPosition.caller"),
         "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
@@ -1478,6 +1479,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSignGrant": ("order_slice", "SignGrant.clear", "SignPosition.initial"),
         "RecordSignSite": ("HashRun.sign_position", "SignPosition.protect", "SignPosition.saved"),
         "RecordSignPosition": ("SignPosition.key_eq", "SignPosition.message_eq", "SignPosition.output_eq", "SignPosition.private_window", "SignPosition.frame_window", "SignPosition.work_window", "SignPosition.frame_inside", "SignPosition.work_inside", "SignPosition.area", "SignPosition.caller"),
         "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
@@ -1544,6 +1546,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSignGrant": ("order_slice", "SignGrant.clear", "SignPosition.initial"),
         "RecordSignSite": ("HashRun.sign_position", "SignPosition.protect", "SignPosition.saved"),
         "RecordSignPosition": ("SignPosition.key_eq", "SignPosition.message_eq", "SignPosition.output_eq", "SignPosition.private_window", "SignPosition.frame_window", "SignPosition.work_window", "SignPosition.frame_inside", "SignPosition.work_inside", "SignPosition.area", "SignPosition.caller"),
         "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
