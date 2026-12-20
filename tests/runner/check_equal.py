@@ -1431,6 +1431,14 @@ SIGNING_CALLS = {
         "Copy": ("CopyEdge.completed",)
     },
     "x86_64": {
+        "PublicWrapper": ("plain_public", "parent_events", "entry_trace_public", "copy_setup_trace_public", "digest_setup_trace_public", "leave_public"),
+        "Trace": ("linked_trace_access", "copy_trace_access", "linked_schedule_access", "combined_access", "CopyStage.paired"),
+        "PublicCopies": ("CopyPrefix.paired_next",),
+        "PublicDigest": ("DigestCallState.public_arguments", "TimedDigest.same_trace"),
+        "PublicSuffix": ("issue_public", "status_public", "exit_public", "exit_bound"),
+        "Reports": ("copies_report", "paired_copies"),
+        "Joined": ("stable", "Prefix.platform", "Prefix.complete"),
+        "Paired": ("shared_schedule", "Resources.public"),
         "Tail": ("status_branch_supported", "status_fallback_supported", "status_branch_replay", "status_fallback_replay", "leave_checked", "leave_replay", "status_replay", "tail_grants_from_entry", "scheduled_tail"),
         "Saved": ("Prefix.enter", "Prefix.issue_read", "Prefix.saved"),
         "Restored": ("Prefix.child_frame", "Prefix.preserved", "Prefix.code", "Prefix.restored"),

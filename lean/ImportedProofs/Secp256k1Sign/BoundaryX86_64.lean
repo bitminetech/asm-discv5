@@ -23,6 +23,7 @@ def TimedDigest {outer : BorrowScope} (env : Environment outer) (base : Val) (la
       LinkedSchedule (family base layout) caller env tick before (hashCallerTrace layout before) {child with mem := mem} ∧
       Runs (hashAddress layout base) sha keccak shaWord keccakWord {child with mem := mem} out 155
         (narrowEnvironment env held owned) start events ∧
+      mem.readSize .q (child.regs.get .rsp) = base + 0x7b#64 ∧
       trace = allEvents (hashAddress layout base) sha keccak {child with mem := mem} 155 events ∧
       next = start + trace.length ∧ trace.length ≤ instructionBound child ∧
       ∀ e ∈ trace, AllowedEvent outer e
@@ -35,8 +36,8 @@ variable {layout : LinkLayout} {s child prior before : Cpu} {outer : BorrowScope
 theorem HashStage.timed
     (h : HashStage env s.rip layout a sha keccak shaWord keccakWord tf s before prior) :
     ∃ next trace, TimedDigest env s.rip layout a sha keccak shaWord keccakWord tf next before prior trace := by
-  obtain ⟨m,events,held,owned,issue,run,_,bound,safe⟩ := h.run
-  exact ⟨_,_,m,events,held,owned,issue,run,rfl,rfl,bound,safe⟩
+  obtain ⟨m,events,held,owned,issue,run,link,bound,safe⟩ := h.run
+  exact ⟨_,_,m,events,held,owned,issue,run,link,rfl,rfl,bound,safe⟩
 
 structure SignLoader (outer : BorrowScope) (layout : LinkLayout) (s : Cpu) (a b : Authority) : Prop where
   entry : Buffers s

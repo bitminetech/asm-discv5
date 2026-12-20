@@ -61,7 +61,7 @@ def statusTrace (s : Cpu) :=
   parentTrace statusBranch s ++
     if s.regs.get .rax = 4#64 then parentTrace statusFallback (execute statusBranch s) else []
 
-private theorem status_fallthrough (s : Cpu) (live : s.ms = none) (bad : s.regs.get .rax = 4#64) :
+theorem status_fallthrough (s : Cpu) (live : s.ms = none) (bad : s.regs.get .rax = 4#64) :
     execute statusBranch s = {s with rip := s.rip + 6#64, flags := Flags.sub .q (s.regs.get .rax) 4 s.flags} := by
   simp only [statusBranch, execute, List.foldl_cons, List.foldl_nil]
   let t := {s with rip := s.rip + 4#64, flags := Flags.sub .q (s.regs.get .rax) 4 s.flags}
