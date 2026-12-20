@@ -26,8 +26,8 @@ def ShaInterleaving (base : Address) (s child : State) (seen : List InstructionO
       ModeledCPUABI child out ∧ resultDigest s out
 
 def KeccakInterleaving (base : Address) (s child serial : State) (seen : List InstructionObservation) : Prop :=
-  ∀ (environment : BorrowEnvironment (Crypto.Keccak256.ARM64.callMemory base child 328).scope (fun _ => True)) tick,
-    ∃ out, Crypto.Keccak256.ARM64.ScheduledExecution base environment tick child seen out ∧
+  ∀ (environment : BorrowEnvironment (Crypto.Keccak256.ARM64.callMemory base child 328).scope (fun _ => True)) tick (fpcr : BitVec 32),
+    ∃ out, Crypto.Keccak256.ARM64.ScheduledExecution base environment tick ⟨child, fpcr⟩ seen ⟨out, fpcr⟩ ∧
       CPUProjection serial = CPUProjection out ∧ ModeledCPUABI child out ∧ resultDigest s out
 
 def WholeInterleaving (base copy sha keccak : Address) (calls : CallWords)

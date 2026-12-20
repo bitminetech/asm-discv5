@@ -46,11 +46,11 @@ theorem completed_concurrent {base copy sha keccak : Address} {calls : CallWords
       simpa [reference, choose, message] using digest
     | keccak256 choose linked =>
       rw [if_neg choose]
-      intro environment tick
+      intro environment tick fpcr
       have ⟨prepared, loaded⟩ := keccak_entry (sha := sha) entry.raw entry.keccakResources copiedOk choose
       have outside := keccak_return_unborrowed (sha := sha) entry.raw copiedOk
         (copy_resume_at entry.raw copiedOk) entry.wrapperSeparate entry.wrapperDigest entry.wrapperKeccak choose
-      obtain ⟨actual, path, abi, cells, _⟩ := linked_keccak_scheduled prepared loaded outside linked environment tick
+      obtain ⟨actual, path, abi, cells, _⟩ := linked_keccak_scheduled prepared loaded outside linked environment tick fpcr
       refine ⟨actual, path, abi, modeled_abi_of_projection child child after actual rfl abi linked.abi, ?_⟩
       have sameOutput : memoryBytes32 actual.mem (digestAddress s) = memoryBytes32 after.mem (digestAddress s) := by
         apply Vector.ext

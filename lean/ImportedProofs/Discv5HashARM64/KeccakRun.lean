@@ -85,7 +85,7 @@ theorem keccak_branch_run {base target sha keccak : Address} {calls : CallWords}
     (wrapperSeparate : (⟨base, 132⟩ : Region).Disjoint (stackOwned s))
     (wrapperDigest : (digestRegion s).Disjoint ⟨base, 132⟩)
     (wrapperImage : (keccakImage keccak).Disjoint ⟨base, 132⟩)
-    (selected : selector s ≠ 0#64) :
+    (selected : selector s ≠ 0#64) (fpcr : BitVec 32) :
     ∃ copied copyEvents out events,
       ∃ done : Discv5.Copy.ARM64.Completed (copyState s target) copied copyEvents,
       Steps (program base calls) s out ∧
@@ -94,9 +94,9 @@ theorem keccak_branch_run {base target sha keccak : Address} {calls : CallWords}
       let child := digestChild s copied sha keccak
       let memoryEntry := (keccak_entry entry resources done selected).1
       let call : Crypto.Keccak256.ARM64.Invocation keccak :=
-        ⟨child, message s, 328, actualAuthority child.mem, memoryEntry⟩
+        ⟨child, fpcr, message s, 328, memoryEntry, (keccak_entry entry resources done selected).2⟩
       ∃ scheduled, call.Execution (stationary call.memory.scope) events scheduled ∧
-        events.length ≤ call.bound ∧ Crypto.Keccak256.ARM64.Result call scheduled ∧
+        events.length ≤ call.bound ∧ (Crypto.Keccak256.ARM64.Result call scheduled.cpu ∧ scheduled.fpcr = fpcr) ∧
         ∀ event ∈ events, CallAccess call.memory.scope (observedAccessEvent event) := by
   obtain ⟨copied, copyEvents, before, done, resume, _, _, _, _, _⟩ := copy_stage entry
   have args := copy_return_registers entry done
@@ -104,9 +104,9 @@ theorem keccak_branch_run {base target sha keccak : Address} {calls : CallWords}
   obtain ⟨caller, load⟩ := keccak_entry (sha := sha) entry resources done selected
   let child := digestChild s copied sha keccak
   let call : Crypto.Keccak256.ARM64.Invocation keccak :=
-    ⟨child, message s, 328, actualAuthority child.mem, caller⟩
+    ⟨child, fpcr, message s, 328, caller, load⟩
   obtain ⟨out, events, imported, scheduled, run, bound, result, access⟩ :=
-    keccak_linked_call caller load (stationary call.memory.scope)
+    keccak_linked_call caller load fpcr (stationary call.memory.scope)
       (keccak_return_unborrowed entry done resume wrapperSeparate wrapperDigest wrapperImage selected)
   obtain ⟨code, _, native, _⟩ := imported.native
   have returned := imported.returns.trans (digest_child_link (sha := sha) (keccak := keccak) args resume)

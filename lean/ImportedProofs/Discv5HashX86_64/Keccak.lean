@@ -27,7 +27,7 @@ theorem linked_keccak (wrapper sha keccak : Val) (shaWord keccakWord : UInt32) (
     let call : Invocation keccak := ⟨keccakEntry wrapper keccak s, message, extent, authority, entry⟩
     ∃ (i : Instr) (out : Cpu) (events : List Event),
       fetch wrapper s = some i ∧ step i s = call.cpu ∧
-      ScheduledExecution keccak call.rights env 0 call.cpu events out ∧
+      ScheduledExecution keccak call.authority env 0 call.cpu events out ∧
       events.length ≤ call.bound ∧ Result call out ∧
       ∀ e ∈ events, CallAccess call.memory.scope (ReportedAccess e.1 e.2.1 e.2.2) := by
   let call : Invocation keccak := ⟨keccakEntry wrapper keccak s, message, extent, authority, entry⟩
@@ -40,6 +40,6 @@ theorem linked_keccak (wrapper sha keccak : Val) (shaWord keccakWord : UInt32) (
   rw [keccak_child_state wrapper sha keccak s select] at transition
   have checked : Crypto.HMACSHA256.BorrowedNative.Complete specification := keccak256.equal.referenceAndSafety
   obtain ⟨out, events, run, bound, result, access⟩ := checked call env
-  exact ⟨i, out, events, fetched, transition, run, bound, result, fun e hit => access e hit _ (by simp [specification])⟩
+  exact ⟨i, out, events, fetched, transition, run.1, bound, result, fun e hit => access e hit _ (by simp [specification])⟩
 
 end Discv5.Hash.X86_64

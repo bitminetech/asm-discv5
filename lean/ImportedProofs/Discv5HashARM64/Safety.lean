@@ -87,7 +87,7 @@ theorem digest_call_access {base copy sha keccak : Address} {calls : CallWords}
       entry.wrapperSeparate entry.wrapperDigest entry.wrapperKeccak choose
     let context := Crypto.Keccak256.ARM64.callMemory keccak child 328
     obtain ⟨_, _, _, _, access⟩ :=
-      linked_keccak_scheduled permit loaded outside called (stationary context.scope) 0
+      linked_keccak_scheduled permit loaded outside called (stationary context.scope) 0 fpcr
     have frame : Crypto.Keccak256.ARM64.frameBase child = s.sp - BitVec.ofNat 64 832 := by
       unfold Crypto.Keccak256.ARM64.frameBase
       rw [show child.sp = _ from sp]

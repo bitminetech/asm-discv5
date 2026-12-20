@@ -26,13 +26,14 @@ def message (s : Arm64.State) : Crypto.Reference.ByteList := stackInput (input s
 
 structure KeccakCall (base : Address) (initial : Arm64.State) where
   cpu : Arm64.State
-  authority : Crypto.Baseline.Authority
-  prepared : MemoryEntry base cpu (message initial) 328 authority
+  fpcr : BitVec 32
+  loaded : (Crypto.Keccak256.ARM64.program base).CodeLoaded cpu.mem
+  prepared : MemoryEntry base cpu (message initial) 328 (Crypto.Keccak256.machineAuthority cpu.mem)
   output : cpu.readReg64 .x1 = digestAddress initial
 
 def KeccakCall.invocation {base : Address} {initial : Arm64.State}
     (call : KeccakCall base initial) : Invocation base :=
-  ⟨call.cpu, message initial, 328, call.authority, call.prepared⟩
+  ⟨call.cpu, call.fpcr, message initial, 328, call.prepared, call.loaded⟩
 
 theorem KeccakCall.digest {base : Address} {initial : Arm64.State}
     (call : KeccakCall base initial) (selected : selector initial ≠ 0)
@@ -52,15 +53,15 @@ theorem KeccakCall.run {base : Address} {initial : Arm64.State}
     (environment : call.invocation.Schedule) :
     ∃ out events, call.invocation.Execution environment events out ∧
       events.length ≤ call.invocation.bound ∧
-      Result call.invocation out ∧
+      (Result call.invocation out.cpu ∧ out.fpcr = call.fpcr) ∧
       (∀ event ∈ events, Crypto.Baseline.CallAccess call.invocation.memory.scope
         (Crypto.ARM64.Imported.observedAccessEvent event)) ∧
-      out.readReg64 .x0 = 0 ∧
-      memoryBytes32 out.mem (digestAddress initial) =
+      out.cpu.readReg64 .x0 = 0 ∧
+      memoryBytes32 out.cpu.mem (digestAddress initial) =
         (reference (selector initial) (input initial)).2.map UInt8.toBitVec := by
   obtain ⟨out, events, execution, bounded, result, access⟩ :=
     Crypto.Keccak256.ARM64.keccak256.equal.referenceAndSafety call.invocation environment
   exact ⟨out, events, execution, bounded, result, fun event present =>
-    access event present _ (List.mem_singleton.mpr rfl), call.digest selected result⟩
+    access event present _ (List.mem_singleton.mpr rfl), call.digest selected result.1⟩
 
 end Discv5.Hash.ARM64

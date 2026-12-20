@@ -87,7 +87,7 @@ theorem traced {base copy sha keccak : Address} {calls : CallWords} {s : State}
   · obtain ⟨copied, copyEvents, after, events, out, copyDone, imported, returned, ran, pc, _, live,
       abi, status, digest, outside⟩ :=
       keccak_branch_result entry.raw entry.keccakResources entry.relocations entry.wrapperSeparate entry.wrapperDigest
-        entry.wrapperKeccak chooseSHA
+        entry.wrapperKeccak chooseSHA fpcr
     refine ⟨out, ⟨enterTrace base copy s, copyEvents, dispatchTrace base sha keccak s, events, exitTrace base s⟩,
       ⟨ran, pc, live, status, abi, digest, outside⟩, rfl, rfl, rfl,
       copied, after, entered, copyDone, observed_dispatch entry copyDone, .keccak256 chooseSHA imported, ?_⟩

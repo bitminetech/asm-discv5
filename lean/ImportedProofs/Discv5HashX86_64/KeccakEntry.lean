@@ -156,6 +156,6 @@ theorem keccak_from_placement {base : Val} {cpu : Cpu} {message : Crypto.Referen
     have complete : Crypto.Keccak256.X86_64.specification.Complete :=
       Crypto.Keccak256.X86_64.keccak256.equal.referenceAndSafety
     obtain ⟨out, events, run, _, result, _⟩ := complete (NamedKeccakCaller base cpu message extent entry) env
-    exact ⟨out, events, run, result⟩
+    exact ⟨out, events, run.1, result⟩
 
 end Discv5.Hash.X86_64

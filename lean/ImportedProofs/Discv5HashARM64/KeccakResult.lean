@@ -36,7 +36,7 @@ theorem keccak_branch_result {base target sha keccak : Address} {calls : CallWor
     (wrapperSeparate : (⟨base, 132⟩ : Region).Disjoint (stackOwned s))
     (wrapperDigest : (digestRegion s).Disjoint ⟨base, 132⟩)
     (wrapperImage : (keccakImage keccak).Disjoint ⟨base, 132⟩)
-    (selected : selector s ≠ 0#64) :
+    (selected : selector s ≠ 0#64) (fpcr : BitVec 32) :
     ∃ copied copyEvents after events out,
       Discv5.Copy.ARM64.Completed (copyState s target) copied copyEvents ∧
       LinkedKeccak keccak (digestChild s copied sha keccak) (message s) after events ∧
@@ -48,7 +48,7 @@ theorem keccak_branch_result {base target sha keccak : Address} {calls : CallWor
       memoryBytes32 out.mem (digestAddress s) = (reference (selector s) (input s)).2.map UInt8.toBitVec ∧
       (∀ p, ¬(stackOwned s).Contains p → ¬(digestRegion s).Contains p → out.mem.cells p = s.mem.cells p) := by
   obtain ⟨copied, copyEvents, after, events, done, run, called, resumed, _⟩ :=
-    keccak_branch_run entry resources relocations wrapperSeparate wrapperDigest wrapperImage selected
+    keccak_branch_run entry resources relocations wrapperSeparate wrapperDigest wrapperImage selected fpcr
   have args := copy_return_registers entry done
   have ⟨_, childSP, _, digest, mem, _⟩ := digest_child_registers args sha keccak
   have sp := called.abi.stack.trans childSP

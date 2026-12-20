@@ -36,7 +36,7 @@ theorem serial {base copy sha keccak : Address} {calls : CallWords} {initial : S
       sha_branch_result entry.raw (entry.shaResources caseSHA) entry.relocations entry.wrapperSeparate entry.wrapperDigest caseSHA fpcr
     exact ⟨out, ran, pc, live, status, abi, digest, footprint⟩
   · obtain ⟨_, _, _, _, out, _, _, _, ran, pc, _, live, abi, status, digest, footprint⟩ :=
-      keccak_branch_result entry.raw entry.keccakResources entry.relocations entry.wrapperSeparate entry.wrapperDigest entry.wrapperKeccak caseSHA
+      keccak_branch_result entry.raw entry.keccakResources entry.relocations entry.wrapperSeparate entry.wrapperDigest entry.wrapperKeccak caseSHA fpcr
     exact ⟨out, ran, pc, live, status, abi, digest, footprint⟩
 
 end Discv5.Hash.ARM64

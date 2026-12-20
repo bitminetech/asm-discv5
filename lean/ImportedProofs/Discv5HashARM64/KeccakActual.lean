@@ -8,74 +8,13 @@ set_option maxRecDepth 32768
 set_option maxHeartbeats 22000000
 open EthLib.Cryptography.Hash.Keccak (RC ROUNDS)
 
-def actualAuthority (mem : Arm64.Memory) : Authority where
-  readable p := mem.canRead p 1 = true
-  writable p := mem.canWrite p 1 = true
-  executable p := mem.canExec p 1 = true
+abbrev actualAuthority := Crypto.Keccak256.machineAuthority
 
 theorem actual_call_entry {base : Address} {cpu : Arm64.State} {message : Crypto.Reference.ByteList}
     {extent : Nat} (entry : MemoryEntry base cpu message extent (actualAuthority cpu.mem)) :
     CallEntry base cpu message ∧
-      ∀ i : Fin 32, OutsideFrameWords (frameBase cpu) (cpu.readReg64 .x1 + BitVec.ofNat 64 i.val) := by
-  let memory := callMemory base cpu extent
-  let m := cpu.mem
-  have header (off : Nat) (fit : off + 8 ≤ 16) :
-      m.canRead (memory.header.base + BitVec.ofNat 64 off) 8 = true :=
-    caller_region_read m memory.header entry.memory.header_valid (fun _ h => entry.memory.inputRead _ (entry.memory.header_inside h))
-      off 8 fit
-  have image (off : Nat) (fit : off + 8 ≤ memory.image.bytes) :
-      m.canRead (base + BitVec.ofNat 64 off) 8 = true :=
-    caller_region_read m memory.image entry.memory.imageValid entry.memory.imageRead
-      off 8 fit
-  have stack (i : Nat) (fit : i < 50) : m.canRead (wordAddress (frameBase cpu) i) 8 = true :=
-    caller_region_read m memory.frame entry.memory.frameValid
-      entry.memory.frameRead (8 * i) 8 (by change 8 * i + 8 ≤ 400; omega)
-  have store (i : Nat) (fit : i < 50) : m.canWrite (wordAddress (frameBase cpu) i) 8 = true :=
-    caller_region_write m memory.frame entry.memory.frameValid
-      entry.memory.frameWrite (8 * i) 8 (by change 8 * i + 8 ≤ 400; omega)
-  have out (i : Nat) (fit : i < 4) : m.canWrite (wordAddress (cpu.readReg64 .x1) i) 8 = true :=
-    caller_region_write m memory.digest entry.memory.digestValid
-      entry.memory.digestWrite (8 * i) 8 (by change 8 * i + 8 ≤ 32; omega)
-  have external (p : Address)
-      (inside : memory.input.Contains p ∨ memory.digest.Contains p ∨ memory.image.Contains p) :
-      OutsideFrameWords (frameBase cpu) p := by
-    have apart := entry.memory.frame_outside inside
-    change 400 ≤ (p - frameBase cpu).toNat at apart
-    intro n hn j hit
-    rw [hit, wordAddress_distance _ (by omega)] at apart
-    have := j.isLt
-    omega
-  refine ⟨⟨entry.pc, entry.running, entry.input, entry.memory.countFits, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, out⟩, ?_⟩
-  · simpa [show memory.header.base = cpu.readReg64 .x0 + 8#64 from rfl] using header 0 (by decide)
-  · have length := header 8 (by decide)
-    change m.canRead (cpu.readReg64 .x0 + 8#64 + 8#64) 8 = true at length
-    rw [BitVec.add_assoc] at length
-    exact length
-  · exact ⟨entry.stackAligned, stack, store⟩
-  · intro start n fit
-    exact caller_region_read m (memory.payload message) entry.memory.payload_valid
-      (fun _ h => entry.memory.inputRead _ (entry.memory.payload_inside h)) start n fit
-  · intro i fit
-    exact external _ (.inl (entry.memory.payload_inside (caller_region_contains_offset _ entry.memory.payload_valid i fit)))
-  · exact entry.constants
-  · intro i
-    have readable := image (0x5c0 + 8 * i.val) (by change 0x5c0 + 8 * i.val + 8 ≤ 0x5c0 + 8 * ROUNDS; omega)
-    simpa only [wordAddress, BitVec.ofNat_add, BitVec.add_assoc] using readable
-  · intro i k
-    apply external _ (.inr (.inr ?_))
-    rw [wordAddress_byte]
-    have address : base + 0x5c0#64 + BitVec.ofNat 64 (8 * i.val + k.val) =
-        base + BitVec.ofNat 64 (0x5c0 + (8 * i.val + k.val)) := by
-      simp only [BitVec.ofNat_add, BitVec.add_assoc]
-    rw [address]
-    apply caller_region_contains_offset _ entry.memory.imageValid
-    change 0x5c0 + (8 * i.val + k.val) < 0x5c0 + 8 * ROUNDS
-    have := i.isLt
-    have := k.isLt
-    omega
-  · intro i
-    exact external _ (.inr (.inl (caller_region_contains_offset _ entry.memory.digestValid i.val i.isLt)))
-
+      ∀ i : Fin 32, OutsideFrameWords (frameBase cpu) (cpu.readReg64 .x1 + BitVec.ofNat 64 i.val) :=
+  original_call_entry entry
 
 structure LinkedKeccak (base : Address) (child : Arm64.State) (m : Crypto.Reference.ByteList)
     (out : Arm64.State) (events : List InstructionObservation) : Prop where
@@ -92,10 +31,10 @@ structure LinkedKeccak (base : Address) (child : Arm64.State) (m : Crypto.Refere
     out.mem.cells p = child.mem.cells p
 
 private theorem scheduled_return_unique {base ret : Address} {scope : BorrowScope}
-    {env : BorrowEnvironment scope (fun _ => True)} {tick : Nat} {s a b : Arm64.State}
+    {env : BorrowEnvironment scope (fun _ => True)} {tick : Nat} {s a b : Crypto.ARM64.CallFrame.State}
     {left right : List InstructionObservation}
     (first : ScheduledExecution base env tick s left a) (second : ScheduledExecution base env tick s right b)
-    (lReturn : a.pc = ret) (rReturn : b.pc = ret) (outside : ¬scope.protected ret)
+    (lReturn : a.cpu.pc = ret) (rReturn : b.cpu.pc = ret) (outside : ¬scope.protected ret)
     (lAccess : ∀ event ∈ left, CallAccess scope (observedAccessEvent event))
     (rAccess : ∀ event ∈ right, CallAccess scope (observedAccessEvent event)) :
     a = b ∧ left = right := by
@@ -131,13 +70,14 @@ theorem keccak_linked_call {base : Address} {child : Arm64.State}
     {m : Crypto.Reference.ByteList} {extent : Nat}
     (entry : MemoryEntry base child m extent (actualAuthority child.mem))
     (loaded : (Crypto.Keccak256.ARM64.program base).CodeLoaded child.mem)
-    (environment : (⟨child, m, extent, actualAuthority child.mem, entry⟩ : Invocation base).Schedule)
+    (fpcr : BitVec 32)
+    (environment : (⟨child, fpcr, m, extent, entry, loaded⟩ : Invocation base).Schedule)
     (outside : ¬(callMemory base child extent).scope.protected (child.readReg64 .lr)) :
-    let call : Invocation base := ⟨child, m, extent, actualAuthority child.mem, entry⟩
+    let call : Invocation base := ⟨child, fpcr, m, extent, entry, loaded⟩
     ∃ out events, LinkedKeccak base child m out events ∧
       ∃ scheduled, call.Execution environment events scheduled ∧ events.length ≤ call.bound ∧
-        Result call scheduled ∧ (∀ event ∈ events, CallAccess call.memory.scope (observedAccessEvent event)) := by
-  let call : Invocation base := ⟨child, m, extent, actualAuthority child.mem, entry⟩
+        (Result call scheduled.cpu ∧ scheduled.fpcr = fpcr) ∧ (∀ event ∈ events, CallAccess call.memory.scope (observedAccessEvent event)) := by
+  let call : Invocation base := ⟨child, fpcr, m, extent, entry, loaded⟩
   have decoded : ∃ code, roundCode = some code :=
     Option.isSome_iff_exists.mp (by decide +kernel)
   obtain ⟨body, decoded⟩ := decoded
@@ -160,7 +100,7 @@ theorem keccak_linked_call {base : Address} {child : Arm64.State}
       CallAccess call.memory.scope (observedAccessEvent event) :=
     auditedAccess event present _ (List.mem_singleton.mpr rfl)
   have ⟨_, eventsMatch⟩ := scheduled_return_unique retired.1 auditedRun.1
-    result.returns auditedResult.returns outside access canAccess
+    result.1.returns auditedResult.1.returns outside access canAccess
   have sameEvents := traceEq.trans eventsMatch
   refine ⟨out, events, ⟨⟨body, decoded, run, returns⟩, abi, status, resume, live, digest, frame⟩,
     audited, ?_, ?_, auditedResult, ?_⟩

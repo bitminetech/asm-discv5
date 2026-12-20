@@ -44,7 +44,7 @@ structure RawKeccakEntry (base : Val) (s : Cpu) (message : Crypto.Reference.Byte
   alignedBridge : (s.regs.get .rsi).toNat % 8 = 0 →
     ∃ entry : MemoryEntry base s message extent (KeccakProofAuthority base s extent),
       ∀ env : Environment (callMemory base s extent).scope,
-        ∃ out events, ScheduledExecution base (NamedKeccakCaller base s message extent entry).rights env
+        ∃ out events, ScheduledExecution base (NamedKeccakCaller base s message extent entry).authority env
           0 s events out ∧ Result (NamedKeccakCaller base s message extent entry) out
 
 structure RawKeccakResult (base : Val) (s out : Cpu) (message : Crypto.Reference.ByteList)
