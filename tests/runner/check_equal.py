@@ -1418,6 +1418,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordStoreEvents": ("zero_events", "store_sites_public", "Produced.store_point"),
         "RecordTailEvents": ("Produced.sites_public",),
         "RecordFrontEvents": ("Front.sites_public",),
         "RecordOpening": ("PayloadRun.opening", "Opening.public"),
@@ -1526,6 +1527,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordStoreEvents": ("zero_events", "store_sites_public", "Produced.store_point"),
         "RecordTailEvents": ("Produced.sites_public",),
         "RecordFrontEvents": ("Front.sites_public",),
         "RecordOpening": ("PayloadRun.opening", "Opening.public"),
@@ -1632,6 +1634,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordStoreEvents": ("zero_events", "store_sites_public", "store_point"),
         "RecordTailEvents": ("tail_sites_public",),
         "RecordFrontEvents": ("Enclosed.sites_public",),
         "RecordOpening": ("PayloadRun.opening", "index_view", "Opening.public"),
