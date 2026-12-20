@@ -1403,6 +1403,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordListArgs": ("list_args", "ListArgs.position", "list_call", "list_events"),
         "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
         "RecordGuardTrace": ("payload_events", "record_events"),
         "RecordGuard": ("sub_reg", "payload_guard", "record_guard"),
@@ -1427,6 +1428,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordListArgs": ("list_decode", "list_args", "ListArgs.position", "list_call", "list_events"),
         "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
         "RecordGuardTrace": ("payload_events", "record_events"),
         "RecordGuard": ("guard_decode", "payload_guard", "record_guard"),
@@ -1453,6 +1455,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordListArgs": ("list_decode", "list_args", "ListArgs.position", "list_path", "list_events"),
         "RecordList": ("HeaderPosition.extent", "HeaderPosition.entry", "HeaderPosition.run"),
         "RecordGuardTrace": ("payload_events", "record_events"),
         "RecordGuard": ("guard_decode", "payload_guard", "record_guard"),
