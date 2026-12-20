@@ -308,6 +308,15 @@ private theorem completed {layout : Placement} {base : Address} {s : Machine} (e
   intro ev seen eq
   exact entry.linkOutside (eq ▸ (call_granted entry seen).1)
 
+theorem completed_registers {layout : Placement} {base : Address} {s t : Machine} {trace : List Access}
+    (entry : Entry layout s base) (run : Completed layout base s t trace) : Retains s t := by
+  obtain ⟨u,execution,ret,_⟩ := replay_registers entry
+  have full : Completed layout base s u (callTrace layout s base) := by
+    refine ⟨execution.retires,ret,?_⟩
+    intro ev hit eq
+    exact entry.linkOutside (eq ▸ (call_granted entry hit).1)
+  exact (complete_unique run full).1.symm ▸ execution.present
+
 theorem completed_facts {layout : Placement} {base : Address} {s t : Machine} {trace : List Access}
     (entry : Entry layout s base) (run : Completed layout base s t trace) :
     trace = callTrace layout s base ∧ t.regs.get? .x10 = some (pointer s + BitVec.ofNat 64 (output layout s).size) := by

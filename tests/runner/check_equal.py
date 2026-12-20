@@ -1446,6 +1446,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordResume": ("retained_gprs", "kept_system", "EncodedField.returns", "retained_reg", "EncodedField.registers"),
         "RecordAdvance": ("index_effect", "gate_effect", "locate_effect", "advance_effect"),
         "RecordBranch": ("loop_decode", "CallerCode.single", "follow_path", "follow_slice"),
         "RecordArgs": ("args_decode", "args_data", "prepare_field", "field_args", "FieldArgs.position"),
