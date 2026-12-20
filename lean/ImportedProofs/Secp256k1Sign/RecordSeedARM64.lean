@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1Sign.RecordUpdate
 import ImportedProofs.Secp256k1Sign.RecordListArgsARM64
 
 namespace Discv5.RecordBuild.ARM64
@@ -40,6 +41,7 @@ theorem seed_fields (g : SeedGrant l base state work s)
     (seq : RLPUInt.ARM64.length s = x.seq.toBitVec) (ret : continuation s = base + 0x30)
     (word : s.mem.canRead (state + 496) 8 = true) :
     ∃ t events, EncodedSequence x s t events ∧ StateKept s.mem (beginLoop t).mem state ∧
+      LocalWrite work false s.mem (beginLoop t).mem ∧
       LoopHead base state work x sk 0 (prefixBytes x 0) (beginLoop t) ∧
       LoopGrant l base state work (beginLoop t).mem := by
   obtain ⟨t,events,run⟩ := encode_sequence (g.entry dst sp) seq
@@ -66,6 +68,9 @@ theorem seed_fields (g : SeedGrant l base state work s)
     generalize eq : runDecoded table t = v at *
     simp only [runDecoded,execInstWithSvc]
     split_ifs <;> exact p.2.2.2.1
-  exact ⟨t,events,run,by rw [same];exact kept,head,by rw [same];exact grant⟩
+  have touched : LocalWrite work false s.mem (beginLoop t).mem := by
+    rw [same,writes]
+    exact local_write _ _ _ _ _ (by omega)
+  exact ⟨t,events,run,by rw [same];exact kept,touched,head,by rw [same];exact grant⟩
 
 end Discv5.RecordBuild.ARM64

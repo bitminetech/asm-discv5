@@ -45,10 +45,11 @@ theorem Started.payload (a : Started l x sk s)
     ∃ t events history u, EncodedSequence x (sequenceCall l s) t events ∧
       Rounds l s.pc (statePtr s) (workPtr s) x sk (beginLoop t) x.entries.length history u ∧
       LoopHead s.pc (statePtr s) (workPtr s) x sk x.entries.length (payload x) u ∧
+      LocalWrite (workPtr s) false (sequenceCall l s).mem (runDecoded payloadGuard u).mem ∧
       Measured s.pc (statePtr s) (workPtr s) x sk s (runDecoded payloadGuard u) := by
-  obtain ⟨t,events,history,u,done,rounds,last,result⟩ := encode_payload g a.table a.ptr
+  obtain ⟨t,events,history,u,done,rounds,last,touched,result⟩ := encode_payload g a.table a.ptr
     a.reached.dst a.reached.stack a.seq a.reached.back (by rw [a.reached.memory];exact read)
-  refine ⟨t,events,history,u,done,rounds,last,a.kept.trans result.kept,result.ptr,result.stack,
+  refine ⟨t,events,history,u,done,rounds,last,touched,a.kept.trans result.kept,result.ptr,result.stack,
     result.live,result.size,result.prior,?_,result.proceed⟩
   intro large
   obtain ⟨pc,rc,frame⟩ := result.decline large

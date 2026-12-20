@@ -84,10 +84,11 @@ theorem Started.payload (a : Started layout p l x sk s entered m)
       Segment layout p l plan (tick+trace.length+1+roundTicks history) u (slice l 19 2) v w ∧
       Segment layout p l plan (tick+trace.length+1+roundTicks history+2) (execute gate u) (slice l 33 5) w z ∧
       Ready layout p l s entered (execute payloadGuard (execute gate u)) z ∧
+      LocalWrite (workPtr s) false (sequenceCPU l s).mem (execute payloadGuard (execute gate u)).mem ∧
       Measured l (statePtr s) (workPtr s) x sk s (execute payloadGuard (execute gate u)) := by
-  obtain ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,result⟩ :=
+  obtain ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,touched,result⟩ :=
     encode_payload g os seen a.reached rfl space a.ready a.table a.ptr a.stack a.seq plan tick
-  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,
+  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,touched,
     a.kept.trans result.kept,result.ptr,result.stack,result.size,result.prior,?_,result.proceed⟩
   intro large
   obtain ⟨pc,rc,frame⟩ := result.decline large

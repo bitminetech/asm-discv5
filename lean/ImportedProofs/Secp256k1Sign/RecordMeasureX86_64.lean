@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1Sign.RecordLoopUpdateX86_64
 import ImportedProofs.Secp256k1Sign.RecordLoopFrameX86_64
 import ImportedProofs.Secp256k1Sign.RecordSeedX86_64
 import ImportedProofs.Secp256k1Sign.RecordGuardX86_64
@@ -36,14 +37,18 @@ theorem encode_payload (g : SeedGrant a base state work s) (tableOK : StateInput
     ∃ t events history u, EncodedSequence a x s t events ∧
       Rounds auth l base state work x sk (step initIndex t) x.entries.length history u ∧
       Head base state work x sk x.entries.length (base + 95) (payload x) (execute gate u) ∧
+      LocalWrite work true (byteView s.mem) (byteView (execute payloadGuard (execute gate u)).mem) ∧
       Measured base state work x sk s (execute payloadGuard (execute gate u)) := by
-  obtain ⟨t,events,run,preserve,head⟩ := seed_fields g tableOK ptr dst sp seq ret
+  obtain ⟨t,events,run,preserve,touched,head⟩ := seed_fields g tableOK ptr dst sp seq ret
   obtain ⟨history,u,path,test,last⟩ := encode_fields l head grant
   obtain ⟨ip,mem,live,stack,st,dir,rc,size⟩ := payload_guard last.live last.atPC
     (payload_space x tableOK.valid) target (by rw [last.stack];exact last.cursor)
+  have localChange : LocalWrite work true (byteView s.mem) (byteView (execute payloadGuard (execute gate u)).mem) := by
+    rw [mem,test]
+    exact touched.trans (path.local_write grant)
   have kept : StateKept (byteView s.mem) (byteView (execute payloadGuard (execute gate u)).mem) state := by
     rw [mem,test];exact preserve.trans (path.state_kept grant)
-  refine ⟨t,events,history,u,run,path,last,kept,st.trans last.stateReg,stack.trans last.stack,
+  refine ⟨t,events,history,u,run,path,last,localChange,kept,st.trans last.stateReg,stack.trans last.stack,
     live,dir.trans last.direction,size,by rw [mem];exact last.prior,?_,?_⟩
   · intro big
     rw [ip,if_pos big,rc];exact ⟨rfl,early_result big kept⟩

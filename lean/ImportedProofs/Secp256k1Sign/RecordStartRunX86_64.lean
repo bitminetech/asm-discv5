@@ -53,11 +53,12 @@ theorem Started.payload {a : RLPUInt.X86_64.Authority} {auth : RLPBytes.X86_64.A
     ∃ t events history u, EncodedSequence a x (sequenceCall l s) t events ∧
       Rounds auth l s.rip (statePtr s) (workPtr s) x sk (step initIndex t) x.entries.length history u ∧
       Head s.rip (statePtr s) (workPtr s) x sk x.entries.length (s.rip + 95) (payload x) (execute gate u) ∧
+      LocalWrite (workPtr s) true (byteView (sequenceCall l s).mem) (byteView (execute payloadGuard (execute gate u)).mem) ∧
       Measured s.rip (statePtr s) (workPtr s) x sk s (execute payloadGuard (execute gate u)) := by
   have sp : (sequenceCall l s).regs.rsp + 8#64 = workPtr s := by rw [h.reached.stack,workPtr];bv_omega
-  obtain ⟨t,events,history,u,done,rounds,last,result⟩ := encode_payload (l := l) g h.table h.ptr
+  obtain ⟨t,events,history,u,done,rounds,last,touched,result⟩ := encode_payload (l := l) g h.table h.ptr
     h.reached.dst sp h.seq h.reached.back grant target
-  refine ⟨t,events,history,u,done,rounds,last,h.kept.trans result.kept,result.ptr,result.stack,
+  refine ⟨t,events,history,u,done,rounds,last,touched,h.kept.trans result.kept,result.ptr,result.stack,
     result.live,result.direction,result.size,result.prior,?_,result.proceed⟩
   intro large
   obtain ⟨pc,rc,frame⟩ := result.decline large

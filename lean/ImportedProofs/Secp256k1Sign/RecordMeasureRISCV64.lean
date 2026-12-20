@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1Sign.RecordLoopUpdateRISCV64
 import ImportedProofs.Secp256k1Sign.RecordLoopFrameRISCV64
 import ImportedProofs.Secp256k1Sign.RecordSeedRISCV64
 import ImportedProofs.Secp256k1Sign.RecordGuardRISCV64
@@ -44,8 +45,9 @@ theorem encode_payload (g : SeedGrant layout p l state work m)
       Segment layout p l plan (tick+trace.length+1+roundTicks history) u (slice l 19 2) v w ∧
       Segment layout p l plan (tick+trace.length+1+roundTicks history+2) (execute gate u) (slice l 33 5) w z ∧
       Ready layout p l initial entered (execute payloadGuard (execute gate u)) z ∧
+      LocalWrite work false s.mem (execute payloadGuard (execute gate u)).mem ∧
       Measured l state work x sk s (execute payloadGuard (execute gate u)) := by
-  obtain ⟨last,trace,t,q,r,run,projected,seed,actual,eff,index,preserve,head⟩ :=
+  obtain ⟨last,trace,t,q,r,run,projected,seed,actual,eff,index,preserve,touched,head⟩ :=
     seed_fields g os seen atCall dst space ready tableOK ptr sp seq plan tick
   obtain ⟨history,u,v,w,path,stop,check,done⟩ := encode_fields head os seen plan (tick+trace.length+1)
   obtain ⟨_,stay,_,_⟩ := gate_effect stop.ready.caller stop.atPC stop.table stop.stateReg
@@ -55,9 +57,12 @@ theorem encode_payload (g : SeedGrant layout p l state work m)
     (payload_space x tableOK.valid) (by rw [top];exact done.cursor)
   obtain ⟨z,step,after,_⟩ := done.ready.linear os ops mem _
     (window_length plan (tick+trace.length+1+roundTicks history+2) _)
+  have localChange : LocalWrite work false s.mem (execute payloadGuard (execute gate u)).mem := by
+    rw [mem,stay.memory]
+    exact touched.trans (path.local_write os)
   have kept : StateKept s.mem (execute payloadGuard (execute gate u)).mem state := by
     rw [mem,stay.memory];exact preserve.trans (path.state_kept os)
-  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,kept,
+  refine ⟨last,trace,t,q,r,history,u,v,w,z,run,projected,seed,actual,eff,index,path,check,step,after,localChange,kept,
     st.trans done.stateReg,by rw [stack];exact top,size,by rw [mem];exact done.prior,?_,?_⟩
   · intro big
     rw [ip,if_pos big,rc];exact ⟨rfl,early_result big kept⟩
