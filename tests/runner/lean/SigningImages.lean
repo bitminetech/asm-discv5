@@ -1,3 +1,4 @@
+import Models.Discv5Init
 import Models.Discv5RecordChange
 import Models.Discv5IDSignArchive
 import Models.Discv5RecordBuild
@@ -26,6 +27,26 @@ private def emit (isa symbol : String) (image : Array UInt8) : IO Unit :=
   IO.println (isa ++ " " ++ symbol ++ " " ++ String.intercalate " " (image.toList.map toString))
 
 def main : IO Unit := do
+  emit "arm64" "discv5_init.pool" Discv5.Init.labels.toArray
+  emit "arm64" "discv5_init.linux.archive" (Discv5.Init.ARM64.archiveBytes false).toArray
+  emit "arm64" "discv5_init.linuxNode" (Discv5.Init.ARM64.bytes .linuxNode).toArray
+  emit "arm64" "discv5_init.unixRunner" (Discv5.Init.ARM64.bytes .unixRunner).toArray
+  emit "arm64" "discv5_init.macos.archive" (Discv5.Init.ARM64.archiveBytes false).toArray
+  emit "arm64" "discv5_init.macosNode" (Discv5.Init.ARM64.bytes .macosNode).toArray
+  emit "arm64" "discv5_init.windows.archive" (Discv5.Init.ARM64.archiveBytes true).toArray
+  emit "arm64" "discv5_init.windows" (Discv5.Init.ARM64.bytes .windows).toArray
+  emit "x86_64" "discv5_init.pool" Discv5.Init.labels.toArray
+  emit "x86_64" "discv5_init.linux.archive" (Discv5.Init.X86_64.archiveBytes false false).toArray
+  emit "x86_64" "discv5_init.linuxNode" (Discv5.Init.X86_64.bytes .linuxNode).toArray
+  emit "x86_64" "discv5_init.unixRunner" (Discv5.Init.X86_64.bytes .unixRunner).toArray
+  emit "x86_64" "discv5_init.macos.archive" (Discv5.Init.X86_64.archiveBytes true true).toArray
+  emit "x86_64" "discv5_init.macosNode" (Discv5.Init.X86_64.bytes .macosNode).toArray
+  emit "x86_64" "discv5_init.windows.archive" (Discv5.Init.X86_64.archiveBytes true false).toArray
+  emit "x86_64" "discv5_init.windows" (Discv5.Init.X86_64.bytes .windows).toArray
+  emit "riscv64" "discv5_init.pool" Discv5.Init.labels.toArray
+  emit "riscv64" "discv5_init.archive" Discv5.Init.RISCV64.archiveBytes.toArray
+  emit "riscv64" "discv5_init.linuxNode" (Discv5.Init.RISCV64.bytes .linuxNode).toArray
+  emit "riscv64" "discv5_init.linuxRunner" (Discv5.Init.RISCV64.bytes .linuxRunner).toArray
   emit "arm64" "discv5_record_change" Discv5.RecordChange.ARM64.bytes.toArray
   emit "arm64" "discv5_record_change.linux.archive" (Discv5.RecordChange.ARM64.archiveBytes false).toArray
   emit "arm64" "discv5_record_change.macos.archive" (Discv5.RecordChange.ARM64.archiveBytes false).toArray

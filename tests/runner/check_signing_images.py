@@ -385,6 +385,8 @@ def read_models(path):
     expected.update((isa, f"discv5_id_sign.{system}.archive")
                     for isa in ("arm64", "x86_64") for system in TYPES[isa])
     expected.update((isa, name.replace(NAME, RECORD)) for isa, name in list(expected) if name.startswith(NAME + "."))
+    expected.update((isa, name.replace(NAME, INIT)) for isa, name in list(expected) if name.startswith(NAME + "."))
+    expected.update((isa, INIT + ".pool") for isa in SITES)
     expected.update((isa, CHANGE) for isa in SITES)
     expected.update((isa, f"{CHANGE}.{archive_layout(isa, system)}")
                     for isa in SITES for system in TYPES[isa])
@@ -600,6 +602,93 @@ def check_change_link(binary, isa, system, table, read, models):
     return dict(entry=start, size=size, sha256=sha256(code).hexdigest(), localCalls=calls)
 
 
+INIT = "discv5_init"
+INIT_CALLEES = ("discv5_zero", "crypto_secp256k1_public_key", "discv5_copy",
+                "crypto_secp256k1_decompress", "discv5_hash", "discv5_reseed",
+                "discv5_entry_set", "discv5_entry_set", "discv5_set_endpoint", RECORD,
+                "discv5_copy", "discv5_zero")
+INIT_SITES = {"arm64": (52, 64, 92, 100, 120, 204, 244, 268, 280, 288, 308, 320),
+              "x86_64": (36, 48, 78, 89, 111, 211, 262, 292, 304, 312, 333, 346),
+              "riscv64": (50, 60, 80, 86, 102, 194, 236, 260, 270, 276, 292, 304)}
+INIT_SIZE = {"arm64": 360, "x86_64": 371, "riscv64": 346}
+INIT_POOL_DISTANCE = {"arm64": 3744, "x86_64": 3952, "riscv64": 3280}
+
+
+def check_init_object(archive, isa, system, table, base, text, relocs, models):
+    start = address(table, system, INIT)
+    code = models[isa, f"{INIT}.{archive_layout(isa, system)}"]
+    size = 396 if isa == "riscv64" else INIT_SIZE[isa]
+    require(start >= base and len(code) == size and text[start-base:start-base+size] == code,
+            f"{archive}: different Init object")
+    labels = models[isa, INIT + ".pool"]
+    pool = start - (3666 if isa == "riscv64" else INIT_POOL_DISTANCE[isa])
+    require(pool >= base and len(labels) == 33 and text[pool-base:pool-base+33] == labels,
+            f"{archive}: different Init literal pool")
+    wanted = []
+    if isa == "riscv64":
+        wanted.extend(((76, "R_RISCV_BRANCH", 358), (168, "R_RISCV_BRANCH", 174),
+                       (186, "R_RISCV_BRANCH", 192), (320, "R_RISCV_RVC_BRANCH", 358),
+                       (394, "R_RISCV_ALIGN", "*ABS*+0xe")))
+        for site, delta in ((240, 0), (250, 2), (270, 24)):
+            wanted.extend(((site, "R_RISCV_PCREL_HI20", pool + delta - start),
+                           (site + 4, "R_RISCV_PCREL_LO12_I", site),
+                           (site, "R_RISCV_RELAX", "*ABS*"), (site + 4, "R_RISCV_RELAX", "*ABS*")))
+    if isa == "x86_64" and system == "macos":
+        for site, delta in ((246, 0), (273, 24)):
+            wanted.append((site, "X86_64_RELOC_SIGNED", "_discv5_enr_decode"))
+            addend = int.from_bytes(code[site:site+4], "little", signed=True)
+            require(address(table, system, "discv5_enr_decode") + addend == pool + delta,
+                    f"{archive}: wrong Init literal addend")
+    for i, (site, name) in enumerate(zip(INIT_SITES[isa], INIT_CALLEES, strict=True)):
+        if isa == "riscv64":
+            site += 4 * i
+            wanted.append((site, "R_RISCV_RELAX", "*ABS*"))
+        elif not name.startswith("crypto_") and (system == "linux" or (system == "macos" and isa == "arm64")):
+            width = 5 if isa == "x86_64" else 4
+            target = call_target(isa, start + site, code[site:site+width])
+            require(target == TOOLS["symbol_address"](table, name), f"{archive}: wrong Init call to {name}")
+            continue
+        if name.startswith("crypto_"):
+            if system == "macos":
+                name = "_" + name
+            if system == "linux" and isa == "x86_64":
+                name += "-0x4"
+        wanted.append((site + int(isa == "x86_64"), TYPES[isa][system], name))
+    actual = []
+    for pc, kind, dest in relocs:
+        require(not pool <= pc < pool + 33, f"{archive}: relocation in Init literal pool")
+        if start <= pc < start + size:
+            if kind in ("R_RISCV_BRANCH", "R_RISCV_RVC_BRANCH", "R_RISCV_PCREL_HI20", "R_RISCV_PCREL_LO12_I"):
+                label, _, addend = dest.partition("+")
+                dest = TOOLS["symbol_address"](table, label) + int(addend or "0", 0) - start
+            actual.append((pc - start, kind, dest))
+    require(sorted(wanted) == sorted(actual), f"{archive}: wrong Init relocations")
+
+
+def check_init_link(binary, isa, system, layout, table, read, models):
+    start = address(table, system, INIT)
+    code = models[isa, f"{INIT}.{layout}"]
+    require(len(code) == INIT_SIZE[isa] + (2 if isa == "riscv64" else 0) and
+            read(start, len(code)) == code, f"{binary}: different Init code or fetch suffix")
+    if isa == "riscv64":
+        require(start == {"linuxNode": 0x42580, "linuxRunner": 0x467c0}[layout],
+                f"{binary}: wrong Init address")
+    pool = start - INIT_POOL_DISTANCE[isa]
+    require(read(pool, 33) == models[isa, INIT + ".pool"], f"{binary}: different Init literal pool")
+    TOOLS["check_linked_mapping"](binary, system, start, len(code))
+    TOOLS["check_linked_mapping"](binary, system, pool, 33)
+    calls = {}
+    width = 5 if isa == "x86_64" else 4
+    for site, name in zip(INIT_SITES[isa], INIT_CALLEES, strict=True):
+        dest = call_target(isa, start + site, code[site:site+width])
+        expected = (address(table, system, name) if name.startswith("crypto_")
+                    else TOOLS["symbol_address"](table, name))
+        require(dest == expected, f"{binary}: Init misses {name} at {site:#x}")
+        calls[site] = dest
+    return dict(entry=start, layout=layout, size=len(code), sha256=sha256(code).hexdigest(),
+                pool=pool, calls=calls)
+
+
 def archive_calls(archive, isa, system, models):
     section = "__text" if system == "macos" else ".text"
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
@@ -619,6 +708,7 @@ def archive_calls(archive, isa, system, models):
                         models[isa, RECORD + "." + archive_layout(isa, system)])
     check_record_object(archive, isa, system, table, base, text, relocs,
                         models[isa, CHANGE + "." + archive_layout(isa, system)], CHANGE)
+    check_init_object(archive, isa, system, table, base, text, relocs, models)
     required = []
     placeholder = {"x86_64": "e800000000", "arm64": "00000094", "riscv64": "97000000e7800000"}[isa]
     for (name, op), (site, _) in zip(CALLERS, SITES[isa], strict=True):
@@ -736,6 +826,7 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
                            if pc != record_registration(isa)["importedCall"]["offset"]}
     bound[RECORD].update(built)
     bound[CHANGE] = check_change_link(binary, isa, system, table, read, models)
+    bound[INIT].update(check_init_link(binary, isa, system, layout, table, read, models))
     caller = "discv5_id_sign"
     start = address(table, system, caller)
     if isa == "riscv64":

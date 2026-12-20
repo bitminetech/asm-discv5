@@ -72,6 +72,9 @@ class Reporting(unittest.TestCase):
             self.assertIn("Models.Discv5IDSignArchive", modules)
             self.assertIn("Models.Discv5RecordBuild", modules)
             self.assertIn("Models.Discv5RecordChange", modules)
+            self.assertIn("Models.Discv5Init", modules)
+            self.assertIn("Reference.Discv5Init", modules)
+            self.assertIn("ImportedProofs.Secp256k1Sign.InitStatus", modules)
             for part in check["RECORD_SHARED"]:
                 self.assertIn("ImportedProofs.Secp256k1Sign." + part, modules)
             self.assertIn("ImportedProofs.Secp256k1Sign.WrapperInput", modules)
@@ -182,6 +185,40 @@ class Reporting(unittest.TestCase):
                 wrong[site+1] ^= 1
                 with self.subTest(site=site), self.assertRaisesRegex(ValueError, "RecordChange misses"):
                     check(wrong)
+
+    def test_init_link_binds_each_call_and_the_shared_literals(self):
+        checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
+        start = 0x4000
+        pool = start - 3952
+        literals = b"idv4ip" + bytes(18) + b"secp256k1"
+        targets = {name: 0x1000 + i * 0x100 for i, name in enumerate(checker["INIT_CALLEES"])}
+        symbols = "4000 T discv5_init\n" + "".join(
+            f"{dest:x} t {name}\n" for name, dest in targets.items())
+        sites = dict(zip(checker["INIT_SITES"]["x86_64"], checker["INIT_CALLEES"], strict=True))
+        body = bytearray(371)
+        for site, name in sites.items():
+            disp = targets[name] - start - site - 5
+            body[site:site+5] = b"\xe8" + disp.to_bytes(4, "little", signed=True)
+
+        def check(code, data):
+            def read(pc, length):
+                return {(start, 371): code, (pool, 33): data}[pc, length]
+
+            models = {("x86_64", "discv5_init.linuxNode"): code, ("x86_64", "discv5_init.pool"): literals}
+            return checker["check_init_link"]("test", "x86_64", "linux", "linuxNode", symbols, read, models)
+
+        with patch.dict(checker["TOOLS"], {"check_linked_mapping": lambda *args: None}):
+            self.assertEqual(check(body, literals)["calls"], {i: targets[name] for i, name in sites.items()})
+            for i in sites:
+                wrong = body.copy()
+                wrong[i+1] ^= 1
+                with self.subTest(site=i), self.assertRaisesRegex(ValueError, "Init misses"):
+                    check(wrong, literals)
+            for i in (0, 2, 24, 32):
+                wrong = bytearray(literals)
+                wrong[i] ^= 1
+                with self.subTest(byte=i), self.assertRaisesRegex(ValueError, "Init literal pool"):
+                    check(body, wrong)
 
     def test_sign_archive_checks_native_relocations_and_domain(self):
         checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))

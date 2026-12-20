@@ -854,7 +854,7 @@ def check_context(args, claims):
              ":(glob)lean/Proofs/Discv5DeriveKeys*.lean",
              "tests/runner/check_signing_images.py", "tests/runner/lean/SigningImages.lean",
              "lean/Models/Discv5IDSign.lean", "lean/Models/Discv5IDSignArchive.lean",
-             "lean/Models/Discv5RecordBuild.lean", "lean/Models/Discv5RecordChange.lean",
+             "lean/Models/Discv5RecordBuild.lean", "lean/Models/Discv5RecordChange.lean", "lean/Models/Discv5Init.lean",
              "lean/Models/Discv5OnWhoareyou.lean", ":(glob)lean/Proofs/Discv5OnWhoareyou*Draw.lean",
              "lean/Reference/Discv5IDSign.lean", "lean/ImportedProofs/Secp256k1Sign",
              "lean/Reference/Discv5RecordBuild.lean", "lean/Reference/Discv5RecordChange.lean",
@@ -1242,6 +1242,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             for part, theorems in INIT_SHARED.items():
                 for theorem in theorems:
                     targets.extend((f"ImportedProofs.Secp256k1Sign.{part}", f"Discv5.Init.{theorem}"))
+            for part, theorems in INIT_CALLS[isa].items():
+                for theorem in theorems:
+                    targets.extend((f"ImportedProofs.Secp256k1Sign.{part}{isa.upper()}",
+                                    f"Discv5.Init.{isa.upper()}.{theorem}"))
             for part, theorems in RECORD_SHARED.items():
                 for theorem in theorems:
                     targets.extend((f"ImportedProofs.Secp256k1Sign.{part}", f"Discv5.RecordBuild.{theorem}"))
@@ -1407,6 +1411,13 @@ INIT_SHARED = {
     "InitEntries": ("Small.valid", "writes_small", "insert_id", "insert_public", "base_small", "ordered"),
     "InitCapacity": ("room",),
     "InitStatus": ("signing_valid", "sign_outcomes", "link", "outcomes"),
+}
+
+INIT_CALLS = {
+    "arm64": {"InitCode": ("linked", "decoded"), "InitCall": ("call_decoded", "call_effect")},
+    "x86_64": {"InitCode": ("linked",), "InitCall": ("assembled", "call_decoded", "call_effect")},
+    "riscv64": {"InitCode": ("image_bytes", "encoding_at", "decoded"),
+                "InitCall": ("member", "location", "shape", "retired", "scheduled")},
 }
 
 RECORD_SHARED = {
@@ -2285,11 +2296,12 @@ def identity_support_plan(trusted, registered):
                                "SupplierPublish", "SupplierMemory", "WrapperInput", "Payload"))
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}" for part in RECORD_SHARED)
     shared.update(("Models.Discv5IDSign", "Models.Discv5IDSignArchive",
-                   "Models.Discv5RecordBuild", "Models.Discv5RecordChange", "Models.Discv5OnWhoareyou"))
+                   "Models.Discv5RecordBuild", "Models.Discv5RecordChange", "Models.Discv5OnWhoareyou",
+                   "Models.Discv5Init"))
     for isa in active:
         groups[isa].add(f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw")
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.{part}{isa.upper()}"
-                           for part in (*SIGNING_CALLS[isa], *RECORD_CALLS[isa], *CHANGE_CALLS[isa]))
+                           for part in (*SIGNING_CALLS[isa], *RECORD_CALLS[isa], *CHANGE_CALLS[isa], *INIT_CALLS[isa]))
         if isa == "riscv64":
             groups[isa].add("ImportedProofs.Secp256k1Sign.LoanSail")
             groups[isa].update(f"ImportedProofs.Secp256k1Sign.Linux{part}"
