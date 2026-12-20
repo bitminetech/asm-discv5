@@ -74,6 +74,7 @@ structure Seal (layout : TranslatedMemory) (p : Placement) (base state work : Ad
   pos : SignaturePosition work x sig s init.mem
   entry : Entry p s base
   done : EncodedField p base sig.data.toList s t events
+  memory : cpu.mem = init.mem.writeBytes (sigStart work x) (field sig.data.toList)
   written : SigWritten state work x sig init.mem cpu.mem
   path : Scheduled.Interleaved layout p.ordinary p base s (during plan tick events.length) events
     (applyHistory (during plan tick events.length).reverse t)
@@ -91,12 +92,12 @@ theorem seal_run (pos : SignaturePosition work x sig s init.mem) (loan : Signatu
     (view : VirtualState layout s init) (code : ∀ q, (textRegion base).Contains q → layout.observed q)
     (plan : Policy layout p) (tick : Nat) :
     ∃ t cpu events, Seal layout p base state work x sig init s plan tick t cpu events := by
-  obtain ⟨t,trace,m,done,ram,written,next⟩ := pos.run loan view.ram
+  obtain ⟨t,trace,m,done,ram,mem,written,next⟩ := pos.run loan view.ram
   have entry := pos.entry loan view.ram
   obtain ⟨mapped,pc,sys,effects,frame⟩ := done.returns entry view ram
   obtain ⟨stack,stateReg,_⟩ := done.registers view.regs m
   obtain ⟨_,actual⟩ := byte_schedule entry (pos.authority loan view code) done.run _ (during_length plan tick _)
-  refine ⟨t,projectedCPU t m,trace,pos,entry,done,written,actual,applyHistory_view _ mapped,
+  refine ⟨t,projectedCPU t m,trace,pos,entry,done,mem,written,actual,applyHistory_view _ mapped,
     effects.trans (history_effects (p := p) _ t),sys,frame,pc,stack,stateReg,retained_reg view.regs ?_,?_⟩
   · exact congrArg (Option.map id) (done.restored.2.2.2.protectedRegisters .x18 rfl)
   rw [projected_reg,show readGpr t 10 = (t.regs.get? .x10).map id from rfl,next]

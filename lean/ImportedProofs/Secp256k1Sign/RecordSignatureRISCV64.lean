@@ -67,6 +67,7 @@ theorem SignaturePosition.entry (pos : SignaturePosition work x sig s m)
 theorem SignaturePosition.run (pos : SignaturePosition work x sig s m)
     (loan : SignatureWindow layout p base state work s) (ram : layout.Agrees s m) :
     ∃ t trace u, EncodedField p base sig.data.toList s t trace ∧ layout.Agrees t u ∧
+      u = m.writeBytes (sigStart work x) (field sig.data.toList) ∧
       SigWritten state work x sig m u ∧
       t.regs.get? .x10 = some (Envelope.record.cursor work (payload x).length) := by
   have fit : sig.data.toList.length < 2^64 := by
@@ -80,7 +81,7 @@ theorem SignaturePosition.run (pos : SignaturePosition work x sig s m)
     have bound := (Envelope.record.bounds pos.ready.fits).2.2.1
     rw [pos.ready.size] at hj
     exact loan.exclusive _ (by unfold sigOff;omega) q seen
-  refine ⟨t,trace,_,done,?_,built,?_⟩
+  refine ⟨t,trace,_,done,?_,rfl,built,?_⟩
   · intro q h
     rw [done.memory,pos.cursor]
     exact copy_projection _ ram loan.mapping exclusive q h

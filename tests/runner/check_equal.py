@@ -1411,6 +1411,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordProduced": ("produce", "Produced.public"),
         "RecordEnclosed": ("Measured.enclose", "Enclosed.digest", "Enclosed.issue"),
         "RecordStartRun": ("start_record", "Started.payload"),
         "RecordMeasure": ("encode_payload",),
@@ -1459,6 +1460,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordProduced": ("produce", "Produced.public"),
         "RecordEnclosed": ("Measured.enclose", "Enclosed.digest", "Enclosed.issue"),
         "RecordStartRun": ("start_record", "Started.payload"),
         "RecordMeasure": ("encode_payload",),
@@ -1510,6 +1512,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordProduced": ("Sealed.ready", "produce", "Produced.public"),
         "RecordEnclosed": ("Measured.enclose", "Enclosed.digest", "Enclosed.issue"),
         "RecordRoute": ("Ready.header", "Ready.body"),
         "RecordDispatch": ("Ready.dispatch", "ListRun.ready", "AppendRun.ready"),
