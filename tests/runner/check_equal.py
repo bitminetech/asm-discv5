@@ -1402,6 +1402,11 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordPublic": ("FieldRun.setup", "advance_observations", "FieldRun.advance", "Round.public", "Rounds.public"),
+        "RecordRound": ("LoopHead.round", "Round.bound", "encode_fields", "Rounds.bound"),
+        "RecordStage": ("field_execution", "FieldStage.run", "FieldRun.bound", "FieldRun.public"),
+        "RecordGrant": ("LoopGrant.write", "LoopGrant.read_size", "LoopGrant.window"),
+        "RecordAdvance": ("counter_zero", "forward_effect", "begin_head", "next_head"),
         "RecordWindow": ("FieldArgs.position", "FieldPosition.sizes", "FieldPosition.entry", "FieldPosition.run"),
         "RecordArgs": ("table_effect", "read_length", "field_args"),
         "RecordHash": ("digest_run",),
