@@ -12,7 +12,7 @@ def textRegion (p : Arm64.Program) : Region := ⟨p.base, p.code.length⟩
 
 def scope (layout : LinkLayout) (s : State) : BorrowScope where
   shared p := (buffers s).shared p ∨ (⟨protocol s, 26⟩ : Region).Contains p ∨
-    (ecdhImage layout s).Contains p ∨ ∃ b, (textRegion (Text.part layout s b)).Contains p
+    (Crypto.Secp256k1.ECDH.ARM64.constants (ecdhBase layout s)).Contains p ∨ ∃ b, (textRegion (Text.part layout s b)).Contains p
   exclusive p := (stack s).Contains p ∨ (buffers s).output.Contains p
 
 /-- The caller supplies aligned ordinary memory, argument lifetimes and

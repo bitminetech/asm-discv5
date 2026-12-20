@@ -16,7 +16,6 @@ structure Grants (layout : LinkLayout) (s : State) : Prop where
   challenge : Readable s.mem (buffers s).salt
   ids : Readable s.mem (buffers s).parties
   output : Writable s.mem (buffers s).output
-  image : Readable s.mem (ecdhImage layout s)
 
 theorem Entered.forward {s t : State} (e : Entered s t) (layout : LinkLayout) :
     Forward s.mem (ecdhEntry layout s t).mem := by
@@ -43,10 +42,10 @@ theorem AtECDH.grants {layout : LinkLayout} {s u : State} (e : AtECDH layout s u
     (g : Grants layout s) (kept : Forward s.mem u.mem) :
     Writable u.mem (Discv5.Imported.Secp256k1ECDH.ARM64.stack u) ∧
     Writable u.mem (ARM64.output u) ∧ Readable u.mem (ARM64.secret u) ∧
-    Readable u.mem (ARM64.input u) ∧ Readable u.mem (ARM64.linked u) := by
-  rw [e.stackSlice, e.outputSlice, e.region, ARM64.secret, ARM64.input, e.privateKey, e.publicKey]
+    Readable u.mem (ARM64.input u) := by
+  rw [e.stackSlice, e.outputSlice, ARM64.secret, ARM64.input, e.privateKey, e.publicKey]
   exact ⟨grant_slice kept g.stackWrite _ _ (by change 0 + 1312 ≤ 2160; decide),
     grant_slice kept g.stackWrite _ _ (by change 1336 + 33 ≤ 2160; decide),
-    keep_readable kept g.scalar, keep_readable kept g.peer, keep_readable kept g.image⟩
+    keep_readable kept g.scalar, keep_readable kept g.peer⟩
 
 end Discv5.DeriveKeys.ARM64

@@ -1,6 +1,6 @@
-import Proofs.Discv5DeriveKeysARM64Public
+import Proofs.Discv5DeriveKeysARM64PublicInputs
 import Proofs.Discv5DeriveKeysSupplierDisclosure
-import Proofs.Discv5DeriveKeysARM64Supplier
+import Proofs.Discv5DeriveKeysARM64SupplierPair
 
 /- The peer prefix follows asm-crypto Secp256k1ECDH.ARMPair at the pin in platform/deps.sh.
    Discovery releases only the wrapper status. A rejected public peer never
@@ -96,11 +96,12 @@ private theorem validated_pair {base : BitVec 64} {s t : State} (cs : Initial ba
   rw [← eq] at py
   exact ⟨_,_,_,px,py,rx,ry,peer_bound bound s x⟩
 
-private theorem peer_paths {base : BitVec 64} {s t : State} (cs : Initial base s) (ct : Initial base t)
+theorem peer_paths {base : BitVec 64} {s t : State} (cs : Initial base s) (ct : Initial base t)
     (ps : Placement base s) (pt : Placement base t) (ls : LiftRequirements base s) (lt : LiftRequirements base t)
     (ts : TableValues base s) (tt : TableValues base t) (same : PublicEntry s t)
     (allowed : (basePoint (initialKey s)).isSome = true → valid (inputValue s) = valid (inputValue t)) :
-    ∃ a b events, LinkedExecution (imagesAt base) s events a ∧ LinkedExecution (imagesAt base) t events b := by
+    ∃ a b events, LinkedExecution (imagesAt base) s events a ∧ LinkedExecution (imagesAt base) t events b ∧
+      a.pc = s.readReg64 .lr ∧ b.pc = t.readReg64 .lr := by
   cases peer : basePoint (initialKey s) with
   | none =>
     obtain ⟨x,y,events,left,right,rx,ry,_⟩ := validated_pair cs ct ls lt same
@@ -114,10 +115,30 @@ private theorem peer_paths {base : BitVec 64} {s t : State} (cs : Initial base s
     have eq := return_pair cs ct left right (hx.1.trans hy.1.symm) same.stack same.ret
       rx.stack ry.stack ra.pc rb.pc
     rw [← eq] at lb
-    exact ⟨_,_,_,la,lb⟩
+    exact ⟨_,_,_,la,lb,ra.pc,rb.pc⟩
   | some q =>
-    exact paired cs ct ps pt ls lt ts tt
+    have shared : PublicInputs s t :=
       ⟨same.pc,same.stack,same.peer,same.input,same.output,same.ret,same.peerBytes,allowed (by rw [peer]; rfl)⟩
+    obtain ⟨x,y,events,left,right,rx,ry,bound⟩ := validated_pair cs ct ls lt same
+    have other := (congrArg basePoint same.peerBytes).symm.trans peer
+    have hx := rx.value
+    have hy := ry.value
+    rw [peer] at hx
+    rw [other] at hy
+    have ke := key_events_same cs ct shared left right rx ry (hx.1.trans hy.1.symm)
+    letI : Prefix s := completePrefix s x events q
+    letI : Prefix t := completePrefix t y events q
+    have a : Entry base s := peer_accepted cs left rx bound peer
+    have b : Entry base t := peer_accepted ct right ry bound other
+    have pub : SamePublic s t := ⟨congrArg (events ++ ·) ke,shared.pc,shared.stack,shared.input,
+      shared.output,shared.ret,shared.acceptance⟩
+    cases decision : valid (inputValue s) with
+    | true => exact accepted_returns a b ts tt ps pt pub decision
+    | false =>
+      obtain ⟨trace,pa,pb⟩ := rejected_pair a b pub decision
+      have sa := (rejected_replay a decision).2
+      have sb := (rejected_replay b (pub.acceptance.symm.trans decision)).2
+      exact ⟨_,_,trace,pa,pb,sa.pc,sb.pc⟩
 
 theorem scheduled_pair {base : BitVec 64} (a b : Call base)
     (envA : Call.Environment a) (envB : Call.Environment b)
@@ -126,7 +147,7 @@ theorem scheduled_pair {base : BitVec 64} (a b : Call base)
       valid (inputValue a.cpu) = valid (inputValue b.cpu)) :
     ∃ u v events cost, specification.costed a envA () events u cost ∧
       specification.costed b envB () events v cost := by
-  obtain ⟨_,_,events,pathA,pathB⟩ :=
+  obtain ⟨_,_,events,pathA,pathB,_,_⟩ :=
     peer_paths a.entry b.entry a.placement b.placement a.loader b.loader a.literals b.literals same allowed
   obtain ⟨outA, ranA, _, _⟩ := pathA.scheduled envA a.permissions 0 a.cpu rfl (fun _ _ => rfl)
   obtain ⟨outB, ranB, _, _⟩ := pathB.scheduled envB b.permissions 0 b.cpu rfl (fun _ _ => rfl)

@@ -1269,6 +1269,19 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             if isa != "arm64":
                 targets.extend((f"ImportedProofs.Secp256k1Sign.Return{isa.upper()}",
                                 f"Discv5.IDSign.{isa.upper()}.exit_ops"))
+            if isa == "arm64":
+                for part, names in (
+                    ("Serial", ("Nested.serial", "Returned.agrees")),
+                    ("First", ("Boundary.first", "Boundary.unique", "paired_returns")),
+                    ("Loader", ("Mapped.entry", "Mapped.lift", "Mapped.nested")),
+                ):
+                    for name in names:
+                        targets.extend((f"Proofs.Discv5DeriveKeysARM64Supplier{part}",
+                                        f"Discv5.DeriveKeys.Supplier.ARM64.{name}"))
+                for name in ("accepted_returns", "key_events_same", "peer_paths"):
+                    module = "PeerTrace" if name == "peer_paths" else "SupplierPair"
+                    targets.extend((f"Proofs.Discv5DeriveKeysARM64{module}",
+                                    f"Crypto.Secp256k1.ECDH.ARM64.Discv5Peer.{name}"))
             signing = "ImportedProofs.Secp256k1Sign.Supplier"
             for name in ("published_wire", "failure_no_write", "invalid_record_call"):
                 targets.extend((signing + "Publish", f"Discv5.Imported.Secp256k1Sign.Supplier.{name}"))

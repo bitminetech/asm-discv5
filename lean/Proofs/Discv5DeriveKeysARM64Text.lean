@@ -76,6 +76,7 @@ private theorem checked_fetch {p : Arm64.Program} {pc : Word} {op : Instr}
 
 inductive Body where
   | wrapper | copy | hmac | key | finish | extract | expand | sha
+  | ecdh (child : Crypto.Secp256k1.ECDH.ARM64.Image)
 
 def part (layout : LinkLayout) (s : State) : Body → Arm64.Program
   | .wrapper => image layout s.pc
@@ -86,11 +87,47 @@ def part (layout : LinkLayout) (s : State) : Body → Arm64.Program
   | .extract => programAt extract (routineAddress (hmacBase layout s) extract)
   | .expand => programAt expand (routineAddress (hmacBase layout s) expand)
   | .sha => Crypto.ARM64.Imported.program (shaAddress (hmacBase layout s))
+  | .ecdh child => Crypto.Secp256k1.ECDH.ARM64.imagesAt (ecdhBase layout s) child
+
+open Crypto.Secp256k1 in
+set_option maxHeartbeats 16000000 in
+private theorem ecdh_safe (base : BitVec 64) (i : Crypto.Secp256k1.ECDH.ARM64.Image) :
+    platformCode (Crypto.Secp256k1.ECDH.ARM64.imagesAt base i).code = true := by
+  have same : (Crypto.Secp256k1.ECDH.ARM64.imagesAt base i).code =
+      (Crypto.Secp256k1.ECDH.ARM64.imagesAt 0 i).code := by
+    rcases i with _ | (_ | (_ | _ | _) | _) |
+      (_ | (_ | (_ | _ | _)) | (_ | (_ | _ | _))) | (_ | (_ | _))
+    all_goals
+      simp only [ECDH.ARM64.imagesAt, LiftX.ARM64.imageAt, LiftX.ARM64.wrapperImage,
+        PointMul.ARM64.imageAt, PointMul.ARM64.mulImage, PointAdd.ARM64.imageAt,
+        PointDouble.ARM64.imageAt, PointAffine.ARM64.imageAt, PointAffine.ARM64.wrapperImage,
+        PointAdd.ARM64.fieldImage, PointDouble.ARM64.fieldImage, PointAdd.ARM64.codeImage,
+        PointDouble.ARM64.codeImage, ModPow.ARM64.imageAt, ModPow.ARM64.exponentImage,
+        ModSub.ARM64.program, Crypto.Ed25519.ScalarMul.ARM64.program, Crypto.Ed25519.ScalarAdd.ARM64.program,
+        Crypto.Poly1305.ARM64.routineImage, programAt]
+  rw [same]
+  cases i with
+  | main => decide +kernel
+  | lift j => cases j with
+    | field f => cases f <;> decide +kernel
+    | _ => decide +kernel
+  | multiply j => cases j with
+    | main => decide +kernel
+    | add r => cases r with
+      | parent => decide +kernel
+      | field f => cases f <;> decide +kernel
+    | double r => cases r with
+      | parent => decide +kernel
+      | field f => cases f <;> decide +kernel
+  | affine j => cases j with
+    | wrapper => decide +kernel
+    | leaf f => cases f <;> decide +kernel
 
 private theorem safe (layout : LinkLayout) (s : State) (b : Body) :
     checkPlatform (part layout s b) = true := by
   unfold checkPlatform
   cases b with
+  | ecdh child => exact ecdh_safe _ child
   | wrapper => change platformCode (image layout 0).code = true; cases layout <;> decide +kernel
   | copy => simp only [part, Discv5.Copy.ARM64.program, Arm64.Program.ofWords]; decide +kernel
   | hmac => change platformCode (programAt entry 0).code = true; decide +kernel

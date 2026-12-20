@@ -907,6 +907,16 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         raise ValueError("the exported images do not match the approved claim set")
     registered = {registry["claim_key"](claim): claim for claim in claims}
     expected_data = read_local_data(modeled_data, claims)
+    curves = {}
+
+    def checked_curve(isa):
+        if identity_supplier is None or isa not in (signing_exports or {}):
+            raise ValueError("missing pinned curve image export or supplier")
+        if isa not in curves:
+            checker = registry["IMPORTED"]["SIGN_CHECK"]
+            models = checker["read_models"](signing_exports[isa])
+            curves[isa] = models, checker["check"](build, identity_supplier, models, isa)
+        return curves[isa]
 
     checked = []
     for claim in claims:
@@ -938,15 +948,14 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
             if spec in support["SIGN"].values():
-                if identity_supplier is None or isa not in (signing_exports or {}):
-                    raise ValueError("missing pinned IDSign image export or supplier")
-                artifacts = support["SIGN_CHECK"]["check_registered"](
-                    build, body, identity_supplier, signing_exports[isa], isa)
+                images, verified = checked_curve(isa)
+                artifacts = support["SIGN_CHECK"]["signing_receipts"](build, body, images, isa, verified)
             elif spec in support["DERIVE"].values():
                 if identity_supplier is None:
                     raise ValueError("missing pinned DeriveKeys proof provider")
+                verified = checked_curve(isa)[1] if isa == "arm64" else None
                 artifacts = support["DERIVE_CHECK"]["check_registered"](
-                    build, body, tools, Path(shutil.which("llvm-objdump")).parent, identity_supplier, isa)
+                    build, body, tools, Path(shutil.which("llvm-objdump")).parent, identity_supplier, isa, verified)
             elif spec in support["ENCODE"].values():
                 decoder = {"arm64": arm64_calls, "x86_64": x86_calls, "riscv64": riscv_calls}[isa]
                 artifacts = support["PACKET_ENCODE"]["check"](

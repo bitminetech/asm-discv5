@@ -250,6 +250,20 @@ class Reporting(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check["imported_call"](altered)
 
+    def test_arm_ecdh_binding_checks_the_pool_and_all_child_calls(self):
+        derive = check["IMPORTED"]["DERIVE_CHECK"]
+        base = 0x100000
+        edge = {"entry": base, "size": 268, "pool": base + 0x1940,
+                "textSHA256": derive["HASHES"]["arm64"][0],
+                "literals": [(100, base + 0x19a8)],
+                "calls": [(52, base + 0xa10), (160, base + 0xbf0), (172, base + 0x1370)]}
+        derive["check_arm_curve"](edge)
+        for bad in (dict(edge, pool=base + 0x1938), dict(edge, literals=[(100, base + 0x19a0)]),
+                    dict(edge, textSHA256="0" * 64), dict(edge, size=264),
+                    dict(edge, calls=edge["calls"][:-1]), dict(edge, calls=edge["calls"][::-1])):
+            with self.assertRaises(ValueError):
+                derive["check_arm_curve"](bad)
+
     def test_derive_keys_incomplete_relocations_are_rejected(self):
         derive = check["IMPORTED"]["DERIVE_CHECK"]
         for isa in derive["SITES"]:

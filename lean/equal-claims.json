@@ -6546,10 +6546,10 @@
             "symbol": "crypto_secp256k1_ecdh",
             "offset": 88,
             "abi": "aapcs64",
-            "module": "ImportedProofs.Secp256k1ECDH.ARM64.Call",
-            "theorem": "Discv5.Imported.Secp256k1ECDH.ARM64.Resources.call",
-            "publicTheorem": "Discv5.Imported.Secp256k1ECDH.ARM64.Call.public",
-            "textSHA256": "0406f1c431563159f1d750d4d502c7a71edc4b5488c1c4a0a5453f8425d88569"
+            "module": "Proofs.Discv5DeriveKeysARM64Admission",
+            "theorem": "Discv5.DeriveKeys.ARM64.Entered.call",
+            "publicTheorem": "Discv5.DeriveKeys.Supplier.ARM64.paired_returns",
+            "textSHA256": "218ae32c610b80b5220bc45f3c44e239bb44cf61ab1df49c674a48f3d0754919"
           },
           {
             "symbol": "crypto_hkdf_extract",
@@ -6567,7 +6567,7 @@
             "module": "Proofs.Discv5DeriveKeysARM64ExpandResume",
             "theorem": "Discv5.DeriveKeys.ARM64.expand_execution",
             "publicTheorem": "Discv5.DeriveKeys.ARM64.Success.expand_public",
-            "textSHA256": "9b995eabccbba5a0beae55321ac1683fa7d93a8da8da6db07c4a9b6b8a590d9b"
+            "textSHA256": "f0ddd6c1f47d4ef3ce571b8c86d6bbc1dc1d35728ec498160875c3d470ee588f"
           }
         ]
       },

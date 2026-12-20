@@ -85,7 +85,7 @@ theorem Grants.prepare (g : Grants layout s) (h : Layout s) (frame : t.sp = fram
     · exact g.writeFrame 704 (by decide)
 
 theorem Entered.progress {u : State} {events} (e : Entered s u)
-    (call : Discv5.Imported.Secp256k1ECDH.ARM64.Call (ecdhEntry layout s u) t events (inputs s)) :
+    (call : ECDHCall (ecdhBase layout s) (ecdhEntry layout s u) t events) :
     Forward s.mem t.mem := (e.forward layout).trans (linked_forward call.run)
 
 end Discv5.DeriveKeys.ARM64

@@ -7,7 +7,6 @@ open Crypto.ARM64.Imported (InstructionObservation fetchMem_some_canExec allPerm
 open Crypto.P256.ModPow.ARM64 (SystemFrame)
 open Crypto.HMACSHA256.ARM64 (NativeExecution hmacLocal ScopedPermissions fetch_same_cells)
 open Crypto.ChaCha20.ARM64 (execute)
-open Discv5.Imported.Secp256k1ECDH.ARM64 (images fetched_platform)
 
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 12000
@@ -16,8 +15,7 @@ set_option maxRecDepth 12000
 one of the linked images. Data and stack pages grant no instruction fetch. -/
 def Resident (layout : LinkLayout) (s : State) (m : Memory) : Prop :=
   ∀ pc op, (program s.pc layout).fetchMem m pc = some op →
-    (∃ b, (part layout s b).fetch pc = some op) ∨
-    (∃ r, (images (ecdhBase layout s) r).fetch pc = some op)
+    ∃ b, (part layout s b).fetch pc = some op
 
 variable {layout : LinkLayout} {s t u : State} {base : Address} {m n : Memory}
 
@@ -58,9 +56,8 @@ theorem Resident.hash {xs : List InstructionObservation}
       · contradiction
       · exact fetched
     have first : SystemFrame start (execute op start) := by
-      rcases h _ _ raw with ⟨b, body⟩ | ⟨r, site⟩
-      · exact frame body ok start
-      · exact fetched_platform site start
+      obtain ⟨_,body⟩ := h _ _ raw
+      exact frame body ok start
     apply first.trans
     apply ih
     apply h.keep (Crypto.HMACSHA256.ARM64.hmac_permissions_preserved _ _ ok)

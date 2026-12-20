@@ -12,14 +12,14 @@ def rejection (t : State) := runDecoded leave (statusRoute t)
 structure Admitted (layout : LinkLayout) (s : State) : Prop where
   geometry : Layout s
   grants : Grants layout s
-  host : ECDHImage layout s
+  host : Supplier.ARM64.Mapped layout s
   live : s.status = .Running
 
 variable {layout : LinkLayout} {s t : State}
 
 def AtReturn (layout : LinkLayout) (s t : State) (events : List Crypto.ARM64.Imported.InstructionObservation) :=
   let child := ecdhEntry layout s (opening s)
-  Discv5.Imported.Secp256k1ECDH.ARM64.Call child t events (inputs s)
+  ECDHCall (ecdhBase layout s) child t events
 
 theorem Admitted.opened (h : Admitted layout s) : Entered s (opening s) :=
   h.grants.enter h.geometry

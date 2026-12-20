@@ -12,9 +12,9 @@ structure Resumed (s t : State) : Prop extends AfterECDH s t where
   spills : Saved s t.mem
 
 theorem Entered.resume (e : Entered s u) (h : Layout s)
-    (call : Discv5.Imported.Secp256k1ECDH.ARM64.Call (ecdhEntry layout s u) t events (inputs s)) :
+    (call : ECDHCall (ecdhBase layout s) (ecdhEntry layout s u) t events) :
     Resumed s t := by
-  obtain ⟨afterChild, kept, restore⟩ := (e.dispatch h layout).returned h call
+  obtain ⟨afterChild, kept, restore⟩ := (e.dispatch h layout).returned h call.result
   have point : Header u.mem (work u) 64 33 := e.metadata.initialized
   have origin : work u = workspace s := by simp only [work, workspace, e.stack]
   rw [origin] at point

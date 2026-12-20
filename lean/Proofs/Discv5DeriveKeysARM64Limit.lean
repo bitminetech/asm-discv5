@@ -5,15 +5,15 @@ namespace Discv5.DeriveKeys.ARM64
 open Arm64 (State)
 open Crypto.HMACSHA256.ARM64 (decodedEvents_length entryStepBound)
 open Crypto.HKDFSHA256.ARM64 (expandStepBound)
-open Discv5.Imported.Secp256k1ECDH.ARM64 (instructionLimit)
 
-attribute [local irreducible] entryStepBound expandStepBound instructionLimit
+
+attribute [local irreducible] entryStepBound expandStepBound Supplier.ARM64.limit
 set_option maxHeartbeats 800000
 set_option maxRecDepth 16000
 
 variable {s t : State} {layout : LinkLayout} {h : Resources layout s}
 
-def limit := instructionLimit + entryStepBound 63 33 + expandStepBound 32 90 + 272
+def limit := Supplier.ARM64.limit + entryStepBound 63 33 + expandStepBound 32 90 + 272
 
 theorem Success.bound (y : Success h t) :
     y.events.length ≤ entryStepBound 63 33 + expandStepBound 32 90 + 246 := by

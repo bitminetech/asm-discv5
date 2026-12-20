@@ -1,5 +1,6 @@
 import Proofs.Discv5DeriveKeysARM64Geometry
 import Proofs.Discv5DeriveKeysChild
+import Proofs.Discv5DeriveKeysARM64SupplierSerial
 
 namespace Discv5.DeriveKeys.ARM64
 
@@ -22,32 +23,35 @@ structure AfterECDH (s t : State) : Prop where
     t.mem.cells a = s.mem.cells a
   live : t.status = .Running
 
-variable {layout : LinkLayout} {s u t : State} {events : List Crypto.ARM64.Imported.InstructionObservation}
+variable {layout : LinkLayout} {s u t : State}
 
 theorem AtECDH.childFrame (e : AtECDH layout s u) (h : Layout s)
-    (call : Discv5.Imported.Secp256k1ECDH.ARM64.Call u t events (inputs s)) :
+    (call : Supplier.ARM64.Returned u t) :
     ChildFrame u.mem t.mem (Discv5.DeriveKeys.ARM64.stack s) 1312 1336 := by
   refine ⟨h.valid, (by change 1336 + 33 ≤ 2160; decide), by decide, ?_⟩
   intro a below outside
   rw [← e.stackSlice] at below
   rw [← e.outputSlice] at outside
-  exact call.result.frame a below (fun _ => outside)
+  obtain ⟨pk,sk⟩ := Supplier.ARM64.arguments e h
+  exact (call.agrees pk sk).2.2 a below (fun _ => outside)
 
 theorem AtECDH.returned (e : AtECDH layout s u) (h : Layout s)
-    (call : Discv5.Imported.Secp256k1ECDH.ARM64.Call u t events (inputs s)) :
+    (call : Supplier.ARM64.Returned u t) :
     AfterECDH s t ∧ Retains u.mem t.mem (workspace s) 0 24 ∧
       Retains u.mem t.mem (frameSP s) 752 848 := by
   have changed := e.childFrame h call
-  have keep := call.result.registers
-  have answer := call.derive
+  have keep := call.registers
+  obtain ⟨pk,sk⟩ := Supplier.ARM64.arguments e h
+  obtain ⟨rc,shared,_⟩ := call.agrees pk sk
+  have answer := derived_octets shared
   rw [e.out] at answer
-  refine ⟨⟨call.result.pc.trans e.link, ?_, ?_, ?_, ?_, ?_, answer.1, answer.2,
-    fun a away => (changed.outside a away).trans (e.outside a away), call.result.live⟩, ?_, ?_⟩
-  · exact call.result.stack.trans e.stack
+  refine ⟨⟨call.pc.trans e.link, ?_, ?_, ?_, ?_, ?_, answer.1, answer.2,
+    fun a away => (changed.outside a away).trans (e.outside a away), call.live⟩, ?_, ?_⟩
+  · exact call.stack.trans e.stack
   · exact Eq.trans (show t.readReg64 .x21 = u.readReg64 .x21 from keep ⟨4, by decide⟩) e.challenge
   · exact Eq.trans (show t.readReg64 .x22 = u.readReg64 .x22 from keep ⟨5, by decide⟩) e.ids
   · exact Eq.trans (show t.readReg64 .x23 = u.readReg64 .x23 from keep ⟨6, by decide⟩) e.destination
-  · rw [call.result.status]
+  · rw [rc]
     exact status_zero _
   · exact changed.keeps _ 1312 0 24 (by
       change workspace s = frameSP s - 1312#64 + BitVec.ofNat 64 1312

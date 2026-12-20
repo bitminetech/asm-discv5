@@ -135,10 +135,14 @@ def sign_relocation(isa, system):
 
 def check_registered(build, expected, source, export, isa):
     models = read_models(export)
+    return signing_receipts(build, expected, models, isa, check(build, source, models, isa))
+
+
+def signing_receipts(build, expected, models, isa, verified):
     normalized = {"arm64": "windows.archive", "x86_64": "linux.archive", "riscv64": "archive"}[isa]
     require(expected == models[isa, NAME + "." + normalized], "wrong IDSign requirements image")
     result = {}
-    for target, checked in check(build, source, models, isa).items():
+    for target, checked in verified.items():
         system = target.split("-")[0]
         archive = build / target / "libasm-discv5.a"
         evidence = archive_evidence(archive, isa, system, models)
@@ -511,6 +515,7 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
     constants = signer.constants()
     require(read(pool, len(constants)) == constants, f"{binary}: curve constants differ")
     bind_curve(binary, isa, read, syms, images, pool, constants, bound)
+    bound["crypto_secp256k1_ecdh"]["pool"] = pool
     for op in ("sign", "verify"):
         name = signer.PREFIX + op
         pc = syms[name]
