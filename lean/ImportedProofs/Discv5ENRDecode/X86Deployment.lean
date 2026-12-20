@@ -19,10 +19,10 @@ open Discv5.IDVerify.X86_64 (verifierRegion)
 
 /-- Distances from the linked Hash wrapper to each external digest entry. -/
 def shaDistance : LinkLayout → Int
-  | .linuxNode => 0x4bd0
-  | .unixRunner => 0x4690
-  | .macosNode => 0x4e00
-  | .windows => -0x57b0
+  | .linuxNode => 0x4be0
+  | .unixRunner => 0x46a0
+  | .macosNode => 0x4e10
+  | .windows => -0x57f0
 
 def keccakDistance (layout : LinkLayout) : Int := shaDistance layout + 0x4b0
 
