@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordSignature": ("sig_start", "sig_geometry", "SigInput.raw", "SigInput.size", "SigInput.encoded"),
     "RecordCopySpans": ("Envelope.copy_spans", "Space.publish_spans", "Space.stage_length"),
     "RecordBody": ("Envelope.split", "Envelope.body_bounds", "Envelope.body_slices", "Envelope.write_body"),
     "RecordEnvelope": ("Envelope.bounds", "Envelope.region", "Envelope.preserve_prefix", "Envelope.written"),
@@ -1405,6 +1406,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordPublishArgs": ("store_length", "publish_call", "publish_events"),
         "RecordStatus": ("normalized", "status_branch", "status_events"),
         "RecordCryptoArgs": ("digest_call", "digest_args", "digest_events", "sign_call", "sign_args", "sign_events", "signature_call", "signature_args", "signature_events"),
@@ -1438,6 +1440,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordCommit": ("record_saved", "copy_kept", "publish_run"),
         "RecordPublishArgs": ("publish_decode", "publish_args", "publish_call", "publish_events"),
         "RecordStatus": ("compact_status", "key_compare", "key_adjust", "normalized", "key_test", "status_branch", "status_events", "status_decode"),
@@ -1474,6 +1477,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordPublishArgs": ("publish_decode", "publish_call", "publish_events"),
         "RecordStatus": ("status_decode", "normalized", "status_path", "status_branch", "status_events"),
         "RecordCryptoArgs": ("digest_decode", "digest_args", "digest_events", "sign_decode", "sign_args", "sign_events", "signature_decode", "signature_args", "signature_events"),
