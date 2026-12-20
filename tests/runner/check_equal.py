@@ -1236,6 +1236,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                             f"Discv5.IDVerify.Supplier.{isa.upper()}.paired",
                             f"Proofs.Discv5DeriveKeys{isa.upper()}Supplier",
                             f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered",
+                            f"ImportedProofs.Secp256k1Sign.Status{isa.upper()}",
+                            f"Discv5.IDSign.{isa.upper()}.translated_answer",
+                            f"ImportedProofs.Secp256k1Sign.Status{isa.upper()}",
+                            f"Discv5.IDSign.{isa.upper()}." + ("decoded" if isa == "arm64" else "status_decoded"),
                             f"ImportedProofs.Secp256k1Sign.Path{isa.upper()}",
                             f"Discv5.Imported.Secp256k1Sign.Supplier.{isa.upper()}.same_path"))
             for name in ("paired", "record_pair"):
@@ -1354,7 +1358,7 @@ def identity_support_plan(trusted, registered):
                                "SupplierPublish", "SupplierMemory", "WrapperInput"))
     shared.add("Models.Discv5IDSign")
     for isa in active:
-        for prefix in ("Supplier", "Wrapper", "Path"):
+        for prefix in ("Supplier", "Wrapper", "Path", "Status"):
             groups[isa].add(f"ImportedProofs.Secp256k1Sign.{prefix}{isa.upper()}")
     for module in shared:
         source = trusted / "lean" / module_path(module)
