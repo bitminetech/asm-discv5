@@ -92,10 +92,10 @@ theorem build_bytes (pub : PublicationResult m n base rc x sk) :
     EmitRecord, whose reference must accept this exact reservation. -/
 def Resume (before saved : StateBytes) (x : Input) (ws : List Entry) (sk : Vector UInt8 32)
     (capacity used : Nat) (after : StateBytes) (rc : Address) : Prop :=
-  (rc ≠ 0 → wire x ws sk = none ∧
+  (rc ≠ 0 → wire x ws sk = none ∧ Sequence after (next x ws).seq ∧
     ∀ prior final, Same prior (writeSeq x.seq after) → Restore prior saved final →
       Same final before) ∧
-  (rc = 0 → ∃ bs sig, wire x ws sk = some bs ∧
+  (rc = 0 → ∃ bs sig, wire x ws sk = some bs ∧ bs.size ≤ 300 ∧
     Same after (state before x ws sk) ∧
     ((next x ws).record sig).encode = .ok bs ∧
     EmitRecord.reference capacity used ((next x ws).record sig) = some (action used bs) ∧
@@ -115,13 +115,17 @@ theorem resume (room : full x ws = false) (space : 328 ≤ capacity - 24 - used)
       rcases outcomes (next x ws) sk with h | ⟨bs,h⟩
       · exact h.2
       · exact (bad (pub.1.trans (by rw [h];rfl))).elim
-    exact ⟨changed.trans empty,fun _ _ dec restore =>
+    have kept : Sequence (stateAt n base) (next x ws).seq := by
+      intro j hj
+      rw [(pub.2.1 bad).2 _ (by omega),staged _ (by omega),prepared,writeSeq,if_pos (by omega),
+        Nat.add_sub_cancel_left]
+    exact ⟨changed.trans empty,kept,fun _ _ dec restore =>
       reject_signature seq backup staged (pub.2.1 bad).2 dec restore⟩
   · intro zero
     obtain ⟨bs,_,sig,ok,small,_,_,_,_,encoded,_⟩ := pub.2.2 zero
     have yes : wire x ws sk = some bs := changed.trans (congrArg Prod.snd ok)
     rw [ok] at effect
-    refine ⟨bs,sig,yes,publication yes staged effect,encoded,action_fits space small encoded,?_⟩
+    refine ⟨bs,sig,yes,small,publication yes staged effect,encoded,action_fits space small encoded,?_⟩
     unfold EmitRecord.length EmitRecord.dataOffset
     omega
 

@@ -1394,6 +1394,10 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordChangeSequence": ("Change.Sequence.word", "Change.Sequence.kept", "Change.sequence_written",
+                             "Change.store_sequence", "Change.adjust_sequence"),
+    "RecordChangeTransaction": ("Change.no_action", "Change.Setter.rollback", "Change.Resume.undo",
+                                "Change.Resume.commit", "Change.Rejection.finish"),
     "RecordChangeTransfer": ("Change.Transfer.snapshot", "Change.Transfer.restore", "Change.direct_unique"),
     "RecordChangeCache": ("Change.cached", "Change.Cached.word", "Change.Cached.byte", "Change.Cached.size"),
     "RecordChangeCommit": ("Change.plan_public", "Change.reference_result", "Change.build_bytes", "Change.resume"),
@@ -1429,16 +1433,35 @@ RECORD_SHARED = {
     "RecordState": ("reference_eq", "signature_width", "size_precedence", "no_signature", "unchanged", "success", "outside", "record_length", "record_byte"),
 }
 CHANGE_HELPERS = {
+    "RecordChangeBranch": ("status_decoded", "status_effect"),
+    "RecordChangeDispatch": ("entry_pair", "endpoint_pair"),
+    "RecordChangePublish": ("Publication.run", "publish_pair"),
+    "RecordChangeRollback": ("copy_run", "copy_pair", "Copied.rollback"),
     "RecordChangeCopy": ("copy_completed",),
     "RecordChangePair": ("build_pair",),
     "RecordChangeUpdate": ("entry_completed", "endpoint_completed"),
     "RecordChangeEmit": ("cache", "emit_completed"),
 }
 CHANGE_CALLS = {
-    "arm64": {**CHANGE_HELPERS, "RecordChangeCode": ("decoded", "call_decoded", "call_effect")},
-    "x86_64": {**CHANGE_HELPERS, "RecordChangeCode": ("linked", "call_decoded", "call_effect")},
+    "arm64": {
+        **CHANGE_HELPERS,
+        "RecordChangeOpen": ("open_frame",),
+        "RecordChangeSave": ("Opened.at_save", "at_save", "AtSave.entry", "AtSave.snapshot", "saved", "save_pair"),
+        "RecordChangeCode": ("decoded", "call_decoded", "call_effect"),
+        "RecordChangeAdjust": ("adjust_reg", "adjust_store", "adjust_effect", "adjust_bytes"),
+    },
+    "x86_64": {
+        **CHANGE_HELPERS,
+        "RecordChangeOpen": ("open_decoded", "open_frame"),
+        "RecordChangeSave": ("Opened.at_save", "at_save", "AtSave.entry", "AtSave.snapshot", "saved", "save_pair"),
+        "RecordChangeCode": ("linked", "call_decoded", "call_effect"),
+        "RecordChangeAdjust": ("adjust_decoded", "adjust_effect", "adjust_bytes"),
+    },
     "riscv64": {
         **CHANGE_HELPERS,
+        "RecordChangeOpen": ("supported", "open_decoded", "open_frame"),
+        "RecordChangeSave": ("preserved", "at_save", "AtSave.entry", "AtSave.snapshot", "saved", "save_pair"),
+        "RecordChangeAdjust": ("adjust_decoded", "adjust_ready", "adjust_effect", "adjust_bytes"),
         "RecordChangeCode": ("image_bytes", "encoding_at", "decoded"),
         "RecordChangeCall": ("member", "location", "shape", "retired", "scheduled"),
     },
