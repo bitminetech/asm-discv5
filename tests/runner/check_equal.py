@@ -1431,6 +1431,10 @@ SIGNING_CALLS = {
         "Copy": ("CopyEdge.completed",)
     },
     "x86_64": {
+        "Fetch": ("image_pc", "decoded_positive", "linked_fetch_pc", "linked_pc", "copy_pc", "hash_local_pc", "sha_pc", "field_pc"),
+        "MacReturn": ("Away.append", "Away.sha", "Away.hash", "routine_pc", "Away.profile", "MacApart.local_run", "MacApart.key_run", "MacApart.finish_run", "MacApart.digest_run"),
+        "SignerReturn": ("Away.linked", "SignApart.earliest"),
+        "First": ("hash_earliest", "CopyReport.earliest", "Execution.first"),
         "PublicWrapper": ("plain_public", "parent_events", "entry_trace_public", "copy_setup_trace_public", "digest_setup_trace_public", "leave_public"),
         "Trace": ("linked_trace_access", "copy_trace_access", "linked_schedule_access", "combined_access", "CopyStage.paired"),
         "PublicCopies": ("CopyPrefix.paired_next",),
