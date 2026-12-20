@@ -1413,6 +1413,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSavedUpdate": ("saved_off", "Started.saved", "Saved.keep", "Saved.local_write", "Saved.record_write"),
         "RecordFinalUpdate": ("Produced.final_update",),
         "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
         "RecordBodyUpdate": ("ListRun.local_write", "AppendRun.local_write", "Seal.local_write"),
@@ -1470,6 +1471,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSavedUpdate": ("saved_off", "Started.saved", "Saved.keep", "Saved.local_write", "Saved.record_write"),
         "RecordFinalUpdate": ("Produced.final_update",),
         "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
         "RecordBodyUpdate": ("ListRun.local_write", "AppendRun.local_write", "Seal.local_write"),
@@ -1530,6 +1532,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSavedUpdate": ("saved_off", "saved_start", "Saved.keep", "Saved.local_write", "Saved.record_write"),
         "RecordFinalUpdate": ("Produced.final_update",),
         "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
         "RecordBodyUpdate": ("ListRun.local_write", "AppendRun.local_write", "Seal.local_write"),
