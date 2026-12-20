@@ -34,7 +34,7 @@ theorem scoped_run (grant : HashEntry layout p linked s m)
     (env : Policy layout p) (tick : Nat) (selected : s.reg 13 = 1) :
     ∃ v t events, ScopedRun layout p linked s env tick m events v ∧
       VirtualState layout v t ∧ SystemRegistersAgree m v ∧ RAMFrame p.ordinary m v ∧
-      HashReturn s t (hashReference s) ∧
+      HashReturn s t (hashReference s) ∧ Discv5.Reseed.RISCV64.SamePermission s t ∧
       ∀ q, outsideHash s q → t.mem.cells q = s.mem.cells q := by
   obtain ⟨v,t,events,ran,view,sys,ram,result,frame⟩ :=
     keccak_run grant (scopedKeccak linked s env tick) selected
@@ -42,7 +42,7 @@ theorem scoped_run (grant : HashEntry layout p linked s m)
     (hashReturnView_octet s t q).trans ((Crypto.ARM64.Imported.read8_of_cell q (frame q off)).trans
       (hashCallMemory_octet layout s s.mem q))
   obtain ⟨mapped,returned⟩ := hashView_result (hashReturnView_lift view) (hashReturnView_abi result) same
-  refine ⟨v,_,events,ran,mapped,sys,ram,returned,?_⟩
+  refine ⟨v,_,events,ran,mapped,sys,ram,returned,hashView_permissions _ _,?_⟩
   intro q off
   simp [hashView,off]
 
@@ -61,6 +61,8 @@ structure HashRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout) (
   selected : (digestCall l s).reg 13 = 1
   top : (digestCall l s).reg 2 + 112 = work
   link : (digestCall l s).reg 1 = linkedAddress l + 0x9c
+  perms : Discv5.Reseed.RISCV64.SamePermission (digestCall l s) t
+  outside : ∀ q, outsideHash (digestCall l s) q → t.mem.cells q = (digestCall l s).mem.cells q
   written : Hashed state work x s.mem t.mem
   pc : t.pc = linkedAddress l + 0x9c
   stack : t.reg 2 + 112 = work
@@ -76,11 +78,11 @@ theorem hash_run (body : AppendRun layout p l state work .content x [] u n plan 
     (env : Policy layout p) (tick : Nat) :
     ∃ w t seen, HashRun layout p l state work x s m env tick w t seen := by
   obtain ⟨_,_,_,back,sp,stateReg,count,src,size,dst,select,mem,buffer⟩ := body.digest code fit
-  obtain ⟨w,t,seen,run,view,sys,ram,returned,frame⟩ := scoped_run grant env tick select
+  obtain ⟨w,t,seen,run,view,sys,ram,returned,perms,frame⟩ := scoped_run grant env tick select
   obtain ⟨rc,value⟩ := digest_run returned select size fit buffer
   have top : (digestCall l s).reg 2 + 112 = work := by rw [sp];exact body.top
   refine ⟨w,t,seen,grant,run,view,sys,ram,HashNativeRun.nativeEffects run,src,size,dst,select,top,
-    back,?_,returned.returns.trans back,by rw [returned.sp];exact top,
+    back,perms,frame,?_,returned.returns.trans back,by rw [returned.sp];exact top,
     (returned.saved (9,16) (by decide +kernel) (by decide)).trans (stateReg.trans st),
     (returned.saved (18,24) (by decide +kernel) (by decide)).trans (count.trans len),rc⟩
   apply room.hashed fit body.result.prior

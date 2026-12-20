@@ -33,6 +33,7 @@ structure AppendRun (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
   back : link m = s.pc + 8
   transfer : Transfer layout p (bodyPC l kind) m u (bodyCall l kind s).mem (payload x) events plan tick
   result : Assembled kind state work x sig s.mem t.mem (t.reg 10)
+  memory : t.mem = s.mem.writeBytes (kind.cursor work (payload x).length) (payload x)
   view : VirtualState layout (applyHistory (during plan tick events.length).reverse u) t
   effects : NativeEffects m (applyHistory (during plan tick events.length).reverse u)
   sys : SystemRegistersAgree m u
@@ -71,8 +72,11 @@ theorem append_run (space : Space state work) (pos : ToAppend kind work x sig s.
   obtain ⟨u,events,mem,done,ram,written,next⟩ := loan.body view.ram plan tick space bound
     src dst size pos.size ready.prior ready.front
   obtain ⟨mapped,eff,sys,ip,sp,st,n,_⟩ := done.resume view ram
-  refine ⟨u,projectedCPU u mem,events,pc,top,src,dst,size,stack,back,done,?_,mapped,eff,sys,
+  refine ⟨u,projectedCPU u mem,events,pc,top,src,dst,size,stack,back,done,?_,?_,mapped,eff,sys,
     ip.trans back,sp.trans a.stack,st.trans a.state,n.trans a.count⟩
+  swap
+  · change mem = _
+    rw [written.effect,a.memory]
   apply written.assemble
   · rw [a.memory];intro _ _;rfl
   · rw [projected_reg,show readGpr u 10 = (u.regs.get? .x10).map id from rfl,next];rfl

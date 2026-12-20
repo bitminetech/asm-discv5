@@ -46,7 +46,7 @@ def outsideHash (s : CPU) (q : Address) :=
 noncomputable def hashView (s t : CPU) : CPU := by
   classical
   exact {t with mem := {t.mem with cells := fun q =>
-    if (outsideHash s q) then s.mem.cells q else t.mem.cells q}}
+    if (outsideHash s q) then s.mem.cells q else (s.mem.write8 q (t.mem.read8 q)).cells q}}
 
 theorem hashView_bytes (frame : ∀ q, outsideHash s q → t.mem.read8 q = s.mem.read8 q) (q : Address) :
     (hashView s t).mem.read8 q = t.mem.read8 q := by
@@ -55,8 +55,18 @@ theorem hashView_bytes (frame : ∀ q, outsideHash s q → t.mem.read8 q = s.mem
   · rw [frame q off]
     apply Crypto.ARM64.Imported.read8_of_cell
     simp [hashView,off]
-  · apply Crypto.ARM64.Imported.read8_of_cell
-    simp [hashView,off]
+  · simp [hashView,off,Arm64.Memory.read8,Arm64.Memory.write8]
+
+theorem hashView_permissions (s t : CPU) : Discv5.Reseed.RISCV64.SamePermission s (hashView s t) := by
+  classical
+  intro q
+  by_cases off : outsideHash s q
+  · simp [hashView,off,Arm64.Memory.perm]
+  cases h : s.mem.cells q with
+  | none => simp [hashView,off,Arm64.Memory.perm,Arm64.Memory.write8,Arm64.Memory.rawPerm,h]
+  | some pair =>
+    obtain ⟨opt,byte⟩ := pair
+    cases opt <;> simp [hashView,off,Arm64.Memory.perm,Arm64.Memory.write8,Arm64.Memory.rawPerm,h,Arm64.Perm.rwx]
 
 theorem hashView_result (view : VirtualState layout v t) (done : HashReturn s t (hashReference s))
     (frame : ∀ q, outsideHash s q → t.mem.read8 q = s.mem.read8 q) :

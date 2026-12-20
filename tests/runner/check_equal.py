@@ -1508,6 +1508,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordRoute": ("Ready.header", "Ready.body"),
+        "RecordDispatch": ("Ready.dispatch", "ListRun.ready", "AppendRun.ready"),
         "RecordStartRun": ("start_record", "Started.payload"),
         "RecordMeasure": ("encode_payload",),
         "RecordLoopFrame": ("FieldRun.state_kept", "Round.state_kept", "Rounds.state_kept"),
@@ -1516,7 +1518,7 @@ RECORD_CALLS = {
         "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordScopedHash": ("scoped_run", "hash_run", "HashRun.public"),
         "RecordKeccak": ("hash_target", "keccakSteps_actual", "keccakSteps_public", "keccak_contiguous", "keccak_public_runs"),
-        "RecordHashRun": ("keccak_frame", "hashView_bytes", "hashView_result", "digest_loans", "keccak_run"),
+        "RecordHashRun": ("keccak_frame", "hashView_bytes", "hashView_permissions", "hashView_result", "digest_loans", "keccak_run"),
         "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("HeaderPosition.authority", "list_run", "ListRun.public"),
         "RecordAppend": ("append_run", "AppendRun.public"),
