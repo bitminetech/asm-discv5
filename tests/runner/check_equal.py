@@ -1240,6 +1240,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                             f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered",
                             f"Proofs.Discv5DeriveKeys{isa.upper()}PeerTrace",
                             f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered_pair",
+                            f"ImportedProofs.Secp256k1Sign.Launch{isa.upper()}",
+                            f"Discv5.IDSign.{isa.upper()}.launch_pair",
+                            f"ImportedProofs.Secp256k1Sign.Setup{isa.upper()}",
+                            f"Discv5.IDSign.{isa.upper()}." + ("scheduled" if isa == "riscv64" else "dispatch"),
                             f"ImportedProofs.Secp256k1Sign.Entry{isa.upper()}",
                             f"Discv5.IDSign.{isa.upper()}." + ("open_frame" if isa == "arm64" else "entry_effect"),
                             f"ImportedProofs.Secp256k1Sign.Hash{isa.upper()}",
@@ -1366,7 +1370,7 @@ def identity_support_plan(trusted, registered):
                                "SupplierPublish", "SupplierMemory", "WrapperInput", "Payload"))
     shared.add("Models.Discv5IDSign")
     for isa in active:
-        for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash"):
+        for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash", "Setup", "Launch"):
             groups[isa].add(f"ImportedProofs.Secp256k1Sign.{prefix}{isa.upper()}")
     for module in shared:
         source = trusted / "lean" / module_path(module)
