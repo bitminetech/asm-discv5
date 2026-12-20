@@ -1418,6 +1418,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordPlatform": ("ListRun.platform", "AppendRun.platform", "HashRun.platform", "Front.platform", "Produced.platform", "Publication.platform", "RecordTail.platform", "status_platform", "Execution.platform"),
+        "RecordLeafPlatform": ("uint_platform", "header_platform", "bytes_platform", "Transfer.platform", "child_platform", "branch_platform", "FieldRun.platform", "Rounds.platform", "PayloadRun.platform"),
         "RecordConfidential": ("Resources.observed",),
         "RecordObserved": ("Observed.execution",),
         "RecordClosing": ("RecordTail.closing",),
