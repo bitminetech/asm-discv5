@@ -1,4 +1,4 @@
-import ImportedProofs.Secp256k1Sign.Changes
+import Reference.Discv5RecordChange
 import Reference.Discv5IDVerify
 import Reference.Discv5IDSign
 import Reference.Discv5DeriveKeys
@@ -202,8 +202,20 @@ private def steps (label : String) (c : Cursor) : Except String (Nat × Cursor) 
     | none =>
       unless status == 3 && record.size == 0 do throw s!"{label}/{i}: invalid-event result differs"
     | some entries =>
-      let .ok (after,out) := change current d entries | throw s!"{label}/{i}: signing failed"
-      unless status == 0 && record == out.getD .empty do throw s!"{label}/{i}: changed ENR differs"
+      let (after,out) := Discv5.RecordChange.reference current d entries 0
+      unless status == 0 do throw s!"{label}/{i}: change status differs"
+      match out with
+      | none =>
+        -- The fixtures exercise table and size rejections with valid signing keys.
+        let .ok (_,none) := change current d entries | throw s!"{label}/{i}: unexpected signing failure"
+        unless record.size == 0 && after.seq == current.seq && after.entries == current.entries do
+          throw s!"{label}/{i}: rejected change did not roll back"
+      | some emitted =>
+        let n := (24 + record.size + 7) / 8 * 8
+        let r := emitted.reservation
+        unless record.size > 0 && record.size ≤ 300 && record == emitted.encoding &&
+            r.kind == 5 && r.offset == 24 && r.length == n && r.usedAfter == n &&
+            after.seq == current.seq + 1 do throw s!"{label}/{i}: changed ENR action differs"
       current := after
   return (n,cursor)
 

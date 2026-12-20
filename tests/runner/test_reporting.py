@@ -76,6 +76,7 @@ class Reporting(unittest.TestCase):
                 self.assertIn("ImportedProofs.Secp256k1Sign." + part, modules)
             self.assertIn("ImportedProofs.Secp256k1Sign.WrapperInput", modules)
             self.assertIn("Reference.Discv5RecordBuild", modules)
+            self.assertIn("Reference.Discv5RecordChange", modules)
             self.assertIn("Proofs.Discv5RecordBuild", modules)
             for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
                          "Bridge", "Record", "Changes", "Outcome", "Selection",

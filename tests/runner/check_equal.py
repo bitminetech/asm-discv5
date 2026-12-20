@@ -853,7 +853,8 @@ def check_context(args, claims):
              "lean/Models/Discv5RecordBuild.lean", "lean/Models/Discv5RecordChange.lean",
              "lean/Models/Discv5OnWhoareyou.lean", ":(glob)lean/Proofs/Discv5OnWhoareyou*Draw.lean",
              "lean/Reference/Discv5IDSign.lean", "lean/ImportedProofs/Secp256k1Sign",
-             "lean/Reference/Discv5RecordBuild.lean", "lean/Proofs/Discv5RecordBuild.lean",
+             "lean/Reference/Discv5RecordBuild.lean", "lean/Reference/Discv5RecordChange.lean",
+             "lean/Proofs/Discv5RecordBuild.lean",
              "tests/runner/check_message_decrypt_arm64.py", "tests/runner/check_message_decrypt_x86.py",
              "tests/runner/check_send_whoareyou_arm64_images.py", "tests/runner/check_send_whoareyou_x86_images.py",
              "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
@@ -1393,6 +1394,10 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordChangeTransfer": ("Change.Transfer.snapshot", "Change.Transfer.restore", "Change.direct_unique"),
+    "RecordChangeCache": ("Change.cached", "Change.Cached.word", "Change.Cached.byte", "Change.Cached.size"),
+    "RecordChangeCommit": ("Change.plan_public", "Change.reference_result", "Change.build_bytes", "Change.resume"),
+    "RecordChangeSetter": ("Change.Setter.single", "Change.Setter.table", "Change.Setter.accepted", "Change.Setter.rejected"),
     "RecordChangeJournal": ("Change.Snapshot.restore", "Change.reject_table", "Change.reject_signature", "Change.publication", "Change.failure"),
     "RecordChangeResult": ("Change.ethlib_change", "Change.full_rollback", "Change.failed_rollback", "Change.signed_record", "Change.action_fits"),
     "RecordChangeTable": ("Change.singleton", "Change.table_preserved", "Change.byte_table", "Change.Request.valid_writes", "Change.increment", "Change.undo"),
@@ -1423,10 +1428,17 @@ RECORD_SHARED = {
     "RecordLoop": ("prefix_zero", "prefix_end", "prefix_rest", "prefix_bound", "prefix_next", "iteration", "encode_loop", "plan_public", "plan_bound"),
     "RecordState": ("reference_eq", "signature_width", "size_precedence", "no_signature", "unchanged", "success", "outside", "record_length", "record_byte"),
 }
+CHANGE_HELPERS = {
+    "RecordChangeCopy": ("copy_completed",),
+    "RecordChangePair": ("build_pair",),
+    "RecordChangeUpdate": ("entry_completed", "endpoint_completed"),
+    "RecordChangeEmit": ("cache", "emit_completed"),
+}
 CHANGE_CALLS = {
-    "arm64": {"RecordChangeCode": ("decoded", "call_decoded", "call_effect")},
-    "x86_64": {"RecordChangeCode": ("linked", "call_decoded", "call_effect")},
+    "arm64": {**CHANGE_HELPERS, "RecordChangeCode": ("decoded", "call_decoded", "call_effect")},
+    "x86_64": {**CHANGE_HELPERS, "RecordChangeCode": ("linked", "call_decoded", "call_effect")},
     "riscv64": {
+        **CHANGE_HELPERS,
         "RecordChangeCode": ("image_bytes", "encoding_at", "decoded"),
         "RecordChangeCall": ("member", "location", "shape", "retired", "scheduled"),
     },
@@ -2010,7 +2022,8 @@ def identity_support_plan(trusted, registered):
         for isa in owners:
             groups[isa].add(f"Proofs.{source.stem}")
     # The signing vectors use the identity and record references.
-    shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild", "Proofs.Discv5RecordBuild"))
+    shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild",
+                   "Reference.Discv5RecordChange", "Proofs.Discv5RecordBuild"))
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
                   for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
                                "Bridge", "Record", "Changes", "Outcome", "Selection",

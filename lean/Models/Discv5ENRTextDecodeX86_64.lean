@@ -321,7 +321,7 @@ structure Access where
 def observe (i : Instr) (s : Cpu) : Access :=
   let atAddr (ea : Ea) := ea.addr s (s.rip + BitVec.ofNat 64 i.len)
   ⟨s.rip,i.len, (match i.op with
-    | .bin .cmp w (.mem ea) _ | .mov w _ (.mem ea) => some (atAddr ea, w.bytes)
+    | .bin .cmp width (.mem ea) _ | .mov width _ (.mem ea) => some (atAddr ea, width.bytes)
     | .movx .zero .d .b _ (.mem ea) => some (atAddr ea, 1)
     | .pop .q _ | .ret => some (s.regs.rsp, 8)
     | _ => none), match i.op with

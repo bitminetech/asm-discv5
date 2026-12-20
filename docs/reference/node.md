@@ -3114,6 +3114,13 @@ discv5_record_change(scratch, event) -> nothing
 - Sets the entries, adds 1 to the sequence number, signs the record again, and adds a RECORD action.
 - Restores the complete entry table and sequence number on a full table, oversized record or signing failure. These outcomes preserve the signed record and produce no RECORD action.
 
+The caller validates the event and reserves at least 328 bytes after the
+action buffer header and any prior actions. The
+[Lean reference](../../lean/Reference/Discv5RecordChange.lean) takes the
+number of action bytes already used. A successful update appends one
+8-byte-aligned RECORD containing the new signed ENR. A rejected update
+leaves the action cursor unchanged.
+
 ### Function never
 
 - Makes an OS call.
