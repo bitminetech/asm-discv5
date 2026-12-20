@@ -1417,6 +1417,9 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSignSchedule": ("schedule_readable", "sign_pair_readable"),
+        "RecordSignSerial": ("rejected_rights", "serial_pair"),
+        "RecordSignOutput": ("return_reads", "output_rights"),
         "RecordTailEntry": ("AfterAssets.updated", "AfterAssets.octet_entry", "AfterAssets.body_entry", "Resumption.tail"),
         "RecordPublishEntry": ("PublicationAssets.updated", "PublicationAssets.loan"),
         "RecordContentEntry": ("SignGrant.buffer_access", "PayloadRun.enclose"),
