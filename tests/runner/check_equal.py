@@ -1409,6 +1409,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("list_run", "ListRun.public"),
         "RecordAppend": ("append_run", "AppendRun.public"),
         "RecordExit": ("pop_effect", "exit_effect"),
@@ -1448,6 +1449,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("list_return", "list_run", "ListRun.public"),
         "RecordAppend": ("append_return", "append_run", "AppendRun.public"),
         "RecordExit": ("leave_effect", "exit_ops"),
@@ -1490,6 +1492,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordContent": ("ListRun.append_content", "AppendRun.digest"),
         "RecordListRun": ("HeaderPosition.authority", "list_run", "ListRun.public"),
         "RecordAppend": ("append_run", "AppendRun.public"),
         "RecordExit": ("exit_ops", "exit_effect"),
