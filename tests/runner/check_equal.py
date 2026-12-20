@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordSpace": ("offset_nat", "offset_in", "Space.away", "Space.kept", "window_slice", "part_source", "Space.field_regions"),
     "RecordResult": ("StateEffect.surround", "Buffer.of_bytes", "early_result", "signer_failed", "signer_output", "signed_result", "too_long", "commit_result"),
     "RecordPublication": ("Buffer.byte", "StateKept.failed", "published_effect"),
     "RecordDigest": ("Buffer.packed", "content_digest"),
@@ -1401,6 +1402,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordWindow": ("FieldArgs.position", "FieldPosition.sizes", "FieldPosition.entry", "FieldPosition.run"),
+        "RecordArgs": ("table_effect", "read_length", "field_args"),
         "RecordHash": ("digest_run",),
         "RecordWrite": ("EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
         "RecordHeader": ("encode_header", "header_trace"),
@@ -1415,6 +1418,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordWindow": ("FieldPosition.sizes", "FieldPosition.entry", "FieldPosition.run"),
         "RecordHash": ("digest_run",),
         "RecordWrite": ("write_projection", "EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
         "RecordHeader": ("encode_header", "header_trace"),
@@ -1429,6 +1433,7 @@ RECORD_CALLS = {
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordWindow": ("FieldPosition.bytes", "FieldPosition.entry", "FieldPosition.run"),
         "RecordHash": ("digest_reference", "digest_run", "digest_native"),
         "RecordWrite": ("Exclusive.tail", "store_projection", "copy_projection", "EncodedSequence.project", "EncodedHeader.project", "EncodedField.project"),
         "RecordHeader": ("encode_header", "header_trace"),
