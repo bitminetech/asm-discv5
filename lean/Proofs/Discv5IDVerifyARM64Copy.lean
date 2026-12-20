@@ -1,9 +1,23 @@
-import Proofs.Discv5IDVerifyARM64Input
+import Proofs.Discv5IDVerifyARM64Native
+import Proofs.Discv5IDVerifyOctets
 
 namespace Discv5.IDVerify.ARM64
 
 open Arm64
 open AES128GHASH.RV64 (octets)
+
+open Crypto.ARM64.Imported (memoryBytes32)
+
+theorem digest_octets {m : Memory} {p : BitVec 64} {digest : Vector UInt8 32}
+    (known : memoryBytes32 m p = digest.map UInt8.toBitVec) :
+    octets m p 32 = digest.toList := by
+  apply List.ext_getElem
+  · simp [octets]
+  · intro i hi hj
+    have fit : i < 32 := by simpa using hj
+    have byte := congrArg (fun v : Vector (BitVec 8) 32 => v[i]) known
+    simp only [memoryBytes32, Vector.getElem_ofFn, Vector.getElem_map] at byte
+    simp [octets, byte, UInt8.ofBitVec_toBitVec]
 
 theorem octets_getElem (m : Memory) (p : BitVec 64) (n i : Nat) (fit : i < n) :
     (octets m p n)[i]'(by simpa [octets] using fit) =

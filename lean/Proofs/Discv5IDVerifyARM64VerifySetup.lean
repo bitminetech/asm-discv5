@@ -1,4 +1,5 @@
 import Proofs.Discv5IDVerifyARM64DigestRun
+import Proofs.Discv5IDVerifyARM64Return
 
 namespace Discv5.IDVerify.ARM64
 

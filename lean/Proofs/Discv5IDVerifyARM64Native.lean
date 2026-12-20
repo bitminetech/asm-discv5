@@ -1,7 +1,6 @@
 import Proofs.Discv5IDVerifyARM64Calls
 import Proofs.Discv5IDVerifyReference
 import Equal.Discv5HashARM64
-import ImportedProofs.Secp256k1Verify.ARM64.Baseline
 
 namespace Discv5.IDVerify.ARM64
 

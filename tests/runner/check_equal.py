@@ -1354,6 +1354,9 @@ SIGNING_CALLS = {
         "Call": ("call_decoded", "call_effect")
     },
     "riscv64": {
+        "DigestBoundary": ("hash_return_digest_octets", "hash_boundary"),
+        "DigestCall": ("hash_boundary_scoped",),
+        "HashRun": ("Edge.entry_preserves_register", "hash_from_parent"),
         "ArgumentGrants": ("argument_fetch_of_loaded",),
         "Arguments": ("Edge.argument_ops", "Edge.arguments_effect"),
         "Block": ("local_path_of_prefixes", "local_path_of_indexed", "fold_projected_ops"),

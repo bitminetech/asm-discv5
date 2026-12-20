@@ -60,7 +60,7 @@ structure HashLoad (outer : TranslatedMemory) (ordinary : Addr → Prop) (placem
   digest : ∀ native, RawDigestLoans (hashLayout outer s) ordinary linked s native
   output : ∀ i : Fin 32, outer.observed (s.reg 12 + BitVec.ofNat 64 i.val)
 
-theorem HashLoad.admit {outer : TranslatedMemory} {ordinary : Addr → Prop} {placement : Placement}
+theorem HashLoad.nativeEntry {outer : TranslatedMemory} {ordinary : Addr → Prop} {placement : Placement}
     {linked : LinkedImage} {entered native : RegisterMachine} {initial s : CPU}
     (loader : HashLoad outer ordinary placement linked entered initial s)
     (entry : VirtualState outer native s)

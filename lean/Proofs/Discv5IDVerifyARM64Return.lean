@@ -1,4 +1,4 @@
-import Proofs.Discv5IDVerifyARM64Copy
+import Proofs.Discv5IDVerifyARM64Input
 
 namespace Discv5.IDVerify.ARM64
 

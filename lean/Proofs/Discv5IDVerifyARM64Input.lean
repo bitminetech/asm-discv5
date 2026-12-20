@@ -1,4 +1,5 @@
-import Proofs.Discv5IDVerifyARM64Native
+import Proofs.Discv5IDVerifyARM64Copy
+import ImportedProofs.Secp256k1Verify.ARM64.Baseline
 
 namespace Discv5.IDVerify.ARM64
 
@@ -44,17 +45,6 @@ theorem verify_input_of_octets (s : State) :
     Secp256k1Verify.ARM64.inputHash, Secp256k1Verify.ARM64.inputR,
     Secp256k1Verify.ARM64.inputS, tail, key, r, signatureS]
   rw [show 33 = 32 + 1 from rfl, octets_head]
-
-theorem digest_octets {m : Memory} {p : BitVec 64} {digest : Vector UInt8 32}
-    (known : memoryBytes32 m p = digest.map UInt8.toBitVec) :
-    octets m p 32 = digest.toList := by
-  apply List.ext_getElem
-  · simp [octets]
-  · intro i hi hj
-    have fit : i < 32 := by simpa using hj
-    have byte := congrArg (fun v : Vector (BitVec 8) 32 => v[i]) known
-    simp only [memoryBytes32, Vector.getElem_ofFn, Vector.getElem_map] at byte
-    simp [octets, byte, UInt8.ofBitVec_toBitVec]
 
 theorem linked_verify_input (input : Input) (s : State)
     (key : octets s.mem (s.readReg64 .x0) 33 = input.publicKey.toList)

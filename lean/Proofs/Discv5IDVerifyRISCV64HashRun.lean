@@ -90,7 +90,7 @@ theorem hash_from_parent (linked : LinkLayout)
   let hash := hashEntry linked (Edge.digest.prepare s)
   have scopedView : VirtualState layout child (hashCallView layout hash hash) :=
     hash_scope_view.mp (hashCallView_project projected)
-  have admitted := loader.admit scopedView (sys.trans stable) (hashCallView_permissions stableRights) (ram.trans frame)
+  have admitted := loader.nativeEntry scopedView (sys.trans stable) (hashCallView_permissions stableRights) (ram.trans frame)
   obtain ⟨final, events, out, ran, resultView, system, ramStable, permissions, result, gp, tp, digest, preserve, eager⟩ :=
     hash_boundary_scoped admitted schedule sha preimage observed
   refine ⟨ready, child, final, events, out, setup, call, branchSeen, (Discv5.Reseed.RISCV64.applyPeer_effects _ _).trans branchEffects, ran, resultView, sys.trans (stable.trans system),
