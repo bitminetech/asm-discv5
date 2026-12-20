@@ -1418,6 +1418,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSafety": ("Observed.safe", "Observed.race_free", "Observed.no_effects"),
         "RecordWrapperCoverage": ("Opening.covered", "Observed.covered"),
         "RecordFrameCoverage": ("incoming_covered", "ReturnPath.covered"),
         "RecordSiteCoverage": ("Front.covered", "Produced.covered", "SignRetired.covered", "Produced.release_covered", "Closing.covered"),
@@ -1542,6 +1543,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSafety": ("Observed.safe", "Observed.race_free", "Observed.no_effects"),
         "RecordWrapperCoverage": ("Opening.covered", "Observed.covered"),
         "RecordFrameCoverage": ("pushed_view", "popped_view", "stack_view", "leave_view", "incoming_covered", "ReturnPath.covered"),
         "RecordSiteCoverage": ("Front.covered", "Produced.covered", "SignRetired.covered", "Produced.release_covered", "Closing.covered"),
