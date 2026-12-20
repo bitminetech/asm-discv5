@@ -43,7 +43,7 @@ class Reporting(unittest.TestCase):
                 for suffix in ("Supplier", "PeerTrace"):
                     name = f"Proofs.Discv5DeriveKeys{target.upper()}{suffix}"
                     self.assertEqual(name in modules, target == isa)
-                for prefix in ("Supplier", "Wrapper", "Path", "Status"):
+                for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash"):
                     module = f"ImportedProofs.Secp256k1Sign.{prefix}{target.upper()}"
                     self.assertEqual(module in modules, target == isa)
             self.assertIn("Proofs.Discv5IDVerifySupplierPublic", modules)
@@ -55,7 +55,7 @@ class Reporting(unittest.TestCase):
             for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
                          "Bridge", "Record", "Changes", "Outcome", "Selection",
                          "SupplierCurve", "SupplierNonce", "SupplierScan", "SupplierResult",
-                         "SupplierPublish", "SupplierMemory"):
+                         "SupplierPublish", "SupplierMemory", "Payload"):
                 self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
 
     def test_identity_vectors_require_local_record_inputs(self):
