@@ -1414,6 +1414,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
         "RecordSavedSign": ("Issued.saved",),
         "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
         "RecordSavedUpdate": ("saved_off", "Started.saved", "Saved.keep", "Saved.local_write", "Saved.record_write"),
@@ -1474,6 +1475,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
         "RecordSavedSign": ("Issued.saved",),
         "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
         "RecordSavedUpdate": ("saved_off", "Started.saved", "Saved.keep", "Saved.local_write", "Saved.record_write"),
@@ -1537,6 +1539,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordPayloadRun": ("Started.run_payload", "PayloadRun.public", "PayloadRun.outcome", "PayloadRun.reject"),
         "RecordSavedSign": ("Issued.saved",),
         "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
         "RecordSavedUpdate": ("saved_off", "saved_start", "Saved.keep", "Saved.local_write", "Saved.record_write"),
