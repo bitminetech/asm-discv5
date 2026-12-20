@@ -47,7 +47,7 @@ class Reporting(unittest.TestCase):
                 for suffix in ("Supplier", "PeerTrace"):
                     name = f"Proofs.Discv5DeriveKeys{target.upper()}{suffix}"
                     self.assertEqual(name in modules, target == isa)
-                for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash", "Setup", "Launch", "Return", "Loan"):
+                for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash", "Setup", "Launch", "Return", "Loan", "Keep"):
                     module = f"ImportedProofs.Secp256k1Sign.{prefix}{target.upper()}"
                     self.assertEqual(module in modules, target == isa)
             self.assertIn("Proofs.Discv5IDVerifySupplierPublic", modules)
