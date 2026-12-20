@@ -670,6 +670,9 @@ class Reporting(unittest.TestCase):
                                 {c["function"] for c in children})
                 find_native, _, find_graph = check["IMPORTED"]["encode_plan"](
                     ROOT, isa, message=True, reply=True, nodes=True, pack=True, on_findnode=True)
+                for native_modules, caller_graph in ((pong_native, pong_graph), (find_native, find_graph)):
+                    self.assertIn("Proofs.Discv5ItemUIntEthLib", caller_graph)
+                    self.assertNotIn("Proofs.Discv5ItemUIntEthLib", native_modules)
                 self.assertIn(find["expectedModule"], find_graph)
                 self.assertNotIn(find["proofModule"], find_graph)
                 self.assertIn(f"Equal.Discv5NodesPack{isa.upper()}", find_graph)

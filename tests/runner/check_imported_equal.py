@@ -1609,7 +1609,10 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
     supplier = set()
     graph = {}
     todo = [f"Requirements.Discv5PacketEncode{arch}", f"ImportedProofs.Discv5PacketEncode.{arch}RunEnd"]
-    joint = set()
+    # Scalar and LoadBE are rebuilt against the ordinary byte reader in
+    # EthLibPacket. Recompile their equivalence proof in that environment
+    # even in a packet-only job with no authenticated record provider.
+    joint = {"Proofs.Discv5ItemUIntEthLib"} if on_findnode or on_pong or on_nodes else set()
     if handshake:
         if not (dispatch and on_nodes):
             raise ValueError("OnHandshake needs the joint record and handler providers")
@@ -1649,7 +1652,6 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
                      for name in ("RequestEnd", "NodesRecord", "ENRDecode"))
         native.update(f"Equal.Discv5{name}{arch}" for name in ("MsgField", "ItemUInt", "LoadBE", "RequestMatch"))
         native.add("Proofs.Discv5LoadBE")
-        joint.add("Proofs.Discv5ItemUIntEthLib")
     if on_pong:
         if not request_end:
             raise ValueError("OnPong needs the RequestEnd provider")
@@ -1927,7 +1929,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     subprocess.run(lean_command + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                    str(generated)], check=True)
     if encoder:
-        if reply or record_path is not None:
+        if reply or ping or on_findnode or on_pong or record_path is not None:
             translated = root / "reply-scalar"
             relative = reply_scalar_source(trusted, translated)
             subprocess.run(lean_command + ["-R", str(translated), "-o", str((mixed / relative).with_suffix(".olean")),
