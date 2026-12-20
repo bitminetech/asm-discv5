@@ -6255,6 +6255,146 @@
       "proofModule": "Equal.Discv5ENRDecodeRISCV64"
     },
     {
+      "function": "discv5_id_sign",
+      "isa": "arm64",
+      "macosSymbol": "_discv5_id_sign",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 184,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 64
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 76
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 88
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 100
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 120
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "module": "ImportedProofs.Secp256k1Sign.LaunchARM64",
+        "theorem": "Discv5.IDSign.ARM64.launch_pair",
+        "requirements": "Crypto.Secp256k1.Sign.ARM64.secp256k1_sign.requirements",
+        "publicTheorem": "Crypto.Secp256k1.Sign.ARM64.Invocation.paired",
+        "referenceTheorem": "Discv5.IDSign.ARM64.Launch.resumed",
+        "symbol": "crypto_secp256k1_sign",
+        "abi": "aapcs64",
+        "offset": 136,
+        "textSHA256": "2a267829b6a674eb745f4f8cfc5117834a9cd12437bd71f737ad813f9b9ea4fa"
+      },
+      "document": "handshake.md",
+      "expectedModule": "Requirements.Discv5IDSignARM64",
+      "requirements": "ARM64.discv5_id_sign.requirements",
+      "proofModule": "Equal.Discv5IDSignARM64"
+    },
+    {
+      "function": "discv5_id_sign",
+      "isa": "x86_64",
+      "macosSymbol": "_discv5_id_sign",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 1,
+      "executableExtent": 171,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 47
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 63
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 79
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 95
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 118
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "module": "ImportedProofs.Secp256k1Sign.LaunchX86_64",
+        "theorem": "Discv5.IDSign.X86_64.launch_pair",
+        "requirements": "Crypto.Secp256k1.Sign.X86_64.secp256k1_sign.requirements",
+        "publicTheorem": "Crypto.Secp256k1.Sign.X86_64.Invocation.paired",
+        "referenceTheorem": "Discv5.IDSign.X86_64.Launch.resumed",
+        "symbol": "crypto_secp256k1_sign",
+        "abi": "sysv-amd64",
+        "offset": 137,
+        "textSHA256": "1391fe088631f632dfcc1f4a7d8d5706943bf25f83212583559ae9466b88385c"
+      },
+      "document": "handshake.md",
+      "expectedModule": "Requirements.Discv5IDSignX86_64",
+      "requirements": "X86_64.discv5_id_sign.requirements",
+      "proofModule": "Equal.Discv5IDSignX86_64"
+    },
+    {
+      "function": "discv5_id_sign",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 138,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 46
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 56
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 66
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 76
+        },
+        {
+          "function": "discv5_hash",
+          "offset": 90
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "module": "ImportedProofs.Secp256k1Sign.LaunchRISCV64",
+        "theorem": "Discv5.IDSign.RISCV64.launch_pair",
+        "requirements": "Crypto.Secp256k1.Sign.RISCV64.secp256k1_sign.requirements",
+        "publicTheorem": "Crypto.Secp256k1.Sign.RISCV64.Invocation.paired",
+        "referenceTheorem": "Discv5.IDSign.RISCV64.Launch.resumed",
+        "symbol": "crypto_secp256k1_sign",
+        "abi": "rv64gc-lp64d",
+        "offset": 100,
+        "textSHA256": "2b11d06e859397c988a3ebc4a588370f0ce2df9a31b0f8815e1e8a8faa452e74"
+      },
+      "document": "handshake.md",
+      "expectedModule": "Requirements.Discv5IDSignRISCV64",
+      "requirements": "RISCV64.discv5_id_sign.requirements",
+      "proofModule": "Equal.Discv5IDSignRISCV64"
+    },
+    {
       "function": "discv5_id_verify",
       "isa": "arm64",
       "macosSymbol": "_discv5_id_verify",

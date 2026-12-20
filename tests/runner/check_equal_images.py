@@ -289,6 +289,8 @@ def bind_local_calls(checked, expected, registry):
                         if kind == "archive" and isa == "riscv64" and imports["identity_import"](registry["imported_call"](claim)):
                             if registry["imported_call"](claim) == imports["DERIVE"]["riscv64"]:
                                 call_offset = imports["DERIVE_CHECK"]["archive_site"](isa, offset)
+                            elif registry["imported_call"](claim) == imports["SIGN"]["riscv64"]:
+                                call_offset = imports["SIGN_CHECK"]["UNRELAXED"][offset]
                             elif registry["imported_call"](claim) == imports["ENR_RV"]:
                                 call_offset = imports["ENR_RV_CHECK"]["UNRELAXED"][offset]
                             else:
@@ -895,7 +897,7 @@ def macos_send_unwind(binary, address, extent, isa, *, receive=False):
 
 
 def verify(build, claims, modeled, modeled_data=None, imported_source=None, keccak_source=None,
-           riscv_source=None, gcm_source=None, ctr_sources=None, identity_supplier=None, encoder_sources=None):
+           riscv_source=None, gcm_source=None, ctr_sources=None, identity_supplier=None, encoder_sources=None, signing_exports=None):
     here = Path(__file__).parent
     tools = runpy.run_path(str(here / "check_byte_helper_images.py"))
     registry = runpy.run_path(str(here / "check_equal.py"))
@@ -935,7 +937,12 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             local = {call["function"] for call in claim.get("localCalls", ())}
             if actual != {leaf["symbol"] for leaf in leaves} | local:
                 raise ValueError(f"{fn}: built calls differ from the registered imports")
-            if spec in support["DERIVE"].values():
+            if spec in support["SIGN"].values():
+                if identity_supplier is None or isa not in (signing_exports or {}):
+                    raise ValueError("missing pinned IDSign image export or supplier")
+                artifacts = support["SIGN_CHECK"]["check_registered"](
+                    build, body, identity_supplier, signing_exports[isa], isa)
+            elif spec in support["DERIVE"].values():
                 if identity_supplier is None:
                     raise ValueError("missing pinned DeriveKeys proof provider")
                 artifacts = support["DERIVE_CHECK"]["check_registered"](
@@ -1300,6 +1307,7 @@ if __name__ == "__main__":
     parser.add_argument("--riscv-source", type=Path)
     parser.add_argument("--gcm-source", type=Path)
     parser.add_argument("--identity-supplier", type=Path)
+    parser.add_argument("--signing-images", nargs=2, action="append", default=[])
     parser.add_argument("--encoder-source", nargs=3, action="append", metavar=("ISA", "SOURCE", "EXPORTS"),
                         default=[])
     parser.add_argument("--ctr-source", nargs=2, action="append", metavar=("ISA", "PATH"), default=[])
@@ -1311,5 +1319,6 @@ if __name__ == "__main__":
         records = verify(args.build, claims, args.modeled, args.modeled_data,
                          args.imported_source, args.keccak_source, args.riscv_source, args.gcm_source,
                          {isa: Path(path) for isa, path in args.ctr_source}, args.identity_supplier,
-                         {isa: (Path(src), Path(exports)) for isa, src, exports in args.encoder_source})
+                         {isa: (Path(src), Path(exports)) for isa, src, exports in args.encoder_source},
+                         {isa: Path(path) for isa, path in args.signing_images})
     print(json.dumps(records))

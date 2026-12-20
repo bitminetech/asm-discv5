@@ -157,6 +157,29 @@ class Reporting(unittest.TestCase):
             run.assert_called_once()
             self.assertEqual(run.call_args.args[0][-3:], list(map(str, paths)))
 
+    def test_id_sign_owns_pinned_callees_and_layout(self):
+        registered = check["read_claims"](ROOT)
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            group = check["scoped_claims"](registered, scope)
+            (claim, deps), = [(c, d) for c, d in check["proof_order"](group)
+                              if c["function"] == "discv5_id_sign"]
+            self.assertEqual(claim, check["IMPORTED"]["SIGN_CHECK"]["registration"](isa))
+            self.assertNotIn(claim, check["owned_claims"](registered, isa))
+            self.assertEqual({c["function"] for c in deps}, {"discv5_copy", "discv5_hash"})
+            spec = check["imported_call"](claim)
+            self.assertTrue(check["IMPORTED"]["identity_import"](spec))
+            self.assertEqual(spec["symbol"], "crypto_secp256k1_sign")
+            for altered in (dict(claim, localCalls=claim["localCalls"][1:]),
+                            dict(claim, executableExtent=claim["executableExtent"] - 1),
+                            dict(claim, importedCall=dict(spec, revision="0" * 40)),
+                            dict(claim, importedCall=dict(spec, offset=0)),
+                            dict(claim, importedCall=dict(spec, publicTheorem=spec["theorem"])),
+                            dict(claim, importedCall=dict(spec, textSHA256="0" * 64))):
+                with self.assertRaises(ValueError):
+                    check["imported_call"](altered)
+            with self.assertRaises(ValueError):
+                check["IMPORTED"]["check_receipt"]("linux-" + isa, {}, spec)
+
     def test_derive_keys_requires_all_six_calls_in_the_identity_scope(self):
         registered = check["read_claims"](ROOT)
         for scope, isa in check["IDENTITY_SCOPES"].items():

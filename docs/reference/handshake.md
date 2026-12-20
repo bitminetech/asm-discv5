@@ -146,6 +146,15 @@ discv5_id_sign(private_key, challenge, ephemeral_key, dest_id, signature) -> sta
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `private_key`, `challenge`, `ephemeral_key`, `dest_id`, `signature`.
 
+### Proofs
+
+The [Lean reference](../../lean/Reference/Discv5IDSign.lean) checks the private scalar and calls the [pinned EthLib identity signer](https://github.com/ethereum/EthLib/blob/83312b82c61142a352f4d29a936ed34a136d7c4d/EthLib/Networking/Discv5/Identity.lean). The [signer bridge](../../lean/ImportedProofs/Secp256k1Sign/SupplierResult.lean) relates its result to the linked [bounded RFC 6979 signer](https://github.com/bitminetech/asm-crypto/blob/8d5954e13d12a42427acdfe4004679ca1c569168/docs/reference/secp256k1.md#function-crypto_secp256k1_sign).
+
+The `equal` statements cover first return, the status, all 64 output bytes, and preservation of the caller's protected memory. They compare two executions with the same public addresses and released status under independent permitted peer activity. Timing uses costs determined by retired instructions and observed addresses under a fixed public machine context. The loader supplies executable mappings, linked images and constant pools. The caller supplies aligned buffers, exclusive writable space and a return address outside the callee code.
+
+- [x86-64 statement](../../lean/Requirements/Discv5IDSignX86_64.lean) · [ARM64 statement](../../lean/Requirements/Discv5IDSignARM64.lean) · [Linux RISC-V statement](../../lean/Requirements/Discv5IDSignRISCV64.lean)
+- [Linked images and relocations](../../tests/runner/check_signing_images.py) · [Reference vectors](../../tests/runner/lean/IDVerifyVectors.lean)
+
 ## Function `discv5_id_verify`
 
 Checks the ID proof in a handshake header.

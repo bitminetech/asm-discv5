@@ -760,11 +760,11 @@ def owned_claims(claims, scope):
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
                 and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet", "discv5_on_handshake") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
-        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_derive_keys")
+        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_derive_keys")
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
-    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_derive_keys")
+    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_derive_keys")
             and claim["function"] != "discv5_enr_decode" and not enr_caller(claim)
             and not packet_encoder(claim) and not encoder_caller(claim)]
 
@@ -1226,8 +1226,7 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
         checker = args.trusted / "tests/runner/lean/ReplayEqual.lean"
         # The checker invokes Lean to resolve the pinned toolchain's sysroot.
         targets = [part for claim in target_claims for part in (claim["proofModule"], theorem_name(claim))]
-        # Signing reference support has no native claim yet. Import its root
-        # explicitly so the kernel can reach every supporting declaration.
+        # Replay the signing bridge and the shared record and identity reference roots.
         if "Reference.Discv5IDSign" in supporting:
             targets.extend(("ImportedProofs.Secp256k1Sign.Changes", "Discv5.RecordBuild.built",
                             "ImportedProofs.Secp256k1Sign.Selection",
@@ -1527,8 +1526,7 @@ def identity_support_plan(trusted, registered):
             raise ValueError(f"unowned DeriveKeys proof {path}")
         for isa in owners:
             groups[isa].add(f"Proofs.{source.stem}")
-    # The signing vectors use this reference even before native IDSign is
-    # registered. Replay its support without issuing any extra equal receipt.
+    # The signing vectors use the identity and record references.
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild", "Proofs.Discv5RecordBuild"))
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
                   for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
@@ -1834,6 +1832,7 @@ def issue(args):
                 args.trusted, selected, lean, lean_path, image, docker, args.keccak_source)
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)
         identity_providers = {}
+        signing_exports = {}
         supplier = None
         if identity:
             support_plan = identity_support_plan(args.trusted, registered)
@@ -1867,9 +1866,12 @@ def issue(args):
                     exported.write_bytes(subprocess.check_output(export + [
                         "env", f"LEAN_PATH={path}", str(lean), STACK, "-DwarningAsError=true", "--run",
                         "tests/runner/lean/SigningImages.lean"]))
-                    checker = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
-                    subprocess.run(checker + ["python3", "-IB", "tests/runner/check_signing_images.py",
-                                              str(args.build), str(provider), str(exported), isa], check=True)
+                    if any(c["function"] == "discv5_id_sign" for c in group):
+                        signing_exports[isa] = exported
+                    else:
+                        checker = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
+                        subprocess.run(checker + ["python3", "-IB", "tests/runner/check_signing_images.py",
+                                                  str(args.build), str(provider), str(exported), isa], check=True)
                 supplier = provider
         # The ENR scope owns OnNodes, including on the staged RISC-V lane.
         # Only a completed, audited Identity build can supply the record decoder.
@@ -1912,6 +1914,8 @@ def issue(args):
             image_arguments += ["--riscv-source", str(riscv_source)]
         if supplier is not None:
             image_arguments += ["--identity-supplier", str(supplier)]
+        for isa, exported in signing_exports.items():
+            image_arguments += ["--signing-images", isa, str(exported)]
         if gcm_source is not None:
             image_arguments += ["--gcm-source", str(gcm_source)]
         for isa, (source, _) in ctr_providers.items():
