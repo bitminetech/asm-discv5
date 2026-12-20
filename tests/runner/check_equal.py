@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordAppend": ("Envelope.Written.content", "SigWritten.record", "ToAppend.keep", "Envelope.BodyWritten.assemble", "Assembled.candidate"),
     "RecordCandidate": ("Envelope.BodyWritten.candidate", "Candidate.extent", "Candidate.decline", "Candidate.commit", "Candidate.disclosure"),
     "RecordSeal": ("Buffer.in_work", "SigInput.keep", "Envelope.Written.signature", "signed_extent"),
     "RecordSignature": ("sig_start", "sig_geometry", "SigInput.raw", "SigInput.size", "SigInput.encoded"),
@@ -1408,6 +1409,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordAppend": ("append_run", "AppendRun.public"),
         "RecordExit": ("pop_effect", "exit_effect"),
         "RecordFinal": ("final_guard", "final_commit"),
         "RecordSeal": ("signature_position", "seal_run", "Seal.public"),
@@ -1445,6 +1447,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordAppend": ("append_return", "append_run", "AppendRun.public"),
         "RecordExit": ("leave_effect", "exit_ops"),
         "RecordFinal": ("success_decode", "success_step", "final_guard", "final_commit"),
         "RecordSeal": ("signature_position", "seal_run", "Seal.public"),
@@ -1485,6 +1488,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordAppend": ("append_run", "AppendRun.public"),
         "RecordExit": ("exit_ops", "exit_effect"),
         "RecordFinal": ("Transfer.resume", "final_guard", "success_step", "jump_publish", "publish_setup", "final_commit"),
         "RecordSeal": ("signature_position", "SignaturePosition.authority", "seal_run", "Seal.public"),
