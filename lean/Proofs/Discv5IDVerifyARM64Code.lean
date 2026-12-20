@@ -1,4 +1,5 @@
 import Proofs.Discv5IDVerifyARM64Entry
+import Proofs.P256ModPow.ARMSystemFrame
 import ImportedProofs.Secp256k1Verify.ARM64.Exit
 
 namespace Discv5.IDVerify.ARM64
