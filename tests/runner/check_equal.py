@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordCopySpans": ("Envelope.copy_spans", "Space.publish_spans", "Space.stage_length"),
     "RecordBody": ("Envelope.split", "Envelope.body_bounds", "Envelope.body_slices", "Envelope.write_body"),
     "RecordEnvelope": ("Envelope.bounds", "Envelope.region", "Envelope.preserve_prefix", "Envelope.written"),
     "RecordSpace": ("offset_nat", "offset_in", "Space.away", "Space.kept", "window_slice", "part_source", "Space.field_regions"),
@@ -1404,6 +1405,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
+        "RecordCopyLoan": ("CopyLoan.entry",),
         "RecordBodyArgs": ("body_args", "body_call", "body_events"),
         "RecordTransfer": ("transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
@@ -1432,6 +1435,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
+        "RecordCopyLoan": ("CopyLoan.entry",),
         "RecordBodyArgs": ("body_decode", "body_args", "body_call", "body_events"),
         "RecordTransfer": ("copy_read", "copy_write", "transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
@@ -1462,6 +1467,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
+        "RecordCopyLoan": ("CopyLoan.entry", "CopyLoan.run"),
         "RecordBodyArgs": ("body_decode", "body_args", "body_path", "body_events"),
         "RecordTransfer": ("copy_read", "transfer", "Transfer.public"),
         "RecordSeed": ("SeedGrant.entry", "seed_fields"),
