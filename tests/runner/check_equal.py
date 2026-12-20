@@ -1415,6 +1415,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSignNative": ("AtSigner.retired", "SignRetired.public", "AtSigner.pair"),
         "RecordSignedRun": ("Resumption.produce", "Resumption.finish"),
         "RecordResumption": ("Issued.retire", "Resumption.failed", "Resumption.success"),
         "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
@@ -1484,6 +1485,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSignNative": ("AtSigner.retired", "SignRetired.public", "AtSigner.pair"),
         "RecordSignedRun": ("Resumption.produce", "Resumption.finish"),
         "RecordResumption": ("Issued.retire", "Resumption.failed", "Resumption.success"),
         "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
@@ -1556,6 +1558,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSignNative": ("SignRetired.public", "AtSigner.pair"),
+        "RecordSignRetire": ("Issued.retired",),
         "RecordSignMachine": ("Issued.dispatch", "SignImages.live", "SignPosition.text", "Issued.position", "Issued.ready"),
         "RecordResumeHash": ("CallerCode.kept", "Ready.text", "HashRun.ready"),
         "RecordSignedRun": ("Resumption.produce", "Resumption.finish"),
