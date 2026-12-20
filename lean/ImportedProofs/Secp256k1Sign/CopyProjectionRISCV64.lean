@@ -115,6 +115,8 @@ structure CopySaved (s after : CPU) : Prop where
   output : after.reg 22 = s.reg 22
   gp : after.reg 3 = s.reg 3
   tp : after.reg 4 = s.reg 4
+  s8 : after.reg 24 = s.reg 24
+  s9 : after.reg 25 = s.reg 25
 
 theorem CopyEdge.run_stage (copy : CopyEdge) {linked : LinkLayout} {base : Addr}
     {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : Placement}
@@ -204,6 +206,8 @@ theorem CopyEdge.run_stage (copy : CopyEdge) {linked : LinkLayout} {base : Addr}
     · exact preserved 22 .x22 rfl rfl (fun _ => rfl) (by decide) (by decide) (by decide) (by decide) (by decide)
     · exact preserved 3 .x3 rfl rfl (fun _ => rfl) (by decide) (by decide) (by decide) (by decide) (by decide)
     · exact preserved 4 .x4 rfl rfl (fun _ => rfl) (by decide) (by decide) (by decide) (by decide) (by decide)
+    · exact preserved 24 .x24 rfl rfl (fun _ => rfl) (by decide) (by decide) (by decide) (by decide) (by decide)
+    · exact preserved 25 .x25 rfl rfl (fun _ => rfl) (by decide) (by decide) (by decide) (by decide) (by decide)
   · have cursor := afterView.regs.gprs 10
     rw [show readGpr (applyHistory peers.reverse out) 10 =
       ((applyHistory peers.reverse out).regs.get? .x10).map id from rfl, Option.map_id, id_eq] at cursor
