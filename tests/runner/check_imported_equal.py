@@ -1166,7 +1166,7 @@ def supplier_digest(path, revision, supplier_revision, targets):
 def stage_supplier(supplier, targets, archive, revision):
     roots = supplier_roots(supplier)
     if Path(".lake/build/lib/lean") not in roots:
-        raise ValueError("missing compiled RISC-V supplier")
+        raise ValueError("missing compiled proof supplier")
     subprocess.run(["tar", "--hard-dereference", "-I", "zstd -T2 -3", "-cf", archive, *roots],
                    cwd=supplier, check=True)
     return supplier_digest(archive, revision, git(supplier, "rev-parse", "HEAD"), targets)
@@ -1177,7 +1177,7 @@ def restore_supplier(supplier, targets, archive, revision, digest):
     # checkout and the requested closure as well as the complete archive.
     actual = supplier_digest(archive, revision, git(supplier, "rev-parse", "HEAD"), targets)
     if actual != digest:
-        raise ValueError("wrong RISC-V supplier build or target inventory")
+        raise ValueError("wrong proof supplier build or target inventory")
     subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=supplier, check=True)
 
 

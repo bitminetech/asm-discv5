@@ -1549,8 +1549,10 @@ def verifier_image(args):
 def supplier_handoff(args):
     if args.stage_supplier is None and args.restore_supplier is None:
         return None, None
-    if args.scope not in ("id-verify-riscv64", "enr-decode-riscv64") or args.riscv_source is not None:
-        raise ValueError("supplier transfer requires the pinned RISC-V identity scope")
+    if (args.scope not in ("id-verify-riscv64", "enr-decode-riscv64", "enr-decode-x86_64")
+            or any(getattr(args, field, None) is not None
+                   for field in ("riscv_source", "imported_source", "keccak_source"))):
+        raise ValueError("supplier transfer requires a pinned identity or ENR scope")
     if args.stage_supplier is not None:
         if args.restore_supplier is not None:
             raise ValueError("cannot stage and restore in the same job")

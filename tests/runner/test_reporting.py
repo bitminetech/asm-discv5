@@ -313,7 +313,7 @@ class Reporting(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             ticks["checked_proofs"](path, {})
 
-    def test_supplier_handoff_isolated_to_pinned_riscv_identity(self):
+    def test_supplier_handoff_isolated_to_staged_scopes(self):
         handoff = check["supplier_handoff"]
         args = SimpleNamespace(scope="id-verify-riscv64", revision="1" * 40, riscv_source=None,
                                stage_supplier=Path("build.tar.zst"), restore_supplier=None)
@@ -323,6 +323,12 @@ class Reporting(unittest.TestCase):
             handoff(args)
         args.stage_supplier = None
         self.assertEqual(handoff(args), (None, (Path("build.tar.zst").resolve(), args.revision, "a" * 64)))
+        args.scope = "enr-decode-x86_64"
+        self.assertEqual(handoff(args), (None, (Path("build.tar.zst").resolve(), args.revision, "a" * 64)))
+        args.keccak_source = Path("unreviewed")
+        with self.assertRaisesRegex(ValueError, "scope"):
+            handoff(args)
+        args.keccak_source = None
         args.restore_supplier = ("build.tar.zst", "")
         with self.assertRaisesRegex(ValueError, "digest"):
             handoff(args)
@@ -345,7 +351,7 @@ class Reporting(unittest.TestCase):
         self.assertNotEqual(fn(archive, "review", "source", claims), expected)
         restore = check["IMPORTED"]["restore_supplier"]
         with patch.dict(restore.__globals__, {"git": lambda *_: "source"}), patch("subprocess.run") as unpack:
-            with self.assertRaisesRegex(ValueError, "wrong RISC-V supplier"):
+            with self.assertRaisesRegex(ValueError, "wrong proof supplier"):
                 restore(Path(), claims, archive, "review", expected)
             unpack.assert_not_called()
 
@@ -357,6 +363,11 @@ class Reporting(unittest.TestCase):
         needs = panels["needs_of"](ROOT / check["WORKFLOW"])
         self.assertIn("riscv-provider", needs["riscv-identity"])
         self.assertIn("riscv-identity", needs["equal"])
+        self.assertIn("x86-enr-provider", needs["x86-enr"])
+        self.assertIn("x86-enr", needs["equal"])
+        self.assertIn("&& github.job != 'x86-enr-provider'", workflow)
+        self.assertIn("needs.x86-enr-provider.outputs.digest", workflow)
+        self.assertIn("needs.x86-enr-provider.outputs.artifact", workflow)
         self.assertIn("riscv-enr-provider", needs["riscv-enr"])
         self.assertIn("riscv-enr", needs["equal"])
         self.assertIn("&& github.job != 'riscv-enr-provider'", workflow)
