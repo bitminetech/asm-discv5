@@ -1423,6 +1423,10 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordCall": ("scale_platform", "checked", "enter_effect", "replay"),
+        "RecordGrant": ("keep_image", "LoopGrant.window", "LoopGrant.after", "args_direction"),
+        "RecordAdvance": ("index_effect", "compare_effect", "gate_effect", "locate_effect", "advance_effect"),
+        "RecordBranch": ("loop_decode", "product"),
         "RecordPush": ("push_preserves", "FieldArgs.position"),
         "RecordArgs": ("args_decode", "field_args"),
         "RecordWindow": ("FieldPosition.sizes", "FieldPosition.entry", "FieldPosition.run"),
@@ -1437,9 +1441,10 @@ RECORD_CALLS = {
         "RecordBytes": ("signature_encoding", "signature_access"),
         "RecordPair": ("response", "sign_pair"),
         "RecordCode": ("linked",),
-        "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordAdvance": ("index_effect", "gate_effect", "locate_effect", "advance_effect"),
+        "RecordBranch": ("loop_decode", "CallerCode.single", "follow_path", "follow_slice"),
         "RecordArgs": ("args_decode", "args_data", "prepare_field", "field_args", "FieldArgs.position"),
         "RecordWindow": ("FieldPosition.bytes", "FieldPosition.entry", "FieldPosition.run"),
         "RecordHash": ("digest_reference", "digest_run", "digest_native"),

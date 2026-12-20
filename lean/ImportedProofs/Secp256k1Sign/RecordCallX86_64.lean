@@ -15,19 +15,32 @@ open Crypto.X86_64.Linked (Family)
 
 private abbrev frameFamily := Crypto.P256.PointLoad.X86_64.family 0
 
+def scaleSlot : Instr := ⟨.imulr .q .rcx (.reg .r12) (some 96),4⟩
+
+theorem scale_platform (s : Cpu) (live : s.ms = none) :
+    Crypto.X86_64.platformState (step scaleSlot s) = Crypto.X86_64.platformState s := by
+  rw [scaleSlot, step_imulr .q .rcx (.reg .r12) (some 96) live (by decide) rfl]
+  rfl
+
 def family (base : Val) (layout : LinkLayout) : Family Unit where
   bytes _ := chunks layout
   address _ := base
   decoder _ := decodeChunk
-  form _ := frameFamily.form .parent
+  form _ i := frameFamily.form .parent i ∨ i = scaleSlot
   observes _ := frameFamily.observes .parent
   observes_overlay _ := frameFamily.observes_overlay .parent
   memory_effect := by
     intro _ _ form
-    exact frameFamily.memory_effect (r := .parent) form
+    rcases form with scalar | rfl
+    · exact frameFamily.memory_effect (r := .parent) scalar
+    intro s m data live observed reads
+    exact Crypto.Poly1305.X86_64.local_memory_effect scaleSlot s m data
+      (.multiplyLow .rcx .r12 (some 96) 4 rfl) live observed reads
   platform := by
     intro _ _ form
-    exact frameFamily.platform (r := .parent) form
+    rcases form with scalar | rfl
+    · exact frameFamily.platform (r := .parent) scalar
+    exact scale_platform
 
 theorem wrapper_step {base : Val} {layout : LinkLayout} {a : Authority} {s : Cpu} {op : Instr} {data}
     (live : s.ms = none)
@@ -86,6 +99,6 @@ theorem replay (edge : Edge) {base : Val} {layout : LinkLayout} {s : Cpu} {a : A
       subst access
       exact grant p touched
   rw [← enter_effect edge layout base s live pc canonicalEntry]
-  exact wrapper_step (layout := layout) live (fetch_loaded image pc fit decoded) (.call _) rfl allowed
+  exact wrapper_step (layout := layout) live (fetch_loaded image pc fit decoded) (.inl (.call _)) rfl allowed
 
 end Discv5.RecordBuild.X86_64
