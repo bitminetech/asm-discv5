@@ -1665,6 +1665,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordRoundCoverage": ("Dispatch.covered", "BeforeAssets.fetch", "FieldRun.covered", "Round.covered", "Rounds.covered", "Opening.covered"),
+        "RecordLeafAccess": ("ScheduledLocal.within", "Covered.join", "Covered.flat", "Visible.granules", "EncodedSequence.covered", "EncodedHeader.covered", "EncodedField.covered", "Transfer.covered"),
         "RecordGuarantees": ("Observed.guarantees", "Resources.witness"),
         "RecordPlatform": ("Prefix.native", "Front.native", "Produced.native", "Publication.native", "RecordTail.native", "Execution.platform"),
         "RecordConfidential": ("Resources.observed",),
