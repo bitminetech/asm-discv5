@@ -1580,6 +1580,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordDigestAssets": ("DigestPosition.loans", "DigestPosition.entry"),
+        "RecordDigestFrame": ("DigestPosition.layout_eq", "DigestCopy.port", "Ready.hash_platform", "DigestPosition.geometry", "DigestPosition.slots"),
         "RecordKeccakAssets": ("DigestPosition.project", "KeccakAssets.port", "KeccakAssets.access"),
         "RecordKeccakRegions": ("DigestPosition.frame", "DigestPosition.wrapper", "DigestPosition.memory", "keccak_stack_inside", "message_stored", "KeccakRegions.valid_call", "KeccakRegions.outer"),
         "RecordDigestPosition": ("Enclosed.digest_position", "DigestPosition.inside"),
