@@ -66,6 +66,7 @@ theorem seed_fields (g : SeedGrant layout p l state work m)
     ∃ last trace t q r, EncodedSequence (storeLayout p) l x m last trace ∧
       Interleaved layout p.ordinary (storeLayout p) (sequenceBase l) m (during plan tick trace.length) trace q ∧
       NativeEffects m r ∧ Segment layout p l plan (tick+trace.length) t (slice l 18 1) q r ∧
+      StateKept s.mem (execute begins t).mem state ∧
       Head layout p l initial entered state work x sk 0 (linkedAddress l + 0x2a)
         (prefixBytes x 0) (execute begins t) r := by
   obtain ⟨entry,auth⟩ := g.entry os seen atCall dst space
@@ -84,13 +85,14 @@ theorem seed_fields (g : SeedGrant layout p l state work m)
   have ip : link m = linkedAddress l + 0x28 := by rw [link,atCall.ret];rfl
   obtain ⟨steps,kept,back,index⟩ := index_effect next.caller (pc.trans ip)
   obtain ⟨r,ran,finish,effects⟩ := next.linear os steps kept.memory _ (window_length plan (tick+trace.length) _)
-  refine ⟨last,trace,_,_,r,run,path,eff.trans ((history_effects (p := p) hist last).trans effects),ran,
+  have preserve := g.toSpace.kept s.mem 0 (prefixBytes x 0) (by omega)
+  rw [BitVec.add_zero] at preserve
+  refine ⟨last,trace,_,_,r,run,path,eff.trans ((history_effects (p := p) hist last).trans effects),ran,?_,
     finish,back,kept.stack.trans (stack.trans sp),?_,kept.cursor.trans (cur.trans ?_),
     kept.stateReg.trans (reg.trans ptr),index,?_⟩
   · rw [kept.memory]
-    have preserve := g.toSpace.kept s.mem 0 (prefixBytes x 0) (by omega)
-    rw [BitVec.add_zero] at preserve
-    exact tableOK.keep preserve
+    exact preserve
+  · rw [kept.memory];exact tableOK.keep preserve
   · rw [dst']
   · rw [kept.memory];exact buf
 

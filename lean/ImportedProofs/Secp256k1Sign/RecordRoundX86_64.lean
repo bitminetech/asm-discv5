@@ -85,6 +85,7 @@ theorem encode_fields (l : LinkLayout)
     (start : Head base state work x sk 0 (base + 35) (prefixBytes x 0) s)
     (grant : LoopGrant auth base state work) :
     ∃ history t, Rounds auth l base state work x sk s x.entries.length history t ∧
+      (execute gate t).mem = t.mem ∧
       Head base state work x sk x.entries.length (base + 95) (payload x) (execute gate t) := by
   have all := encode_loop start.table.valid (fun j buf =>
     ∃ history t, Rounds auth l base state work x sk s j history t ∧
@@ -99,7 +100,7 @@ theorem encode_fields (l : LinkLayout)
   obtain ⟨stable,idx,pc⟩ := gate_effect head.live head.atPC grant.branchEnd head.table
     head.stateReg head.index (Nat.le_refl _)
   rw [if_pos rfl] at pc
-  exact ⟨_,t,ran,head.keep stable pc (idx.trans head.index)⟩
+  exact ⟨_,t,ran,stable.memory,head.keep stable pc (idx.trans head.index)⟩
 
 theorem Rounds.bound {history : List RoundEvents}
     (run : Rounds auth l base state work x sk s i history t) :

@@ -39,7 +39,7 @@ theorem seed_fields (g : SeedGrant l base state work s)
     (dst : (output s).base = work) (sp : s.sp = work)
     (seq : RLPUInt.ARM64.length s = x.seq.toBitVec) (ret : continuation s = base + 0x30)
     (word : s.mem.canRead (state + 496) 8 = true) :
-    ∃ t events, EncodedSequence x s t events ∧
+    ∃ t events, EncodedSequence x s t events ∧ StateKept s.mem (beginLoop t).mem state ∧
       LoopHead base state work x sk 0 (prefixBytes x 0) (beginLoop t) ∧
       LoopGrant l base state work (beginLoop t).mem := by
   obtain ⟨t,events,run⟩ := encode_sequence (g.entry dst sp) seq
@@ -60,14 +60,12 @@ theorem seed_fields (g : SeedGrant l base state work s)
     | cons b ys ih => exact fun ok => ih _ _ (canRead_write8 n atPtr b _ _ ok)
   have head := begin_head (run.restored.1.trans ret) run.restored.2.2.1 (run.restored.2.1.trans sp)
     (tableOK.keep kept) (by rw [run.cursor,dst]) reg (run.project dst) read
-  refine ⟨t,events,run,head,?_⟩
   have same : (beginLoop t).mem = t.mem := by
     have p := table_effect t (reg.symm ▸ read)
     rw [beginLoop,Crypto.Poly1305.ARM64.run_append]
     generalize eq : runDecoded table t = v at *
     simp only [runDecoded,execInstWithSvc]
     split_ifs <;> exact p.2.2.2.1
-  rw [same]
-  exact grant
+  exact ⟨t,events,run,by rw [same];exact kept,head,by rw [same];exact grant⟩
 
 end Discv5.RecordBuild.ARM64

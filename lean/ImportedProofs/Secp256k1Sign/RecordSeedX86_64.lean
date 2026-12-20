@@ -52,6 +52,7 @@ theorem seed_fields (g : SeedGrant a base state work s) (tableOK : StateInput (b
     (ptr : s.regs.rbx = state) (dst : s.regs.rdi = work) (sp : s.regs.rsp + 8#64 = work)
     (seq : s.regs.rsi = x.seq.toBitVec) (ret : continuation s = base + 32) :
     ∃ t events, EncodedSequence a x s t events ∧
+      StateKept (byteView s.mem) (byteView (step initIndex t).mem) state ∧
       Head base state work x sk 0 (base + 35) (prefixBytes x 0) (step initIndex t) := by
   obtain ⟨t,events,run⟩ := encode_sequence (g.entry dst sp) seq
   have lim : (prefixBytes x 0).length ≤ 9 := by rw [prefix_zero];exact RLPUInt.reference_bound _
@@ -72,7 +73,7 @@ theorem seed_fields (g : SeedGrant a base state work s) (tableOK : StateInput (b
   have reg : t.regs.rbx = s.regs.rbx :=
     congrArg (a₁ := RLPUInt.X86_64.protectedState t) (a₂ := RLPUInt.X86_64.protectedState s) (fun c : Cpu => c.regs.rbx) run.restored.2.2.2.symm
   obtain ⟨stable,pc,index⟩ := index_effect run.restored.2.2.1
-  refine ⟨t,events,run,?_,stable.live,?_,stable.stack.trans (run.restored.2.1.trans sp),
+  refine ⟨t,events,run,by rw [stable.memory];exact kept,?_,stable.live,?_,stable.stack.trans (run.restored.2.1.trans sp),
     stable.direction.trans (df.trans g.clear),?_,stable.cursor.trans (run.cursor.trans ?_),
     stable.stateReg.trans (reg.trans ptr),index,?_⟩
   · rw [pc,run.restored.1,ret,BitVec.add_assoc];rfl
