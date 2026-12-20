@@ -1556,6 +1556,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSignMachine": ("Issued.dispatch", "SignImages.live", "SignPosition.text", "Issued.position", "Issued.ready"),
+        "RecordResumeHash": ("CallerCode.kept", "Ready.text", "HashRun.ready"),
         "RecordSignedRun": ("Resumption.produce", "Resumption.finish"),
         "RecordResumption": ("Issued.retire", "Resumption.failed", "Resumption.success"),
         "RecordSignHold": ("Held.live", "Held.protected", "HashRun.launch"),
