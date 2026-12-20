@@ -1,4 +1,4 @@
-"""Match the discv5 signing calls and their pinned asm-crypto executable images."""
+"""Match the discv5 curve calls and their pinned asm-crypto executable images."""
 
 import argparse
 from hashlib import sha256
@@ -13,12 +13,23 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOLS = runpy.run_path(str(ROOT / "tests/runner/check_byte_helper_images.py"))
 PIN = "8d5954e13d12a42427acdfe4004679ca1c569168"
 SIGN = "crypto_secp256k1_sign"
-CALLERS = ("discv5_id_sign", "discv5_record_build")
-# Each pair gives the start of the call instruction in the archive and final link.
+CALLERS = (
+    ("discv5_enr_decode", "decompress"),
+    ("discv5_enr_decode", "verify"),
+    ("discv5_derive_keys", "ecdh"),
+    ("discv5_id_sign", "sign"),
+    ("discv5_id_verify", "verify"),
+    ("discv5_record_build", "sign"),
+    ("discv5_init", "public_key"),
+    ("discv5_init", "decompress"),
+    ("discv5_on_whoareyou", "public_key"),
+)
+# Offsets are relative to the caller. RISC-V CALL_PLT relaxation changes the final sites.
 SITES = {
-    "arm64": ((136, 136), (184, 184)),
-    "x86_64": ((137, 137), (206, 206)),
-    "riscv64": ((120, 100), (190, 166)),
+    "arm64": [(i, i) for i in (0x3dc, 0x478, 0x58, 0x88, 0x90, 0xb8, 0x40, 0x64, 0x68)],
+    "x86_64": [(i, i) for i in (0x3ba, 0x46e, 0x45, 0x89, 0x94, 0xce, 0x30, 0x59, 0x60)],
+    "riscv64": ((0x376, 0x356), (0x412, 0x3da), (0x48, 0x48), (0x78, 0x64), (0x84, 0x70),
+                (0xbe, 0xa6), (0x40, 0x3c), (0x62, 0x56), (0x6e, 0x66)),
 }
 TYPES = {
     "arm64": {"linux": "R_AARCH64_CALL26", "macos": "ARM64_RELOC_BRANCH26",
@@ -62,15 +73,12 @@ def read_models(path):
 
 
 def address(table, system, name):
-    prefix = "_" if system == "macos" and name != "discv5_record_build" else ""
+    prefix = "_" if system == "macos" and name not in ("discv5_record_build", "discv5_on_whoareyou") else ""
     return TOOLS["symbol_address"](table, prefix + name)
 
 
 def archive_calls(archive, isa, system):
     section = "__text" if system == "macos" else ".text"
-    target = ("_" if system == "macos" else "") + SIGN
-    if isa == "x86_64" and system == "linux":
-        target += "-0x4"
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
     require(members.count("discv5.o") == 1, f"{archive}: ambiguous core member")
     with tempfile.TemporaryDirectory() as tmp:
@@ -81,17 +89,60 @@ def archive_calls(archive, isa, system):
         base, text = TOOLS["text_bytes"](obj, section)
     required = []
     placeholder = {"x86_64": "e800000000", "arm64": "00000094", "riscv64": "97000000e7800000"}[isa]
-    for name, (site, _) in zip(CALLERS, SITES[isa], strict=True):
+    for (name, op), (site, _) in zip(CALLERS, SITES[isa], strict=True):
+        target = ("_" if system == "macos" else "") + "crypto_secp256k1_" + op
+        if isa == "x86_64" and system == "linux":
+            target += "-0x4"
         pc = address(table, system, name) + site
         off = pc - base
         require(off >= 0 and text[off:off + len(placeholder) // 2].hex() == placeholder,
-                f"{archive}: unexpected signing call at {pc:#x}")
+                f"{archive}: unexpected curve call at {pc:#x}")
         required.append((pc + int(isa == "x86_64"), TYPES[isa][system], target))
         if isa == "riscv64":
             require(relocs.count((pc, "R_RISCV_RELAX", "*ABS*")) == 1, f"{archive}: missing relaxation")
-    require(sorted(r for r in relocs if SIGN in r[2]) == sorted(required),
-            f"{archive}: signing relocations differ")
+    require(sorted(r for r in relocs if "crypto_secp256k1_" in r[2]) == sorted(required),
+            f"{archive}: curve relocations differ")
     return required
+
+
+def bind_curve(binary, isa, read, syms, images, pool, constants, bound):
+    import check_secp256k1_projective_linked_images as point
+    import check_secp256k1_point_affine_linked_images as affine
+
+    def bind(name, targets, offsets=(), registers=(), tables=()):
+        raw, pc = images[name], syms[name]
+        if isa == "riscv64":
+            suffix = bytes.fromhex("0100" if name == "crypto_secp256k1_mod_sub" else "1300")
+            require(read(pc + len(raw), 2) == suffix, f"{binary}: wrong {name} fetch suffix")
+            bound[name]["fetchSuffix"] = suffix.hex()
+        code = point.chunks(binary, pc, raw, isa, "llvm-objdump")
+        calls = point.calls(code, pc, isa)
+        require([target for _, target in calls] == [syms[t] for t in targets],
+                f"{binary}: wrong {name} child targets")
+        literals = []
+        for site, reg, table in zip(offsets, registers, tables, strict=True):
+            address = point.literal_address(isa, raw, pc, site, reg)
+            delta = address - pool
+            require(0 <= delta and constants[delta:delta + len(table)] == table,
+                    f"{binary}: {name} literal at {site:#x} misses the checked constant pool")
+            literals.append((site, address))
+        bound[name].update(calls=calls, literals=literals)
+
+    for op in ("public_key", "ecdh", "decompress", "lift_x", "mul", "double", "add"):
+        name = point.entry_symbol(op)
+        require(len(images[name]) == point.SIZES[op][isa], f"{binary}: wrong {name} extent")
+        tables = point.tables_for(op)
+        regs = point.REGS[isa]
+        if op == "lift_x":
+            regs = point.LIFT_LITERALS[isa][1]
+        elif op in ("public_key", "ecdh"):
+            regs = point.PUBLIC_SITES[isa][1]
+        bind(name, point.children_of(op), point.literal_sites(op, isa), regs[:len(tables)], tables)
+    bind(affine.ENTRY, [affine.POW] + [affine.MUL] * 3,
+         affine.LITERALS[isa], affine.REGS[isa], affine.TABLES)
+    bind(affine.POW, [affine.MUL] * 2)
+    for name in point.LEAVES:
+        bind(name, ())
 
 
 def linked(binary, isa, system, models, source, signer, hmac, key, finish):
@@ -113,6 +164,7 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
     pool = syms[signer.PREFIX + "public_key"] + signer.PUBLIC_SITES[isa][4]
     constants = signer.constants()
     require(read(pool, len(constants)) == constants, f"{binary}: curve constants differ")
+    bind_curve(binary, isa, read, syms, images, pool, constants, bound)
     for op in ("sign", "verify"):
         name = signer.PREFIX + op
         pc = syms[name]
@@ -131,14 +183,16 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
         for site in positions:
             require(key.call_target(isa, images[helper], site, syms[helper]) == syms["crypto_sha256"],
                     f"{binary}: incorrect SHA-256 destination in {helper}")
-    for name, (_, site) in zip(CALLERS, SITES[isa], strict=True):
+    for (name, op), (_, site) in zip(CALLERS, SITES[isa], strict=True):
         pc = address(table, system, name) + site
         insn = read(pc, 5 if isa == "x86_64" else 4)
-        require(key.call_target(isa, insn, 0, pc) == syms[SIGN], f"{binary}: {name} misses signer")
-        bound[name] = {"site": pc, "instruction": insn.hex(), "target": syms[SIGN]}
+        dest = syms[signer.PREFIX + op]
+        require(key.call_target(isa, insn, 0, pc) == dest, f"{binary}: {name} misses {op}")
+        edges = bound.setdefault(name, {"curveCalls": {}})["curveCalls"]
+        edges[op] = {"site": pc, "instruction": insn.hex(), "target": dest}
     layout = ("windows" if system == "windows" else system + "Node" if binary.stem == "node"
               else "linuxRunner" if isa == "riscv64" else "unixRunner")
-    caller = CALLERS[0]
+    caller = "discv5_id_sign"
     start = address(table, system, caller)
     wrapper = models[isa, f"{caller}.{layout}"]
     require(read(start, len(wrapper)) == wrapper, f"{binary}: different IDSign wrapper or fetch padding")
