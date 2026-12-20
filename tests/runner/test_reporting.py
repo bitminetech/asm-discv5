@@ -264,6 +264,20 @@ class Reporting(unittest.TestCase):
             with self.assertRaises(ValueError):
                 derive["check_curve"]("arm64", bad)
 
+    def test_riscv_ecdh_checks_the_pool_and_all_child_calls(self):
+        derive = check["IMPORTED"]["DERIVE_CHECK"]
+        base = 0x100000
+        edge = {"entry": base, "size": 778, "pool": base + 0x2758,
+                "textSHA256": derive["HASHES"]["riscv64"][0],
+                "literals": [(358, base + 0x27c0)],
+                "calls": [(38, base + 5872), (456, base + 6592), (464, base + 8112)]}
+        derive["check_curve"]("riscv64", edge)
+        for bad in (dict(edge, pool=base + 0x2750), dict(edge, literals=[(358, base + 0x27b8)]),
+                    dict(edge, textSHA256="0" * 64), dict(edge, size=780),
+                    dict(edge, calls=edge["calls"][:-1]), dict(edge, calls=edge["calls"][::-1])):
+            with self.assertRaises(ValueError):
+                derive["check_curve"]("riscv64", bad)
+
     def test_derive_keys_incomplete_relocations_are_rejected(self):
         derive = check["IMPORTED"]["DERIVE_CHECK"]
         for isa in derive["SITES"]:

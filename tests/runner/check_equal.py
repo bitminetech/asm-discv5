@@ -1255,6 +1255,7 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                                 "ImportedProofs.Secp256k1Sign.LinuxMacRun",
                                 "Discv5.IDSign.RISCV64.Linux.retire_mac"))
                 for part, theorems in (
+                    ("Unique", ("Checked.decode_at", "Checked.fetch_unique", "Checked.unique")),
                     ("Curve", ("multiply", "affine", "lift_x")),
                     ("Field", ("field_checked", "field_schedule")),
                     ("Consumers", ("ecdh", "public_key", "decompress", "verify")),
@@ -1266,6 +1267,19 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                     for theorem in theorems:
                         targets.extend((f"ImportedProofs.Secp256k1Sign.Linux{part}",
                                         f"Discv5.IDSign.RISCV64.Linux.{theorem}"))
+                for part, ns, names in (
+                    ("SupplierSerial", "Supplier.RISCV64", ("Nested.serial", "Returned.agrees")),
+                    ("SupplierPlacement", "Supplier.RISCV64", ("routineBound_of_valid",)),
+                    ("SupplierFirst", "Supplier.RISCV64", ("Boundary.done", "paired_returns")),
+                    ("SupplierAdmission", "RISCV64", ("AtECDH.boundary", "AtECDH.initial")),
+                    ("SupplierLift", "RISCV64", ("AtECDH.lift", "AtECDH.nested")),
+                    ("Admission", "RISCV64", ("ECDHCall.platform", "Entered.call")),
+                    ("KeyRun", "RISCV64", ("key_run",)),
+                    ("Public", "RISCV64", ("Sequence.publicECDH",)),
+                ):
+                    for name in names:
+                        targets.extend((f"Proofs.Discv5DeriveKeysRISCV64{part}",
+                                        f"Discv5.DeriveKeys.{ns}.{name}"))
             if isa != "arm64":
                 targets.extend((f"ImportedProofs.Secp256k1Sign.Return{isa.upper()}",
                                 f"Discv5.IDSign.{isa.upper()}.exit_ops"))
@@ -1605,7 +1619,7 @@ def identity_support_plan(trusted, registered):
         if isa == "riscv64":
             groups[isa].add("ImportedProofs.Secp256k1Sign.LoanSail")
             groups[isa].update(f"ImportedProofs.Secp256k1Sign.Linux{part}"
-                               for part in ("Decode", "Image", "Linked", "Run", "Shape", "Signer", "Retire",
+                               for part in ("Decode", "Image", "Linked", "Unique", "Run", "Shape", "Signer", "Retire",
                                             "MacDecode", "MacEntry", "MacKey", "MacFinish", "MacStep",
                                             "MacRetired", "MacRun", "SHAOffsets", "SHA",
                                             "PointMul", "PointAdd", "PointDouble", "FieldMul", "FieldAdd", "FieldSub",

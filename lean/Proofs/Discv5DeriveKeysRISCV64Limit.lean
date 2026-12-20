@@ -18,7 +18,6 @@ variable {s t u v : CPU} {layout : LinkLayout} {base : Addr}
 
 variable {w : World} {env : w.Environment} {xs ys : List (List Access)}
 
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (instructions)
 open Crypto.Keccak256 (byteLength)
 open Crypto.HMACSHA256.RISCV64 (allPerm_eq_of_perm)
 
@@ -30,11 +29,11 @@ variable {l : Resources layout s} {k : Resources layout t}
 
 open Crypto.HMACSHA256.RISCV64 (entryStepBound)
 open Crypto.HKDFSHA256.RISCV64 (expandStepBound)
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (instructionLimit)
+open Crypto.Secp256k1.ECDH.RISCV64 (acceptedBound)
 
-attribute [local irreducible] entryStepBound expandStepBound instructionLimit
+attribute [local irreducible] entryStepBound expandStepBound acceptedBound
 
-def limit := instructionLimit + entryStepBound 63 33 136 + expandStepBound 32 90 + 1217
+def limit := acceptedBound + entryStepBound 63 33 136 + expandStepBound 32 90 + 1217
 
 private theorem local_steps (layout : LinkLayout) :
     (entryPrefix layout).length + (testSites layout).length +

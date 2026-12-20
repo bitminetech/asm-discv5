@@ -37,9 +37,8 @@ theorem AccessFrame.replay {s t : CPU} {ι} {family : Crypto.RISCV64.Linked.Imag
   simpa [Crypto.RISCV64.Access.permitted, Crypto.RISCV64.Width.bytes, Nat.mod_one] using trace.keeps_access _ grant
 
 theorem Entered.progress {s u t : CPU} {layout : LinkLayout} {events} (e : Entered s u)
-    (call : Discv5.Imported.Secp256k1ECDH.RISCV64.Call (ecdhEntry layout s u) t events (inputs s)) :
+    (call : ECDHCall (ecdhBase layout s) (ecdhEntry layout s u) t events) :
     AccessFrame s.mem t.mem := by
-  have ready := call.run.progress (.start call.entry.entry call.entry.text)
-  exact (AccessFrame.ofForward (e.forward layout)).trans ⟨ready.perm, ready.read⟩
+  exact (AccessFrame.ofForward (e.forward layout)).trans (AccessFrame.replay call.run)
 
 end Discv5.DeriveKeys.RISCV64

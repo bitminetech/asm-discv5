@@ -31,7 +31,7 @@ theorem paired {other : Address} {c : ExpandInvocation base} {d : ExpandInvocati
     ∃ x y events, PairedRun c x events ∧ PairedRun d y events := by
   subst other
   have pub : c.Public d := ⟨same, sp, link⟩
-  obtain ⟨x, y, trace, first, second, ok, good⟩ := ExpandInvocation.executions_agree pub
+  obtain ⟨x, y, trace, first, second, ok, good, _, _⟩ := ExpandInvocation.executions_agree_with_return pub
   exact ⟨x, y, trace, ⟨first, ok⟩, ⟨second, good⟩⟩
 
 variable {t : CPU} {other : ByteArray}

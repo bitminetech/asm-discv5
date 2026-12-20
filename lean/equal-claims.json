@@ -6665,10 +6665,10 @@
             "symbol": "crypto_secp256k1_ecdh",
             "offset": 72,
             "abi": "rv64gc-lp64d",
-            "module": "ImportedProofs.Secp256k1ECDH.RISCV64.Call",
-            "theorem": "Discv5.Imported.Secp256k1ECDH.RISCV64.Resources.call",
-            "publicTheorem": "Discv5.Imported.Secp256k1ECDH.RISCV64.Call.public",
-            "textSHA256": "a469c189696da2075edd57cd32535fa08c085a1807a1f5070393ae5d4df5aca2"
+            "module": "Proofs.Discv5DeriveKeysRISCV64Admission",
+            "theorem": "Discv5.DeriveKeys.RISCV64.Entered.call",
+            "publicTheorem": "Discv5.DeriveKeys.Supplier.RISCV64.paired_returns",
+            "textSHA256": "96567dc240c6430e62aa0ab10b1c0730dac43af649408096380abd3e0fe73e81"
           },
           {
             "symbol": "crypto_hkdf_extract",

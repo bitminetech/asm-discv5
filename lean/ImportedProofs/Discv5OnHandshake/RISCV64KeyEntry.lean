@@ -5,7 +5,6 @@ import Equal.Discv5DeriveKeysRISCV64
 namespace Discv5.DeriveKeys.RISCV64
 open Crypto.RISCV64 Crypto.RISCV64.SailPort
 open Crypto.Keccak256 (byteLength)
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (instructions)
 open OnHandshake (Pointers keyBuffers derivation read_input)
 open OnHandshake.RISCV64 (AtChild key_layout key_arguments sitePC resumeSite)
 open OnMessagePacket (challengeSlot Retained)
@@ -27,7 +26,6 @@ structure KeyHost (k : LinkLayout) (w : World) (p : Bucket.RISCV64.Placement)
   targets : ∀ edge : Edge, Sail.BitVec.access (w.initial.pc + edge.targetOffset k) 0 = 0#1
   copies : CopyHost w place
   window : DigestWindow (hmacBase k w.initial) w.initial
-  padding : w.initial.mem.canExec (ecdhBase k w.initial) (byteLength instructions + 2) = true
   backing : ∀ a, w.memory.backing a = p.physical a
   observed : ∀ a, Retained l a → w.memory.observed a
 
@@ -45,7 +43,7 @@ def keyInvocation (v : l.Valid d) (bound : j < 32) (call : AtChild base l q .der
   rw [Option.map_id,id_eq,call.link] at lr
   rw [Option.some.inj lr] at even
   exact ⟨w,⟨⟨⟨h,host.access,host.ecdh,even⟩,host.copy,host.digest,host.extractLink,host.expandLink⟩,
-    host.image,host.apart,host.targets⟩,place,host.copies,host.window,host.padding⟩
+    host.image,host.apart,host.targets⟩,place,host.copies,host.window⟩
 
 theorem key_input (v : l.Valid d) (bound : j < 32) (call : AtChild base l q .derive w.entered)
     (work : q.work = l.scratch.base) (state : q.state = l.state)

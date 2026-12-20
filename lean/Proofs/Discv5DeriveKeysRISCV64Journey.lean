@@ -18,7 +18,6 @@ variable {s t u v : CPU} {layout : LinkLayout} {base : Addr}
 
 variable {w : World} {env : w.Environment} {xs ys : List (List Access)}
 
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (instructions)
 open Crypto.Keccak256 (byteLength)
 open Crypto.HMACSHA256.RISCV64 (allPerm_eq_of_perm)
 

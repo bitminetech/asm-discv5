@@ -1,6 +1,7 @@
 import ImportedProofs.Discv5ReseedRISCV64.CopySchedule
 import ImportedProofs.Discv5HKDFExpand.UserDecode.Replay
-import Proofs.Discv5DeriveKeysRISCV64KeyChain
+import Proofs.Discv5DeriveKeysRISCV64OuterTail
+import ImportedProofs.Secp256k1PointAffine.RISCV64.UserGrants
 
 namespace Discv5.DeriveKeys.RISCV64
 

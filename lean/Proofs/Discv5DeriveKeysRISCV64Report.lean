@@ -18,7 +18,6 @@ variable {s t u v : CPU} {layout : LinkLayout} {base : Addr}
 
 variable {w : World} {env : w.Environment} {xs ys : List (List Access)}
 
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (instructions)
 open Crypto.Keccak256 (byteLength)
 open Crypto.HMACSHA256.RISCV64 (allPerm_eq_of_perm)
 
@@ -29,8 +28,9 @@ variable {l : Resources layout s} {k : Resources layout t}
   {a b : CPU}
 
 theorem Sequence.report_public (one : Sequence l u) (two : Sequence k v)
-    (p : Public s t) : one.report = two.report := by
-  obtain ⟨events, status⟩ := one.publicECDH two p
+    (p : Public s t) {machine : RegisterMachine}
+    (profile : Discv5.Reseed.RISCV64.UserDecodeProfile machine) : one.report = two.report := by
+  obtain ⟨events, status⟩ := one.publicECDH two p profile
   have left := l.toAdmitted.resume one.ecdh
   have right := k.toAdmitted.resume two.ecdh
   have pc : one.returned.pc = two.returned.pc := by rw [left.pc, right.pc, p.pc]

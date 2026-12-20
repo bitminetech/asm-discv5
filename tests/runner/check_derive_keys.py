@@ -1,12 +1,9 @@
 """Bind the six derive_keys call sites and protocol literal to each checked build."""
-from contextlib import redirect_stdout
 from hashlib import sha256
 from pathlib import Path
 import re
 import runpy
 import subprocess
-import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROOFS = ROOT / "lean/ImportedProofs"
@@ -27,7 +24,7 @@ HASHES = {
     "x86_64": ("0e149a37939567ba09933a38dbeb5d20eba7feece541825a6317078c6b7b248b",
                "c0b786c18f94bd7a934b74e954bd140da1ea7432178a81d83ab676c9f413c02c",
                "aa3210dbc5cac60534769d421ef075dc9faa1d747010af5a62fdf16cf650356d"),
-    "riscv64": ("a469c189696da2075edd57cd32535fa08c085a1807a1f5070393ae5d4df5aca2",
+    "riscv64": ("96567dc240c6430e62aa0ab10b1c0730dac43af649408096380abd3e0fe73e81",
                 "71c766e4d09d7e58f9198607e974a49672d63a0f200dff234daaa0eeb097b140",
                 "d634dffea97d107ac903378eb0283b1a9ec88e1bfd9e210c321bec8d1e6e3907"),
 }
@@ -36,14 +33,11 @@ HASHES = {
 def registration(isa):
     arch = isa.upper()
     proof = f"Discv5.DeriveKeys.{arch}"
-    ecdh = f"Discv5.Imported.Secp256k1ECDH.{arch}"
     prefix = f"Proofs.Discv5DeriveKeys{arch}"
     expand = "ExpandSerial" if isa == "riscv64" else "ExpandResume"
-    roots = [(0, f"ImportedProofs.Secp256k1ECDH.{arch}.Call", f"{ecdh}.Resources.call", f"{ecdh}.Call.public"),
+    roots = [(0, prefix + "Admission", f"{proof}.Entered.call", f"Discv5.DeriveKeys.Supplier.{arch}.paired_returns"),
              (2, prefix + "HashRun", f"{proof}.ExtractSite.invoke", f"{proof}.Success.extract_public"),
              (5, prefix + expand, f"{proof}.expand_execution", f"{proof}.Success.expand_public")]
-    if isa in CURVE:
-        roots[0] = (0, prefix + "Admission", f"{proof}.Entered.call", f"Discv5.DeriveKeys.Supplier.{arch}.paired_returns")
     calls = [{"symbol": SYMBOLS[i], "offset": SITES[isa][i], "abi": ABI[isa],
               "module": module, "theorem": theorem, "publicTheorem": public, "textSHA256": digest}
              for (i, module, theorem, public), digest in zip(roots, HASHES[isa], strict=True)]
@@ -152,29 +146,8 @@ def check_archive(directory, expected, llvm, tools):
             "localRelocations": [{"offset": i, "type": k, "symbol": n} for i, k, n in actual]}
 
 
-def providers(build, supplier, llvm):
-    """Authenticate the same artifacts through the full linked curve closure."""
-    if not __debug__:
-        raise RuntimeError("curve checks require Python assertions")
-    checker = runpy.run_path(str(PROOFS / "Secp256k1ECDH/check_native.py"))
-    with tempfile.TemporaryDirectory(prefix="derive-keys-") as temporary:
-        images = Path(temporary) / "native"
-        images.mkdir()
-        entries = []
-        for target in checker["multiply"].addition.TARGETS:
-            (images / target).symlink_to((build / target).resolve(), target_is_directory=True)
-            for kind in ("node", "runner"):
-                name = kind + (".exe" if target.startswith("windows-") else "")
-                digest = sha256((images / target / name).read_bytes()).hexdigest()
-                entries.append(f"{digest}  native/{target}/{name}\n")
-        manifest = images.parent / "executables.sha256"
-        manifest.write_text("".join(entries))
-        with redirect_stdout(sys.stderr):
-            rows = checker["check"](images, manifest, supplier, llvm)
-    return {(row["target"], row["artifact"]): row for row in rows}
-
-
 CURVE = {
+    "riscv64": (778, 0x2758, 358, ((38, 5872), (456, 6592), (464, 8112))),
     "arm64": (268, 0x1940, 100, ((52, 0xa10), (160, 0xbf0), (172, 0x1370))),
     "x86_64": (317, 0x2228, 90, ((34, 3792), (179, 4384), (200, 7120))),
 }
@@ -209,9 +182,8 @@ def linked_curve(isa, checked, tools, path, target, kind):
 def check_registered(build, expected, tools, llvm, supplier, isa, verified=None):
     arch = isa.upper()
     models = HKDF["expected_images"](supplier / "lean/Models", arch)
-    if isa in CURVE and not verified:
+    if not verified:
         raise ValueError("missing pinned ECDH images")
-    native = providers(build, supplier, llvm) if isa not in CURVE else None
     specification = registration(isa)
     results = {}
     for system in (("linux",) if isa == "riscv64" else ("linux", "windows", "macos")):
@@ -226,8 +198,7 @@ def check_registered(build, expected, tools, llvm, supplier, isa, verified=None)
         for kind in ("node", "runner"):
             name = kind + (".exe" if system == "windows" else "")
             path = build / target / name
-            curve = (linked_curve(isa, verified, tools, path, target, kind) if isa in CURVE
-                     else native[target, name])
+            curve = linked_curve(isa, verified, tools, path, target, kind)
             symbols, span, layout, digest, _, _, padding = HKDF["check_executable"](
                 llvm, path, system, arch, kind, models)
             base = symbols[NAME]
@@ -254,8 +225,7 @@ def check_registered(build, expected, tools, llvm, supplier, isa, verified=None)
                 if sha256(data[offset:offset + size]).hexdigest() != imported[symbol]["textSHA256"]:
                     raise ValueError(f"{path}: wrong code for {symbol}")
                 imported[symbol][kind] = {**binding, "sha256": curve["sha256"], "length": size}
-                if isa in CURVE:
-                    imported[symbol][kind]["bytes"] = data[offset:offset + size].hex()
+                imported[symbol][kind]["bytes"] = data[offset:offset + size].hex()
             record[kind] = {"sha256": curve["sha256"], "address": hex(base), "length": len(body),
                             "layout": layout, "bytes": body.hex(), "localBindings": local,
                             "mapped_text": list(span), "curve": curve, "padding": padding,
@@ -313,8 +283,7 @@ def check_receipt(target, record):
         body, sites, offsets, label, _ = HKDF["modeled_caller"](isa.upper(), layout)
         base = int(row["address"], 16)
         curve = row["curve"]
-        if isa in CURVE:
-            check_curve(isa, curve)
+        check_curve(isa, curve)
         if (row["layout"] != layout or bytes.fromhex(row["bytes"]) != body or row["length"] != len(body)
                 or row["label"] != hex(base + label) or tuple(sites) != SITES[isa]
                 or row["sha256"] != curve["sha256"] or row["mapped_text"] != curve["mapped_text"]
@@ -327,7 +296,7 @@ def check_receipt(target, record):
         width = 5 if isa == "x86_64" else 4
         for site, symbol in zip(sites, SYMBOLS, strict=True):
             edge = local[site] if symbol == COPY else imports[symbol][kind]
-            if isa in CURVE and symbol != COPY:
+            if symbol != COPY:
                 code = bytes.fromhex(edge["bytes"])
                 if len(code) != edge["length"] or sha256(code).hexdigest() != imports[symbol]["textSHA256"]:
                     raise ValueError(f"{target}/{kind}: wrong imported bytes for {symbol}")
@@ -376,6 +345,16 @@ def lean_bindings(target, record):
                 code = list(bytes.fromhex(record["importedCalls"][symbol][kind]["bytes"]))
                 yield f"example : {expression} = {code} := by decide +kernel"
             yield (f"example : (Crypto.Secp256k1.ECDH.X86_64.constants {row['curve']['entry']}).base"
+                   f" = {row['curve']['pool']} := by decide +kernel")
+        elif isa == "riscv64":
+            for symbol, expression in (
+                (SYMBOLS[0], "((Crypto.Secp256k1.ECDH.RISCV64.imagesAt 0).bytes .main).flatMap Array.toList"),
+                (SYMBOLS[2], "Crypto.HKDFSHA256.RISCV64.extract.image.toList"),
+                (SYMBOLS[5], "Crypto.HKDFSHA256.RISCV64.expand.image.toList"),
+            ):
+                code = list(bytes.fromhex(record["importedCalls"][symbol][kind]["bytes"]))
+                yield f"example : {expression} = {code} := by decide +kernel"
+            yield (f"example : (Crypto.Secp256k1.ECDH.RISCV64.constants {row['curve']['entry']}).base"
                    f" = {row['curve']['pool']} := by decide +kernel")
         for edge in row["localBindings"].values():
             delta = int(edge["destination"], 16) - base

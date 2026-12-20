@@ -1,4 +1,4 @@
-import Proofs.Discv5DeriveKeysRISCV64Public
+import Proofs.Discv5DeriveKeysRISCV64PublicInputs
 import Proofs.Discv5DeriveKeysSupplierDisclosure
 import Proofs.Discv5DeriveKeysRISCV64Supplier
 
@@ -62,32 +62,50 @@ private theorem validated_pair {base : Addr} {s t : CPU} (cs : Initial base s) (
   change 20 + events.length + 1 ≤ LiftX.RISCV64.stepBound + 72
   omega
 
-private theorem peer_paths {base : Addr} {s t : CPU} (cs : Initial base s) (ct : Initial base t)
+theorem peer_paths {base : Addr} {s t : CPU} (cs : Initial base s) (ct : Initial base t)
     (ls : LiftRequirements base s) (lt : LiftRequirements base t) (same : PublicEntry s t)
     (allowed : (basePoint (initialKey s)).isSome = true → valid (inputValue s) = valid (inputValue t))
     (paddingS : ∀ r : PointAffine.RISCV64.PowerImage,
       s.mem.canExec (codeRegion base (.affine (.leaf r))).base (codeRegion base (.affine (.leaf r))).bytes = true)
     (paddingT : ∀ r : PointAffine.RISCV64.PowerImage,
       t.mem.canExec (codeRegion base (.affine (.leaf r))).base (codeRegion base (.affine (.leaf r))).bytes = true) :
-    ∃ a b trace, Replay (imagesAt base) s trace a ∧ Replay (imagesAt base) t trace b := by
+    ∃ a b trace, Replay (imagesAt base) s trace a ∧ Replay (imagesAt base) t trace b ∧
+      a.pc = s.reg 1#5 ∧ b.pc = t.reg 1#5 := by
+  obtain ⟨x,y,events,left,right,rx,ry,bound⟩ := validated_pair cs ct ls lt same
+  have hx := rx.value
+  have hy := ry.value
   cases peer : basePoint (initialKey s) with
   | none =>
-    obtain ⟨x,y,events,left,right,rx,ry,_⟩ := validated_pair cs ct ls lt same
-    have hx := rx.value
-    have hy := ry.value
     have pt := (congrArg basePoint same.bytes).symm.trans peer
-    obtain ⟨la,_⟩ := peer_rejected cs left rx peer
-    obtain ⟨lb,_⟩ := peer_rejected ct right ry pt
+    obtain ⟨la,ra⟩ := peer_rejected cs left rx peer
+    obtain ⟨lb,rb⟩ := peer_rejected ct right ry pt
     rw [peer] at hx
     rw [pt] at hy
     have eq := restore_public (hx.1.trans hy.1.symm)
       (rx.sp.trans ((congrArg (· - 400#64) same.stack).trans ry.sp.symm))
     rw [← eq] at lb
-    exact ⟨_,_,_,la,lb⟩
+    exact ⟨_,_,_,la,lb,ra.pc,rb.pc⟩
   | some q =>
-    exact paired cs ct ls lt
-      ⟨same.pc,same.stack,same.link,same.peer,same.input,same.output,same.bytes,allowed (by rw [peer]; rfl)⟩
-      paddingS paddingT
+    have pt := (congrArg basePoint same.bytes).symm.trans peer
+    rw [peer] at hx
+    rw [pt] at hy
+    have ke := key_public (hx.1.trans hy.1.symm) (rx.input.trans (same.input.trans ry.input.symm))
+    letI : Prefix s := completePrefix s x events q
+    letI : Prefix t := completePrefix t y events q
+    have a : Invocation base s := peer_accepted cs left rx bound peer
+    have b : Invocation base t := peer_accepted ct right ry bound pt
+    have acceptance := allowed (by rw [peer];rfl)
+    have pub : SamePublic s t := ⟨⟨same.pc,same.stack,same.link,same.peer,same.input,same.output,same.bytes,acceptance⟩,congrArg (events ++ ·) ke⟩
+    cases decision : valid (inputValue s) with
+    | true =>
+      obtain ⟨_,_,trace,pa,pb,ra,rb⟩ := accepted_pair a b pub decision paddingS paddingT
+      exact ⟨_,_,trace,pa,pb,ra.pc,rb.pc⟩
+    | false =>
+      obtain ⟨pa,ra⟩ := rejected_replay a decision
+      obtain ⟨pb,rb⟩ := rejected_replay b (acceptance.symm.trans decision)
+      have tr := rejection_public a b pub decision
+      have sameB : Replay (imagesAt base) t (rejectedEvents s) (rejected t) := tr.symm ▸ pb
+      exact ⟨_,_,rejectedEvents s,pa,sameB,ra.pc,rb.pc⟩
 
 private theorem realize {base : Addr} (c : SailCall base) (env : ContractEnvironment c)
     {body : CPU} {events : List (List Access)} (path : Replay (imagesAt base) c.cpu events body) :
@@ -111,7 +129,7 @@ theorem scheduled_pair {base : BitVec 64} (c d : SailCall base)
       valid (inputValue c.cpu) = valid (inputValue d.cpu)) :
     ∃ u v events cost, specification.costed c envC () events u cost ∧
       specification.costed d envD () events v cost := by
-  obtain ⟨_,_,events,a,b⟩ := peer_paths c.invocation d.invocation c.loader d.loader same allowed
+  obtain ⟨_,_,events,a,b,_,_⟩ := peer_paths c.invocation d.invocation c.loader d.loader same allowed
     (fun r => (c.placement (.affine (.leaf r))).executable)
     (fun r => (d.placement (.affine (.leaf r))).executable)
   obtain ⟨actC,runC,_,_⟩ := realize c envC a

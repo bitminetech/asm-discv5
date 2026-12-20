@@ -155,14 +155,15 @@ theorem key_good {b : Addr} {s : CPU} {input : ByteList} {events : List (List Ac
       List.range_succ, BitVec.add_assoc]; decide +kernel
   have exit : Good b (keyExitEvents b s) := by
     simp [keyExitEvents, epilogueEvents, spillEvents, frameSlots, BitVec.add_assoc]; decide +kernel
+  obtain ⟨extent,h⟩ := h
   by_cases long : 64 < input.bytes.size
-  · simp only [KeyTrace, if_pos long] at h
-    obtain ⟨call, _, spec, _, _, _, _, rfl⟩ := h
+  · simp only [KeyTraceAt, if_pos long] at h
+    obtain ⟨call, spec, _, _, _, _, rfl⟩ := h
     simp only [good_append]
     refine ⟨⟨⟨⟨front, ?_⟩, ?_⟩, sha_safe spec⟩, exit⟩
     · simp [keyTestEvents, BitVec.add_assoc]; decide +kernel
     · simp [finishOuterSetupEvents, BitVec.add_assoc]; decide +kernel
-  · simp only [KeyTrace, if_neg long] at h
+  · simp only [KeyTraceAt, if_neg long] at h
     rw [h]
     simp only [good_append]
     refine ⟨⟨⟨⟨front, ?_⟩, copy_key_good _ _ _ _⟩, ?_⟩, exit⟩

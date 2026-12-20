@@ -42,8 +42,7 @@ def window (env : w.Environment) (tick count : Nat) :=
 theorem window_length (env : w.Environment) (tick count : Nat) :
     (window env tick count).length = count := by simp [window]
 
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (KeyOp)
-open Discv5.Imported.Secp256k1PublicKey.RISCV64 (callerInstruction)
+open Crypto.X25519.Invert.RISCV64 (callerInstruction)
 open Crypto.HMACSHA256.RISCV64 (ProgramStep)
 
 /-- Each reported instruction is tied to the corresponding projected prestate.
@@ -55,7 +54,7 @@ inductive Report : CPU → instruction → List Access → Prop where
       (pc : s.pc = base + BitVec.ofNat 64 (edge.site layout).offset)
       (bits : instructionBits s.mem s.pc = (edge.site layout).encoding.fetchResult) :
       Report s (edge.site layout).instr (edge.fetches layout base)
-  | key {s : CPU} {ast : instruction} (op : KeyOp)
+  | key {s : CPU} {ast : instruction} (op : Crypto.X25519.Invert.RISCV64.Op)
       (decoded : callerInstruction (op.width, ast) = some op) :
       Report s ast ((op.accesses s).flatMap nativeObservation)
   | digest {s t : CPU} {base : Addr} {ast : instruction} {event : List Access}

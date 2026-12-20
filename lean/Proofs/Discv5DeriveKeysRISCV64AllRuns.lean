@@ -18,7 +18,6 @@ variable {s t u v : CPU} {layout : LinkLayout} {base : Addr}
 
 variable {w : World} {env : w.Environment} {xs ys : List (List Access)}
 
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (instructions)
 open Crypto.Keccak256 (byteLength)
 open Crypto.HMACSHA256.RISCV64 (allPerm_eq_of_perm)
 
@@ -66,7 +65,7 @@ theorem Invocation.public (c d : Invocation layout) {e : c.Environment} {f : d.E
     (two : d.Recorded f j count n second) (pub : Public c.cpu d.cpu) : first = second := by
   obtain ⟨_, _, _, path, rfl, _⟩ := one
   obtain ⟨_, _, _, other, rfl, _⟩ := two
-  exact path.report_public other pub
+  exact path.report_public other pub (c.world.platform.native _ c.world.live.system)
 
 
 end Discv5.DeriveKeys.RISCV64

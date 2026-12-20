@@ -35,8 +35,9 @@ def Sequence.calls (run : Sequence l u) :=
   (run.ecdhEvents, run.route.calls)
 
 theorem Sequence.calls_public (one : Sequence l u) (two : Sequence k v)
-    (p : Public s t) : one.calls = two.calls := by
-  obtain ⟨initial, status⟩ := one.publicECDH two p
+    (p : Public s t) {machine : RegisterMachine}
+    (profile : Discv5.Reseed.RISCV64.UserDecodeProfile machine) : one.calls = two.calls := by
+  obtain ⟨initial, status⟩ := one.publicECDH two p profile
   refine Prod.ext initial ?_
   change one.route.calls = two.route.calls
   cases one.route with

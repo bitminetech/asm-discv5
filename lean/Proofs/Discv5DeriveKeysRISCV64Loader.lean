@@ -1,5 +1,6 @@
 import Proofs.Discv5DeriveKeysRISCV64Return
 import Proofs.Discv5DeriveKeysConstants
+import Proofs.Discv5DeriveKeysRISCV64SupplierPlacement
 
 namespace Discv5.DeriveKeys.RISCV64
 
@@ -7,7 +8,8 @@ open Crypto.RISCV64 (CPU reg_put reg_advance)
 open Crypto.Baseline (Region)
 open Crypto.ARM64.Imported (caller_region_contains_offset read8_of_cell)
 open Crypto.HMACSHA256 (regionSlice_valid regionSlice_inside)
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (routineBound_of_valid linked images)
+open Discv5.DeriveKeys.Supplier.RISCV64 (routineBound_of_valid linked)
+open Crypto.Secp256k1.ECDH.RISCV64 (imagesAt)
 open Crypto.RISCV64.Linked (Loaded)
 
 set_option maxRecDepth 18000
@@ -17,7 +19,7 @@ def ecdhBase (layout : LinkLayout) (s : CPU) := s.pc + BitVec.ofInt 64 (ecdhOffs
 def ecdhImage (layout : LinkLayout) (s : CPU) : Region := ⟨ecdhBase layout s, 0x28e8⟩
 
 def ECDHCode (base : Address) (m : Arm64.Memory) : Prop :=
-  Loaded (images base) m
+  Loaded (imagesAt base) m
 
 structure ECDHImage (layout : LinkLayout) (s : CPU) : Prop where
   valid : (ecdhImage layout s).Valid
@@ -55,15 +57,15 @@ theorem AtECDH.loaded (e : AtECDH layout s u) (image : ECDHImage layout s) :
   · intro i j hj
     have placed := routineBound_of_valid (s := u) valid i
     have hit := placed.2 _ (caller_region_contains_offset _ placed.1 j
-      (show j < Crypto.Keccak256.byteLength ((images u.pc).bytes i) + 2 by omega))
+      (show j < Crypto.Keccak256.byteLength ((imagesAt u.pc).bytes i) + 2 by omega))
     exact (congrArg UInt8.ofBitVec (read8_of_cell _ (same _ hit))).trans (before.bytes i j hj)
   · intro i j hj
     have placed := routineBound_of_valid (s := u) valid i
     have hit := placed.2 _ (caller_region_contains_offset _ placed.1 j
-      (show j < Crypto.Keccak256.byteLength ((images u.pc).bytes i) + 2 by omega))
+      (show j < Crypto.Keccak256.byteLength ((imagesAt u.pc).bytes i) + 2 by omega))
     dsimp only
     unfold Arm64.Memory.perm
-    rw [same ((images u.pc).address i + BitVec.ofNat 64 j) hit]
+    rw [same ((imagesAt u.pc).address i + BitVec.ofNat 64 j) hit]
     exact before.readOnly i j hj
 
 end Discv5.DeriveKeys.RISCV64

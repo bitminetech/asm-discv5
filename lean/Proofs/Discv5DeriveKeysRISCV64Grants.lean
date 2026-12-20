@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1PointAffine.RISCV64.MemoryGrants
 import Proofs.Discv5DeriveKeysRISCV64Loader
 import Proofs.Discv5DeriveKeysPermissions
 
@@ -7,7 +8,7 @@ open Crypto.RISCV64 (CPU Memory)
 open Crypto.Baseline (Region)
 open Crypto.P256.ModPow.RISCV64 (Readable Writable)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (Readable.slice Writable.slice)
-open Discv5.Imported.Secp256k1ECDH
+open Crypto.Secp256k1.ECDH.RISCV64 (frame peerInput input output)
 
 set_option maxRecDepth 12000
 
@@ -46,11 +47,12 @@ theorem keep_writable {s t : CPU} (kept : Forward s.mem t.mem) {r : Region}
 
 theorem AtECDH.grants {layout : LinkLayout} {s u : CPU} (e : AtECDH layout s u)
     (g : Grants layout s) (kept : Forward s.mem u.mem) :
-    Readable u.mem (Discv5.Imported.Secp256k1ECDH.RISCV64.stack u) ∧
-    Writable u.mem (Discv5.Imported.Secp256k1ECDH.RISCV64.stack u) ∧
-    Writable u.mem (RISCV64.destination u) ∧ Readable u.mem (RISCV64.secret u) ∧
-    Readable u.mem (RISCV64.source u) ∧ Readable u.mem (RISCV64.linked u) := by
-  rw [e.stackSlice, e.outputSlice, e.region, RISCV64.secret, RISCV64.source, e.privateKey, e.publicKey]
+    Readable u.mem (Crypto.Secp256k1.ECDH.RISCV64.frame u) ∧
+    Writable u.mem (Crypto.Secp256k1.ECDH.RISCV64.frame u) ∧
+    Writable u.mem (Crypto.Secp256k1.ECDH.RISCV64.output u) ∧ Readable u.mem (Crypto.Secp256k1.ECDH.RISCV64.input u) ∧
+    Readable u.mem (Crypto.Secp256k1.ECDH.RISCV64.peerInput u) ∧ Readable u.mem (Supplier.RISCV64.linked u) := by
+  rw [e.stackSlice, e.outputSlice, e.region, Crypto.Secp256k1.ECDH.RISCV64.input, Crypto.Secp256k1.ECDH.RISCV64.peerInput,
+    show u.reg 11#5 = _ from e.privateKey, show u.reg 10#5 = _ from e.publicKey]
   have low : 0 + 1392 ≤ (Discv5.DeriveKeys.RISCV64.stack s).bytes := by change 1392 ≤ 2256; decide
   have output : 1528 + 33 ≤ (Discv5.DeriveKeys.RISCV64.stack s).bytes := by change 1528 + 33 ≤ 2256; decide
   exact ⟨keep_readable kept (Readable.slice g.stackRead 0 1392 (by decide) low),

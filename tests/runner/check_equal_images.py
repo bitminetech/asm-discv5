@@ -953,7 +953,7 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             elif spec in support["DERIVE"].values():
                 if identity_supplier is None:
                     raise ValueError("missing pinned DeriveKeys proof provider")
-                verified = checked_curve(isa)[1] if isa != "riscv64" else None
+                verified = checked_curve(isa)[1]
                 artifacts = support["DERIVE_CHECK"]["check_registered"](
                     build, body, tools, Path(shutil.which("llvm-objdump")).parent, identity_supplier, isa, verified)
             elif spec in support["ENCODE"].values():

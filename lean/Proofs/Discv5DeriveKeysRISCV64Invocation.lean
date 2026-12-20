@@ -18,7 +18,6 @@ variable {s t u v : CPU} {layout : LinkLayout} {base : Addr}
 
 variable {w : World} {env : w.Environment} {xs ys : List (List Access)}
 
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (instructions)
 open Crypto.Keccak256 (byteLength)
 open Crypto.HMACSHA256.RISCV64 (allPerm_eq_of_perm)
 
@@ -28,7 +27,6 @@ structure Invocation (layout : LinkLayout) where
   place : Discv5.Copy.RISCV64.Placement
   copies : CopyHost world place
   digest : DigestWindow (hmacBase layout world.initial) world.initial
-  padding : world.initial.mem.canExec (ecdhBase layout world.initial) (byteLength instructions + 2) = true
 
 abbrev Invocation.cpu (c : Invocation layout) := c.world.initial
 abbrev Invocation.Environment (c : Invocation layout) := c.world.Environment
@@ -66,13 +64,9 @@ theorem Invocation.opened (c : Invocation layout) (call : AtReturn layout c.cpu 
       (ecdhEntry layout c.cpu (opening c.cpu)) :=
     openingRun.more (fun _ live => Edge.ecdh.run (path.preserve.2 c.wrapper.image) pc
       (c.wrapper.targets .ecdh) live env _)
-  have cert := call.run.certified call.entry (.start call.entry.entry call.entry.text)
   apply entered.more
   intro m live
-  apply key_run _ live
-  apply cert
-  rw [(c.wrapper.opened.dispatch c.wrapper.geometry layout).pc]
-  exact (allPerm_eq_of_perm (fun p => (live.rights p).symm) _ _ _).trans c.padding
+  exact key_run call.run call.entry.entry.loaded call.entry.entry.executable call.fetch live env _
 
 def Log.setup (layout : LinkLayout) (s t : CPU) (b : Setup) : Log :=
   (Log.block t (b.block layout)).join (.branch b.edge layout s.pc)

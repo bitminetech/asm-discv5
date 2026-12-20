@@ -1,13 +1,18 @@
 import Proofs.Discv5DeriveKeysRISCV64Saved
 import Proofs.Discv5DeriveKeysInputs
-import ImportedProofs.Secp256k1ECDH.RISCV64.Bridge
+import Proofs.Discv5DeriveKeysOctets
+import Proofs.Secp256k1ECDH.RISCVInvocation
 
 namespace Discv5.DeriveKeys.RISCV64
 
 open Crypto.RISCV64 (CPU reg_put reg_advance)
 open Crypto.Baseline (Region)
 open Crypto.ARM64.Imported (caller_outside_delta write64_cells_outside)
-open Discv5.Imported.Secp256k1ECDH.RISCV64 (KeyInputs)
+open AES128GHASH.RV64 (octets)
+
+structure KeyInputs (s : CPU) (i : Input) : Prop where
+  publicKey : octets s.mem (s.reg 10) 33 = i.publicKey.toList
+  privateKey : octets s.mem (s.reg 11) 32 = i.privateKey.toList
 
 def buffers (s : CPU) : Buffers :=
   ⟨s.reg 10, s.reg 11, s.reg 12, s.reg 13, s.reg 14⟩

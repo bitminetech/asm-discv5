@@ -18,7 +18,7 @@ variable {layout : LinkLayout} {s t : CPU}
 
 def AtReturn (layout : LinkLayout) (s t : CPU) (events : List (List Crypto.RISCV64.Access)) :=
   let child := ecdhEntry layout s (opening s)
-  Discv5.Imported.Secp256k1ECDH.RISCV64.Call child t events (inputs s)
+  ECDHCall (ecdhBase layout s) child t events
 
 theorem Admitted.opened (_h : Admitted layout s) : Entered s (opening s) :=
   entry_effect s
