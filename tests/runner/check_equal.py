@@ -1367,6 +1367,17 @@ SIGNING_CALLS = {
         "Call": ("call_decoded", "call_effect")
     },
     "riscv64": {
+        "ExitPath": ("exit_positions", "exit_pc_before", "exit_path", "status_layout", "status_pc_before", "status_path"),
+        "TailLoader": ("tail_grants_of_loader",),
+        "TailRun": ("LogicalLocalPath.append", "tail_path", "tail_run"),
+        "Resume": ("Prefix.outside", "Prefix.restore", "Prefix.tail_grants"),
+        "Complete": ("Prefix.finish",),
+        "Resources": ("hash_sha_entry", "Resources.prefix"),
+        "Observations": ("local_observations", "entry_observations", "exit_observations", "argument_observations", "status_observations", "LogicalLocalPath.observations_append", "tail_observations"),
+        "Trace": ("ScheduledLocal.within", "CopyStage.reports", "CopyReports.within", "CopyPrefix.reports", "CopyPrefixReports.within", "HashReports.within"),
+        "PublicCopies": ("CopyReports.observe", "copy_observations", "CopyPrefixReports.split", "PublicInput.copies"),
+        "PublicHash": ("hash_native_public_sha", "PublicInput.hash", "HashReports.public"),
+        "PublicPrefix": ("Prefix.reports", "Prefix.Seen.within", "Prefix.public"),
         "Nested": ("Site.protected_bytes", "SignText.live", "Site.nested"),
         "Boundary": ("sign_entry_eq", "sign_memory", "Prefix.eager", "Prefix.resident", "Prefix.launch", "Prefix.dispatch"),
         "Body": ("Prefix.enter", "AtCall.body"),
