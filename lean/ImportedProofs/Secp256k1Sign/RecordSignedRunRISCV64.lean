@@ -34,9 +34,12 @@ theorem Resumption.produce (h : Resumption l (statePtr initial) x sk m initial s
     (visible : ∀ q, (textRegion (signaturePC l)).Contains q → layout.observed q)
     (header : ∀ n, Ready layout p l initial entered (listCall l .record s) n →
       HeaderWindow layout (storeLayout p) (headPC l .record) (statePtr initial) (workPtr initial) n)
-    (raw : ∀ t c, Ready layout p l initial entered (signatureCall l t) c →
+    (raw : ∀ t c, CallerCode l t → t.pc = linkedAddress l + 0xc4 → t.reg 2 + 112 = workPtr initial →
+      Ready layout p l initial entered (signatureCall l t) c →
+      ∀ sig, SignaturePosition (workPtr initial) x sig c (signatureCall l t).mem →
       SignatureWindow layout p (signaturePC l) (statePtr initial) (workPtr initial) c)
-    (loan : ∀ u n, Ready layout p l initial entered (bodyCall l .record u) n →
+    (loan : ∀ (u : CPU) n, u.pc = linkedAddress l + BitVec.ofNat 64 (bodyStart .record) →
+      u.reg 2 + 112 = workPtr initial → Ready layout p l initial entered (bodyCall l .record u) n →
       CopyLoan layout p (bodyPC l .record) (scratchInput (workPtr initial)) (scratchOutput (workPtr initial)) n)
     (plan : Policy layout p) (tick : Nat) :
     ∃ sig v f xs ys events, Produced layout p l (statePtr initial) (workPtr initial) x sk m sig initial entered plan tick s start v f xs ys events := by

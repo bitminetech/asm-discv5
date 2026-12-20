@@ -81,6 +81,7 @@ structure PublishArgs (l : LinkLayout) (s u : CPU) (state work : Address) (bs : 
   dst : u.reg 10 = state + 192
   src : u.reg 11 = work + 1808
   count : u.reg 12 = BitVec.ofNat 64 bs.length
+  pc : u.pc = linkedAddress l + relative l .publish
 
 theorem jump_publish {u : CPU}
     (call : u.pc = linkedAddress l + BitVec.ofNat 64 (callSite l .publish).offset)
@@ -132,7 +133,7 @@ theorem final_commit {u : CPU} (c : Candidate initial s.mem state work x sk sig)
       NativeEffects m (applyHistory (during plan tick events.length).reverse t) ∧
       SystemRegistersAgree m t ∧ cpu.pc = linkedAddress l + 0xf8 ∧ cpu.reg 2 = s.reg 2 ∧
       cpu.mem = published s.mem state (wire x sig) ∧ EndResult initial cpu.mem state 0 x sk := by
-  obtain ⟨store,back,top,dst,src,countEq⟩ := args
+  obtain ⟨store,back,top,dst,src,countEq,_⟩ := args
   have a := view.regs.gprs 10
   have b := view.regs.gprs 11
   have d := view.regs.gprs 12

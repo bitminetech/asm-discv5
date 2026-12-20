@@ -49,7 +49,8 @@ theorem Measured.enclose (h : Measured l state work x sk initial s)
     (code : ∀ q, (RLPHeader.RISCV64.textRegion (headPC l .content)).Contains q → layout.observed q)
     (header : ∀ n, Ready layout p l initial entered (listCall l .content s) n →
       HeaderWindow layout (storeLayout p) (headPC l .content) state work n)
-    (loan : ∀ t v, Ready layout p l initial entered (bodyCall l .content t) v →
+    (loan : ∀ (t : CPU) v, t.pc = linkedAddress l + BitVec.ofNat 64 (bodyStart .content) →
+      t.reg 2 + 112 = work → Ready layout p l initial entered (bodyCall l .content t) v →
       CopyLoan layout p (bodyPC l .content) (scratchInput work) (scratchOutput work) v)
     (plan : Policy layout p) (tick : Nat) :
     ∃ n u t xs v w r ys, Enclosed layout p l state work x sk initial entered plan tick s m n u t xs v w r ys := by
@@ -58,7 +59,7 @@ theorem Measured.enclose (h : Measured l state work x sk initial s)
   have pc : t.pc = linkedAddress l + BitVec.ofNat 64 (bodyStart .content) := by
     rw [first.pc,first.start,BitVec.add_assoc];rfl
   obtain ⟨v,copy,ready⟩ := after.body os pc plan (bodyStartTick l tick xs)
-  obtain ⟨w,r,ys,next⟩ := first.append_content space h.size ready.view (loan t v ready) plan (appendTick l tick xs)
+  obtain ⟨w,r,ys,next⟩ := first.append_content space h.size ready.view (loan t v pc (by rw [first.stack];exact first.top) ready) plan (appendTick l tick xs)
   exact ⟨n,u,t,xs,v,w,r,ys,h,fit,setup,first,copy,next,next.ready ready os fit,
     h.kept.trans (first.written.kept.trans next.result.kept),first.stateReg.trans h.ptr,first.count.trans h.size⟩
 

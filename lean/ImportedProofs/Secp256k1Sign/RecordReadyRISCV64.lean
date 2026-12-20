@@ -29,6 +29,11 @@ structure LoopPlatform (layout : TranslatedMemory) (p : Placement) (l : LinkLayo
   native : ∀ m, SystemRegistersAgree entered m → RAMFrame p.ordinary entered m →
     LinuxBoundary p m (textRegion (bytePC l)) ⟨state,2096⟩ ⟨work,2112⟩
 
+/-- Additional text executed after encoding the entry table. -/
+def extraText (l : LinkLayout) (q : Addr) : Prop :=
+  (⟨linkedAddress l + relative l .contentHeader,68⟩ : Region).Contains q ∨
+  (⟨linkedAddress l + relative l .contentCopy,20⟩ : Region).Contains q
+
 structure Ready (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
     (initial : CPU) (entered : RegisterMachine) (s : CPU) (m : RegisterMachine) : Prop where
   view : VirtualState layout m s
@@ -37,6 +42,7 @@ structure Ready (layout : TranslatedMemory) (p : Placement) (l : LinkLayout)
   sys : SystemRegistersAgree entered m
   ram : RAMFrame p.ordinary entered m
   perms : SamePermission initial s
+  extra : ∀ q, extraText l q → (initial.mem.perm q).x = true → s.mem.read8 q = initial.mem.read8 q
 
 variable {layout : TranslatedMemory} {p : Placement} {l : LinkLayout} {state work : Addr}
   {initial s t : CPU} {entered m u : RegisterMachine} {x : Input} {sk : Vector UInt8 32}
@@ -50,7 +56,9 @@ theorem Ready.retained (start : Ready layout p l initial entered s m)
     (childKept : ∀ q, (textRegion (bytePC l)).Contains q → t.mem.read8 q = s.mem.read8 q) :
     Ready layout p l initial entered t u := by
   have code := start.caller.retained perms callerKept
-  refine ⟨map,code,?_,start.sys.trans sys,start.ram.trans ram,fun q => (start.perms q).trans (perms q)⟩
+  refine ⟨map,code,?_,start.sys.trans sys,start.ram.trans ram,
+    fun q => (start.perms q).trans (perms q),
+    fun q code exec => (callerKept q (by rw [← start.perms q];exact exec)).trans (start.extra q code exec)⟩
   intro j fit
   have bound : j < 112 := by
     have size : RLPBytes.Image.riscv64Bytes.length ≤ 112 := by decide +kernel

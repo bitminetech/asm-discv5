@@ -32,9 +32,12 @@ theorem Resumption.complete (h : Resumption l (statePtr initial) x sk m initial 
     (visible : ∀ q, (textRegion (signaturePC l)).Contains q → layout.observed q)
     (header : ∀ n, Ready layout p l initial entered (listCall l .record s) n →
       HeaderWindow layout (storeLayout p) (headPC l .record) (statePtr initial) (workPtr initial) n)
-    (raw : ∀ t c, Ready layout p l initial entered (signatureCall l t) c →
+    (raw : ∀ t c, CallerCode l t → t.pc = linkedAddress l + 0xc4 → t.reg 2 + 112 = workPtr initial →
+      Ready layout p l initial entered (signatureCall l t) c →
+      ∀ sig, SignaturePosition (workPtr initial) x sig c (signatureCall l t).mem →
       SignatureWindow layout p (signaturePC l) (statePtr initial) (workPtr initial) c)
-    (loan : ∀ u n, Ready layout p l initial entered (bodyCall l .record u) n →
+    (loan : ∀ (u : CPU) n, u.pc = linkedAddress l + BitVec.ofNat 64 (bodyStart .record) →
+      u.reg 2 + 112 = workPtr initial → Ready layout p l initial entered (bodyCall l .record u) n →
       CopyLoan layout p (bodyPC l .record) (scratchInput (workPtr initial)) (scratchOutput (workPtr initial)) n)
     (plan : Policy layout p) (tick : Nat)
     (off : ∀ q, savedAt initial q → ¬Copy.ARM64.Within (statePtr initial + 184) 308 q)

@@ -20,7 +20,7 @@ variable {layout : TranslatedMemory} {p : Placement} {l : LinkLayout} {state wor
 
 def remainingText (l : LinkLayout) (q : Addr) :=
   (∃ j < (image l).length, q = linkedAddress l + BitVec.ofNat 64 j) ∨
-    (textRegion (bytePC l)).Contains q
+    (textRegion (bytePC l)).Contains q ∨ extraText l q
 
 structure TextApart (l : LinkLayout) (work : Addr) : Prop where
   lower : ∀ q, remainingText l q → ¬(stackRegion work 2224).Contains q
@@ -52,7 +52,9 @@ theorem Ready.text (start : Ready layout p l initial entered s m)
     (kept : ∀ q, remainingText l q → t.mem.read8 q = s.mem.read8 q) :
     Ready layout p l initial entered t u := by
   have code := start.caller.kept perms kept
-  refine ⟨map,code,?_,start.sys.trans sys,start.ram.trans ram,fun q => (start.perms q).trans (perms q)⟩
+  refine ⟨map,code,?_,start.sys.trans sys,start.ram.trans ram,
+    fun q => (start.perms q).trans (perms q),
+    fun q code exec => (kept q (.inr (.inr code))).trans (start.extra q code exec)⟩
   intro j fit
   have bound : j < 112 := by
     have size : RLPBytes.Image.riscv64Bytes.length ≤ 112 := by decide +kernel
@@ -64,7 +66,7 @@ theorem Ready.text (start : Ready layout p l initial entered s m)
   change (m.mem[(p.physical (bytePC l + BitVec.ofNat 64 j)).toNat]?).getD 0 = _ at first
   change (u.mem[(p.physical (bytePC l + BitVec.ofNat 64 j)).toNat]?).getD 0 = _
   rw [os.mapping,start.view.ram _ seen] at first
-  rw [os.mapping,map.ram _ seen,kept _ (.inr inside),first]
+  rw [os.mapping,map.ram _ seen,kept _ (.inr (.inl inside)),first]
 
 theorem HashRun.ready {events}
     (run : HashRun layout p l state work x s m plan tick u t events)

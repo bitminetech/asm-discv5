@@ -74,9 +74,12 @@ theorem produce (signed : SignResult state work x sk m s.mem 0)
     (visible : ∀ q, (textRegion (signaturePC l)).Contains q → layout.observed q)
     (header : ∀ n, Ready layout p l initial entered (listCall l .record s) n →
       HeaderWindow layout (storeLayout p) (headPC l .record) state work n)
-    (raw : ∀ t c, Ready layout p l initial entered (signatureCall l t) c →
+    (raw : ∀ t c, CallerCode l t → t.pc = linkedAddress l + 0xc4 → t.reg 2 + 112 = work →
+      Ready layout p l initial entered (signatureCall l t) c →
+      ∀ sig, SignaturePosition (work) x sig c (signatureCall l t).mem →
       SignatureWindow layout p (signaturePC l) state work c)
-    (loan : ∀ u n, Ready layout p l initial entered (bodyCall l .record u) n →
+    (loan : ∀ (u : CPU) n, u.pc = linkedAddress l + BitVec.ofNat 64 (bodyStart .record) →
+      u.reg 2 + 112 = work → Ready layout p l initial entered (bodyCall l .record u) n →
       CopyLoan layout p (bodyPC l .record) (scratchInput work) (scratchOutput work) n)
     (plan : Policy layout p) (tick : Nat) :
     ∃ sig v f xs ys events, Produced layout p l state work x sk m sig initial entered plan tick s start v f xs ys events := by
@@ -86,10 +89,10 @@ theorem produce (signed : SignResult state work x sk m s.mem 0)
   obtain ⟨steps,site,same,_⟩ := signature_args after.caller ip
   obtain ⟨c,toSig,atSig⟩ := after.dispatch os steps same site plan (sigSetup l tick xs)
   obtain ⟨sig,d,u,ys,second⟩ := first.seal signed st len after.caller atSig.view
-    (raw t c atSig) visible plan (sigTick l tick xs)
+    (raw t c after.caller ip (by rw [first.stack];exact first.top) atSig) visible plan (sigTick l tick xs)
   obtain ⟨n,toBody,atBody⟩ := (second.ready atSig os).body os second.pc plan (sigTick l tick xs + ys.length)
   obtain ⟨f,v,events,copy,candidate,cursor,atGuard,sp,ptr⟩ :=
-    second.assemble space atBody.view (loan u n atBody) plan (payloadTick l tick xs ys)
+    second.assemble space atBody.view (loan u n second.pc second.stack atBody) plan (payloadTick l tick xs ys)
   exact ⟨sig,v,f,xs,ys,events,.run setup first toSig second toBody copy (copy.ready atBody os signed.fits)
     candidate cursor atGuard sp ptr⟩
 

@@ -49,7 +49,8 @@ theorem ListRun.seal (h : ListRun layout p l state work .record x s a plan tick 
     (result : SignResult state work x sk m s.mem 0)
     (ptr : s.reg 9 = state) (len : s.reg 18 = BitVec.ofNat 64 (payload x).length)
     (code : CallerCode l t) (view : VirtualState layout c (signatureCall l t))
-    (loan : SignatureWindow layout p (signaturePC l) state work c)
+    (loan : ∀ sig, SignaturePosition work x sig c (signatureCall l t).mem →
+      SignatureWindow layout p (signaturePC l) state work c)
     (seen : ∀ q, (textRegion (signaturePC l)).Contains q → layout.observed q)
     (env : Policy layout p) (now : Nat) :
     ∃ sig d u ys, Sealed layout p l state work x sk m sig t c env now d u ys := by
@@ -64,7 +65,7 @@ theorem ListRun.seal (h : ListRun layout p l state work .record x s a plan tick 
   obtain ⟨ra,r2,r9,r18,ram⟩ := enter_signature l (execute signatureArgs t)
   have same : (signatureCall l t).mem = t.mem := ram.trans mem
   have entry : SignaturePosition work x sig c (signatureCall l t).mem := by rw [same];exact pos
-  obtain ⟨d,u,ys,run⟩ := seal_run entry loan view seen env now
+  obtain ⟨d,u,ys,run⟩ := seal_run entry (loan sig entry) view seen env now
   have back := view.regs.gprs 1
   rw [show readGpr c 1 = (c.regs.get? .x1).map id from rfl,Option.map_id,id_eq,
     signatureCall,ra,ip,BitVec.add_assoc] at back
