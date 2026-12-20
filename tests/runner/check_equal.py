@@ -1389,12 +1389,16 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordPart": ("TableSlot.part", "Iteration.part", "StateInput.part", "octets_cons"),
+    "RecordTable": ("StateKept.trans", "StateKept.octets", "StateKept.word", "StateInput.keep", "location_step"),
     "RecordSigner": ("signature_agrees", "Ready.agrees", "Ready.publishes", "Ready.public", "Ready.remapped"),
     "RecordLoop": ("prefix_zero", "prefix_end", "prefix_rest", "prefix_bound", "prefix_next", "iteration", "encode_loop", "plan_public", "plan_bound"),
     "RecordState": ("reference_eq", "signature_width", "size_precedence", "no_signature", "unchanged", "success", "outside", "record_length", "record_byte"),
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordRead": ("octets_read", "part_bytes", "encode_part"),
+        "RecordField": ("encode_field", "field_trace"),
         "RecordLink": ("at_sequence", "AtSequence.same", "AtSequence.encode"),
         "RecordSequence": ("encode_sequence", "sequence_trace"),
         "RecordEntry": ("open_frame", "read_word"),
@@ -1404,6 +1408,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordRead": ("octets_read", "part_bytes", "encode_part"),
+        "RecordField": ("encode_field", "field_trace"),
         "RecordLink": ("at_sequence", "AtSequence.same", "AtSequence.encode"),
         "RecordSequence": ("encode_sequence", "sequence_trace"),
         "RecordEntry": ("entry_decode", "entry_effect"),
@@ -1413,6 +1419,8 @@ RECORD_CALLS = {
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordRead": ("octets_read", "part_bytes", "encode_part"),
+        "RecordField": ("encode_field", "field_trace"),
         "RecordLink": ("AtSequence.same", "AtSequence.encode"),
         "RecordSequence": ("encode_sequence", "sequence_trace"),
         "RecordUInt": ("sequence_geometry", "at_sequence", "AtSequence.entry"),
