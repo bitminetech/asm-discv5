@@ -1381,18 +1381,22 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordEntry": ("open_frame", "read_word"),
         "RecordBytes": ("signature_encoding", "signature_access"),
         "RecordPair": ("response", "sign_pair"),
         "RecordCode": ("linked", "decoded"),
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordEntry": ("entry_decode", "entry_effect"),
         "RecordBytes": ("signature_encoding", "signature_access"),
         "RecordPair": ("response", "sign_pair"),
         "RecordCode": ("linked",),
         "RecordCall": ("checked", "enter_effect", "replay"),
     },
     "riscv64": {
+        "RecordLocal": ("local_supported", "entry_projection", "entry_execution", "virtual_local", "LogicalLocalPath.scheduled", "ScheduledLocal.nativeEffects"),
+        "RecordEntry": ("entry_ops", "entry_effect"),
         "RecordBytes": ("signature_encoding", "signature_access"),
         "RecordPair": ("response", "sign_pair"),
         "RecordCode": ("image_bytes", "encoding_at", "decoded"),
