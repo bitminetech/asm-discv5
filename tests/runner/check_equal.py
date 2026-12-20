@@ -1411,6 +1411,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
         "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordHashRun": ("hash_run", "HashRun.public"),
@@ -1454,6 +1455,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
         "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordHashRun": ("hash_link", "hash_run", "HashRun.public"),
@@ -1500,6 +1502,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
         "RecordAfterSign": ("Issued.resume",),
         "RecordIssue": ("HashRun.issue", "Issued.public"),
         "RecordScopedHash": ("scoped_run", "hash_run", "HashRun.public"),
