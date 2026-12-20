@@ -1446,6 +1446,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordPublic": ("gate_events", "locate_events", "advance_events", "setup_events", "FieldRun.public", "Round.public", "Rounds.public"),
+        "RecordRound": ("window_length", "Head.round", "Round.bound", "encode_fields", "Rounds.bound"),
         "RecordStage": ("Head.keep", "Head.field", "FieldRun.bound"),
         "RecordReady": ("Ready.retained", "Ready.move", "Ready.linear", "Ready.setup", "Ready.write"),
         "RecordGrant": ("field_geometry", "restrict_field", "LoopGrant.loan", "LoopGrant.window"),
