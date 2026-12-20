@@ -1405,6 +1405,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordCryptoArgs": ("digest_call", "digest_args", "digest_events", "sign_call", "sign_args", "sign_events", "signature_call", "signature_args", "signature_events"),
         "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
         "RecordCopyLoan": ("CopyLoan.entry",),
         "RecordBodyArgs": ("body_args", "body_call", "body_events"),
@@ -1435,6 +1436,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordCryptoArgs": ("crypto_decode", "digest_call", "digest_args", "digest_events", "sign_call", "sign_args", "sign_events", "signature_call", "signature_args", "signature_events"),
         "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
         "RecordCopyLoan": ("CopyLoan.entry",),
         "RecordBodyArgs": ("body_decode", "body_args", "body_call", "body_events"),
@@ -1467,6 +1469,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordCryptoArgs": ("digest_decode", "digest_args", "digest_events", "sign_decode", "sign_args", "sign_events", "signature_decode", "signature_args", "signature_events"),
         "RecordCopies": ("CopyLoan.invoke", "CopyLoan.body", "CopyLoan.publish"),
         "RecordCopyLoan": ("CopyLoan.entry", "CopyLoan.run"),
         "RecordBodyArgs": ("body_decode", "body_args", "body_path", "body_events"),
