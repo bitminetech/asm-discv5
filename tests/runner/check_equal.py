@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordCandidate": ("Envelope.BodyWritten.candidate", "Candidate.extent", "Candidate.decline", "Candidate.commit", "Candidate.disclosure"),
     "RecordSeal": ("Buffer.in_work", "SigInput.keep", "Envelope.Written.signature", "signed_extent"),
     "RecordSignature": ("sig_start", "sig_geometry", "SigInput.raw", "SigInput.size", "SigInput.encoded"),
     "RecordCopySpans": ("Envelope.copy_spans", "Space.publish_spans", "Space.stage_length"),
@@ -1407,6 +1408,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordExit": ("pop_effect", "exit_effect"),
+        "RecordFinal": ("final_guard", "final_commit"),
         "RecordSeal": ("signature_position", "seal_run", "Seal.public"),
         "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordPublishArgs": ("store_length", "publish_call", "publish_events"),
@@ -1442,6 +1445,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordExit": ("leave_effect", "exit_ops"),
+        "RecordFinal": ("success_decode", "success_step", "final_guard", "final_commit"),
         "RecordSeal": ("signature_position", "seal_run", "Seal.public"),
         "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordCommit": ("record_saved", "copy_kept", "publish_run"),
@@ -1480,6 +1485,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordExit": ("exit_ops", "exit_effect"),
+        "RecordFinal": ("Transfer.resume", "final_guard", "success_step", "jump_publish", "publish_setup", "final_commit"),
         "RecordSeal": ("signature_position", "SignaturePosition.authority", "seal_run", "Seal.public"),
         "RecordSignature": ("SignaturePosition.bytes", "SignaturePosition.entry", "SignaturePosition.run"),
         "RecordPublishArgs": ("publish_decode", "publish_call", "publish_events"),
