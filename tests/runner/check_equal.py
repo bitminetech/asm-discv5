@@ -1418,6 +1418,12 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordWrapperCoverage": ("Opening.covered", "Observed.covered"),
+        "RecordFrameCoverage": ("incoming_covered", "ReturnPath.covered"),
+        "RecordSiteCoverage": ("Front.covered", "Produced.covered", "SignRetired.covered", "Produced.release_covered", "Closing.covered"),
+        "RecordRoundCoverage": ("FieldRun.setup_covered", "Round.covered", "Rounds.covered"),
+        "RecordWrapperScope": ("Covered.byte", "LocalLoans.data_byte", "BlockCovered.allowed", "BlockCovered.append", "metadata_covered", "covered_add", "covered_self"),
+        "RecordCryptoEvents": ("Front.digest_access", "Execution.crypto"),
         "RecordHelperEvents": ("Allowed.append", "EventsSafe.allowed", "Rounds.helpers", "PayloadRun.helpers", "RecordTail.helpers", "Execution.helpers"),
         "RecordLeafAccess": ("EncodedSequence.access", "EncodedHeader.access", "EncodedField.access", "Transfer.access"),
         "RecordLeafLoans": ("Started.access", "FieldRun.access", "ListRun.access", "Sealed.access", "AppendRun.access", "Produced.publish_access"),
@@ -1536,6 +1542,12 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordWrapperCoverage": ("Opening.covered", "Observed.covered"),
+        "RecordFrameCoverage": ("pushed_view", "popped_view", "stack_view", "leave_view", "incoming_covered", "ReturnPath.covered"),
+        "RecordSiteCoverage": ("Front.covered", "Produced.covered", "SignRetired.covered", "Produced.release_covered", "Closing.covered"),
+        "RecordRoundCoverage": ("FieldRun.setup_covered", "Round.covered", "Rounds.covered"),
+        "RecordWrapperScope": ("Covered.byte", "LocalLoans.data_byte", "BlockCovered.allowed", "BlockCovered.append", "metadata_covered", "covered_add", "covered_self"),
+        "RecordCryptoEvents": ("Front.digest_access", "Execution.crypto"),
         "RecordHelperEvents": ("Allowed.append", "EventsSafe.allowed", "Rounds.helpers", "PayloadRun.helpers", "RecordTail.helpers", "Execution.helpers"),
         "RecordLeafAccess": ("EncodedSequence.access", "EncodedHeader.access", "EncodedField.access", "Transfer.access"),
         "RecordGuarantees": ("Observed.guarantees", "Resources.witness"),
