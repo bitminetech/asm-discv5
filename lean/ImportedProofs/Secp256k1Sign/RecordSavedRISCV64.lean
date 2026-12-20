@@ -22,9 +22,10 @@ theorem saved_slot (s : CPU) (slot : Reg × Nat) (included : slot ∈ saveLocati
       BitVec.ofNat 64 y.2 + BitVec.ofNat 64 j.val := by decide +kernel
   exact pairwise slot included
 
-theorem saved_frame_keeps (s : CPU) (a : Addr)
+set_option maxHeartbeats 2500000 in
+theorem saved_frame_cells (s : CPU) (a : Addr)
     (outside : ∀ i < 104, a ≠ frameSP s + BitVec.ofNat 64 i) :
-    (openedState s).mem.read8 a = s.mem.read8 a := by
+    (openedState s).mem.cells a = s.mem.cells a := by
   have foldKept (locations : List (Reg × Nat)) (m : Memory)
       (fits : ∀ slot ∈ locations, slot.2 + 8 ≤ 104) :
       (locations.foldl (wordFold (frameSP s) s.reg) m).cells a = m.cells a := by
@@ -44,8 +45,13 @@ theorem saved_frame_keeps (s : CPU) (a : Addr)
       exact store_outside .double m _ a (s.reg slot.1) separated
   have fits : ∀ slot ∈ saveLocations, slot.2 + 8 ≤ 104 := by decide +kernel
   rw [(entry_effect s).memory]
-  change (saveLocations.foldl (wordFold (frameSP s) s.reg) s.mem).read8 a = _
-  simp only [Arm64.Memory.read8, foldKept _ _ fits]
+  change (saveLocations.foldl (wordFold (frameSP s) s.reg) s.mem).cells a = _
+  exact foldKept _ _ fits
+
+theorem saved_frame_keeps (s : CPU) (a : Addr)
+    (outside : ∀ i < 104, a ≠ frameSP s + BitVec.ofNat 64 i) :
+    (openedState s).mem.read8 a = s.mem.read8 a := by
+  exact Crypto.ARM64.Imported.read8_of_cell _ (saved_frame_cells s a outside)
 
 theorem entry_sequence (s : CPU)
     (apart : ∀ j < 8, ∀ i < 104, s.reg 10 + 104 + BitVec.ofNat 64 j ≠ frameSP s + BitVec.ofNat 64 i) :

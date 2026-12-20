@@ -1411,6 +1411,7 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordStartRun": ("start_record", "Started.payload"),
         "RecordMeasure": ("encode_payload",),
         "RecordLoopFrame": ("FieldRun.state_kept", "Round.state_kept", "Rounds.state_kept"),
         "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
@@ -1457,6 +1458,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordStartRun": ("start_record", "Started.payload"),
         "RecordMeasure": ("encode_payload",),
         "RecordLoopFrame": ("FieldRun.state_kept", "Round.state_kept", "Rounds.state_kept"),
         "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
@@ -1506,6 +1508,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordStartRun": ("start_record", "Started.payload"),
         "RecordMeasure": ("encode_payload",),
         "RecordLoopFrame": ("FieldRun.state_kept", "Round.state_kept", "Rounds.state_kept"),
         "RecordSealed": ("ListRun.seal", "Sealed.assemble"),
@@ -1555,7 +1558,7 @@ RECORD_CALLS = {
         "RecordLink": ("AtSequence.same", "AtSequence.encode"),
         "RecordSequence": ("encode_sequence", "sequence_trace"),
         "RecordUInt": ("sequence_geometry", "at_sequence", "AtSequence.entry"),
-        "RecordSaved": ("saved_slot", "saved_frame_keeps", "entry_sequence"),
+        "RecordSaved": ("saved_frame_cells", "saved_slot", "saved_frame_keeps", "entry_sequence"),
         "RecordTrace": ("scalar_observations", "entry_observations", "opening_public", "entry_public"),
         "RecordStart": ("LogicalLocalPath.keeps", "CallerCode.call", "call_keeps_permissions", "begin_sequence"),
         "RecordStraight": ("straight_path", "entry_straight", "entry_data", "entry_loaded"),
