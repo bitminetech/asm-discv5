@@ -289,6 +289,7 @@ def read_models(path):
     expected.add(("riscv64", "discv5_id_sign.archive"))
     expected.update((isa, f"discv5_id_sign.{system}.archive")
                     for isa in ("arm64", "x86_64") for system in TYPES[isa])
+    expected.update((isa, name.replace(NAME, RECORD)) for isa, name in list(expected) if name.startswith(NAME + "."))
     require(set(result) == expected, "wrong signing image inventory")
     return result
 
@@ -350,6 +351,71 @@ def check_sign_object(archive, isa, system, table, base, text, relocs, expected)
     require(sorted(actual) == sorted(wanted), f"{archive}: wrong {isa} IDSign relocations")
 
 
+RECORD = "discv5_record_build"
+RECORD_EDGES = ("sequence", "key", "value", "contentHeader", "contentCopy", "digest", "sign",
+                "recordHeader", "signature", "payload", "publish")
+RECORD_CALLEES = ("discv5_rlp_uint", "discv5_rlp_bytes", "discv5_rlp_bytes", "discv5_rlp_header",
+                  "discv5_copy", "discv5_hash", SIGN, "discv5_rlp_header", "discv5_rlp_bytes",
+                  "discv5_copy", "discv5_copy")
+RECORD_SITES = {
+    "arm64": (44, 68, 80, 128, 140, 168, 184, 216, 228, 240, 280),
+    "x86_64": (27, 68, 85, 135, 150, 182, 206, 242, 263, 278, 320),
+    "riscv64": (36, 74, 86, 122, 130, 152, 166, 192, 204, 212, 244),
+}
+RECORD_SIZE = {"arm64": 320, "x86_64": 345, "riscv64": 282}
+
+
+def check_record_object(archive, isa, system, table, base, text, relocs, expected):
+    start = address(table, system, RECORD)
+    off = start - base
+    size = 328 if isa == "riscv64" else RECORD_SIZE[isa]
+    require(len(expected) == size and off >= 0 and text[off:off + size] == expected,
+            f"{archive}: wrong RecordBuild object or fetch padding")
+    actual = []
+    for pc, kind, dest in relocs:
+        if start <= pc < start + size:
+            if kind in ("R_RISCV_BRANCH", "R_RISCV_RVC_BRANCH", "R_RISCV_RVC_JUMP"):
+                dest = TOOLS["symbol_address"](table, dest) - start
+            actual.append((pc - start, kind, dest))
+    wanted = []
+    if isa == "riscv64":
+        wanted.extend(((50, "R_RISCV_BRANCH", 106), (104, "R_RISCV_RVC_JUMP", 46),
+                       (120, "R_RISCV_BRANCH", 294), (200, "R_RISCV_BRANCH", 206),
+                       (206, "R_RISCV_RVC_BRANCH", 294), (270, "R_RISCV_BRANCH", 294),
+                       (326, "R_RISCV_ALIGN", "*ABS*+0xe")))
+    for i, (site, name) in enumerate(zip(RECORD_SITES[isa], RECORD_CALLEES, strict=True)):
+        if isa == "riscv64":
+            site += i * 4
+            wanted.append((site, "R_RISCV_RELAX", "*ABS*"))
+        elif name != SIGN and (system == "linux" or (system == "macos" and isa == "arm64")):
+            width = 5 if isa == "x86_64" else 4
+            dest = call_target(isa, start + site, expected[site:site + width])
+            require(dest == TOOLS["symbol_address"](table, name), f"{archive}: wrong local {name} call")
+            continue
+        symbol = sign_relocation(isa, system)["symbol"] if name == SIGN else name
+        wanted.append((site + int(isa == "x86_64"), TYPES[isa][system], symbol))
+    require(sorted(actual) == sorted(wanted), f"{archive}: wrong RecordBuild relocations")
+
+
+def check_record_link(binary, isa, system, layout, table, read, models):
+    start = address(table, system, RECORD)
+    code = models[isa, f"{RECORD}.{layout}"]
+    require(len(code) == RECORD_SIZE[isa] + (2 if isa == "riscv64" else 0) and
+            read(start, len(code)) == code, f"{binary}: incorrect RecordBuild code or fetch suffix")
+    if isa == "riscv64":
+        require(start == {"linuxNode": 0x42390, "linuxRunner": 0x465d0}[layout],
+                f"{binary}: wrong RecordBuild address")
+    TOOLS["check_linked_mapping"](binary, system, start, len(code))
+    calls = {}
+    width = 5 if isa == "x86_64" else 4
+    for site, name in zip(RECORD_SITES[isa], RECORD_CALLEES, strict=True):
+        dest = call_target(isa, start + site, code[site:site + width])
+        expected = address(table, system, name) if name == SIGN else TOOLS["symbol_address"](table, name)
+        require(dest == expected, f"{binary}: RecordBuild misses {name} at {site:#x}")
+        calls[site] = dest
+    return dict(entry=start, layout=layout, size=len(code), sha256=sha256(code).hexdigest(), calls=calls)
+
+
 def archive_calls(archive, isa, system, models):
     section = "__text" if system == "macos" else ".text"
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
@@ -365,6 +431,8 @@ def archive_calls(archive, isa, system, models):
     else:
         check_sign_object(archive, isa, system, table, base, text, relocs,
                           models[isa, f"discv5_id_sign.{system}.archive"])
+    check_record_object(archive, isa, system, table, base, text, relocs,
+                        models[isa, RECORD + "." + archive_layout(isa, system)])
     required = []
     placeholder = {"x86_64": "e800000000", "arm64": "00000094", "riscv64": "97000000e7800000"}[isa]
     for (name, op), (site, _) in zip(CALLERS, SITES[isa], strict=True):
@@ -476,6 +544,7 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
     bound[caller].update(drawReturn=resume, drawBranch=gate.hex())
     layout = ("windows" if system == "windows" else system + "Node" if binary.stem == "node"
               else "linuxRunner" if isa == "riscv64" else "unixRunner")
+    bound[RECORD].update(check_record_link(binary, isa, system, layout, table, read, models))
     caller = "discv5_id_sign"
     start = address(table, system, caller)
     if isa == "riscv64":

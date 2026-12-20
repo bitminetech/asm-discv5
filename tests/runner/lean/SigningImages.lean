@@ -1,4 +1,5 @@
 import Models.Discv5IDSignArchive
+import Models.Discv5RecordBuild
 import Models.Discv5OnWhoareyou
 import Models.Secp256k1SignImage
 import Models.Secp256k1VerifyImage
@@ -24,6 +25,23 @@ private def emit (isa symbol : String) (image : Array UInt8) : IO Unit :=
   IO.println (isa ++ " " ++ symbol ++ " " ++ String.intercalate " " (image.toList.map toString))
 
 def main : IO Unit := do
+  emit "arm64" "discv5_record_build.linux.archive" (Discv5.RecordBuild.ARM64.archiveBytes false).toArray
+  emit "arm64" "discv5_record_build.macos.archive" (Discv5.RecordBuild.ARM64.archiveBytes false).toArray
+  emit "arm64" "discv5_record_build.windows.archive" (Discv5.RecordBuild.ARM64.archiveBytes true).toArray
+  emit "x86_64" "discv5_record_build.linux.archive" (Discv5.RecordBuild.X86_64.archiveBytes false).toArray
+  emit "x86_64" "discv5_record_build.macos.archive" (Discv5.RecordBuild.X86_64.archiveBytes true).toArray
+  emit "x86_64" "discv5_record_build.windows.archive" (Discv5.RecordBuild.X86_64.archiveBytes true).toArray
+  emit "riscv64" "discv5_record_build.archive" Discv5.RecordBuild.RISCV64.archiveBytes.toArray
+  emit "arm64" "discv5_record_build.linuxNode" (Discv5.RecordBuild.ARM64.bytes .linuxNode).toArray
+  emit "arm64" "discv5_record_build.unixRunner" (Discv5.RecordBuild.ARM64.bytes .unixRunner).toArray
+  emit "arm64" "discv5_record_build.macosNode" (Discv5.RecordBuild.ARM64.bytes .macosNode).toArray
+  emit "arm64" "discv5_record_build.windows" (Discv5.RecordBuild.ARM64.bytes .windows).toArray
+  emit "x86_64" "discv5_record_build.linuxNode" (Discv5.RecordBuild.X86_64.bytes .linuxNode).toArray
+  emit "x86_64" "discv5_record_build.unixRunner" (Discv5.RecordBuild.X86_64.bytes .unixRunner).toArray
+  emit "x86_64" "discv5_record_build.macosNode" (Discv5.RecordBuild.X86_64.bytes .macosNode).toArray
+  emit "x86_64" "discv5_record_build.windows" (Discv5.RecordBuild.X86_64.bytes .windows).toArray
+  emit "riscv64" "discv5_record_build.linuxNode" (Discv5.RecordBuild.RISCV64.bytes .linuxNode).toArray
+  emit "riscv64" "discv5_record_build.linuxRunner" (Discv5.RecordBuild.RISCV64.bytes .linuxRunner).toArray
   emit "arm64" "discv5_id_sign.linux.archive" (Discv5.IDSign.ARM64.archiveBytes false).toArray
   emit "arm64" "discv5_id_sign.macos.archive" (Discv5.IDSign.ARM64.archiveBytes false).toArray
   emit "arm64" "discv5_id_sign.windows.archive" (Discv5.IDSign.ARM64.archiveBytes true).toArray

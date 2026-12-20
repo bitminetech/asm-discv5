@@ -50,7 +50,7 @@ class Reporting(unittest.TestCase):
             expected = {linux + f"Part{i}" for i in range(38)} if isa == "riscv64" else set()
             self.assertEqual(actual, expected)
             for target in plan:
-                for part in check["SIGNING_CALLS"][target]:
+                for part in (*check["SIGNING_CALLS"][target], *check["RECORD_CALLS"][target]):
                     name = f"ImportedProofs.Secp256k1Sign.{part}{target.upper()}"
                     self.assertEqual(name in modules, target == isa)
                     self.assertTrue((ROOT / "lean" / check["module_path"](name)).is_file())
@@ -69,6 +69,9 @@ class Reporting(unittest.TestCase):
             self.assertIn("Proofs.Discv5DeriveKeysSupplierDisclosure", modules)
             self.assertIn("Models.Discv5IDSign", modules)
             self.assertIn("Models.Discv5IDSignArchive", modules)
+            self.assertIn("Models.Discv5RecordBuild", modules)
+            for part in check["RECORD_SHARED"]:
+                self.assertIn("ImportedProofs.Secp256k1Sign." + part, modules)
             self.assertIn("ImportedProofs.Secp256k1Sign.WrapperInput", modules)
             self.assertIn("Reference.Discv5RecordBuild", modules)
             self.assertIn("Proofs.Discv5RecordBuild", modules)
@@ -77,6 +80,51 @@ class Reporting(unittest.TestCase):
                          "SupplierCurve", "SupplierNonce", "SupplierScan", "SupplierResult",
                          "SupplierPublish", "SupplierMemory", "Payload"):
                 self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
+
+    def test_record_archive_requires_all_calls_and_rejects_wrong_bytes(self):
+        checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
+        for isa in ("arm64", "x86_64"):
+            table = "00000100 t discv5_record_build\n"
+            size = checker["RECORD_SIZE"][isa]
+            expected = bytes(i % 256 for i in range(size))
+            relocs = [(0x100 + site + int(isa == "x86_64"), checker["TYPES"][isa]["windows"], symbol)
+                      for site, symbol in zip(checker["RECORD_SITES"][isa], checker["RECORD_CALLEES"], strict=True)]
+
+            def check(body, entries):
+                checker["check_record_object"]("test.a", isa, "windows", table, 0x100, body, entries, expected)
+
+            check(expected, relocs)
+            for i in range(11):
+                with self.subTest(isa=isa, missing=i), self.assertRaises(ValueError):
+                    check(expected, relocs[:i] + relocs[i+1:])
+            for offset in (0, size // 2, size - 1):
+                tampered = bytearray(expected)
+                tampered[offset] ^= 1
+                with self.subTest(isa=isa, offset=offset), self.assertRaises(ValueError):
+                    check(tampered, relocs)
+
+    def test_riscv_record_archive_requires_the_loop_and_failure_branches(self):
+        checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
+        table = ("00000000 t discv5_record_build\n0000002e t .loop\n0000006a t .done\n"
+                 "00000126 t .restore\n000000ce t .status\n")
+        image = bytes(328)
+        entries = [(50, "R_RISCV_BRANCH", ".done"), (104, "R_RISCV_RVC_JUMP", ".loop"),
+                   (120, "R_RISCV_BRANCH", ".restore"), (200, "R_RISCV_BRANCH", ".status"),
+                   (206, "R_RISCV_RVC_BRANCH", ".restore"), (270, "R_RISCV_BRANCH", ".restore"),
+                   (326, "R_RISCV_ALIGN", "*ABS*+0xe")]
+        for site, name in zip((36, 78, 94, 134, 146, 172, 190, 220, 236, 248, 284),
+                              checker["RECORD_CALLEES"], strict=True):
+            entries.extend(((site, "R_RISCV_CALL_PLT", name), (site, "R_RISCV_RELAX", "*ABS*")))
+
+        def check(relocs):
+            checker["check_record_object"]("test.a", "riscv64", "linux", table, 0, image, relocs, image)
+
+        check(entries)
+        for i in range(len(entries)):
+            with self.subTest(missing=i), self.assertRaises(ValueError):
+                check(entries[:i] + entries[i+1:])
+        with self.assertRaises(ValueError):
+            check([entries[0], (104, "R_RISCV_RVC_JUMP", ".restore"), *entries[2:]])
 
     def test_sign_archive_checks_native_relocations_and_domain(self):
         checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
