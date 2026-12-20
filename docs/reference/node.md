@@ -3109,14 +3109,19 @@ discv5_record_change(scratch, event) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `event` | input | `SetEndpointEvent` or `SetEntryEvent` |
 
+### Caller must
+
+- Validate the event before calling. A SET_ENTRY key must be available to the application.
+- Provide exclusive, eight-byte-aligned access to the first 2096 bytes of State with a valid private key and a well-formed, strictly sorted local entry table.
+- Keep the event readable and separate from writable storage. Provide a private stack, a valid StepScratch with 1544 writable temporary bytes, and a disjoint action buffer with at least 328 bytes free after the header and prior actions.
+- Protect the private key, stack and scratch. Keep invocation timing and addresses independent of secrets. The event, sequence, entries, action cursor, build status and published record may be public.
+
 ### Function does
 
 - Sets the entries, adds 1 to the sequence number, signs the record again, and adds a RECORD action.
 - Restores the complete entry table and sequence number on a full table, oversized record or signing failure. These outcomes preserve the signed record and produce no RECORD action.
 
-The caller validates the event and reserves at least 328 bytes after the
-action buffer header and any prior actions. The
-[Lean reference](../../lean/Reference/Discv5RecordChange.lean) takes the
+The [Lean reference](../../lean/Reference/Discv5RecordChange.lean) takes the
 number of action bytes already used. A successful update appends one
 8-byte-aligned RECORD containing the new signed ENR. A rejected update
 leaves the action cursor unchanged.
@@ -3135,6 +3140,14 @@ leaves the action cursor unchanged.
 - Symbol: `discv5_record_change`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `event`.
+
+### Proofs
+
+The caller establishes the state, event, stack, scratch and action-buffer loans. The loader supplies the linked images, permissions and platform mappings. The two executions can have different private keys and schedules. They agree on the public inputs and, when the setter succeeds, on the released build status and record. The proofs compare the wrapper and callee traces, the reference outcome, the cursor and the appended bytes.
+
+- [ARM64 expected statement](../../lean/Requirements/Discv5RecordChangeARM64.lean) for Linux, macOS and Windows.
+- [x86-64 expected statement](../../lean/Requirements/Discv5RecordChangeX86_64.lean) for Linux, macOS and Windows.
+- [RISC-V expected statement](../../lean/Requirements/Discv5RecordChangeRISCV64.lean) for Linux.
 
 ## Function `discv5_timers`
 

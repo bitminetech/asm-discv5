@@ -207,7 +207,7 @@ theorem child_frame {p : Placement} {extent : Nat} {s v : Machine} {base : Addre
   have boundary := zero_entry entry frame fits
   have kept := (callee.abi (zeroPlacement p) p.ordinary (target base) _ v trace boundary ran).1
   have preserves := (callee.memorySafety (zeroPlacement p) p.ordinary (target base) _ v trace boundary ran).2
-  refine ⟨caller_keeps_zero frame kept preserves.1, ?_⟩
+  refine ⟨caller_keeps_zero frame kept preserves.1, ?_, frame.present.trans (.zero boundary ran)⟩
   intro physical outside
   have notBacking : ¬Discv5.Zero.RISCV64.Backing (zeroPlacement p) (entered p s base) physical.toNat := by
     rintro ⟨i, hi, equal⟩

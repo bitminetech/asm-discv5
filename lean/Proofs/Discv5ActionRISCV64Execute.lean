@@ -19,11 +19,11 @@ theorem Kept.trans {a b c : Machine} (ab : Kept a b) (bc : Kept b c) : Kept a c 
     bc.tags.trans ab.tags, bc.effects.trans ab.effects, bc.cycles.trans ab.cycles, bc.choices.trans ab.choices⟩
 
 theorem Frame.refl (p : Placement) (s : Machine) : Frame p s s :=
-  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl⟩
+  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl, .refl s⟩
 
 theorem Frame.put {p : Placement} {s t : Machine} (frame : Frame p s t)
     (r : Register) (value : RegisterType r) (writes : volatile r = true) : Frame p s (put t r value) := by
-  refine ⟨⟨frame.stable.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.stable.2⟩, frame.outside⟩
+  refine ⟨⟨frame.stable.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.stable.2⟩, frame.outside, frame.present.write r value⟩
   intro other unchanged
   apply read_put_other
   intro eq
@@ -47,7 +47,7 @@ theorem Frame.write {p : Placement} {s t : Machine} {base a w : Address} {extent
       have one : Kept start (patchRAM start (p.physical a + BitVec.ofNat 64 i)
           ((w >>> (8 * i)).setWidth 8)) := ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
       exact one.trans (ih _)
-  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_⟩
+  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_, frame.present⟩
   intro phys outside
   have same := patch_word_outside (s := t) (physical := p.physical a) (value := w) (addr := phys)
     (fun i hi eq => outside ⟨a + BitVec.ofNat 64 i, owned i hi, eq.trans (back i hi).symm⟩)

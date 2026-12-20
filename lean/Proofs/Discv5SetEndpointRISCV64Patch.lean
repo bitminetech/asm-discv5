@@ -22,7 +22,7 @@ theorem patch_stable {p : Placement} {initial current : Machine} {peer : Address
 theorem patch_frame {p : Placement} {initial current : Machine} {base peer : Address} {byte : BitVec 8}
     (frame : Frame p initial current) (outside : PeerOutside p initial base peer) :
     Frame p (patchRAM initial peer byte) (patchRAM current peer byte) := by
-  refine ⟨⟨?_,?_⟩,?_⟩
+  refine ⟨⟨?_,?_⟩,?_,frame.present⟩
   · exact ⟨frame.stable.1.registers,frame.stable.1.tags,frame.stable.1.effects,frame.stable.1.cycles,frame.stable.1.choices⟩
   · exact fun a metadata => (patch_stable frame.stable outside.1).2 a metadata |>.trans ((RAMFrame.insert (s := initial) outside.1 byte a metadata).symm)
   · intro a notOwned

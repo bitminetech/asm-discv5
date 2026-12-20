@@ -55,7 +55,8 @@ theorem ipv4_child_return_frame {p : Placement} {s u t : Machine} {base : Addres
   have effects := _root_.RISCV64.discv5_entry_set.equal.effects p u (entrySetPC base) t trace ready done
   have kept : Kept u t := ⟨fun r h => effects.1.registers r h,effects.1.tags,effects.1.effects,
     effects.1.cycles,effects.1.choices⟩
-  refine ⟨⟨frame.stable.1.trans kept,frame.stable.2.trans safety.2.1⟩,?_⟩
+  have child := Discv5.EntrySet.RISCV64.byte_result_universal ready _root_.RISCV64.discv5_copy.equal done
+  refine ⟨⟨frame.stable.1.trans kept,frame.stable.2.trans safety.2.1⟩,?_,frame.present.trans child.2.1.present⟩
   intro physical outside
   have childOutside : ¬Discv5.EntrySet.RISCV64.OwnsWrite p u physical := by
     intro owns

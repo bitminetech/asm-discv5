@@ -1,4 +1,5 @@
 import Proofs.Discv5EmitRecordRISCV64Copy
+import Proofs.Discv5CopyRISCV64Presence
 
 namespace Discv5.EmitRecord.RISCV64
 
@@ -113,7 +114,8 @@ theorem copy_returned {p : Placement} {s t u : Machine} {actual : Nat} {base : A
     exact off ⟨_, within, BitVec.eq_of_toNat_eq phys.symm⟩
   have startStack := copy_start_stack_cells entry returned fits
   have rootFrame : Frame p s u := by
-    refine ⟨⟨ready.frame.stable.1.trans (copy_kept kept), ready.frame.stable.2.trans safe.2.2.2.2⟩, ?_⟩
+    refine ⟨⟨ready.frame.stable.1.trans (copy_kept kept), ready.frame.stable.2.trans safe.2.2.2.2⟩, ?_,
+      ready.frame.present.trans (fun r _ => Discv5.RISCV64.RegistersPresent.copy child done r)⟩
     intro a off
     have excludes : ¬(∃ v, (payloadRegion p s).Contains v ∧ p.physical v = a) := fun ⟨v, own, eq⟩ =>
       off ⟨v, .inr (action_in_buffer entry fits (.inl (payload_subset entry fits own))), eq.symm⟩

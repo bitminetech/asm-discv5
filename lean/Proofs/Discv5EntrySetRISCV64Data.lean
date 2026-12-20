@@ -143,7 +143,7 @@ theorem Frame.patchByte {p : Placement} {s t : Machine} {base addr : Address} (d
     RAMFrame.insert (entry.platform.writeGrant _ owned).2 data
   have unchanged : Kept t (Discv5.StoreBE.RISCV64.patchRAM t (p.physical addr) data) :=
     ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
-  refine ⟨⟨frame.stable.1.trans unchanged, frame.stable.2.trans ram⟩, ?_⟩
+  refine ⟨⟨frame.stable.1.trans unchanged, frame.stable.2.trans ram⟩, ?_, frame.present⟩
   intro phys outside
   have ne : phys ≠ p.physical addr := fun h => outside ⟨addr, owned, h⟩
   have atNat : phys.toNat ≠ (p.physical addr).toNat := fun h => ne (BitVec.eq_of_toNat_eq h)

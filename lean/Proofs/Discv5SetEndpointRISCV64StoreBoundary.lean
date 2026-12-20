@@ -204,7 +204,8 @@ theorem ipv4_store_call {p : Placement} {s u : Machine} {base : Address}
   obtain ⟨kept,stackEq,pcReturn⟩ := _root_.RISCV64.discv5_store_be.equal.abi (storePlacement p) (storeBEPC base) u t trace ready call
   obtain ⟨_,_,outside,metadata⟩ := _root_.RISCV64.discv5_store_be.equal.memorySafety (storePlacement p) (storeBEPC base) u t trace ready call
   have next : Frame p s t := by
-    refine ⟨⟨frame.stable.1.trans (store_kept kept),frame.stable.2.trans metadata⟩,?_⟩
+    refine ⟨⟨frame.stable.1.trans (store_kept kept),frame.stable.2.trans metadata⟩,?_,
+      frame.present.trans (.store ready call)⟩
     intro phys excluded
     have childOutside : ¬Discv5.StoreBE.RISCV64.outputBacking (storePlacement p) u phys.toNat := by
       intro owns

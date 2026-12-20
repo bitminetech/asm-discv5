@@ -103,7 +103,7 @@ theorem run_copy_public {p : Placement} {s before : Machine} {base src dst : Add
       Writable s (Discv5.Copy.RISCV64.pointer before + BitVec.ofNat 64 j) := by
     rw [pointer, outputSize]
     exact fun j fit => writes _ (offset_in_region dstFit fit)
-  refine ⟨trace.map copyAccess, after, run, done, ⟨frame.copy kept metadata inTable outside, sp, kept.protectedRegisters, ?_, ?_⟩, by simpa [outputSize] using childLength,?_⟩
+  refine ⟨trace.map copyAccess, after, run, done, ⟨frame.copy (.copy child call) kept metadata inTable outside, sp, kept.protectedRegisters, ?_, ?_⟩, by simpa [outputSize] using childLength,?_⟩
   · intro j fit
     have same := congrArg (fun bytes : List (BitVec 8) => bytes[j]?) exactBytes
     dsimp only at same

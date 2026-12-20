@@ -131,7 +131,7 @@ theorem action_in_buffer {p : Placement} {s : Machine} {actual : Nat} {base a : 
 
 theorem action_frame {p : Placement} {s t : Machine} {actual : Nat} {base : Address}
     (entry : Entry p actual s base) (returned : ActionReturned p s t base) : Frame p s t := by
-  refine ⟨returned.stable, ?_⟩
+  refine ⟨returned.stable, ?_, returned.present⟩
   intro phys outside
   have stackOut : ¬(∃ a, (nestedStack s).Contains a ∧ p.physical a = phys) :=
     fun ⟨a, own, eq⟩ => outside ⟨a, .inl (.inr own), eq.symm⟩

@@ -16,6 +16,7 @@ private theorem copy_keep (r : Register) (stays : volatile r = false) :
   cases r <;> first | rfl | contradiction
 
 theorem Frame.copy {p : Placement} {s before after : Machine} (frame : Frame p s before)
+    (present : Discv5.RISCV64.RegistersPresent before after)
     (kept : Discv5.Copy.RISCV64.Kept before after)
     (metadata : RAMFrame p.ordinary before after)
     (inTable : ∀ i < (Discv5.Copy.RISCV64.output before).size,
@@ -23,7 +24,7 @@ theorem Frame.copy {p : Placement} {s before after : Machine} (frame : Frame p s
     (outside : ∀ phys, ¬Discv5.Copy.RISCV64.outputBacking (copyPlacement p) before phys →
       after.mem[phys]? = before.mem[phys]?) : Frame p s after := by
   refine ⟨⟨frame.stable.1.trans ⟨fun g stays => kept.protectedRegisters g (copy_keep g stays),
-    kept.tags, kept.effects, kept.counter, kept.choice⟩, frame.stable.2.trans metadata⟩, ?_⟩
+    kept.tags, kept.effects, kept.counter, kept.choice⟩, frame.stable.2.trans metadata⟩, ?_, frame.present.trans present⟩
   intro a untouched
   have bound := outside a.toNat (by
     rintro ⟨i, within, same⟩
@@ -240,7 +241,7 @@ theorem run_copy_count {p : Placement} {s before : Machine} {base src dst : Addr
       Writable s (Discv5.Copy.RISCV64.pointer before + BitVec.ofNat 64 j) := by
     rw [pointer, outputSize]
     exact fun j fit => writes _ (offset_in_region dstFit fit)
-  refine ⟨trace.map copyAccess, after, run, done, ⟨frame.copy kept metadata inTable outside, sp, kept.protectedRegisters, ?_, ?_⟩, by simpa [outputSize] using childLength⟩
+  refine ⟨trace.map copyAccess, after, run, done, ⟨frame.copy (.copy child call) kept metadata inTable outside, sp, kept.protectedRegisters, ?_, ?_⟩, by simpa [outputSize] using childLength⟩
   · intro j fit
     have same := congrArg (fun bytes : List (BitVec 8) => bytes[j]?) exactBytes
     dsimp only at same

@@ -749,6 +749,10 @@ def enr_caller(claim):
     return claim["function"] in ("discv5_on_add_node", "discv5_nodes_record")
 
 
+def identity_caller(claim):
+    return enr_caller(claim) or claim["function"] == "discv5_record_change"
+
+
 def owned_claims(claims, scope):
     if scope == "all":
         return claims
@@ -760,11 +764,11 @@ def owned_claims(claims, scope):
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
                 and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet", "discv5_on_handshake") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
-        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_derive_keys")
+        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_derive_keys")
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
-    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_derive_keys")
+    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_derive_keys")
             and claim["function"] != "discv5_enr_decode" and not enr_caller(claim)
             and not packet_encoder(claim) and not encoder_caller(claim)]
 
@@ -927,7 +931,7 @@ def build_expected(trusted, claims):
     reply_isas = {claim["isa"] for claim in claims if claim["function"] == "discv5_reply"}
     callers = [claim for claim in claims if enr_caller(claim)]
     claims = [claim for claim in claims if imported_call(claim) is None
-              and not challenge_new(claim) and not enr_caller(claim) and not encoder_caller(claim)]
+              and not challenge_new(claim) and not identity_caller(claim) and not encoder_caller(claim)]
     targets = {claim["expectedModule"] for claim in claims}
     for encoder in filter(packet_encoder, imported_claims):
         native, _, _ = IMPORTED["encode_plan"](
@@ -1394,6 +1398,38 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordChangeAction": ("Change.Outcome.emitted", "Change.appended", "Change.Appended.public"),
+    "RecordChangeInvariant": ("Change.input_frame", "Change.Outcome.next_input", "Change.Resume.branch",
+                              "Change.Outcome.public"),
+    "RecordChangeSchedule": ("Change.nested_bound", "Change.Release.route_eq", "Change.Release.wire_eq",
+                             "Change.Release.status", "Change.EventData.kind"),
+    "RecordChangeRetain": ("Change.Retained.trans", "Change.Retained.restrict", "Change.Retained.word",
+                           "Change.Retained.snapshot", "Change.Retained.state", "Change.Transfer.retains",
+                           "Change.Retained.store"),
+    "RecordChangePhases": ("Change.phase_order",),
+    "RecordChangeJourney": ("Change.all_positions",),
+    "RecordChangeControl": ("Change.path_calls", "Change.path_public", "Change.path_in_order"),
+    "RecordChangeHeader": ("Change.EndpointFields.header",),
+    "RecordChangeEffect": ("Change.Effect.rejected", "Change.Effect.committed", "Change.Effect.agree"),
+    "RecordChangeContext": ("Change.Header.transfer", "Change.Header.retain"),
+    "RecordChangeEventFrame": ("Change.EventFrame.word", "Change.EventData.move"),
+    "RecordChangeEvent": ("Change.EventData.valid", "Change.EventData.tag", "Change.EntryFields.item",
+                          "Change.EndpointFields.writes", "Change.EntryFields.move",
+                          "Change.EndpointFields.move", "Change.EventFrame.word_at"),
+    "RecordChangeOriginal": ("Change.original_sequence", "Change.original_count", "Change.original_rows",
+                             "Change.original_table", "Change.original_decision"),
+    "RecordChangeDecision": ("Change.Decision.status", "Change.Decision.ready", "Change.Decision.reject",
+                             "Change.Decision.agree"),
+    "RecordChangeRecover": ("Change.Update.reject", "Change.Resume.move", "Change.Rejection.move",
+                            "Change.Outcome.move"),
+    "RecordChangeStart": ("Change.Accepted.sequence", "Change.Accepted.start"),
+    "RecordChangeRows": ("Change.rows", "Change.rows_enr", "Change.field_eq", "Change.Rows.table_slot",
+                         "Change.encoded_count", "Change.Staged.to_input"),
+    "RecordChangeHandoff": ("Change.Same.slots_eq", "Change.Update.sequence", "Change.Update.stage",
+                            "Change.Update.declined", "Change.Same.sequence", "Change.Same.snapshot",
+                            "Change.Same.secret", "Change.TablesAgree.step", "Change.TablesAgree.fold",
+                            "Change.Same.prepared_eq", "Change.Same.trans", "Change.Update.ready"),
+    "RecordChangeStaging": ("Change.read_count", "Change.off_table", "Change.Staged.incremented", "Change.Staged.rejected"),
     "RecordChangeSequence": ("Change.Sequence.word", "Change.Sequence.kept", "Change.sequence_written",
                              "Change.store_sequence", "Change.adjust_sequence"),
     "RecordChangeTransaction": ("Change.no_action", "Change.Setter.rollback", "Change.Resume.undo",
@@ -1433,6 +1469,79 @@ RECORD_SHARED = {
     "RecordState": ("reference_eq", "signature_width", "size_precedence", "no_signature", "unchanged", "success", "outside", "record_length", "record_byte"),
 }
 CHANGE_HELPERS = {
+    "RecordChangeUnwind": ("Rejoined.unwind",),
+    "RecordChangeOutput": ("Rejoined.at_emit",),
+    "RecordChangeIssue": ("AtEmit.issue",),
+    "RecordChangePrefix": ("SameCall.addresses_eq", "prefix_positions"),
+    "RecordChangeSignTrace": ("Rejoined.sign_positions",),
+    "RecordChangeTailTrace": ("Recovery.Failed.positions", "decrement_position", "publish_positions", "exit_position"),
+    "RecordChangeJourney": ("journey_public",),
+    "RecordChangeClosing": ("Issued.closing", "Recovery.Restored.closing", "Closing.finish"),
+    "RecordChangeLastFrame": ("Issued.retains", "Recovery.Restored.retains"),
+    "RecordChangeExit": ("Closing.returned",),
+    "RecordChangeRolled": ("Recovery.Restored.rollback",),
+    "RecordChangeAssets": ("PreparedCall.at_build",),
+    "RecordChangeOutgoing": ("AtBuild.output",),
+    "RecordChangeReceipt": ("RolledBack.receipt", "Delivered.receipt", "Receipt.public"),
+    "RecordChangeReserve": ("AtBuild.issue",),
+    "RecordChangeActive": ("AtBuild.installed", "AtBuild.pair"),
+    "RecordChangeReclaim": ("AtBuild.failed",),
+    "RecordChangeComplete": ("AtBuild.rolled", "AtBuild.published"),
+    "RecordChangeBuildSite": ("Progress.build_site",),
+    "RecordChangePreparedCall": ("Recovery.EntryFallback.prepare_call", "Recovery.EndpointFallback.prepare_call"),
+    "RecordChangeResidency": ("Rejoined.installed",),
+    "RecordChangeFinalPath": ("Rejoined.rollback_path", "Rejoined.publication_path"),
+    "RecordChangeDelivered": ("Issued.deliver",),
+    "RecordChangeDenied": ("Recovery.EntryFallback.returned", "Recovery.EndpointFallback.returned"),
+    "RecordChangeTrail": ("EntryRound.started", "EndpointRound.started", "Started.full_path",
+                          "Started.failed_path", "Started.published_path"),
+    "RecordChangeIssued": ("Issued.finish", "Issued.pair"),
+    "RecordChangeInvoke": ("Reached.journal", "reached_pair"),
+    "RecordChangeReach": ("Progress.sign", "Recovery.EntryFallback.sign", "Recovery.EndpointFallback.sign"),
+    "RecordChangeFull": ("Recovery.Fallback.establish", "Recovery.EntryFallback.establish",
+                         "Recovery.EndpointFallback.establish", "Recovery.entry_full", "Recovery.endpoint_full"),
+    "RecordChangeFailure": ("Recovery.failed_setter", "Recovery.Failed.grant", "Recovery.failed_pair"),
+    "RecordChangeRescue": ("Recovery.Loan.grant",),
+    "RecordChangeTravel": ("Progress.route",),
+    "RecordChangeSetterFrame": ("EntryRound.frame", "EndpointRound.frame"),
+    "RecordChangeLaunch": ("EntryRound.launch", "EndpointRound.launch"),
+    "RecordChangeRound": ("entry_rounds", "endpoint_rounds"),
+    "RecordChangeOpening": ("Opening.start", "EntryLoan.ready", "EndpointLoan.ready"),
+    "RecordChangeGate": ("AfterSave.entry_from_caller", "AfterSave.endpoint_from_caller"),
+    "RecordChangeAcross": ("Saved.resident",),
+    "RecordChangeResident": ("EntryAccess.Grant.rebase", "EndpointAccess.Grant.rebase"),
+    "RecordChangeAppend": ("Publication.Done.appended",),
+    "RecordChangeResume": ("Rejoined.branch",),
+    "RecordChangeKeep": ("Pointers.trans", "entry_pointers", "endpoint_pointers", "entry_keeps", "endpoint_keeps"),
+    "RecordChangeReturned": ("entry_returned", "endpoint_returned"),
+    "RecordChangeAdvance": ("SetterReturn.advance",),
+    "RecordChangeReport": ("Positioned.agree", "observations_public", "steps_bound"),
+    "RecordChangeBegin": ("Saved.begin",),
+    "RecordChangeSetup": ("AfterSave.entry", "AfterSave.endpoint"),
+    "RecordChangeCarry": ("entry_retains", "endpoint_retains", "publish_retains", "build_retains"),
+    "RecordChangeStack": ("Saved.frame", "adjust_retains"),
+    "RecordChangeMount": ("mount_journal",),
+    "RecordChangeDock": ("dock", "Dock.public", "Dock.returned"),
+    "RecordChangeRejoin": ("Dock.rejoin", "signing_pair"),
+    "RecordChangeEmitAccess": ("emit_length", "EmitAccess.establish"),
+    "RecordChangeEmitRuns": ("Publication.record_length", "Publication.public"),
+    "RecordChangePreserve": ("Saved.registers", "Saved.event"),
+    "RecordChangeRuns": ("entry_runs", "endpoint_runs"),
+    "RecordChangeEntryAccess": ("EntryAccess.establish",),
+    "RecordChangeEndpointAccess": ("EndpointAccess.establish",),
+    "RecordChangePrepare": ("prepare_entry", "prepare_endpoint"),
+    "RecordChangePayload": ("entry_event", "endpoint_event"),
+    "RecordChangeIncoming": ("Incoming.count_eq", "Incoming.table", "Incoming.valid", "entry_decision",
+                             "endpoint_decision"),
+    "RecordChangeRoute": ("enter_entry", "enter_endpoint"),
+    "RecordChangeChoose": ("choose",),
+    "RecordChangeRestore": ("Recovery.ready", "Recovery.Ready.entry", "Recovery.restored",
+                            "Recovery.restore_pair", "Recovery.Restored.finish"),
+    "RecordChangeSuccess": ("enter_emit", "successful_build"),
+    "RecordChangeUndo": ("failed_build", "enter_restore"),
+    "RecordChangeBuild": ("enter_build", "start_build", "build_journal"),
+    "RecordChangeLayout": ("read_row", "entry_rows", "endpoint_rows", "entry_update", "endpoint_update"),
+    "RecordChangeStage": ("slot_view", "count_view", "entry_staged", "endpoint_staged"),
     "RecordChangeBranch": ("status_decoded", "status_effect"),
     "RecordChangeDispatch": ("entry_pair", "endpoint_pair"),
     "RecordChangePublish": ("Publication.run", "publish_pair"),
@@ -1445,6 +1554,40 @@ CHANGE_HELPERS = {
 CHANGE_CALLS = {
     "arm64": {
         **CHANGE_HELPERS,
+        "RecordChangeLoaded": ("Installed.same", "Ticket.opening", "Updated.loaded"),
+        "RecordChangeProgressive": ("Updated.failed", "Ticket.adjusted", "Ticket.sign_loaded", "Ticket.checked_loaded", "Ticket.restore_loaded"),
+        "RecordChangeFollowing": ("Ticket.emit_loaded", "SignedCompletion.loaded", "Transaction.loaded"),
+        "RecordChangeSpan": ("frame_enter", "frame_return", "Positioned.opening", "Positioned.closing"),
+        "RecordChangeCoverage": ("Positioned.covered",),
+        "RecordChangeScope": ("FrameRights.byte", "FrameRights.allowed", "protect", "Receipt.protected"),
+        "RecordChangeChildren": ("Copied.safe", "Updated.safe", "SignedCompletion.safe", "Transaction.safe"),
+        "RecordChangeCost": ("Updated.bound", "LastCall.bound", "SignedCompletion.bound", "Transaction.bound"),
+        "RecordChangeSettle": ("AtBuild.reverted",),
+        "RecordChangeSettlePair": ("AtBuild.settle_pair",),
+        "RecordChangeProvision": ("Provision.resources",),
+        "RecordChangeTicket": ("Ticket.signed_pair",),
+        "RecordChangeTransact": ("Ticket.early", "Ticket.late"),
+        "RecordChangeBoth": ("Ticket.entry_pair", "Ticket.endpoint_pair", "Ticket.transactions"),
+        "RecordChangeReborrow": ("NestedRights", "AtBuild.emit_rights"),
+        "RecordChangeRights": ("AccessFrame.canWrite", "AccessFrame.canExec", "AccessFrame.store",
+                               "AccessFrame.stack", "AccessFrame.fetch", "AtBuild.rights"),
+        "RecordChangeReclaim": ("RecoverySpace.grant", "AtBuild.failed"),
+        "RecordChangeDelivered": ("Closing.after_emit", "Issued.deliver"),
+        "RecordChangeReads": ("Reads.trans", "step_reads"),
+        "RecordChangeAccess": ("entry_reads", "endpoint_reads"),
+        "RecordChangeLaunch": (*CHANGE_HELPERS["RecordChangeLaunch"], "WritableSeq.kept"),
+        "RecordChangeAcross": (*CHANGE_HELPERS["RecordChangeAcross"], "copy_reads"),
+        "RecordChangeResident": (*CHANGE_HELPERS["RecordChangeResident"], "Resident.fetch",
+                                 "Resident.canRead", "Resident.canWrite", "Resident.canExec"),
+        "RecordChangeFetch": ("fetch_shape", "Installed.retained", "Installed.fetch"),
+        "RecordChangeFinish": ("frame_slots", "finish_frame"),
+        "RecordChangeBlocks": ("path_bound", "layout_exact", "block_decoded"),
+        "RecordChangeTrace": ("event_cons", "call_events", "adjust_events", "entry_events", "dispatch_events"),
+        "RecordChangeObserve": ("linear_length", "linear_member", "prepare_events", "endpoint_events",
+                                "restore_events", "status_events", "skip_events", "move_events", "leave_events"),
+        "RecordChangePublic": ("block_public",),
+        "RecordChangeSelect": ("dispatch_effect", "endpoint_args", "entry_args"),
+        "RecordChangeReturn": ("leave_effect", "skip", "restore_args"),
         "RecordChangeOpen": ("open_frame",),
         "RecordChangeSave": ("Opened.at_save", "at_save", "AtSave.entry", "AtSave.snapshot", "saved", "save_pair"),
         "RecordChangeCode": ("decoded", "call_decoded", "call_effect"),
@@ -1452,6 +1595,34 @@ CHANGE_CALLS = {
     },
     "x86_64": {
         **CHANGE_HELPERS,
+        "RecordChangeLoaded": ("Installed.same", "Ticket.opening", "Updated.loaded"),
+        "RecordChangeProgressive": ("Updated.failed", "Ticket.adjusted", "Ticket.sign_loaded", "Ticket.checked_loaded", "Ticket.restore_loaded"),
+        "RecordChangeFollowing": ("Ticket.emit_loaded", "SignedCompletion.loaded", "Transaction.loaded"),
+        "RecordChangeCanonical": ("Receipt.accessible",),
+        "RecordChangeSpan": ("pushed_view", "stack_view", "leave_view", "Positioned.opening", "Positioned.closing"),
+        "RecordChangeCoverage": ("Positioned.covered",),
+        "RecordChangeScope": ("FrameRights.byte", "FrameRights.allowed", "protect", "Receipt.protected"),
+        "RecordChangeChildren": ("Copied.safe", "Updated.safe", "SignedCompletion.safe", "Transaction.safe"),
+        "RecordChangeCost": ("Updated.bound", "LastCall.bound", "SignedCompletion.bound", "Transaction.bound"),
+        "RecordChangeSettle": ("AtBuild.reverted",),
+        "RecordChangeSettlePair": ("AtBuild.settle_pair",),
+        "RecordChangeProvision": ("Provision.resources",),
+        "RecordChangeTicket": ("Ticket.signed_pair",),
+        "RecordChangeTransact": ("Ticket.early", "Ticket.late"),
+        "RecordChangeBoth": ("Ticket.entry_pair", "Ticket.endpoint_pair", "Ticket.transactions"),
+        "RecordChangeFailure": (*CHANGE_HELPERS["RecordChangeFailure"],
+                                "Recovery.entry_forward", "Recovery.endpoint_forward"),
+        "RecordChangeResident": (*CHANGE_HELPERS["RecordChangeResident"], "text_bytes"),
+        "RecordChangeFetch": ("fetch_shape", "Installed.retained", "Installed.fetch"),
+        "RecordChangeFinish": ("finish_frame",),
+        "RecordChangeBlocks": ("path_bound", "layout_exact", "block_decoded"),
+        "RecordChangeTrace": ("call_events", "adjust_events", "dispatch_events", "status_events",
+                              "endpoint_events", "restore_events", "entry_events", "arg_events"),
+        "RecordChangeFrameTrace": ("exit_public", "reserve_public"),
+        "RecordChangePublic": ("prepare_public", "block_public"),
+        "RecordChangeBuild": (*CHANGE_HELPERS["RecordChangeBuild"], "outside_push"),
+        "RecordChangeSelect": ("select_decoded", "compare_effect", "dispatch_effect", "endpoint_args", "entry_args"),
+        "RecordChangeReturn": ("exit_ops", "tail_decoded", "leave_effect", "skip", "restore_args"),
         "RecordChangeOpen": ("open_decoded", "open_frame"),
         "RecordChangeSave": ("Opened.at_save", "at_save", "AtSave.entry", "AtSave.snapshot", "saved", "save_pair"),
         "RecordChangeCode": ("linked", "call_decoded", "call_effect"),
@@ -1459,10 +1630,54 @@ CHANGE_CALLS = {
     },
     "riscv64": {
         **CHANGE_HELPERS,
+        "RecordChangeEager": ("setter_eager", "PreparedCall.eager"),
+        "RecordChangeChildren": ("Copied.safe", "Updated.safe", "CopyExit.safe", "Settled.safe", "Transaction.safe"),
+        "RecordChangeScope": ("ScheduledLocal.within", "Runtime.localRun.within", "Runtime.callRun.within"),
+        "RecordChangeCoverage": ("Updated.starting", "SignedPrefix.sign", "InvokeRun.rollback", "InvokeRun.published"),
+        "RecordChangeConfined": ("confined_decrement", "confined_exit", "FailureRun.confined", "Settled.confined", "Transaction.confined", "Execution.safe"),
+        "RecordChangeCost": ("Updated.bound", "CopyExit.bound", "Settled.bound", "SignedCompletion.bound", "Transaction.bound"),
+        "RecordChangeProvision": ("Provision.restore_native", "Provision.emit_native"),
+        "RecordChangeSettle": ("AtBuild.restore_grant", "AtBuild.reverted"),
+        "RecordChangeEmitting": ("AtBuild.emitting", "AtBuild.emitted", "Issued.pair_at"),
+        "RecordChangeSettlePair": ("AtBuild.settle_pair",),
+        "RecordChangeTicket": ("Ticket.reopen", "Ticket.signed_pair"),
+        "RecordChangeEarly": ("Ticket.early_steps", "Ticket.early"),
+        "RecordChangeTransact": ("PrefixRun.signed", "PrefixRun.short"),
+        "RecordChangeEntryPair": ("Ticket.entry_steps", "Ticket.entry_pair"),
+        "RecordChangeEndpointPair": ("Ticket.endpoint_steps", "Ticket.endpoint_pair"),
+        "RecordChangeBoth": ("Ticket.transactions", "Caller.execute_pair", "Execution.result"),
+        "RecordChangePermit": ("Running.read", "Running.write", "Running.select_native"),
+        "RecordChangeDispatchRun": ("Running.entry_native", "Running.endpoint_native"),
+        "RecordChangeResumption": ("Running.frame", "EntryRound.resumed", "EndpointRound.resumed"),
+        "RecordChangeMotion": ("Running.check", "Running.count", "Running.restore_native", "Running.build_native", "Running.emit_native"),
+        "RecordChangeSignedNative": ("PreparedCall.invoke", "AtBuild.resume_native"),
+        "RecordChangeNativeTail": ("Running.status_native", "AtBuild.continue_native", "Running.finish_native", "Running.done_native"),
+        "RecordChangeNative": ("LogicalLocalPath.resident", "args_eager", "Segment.fixed", "Running.block", "Running.call", "Running.resume"),
+        "RecordChangeInitial": ("Admitted.enter", "Entered.resume", "mapped_frame"),
+        "RecordChangeProjection": ("registers_populated", "project", "copy_projection"),
+        "RecordChangeMapped": ("entry_projection", "endpoint_projection", "emit_projection"),
+        "RecordChangeRound": (*CHANGE_HELPERS["RecordChangeRound"], "SameCall.save",
+                              "EntryRound.returned", "EndpointRound.returned"),
+        "RecordChangeFetch": ("fetch_shape", "Installed.bits", "Installed.code"),
+        "RecordChangeReturned": (*CHANGE_HELPERS["RecordChangeReturned"], "returned_registers"),
+        "RecordChangeFinish": ("saved_slot", "restored_abi", "StackSaved.slots", "finish_frame"),
+        "RecordChangeDock": (*CHANGE_HELPERS["RecordChangeDock"], "toBuild_saved"),
+        "RecordChangeBlocks": ("path_bound", "layout_exact", "first_site"),
+        "RecordChangeTrace": ("Segment.data", "Segment.public", "Segment.execution"),
+        "RecordChangeLocal": ("virtual_local", "ScheduledLocal.nativeEffects", "LogicalLocalPath.scheduled"),
+        "RecordChangeLoader": ("site_fetch_bytes", "CallerCode.retained", "CallerCode.after", "CallerCode.single",
+                               "follow_path", "follow_slice"),
+        "RecordChangeSegments": ("ending_path", "Segment.checked", "Segment.path", "Segment.observations",
+                                 "sequence_execution"),
+        "RecordChangePublic": ("block_public", "Segment.run", "call_run"),
+        "RecordChangePrepare": (*CHANGE_HELPERS["RecordChangePrepare"], "saved_registers"),
+        "RecordChangeSelect": ("select_decoded", "dispatch_effect", "endpoint_args", "entry_args"),
+        "RecordChangeReturn": ("exit_ops", "tail_decoded", "exit_effect", "skip", "restore_args"),
         "RecordChangeOpen": ("supported", "open_decoded", "open_frame"),
         "RecordChangeSave": ("preserved", "at_save", "AtSave.entry", "AtSave.snapshot", "saved", "save_pair"),
         "RecordChangeAdjust": ("adjust_decoded", "adjust_ready", "adjust_effect", "adjust_bytes"),
         "RecordChangeCode": ("image_bytes", "encoding_at", "decoded"),
+        "RecordChangePreparedCall": (*CHANGE_HELPERS["RecordChangePreparedCall"], "Opening.retains"),
         "RecordChangeCall": ("member", "location", "shape", "retired", "scheduled"),
     },
 }
@@ -1470,6 +1685,7 @@ CHANGE_CALLS = {
 
 RECORD_CALLS = {
     "arm64": {
+        "RecordChangeNested": ("NestedBuild.protect",),
         "RecordReport": ("tail_ticks_public", "report_public", "Observed.first_return"),
         "RecordSafety": ("Observed.safe", "Observed.race_free", "Observed.no_effects"),
         "RecordWrapperCoverage": ("Opening.covered", "Observed.covered"),
@@ -1596,6 +1812,7 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordChangeNested": ("NestedBuild.protect",),
         "RecordReport": ("tail_ticks_public", "report_public", "Observed.first_return"),
         "RecordSafety": ("Observed.safe", "Observed.race_free", "Observed.no_effects"),
         "RecordWrapperCoverage": ("Opening.covered", "Observed.covered"),
@@ -1719,6 +1936,7 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordChangeNested": ("Observed.nested_safe", "NestedBuild.entry", "NestedBuild.protect"),
         "RecordSafety": ("accesses_public", "Observed.safe", "Observed.race_free", "Observed.first_return"),
         "RecordTailCoverage": ("StoreSeen.covered", "ProductionSeen.covered", "Closing.covered", "closing_public"),
         "RecordCryptoEvents": ("HashRun.covered", "SignRetired.covered"),
@@ -2120,7 +2338,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     for index, (claim, dependencies) in enumerate(ordered):
         module = claim["proofModule"]
         specification = imported_call(claim)
-        identity = IMPORTED["identity_import"](specification) or enr_caller(claim)
+        identity = IMPORTED["identity_import"](specification) or identity_caller(claim)
         if packet_encoder(claim) or encoder_caller(claim):
             source, path = encoder_providers[claim["isa"]]
             providers = (source,)
@@ -2168,7 +2386,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
                     args, child, image, lean, path, work / f"encoder-dependency-{name}",
                     encoder_audits, children, providers)
             proof_audits = encoder_audits
-        if identity and (claim["isa"] == "x86_64" or enr_caller(claim)):
+        if identity and (claim["isa"] == "x86_64" or identity_caller(claim)):
             # Repeat the source and statement audits in the exact joint provider.
             # The native routing contract now uses the decoder's digest provider.
             # Keep the original, independently checked claims for their own scope.
@@ -2194,7 +2412,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     # The local and imported Keccak modules have different declarations.
     # Replay and export each named closure with its exact provider.
     ordinary = [claim for claim in claims if not imported_call(claim)
-                and not challenge_new(claim) and not enr_caller(claim) and not encoder_caller(claim)]
+                and not challenge_new(claim) and not identity_caller(claim) and not encoder_caller(claim)]
     imported = [claim for claim in claims
                 if (challenge_new(claim) and not IMPORTED["riscv_overlay"](claim)) or
                 (imported_call(claim) and not packet_encoder(claim) and not encoder_caller(claim) and not IMPORTED["gcm_import"](imported_call(claim))
@@ -2211,7 +2429,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
               (riscv, riscv_path, "riscv"), (gcm, gcm_path, "gcm")]
     for isa, (path, _) in identity_providers.items():
         group = [claim for claim in claims if claim["isa"] == isa
-                 and (IMPORTED["identity_import"](imported_call(claim)) or enr_caller(claim))]
+                 and (IMPORTED["identity_import"](imported_call(claim)) or identity_caller(claim))]
         groups.append((group, path, f"identity-{isa}"))
     for isa, (_, path) in ctr_providers.items():
         group = [claim for claim in claims if claim["isa"] == isa and IMPORTED["ctr_import"](imported_call(claim))]

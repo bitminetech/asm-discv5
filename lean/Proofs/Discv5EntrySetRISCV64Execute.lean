@@ -17,12 +17,12 @@ theorem Kept.trans {a b c : Machine} (ab : Kept a b) (bc : Kept b c) : Kept a c 
   ⟨fun r unchanged => (bc.registers r unchanged).trans (ab.registers r unchanged),
     bc.tags.trans ab.tags,bc.effects.trans ab.effects,bc.cycles.trans ab.cycles,bc.choices.trans ab.choices⟩
 theorem Frame.refl (p : Placement) (s : Machine) : Frame p s s :=
-  ⟨⟨.refl s,.refl _ _⟩,fun _ _ => rfl⟩
+  ⟨⟨.refl s,.refl _ _⟩,fun _ _ => rfl,.refl s⟩
 
 theorem Frame.put {p : Placement} {s t : Machine} (frame : Frame p s t)
     (r : Register) (value : RegisterType r) (canWrite : volatile r = true) :
     Frame p s (put t r value) := by
-  refine ⟨⟨frame.stable.1.trans ⟨?_,rfl,rfl,rfl,rfl⟩,frame.stable.2⟩,frame.outside⟩
+  refine ⟨⟨frame.stable.1.trans ⟨?_,rfl,rfl,rfl,rfl⟩,frame.stable.2⟩,frame.outside,frame.present.write r value⟩
   intro other unchanged
   apply read_put_other
   intro equal

@@ -127,12 +127,16 @@ def record_registration(isa):
 def archive_site(isa, caller, site):
     if isa != "riscv64":
         return site
+    if caller == CHANGE:
+        return site + 4 * CHANGE_SITES[isa].index(site)
     if caller == RECORD:
         return site + 4 * RECORD_SITES[isa].index(site)
     return UNRELAXED[site]
 
 
 def signing_claim(isa, caller):
+    if caller == CHANGE:
+        return change_registration(isa)
     if caller == RECORD:
         return record_registration(isa)
     require(caller == NAME, f"{isa}: unexpected signing caller {caller}")
@@ -389,7 +393,7 @@ def read_models(path):
 
 
 def address(table, system, name):
-    prefix = "_" if system == "macos" and name not in ("discv5_record_build", "discv5_on_whoareyou") else ""
+    prefix = "_" if system == "macos" and name not in (RECORD, CHANGE, "discv5_on_whoareyou") else ""
     return TOOLS["symbol_address"](table, prefix + name)
 
 
@@ -465,6 +469,57 @@ CHANGE_CALLEES = ("discv5_copy", "discv5_set_endpoint", "discv5_entry_set", RECO
 CHANGE_SITES = {"arm64": (60, 84, 112, 136, 148, 180), "x86_64": (46, 65, 91, 108, 121, 147),
                 "riscv64": (56, 76, 96, 114, 122, 148)}
 CHANGE_SIZE = {"arm64": 212, "x86_64": 167, "riscv64": 182}
+
+
+def change_registration(isa):
+    arch = isa.upper()
+    return {
+        "function": CHANGE, "isa": isa,
+        "profile": "position-independent-core-direct-call",
+        "entryAlignment": 1 if isa == "x86_64" else 4,
+        "executableExtent": CHANGE_SIZE[isa],
+        "localCalls": [{"function": name, "offset": site}
+                       for name, site in zip(CHANGE_CALLEES, CHANGE_SITES[isa], strict=True)],
+        "document": "node.md",
+        "expectedModule": f"Requirements.Discv5RecordChange{arch}",
+        "requirements": f"{arch}.{CHANGE}.requirements",
+        "proofModule": f"Equal.Discv5RecordChange{arch}",
+    }
+
+
+def change_receipts(build, expected, models, isa, verified):
+    """Join the checked relocation and linker evidence with the six local callee claims."""
+    claim = change_registration(isa)
+    require(expected == models[isa, CHANGE + "." + archive_layout(isa, "linux")],
+            f"{isa}: wrong RecordChange requirements image")
+    code = models[isa, CHANGE]
+    width = 5 if isa == "x86_64" else 4
+    result = {}
+    for target, checked in verified.items():
+        system = target.split("-")[0]
+        archive = build / target / "libasm-discv5.a"
+        evidence = archive_evidence(archive, isa, system, models, CHANGE)
+        require(evidence["sha256"] == checked["archive"], f"{target}: inconsistent archive")
+        record = {"profile": f"{system}-{ABI[isa]}-{claim['profile']}",
+                  "loadMapping": "linked ELF address" if isa == "riscv64" else "linked virtual address plus loader slide",
+                  "symbol": CHANGE, "nativeSymbol": CHANGE, "archive": evidence}
+        for kind in ("node", "runner"):
+            row = checked[kind]
+            owner = row["symbols"][CHANGE]
+            pc = owner["entry"]
+            require(owner["sha256"] == sha256(code).hexdigest() and owner["size"] == CHANGE_SIZE[isa],
+                    f"{target}: incorrect RecordChange image")
+            sites = {int(site): {"instruction": hex(pc + int(site)), "destination": hex(dest),
+                                 "callEncoding": code[int(site):int(site)+width].hex()}
+                     for site, dest in owner["localCalls"].items()}
+            require(set(sites) == set(CHANGE_SITES[isa]), f"{target}: incomplete RecordChange call sites")
+            for site, call in sites.items():
+                require(call_target(isa, pc + site, bytes.fromhex(call["callEncoding"])) ==
+                        int(call["destination"], 16), f"{target}: wrong RecordChange call at {site}")
+            record[kind] = {"sha256": row["executable"], "address": hex(pc), "length": CHANGE_SIZE[isa],
+                            "bytes": code.hex(), "localBindings": sites}
+        result[target] = record
+    return result
 
 
 def check_record_object(archive, isa, system, table, base, text, relocs, expected, caller=RECORD):

@@ -148,7 +148,8 @@ theorem store_replay_frame {p : Placement} {initial s t : Machine} {base : Addre
     exact (grants e member).2 a event |>.1
   have kept := (_root_.RISCV64.discv5_store_be.equal.abi (storePlacement p) (storeBEPC base) s t trace ready done).1
   obtain ⟨_,_,outside,metadata⟩ := _root_.RISCV64.discv5_store_be.equal.memorySafety (storePlacement p) (storeBEPC base) s t trace ready done
-  refine ⟨⟨⟨frame.stable.1.trans (store_kept kept),frame.stable.2.trans metadata⟩,?_⟩,kept,?_⟩
+  refine ⟨⟨⟨frame.stable.1.trans (store_kept kept),frame.stable.2.trans metadata⟩,?_,
+      frame.present.trans (.store ready done)⟩,kept,?_⟩
   · intro phys excluded
     have childOutside : ¬Discv5.StoreBE.RISCV64.outputBacking (storePlacement p) s phys.toNat := by
       intro owns

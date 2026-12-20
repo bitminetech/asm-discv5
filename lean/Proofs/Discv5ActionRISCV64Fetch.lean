@@ -1,5 +1,6 @@
 import Models.Discv5ActionRISCV64Boundary
 import Proofs.Discv5ActionRISCV64
+import Proofs.Discv5ZeroRISCV64Presence
 
 namespace Discv5.Action.RISCV64
 
@@ -18,6 +19,7 @@ structure Frame (place : Placement) (initial current : Machine) : Prop where
   stable : Stable place initial current
   outside : ∀ physical, ¬ OwnsPhysical place initial physical →
     current.mem[physical.toNat]? = initial.mem[physical.toNat]?
+  present : Discv5.RISCV64.RegisterSlots initial current
 
 theorem body_span {base : Address} {off width : Nat} (valid : (callerCode base).Valid) (bound : off + width ≤ 120) :
     Span (callerCode base) (base + BitVec.ofNat 64 off) width := by

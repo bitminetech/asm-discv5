@@ -20,7 +20,7 @@ theorem Frame.assign {p : Placement} {initial s : Machine} (frame : Frame p init
 theorem Frame.patchByte {p : Placement} {initial s : Machine} {base addr : Address}
     (entry : Entry p initial base) (frame : Frame p initial s) (grant : Writable initial addr)
     (value : BitVec 8) : Frame p initial (patchRAM s (p.physical addr) value) := by
-  refine ⟨patch_stable frame.stable (entry.platform.writeGrant addr grant).2,?_⟩
+  refine ⟨patch_stable frame.stable (entry.platform.writeGrant addr grant).2,?_,frame.present⟩
   intro peer outside
   have apart : p.physical addr ≠ peer := fun eq => outside ⟨addr,grant,eq.symm⟩
   rw [patchRAM_outside s (p.physical addr) value peer.toNat (fun h => apart (BitVec.eq_of_toNat_eq h).symm)]

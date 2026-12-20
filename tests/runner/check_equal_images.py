@@ -220,6 +220,7 @@ def bind_local_calls(checked, expected, registry):
         socket_imports = registry["system_windows_socket_imports"](claim)
         macos_send_imports = registry["system_macos_send_imports"](claim)
         imports = registry["IMPORTED"]
+        record_change = fn == imports["SIGN_CHECK"]["CHANGE"]
         imported_copy = registry["imported_call"](claim) in (
             imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
             imports["GCM_RISCV64"], *imports["RV_CTR"], imports["CTR_ARM64"], imports["CTR_PACKET_ARM64"], imports["CTR_X86"],
@@ -231,7 +232,7 @@ def bind_local_calls(checked, expected, registry):
             branches = macos_loader_calls(isa, body[:claim["executableExtent"]], bindings, environment)
         elif fn == "discv5_shell_open" and claim["os"] == "linux":
             branches = linux_open_boundary(isa, body, bindings, environment, claim["executableExtent"])
-        elif imported_copy:
+        elif imported_copy or record_change:
             branches = None
         elif send_imports or macos_send_imports:
             extra = send_imports or (macos_send_imports if isa == "arm64" else ())
@@ -267,7 +268,15 @@ def bind_local_calls(checked, expected, registry):
                     caller_pc, callee_pc = int(source["address"], 16), int(destination["address"], 16)
                     if source["sha256"] != destination["sha256"]:
                         raise ValueError(f"{target}/{kind}: {fn} and {name} use different artifacts")
-                    if imported_copy:
+                    if record_change:
+                        raw = imports["SIGN_CHECK"]["archive_site"](isa, fn, offset) if kind == "archive" else offset
+                        instruction_pc = caller_pc + raw
+                        calls = source["localBindings"]
+                        linked = calls.get(offset, calls.get(str(offset)))
+                        if (not linked or linked["instruction"] != hex(instruction_pc)
+                                or linked["destination"] != hex(callee_pc)):
+                            raise ValueError(f"{target}/{kind}: {fn}+{raw:#x} does not bind to {name}")
+                    elif imported_copy:
                         if (registry["imported_call"](claim) in (*imports["ENCODE"].values(), *imports["HANDLE"].values()) or
                             registry["imported_call"](claim) in imports["RV_CTR"] or
                             imports["ctr_import"](registry["imported_call"](claim)) or
@@ -925,6 +934,18 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         shell = "os" in claim
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
+        if fn == registry["IMPORTED"]["SIGN_CHECK"]["CHANGE"]:
+            checker = registry["IMPORTED"]["SIGN_CHECK"]
+            if claim != checker["change_registration"](isa):
+                raise ValueError(f"{isa}: unreviewed RecordChange binding")
+            calls = (build / f"linux-{isa}" / "calls.txt").read_text().splitlines()
+            if {child for owner, child in map(str.split, calls) if owner == fn} != set(checker["CHANGE_CALLEES"]):
+                raise ValueError(f"{isa}: unexpected RecordChange callees")
+            images, verified = checked_curve(isa)
+            artifacts = checker["change_receipts"](build, body, images, isa, verified)
+            checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim),
+                            "artifacts": artifacts})
+            continue
         if spec := registry["imported_call"](claim):
             support = registry["IMPORTED"]
             provider = ((ctr_sources or {}).get(isa) if support["ctr_import"](spec) else

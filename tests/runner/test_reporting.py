@@ -153,6 +153,36 @@ class Reporting(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(entries, bytes(207) + b"\x01")
 
+    def test_record_change_link_checks_each_call_against_the_loaded_symbol(self):
+        checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
+        start = 0x2000
+        destinations = {"discv5_copy": 0x1000, "discv5_set_endpoint": 0x1100,
+                        "discv5_entry_set": 0x1200, "discv5_record_build": 0x1300,
+                        "discv5_emit_record": 0x1400}
+        symbols = "2000 t discv5_record_change\n" + "".join(
+            f"{address:x} t {name}\n" for name, address in destinations.items())
+        code = bytearray(167)
+        sites = {46: 0x1000, 65: 0x1100, 91: 0x1200, 108: 0x1300, 121: 0x1400, 147: 0x1000}
+        for site, target in sites.items():
+            code[site:site+5] = b"\xe8" + (target - start - site - 5).to_bytes(4, "little", signed=True)
+
+        def check(data):
+            def read(pc, size):
+                self.assertEqual((pc, size), (start, len(code)))
+                return data
+
+            return checker["check_change_link"]("test", "x86_64", "linux", symbols, read,
+                                                {("x86_64", "discv5_record_change"): data})
+
+        with patch.dict(checker["TOOLS"], {"check_linked_mapping": lambda *args: None}):
+            self.assertEqual(check(code)["localCalls"], sites)
+            for site in sites:
+                # Even an identical model and artifact must reach the named callee.
+                wrong = code.copy()
+                wrong[site+1] ^= 1
+                with self.subTest(site=site), self.assertRaisesRegex(ValueError, "RecordChange misses"):
+                    check(wrong)
+
     def test_sign_archive_checks_native_relocations_and_domain(self):
         checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
         for isa, system in (("arm64", "windows"), ("x86_64", "macos")):
@@ -231,6 +261,26 @@ class Reporting(unittest.TestCase):
                 check["check_identity_vectors"](args, "image", base / "lean", "lib")
             run.assert_called_once()
             self.assertEqual(run.call_args.args[0][-3:], list(map(str, paths)))
+
+    def test_record_change_requires_six_local_edges_in_identity_scope(self):
+        registered = check["read_claims"](ROOT)
+        helper = check["IMPORTED"]["SIGN_CHECK"]
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            ordered = check["proof_order"](check["scoped_claims"](registered, scope))
+            (claim, deps), = [(c, d) for c, d in ordered if c["function"] == "discv5_record_change"]
+            self.assertEqual(claim, helper["change_registration"](isa))
+            self.assertNotIn(claim, check["owned_claims"](registered, isa))
+            self.assertIsNone(check["imported_call"](claim))
+            self.assertTrue(set(helper["CHANGE_CALLEES"]) <= {d["function"] for d in deps})
+            calls = claim["localCalls"]
+            self.assertEqual(len(calls), 6)
+            for i, call in enumerate(calls):
+                raw = helper["archive_site"](isa, claim["function"], call["offset"])
+                self.assertEqual(raw, call["offset"] + (4 * i if isa == "riscv64" else 0))
+                with self.subTest(isa=isa, site=i), self.assertRaises(ValueError):
+                    check["imported_call"](dict(claim, localCalls=calls[:i] + calls[i+1:]))
+            with self.assertRaises(ValueError):
+                check["imported_call"](dict(claim, importedCall=helper["record_registration"](isa)["importedCall"]))
 
     def test_record_build_requires_every_encoder_copy_hash_and_sign_site(self):
         registered = check["read_claims"](ROOT)

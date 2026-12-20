@@ -1,5 +1,6 @@
 import Models.Discv5SetEndpointRISCV64Guarantees
 import Models.Discv5SetEndpointRISCV64Replay
+import Proofs.Discv5StoreBERISCV64Presence
 import Proofs.Discv5SetEndpointRISCV64
 import Proofs.RISCV64LinkedFetch
 
@@ -15,6 +16,7 @@ structure Frame (p : Placement) (initial current : Machine) : Prop where
   stable : Stable p initial current
   outside : ∀ physical, ¬OwnsPhysical p initial physical →
     current.mem[physical.toNat]? = initial.mem[physical.toNat]?
+  present : Discv5.RISCV64.RegistersPresent initial current
 
 theorem code_unchanged {p : Placement} {s t : Machine} {base : Address}
     (entry : Entry p s base) (frame : Frame p s t) {a : Address} (inside : Text base a) :

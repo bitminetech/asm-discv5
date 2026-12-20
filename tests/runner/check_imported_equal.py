@@ -150,6 +150,13 @@ ARM64_RELOCATIONS = {
 def imported_call(claim):
     """Accept the reviewed caller, link site and theorem as one binding."""
     specification = claim.get("importedCall")
+    if claim["function"] == SIGN_CHECK["CHANGE"]:
+        isa = claim["isa"]
+        if (isa not in SIGN or "os" in claim or "importedCall" in claim or claim.get("localData")
+                or claim.get("supportModules") or
+                any(claim.get(k) != v for k, v in SIGN_CHECK["change_registration"](isa).items())):
+            raise ValueError("RecordChange requires all six local calls and the exact reviewed profile")
+        return None
     if claim["function"] in (SIGN_CHECK["NAME"], SIGN_CHECK["RECORD"]):
         isa = claim["isa"]
         if (isa not in SIGN or "os" in claim or claim.get("localData") or claim.get("supportModules")
@@ -1280,6 +1287,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         visit(f"Requirements.Discv5IDVerify{suffix}", modules)
         visit(f"Requirements.Discv5IDSign{suffix}", modules)
         visit(f"Requirements.Discv5RecordBuild{suffix}", modules)
+        visit(f"Requirements.Discv5RecordChange{suffix}", modules)
         # The independent binary check exports only the supplier's image definitions.
         for module in dependencies(trusted / "tests/runner/lean/SigningImages.lean"):
             if not module.startswith("Models."):
