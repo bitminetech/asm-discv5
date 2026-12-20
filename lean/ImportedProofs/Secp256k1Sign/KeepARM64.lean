@@ -28,7 +28,7 @@ theorem frame_of_entry (stack : c.cpu.sp = entry.sp - 288)
   · exact writeWords_word _ _ _ 12 i.val i.isLt (by decide)
 
 theorem Scheduled.frame {scope : BorrowScope} {env : BorrowEnvironment scope (fun _ => True)}
-    {tick events} (run : Scheduled c env tick events out) (initial : Frame entry c.cpu)
+    {tick actual events} (run : Scheduled c env tick actual events out) (initial : Frame entry c.cpu)
     (visible : ∀ i < 96, let p := entry.sp - 96 + BitVec.ofNat 64 i
                          scope.protected p ∧ ¬ (borrowScope fast os base c.cpu).exclusive p) :
     Frame entry (translate out) := by

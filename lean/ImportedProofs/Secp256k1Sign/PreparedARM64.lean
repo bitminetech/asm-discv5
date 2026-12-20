@@ -38,7 +38,7 @@ def signTrace (layout : LinkLayout) (out : State) : List InstructionObservation 
   decodedEvents arguments out ++ [instructionObservation (Call.sign.instruction layout) (signSetup out)]
 
 theorem Hashed.issued (h : Hashed s out) (entry : CallerEntry layout s) :
-    BoundedTrace (program s.pc layout) out (invoke layout out) 4 (callScope layout s) ∧
+    BoundedTrace (program s.pc layout) out (invoke layout out) 4 (prefixScope layout s) ∧
     FetchedTrace (program s.pc layout) out (signTrace layout out) (invoke layout out) := by
   obtain ⟨pos, live, mem⟩ := sign_setup out
   have atCall : (signSetup out).pc = s.pc + BitVec.ofNat 64 Call.sign.offset := by
@@ -49,11 +49,11 @@ theorem Hashed.issued (h : Hashed s out) (entry : CallerEntry layout s) :
   have ready := live.trans h.live
   have checked := (decoded layout).2.2.2.2.2.1
   have before := fragment_bound checked h.pc loaded ready
-    (scope := callScope layout s) (fun _ hit => .inl (.inl hit))
+    (scope := prefixScope layout s) (fun _ hit => .inl (.inl hit))
     (fun e he item hi j hj => .inl (free_decoded arguments out
       (by decide +kernel) e he item hi j hj))
   have physical := fragment_trace checked h.pc loaded ready
-  have fetch : ∀ j < 4, (callScope layout s).protected ((signSetup out).pc + BitVec.ofNat 64 j) := by
+  have fetch : ∀ j < 4, (prefixScope layout s).protected ((signSetup out).pc + BitVec.ofNat 64 j) := by
     rw [atCall]
     exact entry.wrapperFetch 0x88 (by decide)
   have jump := call_bound (layout := layout) .sign atCall loaded' ready fetch
@@ -66,7 +66,7 @@ theorem Hashed.issued (h : Hashed s out) (entry : CallerEntry layout s) :
 
 theorem CallerEntry.until_signer (entry : CallerEntry layout s) (images : DigestLinked layout s) :
     ∃ out, BoundedTrace (program s.pc layout) s (invoke layout out)
-        (817 + 5 + hashInstructionBound + 4) (callScope layout s) ∧ Hashed s out ∧
+        (817 + 5 + hashInstructionBound + 4) (prefixScope layout s) ∧ Hashed s out ∧
       Dispatched layout s.pc out (invoke layout out) ∧
       AtSigner (invoke layout out).mem ((invoke layout out).readReg64 .x0)
         ((invoke layout out).readReg64 .x1) (inputs s) := by

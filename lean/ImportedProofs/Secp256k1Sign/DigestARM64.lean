@@ -113,7 +113,7 @@ private theorem hashCodeLoaded {base : BitVec 64} {calls : Discv5.Hash.ARM64.Cal
 
 theorem prepareHash {layout : LinkLayout} {initial s : State} (entry : CallerEntry layout initial)
     (body : Body initial s) (pc : s.pc = initial.pc + 0x68#64) :
-    BoundedTrace (program initial.pc layout) s (hashChild layout initial s) 5 (callScope layout initial) ∧
+    BoundedTrace (program initial.pc layout) s (hashChild layout initial s) 5 (prefixScope layout initial) ∧
       HashRegisters initial (hashChild layout initial s) ∧ Body initial (hashChild layout initial s) ∧
       FetchedTrace (program initial.pc layout) s (Crypto.HMACSHA256.ARM64.decodedEvents hashCode s ++
         [instructionObservation (Call.digest.instruction layout) (hashSetup s)]) (hashChild layout initial s) := by
@@ -126,12 +126,12 @@ theorem prepareHash {layout : LinkLayout} {initial s : State} (entry : CallerEnt
     rw [hash_setup_effect]
     exact body.live
   have before := fragment_bound (decoded layout).2.2.2.2.1 pc loaded ready
-    (scope := callScope layout initial) (fun _ h => .inl (.inl h))
+    (scope := prefixScope layout initial) (fun _ h => .inl (.inl h))
     (fun e h item present j hj => .inl (free_decoded hashCode s
       (by decide +kernel) e h item present j hj))
   rw [hash_setup_effect] at before
   have branchFetch : ∀ j < 4,
-      (callScope layout initial).protected ((hashSetup s).pc + BitVec.ofNat 64 j) := by
+      (prefixScope layout initial).protected ((hashSetup s).pc + BitVec.ofNat 64 j) := by
     rw [atCall]
     exact entry.wrapperFetch 0x78 (by decide)
   have jump := call_bound (layout := layout) .digest atCall loaded body.live branchFetch

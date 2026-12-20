@@ -69,8 +69,8 @@ theorem Launch.resumed (h : Launch layout start s x c) {out}
   rfl
 
 def Scheduled (c : Nested fast os base) {scope : BorrowScope} (env : BorrowEnvironment scope (fun _ => True))
-    (tick : Nat) (events : List Crypto.ARM64.Imported.InstructionObservation) (out : Arm64.State) : Prop :=
-  Interleaved fast os base c.authority env tick c.cpu events out ∧
+    (tick : Nat) (actual : Arm64.State) (events : List Crypto.ARM64.Imported.InstructionObservation) (out : Arm64.State) : Prop :=
+  Interleaved fast os base c.authority env tick actual events out ∧
       Published fast os base c.cpu out ∧ Preserved c scope out ∧
       events.length ≤ instructionBudget fast os base ∧
       ∀ e ∈ events, CallAccess scope (observedAccessEvent e)
@@ -78,10 +78,15 @@ def Scheduled (c : Nested fast os base) {scope : BorrowScope} (env : BorrowEnvir
 theorem launch_pair {one two : BorrowScope} (a : Launch layout start s x c) (b : Launch layout start t y d)
     (l : Loan c one) (r : Loan d two) (k j : Nat)
     (left : BorrowEnvironment one (fun _ => True)) (right : BorrowEnvironment two (fun _ => True))
+    {first second : Arm64.State}
+    (oneCPU : Crypto.ARM64.Imported.CPUProjection c.cpu = Crypto.ARM64.Imported.CPUProjection first)
+    (oneCells : Crypto.ARM64.Imported.SameCellsOn one.protected c.cpu.mem first.mem)
+    (twoCPU : Crypto.ARM64.Imported.CPUProjection d.cpu = Crypto.ARM64.Imported.CPUProjection second)
+    (twoCells : Crypto.ARM64.Imported.SameCellsOn two.protected d.cpu.mem second.mem)
     (stack : s.sp = t.sp) (key : s.readReg64 .x19 = t.readReg64 .x19)
     (dst : s.readReg64 .x24 = t.readReg64 .x24)
     (release : status (reference x) = status (reference y)) :
-    ∃ u v events, Scheduled c left k events u ∧ Scheduled d right j events v ∧
+    ∃ u v events, Scheduled c left k first events u ∧ Scheduled d right j second events v ∧
       Resumed start s x c u ∧ Resumed start t y d v ∧
       u.readReg64 .x0 = v.readReg64 .x0 := by
   have p := a.dispatches
@@ -99,8 +104,8 @@ theorem launch_pair {one two : BorrowScope} (a : Launch layout start s x c) (b :
   have same : PublicCall c.cpu d.cpu :=
     ⟨addresses.stack,addresses.key,addresses.hash,addresses.output,addresses.link,eq⟩
   obtain ⟨_,_,events,p₁,p₂,h₁,h₂⟩ := c.invocation.paired c.fpcr d.fpcr d.invocation same
-  obtain ⟨u,h⟩ := l.schedule left k p₁ h₁
-  obtain ⟨v,i⟩ := r.schedule right j p₂ h₂
+  obtain ⟨u,h⟩ := l.schedule left k first oneCPU oneCells p₁ h₁
+  obtain ⟨v,i⟩ := r.schedule right j second twoCPU twoCells p₂ h₂
   have post := h.2.1
   have post' := i.2.1
   refine ⟨u,v,events,h,i,a.resumed post,b.resumed post',?_⟩

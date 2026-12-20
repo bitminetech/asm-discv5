@@ -37,14 +37,27 @@ def signerText (layout : LinkLayout) (s : State) (p : Address) : Prop :=
   Crypto.Secp256k1.Sign.ARM64.linkedText false .linux base p ∨
     (⟨Crypto.Secp256k1.Sign.ARM64.primePool base, 464⟩ : Region).Contains p
 
-def callScope (layout : LinkLayout) (s : State) : Crypto.Baseline.BorrowScope where
+def prefixScope (layout : LinkLayout) (s : State) : Crypto.Baseline.BorrowScope where
   shared p := (wrapperCode s).Contains p ∨ (copyCode s).Contains p ∨ (hashCodeRegion s).Contains p ∨
     (callerImage (hashShaAddress layout s.pc)).Contains p ∨
     (Discv5.Hash.ARM64.keccakImage (hashKeccakAddress layout s.pc)).Contains p ∨
-    signerText layout s p ∨ (domain s).Contains p ∨
+    (domain s).Contains p ∨
     (callerKey s).Contains p ∨ (callerChallenge s).Contains p ∨
     (callerEphemeral s).Contains p ∨ (callerDestination s).Contains p
   exclusive p := (stack s).Contains p ∨ (output s).Contains p
+
+def callScope (layout : LinkLayout) (s : State) : Crypto.Baseline.BorrowScope where
+  shared p := (prefixScope layout s).shared p ∨ signerText layout s p
+  exclusive := (prefixScope layout s).exclusive
+
+theorem protect_prefix {layout : LinkLayout} {s : State} {p : Address}
+    (seen : (prefixScope layout s).protected p) : (callScope layout s).protected p :=
+  seen.elim (fun h => .inl (.inl h)) Or.inr
+
+theorem prefix_access {layout : LinkLayout} {s : State} {event : Crypto.Baseline.AccessEvent}
+    (grant : Crypto.Baseline.CallAccess (prefixScope layout s) event) :
+    Crypto.Baseline.CallAccess (callScope layout s) event :=
+  ⟨fun _ read => protect_prefix (grant.1 _ read), grant.2⟩
 
 structure CallerEntry (layout : LinkLayout) (s : State) : Prop where
   running : s.status = .Running
@@ -129,7 +142,7 @@ theorem CallerEntry.wrapperAddress {layout : LinkLayout} {s : State} (entry : Ca
 
 theorem CallerEntry.wrapperFetch {layout : LinkLayout} {s : State} (entry : CallerEntry layout s)
     (off : Nat) (fits : off + 4 ≤ 184) :
-    ∀ j < 4, (callScope layout s).protected ((s.pc + BitVec.ofNat 64 off) + BitVec.ofNat 64 j) := by
+    ∀ j < 4, (prefixScope layout s).protected ((s.pc + BitVec.ofNat 64 off) + BitVec.ofNat 64 j) := by
   intro j hj
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact .inl (.inl (entry.wrapperAddress (off + j) (by omega)))

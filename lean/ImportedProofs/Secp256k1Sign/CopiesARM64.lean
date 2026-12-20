@@ -331,7 +331,7 @@ theorem PayloadSite.run (site : PayloadSite) {layout : LinkLayout} {initial s : 
     ∃ (out : State) (trace : List Discv5.Copy.ARM64.Observation),
       Discv5.Copy.ARM64.Completed (site.child layout initial s) out trace ∧
       BoundedTrace (program initial.pc layout) s out (3 + 5 * site.width + 4)
-        (callScope layout initial) ∧ Body initial out ∧
+        (prefixScope layout initial) ∧ Body initial out ∧
       out.pc = initial.pc + BitVec.ofNat 64 site.resume ∧
       out.readReg64 .x0 = initial.sp - 288#64 + BitVec.ofNat 64 (site.position + site.width) ∧
       octets out.mem (initial.sp - 288#64 + BitVec.ofNat 64 site.position) site.width =
@@ -356,12 +356,12 @@ theorem PayloadSite.run (site : PayloadSite) {layout : LinkLayout} {initial s : 
   have copyReady : runDecoded site.setup s = site.prepared s := copy_setup_effect s site.reg _
   have prepLive : (runDecoded site.setup s).status = .Running := by rw [copyReady]; exact body.live
   have prepared := fragment_bound (site.decoded layout).1 pc (entry.wrapperPreserved (body.outside entry))
-    prepLive (scope := callScope layout initial) (fun _ h => .inl (.inl h))
+    prepLive (scope := prefixScope layout initial) (fun _ h => .inl (.inl h))
     (fun e h item present j hj => .inl (free_decoded site.setup s
       (by cases site <;> decide +kernel) e h item present j hj))
   rw [copyReady] at prepared
   have branchFetch : ∀ j < 4,
-      (callScope layout initial).protected ((site.prepared s).pc + BitVec.ofNat 64 j) := by
+      (prefixScope layout initial).protected ((site.prepared s).pc + BitVec.ofNat 64 j) := by
     rw [preparedPC]
     exact entry.wrapperFetch site.call.offset (by cases site <;> decide +kernel)
   have branch := call_bound (layout := layout) site.call preparedPC
@@ -381,25 +381,25 @@ theorem PayloadSite.run (site : PayloadSite) {layout : LinkLayout} {initial s : 
       ⟨Discv5.Hash.ARM64.region_of_within _ valid hit, saved⟩)
   have bytesBound : trace.length ≤ 5 * site.width + 4 := by rw [count] at countBound; exact countBound
   have before : BoundedTrace (program initial.pc layout) s (site.prepared s) 2
-      (callScope layout initial) := prepared
+      (prefixScope layout initial) := prepared
   have codeGuard (p : BitVec 64) (h : (⟨child.pc, 48⟩ : Region).Contains p) :
-      (callScope layout initial).protected p := by
+      (prefixScope layout initial).protected p := by
     rw [atCopy] at h
     exact .inl (.inr (.inl h))
   have sourceGuard (p : BitVec 64)
       (h : (⟨Discv5.Copy.ARM64.source child, Discv5.Copy.ARM64.size child⟩ : Region).Contains p) :
-      (callScope layout initial).protected p := by
+      (prefixScope layout initial).protected p := by
     unfold Discv5.Copy.ARM64.source at h
     rw [source, count, ← sourceBytes] at h
     have hit : (site.source initial).Contains p := by exact h
     cases site with
-    | challenge => exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hit)))))))))
+    | challenge => exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hit))))))))
     | ephemeral =>
-      exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hit))))))))))
-    | destination => exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hit))))))))))
+      exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hit)))))))))
+    | destination => exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hit)))))))))
   have destGrant (p : BitVec 64)
       (h : (⟨Discv5.Copy.ARM64.destination child, Discv5.Copy.ARM64.size child⟩ : Region).Contains p) :
-      (callScope layout initial).exclusive p := by
+      (prefixScope layout initial).exclusive p := by
     unfold Discv5.Copy.ARM64.destination at h
     rw [dst, count] at h
     obtain ⟨_, inside, _⟩ := stackWindow entry site.position site.width fit
@@ -407,7 +407,7 @@ theorem PayloadSite.run (site : PayloadSite) {layout : LinkLayout} {initial s : 
   have ran := (before.append branch).append
     (copy_bound (base := initial.pc) (layout := layout) admitted done bytesBound codeGuard sourceGuard destGrant)
   have ranBound : BoundedTrace (program initial.pc layout) s out (3 + 5 * site.width + 4)
-      (callScope layout initial) := by
+      (prefixScope layout initial) := by
     rw [show 3 + 5 * site.width + 4 = (2 + 1) + (5 * site.width + 4) by omega]
     exact ran
   have prepareTrace := fragment_trace (site.decoded layout).1 pc
@@ -530,7 +530,7 @@ structure PayloadExecution (layout : LinkLayout) (s a b c d : State)
     PayloadSite.destination.physical layout s c td) d
 
 theorem CallerEntry.copyPayload {layout : LinkLayout} {s : State} (entry : CallerEntry layout s) :
-    ∃ t, BoundedTrace (program s.pc layout) s t 817 (callScope layout s) ∧ Body s t ∧ t.pc = s.pc + 0x68#64 ∧
+    ∃ t, BoundedTrace (program s.pc layout) s t 817 (prefixScope layout s) ∧ Body s t ∧ t.pc = s.pc + 0x68#64 ∧
       octets t.mem (s.sp - 288#64) 155 =
         "discovery v5 identity proof".toUTF8.data.toList ++ octets s.mem (s.readReg64 .x1) 63 ++
           octets s.mem (s.readReg64 .x2) 33 ++ octets s.mem (s.readReg64 .x3) 32 ∧

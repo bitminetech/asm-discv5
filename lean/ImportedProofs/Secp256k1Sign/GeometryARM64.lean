@@ -123,10 +123,10 @@ theorem protected_bytes (p : Address)
     (seen : (borrowScope false .linux (signAddress s.pc layout) child).protected p) :
     (callScope layout s).protected p := by
   rcases seen with ((text | pool | key | digest) | scratch | result)
-  · exact .inl (.inr (.inr (.inr (.inr (.inr (.inl (.inl text)))))))
-  · exact .inl (.inr (.inr (.inr (.inr (.inr (.inl (.inr pool)))))))
+  · exact .inl (.inr (.inl text))
+  · exact .inl (.inr (.inr pool))
   · rw [h.key_eq] at key
-    exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl key))))))))
+    exact .inl (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl key))))))))
   · exact .inr (.inl (h.digest_inside p digest))
   · rw [h.private_window] at scratch
     exact .inr (.inl (regionSlice_inside _ 0 2032 h.entry.stackGrant.valid

@@ -13,7 +13,7 @@ variable {layout : LinkLayout} {s t out : State}
     {c : Nested false .linux (signAddress s.pc layout)}
 
 theorem Scheduled.resident {env : BorrowEnvironment (callScope layout s) (fun _ => True)}
-    {tick events} (run : Scheduled c env tick events out)
+    {tick actual events} (run : Scheduled c env tick actual events out)
     (call : Launch layout s.pc t (inputs s) c)
     (entry : CallerEntry layout s) (hash : Hashed s t)
     (apart : (output s).Disjoint (wrapperCode s)) :
@@ -26,7 +26,7 @@ theorem Scheduled.resident {env : BorrowEnvironment (callScope layout s) (fun _ 
   have code := entry.wrapperAddress i hi
   have off : ¬ (stack s).Contains (s.pc + BitVec.ofNat 64 i) :=
     fun p => entry.codeSeparate _ ⟨p,code⟩
-  refine (run.2.2.1 _ (.inl (.inl code)) ?_).trans (site.outside _ off)
+  refine (run.2.2.1 _ (.inl (.inl (.inl code))) ?_).trans (site.outside _ off)
   rintro (hit | hit)
   · rw [site.private_window] at hit
     exact off (regionSlice_inside _ 0 2032 entry.stackGrant.valid
@@ -40,14 +40,14 @@ theorem CallerEntry.status_path (entry : CallerEntry layout s)
     BoundedTrace (program s.pc layout) out (translate out) 3 (callScope layout s) := by
   obtain ⟨_,_,_,_,_,_,cmp,cond,move,_⟩ := decoded layout
   have first := single_bound cmp (by decide) pc loaded live
-    (fun j hj => pc ▸ entry.wrapperFetch 0x8c (by decide) j hj)
+    (fun j hj => pc ▸ protect_prefix (entry.wrapperFetch 0x8c (by decide) j hj))
     (.localStep (by decide +kernel)) rfl
   let next := runDecoded [compareKey] out
   have addr : next.pc = s.pc + 0x90#64 := by
     change out.pc + 4#64 = _
     rw [pc, BitVec.add_assoc]; rfl
   have second := single_bound cond (by decide) addr loaded live
-    (fun j hj => addr ▸ entry.wrapperFetch 0x90 (by decide) j hj)
+    (fun j hj => addr ▸ protect_prefix (entry.wrapperFetch 0x90 (by decide) j hj))
     (.localStep (by decide +kernel)) rfl
   have both : BoundedTrace (program s.pc layout) out (test out) 2 (callScope layout s) :=
     first.append second
@@ -63,13 +63,13 @@ theorem CallerEntry.status_path (entry : CallerEntry layout s)
     have running : (runDecoded statusCode (test out)).status = .Running := by
       rw [branch, if_pos key]; exact live
     have tail := fragment_bound move atMove code running (scope := callScope layout s)
-      (fun _ hit => .inl (.inl hit))
+      (fun _ hit => .inl (.inl (.inl hit)))
       (fun e he item hi j hj => .inl (free_decoded statusCode _ (by decide +kernel) e he item hi j hj))
     exact both.append tail
   next => exact both.weaken (by decide)
 
 theorem Scheduled.suffix {env : BorrowEnvironment (callScope layout s) (fun _ => True)}
-    {tick events} (run : Scheduled c env tick events out)
+    {tick actual events} (run : Scheduled c env tick actual events out)
     (call : Launch layout s.pc t (inputs s) c)
     (entry : CallerEntry layout s) (hash : Hashed s t)
     (apart : (output s).Disjoint (wrapperCode s)) :
@@ -92,7 +92,7 @@ theorem Scheduled.suffix {env : BorrowEnvironment (callScope layout s) (fun _ =>
   have seen := exit_data frame.access (saved s) valid rfl base
   have tail := fragment_bound (decoded layout).2.2.2.2.2.2.2.2.2 (call.resumed post).pc tailCode
     (done.live.trans ((status_effect out).2.2.2.2.trans post.live))
-    (scope := callScope layout s) (fun _ hit => .inl (.inl hit))
+    (scope := callScope layout s) (fun _ hit => .inl (.inl (.inl hit)))
     (fun e he item hi j hj => .inl (saved_inside entry _ (seen e he item hi j hj)))
   exact status.append tail
 

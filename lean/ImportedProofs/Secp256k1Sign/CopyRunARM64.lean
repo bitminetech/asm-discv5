@@ -196,7 +196,7 @@ def domainTrace (layout : LinkLayout) (s : State) (events : List Discv5.Copy.ARM
 theorem CallerEntry.domainRun {layout : LinkLayout} {s : State} (entry : CallerEntry layout s) :
     ∃ (t : State) (events : List Discv5.Copy.ARM64.Observation),
       Discv5.Copy.ARM64.Completed (domainCall layout s) t events ∧
-      BoundedTrace (program s.pc layout) s t (17 + 5 * 27 + 4) (callScope layout s) ∧
+      BoundedTrace (program s.pc layout) s t (17 + 5 * 27 + 4) (prefixScope layout s) ∧
       t.pc = s.pc + 0x44#64 ∧ t.sp = s.sp - 288#64 ∧
       t.readReg64 .x0 = s.sp - 288#64 + 27#64 ∧
       octets t.mem (s.sp - 288#64) 27 = "discovery v5 identity proof".toUTF8.data.toList ∧
@@ -208,25 +208,25 @@ theorem CallerEntry.domainRun {layout : LinkLayout} {s : State} (entry : CallerE
   obtain ⟨childPC, sp, lr, dest, source, count, mem, _⟩ := entry.domainRegisters
   have starts := open_frame s entry.saveAccess
   have branchFetch : ∀ j < 4,
-      (callScope layout s).protected ((runDecoded entryCode s).pc + BitVec.ofNat 64 j) := by
+      (prefixScope layout s).protected ((runDecoded entryCode s).pc + BitVec.ofNat 64 j) := by
     rw [starts.pc]
     exact entry.wrapperFetch 0x40 (by decide)
-  have step := call_bound (scope := callScope layout s) .domain starts.pc entry.openedWrapper
+  have step := call_bound (scope := prefixScope layout s) .domain starts.pc entry.openedWrapper
     (starts.live.trans entry.running) branchFetch
   have bytesBound : events.length ≤ 5 * 27 + 4 := by rw [count] at countBound; exact countBound
   have copyGrant (p : BitVec 64) (h : (⟨child.pc, 48⟩ : Region).Contains p) :
-      (callScope layout s).protected p := by
+      (prefixScope layout s).protected p := by
     rw [childPC] at h
     exact .inl (.inr (.inl h))
   have sourceGrant (p : BitVec 64)
       (h : (⟨Discv5.Copy.ARM64.source child, Discv5.Copy.ARM64.size child⟩ : Region).Contains p) :
-      (callScope layout s).protected p := by
+      (prefixScope layout s).protected p := by
     unfold Discv5.Copy.ARM64.source at h
     rw [source, count] at h
-    exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
+    exact .inl (.inr (.inr (.inr (.inr (.inr (.inl h))))))
   have destGrant (p : BitVec 64)
       (h : (⟨Discv5.Copy.ARM64.destination child, Discv5.Copy.ARM64.size child⟩ : Region).Contains p) :
-      (callScope layout s).exclusive p := by
+      (prefixScope layout s).exclusive p := by
     unfold Discv5.Copy.ARM64.destination at h
     rw [dest, count] at h
     obtain ⟨_, inside, _⟩ := stackWindow entry 0 27 (by decide)

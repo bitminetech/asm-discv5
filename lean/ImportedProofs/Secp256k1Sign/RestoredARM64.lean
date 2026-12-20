@@ -66,7 +66,7 @@ structure Returned (s final : State) (rc : BitVec 64) : Prop where
   live : final.status = .Running
 
 theorem Scheduled.returned {env : BorrowEnvironment (callScope layout s) (fun _ => True)}
-    {tick events out} (run : Scheduled c env tick events out)
+    {tick actual events out} (run : Scheduled c env tick actual events out)
     (call : Launch layout s.pc t (inputs s) c)
     (entry : CallerEntry layout s) (hash : Hashed s t) :
     Returned s (doneState (translate out)) (out.readReg64 .x0) := by

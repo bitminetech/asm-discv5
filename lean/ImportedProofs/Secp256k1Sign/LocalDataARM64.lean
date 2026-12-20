@@ -93,7 +93,7 @@ theorem entry_data {layout : LinkLayout} {s : State} (entry : CallerEntry layout
   · exact free_decoded prepare _ (by decide +kernel) _ prep
 
 theorem CallerEntry.entryNative {layout : LinkLayout} {s : State} (entry : CallerEntry layout s) :
-    BoundedTrace (program s.pc layout) s (runDecoded entryCode s) 16 (callScope layout s) := by
+    BoundedTrace (program s.pc layout) s (runDecoded entryCode s) 16 (prefixScope layout s) := by
   have opened := open_frame s entry.saveAccess
   exact fragment_bound (entry_decoded layout) (by simp) entry.wrapper (opened.live.trans entry.running)
     (fun _ h => .inl (.inl h))

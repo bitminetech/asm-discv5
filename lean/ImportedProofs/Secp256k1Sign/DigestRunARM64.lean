@@ -114,7 +114,7 @@ theorem hashRun {layout : LinkLayout} {initial child : State}
     (entry : CallerEntry layout initial) (images : DigestLinked layout initial)
     (body : Body initial child) (regs : HashRegisters initial child)
     (payload : Discv5.Hash.ARM64.input child = (inputs initial).preimage) :
-    ∃ out, BoundedTrace (program initial.pc layout) child out hashInstructionBound (callScope layout initial) ∧ Hashed initial out ∧
+    ∃ out, BoundedTrace (program initial.pc layout) child out hashInstructionBound (prefixScope layout initial) ∧ Hashed initial out ∧
       ∃ trace, HashExecution layout initial child out trace := by
   have admitted := hashEntry entry images body regs
   obtain ⟨out, trace, done, running, _, estimated⟩ :=
@@ -157,7 +157,7 @@ theorem hashRun {layout : LinkLayout} {initial child : State}
     exact estimated
   have held p (hp : (Discv5.Hash.ARM64.wrapperScope (hashAddress initial.pc) (copyAddress initial.pc)
       (hashShaAddress layout initial.pc) (hashKeccakAddress layout initial.pc) child).protected p) :
-      (callScope layout initial).protected p := by
+      (prefixScope layout initial).protected p := by
     rcases hp with (wrapper | copy | sha | keccak | source) | (scratch | digest)
     · exact .inl (.inr (.inr (.inl wrapper)))
     · exact .inl (.inr (.inl copy))
@@ -181,7 +181,7 @@ theorem hashRun {layout : LinkLayout} {initial child : State}
         p (written ▸ digest)))
   have writes p (hp : (Discv5.Hash.ARM64.wrapperScope (hashAddress initial.pc) (copyAddress initial.pc)
       (hashShaAddress layout initial.pc) (hashKeccakAddress layout initial.pc) child).exclusive p) :
-      (callScope layout initial).exclusive p := by
+      (prefixScope layout initial).exclusive p := by
     rcases hp with scratch | digest
     · exact .inl (regionSlice_inside _ 1184 848 bounds (by change 1184 + 848 ≤ 2320; decide)
         p (owned ▸ scratch))
@@ -198,7 +198,7 @@ theorem hashRun {layout : LinkLayout} {initial child : State}
 
 theorem CallerEntry.hashPayload {layout : LinkLayout} {s : State} (entry : CallerEntry layout s)
     (images : DigestLinked layout s) :
-    ∃ out, BoundedTrace (program s.pc layout) s out (817 + 5 + hashInstructionBound) (callScope layout s) ∧ Hashed s out := by
+    ∃ out, BoundedTrace (program s.pc layout) s out (817 + 5 + hashInstructionBound) (prefixScope layout s) ∧ Hashed s out := by
   obtain ⟨copied, ran, body, pc, preimage, _⟩ := entry.copyPayload
   obtain ⟨branch, registers, childBody, _⟩ := prepareHash entry body pc
   obtain ⟨out, run, results, _⟩ := hashRun entry images childBody registers (hashInput registers preimage)

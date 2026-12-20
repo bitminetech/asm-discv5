@@ -102,7 +102,7 @@ theorem CallerEntry.launch (entry : CallerEntry layout s) (images : DigestLinked
     (assets : SignImages s (signAddress s.pc layout) a) (args : Buffers s)
     (rights : ScopedPermissions (callScope layout s) s.mem) (fpcr : BitVec 32) :
     ∃ out, ∃ (c : Nested false .linux (signAddress s.pc layout)),
-      BoundedTrace (program s.pc layout) s c.cpu (817 + 5 + hashInstructionBound + 4) (callScope layout s) ∧
+      BoundedTrace (program s.pc layout) s c.cpu (817 + 5 + hashInstructionBound + 4) (prefixScope layout s) ∧
       Hashed s out ∧ Launch layout s.pc out (inputs s) c ∧ Loan c (callScope layout s) ∧
       c.fpcr = fpcr ∧ c.authority = a := by
   obtain ⟨out, run, hash, call, _⟩ := entry.until_signer images

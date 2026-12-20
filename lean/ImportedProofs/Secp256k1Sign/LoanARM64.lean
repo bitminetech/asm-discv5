@@ -33,14 +33,16 @@ def Preserved (c : Nested fast os base) (scope : BorrowScope) (out : Arm64.State
     out.mem.cells p = c.cpu.mem.cells p
 
 theorem Loan.schedule (h : Loan c scope) (env : BorrowEnvironment scope (fun _ => True)) (tick : Nat)
+    (actual : Arm64.State) (cpu : Crypto.ARM64.Imported.CPUProjection c.cpu = Crypto.ARM64.Imported.CPUProjection actual)
+    (cells : Crypto.ARM64.Imported.SameCellsOn scope.protected c.cpu.mem actual.mem)
     {events serial} (path : SignPath fast os base c.authority c.fpcr c.cpu events serial)
     (cert : SignResult c.cpu serial) :
-    ∃ out, Interleaved fast os base c.authority env tick c.cpu events out ∧
+    ∃ out, Interleaved fast os base c.authority env tick actual events out ∧
       Published fast os base c.cpu out ∧ Preserved c scope out ∧
       events.length ≤ instructionBudget fast os base ∧
       ∀ e ∈ events, CallAccess scope (observedAccessEvent e) := by
   obtain ⟨out,run,⟨regs,cells⟩,_,safe⟩ :=
-    path.interleave h.text h.grants env tick c.cpu rfl (fun _ _ => rfl)
+    path.interleave h.text h.grants env tick actual cpu cells
   have post := c.invocation.publish_result cert path.system_frame regs
     (fun p hp => cells p (h.held p hp))
   refine ⟨out,run,post,?_,path.bounded,safe⟩
