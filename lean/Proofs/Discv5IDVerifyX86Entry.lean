@@ -1,5 +1,6 @@
 import Proofs.Discv5IDVerifyX86Code
-import ImportedProofs.Secp256k1Verify.X86_64.Entry
+import Proofs.Poly1305.X86CallerFrame
+import Proofs.Poly1305.X86MacFragments
 
 namespace Discv5.IDVerify.X86_64
 

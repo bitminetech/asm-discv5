@@ -1,4 +1,5 @@
 import Proofs.Discv5IDVerifyX86Hash
+import Proofs.P256ModPow.X86Memory
 
 namespace Discv5.IDVerify.X86_64
 

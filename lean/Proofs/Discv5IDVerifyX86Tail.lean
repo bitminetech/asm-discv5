@@ -1,5 +1,5 @@
+import Proofs.Discv5IDVerifyX86CallerABI
 import Proofs.Discv5IDVerifyX86Replay
-import ImportedProofs.Secp256k1Verify.X86_64.Exit
 
 namespace Discv5.IDVerify.X86_64
 
@@ -13,7 +13,7 @@ open Crypto.P256.PointLoad.X86_64 (parentTrace)
 open Crypto.X86_64 (savedReg)
 open Crypto.X86_64.FieldReplay (loaded)
 open Crypto.X86_64.Linked (LinkedReplay)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC Returned)
+open CallerABI (returnPC Returned)
 
 def testStatus : Instr := ⟨.bin .test .q (.reg .rax) (.reg .rax), 3⟩
 def skipInvalid : Instr := ⟨.jcc .e 5, 2⟩
@@ -99,24 +99,8 @@ theorem leave_effect (s body : Cpu) (live : body.ms = none)
     (link : body.mem.readSize .q (s.regs.get .rsp) = returnPC s)
     (saved : ∀ i : Fin 6, body.mem.readSize .q (savedBase s + BitVec.ofNat 64 (savedOffset i)) =
       s.regs.get (savedReg i)) : Returned s body (execute leave body) := by
-  have top : body.regs.get .rsp + 200#64 + 48#64 = s.regs.get .rsp := by rw [stack]; bv_omega
-  have writable : canonical (body.mem.readSize .q (body.regs.get .rsp + 200#64 + 48#64)) = true := by
-    rw [top, link]
-    exact target
-  rw [leave, caller_leave_execution body 200#64 7 live writable]
-  obtain ⟨sp, pc, memory⟩ := restored_stack_and_link body 200#64 7
-  refine ⟨?_, ?_, ?_, restored_status _ _ _, memory, (restored_live _ _ _).trans live⟩
-  · exact pc.trans ((congrArg (body.mem.readSize .q) top).trans link)
-  · rw [sp, stack]
-    bv_omega
-  · intro i
-    have address : body.regs.get .rsp + 200#64 + BitVec.ofNat 64 (savedOffset i) =
-        savedBase s + BitVec.ofNat 64 (savedOffset i) := by
-      rw [stack, savedBase]
-      bv_omega
-    exact (restored_register body 200#64 7 i).trans
-      ((congrArg (body.mem.readSize .q) address).trans (saved i))
-
+  have h := CallerABI.leave_effect s body live target stack link saved
+  exact ⟨h.pc, h.stack, h.registers, h.status, h.memory, h.live⟩
 
 theorem leave_checked (layout : LinkLayout) : checkPath layout 0xa3 leave = true := by
   cases layout <;> decide +kernel

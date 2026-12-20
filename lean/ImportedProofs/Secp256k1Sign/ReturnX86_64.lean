@@ -1,5 +1,5 @@
 import ImportedProofs.Secp256k1Sign.LaunchX86_64
-import Proofs.Discv5IDVerifyX86Tail
+import Proofs.Discv5IDVerifyX86CallerABI
 
 namespace Discv5.IDSign.X86_64
 open Crypto.Secp256k1.Sign.X86_64
@@ -13,8 +13,8 @@ open X86
 open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.X86_64 (byteView savedReg)
 open Crypto.HMACSHA256.X86_64 (savedBase savedOffset)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC Returned)
-open Discv5.IDVerify.X86_64 (leave leave_effect)
+open Discv5.IDVerify.X86_64.CallerABI (returnPC Returned)
+open Discv5.IDVerify.X86_64.CallerABI (leave leave_effect)
 
 theorem exit_ops (layout : LinkLayout) :
     [153,160,162,164,166,168,169,170].map (decodeAt layout) = leave.map some := by

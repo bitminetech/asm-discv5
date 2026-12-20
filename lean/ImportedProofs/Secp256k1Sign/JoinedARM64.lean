@@ -87,21 +87,30 @@ structure Execution (layout : LinkLayout) (s : State) (a : Authority) (env : Pee
     instructionBudget false .linux (signAddress s.pc layout) + afterBound
   access : ∀ e ∈ before ++ middle ++ after, CallAccess (callScope layout s) (observedAccessEvent e)
 
-theorem Entered.finish {fpcr} (h : Entered layout s a fpcr env tick before prior actual c)
+theorem Entered.finish_serial {fpcr} (h : Entered layout s a fpcr env tick before prior actual c)
     (r : Resources layout s a)
     (run : Scheduled c env (tick + before.length) actual middle out) :
     ∃ after final, Execution layout s a env tick before middle after actual out final ∧
-      Returned s final (out.readReg64 .x0) := by
+      Returned s final (out.readReg64 .x0) ∧
+      Discv5.IDVerify.ARM64.FetchedTrace (program s.pc layout) out after (doneState (translate out)) := by
   obtain ⟨after,tail,bound,grants⟩ := run.suffix h.call r.entry h.hash r.apart
   have done := run.returned h.call r.entry h.hash
   obtain ⟨final,ret,cpu,mem⟩ := tail.scheduled_for (wrapper_eval _ _) done.live grants env
     (tick + before.length + middle.length) out rfl (fun _ _ => rfl)
-  refine ⟨after,final,⟨h.run, ?_,ret,?_,?_⟩,done.transfer r.entry cpu mem⟩
+  refine ⟨after,final,⟨h.run, ?_,ret,?_,?_⟩,done.transfer r.entry cpu mem,tail⟩
   · rw [← h.authority]; exact run.1
   · rw [List.length_append,List.length_append]
     exact Nat.add_le_add (Nat.add_le_add h.bounded run.2.2.2.1) bound
   · intro e he
     simp only [List.mem_append] at he
     exact he.elim (fun member => member.elim (fun hit => prefix_access (h.safe e hit)) (run.2.2.2.2 e)) (grants e)
+
+theorem Entered.finish {fpcr} (h : Entered layout s a fpcr env tick before prior actual c)
+    (r : Resources layout s a)
+    (run : Scheduled c env (tick + before.length) actual middle out) :
+    ∃ after final, Execution layout s a env tick before middle after actual out final ∧
+      Returned s final (out.readReg64 .x0) := by
+  obtain ⟨after,final,path,done,_⟩ := h.finish_serial r run
+  exact ⟨after,final,path,done⟩
 
 end Discv5.IDSign.ARM64

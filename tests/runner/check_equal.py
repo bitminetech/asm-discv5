@@ -1342,8 +1342,10 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 SIGNING_CALLS = {
     "arm64": {
-        "Joined": ("Returned.transfer", "Resources.enter", "Entered.finish"),
-        "Paired": ("Resources.paired_signer", "Resources.execute"),
+        "PublicSuffix": ("status_public", "exit_public", "status_trace", "Scheduled.exit_trace"),
+        "Observed": ("Execution.first", "Entered.same_prefix", "Resources.public"),
+        "Joined": ("Returned.transfer", "Resources.enter", "Entered.finish_serial", "Entered.finish"),
+        "Paired": ("shared_schedule", "Resources.paired_signer", "Resources.execute"),
         "PublicLocal": ("sign_setup_public", "entry_public"),
         "PublicPayload": ("PayloadExecution.public",),
         "PublicHash": ("hashPhysical", "hashPublic"),
@@ -1365,6 +1367,11 @@ SIGNING_CALLS = {
         "Call": ("call_decoded", "call_effect")
     },
     "riscv64": {
+        "ThroughHash": ("hash_load_after_copies", "hash_after_copies"),
+        "Schedule": ("CopyEdge.peersAt_contiguous", "copy_schedules_contiguous"),
+        "Compose": ("hash_child_stack",),
+        "CallerImage": ("wrapper_bytes_after_hash",),
+        "HashLoans": ("HashSHAImage.after_copies",),
         "DigestBoundary": ("hash_return_digest_octets", "hash_boundary"),
         "DigestCall": ("hash_boundary_scoped",),
         "HashRun": ("Edge.entry_preserves_register", "hash_from_parent"),

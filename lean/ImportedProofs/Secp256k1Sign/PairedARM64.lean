@@ -8,7 +8,7 @@ set_option maxHeartbeats 3200000
 set_option maxRecDepth 25000
 attribute [local irreducible] IDSign.reference Crypto.Secp256k1.Sign.reference
 
-private theorem shared_schedule {layout : LinkLayout} {p q b d : Address} {x y : Input}
+theorem shared_schedule {layout : LinkLayout} {p q b d : Address} {x y : Input}
     {s t first second : State} {l : Nested false .linux b} {r : Nested false .linux d}
     {one two : BorrowScope} (a : Launch layout p s x l) (z : Launch layout q t y r)
     (loan : Loan l one) (loan' : Loan r two) (k j : Nat)

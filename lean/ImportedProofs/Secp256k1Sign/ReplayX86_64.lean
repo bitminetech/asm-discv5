@@ -11,21 +11,21 @@ open Crypto.X86_64.Linked (Family LinkedReplay)
 open Crypto.X86_64.FieldReplay (loaded fetch_loaded)
 open Crypto.HMACSHA256.X86_64 (PermittedAccesses)
 
-private abbrev scalarFamily := Discv5.Imported.Secp256k1Verify.X86_64.family 0
+private abbrev frameFamily := Crypto.P256.PointLoad.X86_64.family 0
 
 def family (base : Val) (layout : LinkLayout) : Family Unit where
   bytes _ := chunks layout
   address _ := base
   decoder _ := decodeChunk
-  form _ := scalarFamily.form .verify
-  observes _ := scalarFamily.observes .verify
-  observes_overlay _ := scalarFamily.observes_overlay .verify
+  form _ := frameFamily.form .parent
+  observes _ := frameFamily.observes .parent
+  observes_overlay _ := frameFamily.observes_overlay .parent
   memory_effect := by
     intro _ _ form
-    exact scalarFamily.memory_effect (r := .verify) form
+    exact frameFamily.memory_effect (r := .parent) form
   platform := by
     intro _ _ form
-    exact scalarFamily.platform (r := .verify) form
+    exact frameFamily.platform (r := .parent) form
 
 theorem wrapper_step {base : Val} {layout : LinkLayout} {a : Authority} {s : Cpu} {op : Instr} {data}
     (live : s.ms = none)

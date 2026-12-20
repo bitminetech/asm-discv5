@@ -10,7 +10,7 @@ set_option maxHeartbeats 5500000
 open X86
 open Crypto.X86_64 (Environment byteView byteView_read savedReg)
 open Crypto.HMACSHA256.X86_64 (savedBase savedOffset pushedMemory)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
+open Discv5.IDVerify.X86_64.CallerABI (returnPC)
 open Discv5.IDVerify.X86_64 (entered_saved_slots entered_return_slot)
 open Discv5.Bucket.X86_64 (read_write_word)
 
