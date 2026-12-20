@@ -31,6 +31,16 @@ class IntelMacClockTest(unittest.TestCase):
                 "node":{"address":"0x100006400","sha256":digest,"rngImport":node}}
         return claim,record
 
+    def test_errno_got_does_not_overlap_next_function(self):
+        helper = load("check_byte_helper_images")
+        # The errno thunk ends at 0x2d8, and ShellSend begins at 0x2e0.
+        got = (0x2d4, "X86_64_RELOC_GOT", "___error@GOTPCREL")
+        for start in (0x2d8, 0x2e0):
+            self.assertEqual(helper.relocate_text(bytearray(8), start, "x86_64", "", [got], {}), [])
+        for start in (0x2d0, 0x2d4, 0x2d7):
+            with self.assertRaisesRegex(ValueError, "X86_64_RELOC_GOT"):
+                helper.relocate_text(bytearray(8), start, "x86_64", "", [got], {})
+
     def test_invalid_metadata_and_extra_calls(self):
         c,_=self.fixture()
         check.shell_calls(c)

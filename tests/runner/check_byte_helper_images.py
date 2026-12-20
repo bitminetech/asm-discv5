@@ -126,7 +126,7 @@ def relocation_width(kind, target):
         return int(target.removeprefix("*ABS*+"), 16)
     if kind in {"ARM64_RELOC_BRANCH26", "IMAGE_REL_ARM64_BRANCH26",
                 "ARM64_RELOC_GOT_LOAD_PAGE21", "ARM64_RELOC_GOT_LOAD_PAGEOFF12",
-                "R_AARCH64_CALL26", "R_X86_64_PLT32"} or kind in X86_REL32:
+                "X86_64_RELOC_GOT", "R_AARCH64_CALL26", "R_X86_64_PLT32"} or kind in X86_REL32:
         return 4
     return RISCV_BRANCHES.get(kind, (16,))[0]
 
