@@ -37,7 +37,7 @@ def verify_spec(isa, theorem, digest):
     module = "UserComplete" if isa == "riscv64" else "Serial"
     return {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": f"ImportedProofs.Secp256k1Verify.{namespace}.{module}",
         "theorem": f"{proof}.{theorem}",
         "requirements": f"{namespace}.crypto_secp256k1_verify.requirements",

@@ -34,12 +34,20 @@ class Reporting(unittest.TestCase):
     def test_signing_reference_replays_on_each_identity_provider(self):
         plan = check["identity_support_plan"](ROOT, check["read_claims"](ROOT))
         self.assertEqual(set(plan), set(check["IDENTITY_SCOPES"].values()))
-        for modules in plan.values():
+        for isa, modules in plan.items():
             self.assertIn("Reference.Discv5IDSign", modules)
+            for target in plan:
+                for prefix in ("Supplier", "Wrapper", "Path"):
+                    module = f"ImportedProofs.Secp256k1Sign.{prefix}{target.upper()}"
+                    self.assertEqual(module in modules, target == isa)
+            self.assertIn("Models.Discv5IDSign", modules)
+            self.assertIn("ImportedProofs.Secp256k1Sign.WrapperInput", modules)
             self.assertIn("Reference.Discv5RecordBuild", modules)
             self.assertIn("Proofs.Discv5RecordBuild", modules)
             for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
-                         "Bridge", "Record", "Changes", "Outcome", "Selection"):
+                         "Bridge", "Record", "Changes", "Outcome", "Selection",
+                         "SupplierCurve", "SupplierNonce", "SupplierScan", "SupplierResult",
+                         "SupplierPublish", "SupplierMemory"):
                 self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
 
     def test_identity_vectors_require_local_record_inputs(self):

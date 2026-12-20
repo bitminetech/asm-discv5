@@ -22,5 +22,5 @@ fetch() {
         git -C "$dir" checkout -q FETCH_HEAD
     fi
 }
-fetch asm-crypto 6df4597fa0c3584d5eef4f89cbc647797316853d
+fetch asm-crypto 8d5954e13d12a42427acdfe4004679ca1c569168
 fetch asm-rlp 9ce1f14875ff9ec3f92aac6b10294ab85a12ef33

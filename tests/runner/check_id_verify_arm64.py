@@ -35,7 +35,7 @@ CALLS = {
 LOCAL_CALLS = [{"function": name, "offset": site} for site, name in CALLS.items() if name.startswith("discv5_")]
 VERIFY_ARM64 = {
     "repository": "asm-crypto",
-    "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+    "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
     "module": "ImportedProofs.Secp256k1Verify.ARM64.Serial",
     "theorem": "Discv5.Imported.Secp256k1Verify.ARM64.Entry.serial",
     "requirements": "ARM64.crypto_secp256k1_verify.requirements",
@@ -148,7 +148,9 @@ def check_image(path, layout, checksum, verifier, llvm, sha, keccak):
 
 
 def check(artifacts, checksums, receipt, llvm, sha_source, keccak_source):
-    sha = bytes.fromhex((sha_source / "lean/Models/arm64-sha256.text.hex").read_text())
+    sha_tools = runpy.run_path(str(sha_source / "tests/runner/check_arm64_artifacts.py"))
+    sha = sha_tools["model_image"](sha_source)
+    assert sha_tools["render_program"](sha) == (sha_source / "lean/Models/ARM64SHA256Image.lean").read_text()
     assert hashlib.sha256(sha).hexdigest() == SHA256_IMAGE, sha_source
     keccak = HASH_TOOLS["keccak_image"](keccak_source)
     expected = {path: checksum for checksum, path in (line.split() for line in checksums.read_text().splitlines())}

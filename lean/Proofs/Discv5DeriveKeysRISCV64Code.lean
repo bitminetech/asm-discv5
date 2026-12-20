@@ -13,8 +13,8 @@ private abbrev r : BitVec 5 → regidx := .Regidx
 private abbrev c : BitVec 3 → cregidx := .Cregidx
 
 def ecdhEdge : LinkLayout → Site
-  | .linuxNode => scalarSite 0x48 0x7a8060ef (.JAL (26536, r 1))
-  | .linuxRunner => scalarSite 0x48 0x308060ef (.JAL (25352, r 1))
+  | .linuxNode => scalarSite 0x48 0x7e8060ef (.JAL (26600, r 1))
+  | .linuxRunner => scalarSite 0x48 0x348060ef (.JAL (25416, r 1))
 
 def extractEdge : LinkLayout → Site
   | .linuxNode => scalarSite 0x9c 0x594040ef (.JAL (17812, r 1))

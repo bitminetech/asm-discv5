@@ -113,15 +113,20 @@ discv5_id_sign(private_key, challenge, ephemeral_key, dest_id, signature) -> sta
 ### Returns
 
 - `DISCV5_OK`: `signature` holds r then s.
-- `DISCV5_INVALID_KEY`: The private key is not valid.
+- `DISCV5_INVALID_KEY` (2) means the private key is zero or at least the group order.
+- `DISCV5_NO_NONCE` (22) means all 16 nonce candidates were rejected.
+- `DISCV5_UNRECOVERABLE_NONCE` (23) means the selected point has an x coordinate at least the group order.
 
 ### Caller must
 
 - Keep every output and scratch buffer apart from the inputs and from each other.
 - Pass buffers that start at a multiple of 8.
+- Protect the private key and stack. Keep addresses and invocation timing independent of secrets. The challenge, ephemeral public key, destination, key validity, status and successful signature may be public.
 
 ### Function does
 
+- Evaluates the 16 RFC 6979 rounds for a valid key, uses the first accepted candidate and normalizes s to the low half of the group order.
+- Leaves all 64 signature bytes unchanged on failure.
 - Signs SHA-256("discovery v5 identity proof" || challenge || ephemeral_key || dest_id) with `crypto_secp256k1_sign`.
 
 ### Function never
@@ -197,7 +202,7 @@ discv5_id_verify(public_key, challenge, header, dest_id, valid) -> status
 
 ### Reference
 
-- The Lean reference uses pinned EthLib for static public-key decoding and identity signature verification. It reports a decoding error first and applies the linked verifier's low-S rule after a key decodes. For a decoded key and low S, the Boolean result is exactly EthLib's. [Local definition](../../lean/Reference/Discv5IDVerify.lean) · [EthLib Identity at `83312b82`](https://github.com/ethereum/EthLib/blob/83312b82c61142a352f4d29a936ed34a136d7c4d/EthLib/Networking/Discv5/Identity.lean) · [Linked verifier contract at `6df4597f`](https://github.com/bitminetech/asm-crypto/blob/6df4597fa0c3584d5eef4f89cbc647797316853d/docs/reference/secp256k1.md#function-crypto_secp256k1_verify)
+- The Lean reference uses pinned EthLib for static public-key decoding and identity signature verification. It reports a decoding error first and applies the linked verifier's low-S rule after a key decodes. For a decoded key and low S, the Boolean result is exactly EthLib's. [Local definition](../../lean/Reference/Discv5IDVerify.lean) · [EthLib Identity at `83312b82`](https://github.com/ethereum/EthLib/blob/83312b82c61142a352f4d29a936ed34a136d7c4d/EthLib/Networking/Discv5/Identity.lean) · [Linked verifier contract at `8d5954e1`](https://github.com/bitminetech/asm-crypto/blob/8d5954e13d12a42427acdfe4004679ca1c569168/docs/reference/secp256k1.md#function-crypto_secp256k1_verify)
 - The build checks each upstream file against its source hash before moving the closure to the separate `EthLibIdentity` namespace. Upstream sources stay intact. The import relies on the renaming script preserving source meaning when it rewrites module and namespace identifiers. Lean checks that the renamed SHA-256 specification agrees for every byte array with the SHA-256 specification used by the checked native Hash callee. [Source lock](../../lean/Imports/ethlib-identity.lock.json) · [Namespace builder](../../tests/runner/build_ethlib_identity_provider.py) · [SHA-256 correspondence](../../lean/Proofs/Discv5IDVerifySHA256.lean)
 
 ### Proofs

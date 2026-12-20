@@ -30,14 +30,14 @@ def Edge.delta (layout : LinkLayout) : Edge → BitVec 21
   | .destination => -0x1124
   | .digest => -0xf42
   | .verify => match layout with
-    | .linuxNode => 0x7520
-    | .linuxRunner => 0x7080
+    | .linuxNode => 0x7580
+    | .linuxRunner => 0x70e0
 
 def Edge.targetOffset (layout : LinkLayout) : Edge → Addr
   | .digest => -0xee0
   | .verify => match layout with
-    | .linuxNode => 0x7590
-    | .linuxRunner => 0x70f0
+    | .linuxNode => 0x75f0
+    | .linuxRunner => 0x7150
   | _ => -0x10d0
 
 set_option maxRecDepth 15000 in

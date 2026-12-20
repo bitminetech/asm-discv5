@@ -1273,7 +1273,7 @@ END_FUNCTION discv5_derive_keys
 
 /* discv5_id_sign(private_key, challenge, ephemeral_key, dest_id, signature) -> status. s1 private key, s6 signature. */
 FUNCTION discv5_id_sign
-    ENTER   192
+    ENTER   192, 0
     mv      s1, a0
     mv      s3, a1
     mv      s4, a2
@@ -1284,9 +1284,10 @@ FUNCTION discv5_id_sign
     addi    a1, sp, FL+160
     mv      a2, s6
     CALL_GLOBAL crypto_secp256k1_sign
-    beqz    a0, 9f
+    li      t0, CRYPTO_INVALID_PRIVATE_KEY
+    bne     a0, t0, 9f
     li      a0, DISCV5_INVALID_KEY
-9:  LEAVE   192
+9:  LEAVE   192, 0
 END_FUNCTION discv5_id_sign
 
 /*
@@ -1398,12 +1399,12 @@ END_FUNCTION discv5_entry_set
 .set RB_MAX_PAYLOAD, DISCV5_MAX_RECORD - 67     /* the signature takes 66 bytes, the header 1 or more */
 
 /*
- * discv5_record_build(state) -> 0, or 1 when the record would pass 300 bytes:
+ * discv5_record_build(state) -> status. Commit only a signed record of at most 300 bytes.
  * signs [seq, k, v, ...] of the entries and writes the record to the state.
  * s1 state, s2 payload length, s3 entry index, s4 entry.
  */
 LOCAL_FUNCTION discv5_record_build
-    ENTER   RB_FRAME
+    ENTER   RB_FRAME, 0
     mv      s1, a0
     addi    a0, sp, FL+RB_PAYLOAD
     ld      a1, DISCV5_ST_SEQ(s1)
@@ -1425,7 +1426,7 @@ LOCAL_FUNCTION discv5_record_build
     j       1b
 2:  addi    t0, sp, FL+RB_PAYLOAD
     sub     s2, a0, t0                      # payload length
-    li      a0, 1
+    li      a0, DISCV5_INVALID_RECORD
     BGTUI   s2, RB_MAX_PAYLOAD, 9f
     addi    a0, sp, FL+RB_CONTENT
     mv      a1, s2
@@ -1444,6 +1445,10 @@ LOCAL_FUNCTION discv5_record_build
     addi    a1, sp, FL+RB_HASH
     addi    a2, sp, FL+RB_SIG
     CALL_GLOBAL crypto_secp256k1_sign
+    li      t0, CRYPTO_INVALID_PRIVATE_KEY
+    bne     a0, t0, 3f
+    li      a0, DISCV5_INVALID_KEY
+3:  bnez    a0, 9f
     addi    a0, sp, FL+RB_RECORD
     addi    a1, s2, 66
     li      a2, 0xC0
@@ -1456,14 +1461,14 @@ LOCAL_FUNCTION discv5_record_build
     call    discv5_copy
     addi    t0, sp, FL+RB_RECORD
     sub     a2, a0, t0
-    li      a0, 1
+    li      a0, DISCV5_INVALID_RECORD
     BGTUI   a2, DISCV5_MAX_RECORD, 9f
     sd      a2, DISCV5_ST_RECORD_LEN(s1)
     addi    a0, s1, DISCV5_ST_RECORD
     addi    a1, sp, FL+RB_RECORD
     call    discv5_copy
     li      a0, 0
-9:  LEAVE   RB_FRAME
+9:  LEAVE   RB_FRAME, 0
 END_FUNCTION discv5_record_build
 
 /*
@@ -1521,56 +1526,54 @@ END_FUNCTION discv5_set_endpoint
 
 /*
  * discv5_init(config, state) -> status
- * s1 config, s2 state. The public key at sp + FL, the point at sp + FL + 48.
+ * s1 config, s3 output, s2 staged prefix. Decompressed point at sp + FL.
  */
+.set INIT_FRAME, 64 + DISCV5_ST_NODES
 FUNCTION discv5_init
-    ENTER   112
+    ENTER   INIT_FRAME
     mv      s1, a0
-    mv      s2, a1
+    mv      s3, a1
+    addi    s2, sp, FL+64
+    mv      a0, s2
+    li      a1, DISCV5_ST_NODES
+    call    discv5_zero
     mv      a0, s1
-    addi    a1, sp, FL
+    addi    a1, s2, DISCV5_ST_PUBLIC_KEY
     CALL_GLOBAL crypto_secp256k1_public_key
     mv      t0, a0
     li      a0, DISCV5_INVALID_KEY
     bnez    t0, 9f
     mv      a0, s2
-    li      a1, DISCV5_STATE_SIZE
-    call    discv5_zero
-    addi    a0, s2, DISCV5_ST_PRIVATE_KEY
     mv      a1, s1
     li      a2, 32
     call    discv5_copy
-    addi    a0, s2, DISCV5_ST_PUBLIC_KEY
     addi    a1, sp, FL
-    li      a2, 33
-    call    discv5_copy
-    addi    a0, sp, FL
-    addi    a1, sp, FL+48
     CALL_GLOBAL crypto_secp256k1_decompress
-    addi    a0, sp, FL+48
+    addi    a0, sp, FL
     li      a1, 64
     addi    a2, s2, DISCV5_ST_NODE_ID
     li      a3, 1
     call    discv5_hash
     ld      t0, DISCV5_CFG_SEQ(s1)
     sd      t0, DISCV5_ST_SEQ(s2)
+    ADDO    t2, s2, DISCV5_ST_BUCKET_IP_LIMIT
     ld      t0, DISCV5_CFG_BUCKET_IP_LIMIT(s1)
-    SDO     t0, s2, DISCV5_ST_BUCKET_IP_LIMIT
+    sd      t0, 0(t2)
     ld      t0, DISCV5_CFG_TABLE_IP_LIMIT(s1)
-    SDO     t0, s2, DISCV5_ST_TABLE_IP_LIMIT
+    sd      t0, 8(t2)
     ld      t0, DISCV5_CFG_SUBNET4(s1)
     li      t1, 32
     bleu    t0, t1, 71f
     mv      t0, t1
-71: SDO     t0, s2, DISCV5_ST_SUBNET4
+71: sd      t0, 16(t2)
     ld      t0, DISCV5_CFG_SUBNET6(s1)
     li      t1, 128
     bleu    t0, t1, 72f
     mv      t0, t1
-72: SDO     t0, s2, DISCV5_ST_SUBNET6
+72: sd      t0, 24(t2)
     ld      t0, DISCV5_CFG_LIMIT_LAN(s1)
     snez    t0, t0
-    SDO     t0, s2, DISCV5_ST_LIMIT_LAN
+    sd      t0, 32(t2)
     mv      a0, s2
     addi    a1, s1, DISCV5_CFG_ENTROPY
     call    discv5_reseed
@@ -1595,8 +1598,15 @@ FUNCTION discv5_init
     call    discv5_set_endpoint
     mv      a0, s2
     call    discv5_record_build
+    bnez    a0, 9f
+    mv      a0, s3
+    mv      a1, s2
+    li      a2, DISCV5_ST_NODES
+    call    discv5_copy
+    li      a1, DISCV5_STATE_SIZE - DISCV5_ST_NODES
+    call    discv5_zero
     li      a0, DISCV5_OK
-9:  LEAVE   112
+9:  LEAVE   INIT_FRAME
 END_FUNCTION discv5_init
 
 /* ---------------------------------------------------------------- The state machine: layout */

@@ -1229,6 +1229,18 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             targets.extend(("ImportedProofs.Secp256k1Sign.Changes", "Discv5.RecordBuild.built",
                             "ImportedProofs.Secp256k1Sign.Selection",
                             "Discv5.Imported.Secp256k1Sign.initial_contents"))
+            signing = "ImportedProofs.Secp256k1Sign.Supplier"
+            for name in ("published_wire", "failure_no_write", "invalid_record_call"):
+                targets.extend((signing + "Publish", f"Discv5.Imported.Secp256k1Sign.Supplier.{name}"))
+            targets.extend((f"Proofs.{IDENTITY_SUPPORT_PREFIX[isa]}Supplier",
+                            f"Discv5.IDVerify.Supplier.{isa.upper()}.paired",
+                            f"Proofs.Discv5DeriveKeys{isa.upper()}Supplier",
+                            f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered",
+                            f"ImportedProofs.Secp256k1Sign.Path{isa.upper()}",
+                            f"Discv5.Imported.Secp256k1Sign.Supplier.{isa.upper()}.same_path"))
+            for name in ("paired", "record_pair"):
+                targets.extend((signing + isa.upper(),
+                                f"Discv5.Imported.Secp256k1Sign.Supplier.{isa.upper()}.{name}"))
         for claim in target_claims:
             if packet_encoder(claim) or claim["function"] == "discv5_handle_message":
                 for leaf in IMPORTED["import_leaves"](imported_call(claim)):
@@ -1284,6 +1296,7 @@ IDENTITY_SUPPORT_PREFIX = {
 IDENTITY_SUPPORT_SHARED = {
     "Discv5IDVerifyCurve", "Discv5IDVerifyECDSA", "Discv5IDVerifyFields",
     "Discv5IDVerifyKey", "Discv5IDVerifyReference", "Discv5IDVerifySHA256",
+    "Discv5IDVerifySupplier", "Discv5IDVerifySupplierMemory",
 }
 
 
@@ -1336,7 +1349,13 @@ def identity_support_plan(trusted, registered):
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild", "Proofs.Discv5RecordBuild"))
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
                   for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
-                               "Bridge", "Record", "Changes", "Outcome", "Selection"))
+                               "Bridge", "Record", "Changes", "Outcome", "Selection",
+                               "SupplierCurve", "SupplierNonce", "SupplierScan", "SupplierResult",
+                               "SupplierPublish", "SupplierMemory", "WrapperInput"))
+    shared.add("Models.Discv5IDSign")
+    for isa in active:
+        for prefix in ("Supplier", "Wrapper", "Path"):
+            groups[isa].add(f"ImportedProofs.Secp256k1Sign.{prefix}{isa.upper()}")
     for module in shared:
         source = trusted / "lean" / module_path(module)
         if not source.is_file() or source.is_symlink():
@@ -1645,6 +1664,15 @@ def issue(args):
                     return
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
+                if verify_id:
+                    exported = work / f"signing-{isa}.txt"
+                    export = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro")))
+                    exported.write_bytes(subprocess.check_output(export + [
+                        "env", f"LEAN_PATH={path}", str(lean), STACK, "-DwarningAsError=true", "--run",
+                        "tests/runner/lean/SigningImages.lean"]))
+                    checker = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
+                    subprocess.run(checker + ["python3", "-IB", "tests/runner/check_signing_images.py",
+                                              str(args.build), str(provider), str(exported), isa], check=True)
                 supplier = provider
         # The ENR scope owns OnNodes, including on the staged RISC-V lane.
         # Only a completed, audited Identity build can supply the record decoder.

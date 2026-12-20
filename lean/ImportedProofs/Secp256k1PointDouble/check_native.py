@@ -6,9 +6,9 @@ import re
 import subprocess
 
 ARCHITECTURES = {"arm64": "ARM64", "riscv64": "RISCV64", "x86_64": "X86_64"}
-SUPPLIER = "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91"
-SHIPPED = "6df4597fa0c3584d5eef4f89cbc647797316853d"
-SUPPLIER_TREE = "8dd41717ac4de8af28667fba1a5f8359ddaeb91b"
+SUPPLIER = "8d5954e13d12a42427acdfe4004679ca1c569168"
+SHIPPED = "8d5954e13d12a42427acdfe4004679ca1c569168"
+SUPPLIER_TREE = "75181f9ed7f33b0e69c884dfe002a5e67c185cc6"
 FIELD = {"mod_add": ("ModularAddImage", "ModAdd"),
          "mod_sub": ("ModularSubImage", "ModSub"),
          "mod_mul": ("P256ModMulImage", "ModMul")}

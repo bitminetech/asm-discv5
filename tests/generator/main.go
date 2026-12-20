@@ -806,7 +806,13 @@ func handshake(dir string, vec map[string]string) {
 		{"order", order},
 		{"over-order", new(big.Int).Add(order, big.NewInt(1))},
 	} {
-		f.add(KDerive, "derive/"+tc.name, tc.scalar.FillBytes(make([]byte, 32)),
+		key := tc.scalar.FillBytes(make([]byte, 32))
+		if _, err := crypto.ToECDSA(key); err == nil {
+			fail("accepted invalid signing key %s", tc.name)
+		}
+		f.add(KIDSign, "sign/"+tc.name, key, fixed(unhex(vec["challenge-data"]), 64),
+			fixed(unhex(vec["ephemeral-pubkey"]), 40), unhex(vec["node-id-B"]), u64(InvalidKey), make([]byte, 64))
+		f.add(KDerive, "derive/"+tc.name, key,
 			fixed(unhex(vec["dest-pubkey"]), 40), fixed(unhex(vec["challenge-data"]), 64),
 			ids, u64(InvalidKey), make([]byte, 32))
 	}

@@ -4924,7 +4924,7 @@
       "executableExtent": 183,
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.X86_64.NativeEqual",
         "theorem": "Crypto.X86_64.sha256.equal",
         "requirements": "Crypto.X86_64.NativeRequirements.requirements",
@@ -4952,7 +4952,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.ARM64.NativeEqual",
         "theorem": "Crypto.ARM64.sha256.equal",
         "requirements": "Crypto.ARM64.NativeRequirements.requirements",
@@ -4974,7 +4974,7 @@
       "executableExtent": 147,
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.X86_64.NativeEqual",
         "theorem": "Crypto.X86_64.sha256.equal",
         "requirements": "Crypto.X86_64.NativeRequirements.requirements",
@@ -4999,7 +4999,7 @@
       "executableExtent": 136,
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.ARM64.NativeEqual",
         "theorem": "Crypto.ARM64.sha256.equal",
         "requirements": "Crypto.ARM64.NativeRequirements.requirements",
@@ -5031,7 +5031,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.RISCV64.ModeledBaseline",
         "theorem": "Crypto.RISCV64.SailPort.sha_call_path",
         "requirements": "Crypto.RISCV64.modeledRequirements",
@@ -5061,7 +5061,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.RISCV64.ModeledBaseline",
         "theorem": "Crypto.RISCV64.SailPort.sha_call_path",
         "requirements": "Crypto.RISCV64.modeledRequirements",
@@ -5086,7 +5086,7 @@
       "importedCall": {
         "sha256": {
           "repository": "asm-crypto",
-          "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+          "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
           "module": "Proofs.X86_64.NativeEqual",
           "theorem": "Crypto.X86_64.sha256.equal",
           "requirements": "Crypto.X86_64.NativeRequirements.requirements",
@@ -5097,7 +5097,7 @@
         },
         "keccak256": {
           "repository": "asm-crypto",
-          "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+          "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
           "module": "Proofs.Keccak256.X86Equal",
           "theorem": "Crypto.Keccak256.X86_64.keccak256.equal",
           "requirements": "Crypto.Keccak256.X86_64.keccak256.requirements",
@@ -5212,7 +5212,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128CTR.X86WrapperBaseline",
         "theorem": "Crypto.AES128CTR.X86_64.aes128_ctr.equal",
         "requirements": "Crypto.AES128CTR.X86_64.aes128_ctr.requirements",
@@ -5255,7 +5255,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128CTR.RISCV64WrapperBaseline",
         "theorem": "Discv5.SendWhoareyou.RISCV64.linked_mask_stage",
         "requirements": "Crypto.AES128CTR.RISCV64.aes128_ctr.requirements",
@@ -5297,7 +5297,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128CTR.ARM64WrapperBaseline",
         "theorem": "Crypto.AES128CTR.ARM64.aes128_ctr.equal",
         "requirements": "Crypto.AES128CTR.ARM64.aes128_ctr.requirements",
@@ -5376,7 +5376,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128CTR.ARM64WrapperBaseline",
         "theorem": "Crypto.AES128CTR.ARM64.aes128_ctr.equal",
         "requirements": "Crypto.AES128CTR.ARM64.aes128_ctr.requirements",
@@ -5452,7 +5452,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128CTR.X86WrapperBaseline",
         "theorem": "Crypto.AES128CTR.X86_64.aes128_ctr.equal",
         "requirements": "Crypto.AES128CTR.X86_64.aes128_ctr.requirements",
@@ -5531,7 +5531,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128CTR.RISCV64WrapperBaseline",
         "theorem": "Discv5.PacketDecode.RISCV64.ctr_wrapper_success_linux",
         "requirements": "Crypto.AES128CTR.RISCV64.aes128_ctr.requirements",
@@ -5619,7 +5619,7 @@
         "imports": [
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "module": "Proofs.AES128CTR.ARM64WrapperBaseline",
             "theorem": "Crypto.AES128CTR.ARM64.aes128_ctr.equal",
             "requirements": "Crypto.AES128CTR.ARM64.aes128_ctr.requirements",
@@ -5631,7 +5631,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "module": "Proofs.AES128GCMAE.ARMEqual",
             "theorem": "Crypto.AES128GCMAE.ARM64.equal",
             "requirements": "Crypto.AES128GCMAE.ARM64.requirements",
@@ -5723,7 +5723,7 @@
         "imports": [
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "module": "Proofs.AES128CTR.X86WrapperBaseline",
             "theorem": "Crypto.AES128CTR.X86_64.aes128_ctr.equal",
             "requirements": "Crypto.AES128CTR.X86_64.aes128_ctr.requirements",
@@ -5735,7 +5735,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "module": "Proofs.AES128GCMAE.X86Equal",
             "theorem": "Crypto.AES128GCMAE.X86_64.equal",
             "requirements": "Crypto.AES128GCMAE.X86_64.requirements",
@@ -5826,7 +5826,7 @@
         "imports": [
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "module": "Proofs.AES128CTR.RISCV64WrapperBaseline",
             "theorem": "Discv5.PacketSeal.RISCV64.call_mask_linux",
             "requirements": "Crypto.AES128CTR.RISCV64.aes128_ctr.requirements",
@@ -5839,7 +5839,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "module": "Proofs.AES128GCMAE.RISCVEqual",
             "theorem": "Discv5.PacketSeal.RISCV64.call_seal_linux",
             "requirements": "Crypto.AES128GCMAE.RISCV64.requirements",
@@ -5875,7 +5875,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128GCMAD.ARMEqual",
         "theorem": "Crypto.AES128GCMAD.ARM64.aes128_gcm_ad.equal",
         "requirements": "Crypto.AES128GCMAD.ARM64.aes128_gcm_ad.requirements",
@@ -5906,7 +5906,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128GCMAD.X86Equal",
         "theorem": "Crypto.AES128GCMAD.X86_64.aes128_gcm_ad.equal",
         "requirements": "Crypto.AES128GCMAD.X86_64.aes128_gcm_ad.requirements",
@@ -5936,7 +5936,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "Proofs.AES128GCMAD.RISCVEqual",
         "theorem": "Discv5.MessageDecrypt.RISCV64.Open.gcm_open_in_user_scope",
         "requirements": "Crypto.AES128GCMAD.RISCV64.aes128_gcm_ad.requirements",
@@ -5968,7 +5968,7 @@
       "importedCall": {
         "sha256": {
           "repository": "asm-crypto",
-          "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+          "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
           "module": "Proofs.ARM64.NativeEqual",
           "theorem": "Crypto.ARM64.sha256.equal",
           "requirements": "Crypto.ARM64.NativeRequirements.requirements",
@@ -5979,7 +5979,7 @@
         },
         "keccak256": {
           "repository": "asm-crypto",
-          "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+          "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
           "module": "Proofs.Keccak256.ARM64Equal",
           "theorem": "Crypto.Keccak256.ARM64.keccak256.equal",
           "requirements": "Crypto.Keccak256.ARM64.keccak256.requirements",
@@ -6012,7 +6012,7 @@
       "importedCall": {
         "sha256": {
           "repository": "asm-crypto",
-          "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+          "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
           "module": "Proofs.RISCV64.ModeledBaseline",
           "theorem": "Crypto.RISCV64.SailPort.sha_call_path",
           "requirements": "Crypto.RISCV64.modeledRequirements",
@@ -6025,7 +6025,7 @@
         },
         "keccak256": {
           "repository": "asm-crypto",
-          "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+          "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
           "module": "Proofs.Keccak256.RISCV64Equal",
           "theorem": "Crypto.Keccak256.RISCV64.native_call_from_permissions",
           "requirements": "Crypto.Keccak256.RISCV64.keccak256.requirements",
@@ -6076,7 +6076,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "symbol": "crypto_secp256k1_decompress",
             "offset": 988,
             "module": "ImportedProofs.Discv5ENRDecode.ARM64DecompressReplay",
@@ -6085,7 +6085,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "symbol": "crypto_secp256k1_verify",
             "offset": 1144,
             "module": "ImportedProofs.Discv5ENRDecode.ARM64VerifyPublication",
@@ -6133,7 +6133,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "symbol": "crypto_secp256k1_decompress",
             "offset": 954,
             "module": "ImportedProofs.Secp256k1Decompress.X86_64.Baseline",
@@ -6142,7 +6142,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "symbol": "crypto_secp256k1_verify",
             "offset": 1134,
             "module": "ImportedProofs.Secp256k1Verify.X86_64.Baseline",
@@ -6227,7 +6227,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "symbol": "crypto_secp256k1_decompress",
             "offset": 854,
             "module": "ImportedProofs.Secp256k1Decompress.RISCV64.Serial",
@@ -6237,7 +6237,7 @@
           },
           {
             "repository": "asm-crypto",
-            "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+            "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
             "module": "ImportedProofs.Secp256k1Verify.RISCV64.UserComplete",
             "theorem": "Discv5.Imported.Secp256k1Verify.RISCV64.CallableEntry.serial_owned",
             "requirements": "RISCV64.crypto_secp256k1_verify.requirements",
@@ -6270,7 +6270,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "ImportedProofs.Secp256k1Verify.ARM64.Serial",
         "theorem": "Discv5.Imported.Secp256k1Verify.ARM64.Entry.serial",
         "requirements": "ARM64.crypto_secp256k1_verify.requirements",
@@ -6316,7 +6316,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "ImportedProofs.Secp256k1Verify.X86_64.Serial",
         "theorem": "Discv5.Imported.Secp256k1Verify.X86_64.Entry.serial",
         "requirements": "X86_64.crypto_secp256k1_verify.requirements",
@@ -6361,7 +6361,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "module": "ImportedProofs.Secp256k1Verify.RISCV64.UserComplete",
         "theorem": "Discv5.Imported.Secp256k1Verify.RISCV64.CallableEntry.serial_owned",
         "requirements": "RISCV64.crypto_secp256k1_verify.requirements",
@@ -6399,7 +6399,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "replacement": "secp256k1-ecdh",
         "calls": [
           {
@@ -6459,7 +6459,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "replacement": "secp256k1-ecdh",
         "calls": [
           {
@@ -6518,7 +6518,7 @@
       ],
       "importedCall": {
         "repository": "asm-crypto",
-        "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
         "replacement": "secp256k1-ecdh",
         "calls": [
           {

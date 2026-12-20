@@ -11,16 +11,16 @@ private abbrev c : BitVec 3 → cregidx := .Cregidx
 private def lowProduct : mul_op := ⟨.Low, .Signed, .Signed⟩
 
 def parserEdge : LinkedImage → Site
-  | .runner => ⟨98, .base (parserWord .runner), .JAL (38766, r 1), .JAL (38766, r 1)⟩
-  | .node => ⟨98, .base (parserWord .node), .JAL (39950, r 1), .JAL (39950, r 1)⟩
+  | .runner => ⟨98, .base (parserWord .runner), .JAL (38862, r 1), .JAL (38862, r 1)⟩
+  | .node => ⟨98, .base (parserWord .node), .JAL (40046, r 1), .JAL (40046, r 1)⟩
 
 def decompressEdge : LinkedImage → Site
-  | .runner => ⟨854, .base (decompressWord .runner), .JAL (26842, r 1), .JAL (26842, r 1)⟩
-  | .node => ⟨854, .base (decompressWord .node), .JAL (28026, r 1), .JAL (28026, r 1)⟩
+  | .runner => ⟨854, .base (decompressWord .runner), .JAL (26938, r 1), .JAL (26938, r 1)⟩
+  | .node => ⟨854, .base (decompressWord .node), .JAL (28122, r 1), .JAL (28122, r 1)⟩
 
 def verifyEdge : LinkedImage → Site
-  | .runner => ⟨986, .base (verifyWord .runner), .JAL (31334, r 1), .JAL (31334, r 1)⟩
-  | .node => ⟨986, .base (verifyWord .node), .JAL (32518, r 1), .JAL (32518, r 1)⟩
+  | .runner => ⟨986, .base (verifyWord .runner), .JAL (31430, r 1), .JAL (31430, r 1)⟩
+  | .node => ⟨986, .base (verifyWord .node), .JAL (32614, r 1), .JAL (32614, r 1)⟩
 
 def sites0 : List Site :=
   [⟨0, .compressed 0x7119, .C_ADDI16SP (-8), .ITYPE (-128, r 2, r 2, .ADDI)⟩,

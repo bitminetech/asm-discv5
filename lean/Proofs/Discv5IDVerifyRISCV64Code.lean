@@ -13,8 +13,8 @@ private abbrev r : BitVec 5 → regidx := .Regidx
 private abbrev c : BitVec 3 → cregidx := .Cregidx
 
 def verifyEdge : LinkLayout → Site
-  | .linuxNode => scalarSite 0x70 0x520070ef (.JAL (0x7520, r 1))
-  | .linuxRunner => scalarSite 0x70 0x080070ef (.JAL (0x7080, r 1))
+  | .linuxNode => scalarSite 0x70 0x580070ef (.JAL (0x7580, r 1))
+  | .linuxRunner => scalarSite 0x70 0x0e0070ef (.JAL (0x70e0, r 1))
 
 def sites (layout : LinkLayout) : List Site :=
   [⟨0x00, .compressed 0x7169, .C_ADDI16SP (-19), .ITYPE (-304, r 2, r 2, .ADDI)⟩,

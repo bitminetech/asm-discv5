@@ -128,7 +128,7 @@ def check(path, llvm, platform, model):
 
 MODEL = ROOT / "lean/Models/Discv5ENRDecodeARM64Image.lean"
 RLP_REVISION = "9ce1f14875ff9ec3f92aac6b10294ab85a12ef33"
-CRYPTO_REVISION = "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91"
+CRYPTO_REVISION = "8d5954e13d12a42427acdfe4004679ca1c569168"
 EXTENT = 0x4b0
 IMPORTS = [
     {"repository": "asm-rlp", "revision": RLP_REVISION, "symbol": "rlp_decode", "offset": 0x74,

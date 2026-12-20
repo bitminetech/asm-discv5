@@ -19,7 +19,7 @@ SITES = {"arm64": (88, 140, 192, 232, 244, 308),
          "riscv64": (72, 112, 156, 198, 208, 260)}
 EXTENTS = {"arm64": 368, "x86_64": 457, "riscv64": 334}
 ABI = {"arm64": "aapcs64", "x86_64": "sysv-amd64", "riscv64": "rv64gc-lp64d"}
-REVISION = "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91"
+REVISION = "8d5954e13d12a42427acdfe4004679ca1c569168"
 HASHES = {
     "arm64": ("0406f1c431563159f1d750d4d502c7a71edc4b5488c1c4a0a5453f8425d88569",
               "7abcb08cb9026a7c626267dee4061a6af5e8a495eb6b407294f19a420f4f7391",

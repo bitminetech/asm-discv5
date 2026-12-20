@@ -20,23 +20,23 @@ inductive Target where
   | gcm
 
 def wrappedAddress : LinkedImage → Addr
-  | .runner => 0x45f60
-  | .node => 0x41d20
+  | .runner => 0x45f40
+  | .node => 0x41d00
 
 def edge (linked : LinkedImage) : Target → Site
   | .copy => copyEdge
   | .gcm => gcmEdge linked
 
 def destination : LinkedImage → Target → Addr
-  | .runner, .copy => 0x45380
+  | .runner, .copy => 0x45360
   | .runner, .gcm => 0x4aab0
-  | .node, .copy => 0x41140
+  | .node, .copy => 0x41120
   | .node, .gcm => 0x46d10
 
 def delta : LinkedImage → Target → BitVec 21
   | _, .copy => -3142
-  | .runner, .gcm => 19160
-  | .node, .gcm => 20344
+  | .runner, .gcm => 19192
+  | .node, .gcm => 20376
 
 def callPC (linked : LinkedImage) (kind : Target) : Addr :=
   wrappedAddress linked + BitVec.ofNat 64 (edge linked kind).offset

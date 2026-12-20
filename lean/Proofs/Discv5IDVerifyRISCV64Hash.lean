@@ -17,8 +17,8 @@ def hashImage : LinkLayout → LinkedImage
   | .linuxRunner => .runner
 
 def linkedAddress : LinkLayout → Addr
-  | .linuxNode => 0x42210
-  | .linuxRunner => 0x46450
+  | .linuxNode => 0x421f0
+  | .linuxRunner => 0x46430
 
 theorem hash_target (linked : LinkLayout) :
     linkedAddress linked + Edge.digest.targetOffset linked = wrappedAddress (hashImage linked) := by

@@ -9,11 +9,11 @@ import subprocess
 
 FUNCTION = "discv5_reseed"
 TARGET = "linux-riscv64"
-NATIVE_REVISION = "6df4597fa0c3584d5eef4f89cbc647797316853d"
+NATIVE_REVISION = "8d5954e13d12a42427acdfe4004679ca1c569168"
 COPY_CALL = {"function": "discv5_copy", "offset": 76}
 SHA256_RISCV64 = {
     "repository": "asm-crypto",
-    "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+    "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
     "module": "Proofs.RISCV64.ModeledBaseline",
     "theorem": "Crypto.RISCV64.SailPort.sha_call_path",
     "requirements": "Crypto.RISCV64.modeledRequirements",

@@ -20,7 +20,7 @@ ARCHIVE_CALLS = ((94, "crypto_sha256"), (ARCHIVE_COPY_OFFSET, "discv5_copy"))
 LINKED_CALLS = ((94, "crypto_sha256"), (116, "discv5_copy"))
 ARCHIVE_BRANCHES = ((34, "R_RISCV_BRANCH", ".Ltmp29"), (106, "R_RISCV_BRANCH", ".Ltmp30"),
                     (130, "R_RISCV_RVC_JUMP", ".Ltmp28"))
-LINKED_ADDR = {"runner": (0x455e0, 0x49750, 0x45380), "node": (0x413a0, 0x459b0, 0x41140)}
+LINKED_ADDR = {"runner": (0x455c0, 0x49750, 0x45360), "node": (0x41380, 0x459b0, 0x41120)}
 CALLER_IMAGE = "lean/ImportedProofs/Discv5RandomRISCV64/Image.lean"
 OBJECT_SHA256 = RESEED["OBJECT_SHA256"]
 OBJECT_TEXT_SHA256 = RESEED["OBJECT_TEXT_SHA256"]

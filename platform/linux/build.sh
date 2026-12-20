@@ -32,10 +32,8 @@ for name in sha256 keccak hmac aes; do
         -c "$crypto/asm/core/$isa/$name.s" -o "$out/crypto-$name.o"
     deps="$deps $out/crypto-$name.o"
 done
-awk -f "$root/platform/secp256k1-public-key.awk" "$crypto/asm/core/$isa/secp256k1.s" \
-    > "$out/crypto-secp256k1.s"
-clang --target=$target $march -I"$crypto/include" -I"$crypto/platform/linux" -I"$root/asm/core/$isa" \
-    -c "$out/crypto-secp256k1.s" -o "$out/crypto-secp256k1.o"
+clang --target=$target $march -I"$crypto/include" -I"$crypto/platform/linux" \
+    -c "$crypto/asm/core/$isa/secp256k1.s" -o "$out/crypto-secp256k1.o"
 deps="$deps $out/crypto-secp256k1.o"
 clang --target=$target $march -I"$rlp/include" -I"$rlp/platform/linux" \
     -c "$rlp/asm/core/$isa/rlp.s" -o "$out/rlp.o"
@@ -55,3 +53,6 @@ link_vector_runner runner
 link_vector_runner packet-offsets -DDISCV5_TEST_PACKET_OFFSETS
 clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
     "$root/tests/conformance/node.c" "$out/libasm-discv5.a" $deps -o "$out/node"
+clang --target=$target $march -std=c11 -O2 -Wall -Wextra -Werror -static -fuse-ld=lld \
+    -Wl,--wrap=crypto_secp256k1_sign "$root/tests/runner/sign_failures.c" \
+    "$out/libasm-discv5.a" $deps -o "$out/sign-failures"

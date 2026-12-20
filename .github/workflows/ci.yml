@@ -75,7 +75,8 @@ jobs:
         run: |
           set -o pipefail
           chmod +x build/linux-${{ matrix.isa }}/runner build/linux-${{ matrix.isa }}/node devp2p/*
-          chmod +x build/linux-${{ matrix.isa }}/packet-offsets
+          chmod +x build/linux-${{ matrix.isa }}/packet-offsets build/linux-${{ matrix.isa }}/sign-failures
+          ${{ matrix.qemu }} build/linux-${{ matrix.isa }}/sign-failures
           ${{ matrix.qemu }} build/linux-${{ matrix.isa }}/packet-offsets vectors packet.bin
           ${{ matrix.qemu }} build/linux-${{ matrix.isa }}/runner vectors | tee results-linux-${{ matrix.isa }}.txt
       - name: Run the conformance suite

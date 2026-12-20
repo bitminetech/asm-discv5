@@ -12,7 +12,7 @@ RELOCATIONS = helpers["RELOCATIONS"]
 SHA256_X86 = {**helpers["SHA256_X86"], "offset": 69}
 KECCAK_X86 = {
     "repository": "asm-crypto",
-    "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+    "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
     "module": "Proofs.Keccak256.X86Equal",
     "theorem": "Crypto.Keccak256.X86_64.keccak256.equal",
     "requirements": "Crypto.Keccak256.X86_64.keccak256.requirements",

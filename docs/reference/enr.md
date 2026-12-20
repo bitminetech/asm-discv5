@@ -785,7 +785,7 @@ Signs the entries at the sequence number and writes the local record.
 ### Signature
 
 ```
-discv5_record_build(state) -> 0 or 1
+discv5_record_build(state) -> status
 ```
 
 ### Arguments
@@ -794,12 +794,25 @@ discv5_record_build(state) -> 0 or 1
 |---|---|---|
 | `state` | state | [`State`](node.md#type-state) |
 
+### Returns
+
+- `DISCV5_OK` (0) publishes the signed record.
+- `DISCV5_INVALID_RECORD` (4) rejects a payload over 233 bytes before signing or a completed record over 300 bytes.
+- `DISCV5_INVALID_KEY` (2) rejects a zero or out-of-range private key.
+- `DISCV5_NO_NONCE` (22) reports rejection of all 16 candidates.
+- `DISCV5_UNRECOVERABLE_NONCE` (23) reports a selected x coordinate at least the group order.
+
+### Caller must
+
+- Provide exclusive, eight-byte-aligned access to the first 2096 bytes of State, with a well-formed sorted local entry table. The private key may be any 32 bytes.
+- Protect the private key and stack. Keep addresses and invocation timing independent of secrets. The sequence, entries, key validity, status and published record may be public.
+
 ### Function does
 
 - Builds [seq, k, v, ...] from the sorted entries.
 - Signs Keccak-256 of that list with `crypto_secp256k1_sign` (RFC 6979 nonces, low S).
 - Writes the record [signature, seq, k, v, ...] into the state.
-- Returns 1 and leaves the record as it was when it would pass 300 bytes, else 0.
+- Leaves every state byte unchanged on failure. For payloads of 232 or 233 bytes a signing error takes precedence over the final size check.
 
 ### Function never
 
@@ -814,7 +827,7 @@ discv5_record_build(state) -> 0 or 1
 
 - Role: L0.
 - Symbol: `discv5_record_build`, local to its object.
-- Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns 0 or 1, not a status.
+- Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `state`.
 
 ## Function `discv5_set_endpoint`

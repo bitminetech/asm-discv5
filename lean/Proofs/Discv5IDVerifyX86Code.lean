@@ -30,9 +30,9 @@ def decoded (layout : LinkLayout) :=
 def decodeAt (layout : LinkLayout) := instructionAt (decoded layout)
 
 def verifyOffset : LinkLayout → Int
-  | .linuxNode => 0x70b0
-  | .unixRunner => 0x6b70
-  | .macosNode => 0x72e0
+  | .linuxNode => 0x7100
+  | .unixRunner => 0x6bc0
+  | .macosNode => 0x7330
   | .windows => -0x32d0
 
 def callEdges (layout : LinkLayout) : List (Nat × Int) :=

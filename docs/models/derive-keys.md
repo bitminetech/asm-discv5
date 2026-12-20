@@ -4,7 +4,7 @@
 
 ## Build and loader
 
-- The build uses the native asm-crypto pin `6df4597fa0c3584d5eef4f89cbc647797316853d` and proof sources at `0e78dcddb1b557574bd8c871eae3ee90ba2c0b91`. The [assembly selection](../../platform/secp256k1-public-key.awk) substitutes a local ECDH wrapper. Its scalar check combines zero and out-of-range rejection into one public validity decision.
+- The build and imported proofs use asm-crypto at `8d5954e13d12a42427acdfe4004679ca1c569168`. The build assembles the supplier’s complete secp256k1 source, including ECDH and public-key derivation.
 - The [artifact checker](../../tests/runner/check_derive_keys.py) uses LLVM 23.1.5 to read archive members, symbols, text and relocations. The check covers each archive, node and runner. It distinguishes settled calls from relocation placeholders and accounts for RISC-V call relaxation. The [curve checker](../../lean/ImportedProofs/Secp256k1ECDH/check_native.py) checks the linked ECDH body and its children. The [HKDF checker](../../lean/ImportedProofs/Discv5HKDFExtract/check-linked.py) checks the hash closure, literal, three Copy calls and three crypto calls against the [linked layouts](../../lean/Models/Discv5DeriveKeysNativeImage.lean).
 - The loader must preserve these relative locations under one executable slide, supply the verified executable mappings and keep text, constants, fetch padding and the key agreement label immutable. The ISA and extraction assumptions are shared with the [byte helpers](byte-helpers.md).
 

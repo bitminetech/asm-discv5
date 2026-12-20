@@ -13,16 +13,16 @@ inductive LinkedImage
   deriving DecidableEq
 
 def parserWord : LinkedImage → BitVec 32
-  | .runner => 0x76e090ef
-  | .node => 0x40f090ef
+  | .runner => 0x7ce090ef
+  | .node => 0x46f090ef
 
 def decompressWord : LinkedImage → BitVec 32
-  | .runner => 0x0db060ef
-  | .node => 0x57b060ef
+  | .runner => 0x13b060ef
+  | .node => 0x5db060ef
 
 def verifyWord : LinkedImage → BitVec 32
-  | .runner => 0x267070ef
-  | .node => 0x707070ef
+  | .runner => 0x2c7070ef
+  | .node => 0x767070ef
 
 /-- The three cross-object JALs depend on the linked Linux image. -/
 def encodings (linked : LinkedImage) : List Encoding :=

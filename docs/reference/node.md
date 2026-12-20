@@ -145,19 +145,23 @@ discv5_init(config, state) -> status
 ### Returns
 
 - `DISCV5_OK`: `state` holds the node.
-- `DISCV5_INVALID_KEY`: The private key is 0, or n or more. Nothing is written.
+- `DISCV5_INVALID_KEY` (2) means the private key is zero or at least n.
+- `DISCV5_NO_NONCE` (22) and `DISCV5_UNRECOVERABLE_NONCE` (23) report the [record signing failures](enr.md#function-discv5_record_build).
+- All failures leave every byte of `state` unchanged.
 
 ### Caller must
 
 - Pass a `state` of `DISCV5_STATE_SIZE` bytes.
 - Pass 32 random bytes in `entropy`.
+- Protect the private key, entropy, stack and state. Keep invocation timing and addresses independent of secrets. The status, public key, node ID, signed record and configuration other than the private key and entropy may be public.
 - Pass a sequence number of at least 1.
 - Keep every output and scratch buffer apart from the inputs and from each other.
 - Pass buffers that start at a multiple of 8.
 
 ### Function does
 
-- Zeroes `state`, then stores the key pair and the node ID.
+- Stages the first 2096 bytes on the stack, starting with zeroes, and stores the key pair and the node ID there.
+- Publishes that prefix and zeroes the remaining state only after the initial record is signed.
 - Seeds the DRBG with the entropy.
 - Sets "id" = "v4", "secp256k1", and the address and port entries of the config.
 - Keeps the IP limit fields of the config; a subnet length above the address size counts as the address size, and a nonzero `limit_lan` as 1.
@@ -176,7 +180,7 @@ discv5_init(config, state) -> status
 
 ### Limits
 
-- Stack: 4344 bytes on x86-64 (return address included), 4448 bytes on ARM64, 4560 bytes on RISC-V, callees included.
+- Stack: 6392 bytes on x86-64 (return address included), 6496 bytes on ARM64, 6608 bytes on RISC-V, callees included.
 
 ### ABI
 
@@ -2924,6 +2928,7 @@ discv5_on_whoareyou(scratch) -> nothing
 
 - Matches the request by nonce; a request already answered once is left alone.
 - Makes an ephemeral key, derives the keys with `discv5_derive_keys`, and signs the ID proof with `discv5_id_sign`.
+- Stops on a signing failure without installing a session or sending the handshake. The random bytes already drawn remain consumed.
 - Adds the local record when the challenge sequence number is older.
 - Sends the request again in a handshake packet, then the other waiting requests to the node.
 
@@ -3106,7 +3111,7 @@ discv5_record_change(scratch, event) -> nothing
 ### Function does
 
 - Sets the entries, adds 1 to the sequence number, signs the record again, and adds a RECORD action.
-- Keeps the entries and sequence number as they were when the entries are full or the record would pass 300 bytes.
+- Restores the complete entry table and sequence number on a full table, oversized record or signing failure. These outcomes preserve the signed record and produce no RECORD action.
 
 ### Function never
 

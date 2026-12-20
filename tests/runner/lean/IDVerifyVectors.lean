@@ -76,13 +76,17 @@ private def checkSignature (label : String) (cursor : Cursor) : Except String Cu
   let (destination, cursor) ← take cursor 32
   let (wantStatus, cursor) ← number cursor
   let (wantBytes, cursor) ← take cursor 64
-  unless wantStatus == 0 do
-    throw s!"{label}: expected a successful signing vector"
   let input : Discv5.IDSign.Input := ⟨key, challenge.take 63, ephemeral.take 33, destination⟩
   match Discv5.IDSign.reference input with
-  | .error _ => throw s!"{label}: pinned identity signer rejected a valid input"
+  | .error .zeroPrivateKey | .error .scalarOutOfRange =>
+    unless wantStatus == 2 do throw s!"{label}: expected an invalid signing key"
+  | .error .noNonce =>
+    unless wantStatus == 22 do throw s!"{label}: unexpected nonce exhaustion"
+  | .error .unrecoverableNonce =>
+    unless wantStatus == 23 do throw s!"{label}: unexpected unrecoverable nonce"
+  | .error _ => throw s!"{label}: unexpected identity signing error"
   | .ok signature =>
-    unless signature.data == wantBytes.toArray do
+    unless wantStatus == 0 && signature.data == wantBytes.toArray do
       throw s!"{label}: ID signature differs"
   return cursor
 

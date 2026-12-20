@@ -46,10 +46,10 @@ theorem call_effect (layout : LinkLayout) (call : Call) (base : BitVec 64) (s : 
   exact congrArg ((s.writeReg64 .lr (s.pc + 4)).setPC) target
 
 def hashShaOffset : LinkLayout → BitVec 64
-  | .unixRunner => 19296
-  | .linuxNode => 20704
-  | .macosNode => 21328
-  | .windows => -17840
+  | .unixRunner => 19360
+  | .linuxNode => 20768
+  | .macosNode => 21392
+  | .windows => -17888
 
 def hashShaAddress (layout : LinkLayout) (base : BitVec 64) : BitVec 64 :=
   hashAddress base + hashShaOffset layout
@@ -58,10 +58,10 @@ def hashKeccakAddress (layout : LinkLayout) (base : BitVec 64) : BitVec 64 :=
   hashShaAddress layout base + 896
 
 def hashCalls : LinkLayout → Discv5.Hash.ARM64.CallWords
-  | .unixRunner => ⟨0x97ffff5e, 0x940012c2, 0x940013a0⟩
-  | .linuxNode => ⟨0x97ffff5e, 0x94001422, 0x94001500⟩
-  | .macosNode => ⟨0x97ffff5e, 0x940014be, 0x9400159c⟩
-  | .windows => ⟨0x97ffff5e, 0x97ffee7e, 0x97ffef5c⟩
+  | .unixRunner => ⟨0x97ffff5e, 0x940012d2, 0x940013b0⟩
+  | .linuxNode => ⟨0x97ffff5e, 0x94001432, 0x94001510⟩
+  | .macosNode => ⟨0x97ffff5e, 0x940014ce, 0x940015ac⟩
+  | .windows => ⟨0x97ffff5e, 0x97ffee72, 0x97ffef50⟩
 
 theorem hash_links (layout : LinkLayout) :
     decode (hashCalls layout).copy = some (.bl (-648)) ∧

@@ -1,0 +1,63 @@
+import Models.Discv5IDSign
+import Models.Secp256k1SignImage
+import Models.Secp256k1VerifyImage
+import Models.Secp256k1PublicKeyImage
+import Models.Secp256k1ECDHImage
+import Models.Secp256k1DecompressImage
+import Models.HMACEntryProfiles
+import Models.HMACKeyProfiles
+import Models.HMACFinishProfiles
+import Models.ARM64SHA256Image
+import Models.X86SHA256Image
+import Models.RISCV64SHA256Image
+
+/- The core ABI and object order are shared across the three operating
+   systems. The supplier names this displacement layout ".linux". The
+   artifact check must match all instructions and offsets in each executable. -/
+open Crypto.Secp256k1 Crypto.HMACSHA256
+
+private def bytes (xs : List (Array UInt8)) : Array UInt8 :=
+  xs.foldl (· ++ ·) #[]
+
+private def emit (isa symbol : String) (image : Array UInt8) : IO Unit :=
+  IO.println (isa ++ " " ++ symbol ++ " " ++ String.intercalate " " (image.toList.map toString))
+
+def main : IO Unit := do
+  emit "arm64" "crypto_sha256" (Crypto.ARM64.imageWords.flatMap fun w =>
+    #[w.toNat.toUInt8, (w.toNat >>> 8).toUInt8, (w.toNat >>> 16).toUInt8, (w.toNat >>> 24).toUInt8])
+  emit "x86_64" "crypto_sha256" Crypto.X86_64.image
+  emit "riscv64" "crypto_sha256" Crypto.RISCV64.image
+  emit "arm64" "crypto_secp256k1_sign" (bytes (SignImage.ARM64.instructions .linux) ++ SignImage.ARM64.returnFetchSuffix)
+  emit "arm64" "crypto_secp256k1_verify" (bytes VerifyImage.ARM64.instructions ++ VerifyImage.ARM64.returnFetchSuffix)
+  emit "arm64" "crypto_secp256k1_public_key" (bytes PublicKeyImage.ARM64.instructions)
+  emit "arm64" "crypto_secp256k1_ecdh" (bytes ECDHImage.ARM64.instructions)
+  emit "arm64" "crypto_secp256k1_decompress" (bytes DecompressImage.ARM64.instructions)
+  emit "arm64" "crypto_hmac_sha256" (ARM64.entry.image)
+  emit "arm64" "crypto_hmac_key" ((KeyProfile.armKey .linux false).image)
+  emit "arm64" "crypto_hmac_finish" ((FinishProfile.armFinish .linux false).image)
+  emit "x86_64" "crypto_secp256k1_sign" (bytes (SignImage.X86_64.instructions .linux) ++ SignImage.X86_64.returnFetchSuffix)
+  emit "x86_64" "crypto_secp256k1_verify" (bytes VerifyImage.X86_64.instructions ++ VerifyImage.X86_64.returnFetchSuffix)
+  emit "x86_64" "crypto_secp256k1_public_key" (bytes PublicKeyImage.X86_64.instructions)
+  emit "x86_64" "crypto_secp256k1_ecdh" (bytes ECDHImage.X86_64.instructions)
+  emit "x86_64" "crypto_secp256k1_decompress" (bytes DecompressImage.X86_64.instructions)
+  emit "x86_64" "crypto_hmac_sha256" (X86_64.entry.image)
+  emit "x86_64" "crypto_hmac_key" ((KeyProfile.x86Key .linux false).image)
+  emit "x86_64" "crypto_hmac_finish" ((FinishProfile.x86Finish .linux false).image)
+  emit "riscv64" "crypto_secp256k1_sign" (bytes SignImage.RISCV64.instructions ++ SignImage.RISCV64.returnFetchSuffix)
+  emit "riscv64" "crypto_secp256k1_verify" (bytes VerifyImage.RISCV64.instructions ++ VerifyImage.RISCV64.returnFetchSuffix)
+  emit "riscv64" "crypto_secp256k1_public_key" (bytes PublicKeyImage.RISCV64.instructions)
+  emit "riscv64" "crypto_secp256k1_ecdh" (bytes ECDHImage.RISCV64.instructions)
+  emit "riscv64" "crypto_secp256k1_decompress" (bytes DecompressImage.RISCV64.instructions)
+  emit "riscv64" "crypto_hmac_sha256" (RISCV64.entry.image ++ EntryProfile.riscvReturnFetchSuffix)
+  emit "riscv64" "crypto_hmac_key" (RISCV64.key.image ++ KeyProfile.riscvReturnFetchSuffix)
+  emit "riscv64" "crypto_hmac_finish" (RISCV64.finish.image ++ FinishProfile.riscvReturnFetchSuffix)
+  emit "arm64" "discv5_id_sign.linuxNode" (Discv5.IDSign.ARM64.bytes .linuxNode).toArray
+  emit "arm64" "discv5_id_sign.unixRunner" (Discv5.IDSign.ARM64.bytes .unixRunner).toArray
+  emit "arm64" "discv5_id_sign.macosNode" (Discv5.IDSign.ARM64.bytes .macosNode).toArray
+  emit "arm64" "discv5_id_sign.windows" (Discv5.IDSign.ARM64.bytes .windows).toArray
+  emit "x86_64" "discv5_id_sign.linuxNode" (Discv5.IDSign.X86_64.bytes .linuxNode).toArray
+  emit "x86_64" "discv5_id_sign.unixRunner" (Discv5.IDSign.X86_64.bytes .unixRunner).toArray
+  emit "x86_64" "discv5_id_sign.macosNode" (Discv5.IDSign.X86_64.bytes .macosNode).toArray
+  emit "x86_64" "discv5_id_sign.windows" (Discv5.IDSign.X86_64.bytes .windows).toArray
+  emit "riscv64" "discv5_id_sign.linuxNode" (Discv5.IDSign.RISCV64.bytes .linuxNode).toArray
+  emit "riscv64" "discv5_id_sign.linuxRunner" (Discv5.IDSign.RISCV64.bytes .linuxRunner).toArray

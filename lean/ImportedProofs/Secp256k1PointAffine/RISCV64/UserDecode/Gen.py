@@ -5,7 +5,7 @@ import sys
 
 directory = pathlib.Path(__file__).parent
 supplier = pathlib.Path(sys.argv[1])
-revision = "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91"
+revision = "8d5954e13d12a42427acdfe4004679ca1c569168"
 
 
 def pinned(path):

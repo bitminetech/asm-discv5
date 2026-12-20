@@ -167,7 +167,7 @@ def Block.code (linked : LinkedImage) : Block → Code
      (92, .scalar 4 (.store .double 5 11 0)),
      (96, .scalar 2 (.add 10 0 9))]
   | .at98 =>
-    [(98, match linked with | .runner => .hmac (.jal 1 38766) | .node => .hmac (.jal 1 39950))]
+    [(98, match linked with | .runner => .hmac (.jal 1 38862) | .node => .hmac (.jal 1 40046))]
   | .at102 =>
     [(102, .scalar 4 (.branch .ne 10 0 902))]
   | .at106 =>
@@ -467,7 +467,7 @@ def Block.code (linked : LinkedImage) : Block → Code
      (846, .scalar 4 (.addi 10 19 32)),
      (850, .scalar 4 (.addi 11 18 376))]
   | .at854 =>
-    [(854, match linked with | .runner => .hmac (.jal 1 26842) | .node => .hmac (.jal 1 28026))]
+    [(854, match linked with | .runner => .hmac (.jal 1 26938) | .node => .hmac (.jal 1 28122))]
   | .at858 =>
     [(858, .scalar 2 (.branch .ne 10 0 146))]
   | .at860 =>
@@ -517,7 +517,7 @@ def Block.code (linked : LinkedImage) : Block → Code
      (978, .scalar 4 (.addi 12 18 8)),
      (982, .scalar 4 (.addi 13 18 472))]
   | .at986 =>
-    [(986, match linked with | .runner => .hmac (.jal 1 31334) | .node => .hmac (.jal 1 32518))]
+    [(986, match linked with | .runner => .hmac (.jal 1 31430) | .node => .hmac (.jal 1 32614))]
   | .at990 =>
     [(990, .scalar 2 (.branch .ne 10 0 14))]
   | .at992 =>

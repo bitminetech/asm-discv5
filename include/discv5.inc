@@ -17,6 +17,9 @@
 .set DISCV5_DECRYPT_FAIL, 7         /* a message does not authenticate */
 .set DISCV5_OS_ERROR, 8             /* a shell call failed; the event holds the OS error */
 
+.set DISCV5_NO_NONCE, 22           /* all 16 signing candidates were rejected */
+.set DISCV5_UNRECOVERABLE_NONCE, 23 /* selected x coordinate is at least n */
+
 /* ---------------------------------------------------------------- Byte lists */
 
 .set DISCV5_BL_SIZE, 0

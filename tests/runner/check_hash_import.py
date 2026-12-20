@@ -9,7 +9,7 @@ import tempfile
 
 KECCAK_ARM64 = {
     "repository": "asm-crypto",
-    "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+    "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
     "module": "Proofs.Keccak256.ARM64Equal",
     "theorem": "Crypto.Keccak256.ARM64.keccak256.equal",
     "requirements": "Crypto.Keccak256.ARM64.keccak256.requirements",
@@ -53,10 +53,10 @@ def keccak_image(source):
 def exact_artifacts(build, specs, wrapper, copy_image, tools, arm64_calls, sha_source, keccak_source,
                     *, function="discv5_hash", copy_call=COPY_CALL, extent=132):
     sha_spec, *keccak_specs = specs
-    expected_sha = bytes.fromhex((sha_source / "lean/Models/arm64-sha256.text.hex").read_text())
     sha_tools = runpy.run_path(str(sha_source / "tests/runner/check_arm64_artifacts.py"))
+    expected_sha = sha_tools["model_image"](sha_source)
     if (sha256(expected_sha) != sha_spec["textSHA256"]
-        or sha_tools["render_program"](expected_sha) != (sha_source / "lean/Models/ARM64Program.lean").read_text()):
+        or sha_tools["render_program"](expected_sha) != (sha_source / "lean/Models/ARM64SHA256Image.lean").read_text()):
         raise ValueError("SHA-256 proof model image identity differs")
     copy_site = copy_call["offset"]
     copy_symbol = copy_call["function"]

@@ -10,8 +10,8 @@ import tempfile
 from pathlib import Path
 
 
-SUPPLIER = "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91"
-ASSEMBLY = "6df4597fa0c3584d5eef4f89cbc647797316853d"
+SUPPLIER = "8d5954e13d12a42427acdfe4004679ca1c569168"
+ASSEMBLY = "8d5954e13d12a42427acdfe4004679ca1c569168"
 MODELS = {
     "mod_mul": "P256ModMulImage",
     "mod_pow": "P256ModPowImage",

@@ -6,40 +6,40 @@ open LeanRV64D
 open Discv5.LogDistance.RISCV64 (Site Encoding encodingAt)
 
 def linkedAddress : LinkedImage → BitVec 64
-  | .runner => 0x45700
-  | .node => 0x414c0
+  | .runner => 0x456e0
+  | .node => 0x414a0
 
 def zeroAddress : LinkedImage → BitVec 64
-  | .runner => 0x453a0
-  | .node => 0x41160
+  | .runner => 0x45360
+  | .node => 0x41120
 
 def parserAddress : LinkedImage → BitVec 64
-  | .runner => 0x4eed0
-  | .node => 0x4b130
+  | .runner => 0x4ef10
+  | .node => 0x4b170
 
 def loadBEAddress : LinkedImage → BitVec 64
-  | .runner => 0x45420
-  | .node => 0x411e0
+  | .runner => 0x45400
+  | .node => 0x411c0
 
 def copyAddress : LinkedImage → BitVec 64
-  | .runner => 0x45380
-  | .node => 0x41140
+  | .runner => 0x45360
+  | .node => 0x41120
 
 def decompressAddress : LinkedImage → BitVec 64
-  | .runner => 0x4c330
-  | .node => 0x48590
+  | .runner => 0x4c370
+  | .node => 0x485d0
 
 def hashAddress : LinkedImage → BitVec 64
-  | .runner => 0x45570
-  | .node => 0x41330
+  | .runner => 0x45550
+  | .node => 0x41310
 
 def headerAddress : LinkedImage → BitVec 64
-  | .runner => 0x45460
-  | .node => 0x41220
+  | .runner => 0x45440
+  | .node => 0x41200
 
 def verifyAddress : LinkedImage → BitVec 64
-  | .runner => 0x4d540
-  | .node => 0x497a0
+  | .runner => 0x4d580
+  | .node => 0x497e0
 
 def literalAddress (linked : LinkedImage) : BitVec 64 := linkedAddress linked + BitVec.ofNat 64 keyOffset
 

@@ -8,12 +8,12 @@ open Discv5.LogDistance.RISCV64 (Machine Site)
 open Discv5.RISCV64.LinuxRAM
 
 def wrappedAddress : LinkedImage → BitVec 64
-  | .runner => 0x45570
-  | .node => 0x41330
+  | .runner => 0x45550
+  | .node => 0x41310
 
 def copyAddress : LinkedImage → BitVec 64
-  | .runner => 0x45380
-  | .node => 0x41140
+  | .runner => 0x45360
+  | .node => 0x41120
 
 def shaAddress : LinkedImage → BitVec 64
   | .runner => 0x49750
@@ -36,8 +36,8 @@ def edge (linked : LinkedImage) (kind : Target) : Site :=
 
 def delta (linked : LinkedImage) : Target → BitVec 21
   | .copy => -546
-  | .sha => if linked = .runner then 16802 else 17986
-  | .keccak => if linked = .runner then 18140 else 19324
+  | .sha => if linked = .runner then 16834 else 18018
+  | .keccak => if linked = .runner then 18172 else 19356
 
 def destination (linked : LinkedImage) : Target → BitVec 64
   | .copy => copyAddress linked

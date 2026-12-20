@@ -28,9 +28,7 @@ for name in sha256 keccak hmac aes; do
     clang --target=$target -I"$crypto/include" -I"$crypto/platform/macos" \
         -c "$crypto/asm/core/$isa/$name.s" -o "$out/crypto-$name.o"
 done
-awk -f "$root/platform/secp256k1-public-key.awk" "$crypto/asm/core/$isa/secp256k1.s" \
-    > "$out/crypto-secp256k1.s"
-clang --target=$target -I"$crypto/include" -I"$crypto/platform/macos" -I"$root/asm/core/$isa" \
-    -c "$out/crypto-secp256k1.s" -o "$out/crypto-secp256k1.o"
+clang --target=$target -I"$crypto/include" -I"$crypto/platform/macos" \
+    -c "$crypto/asm/core/$isa/secp256k1.s" -o "$out/crypto-secp256k1.o"
 clang --target=$target -I"$rlp/include" -I"$rlp/platform/macos" \
     -c "$rlp/asm/core/$isa/rlp.s" -o "$out/rlp.o"

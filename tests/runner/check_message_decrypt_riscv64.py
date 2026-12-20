@@ -39,8 +39,8 @@ RELOCATIONS = (
     (124, "R_RISCV_RELAX", "*ABS*"),
     (134, "R_RISCV_BRANCH", ".Ltmp63"),
 )
-LINKED_ADDR = {"runner": (0x45F60, 0x45380, 0x4AAB0), "node": (0x41D20, 0x41140, 0x46D10)}
-AES_OBJECT = "92ccf0ed84a16fe414aa4a14d2a67df9c91e6452515b8314a7b705e7ec2eeca7"
+LINKED_ADDR = {"runner": (0x45F40, 0x45360, 0x4AAB0), "node": (0x41D00, 0x41120, 0x46D10)}
+AES_OBJECT = "0efe5828a7e3adf05da8735d30e42eff5a5fb05a7aa7842730e18dc32129b34b"
 AES_ASSEMBLY = "asm/core/riscv64/aes.s"
 TRANSITIVE = ("ctr", "expand", "ctrXor", "encrypt4", "bitslice", "sbox", "mix", "literals", "ghash", "open")
 

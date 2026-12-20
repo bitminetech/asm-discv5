@@ -25,7 +25,7 @@ TARGET = "linux-riscv64"
 LINKED = {"runner": (0x47610, 12640), "node": (0x433d0, 13824)}
 CTR_RISCV64 = {
     "repository": "asm-crypto",
-    "revision": "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91",
+    "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
     "module": "Proofs.AES128CTR.RISCV64WrapperBaseline",
     "theorem": "Discv5.SendWhoareyou.RISCV64.linked_mask_stage",
     "requirements": "Crypto.AES128CTR.RISCV64.aes128_ctr.requirements",

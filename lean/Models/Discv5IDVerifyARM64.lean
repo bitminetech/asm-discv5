@@ -14,15 +14,15 @@ inductive LinkLayout
   deriving DecidableEq
 
 def verifyBranch : LinkLayout → BitVec 32
-  | .unixRunner => 0x94001900
-  | .linuxNode => 0x94001a60
-  | .macosNode => 0x94001afc
+  | .unixRunner => 0x9400191c
+  | .linuxNode => 0x94001a7c
+  | .macosNode => 0x94001b18
   | .windows => 0x97fff4bc
 
 def verifyOffset : LinkLayout → BitVec 64
-  | .unixRunner => 0x6490
-  | .linuxNode => 0x6a10
-  | .macosNode => 0x6c80
+  | .unixRunner => 0x6500
+  | .linuxNode => 0x6a80
+  | .macosNode => 0x6cf0
   | .windows => -0x2c80
 
 def words (layout : LinkLayout) : List (BitVec 32) :=

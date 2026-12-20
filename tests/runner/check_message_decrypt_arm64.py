@@ -11,8 +11,8 @@ from tempfile import TemporaryDirectory
 
 
 ABI = "aapcs64"
-CRYPTO_PROOF = "0e78dcddb1b557574bd8c871eae3ee90ba2c0b91"
-CRYPTO_NATIVE = "6df4597fa0c3584d5eef4f89cbc647797316853d"
+CRYPTO_PROOF = "8d5954e13d12a42427acdfe4004679ca1c569168"
+CRYPTO_NATIVE = "8d5954e13d12a42427acdfe4004679ca1c569168"
 OPENER = "discv5_message_decrypt"
 COPY = "discv5_copy"
 GCM = "crypto_aes128_gcm_ad"

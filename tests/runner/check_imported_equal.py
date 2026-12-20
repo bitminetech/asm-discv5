@@ -16,7 +16,7 @@ import tempfile
 PROFILE = "position-independent-core-imported-call"
 SHA256_ARM64 = {
     "repository": "asm-crypto",
-    "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+    "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
     "module": "Proofs.ARM64.NativeEqual",
     "theorem": "Crypto.ARM64.sha256.equal",
     "requirements": "Crypto.ARM64.NativeRequirements.requirements",
@@ -350,10 +350,10 @@ def pinned_source(path, trusted, spec, native_pin=None, keccak_isas=()):
 
 def exact_artifacts(build, spec, owned, tools, arm64_calls, source):
     """Bind an archive relocation and both linked calls to the verified SHA image."""
-    expected_sha = bytes.fromhex((source / "lean/Models/arm64-sha256.text.hex").read_text())
     sha_tools = runpy.run_path(str(source / "tests/runner/check_arm64_artifacts.py"))
+    expected_sha = sha_tools["model_image"](source)
     if (hashlib.sha256(expected_sha).hexdigest() != spec["textSHA256"]
-        or sha_tools["render_program"](expected_sha) != (source / "lean/Models/ARM64Program.lean").read_text()):
+        or sha_tools["render_program"](expected_sha) != (source / "lean/Models/ARM64SHA256Image.lean").read_text()):
         raise ValueError("SHA-256 model image differs from the registered proof image")
     if len(owned) != 136 or owned[spec["offset"]:spec["offset"] + 4] != CALL_OPCODE:
         raise ValueError("expected a 136-byte ARM64 Reseed image with its archive call placeholder")
@@ -1260,6 +1260,11 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         visit(verifier_name, verifier_modules)
     if identity:
         visit(f"Requirements.Discv5IDVerify{suffix}", modules)
+        # The independent binary check exports only the supplier's image definitions.
+        for module in dependencies(trusted / "tests/runner/lean/SigningImages.lean"):
+            if not module.startswith("Models."):
+                raise ValueError(f"unexpected signing image provider {module}")
+            visit(module, modules)
     for module in supporting:
         visit(module, modules)
     if any(module not in modules for module in supporting):
@@ -1309,7 +1314,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     # Use the verifier's byte-order definitions in the isolated non-ARM Identity
     # environment. The original Hash provider is preserved for comparison below.
     replacements = set()
-    if isa != "arm64":
+    if identity or isa != "arm64":
         replacements.update(("EthLib/Base/ByteOrder.olean", "EthLib/Base/Proofs/ByteOrder.olean"))
     if isa == "x86_64":
         replacements.update(("Models/X86SHA256Decode.olean", "Proofs/X86_64/Observations.olean"))

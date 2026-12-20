@@ -16,12 +16,12 @@ set_option maxHeartbeats 6000000
 set_option maxRecDepth 1000000
 
 def wrappedAddress : LinkedImage → BitVec 64
-  | .runner => 0x455e0
-  | .node => 0x413a0
+  | .runner => 0x455c0
+  | .node => 0x41380
 
 def copyAddress : LinkedImage → BitVec 64
-  | .runner => 0x45380
-  | .node => 0x41140
+  | .runner => 0x45360
+  | .node => 0x41120
 
 def shaAddress : LinkedImage → BitVec 64
   | .runner => 0x49750
@@ -38,7 +38,7 @@ def edge (linked : LinkedImage) (kind : Target) : Site :=
 
 def delta (linked : LinkedImage) : Target → BitVec 21
   | .copy => -724
-  | .sha => if linked = .runner then 16658 else 17842
+  | .sha => if linked = .runner then 16690 else 17874
 
 def destination (linked : LinkedImage) : Target → BitVec 64
   | .copy => copyAddress linked

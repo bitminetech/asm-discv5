@@ -11,7 +11,7 @@ supplier=$(cd "$1" && pwd)
 affine=$(cd "$2" && pwd)
 mkdir "$3"
 build=$(cd "$3" && pwd)
-supplier_revision=0e78dcddb1b557574bd8c871eae3ee90ba2c0b91
+supplier_revision=8d5954e13d12a42427acdfe4004679ca1c569168
 second=$(cd "${4:-$supplier}" && pwd)
 for checkout in "$supplier" "$second"; do
     test "$(git -C "$checkout" rev-parse HEAD)" = "$supplier_revision"

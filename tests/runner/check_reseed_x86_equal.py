@@ -8,7 +8,7 @@ import subprocess
 
 SHA256_X86 = {
     "repository": "asm-crypto",
-    "revision": "6df4597fa0c3584d5eef4f89cbc647797316853d",
+    "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
     "module": "Proofs.X86_64.NativeEqual",
     "theorem": "Crypto.X86_64.sha256.equal",
     "requirements": "Crypto.X86_64.NativeRequirements.requirements",

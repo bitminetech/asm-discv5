@@ -1190,8 +1190,8 @@ FUNCTION discv5_id_sign
     lea     160(%rsp), %rsi
     mov     %r15, %rdx
     CALL_GLOBAL crypto_secp256k1_sign
-    test    %rax, %rax
-    jz      9f
+    cmp     $CRYPTO_INVALID_PRIVATE_KEY, %rax
+    jne     9f
     mov     $DISCV5_INVALID_KEY, %eax
 9:  LEAVE   200
 END_FUNCTION discv5_id_sign
@@ -1310,14 +1310,14 @@ END_FUNCTION discv5_entry_set
 .set RB_FRAME, 2120
 
 /*
- * discv5_record_build(state) -> 0, or 1 when the record would pass 300 bytes:
+ * discv5_record_build(state) -> status. Commit only a signed record of at most 300 bytes.
  * signs [seq, k, v, ...] of the entries and writes the record to the state.
  * rbx state, rbp payload length, r12 entry index, r13 entry, then the record length.
  */
 LOCAL_FUNCTION discv5_record_build
     ENTER   RB_FRAME
     mov     %rdi, %rbx
-    lea     RB_PAYLOAD(%rsp), %rdi
+    mov     %rsp, %rdi
     mov     DISCV5_ST_SEQ(%rbx), %rsi
     call    discv5_rlp_uint
     xor     %r12d, %r12d
@@ -1337,7 +1337,7 @@ LOCAL_FUNCTION discv5_record_build
     jmp     1b
 2:  mov     %rax, %rbp
     sub     %rsp, %rbp                      /* payload length */
-    mov     $1, %eax
+    mov     $DISCV5_INVALID_RECORD, %eax
     cmp     $(DISCV5_MAX_RECORD - 67), %rbp /* the signature takes 66 bytes, the header 1 or more */
     ja      9f
     lea     RB_CONTENT(%rsp), %rdi
@@ -1358,7 +1358,13 @@ LOCAL_FUNCTION discv5_record_build
     lea     RB_HASH(%rsp), %rsi
     lea     RB_SIG(%rsp), %rdx
     CALL_GLOBAL crypto_secp256k1_sign
-    lea     RB_RECORD(%rsp), %rdi
+    cmp     $CRYPTO_INVALID_PRIVATE_KEY, %eax
+    jne     3f
+    shr     %eax
+3:  test    %eax, %eax
+    jnz     9f
+    lea     RB_RECORD(%rsp), %r12
+    mov     %r12, %rdi
     lea     66(%rbp), %rsi
     mov     $0xC0, %edx
     call    discv5_rlp_header
@@ -1370,16 +1376,14 @@ LOCAL_FUNCTION discv5_record_build
     lea     RB_PAYLOAD(%rsp), %rsi
     mov     %rbp, %rdx
     call    discv5_copy
-    lea     RB_RECORD(%rsp), %rcx
-    sub     %rcx, %rax
-    mov     %rax, %r13
-    mov     $1, %eax
-    cmp     $DISCV5_MAX_RECORD, %r13
+    sub     %r12, %rax
+    mov     %rax, %rdx
+    mov     $DISCV5_INVALID_RECORD, %eax
+    cmp     $DISCV5_MAX_RECORD, %rdx
     ja      9f
-    mov     %r13, DISCV5_ST_RECORD_LEN(%rbx)
+    mov     %rdx, DISCV5_ST_RECORD_LEN(%rbx)
     lea     DISCV5_ST_RECORD(%rbx), %rdi
-    lea     RB_RECORD(%rsp), %rsi
-    mov     %r13, %rdx
+    mov     %r12, %rsi
     call    discv5_copy
     xor     %eax, %eax
 9:  LEAVE   RB_FRAME
@@ -1443,58 +1447,55 @@ END_FUNCTION discv5_set_endpoint
 
 /*
  * discv5_init(config, state) -> status
- * rbx config, rbp state. The public key at rsp, the point at rsp + 48.
+ * rbx config, r12 output, rbp staged prefix. Decompressed point at rsp.
  */
+.set INIT_FRAME, 72 + DISCV5_ST_NODES
 FUNCTION discv5_init
-    ENTER   120
+    ENTER   INIT_FRAME
     mov     %rdi, %rbx
-    mov     %rsi, %rbp
-    mov     %rbx, %rdi
-    mov     %rsp, %rsi
-    CALL_GLOBAL crypto_secp256k1_public_key
-    mov     %rax, %rcx
-    mov     $DISCV5_INVALID_KEY, %eax
-    test    %rcx, %rcx
-    jnz     9f
+    mov     %rsi, %r12
+    lea     64(%rsp), %rbp
     mov     %rbp, %rdi
-    mov     $DISCV5_STATE_SIZE, %esi
+    mov     $DISCV5_ST_NODES, %esi
     call    discv5_zero
-    lea     DISCV5_ST_PRIVATE_KEY(%rbp), %rdi
+    mov     %rbx, %rdi
+    lea     DISCV5_ST_PUBLIC_KEY(%rbp), %rsi
+    CALL_GLOBAL crypto_secp256k1_public_key
+    test    %eax, %eax
+    jz      1f
+    mov     $DISCV5_INVALID_KEY, %eax
+    jmp     9f
+1:  mov     %rbp, %rdi
     mov     %rbx, %rsi
     mov     $32, %edx
     call    discv5_copy
-    lea     DISCV5_ST_PUBLIC_KEY(%rbp), %rdi
+    mov     %rax, %rdi
     mov     %rsp, %rsi
-    mov     $33, %edx
-    call    discv5_copy
-    mov     %rsp, %rdi
-    lea     48(%rsp), %rsi
     CALL_GLOBAL crypto_secp256k1_decompress
-    lea     48(%rsp), %rdi
+    mov     %rsp, %rdi
     mov     $64, %esi
     lea     DISCV5_ST_NODE_ID(%rbp), %rdx
     mov     $1, %ecx
     call    discv5_hash
     mov     DISCV5_CFG_SEQ(%rbx), %rax
     mov     %rax, DISCV5_ST_SEQ(%rbp)
+    lea     DISCV5_ST_BUCKET_IP_LIMIT(%rbp), %rdi
     mov     DISCV5_CFG_BUCKET_IP_LIMIT(%rbx), %rax
-    mov     %rax, DISCV5_ST_BUCKET_IP_LIMIT(%rbp)
+    mov     %rax, (%rdi)
     mov     DISCV5_CFG_TABLE_IP_LIMIT(%rbx), %rax
-    mov     %rax, DISCV5_ST_TABLE_IP_LIMIT(%rbp)
+    mov     %rax, 8(%rdi)
     mov     DISCV5_CFG_SUBNET4(%rbx), %rax
     mov     $32, %ecx
     cmp     %rcx, %rax
     cmova   %rcx, %rax
-    mov     %rax, DISCV5_ST_SUBNET4(%rbp)
+    mov     %rax, 16(%rdi)
     mov     DISCV5_CFG_SUBNET6(%rbx), %rax
     mov     $128, %ecx
     cmp     %rcx, %rax
     cmova   %rcx, %rax
-    mov     %rax, DISCV5_ST_SUBNET6(%rbp)
-    xor     %eax, %eax
+    mov     %rax, 24(%rdi)
     cmpq    $0, DISCV5_CFG_LIMIT_LAN(%rbx)
-    setne   %al
-    mov     %rax, DISCV5_ST_LIMIT_LAN(%rbp)
+    setne   32(%rdi)
     mov     %rbp, %rdi
     lea     DISCV5_CFG_ENTROPY(%rbx), %rsi
     call    discv5_reseed
@@ -1505,8 +1506,8 @@ FUNCTION discv5_init
     mov     %rbp, %rdi
     lea     400b(%rip), %rsi                /* "id" = "v4" */
     mov     $2, %edx
-    lea     400b+2(%rip), %rcx
-    mov     $2, %r8d
+    lea     2(%rsi), %rcx
+    mov     %edx, %r8d
     call    discv5_entry_set
     mov     %rbp, %rdi
     lea     400b+24(%rip), %rsi             /* "secp256k1" */
@@ -1519,8 +1520,17 @@ FUNCTION discv5_init
     call    discv5_set_endpoint
     mov     %rbp, %rdi
     call    discv5_record_build
+    test    %rax, %rax
+    jnz     9f
+    mov     %r12, %rdi
+    mov     %rbp, %rsi
+    mov     $DISCV5_ST_NODES, %edx
+    call    discv5_copy
+    mov     %rax, %rdi
+    mov     $(DISCV5_STATE_SIZE - DISCV5_ST_NODES), %esi
+    call    discv5_zero
     xor     %eax, %eax
-9:  LEAVE   120
+9:  LEAVE   INIT_FRAME
 END_FUNCTION discv5_init
 
 /* ---------------------------------------------------------------- The state machine: layout */

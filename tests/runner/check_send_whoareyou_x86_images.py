@@ -33,7 +33,7 @@ RELOCATIONS = {
 }
 EXTENT = 211
 PLACEHOLDER = bytes.fromhex("e800000000")
-AES_X86_ASSEMBLY_BLOB = "294e957da6a1841f7b1f323fde036431005c4569"
+AES_X86_ASSEMBLY_BLOB = "b8c05062a5d328aa4cf00ec441edda6c6dc6f24f"
 
 
 def demand(condition, message):
