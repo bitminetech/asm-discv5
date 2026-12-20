@@ -1417,6 +1417,10 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordRun": ("Resources.paired", "Resources.run"),
+        "RecordPath": ("pair_across", "Execution.exit_path", "Public.work"),
+        "RecordFront": ("Resources.front", "Resources.decline", "Front.public"),
+        "RecordBefore": ("BeforeAssets.separate", "BeforeAssets.seed", "BeforeAssets.payload"),
         "RecordSignerExit": ("AtSigner.returned", "AtSigner.readable_pair"),
         "RecordAfterRights": ("sign_buffer_rights", "sign_publication_rights", "AfterAssets.retained"),
         "RecordTextRights": ("TextRights.fetch", "ResidentCall.text", "sign_text_rights"),
