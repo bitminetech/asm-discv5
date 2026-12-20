@@ -1229,6 +1229,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             targets.extend(("ImportedProofs.Secp256k1Sign.Changes", "Discv5.RecordBuild.built",
                             "ImportedProofs.Secp256k1Sign.Selection",
                             "Discv5.Imported.Secp256k1Sign.initial_contents"))
+            for part, theorems in SIGNING_CALLS[isa].items():
+                for theorem in theorems:
+                    targets.extend((f"ImportedProofs.Secp256k1Sign.{part}{isa.upper()}",
+                                    f"Discv5.IDSign.{isa.upper()}.{theorem}"))
             draw = f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw"
             for theorem in ("decoded", "effect", "one_draw"):
                 targets.extend((draw, f"Discv5.OnWhoareyou.{isa.upper()}.{theorem}"))
@@ -1336,6 +1340,31 @@ def export_images(args, claims, image, lean, lean_path, work):
     return path, data_path
 
 
+SIGNING_CALLS = {
+    "arm64": {
+        "Call": ("call_decoded", "call_effect")
+    },
+    "riscv64": {
+        "Call": ("Edge.retired", "Edge.scheduled"),
+        "Copy": ("CopyEdge.completed",)
+    },
+    "x86_64": {
+        "Replay": ("path_replay", "entry_supported", "signer_setup_supported"),
+        "Call": ("Edge.replay",),
+        "Copy": ("CopySequence.arguments",),
+        "CopyRun": ("Piece.run_scheduled",),
+        "Copies": ("copies_from_entry",),
+        "CopyPayload": ("copied_payload",),
+        "CopyLoader": ("CopyPrefix.resident", "CopyPrefix.admit_copy", "copies_from_loader"),
+        "Preimage": ("digest_call_preimage",),
+        "Compose": ("copied_preimage", "saved_through_copies"),
+        "HashFrame": ("scheduled_hash_call",),
+        "ThroughHash": ("hash_after_copies",),
+        "HashLoader": ("hash_after_copies_from_loader",),
+        "Prepared": ("HashStage.prepared",)
+    }
+}
+
 IDENTITY_SUPPORT_PREFIX = {
     "arm64": "Discv5IDVerifyARM64",
     "x86_64": "Discv5IDVerifyX86",
@@ -1403,6 +1432,8 @@ def identity_support_plan(trusted, registered):
     shared.update(("Models.Discv5IDSign", "Models.Discv5OnWhoareyou"))
     for isa in active:
         groups[isa].add(f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw")
+        groups[isa].update(f"ImportedProofs.Secp256k1Sign.{part}{isa.upper()}"
+                           for part in SIGNING_CALLS[isa])
         if isa == "riscv64":
             groups[isa].add("ImportedProofs.Secp256k1Sign.LoanSail")
             groups[isa].update(f"ImportedProofs.Secp256k1Sign.Linux{part}"

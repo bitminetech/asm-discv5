@@ -50,6 +50,10 @@ class Reporting(unittest.TestCase):
             expected = {linux + f"Part{i}" for i in range(38)} if isa == "riscv64" else set()
             self.assertEqual(actual, expected)
             for target in plan:
+                for part in check["SIGNING_CALLS"][target]:
+                    name = f"ImportedProofs.Secp256k1Sign.{part}{target.upper()}"
+                    self.assertEqual(name in modules, target == isa)
+                    self.assertTrue((ROOT / "lean" / check["module_path"](name)).is_file())
                 name = f"Proofs.Discv5OnWhoareyou{target.upper()}Draw"
                 self.assertEqual(name in modules, target == isa)
                 for suffix in ("Supplier", "SupplierTrace"):
