@@ -1236,6 +1236,8 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                             f"Discv5.IDVerify.Supplier.{isa.upper()}.paired",
                             f"Proofs.Discv5DeriveKeys{isa.upper()}Supplier",
                             f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered",
+                            f"Proofs.Discv5DeriveKeys{isa.upper()}PeerTrace",
+                            f"Discv5.DeriveKeys.Supplier.{isa.upper()}.entered_pair",
                             f"ImportedProofs.Secp256k1Sign.Status{isa.upper()}",
                             f"Discv5.IDSign.{isa.upper()}.translated_answer",
                             f"ImportedProofs.Secp256k1Sign.Status{isa.upper()}",
