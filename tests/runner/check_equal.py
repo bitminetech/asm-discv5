@@ -1389,6 +1389,7 @@ def export_images(args, claims, image, lean, lean_path, work):
 
 
 RECORD_SHARED = {
+    "RecordOffset": ("contains_offset", "skip_digest"),
     "RecordWritten": ("Update.record", "length_write", "data_write", "record_write"),
     "RecordUpdate": ("Update.refl", "Update.trans", "Update.extend", "Update.bytes", "Update.writes", "Update.exec", "local_write", "local_outside"),
     "RecordSigned": ("Hashed.keep", "Hashed.signed"),
@@ -1413,6 +1414,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordSavedSign": ("Issued.saved",),
+        "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
         "RecordSavedUpdate": ("saved_off", "Started.saved", "Saved.keep", "Saved.local_write", "Saved.record_write"),
         "RecordFinalUpdate": ("Produced.final_update",),
         "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
@@ -1471,6 +1474,8 @@ RECORD_CALLS = {
         "RecordCall": ("call_decoded", "call_effect"),
     },
     "x86_64": {
+        "RecordSavedSign": ("Issued.saved",),
+        "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
         "RecordSavedUpdate": ("saved_off", "Started.saved", "Saved.keep", "Saved.local_write", "Saved.record_write"),
         "RecordFinalUpdate": ("Produced.final_update",),
         "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
@@ -1532,6 +1537,8 @@ RECORD_CALLS = {
         "RecordCode": ("linked",),
     },
     "riscv64": {
+        "RecordSavedSign": ("Issued.saved",),
+        "RecordSavedHash": ("skip_stack", "Enclosed.saved_hash"),
         "RecordSavedUpdate": ("saved_off", "saved_start", "Saved.keep", "Saved.local_write", "Saved.record_write"),
         "RecordFinalUpdate": ("Produced.final_update",),
         "RecordBuiltUpdate": ("Enclosed.local_write", "Produced.local_write"),
