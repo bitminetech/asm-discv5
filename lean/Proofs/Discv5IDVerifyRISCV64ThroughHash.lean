@@ -2,6 +2,7 @@ import Proofs.Discv5IDVerifyRISCV64CallerImage
 import Proofs.Discv5IDVerifyRISCV64Compose
 import Proofs.Discv5IDVerifyRISCV64HashCopyLoader
 import Proofs.Discv5IDVerifyRISCV64HashSafety
+import Proofs.Discv5IDVerifyRISCV64HashRun
 import Equal.Discv5HashRISCV64
 
 namespace Discv5.IDVerify.RISCV64

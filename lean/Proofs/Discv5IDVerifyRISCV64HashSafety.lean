@@ -1,4 +1,5 @@
-import Proofs.Discv5IDVerifyRISCV64HashRun
+import Proofs.Discv5IDVerifyRISCV64HashPermissions
+import Proofs.Discv5IDVerifyRISCV64HashReturn
 
 namespace Discv5.IDVerify.RISCV64
 

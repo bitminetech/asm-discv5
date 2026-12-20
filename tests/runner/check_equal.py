@@ -1367,6 +1367,10 @@ SIGNING_CALLS = {
         "Call": ("call_decoded", "call_effect")
     },
     "riscv64": {
+        "Prepared": ("restored_arguments", "HashStage.outside", "HashStage.prepared"),
+        "Geometry": ("site", "Site.private_window", "Site.frame_window", "Site.work_window", "Site.digest_window", "Site.frame_inside", "Site.work_inside", "Site.digest_inside", "Site.digest_valid", "Site.output_eq", "Site.key_eq", "Site.aligned", "Site.area", "Site.caller"),
+        "Mounted": ("half_address", "ImageMemory.constant", "Site.local_address", "Site.stable", "Site.literal_clear", "Site.constant_grant", "Site.loader"),
+        "Invocation": ("order_slice", "SignImages.clear", "Site.read", "Site.write", "Site.initial", "Site.front", "Site.invocation", "Site.images"),
         "ThroughHash": ("hash_load_after_copies", "hash_after_copies"),
         "Schedule": ("CopyEdge.peersAt_contiguous", "copy_schedules_contiguous"),
         "Compose": ("hash_child_stack",),
