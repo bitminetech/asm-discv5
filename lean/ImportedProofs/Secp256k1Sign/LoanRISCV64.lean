@@ -16,10 +16,6 @@ structure Nested (base : BitVec 64) where
   cpu : CPU
   invocation : Invocation base cpu
   loaded : ImagesLoaded base cpu
-  machine : Crypto.RISCV64.SailPort.Machine
-  board : Crypto.RISCV64.SailPort.ScalarBoard machine
-  original : Crypto.RISCV64.SailPort.StateAgrees machine cpu
-  layout : TextLayout base cpu
 
 variable {base} {c : Nested base} {scope : BorrowScope}
 

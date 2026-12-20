@@ -99,7 +99,7 @@ theorem Scheduled.frame {base} {c : Nested base} {scope : BorrowScope}
                           scope.protected p ∧ ¬ (borrowScope base c.cpu).exclusive p) :
     let final := exitState (translate out)
     WrapperReturnABI initial final ∧ final.reg 24 = initial.reg 24 ∧ final.reg 25 = initial.reg 25 := by
-  obtain ⟨_,_,_,_,post,stable,_⟩ := run
+  obtain ⟨_,post,stable,_⟩ := run
   have regs (r : Reg) (ok : r ∈ ([3,4,24,25] : List Reg)) :
       (translate out).reg r = initial.reg r := by
     apply Eq.trans _ (same r ok)

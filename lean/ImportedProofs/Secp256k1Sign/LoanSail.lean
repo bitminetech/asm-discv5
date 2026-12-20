@@ -65,16 +65,19 @@ theorem Loan.transfer (loan : Loan c scope) {env : MemorySchedule scope.protecte
     exact ⟨v,first.append second,after,stable.trans sys⟩
 
 
+/-- This supplementary replay uses the supplier board. It is separate
+    from the Linux process's translated user-mode state. -/
 theorem Loan.sail (loan : Loan c scope) (env : MemorySchedule scope.protected) (tick : Nat)
-    (ram : ∀ p, scope.protected p → RAMWindow p 1)
+    (machine : Machine) (board : ScalarBoard machine) (original : StateAgrees machine c.cpu)
+    (layout : TextLayout base c.cpu) (ram : ∀ p, scope.protected p → RAMWindow p 1)
     {events serial} (path : SignPath base c.cpu events serial) (cert : SignResult c.cpu serial) :
-    ∃ out final, SailPath base env tick c.machine c.cpu events final out ∧
-      StateAgrees final out ∧ SystemRegistersAgree c.machine final ∧
+    ∃ out final, SailPath base env tick machine c.cpu events final out ∧
+      StateAgrees final out ∧ SystemRegistersAgree machine final ∧
       Published base c.cpu out ∧ Preserved c scope out ∧
       events.length ≤ instructionBudget base ∧
       ∀ e ∈ events, ∀ b ∈ e, CallAccess scope (memoryEvent b) := by
   obtain ⟨out,run,post,kept,bound,safe⟩ := loan.schedule env tick path cert
-  obtain ⟨final,retired,view,system⟩ := loan.transfer run c.layout ram safe c.board c.original
+  obtain ⟨final,retired,view,system⟩ := loan.transfer run layout ram safe board original
   exact ⟨out,final,retired,view,system,post,kept,bound,safe⟩
 
 end Discv5.IDSign.RISCV64

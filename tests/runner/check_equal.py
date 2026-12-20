@@ -1235,7 +1235,9 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             if isa == "riscv64":
                 targets.extend((draw, "Discv5.OnWhoareyou.RISCV64.projected",
                                 "ImportedProofs.Secp256k1Sign.LoanSail",
-                                "Discv5.IDSign.RISCV64.Loan.sail"))
+                                "Discv5.IDSign.RISCV64.Loan.sail",
+                                "ImportedProofs.Secp256k1Sign.LinuxRetire",
+                                "Discv5.IDSign.RISCV64.Linux.retire_signer"))
             if isa != "arm64":
                 targets.extend((f"ImportedProofs.Secp256k1Sign.Return{isa.upper()}",
                                 f"Discv5.IDSign.{isa.upper()}.exit_ops"))
@@ -1389,6 +1391,9 @@ def identity_support_plan(trusted, registered):
         groups[isa].add(f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw")
         if isa == "riscv64":
             groups[isa].add("ImportedProofs.Secp256k1Sign.LoanSail")
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.Linux{part}"
+                               for part in ("Decode", "Image", "Linked", "Run", "Shape", "Signer", "Retire"))
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.LinuxPart{i}" for i in range(38))
         for prefix in ("Supplier", "Wrapper", "Path", "Status", "Entry", "Hash", "Setup", "Launch", "Return", "Loan", "Keep"):
             groups[isa].add(f"ImportedProofs.Secp256k1Sign.{prefix}{isa.upper()}")
     for module in shared:

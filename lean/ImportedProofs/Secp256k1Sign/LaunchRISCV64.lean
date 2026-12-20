@@ -1,4 +1,4 @@
-import ImportedProofs.Secp256k1Sign.LoanSail
+import ImportedProofs.Secp256k1Sign.LoanRISCV64
 
 namespace Discv5.IDSign.RISCV64
 open Crypto.Secp256k1.Sign.RISCV64
@@ -73,8 +73,7 @@ theorem Launch.resumed (h : Launch layout start s x c) {out}
 
 def Scheduled (c : Nested base) {scope : BorrowScope} (env : MemorySchedule scope.protected)
     (tick : Nat) (events : List (List Access)) (out : CPU) : Prop :=
-  ∃ final, SailPath base env tick c.machine c.cpu events final out ∧
-      StateAgrees final out ∧ SystemRegistersAgree c.machine final ∧
+  Interleaved base env tick c.cpu events out ∧
       Published base c.cpu out ∧ Preserved c scope out ∧
       events.length ≤ instructionBudget base ∧
       ∀ e ∈ events, ∀ b ∈ e, CallAccess scope (memoryEvent b)
@@ -82,7 +81,6 @@ def Scheduled (c : Nested base) {scope : BorrowScope} (env : MemorySchedule scop
 theorem launch_pair {one two : BorrowScope} (a : Launch layout start s x c) (b : Launch layout start t y d)
     (l : Loan c one) (r : Loan d two) (k j : Nat)
     (left : MemorySchedule one.protected) (right : MemorySchedule two.protected)
-    (ram : ∀ p, one.protected p → RAMWindow p 1) (ram' : ∀ p, two.protected p → RAMWindow p 1)
     (stack : s.reg 2 = t.reg 2) (key : s.reg 9 = t.reg 9)
     (dst : s.reg 22 = t.reg 22)
     (release : status (reference x) = status (reference y)) :
@@ -101,11 +99,11 @@ theorem launch_pair {one two : BorrowScope} (a : Launch layout start s x c) (b :
   have same : PublicCall c.cpu d.cpu :=
     ⟨addresses.stack,addresses.key,addresses.hash,addresses.output,eq⟩
   obtain ⟨_,_,events,p₁,p₂,h₁,h₂⟩ := c.invocation.paired d.invocation same
-  obtain ⟨u,f,h⟩ := l.sail left k ram p₁ h₁
-  obtain ⟨v,g,i⟩ := r.sail right j ram' p₂ h₂
-  have post := h.2.2.2.1
-  have post' := i.2.2.2.1
-  refine ⟨u,v,events,⟨f,h⟩,⟨g,i⟩,a.resumed post,b.resumed post',?_⟩
+  obtain ⟨u,h⟩ := l.schedule left k p₁ h₁
+  obtain ⟨v,i⟩ := r.schedule right j p₂ h₂
+  have post := h.2.1
+  have post' := i.2.1
+  refine ⟨u,v,events,h,i,a.resumed post,b.resumed post',?_⟩
   rw [post.status,post'.status,eq]
 
 end Discv5.IDSign.RISCV64
