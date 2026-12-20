@@ -1417,6 +1417,8 @@ RECORD_SHARED = {
 }
 RECORD_CALLS = {
     "arm64": {
+        "RecordTailEntry": ("AfterAssets.updated", "AfterAssets.octet_entry", "AfterAssets.body_entry", "Resumption.tail"),
+        "RecordPublishEntry": ("PublicationAssets.updated", "PublicationAssets.loan"),
         "RecordContentEntry": ("SignGrant.buffer_access", "PayloadRun.enclose"),
         "RecordLocalCalls": ("BufferAccess.updated", "BufferAccess.header", "BufferAccess.signature_window", "copy_admission", "BufferAccess.body"),
         "RecordResident": ("ResidentCall.transport", "ResidentCall.updated"),
