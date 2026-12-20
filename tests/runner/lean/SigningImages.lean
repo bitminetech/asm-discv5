@@ -24,6 +24,12 @@ private def emit (isa symbol : String) (image : Array UInt8) : IO Unit :=
   IO.println (isa ++ " " ++ symbol ++ " " ++ String.intercalate " " (image.toList.map toString))
 
 def main : IO Unit := do
+  emit "arm64" "discv5_id_sign.linux.archive" (Discv5.IDSign.ARM64.archiveBytes false).toArray
+  emit "arm64" "discv5_id_sign.macos.archive" (Discv5.IDSign.ARM64.archiveBytes false).toArray
+  emit "arm64" "discv5_id_sign.windows.archive" (Discv5.IDSign.ARM64.archiveBytes true).toArray
+  emit "x86_64" "discv5_id_sign.linux.archive" (Discv5.IDSign.X86_64.archiveBytes .elf).toArray
+  emit "x86_64" "discv5_id_sign.macos.archive" (Discv5.IDSign.X86_64.archiveBytes .macho).toArray
+  emit "x86_64" "discv5_id_sign.windows.archive" (Discv5.IDSign.X86_64.archiveBytes .coff).toArray
   emit "riscv64" "discv5_id_sign.archive" Discv5.IDSign.RISCV64.archiveBytes.toArray
   emit "x86_64" "discv5_on_whoareyou.draw" Discv5.OnWhoareyou.X86_64.gate
   emit "arm64" "discv5_on_whoareyou.draw" Discv5.OnWhoareyou.ARM64.gate

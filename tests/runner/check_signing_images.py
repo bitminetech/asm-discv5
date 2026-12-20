@@ -70,6 +70,8 @@ def read_models(path):
     expected.update((isa, "discv5_on_whoareyou.draw") for isa in SITES)
     expected.update((isa, f"discv5_id_sign.{layout}") for isa in SITES for layout in LAYOUTS[isa])
     expected.add(("riscv64", "discv5_id_sign.archive"))
+    expected.update((isa, f"discv5_id_sign.{system}.archive")
+                    for isa in ("arm64", "x86_64") for system in TYPES[isa])
     require(set(result) == expected, "wrong signing image inventory")
     return result
 
@@ -103,6 +105,34 @@ def check_riscv_sign_object(archive, table, base, text, relocs, expected):
     require(sorted(actual) == sorted(wanted), f"{archive}: wrong IDSign relocations")
 
 
+def check_sign_object(archive, isa, system, table, base, text, relocs, expected):
+    start = address(table, system, "discv5_id_sign")
+    off = start - base
+    size = 184 if isa == "arm64" else 171
+    require(len(expected) == size and off >= 0 and text[off:off + size] == expected,
+            f"{archive}: wrong {isa} IDSign object")
+    sites, delta = LOCAL[isa]
+    literal = b"discovery v5 identity proof"
+    pos = off + delta
+    require(pos >= 0 and text[pos:pos + len(literal)] == literal, f"{archive}: wrong IDSign domain")
+    kind = TYPES[isa][system]
+    addend = int(isa == "x86_64")
+    target = ("_" if system == "macos" else "") + SIGN
+    if isa == "x86_64" and system == "linux":
+        target += "-0x4"
+    wanted = [(SITES[isa][3][0] + addend, kind, target)]
+    if system == "windows" or (isa, system) == ("x86_64", "macos"):
+        names = ("discv5_copy",) * 4 + ("discv5_hash",)
+        wanted.extend((pc + addend, kind, name) for pc, name in zip(sites, names, strict=True))
+    if (isa, system) == ("x86_64", "macos"):
+        wanted.append((38, "X86_64_RELOC_SIGNED", "_discv5_packet_encode"))
+        displacement = int.from_bytes(expected[38:42], "little", signed=True)
+        require(address(table, system, "discv5_packet_encode") + displacement == start + delta,
+                f"{archive}: wrong IDSign domain relocation")
+    actual = [(pc - start, kind, name) for pc, kind, name in relocs if start <= pc < start + size]
+    require(sorted(actual) == sorted(wanted), f"{archive}: wrong {isa} IDSign relocations")
+
+
 def archive_calls(archive, isa, system, models):
     section = "__text" if system == "macos" else ".text"
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
@@ -115,6 +145,9 @@ def archive_calls(archive, isa, system, models):
         base, text = TOOLS["text_bytes"](obj, section)
     if isa == "riscv64":
         check_riscv_sign_object(archive, table, base, text, relocs, models[isa, "discv5_id_sign.archive"])
+    else:
+        check_sign_object(archive, isa, system, table, base, text, relocs,
+                          models[isa, f"discv5_id_sign.{system}.archive"])
     required = []
     placeholder = {"x86_64": "e800000000", "arm64": "00000094", "riscv64": "97000000e7800000"}[isa]
     for (name, op), (site, _) in zip(CALLERS, SITES[isa], strict=True):

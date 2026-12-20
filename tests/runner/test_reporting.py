@@ -78,6 +78,40 @@ class Reporting(unittest.TestCase):
                          "SupplierPublish", "SupplierMemory", "Payload"):
                 self.assertIn(f"ImportedProofs.Secp256k1Sign.{part}", modules)
 
+    def test_sign_archive_checks_native_relocations_and_domain(self):
+        checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
+        for isa, system in (("arm64", "windows"), ("x86_64", "macos")):
+            start = 0x1300
+            name = "_discv5_id_sign" if system == "macos" else "discv5_id_sign"
+            table = f"00001300 T {name}\n00000df0 T _discv5_packet_encode\n"
+            delta = checker["LOCAL"][isa][1]
+            expected = bytearray(184 if isa == "arm64" else 171)
+            image = bytearray(start)
+            image[start + delta:start + delta + 27] = b"discovery v5 identity proof"
+            if isa == "arm64":
+                offsets = (64, 76, 88, 100, 120, 136)
+                target = "crypto_secp256k1_sign"
+            else:
+                offsets = (48, 64, 80, 96, 119, 138)
+                target = "_crypto_secp256k1_sign"
+                expected[38:42] = (0x318).to_bytes(4, "little")
+            names = ("discv5_copy",) * 4 + ("discv5_hash", target)
+            relocs = [(start + off, checker["TYPES"][isa][system], symbol)
+                      for off, symbol in zip(offsets, names, strict=True)]
+            if system == "macos":
+                relocs.append((start + 38, "X86_64_RELOC_SIGNED", "_discv5_packet_encode"))
+            image.extend(expected)
+            check_object = checker["check_sign_object"]
+            check_object("test.a", isa, system, table, 0, image, relocs, expected)
+            for index in range(len(relocs)):
+                with self.subTest(isa=isa, missing=index), self.assertRaises(ValueError):
+                    check_object("test.a", isa, system, table, 0, image, relocs[:index] + relocs[index+1:], expected)
+            for off in (delta, 3, len(expected) - 1):
+                bad = image.copy()
+                bad[start + off] ^= 1
+                with self.subTest(isa=isa, offset=off), self.assertRaises(ValueError):
+                    check_object("test.a", isa, system, table, 0, bad, relocs, expected)
+
     def test_riscv_sign_archive_rejects_wrong_fetch_padding_and_relocations(self):
         checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
         start = 0x1a8
