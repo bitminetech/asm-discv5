@@ -1,5 +1,6 @@
 import ImportedProofs.Secp256k1PointAffine.ARM64.Code
 import Proofs.P256ModPow.ARMEqual
+import Proofs.P256ModPow.ARMInvocation
 
 namespace Discv5.Imported.Secp256k1PointAffine.ARM64
 

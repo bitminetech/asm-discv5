@@ -1,0 +1,77 @@
+import ImportedProofs.Secp256k1Sign.InitSeed
+import Equal.Discv5ReseedRISCV64
+
+namespace Discv5.Init.RISCV64
+
+open Discv5.Reseed.RISCV64
+open AES128GHASH.RV64 (octets)
+open Discv5.IDSign (digest_octets)
+
+set_option maxHeartbeats 1500000
+set_option maxRecDepth 22000
+
+open Crypto.RISCV64 (CPU)
+
+theorem seed_message {s : CPU} {c : Config}
+    (input : SeedInput s.mem (key s) (s.reg 11) c) :
+    reseedReference s = seed c.entropy := by
+  have k : oldKey s = Vector.replicate 32 (0 : UInt8) := input.zeros.vector
+  have e : entropy s = c.entropy := input.entropy.vector
+  rw [reseedReference,reseedMessage,reseedBytes,k,e]
+  rfl
+
+theorem seed_run {layout ordinary p which base s m final} {c : Config}
+    (entry : NativeEntry layout ordinary p which base s m) (done : ReseedRun which base m final)
+    (input : SeedInput s.mem (key s) (s.reg 11) c) :
+    physicalDigest layout (key s) final = (seed c.entropy).map UInt8.toBitVec := by
+  have h := _root_.RISCV64.discv5_reseed.equal.reference.2 _ _ _ _ _ _ _ _ entry done
+  rw [seed_message input] at h
+  exact h
+
+open LeanRV64D Crypto.RISCV64 Crypto.RISCV64.SailPort
+open Discv5.RISCV64.LinuxRAM (RAMFrame)
+
+namespace Reseeding
+
+variable {layout : TranslatedMemory} {ordinary : Addr → Prop}
+    {p : CopyLayout} {which : LinkedImage} {base : Addr} {s t : CPU}
+    {m n : RegisterMachine} {a b : Config}
+
+structure Return (layout : TranslatedMemory) (ordinary : Addr → Prop)
+    (p : CopyLayout) (which : LinkedImage) (base : Addr) (s : CPU)
+    (m : RegisterMachine) (a : Config) (plan : ReseedSchedule layout ordinary)
+    (trace : ReseedObservation) (out : CPU) (final : RegisterMachine) : Prop where
+  scheduled : ScheduledReseedRun layout ordinary p which base plan m trace final
+  shape : ReseedTraceShape which base s trace
+  view : VirtualState layout final out
+  pc : out.pc = s.reg 1
+  sp : out.reg 2 = s.reg 2
+  saved : ∀ slot ∈ saveLocations, slot.1 ≠ 0 → out.reg slot.1 = s.reg slot.1
+  digest : physicalDigest layout (key s) final = (seed a.entropy).map UInt8.toBitVec
+  system : SystemRegistersAgree m final
+  frame : RAMFrame ordinary m final
+  effects : NativeEffects m final
+
+theorem run (entry : NativeEntry layout ordinary p which base s m)
+    (input : SeedInput s.mem (key s) (s.reg 11) a)
+    (plan : ReseedSchedule layout ordinary) :
+    ∃ tr out final, Return layout ordinary p which base s m a plan tr out final := by
+  obtain ⟨final,out,trace,ran,shape,view,pc,sp,saved,digest,system,frame⟩ :=
+    nativeReseed_scheduled entry.serial entry.exterior plan entry.footprint
+  rw [seed_message input] at digest
+  exact ⟨trace,out,final,ran,shape,view,pc,sp,saved,digest,system,frame,ran.nativeEffects⟩
+
+theorem pair (left : NativeEntry layout ordinary p which base s m)
+    (right : NativeEntry layout ordinary p which base t n)
+    (h : SeedInput s.mem (key s) (s.reg 11) a) (k : SeedInput t.mem (key t) (t.reg 11) b)
+    (pub : SameReseedPublic s t) (x y : ReseedSchedule layout ordinary) :
+    ∃ tr u v f g, Return layout ordinary p which base s m a x tr u f ∧
+      Return layout ordinary p which base t n b y tr v g := by
+  obtain ⟨tr,u,f,first⟩ := run left h x
+  obtain ⟨other,v,g,second⟩ := run right k y
+  have same := first.shape.public second.shape pub
+  exact ⟨tr,u,v,f,g,first,same.symm ▸ second⟩
+
+end Reseeding
+
+end Discv5.Init.RISCV64

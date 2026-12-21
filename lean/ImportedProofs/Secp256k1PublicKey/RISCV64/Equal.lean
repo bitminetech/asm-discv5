@@ -17,7 +17,7 @@ open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Secp256k1PointAffine.RISCV64 (UserPeerTrace)
 open Discv5.Imported.Secp256k1PublicKey.ARM64 (compressedAt)
 
-private def Owned (scope : BorrowScope) (events : List (List Access)) : Prop :=
+def Owned (scope : BorrowScope) (events : List (List Access)) : Prop :=
   ∀ group ∈ events, ∀ a ∈ nativeAccess group, CallAccess scope a
 
 private def Before (link : Addr) (events : List (List Access)) : Prop :=
@@ -48,10 +48,12 @@ private theorem child_ownership {I : Type} {family : Images I} {s t : CPU} {even
   obtain ⟨modeled, has, actual⟩ := List.mem_flatMap.mp got
   exact ran.native_loan observed (replay.borrowed_accesses rights) group visited modeled has effective actual
 
-private theorem rejected_run {base : Addr} (c : NativeCall base) (env : Environment c)
+variable {policy : CPU → BorrowScope}
+
+private theorem rejected_run {base : Addr} (c : CallIn base policy) (env : Environment c)
     (invalid : ¬ validScalar (privateValue c.cpu)) :
     ∃ out, NativeSchedule c env (rejectObservation c.cpu) out ∧ NativeResult c out ∧
-      (rejectObservation c.cpu).length ≤ maxSteps ∧ Owned (scopeAt base c.cpu) (rejectObservation c.cpu) := by
+      (rejectObservation c.cpu).length ≤ maxSteps ∧ Owned (policy c.cpu) (rejectObservation c.cpu) := by
   let s := c.cpu
   let resources := c.body.entry.rejection
   have ready : WrapperCertified base s rejectionOps := resources.certified invalid
@@ -94,7 +96,7 @@ private theorem all_globals {base : Addr} {s : CPU} (p : SuccessSerial base s)
   exact (publication_platform a r hr).trans (affine.trans
     ((affine_arguments_platform m r hr).trans (mul.trans (success_prefix_platform s r hr))))
 
-private theorem success_result {base : Addr} (c : NativeCall base) {out : CPU} {final : RegisterMachine}
+private theorem success_result {base : Addr} (c : CallIn base policy) {out : CPU} {final : RegisterMachine}
     (returned : ReturnedSuccess c.cpu out (privateValue c.cpu))
     (globals : ∀ r : Reg, r = 3#5 ∨ r = 4#5 → out.reg r = c.cpu.reg r)
     (frame : ∀ addr, ¬ (fullStack c.cpu).Contains addr → ¬ (outputArea c.cpu).Contains addr →
@@ -111,11 +113,11 @@ private theorem success_result {base : Addr} (c : NativeCall base) {out : CPU} {
     exact frame addr (fun hs => c.body.entry.scalarAway addr ⟨hs,key⟩)
       (fun hd => c.body.output.scalarAway addr ⟨key,hd⟩)
 
-private structure SuccessfulUserRun {base : Addr} (c : NativeCall base) (env : Environment c)
+private structure SuccessfulUserRun {base : Addr} (c : CallIn base policy) (env : Environment c)
     (p : SuccessSerial base c.cpu) (out : CPU) (final : RegisterMachine) : Prop where
   retirements : Retirements c env (successObservation p) final
   first : Before (c.cpu.reg 1) (successObservation p)
-  owned : Owned (scopeAt base c.cpu) (successObservation p)
+  owned : Owned (policy c.cpu) (successObservation p)
   result : ReturnedSuccess c.cpu out (privateValue c.cpu)
   globals : ∀ r : Reg, r = 3#5 ∨ r = 4#5 → out.reg r = c.cpu.reg r
   frame : ∀ addr, ¬ (fullStack c.cpu).Contains addr → ¬ (outputArea c.cpu).Contains addr →
@@ -125,7 +127,7 @@ private structure SuccessfulUserRun {base : Addr} (c : NativeCall base) (env : E
   metadata : RAMFrame c.ordinary c.machine final
   preserves : SamePermission c.cpu out
 
-private theorem successful_user_run {base : Addr} (c : NativeCall base) (env : Environment c)
+private theorem successful_user_run {base : Addr} (c : CallIn base policy) (env : Environment c)
     (p : SuccessSerial base c.cpu) :
     ∃ out final, SuccessfulUserRun c env p out final := by
   let mEvents := p.children.mulEvents
@@ -150,7 +152,7 @@ private theorem successful_user_run {base : Addr} (c : NativeCall base) (env : E
   have R0 : WrapperCertified base (c.cpu) throughMultiply := p.replay.beforeMultiply
   have R2 : WrapperCertified base (p.children.mulOut) throughAffine := p.replay.arguments
   have R4 : WrapperCertified base (p.children.affineOut) successExitOps := p.replay.afterAffine
-  have owned : Owned (scopeAt base (c.cpu)) (successObservation p) := owned_append
+  have owned : Owned (policy c.cpu) (successObservation p) := owned_append
     (owned_append
       (owned_append
         (owned_append (R0.borrowed (ops := throughMultiply) c.grants)
@@ -176,18 +178,18 @@ private theorem successful_user_run {base : Addr} (c : NativeCall base) (env : E
   exact SuccessfulUserRun.mk (out := returnState p.children.affineOut) (final := final)
     run first owned result (all_globals p) p.publication.frame view system frame preserves
 
-private theorem success_run {base : Addr} (c : NativeCall base) (env : Environment c)
+private theorem success_run {base : Addr} (c : CallIn base policy) (env : Environment c)
     (p : SuccessSerial base c.cpu) :
     ∃ out, NativeSchedule c env (successObservation p) out ∧ NativeResult c out ∧
-      (successObservation p).length ≤ maxSteps ∧ Owned (scopeAt base c.cpu) (successObservation p) := by
+      (successObservation p).length ≤ maxSteps ∧ Owned (policy c.cpu) (successObservation p) := by
   obtain ⟨out, final, run⟩ := successful_user_run c env p
   exact ⟨(out, final), ⟨run.retirements, run.first, run.result.pc⟩,
     success_result c run.result run.globals run.frame run.view run.system run.metadata run.preserves,
     success_bound p, run.owned⟩
 
-theorem run_linux {base : Addr} (c : NativeCall base) (env : Environment c) :
+theorem run_in {base : Addr} (c : CallIn base policy) (env : Environment c) :
     ∃ events out, NativeSchedule c env events out ∧ NativeResult c out ∧ events.length ≤ maxSteps ∧
-      Owned (scopeAt base c.cpu) events ∧ OutcomeTrace base c.cpu events := by
+      Owned (policy c.cpu) events ∧ OutcomeTrace base c.cpu events := by
   by_cases valid : validScalar (privateValue c.cpu)
   · obtain ⟨p⟩ := success_serial c.body valid
     obtain ⟨out, scheduled, result, bound, owned⟩ := success_run c env p
@@ -195,7 +197,13 @@ theorem run_linux {base : Addr} (c : NativeCall base) (env : Environment c) :
   · obtain ⟨out, scheduled, result, bound, owned⟩ := rejected_run c env valid
     exact ⟨_,out,scheduled,result,bound,owned,.reject valid⟩
 
-private theorem same_trace {base : Addr} {s t : NativeCall base} {x y : List (List Access)}
+theorem run_linux {base : Addr} (c : NativeCall base) (env : Environment c) :
+    ∃ events out, NativeSchedule c env events out ∧ NativeResult c out ∧ events.length ≤ maxSteps ∧
+      Owned (scopeAt base c.cpu) events ∧ OutcomeTrace base c.cpu events :=
+  run_in c env
+
+theorem same_trace {base : Addr} {other : CPU → BorrowScope}
+    {s : CallIn base policy} {t : CallIn base other} {x y : List (List Access)}
     (left : OutcomeTrace base s.cpu x) (right : OutcomeTrace base t.cpu y) (same : SamePublic s t) :
     x = y := by
   cases left with

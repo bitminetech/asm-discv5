@@ -30,7 +30,10 @@ def scopeAt (base : Addr) (s : CPU) : BorrowScope where
     (affineField base).Contains p ∨ (affineExponent base).Contains p
   exclusive p := (fullStack s).Contains p ∨ (outputArea s).Contains p
 
-structure NativeCall (base : Addr) where
+/-- A nested call may protect additional caller memory while borrowing
+    exactly the same scalar, output and stack. The standalone entry below
+    instantiates the permission policy with the child's own scope. -/
+structure CallIn (base : Addr) (policy : CPU → BorrowScope) where
   cpu : CPU
   body : BodyResources base cpu
   machine : RegisterMachine
@@ -39,23 +42,27 @@ structure NativeCall (base : Addr) where
   platform : PeerPlatform layout ordinary machine cpu
   view : VirtualState layout machine cpu
   separate : ∀ p, (scopeAt base cpu).shared p → ¬ (scopeAt base cpu).exclusive p
-  grants : ScopedPermissions (scopeAt base cpu) cpu.mem
-  observed : ∀ p, layout.observed p → (scopeAt base cpu).protected p
+  grants : ScopedPermissions (policy cpu) cpu.mem
+  observed : ∀ p, layout.observed p → (policy cpu).protected p
   wrapperExtent : (wrapperText base).Valid
   wrapperReturn : ¬ (wrapperText base).Contains (cpu.reg 1)
   multiplyReturn : ∀ i, ¬ (paddedImage (mulFamily base) i).Contains (cpu.reg 1)
   affineReturn : ∀ i, ¬ (paddedImage (affineFamily base) i).Contains (cpu.reg 1)
 
-structure Environment {base : Addr} (c : NativeCall base) where
+abbrev NativeCall (base : Addr) := CallIn base (scopeAt base)
+
+variable {policy : CPU → BorrowScope}
+
+structure Environment {base : Addr} (c : CallIn base policy) where
   peer : Nat → Option (PeerWrite c.layout c.ordinary)
   event : Nat → (CPU × RegisterMachine) → AccessEvent
-  permitted : ∀ tick state, EnvironmentAccess (scopeAt base c.cpu) (event tick state)
+  permitted : ∀ tick state, EnvironmentAccess (policy c.cpu) (event tick state)
 
-def Environment.segment {base : Addr} {c : NativeCall base} (env : Environment c) (off len : Nat) :
+def Environment.segment {base : Addr} {c : CallIn base policy} (env : Environment c) (off len : Nat) :
     List (Option (PeerWrite c.layout c.ordinary)) :=
   (List.range' off len).map env.peer
 
-@[simp] theorem Environment.segment_length {base : Addr} {c : NativeCall base} (env : Environment c) (off len : Nat) :
+@[simp] theorem Environment.segment_length {base : Addr} {c : CallIn base policy} (env : Environment c) (off len : Nat) :
     (env.segment off len).length = len := by simp [Environment.segment]
 
 def rejectObservation (s : CPU) := (wrapperTrace rejectionOps s).map Prod.snd
@@ -68,7 +75,7 @@ inductive OutcomeTrace (base : Addr) (s : CPU) : List (List Access) → Prop
 noncomputable def latestAffine {base : Addr} {s : CPU} (serial : SuccessSerial base s) :=
   serial.children.affineStates.trace serial.children.affineEntry.scoped
 
-inductive Retirements {base : Addr} (c : NativeCall base) (env : Environment c) :
+inductive Retirements {base : Addr} (c : CallIn base policy) (env : Environment c) :
     List (List Access) → RegisterMachine → Prop
   | reject {final} (ran : WrapperPeerExecution c.layout c.ordinary c.machine
       (env.segment 0 rejectionOps.length) (wrapperTrace rejectionOps c.cpu) final) :
@@ -92,13 +99,13 @@ inductive Retirements {base : Addr} (c : NativeCall base) (env : Environment c) 
         (wrapperTrace throughAffine mulOut).map Prod.snd ++ affineEvents ++
         (wrapperTrace successExitOps affineOut).map Prod.snd) final
 
-structure NativeSchedule {base : Addr} (c : NativeCall base) (env : Environment c)
+structure NativeSchedule {base : Addr} (c : CallIn base policy) (env : Environment c)
     (events : List (List Access)) (out : CPU × RegisterMachine) : Prop where
   retirements : Retirements c env events out.2
   first : ∀ group ∈ events, ∀ bytes, group.head? ≠ some (.fetch (c.cpu.reg 1) bytes)
   returned : out.1.pc = c.cpu.reg 1
 
-structure NativeResult {base : Addr} (c : NativeCall base) (out : CPU × RegisterMachine) : Prop where
+structure NativeResult {base : Addr} (c : CallIn base policy) (out : CPU × RegisterMachine) : Prop where
   value : ∃ answer : Outcome, Matches (privateValue c.cpu) answer ∧
     out.1.reg 10 = answer.status.toBitVec ∧
     match answer with
@@ -116,7 +123,8 @@ structure NativeResult {base : Addr} (c : NativeCall base) (out : CPU × Registe
   metadata : RAMFrame c.ordinary c.machine out.2
   permissions : SamePermission c.cpu out.1
 
-structure SamePublic {base : Addr} (left right : NativeCall base) : Prop where
+structure SamePublic {base : Addr} {other : CPU → BorrowScope}
+    (left : CallIn base policy) (right : CallIn base other) : Prop where
   control : PublicEntry left.cpu right.cpu
   validity : validScalar (privateValue left.cpu) ↔ validScalar (privateValue right.cpu)
 

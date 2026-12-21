@@ -1,3 +1,4 @@
+import Proofs.X25519Mul.X86Public
 import ImportedProofs.Secp256k1PublicKey.X86_64.Code
 import ImportedProofs.Secp256k1PublicKey.Validation
 import Proofs.P256PointLoad.X86Compare

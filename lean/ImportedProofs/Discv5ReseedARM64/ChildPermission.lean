@@ -102,7 +102,7 @@ private theorem permissions_of_child_facts {base target : Word} {branch : BitVec
   have spAlign := entry.spAligned
   have stateValid := entry.stateValid
   have stateAlign := entry.stateAligned
-  change (s.readReg64 .x0).toNat + 0x3be90 ≤ 2 ^ 64 at stateValid
+  change (s.readReg64 .x0).toNat + 144 ≤ 2 ^ 64 at stateValid
   have childInput : callerInput t 88 = scratchRegion s := by simp only [callerInput, x0, scratchRegion]
   have childOutput : callerOutput t = keyRegion s := by simp only [callerOutput, x1, keyRegion]
   have childFrame : callerStack t = childStack s := by simp only [callerStack, entryStack, sp, child_stack_base]
@@ -175,7 +175,7 @@ private theorem permissions_of_child_facts {base target : Word} {branch : BitVec
       unfold keyAddress keyOffset
       rw [BitVec.toNat_add]
       exact Nat.mod_eq_of_lt (by
-        have cap : (s.readReg64 .x0).toNat + 245392 ≤ 18446744073709551616 := stateValid
+        have cap : (s.readReg64 .x0).toNat + 144 ≤ 18446744073709551616 := stateValid
         change (s.readReg64 .x0).toNat + 112 < 18446744073709551616
         omega)
     rw [keyNat]

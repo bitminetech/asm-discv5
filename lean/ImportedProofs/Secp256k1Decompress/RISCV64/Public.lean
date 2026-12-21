@@ -58,7 +58,7 @@ private theorem SamePublic.affine_trace {s t : CPU} {left right : List (List Acc
   rw [same.lift_trace h k p q first second, reject_public pc, affine_public nextPC nextSP,
     Sequence.public_trace c.scoped d.scoped pointersA pointersB (wrapper_public shared)]
 
-private theorem SamePublic.accept_trace {s t : CPU} {point : ProjectivePoint}
+theorem SamePublic.accept_trace {s t : CPU} {point : ProjectivePoint}
     {left right : List (List Access)} (same : SamePublic s t) (h : CallableEntry s) (k : CallableEntry t)
     (one : AcceptedTrace s point left) (two : AcceptedTrace t point right) : left = right := by
   obtain ⟨a, x, p, first, rfl⟩ := one

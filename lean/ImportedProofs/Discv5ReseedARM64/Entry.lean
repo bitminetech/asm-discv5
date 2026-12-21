@@ -5,7 +5,9 @@ namespace Discv5.Reseed.ARM64
 open Arm64 Crypto.Baseline Crypto.ARM64.Imported
 open Discv5.ARM64.SHA256 (modelAuthority)
 
-def stateRegion (s : State) : Region := ⟨s.readReg64 .x0, 0x3be90⟩
+/-- Reseed touches only the key at bytes 112 through 143. This extent also
+    covers calls on the staged prefix in Init. -/
+def stateRegion (s : State) : Region := ⟨s.readReg64 .x0, 144⟩
 def keyRegion (s : State) : Region := ⟨keyAddress s, 32⟩
 def entropyRegion (s : State) : Region := ⟨entropyAddress s, 32⟩
 def stackRegion (s : State) : Region := ⟨s.sp - 608#64, 608⟩
@@ -52,7 +54,7 @@ theorem stack_address (s : State) (n : Nat) (small : n ≤ s.sp.toNat) :
 theorem key_region_valid {base target : Word} {branch : BitVec 32} {s : State}
     (entry : Entry base target branch s) : (keyRegion s).Valid := by
   have valid := entry.stateValid
-  change (s.readReg64 .x0).toNat + 0x3be90 ≤ 2 ^ 64 at valid
+  change (s.readReg64 .x0).toNat + 144 ≤ 2 ^ 64 at valid
   change (s.readReg64 .x0 + 112#64).toNat + 32 ≤ 2 ^ 64
   rw [BitVec.toNat_add]
   change ((s.readReg64 .x0).toNat + 112) % (2 ^ 64) + 32 ≤ 2 ^ 64
@@ -63,13 +65,13 @@ theorem key_inside_state {base target : Word} {branch : BitVec 32} {s : State}
     (entry : Entry base target branch s) (addr : Word) (inside : (keyRegion s).Contains addr) :
     (stateRegion s).Contains addr := by
   have valid := entry.stateValid
-  change (s.readReg64 .x0).toNat + 0x3be90 ≤ 2 ^ 64 at valid
+  change (s.readReg64 .x0).toNat + 144 ≤ 2 ^ 64 at valid
   change (s.readReg64 .x0 + 112#64).toNat ≤ addr.toNat ∧ addr.toNat < (s.readReg64 .x0 + 112#64).toNat + 32 at inside
   rw [BitVec.toNat_add] at inside
   change ((s.readReg64 .x0).toNat + 112) % (2 ^ 64) ≤ addr.toNat ∧
     addr.toNat < ((s.readReg64 .x0).toNat + 112) % (2 ^ 64) + 32 at inside
   rw [Nat.mod_eq_of_lt (by omega)] at inside
-  change (s.readReg64 .x0).toNat ≤ addr.toNat ∧ addr.toNat < (s.readReg64 .x0).toNat + 0x3be90
+  change (s.readReg64 .x0).toNat ≤ addr.toNat ∧ addr.toNat < (s.readReg64 .x0).toNat + 144
   omega
 
 theorem stack_valid {base target : Word} {branch : BitVec 32} {s : State}

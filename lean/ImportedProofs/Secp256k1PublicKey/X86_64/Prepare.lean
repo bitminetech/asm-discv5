@@ -12,6 +12,12 @@ open Crypto.P256.PointLoad.X86_64 (limbs)
 open Crypto.X25519.Mul.X86_64 (writes)
 open Secp256k1PointAffine.X86_64 (ripLea)
 
+private theorem copy_writes (m : Mem) (stack : Val) (word : Nat → Val) (n : Nat) :
+    Crypto.X25519.Mul.Standard.X86_64.writes m stack word n = writes m stack word n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [Crypto.X25519.Mul.Standard.X86_64.writes, writes, ih]
+
 def keyStores : List Instr :=
   [saveWord .rsp 0 .r8 4, saveWord .rsp 8 .r9 5, saveWord .rsp 16 .r10 5, saveWord .rsp 24 .r11 5]
 
@@ -122,9 +128,9 @@ theorem prepare_effect (s : Cpu) (live : s.ms = none) (apart : CopySeparation s)
     rfl
   · rw [start, Regs.get_set_same]
   · rw [show z.mem = before.mem from (congrArg Cpu.mem zEq).trans rfl, show before.mem = _ from xy.memory, show x = _ from start]
-    simp [Regs.get_set_same, Regs.get_set_ne]
+    simp [Regs.get_set_same, Regs.get_set_ne, copy_writes]
   · unfold zCopy
-    rw [zCopyDone.memory, keep .rsp (by decide) (by decide), zAddr]
+    rw [zCopyDone.memory, keep .rsp (by decide) (by decide), zAddr, copy_writes]
 
 open Crypto.X25519.Mul.X86_64 (publicEvents publicEvents_append)
 open Crypto.P256.ModPow.X86_64 (copy_public)
