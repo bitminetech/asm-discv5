@@ -1,0 +1,70 @@
+import ImportedProofs.Secp256k1Sign.InitReportARM64
+
+namespace Discv5.Init.ARM64
+
+open Arm64 Crypto.ARM64.Imported
+open EthLibIdentity.Cryptography.Secp256k1 (Fn)
+open Discv5.RecordBuild.Change (window)
+open Discv5.Baseline (Address)
+
+set_option maxRecDepth 49000
+set_option maxHeartbeats 4400000
+attribute [local irreducible] reference nodeId RecordBuild.reference RecordBuild.signature
+
+variable {f : Frame} {p : LeafPlan f} {g : TablePlan p} {label : SeedLabel} {s t u v last : State}
+    {a : Config} {d : Fn} {z : StageStates} {tr : StageTrace}
+
+def KeepsX (p : LeafPlan f) (s t : State) :=
+  ∀ i < (bytes p.link).length, let q := f.base + BitVec.ofNat 64 i
+    t.mem.perm q = s.mem.perm q
+
+theorem KeepsX.cells (h : ∀ i < (bytes p.link).length, let q := f.base + BitVec.ofNat 64 i
+    t.mem.cells q = s.mem.cells q) : KeepsX p s t := by
+  intro i hi
+  dsimp only
+  unfold Memory.perm
+  rw [h i hi]
+
+theorem KeepsX.same (eq : t.mem = s.mem) : KeepsX p s t := by
+  intro i _
+  dsimp only
+  rw [eq]
+
+theorem KeepsX.trans (h : KeepsX p s t) (k : KeepsX p t u) : KeepsX p s u :=
+  fun i hi => (k i hi).trans (h i hi)
+
+theorem Launch.permissions (h : Launch p s a) : KeepsX p s (startCPU s) := by
+  intro i _
+  dsimp only
+  rw [startCPU,(open_frame s h.save).memory]
+  exact Crypto.HMACSHA256.ARM64.writeWords_perm _ _ _ 12 _
+
+theorem ZeroRun.permissions {e len tr} {r : ZeroLoan p e s}
+    (h : ZeroRun r len t tr) (pos : At f s (site e)) : KeepsX p s t :=
+  fun _ _ => (_root_.ARM64.discv5_zero.equal.memorySafety _ _ _ (r.entry pos) h.1).2.2 _
+
+theorem CopyRun.permissions {e len tr} {r : CopyLoan p e s}
+    (h : CopyRun r len t tr) (pos : At f s (site e)) : KeepsX p s t :=
+  fun _ _ => (_root_.ARM64.discv5_copy.equal.memorySafety _ _ _ (r.entry pos) h.1).2.2 _
+
+theorem Started.permissions {tr} (h : Started p s u v a tr) : KeepsX p (atKey u) v := by
+  obtain ⟨r,_,run⟩ := h.key
+  exact fun _ _ => run.run.keeps_permissions _
+
+theorem PointRun.permissions {tr} (h : PointRun p s u v a d tr) : KeepsX p (atExpand u) v := by
+  obtain ⟨_,_,run⟩ := h.point
+  exact fun _ _ => run.run.keeps_permissions _
+
+theorem DigestRun.permissions {ts} (h : DigestRun p s t a d ts)
+    (off : OutsideDigest p s f.base (bytes p.link).length) : KeepsX p s t := by
+  obtain ⟨r,done⟩ := h.call
+  have entry := h.site.loan r.grant
+  have keep := (_root_.ARM64.discv5_hash.equal.memorySafety _ _ _ _ _ _ _ _ entry done.1).2
+  exact KeepsX.cells fun i hi => keep _ (off i hi).1 (off i hi).2
+
+theorem SeedRun.permissions {ts} (h : SeedRun p label s t a d ts)
+    (off : OutsideSeed p label s f.base (bytes p.link).length) : KeepsX p s t := by
+  obtain ⟨r,run⟩ := h.call
+  exact KeepsX.cells fun i hi => run.frame _ (off i hi).2 (off i hi).1
+
+end Discv5.Init.ARM64

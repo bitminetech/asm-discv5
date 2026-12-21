@@ -1,17 +1,9 @@
-import Proofs.P256ModPow.RISCVEqual
+import Proofs.P256ModPow.RISCVCallPath
 
 namespace Crypto.P256.ModPow.RISCV64
 
-open Crypto.Baseline
-open Crypto.RISCV64 (CPU Addr Reg Access MemorySchedule BorrowAgreement memoryEvent)
-open Crypto.RISCV64.Linked (Scheduled)
-open Crypto.RISCV64.SailPort
-open Crypto.Keccak256 (byteLength)
-open Crypto.HMACSHA256 (BorrowedNative)
-open Crypto.HMACSHA256.RISCV64 (OwnedTiming PlacedSailTransfer within_scope frameSlot)
+open Crypto.RISCV64 (CPU Addr Reg)
 open Crypto.X25519.Invert.RISCV64 (Op observations)
-open Crypto.P256.ModAdd.RISCV64 (readLimbs)
-open EthLib.Base.ByteOrder (toLE)
 
 set_option maxRecDepth 18000
 set_option maxHeartbeats 3000000
@@ -53,7 +45,9 @@ private theorem loop_bound (n : Nat) (s : CPU) : (loopTrace n s).length ≤ n * 
     have rest := ih (cycle s)
     omega
 
-theorem Invocation.verify_trace_bound {base : Addr} (c : Invocation base) : c.trace.length ≤ stepBound := by
+def verifyStepBound : Nat := enter.length + 256 * cycleBound + leave.length
+
+theorem Invocation.verify_trace_bound {base : Addr} (c : Invocation base) : c.trace.length ≤ verifyStepBound := by
   change c.trace.length ≤ enter.length + 256 * cycleBound + leave.length
   simp only [trace, List.length_append, observations_length]
   have h := loop_bound 256 c.loopStart

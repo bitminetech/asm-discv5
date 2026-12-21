@@ -97,7 +97,7 @@ theorem Post.agree (h : Post s t d) (same : BorrowAgreement p.protected t u)
 
 theorem Return.native (h : Return s t d events) (entry : Input s d)
     (live : Live layout ordinary m s p) (length : ticks.length = events.length) :
-    ∃ n u, Native layout ordinary m s d p ticks events n u := by
+    ∃ n u, Native layout ordinary m s d p ticks events n u ∧ VirtualState layout n t := by
   have code := entry.entry.geometry
   have within (r : Image) (i : Nat) (hi : i < byteLength ((images s.pc).bytes r)) :
       p.protected ((images s.pc).address r + BitVec.ofNat 64 i) :=
@@ -110,8 +110,14 @@ theorem Return.native (h : Return s t d events) (entry : Input s d)
       (fun _ _ => rfl) (fun _ => rfl) (RAMFrame.refl _ _) 0 ticks length
   have post := h.toPost.agree (p := p) same
     (fun q hit => live.included q (.inr (.inr hit))) code.outputWrite.extent
-  exact ⟨final,out,post,⟨asts,traced⟩,result,systems,frame,perm,
+  refine ⟨final,out,⟨post,⟨asts,traced⟩,result,systems,frame,perm,
     fun q held a b => (same.memory q held).symm.trans (h.frame q a b),
-    no_prior_return_fetch code h.run,traced.native_loan live.observed access,h.bound⟩
+    no_prior_return_fetch code h.run,traced.native_loan live.observed access,h.bound⟩,⟨⟨?_,?_⟩,?_⟩⟩
+  · rw [same.pc];exact result.regs.pc
+  · intro r
+    rw [result.regs.gprs]
+    simp only [CPU.reg,same.registers]
+  · intro q hq
+    rw [result.ram q hq,read8_of_cell q (same.memory q (live.observed q hq))]
 
 end Discv5.Init.RISCV64.Expand

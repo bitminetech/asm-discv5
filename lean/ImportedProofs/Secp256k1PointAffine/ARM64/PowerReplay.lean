@@ -1,5 +1,6 @@
 import ImportedProofs.Secp256k1PointAffine.ARM64.Replay
 import ImportedProofs.Discv5MessageDecrypt.ARM64.PermissionReplay
+import Proofs.P256ModPow.ARMResult
 
 namespace Discv5.Imported.Secp256k1PointAffine.ARM64
 

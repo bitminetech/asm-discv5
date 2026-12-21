@@ -9,7 +9,7 @@ open Crypto.Poly1305.RISCV64 (CodeGrants)
 open Crypto.P256.ModPow.RISCV64 (run)
 open Crypto.X25519.Invert.RISCV64 (Op DataGrants observations)
 open Crypto.P256.PointLoad.ARM64 (FieldOp)
-open Crypto.P256.PointLoad.RISCV64 (Operands FieldEffect fieldCode fieldRun field_effect)
+open Crypto.P256.PointLoad.RISCV64 (Operands FieldEffect coreCode fieldRun field_effect)
 
 theorem CallSite.replay (site : CallSite) {base : Addr} {s : CPU} (grants : Grants base s)
     (pc : s.pc = base + BitVec.ofNat 64 site.startOffset) :
@@ -22,7 +22,7 @@ def fieldRoutine : FieldOp → Routine
   | .add => .add
   | .sub => .subtract
 
-def nativeFieldCode (op : FieldOp) : List Op := (fieldCode op).map .core
+def nativeFieldCode (op : FieldOp) : List Op := (coreCode op).map .core
 
 private theorem checkFragment_independent (base : Addr) (r : Routine) (off : Nat) (ops : List Op) :
     checkFragment (images base) r off ops = checkFragment (images 0) r off ops := by

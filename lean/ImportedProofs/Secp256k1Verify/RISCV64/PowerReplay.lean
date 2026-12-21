@@ -44,7 +44,7 @@ theorem CallableEntry.power_child {s u : CPU} {pre : List (List Access)} (h : Ca
       encodeMont (initialModulus (inverseSite.calledState u)) 1) :
     ∃ t events, Replay (images s.pc) u events t ∧
       t.pc = s.pc + 0x5e4#64 ∧ t.reg 2 = u.reg 2 ∧
-      events.length ≤ (observations inverseSite.path u).length + Crypto.P256.ModPow.RISCV64.stepBound ∧
+      events.length ≤ (observations inverseSite.path u).length + Crypto.P256.ModPow.RISCV64.verifyStepBound ∧
       (∀ i : Fin 13, t.reg (frameSlot i.val).register =
         (inverseSite.calledState u).reg (frameSlot i.val).register) ∧
       (readLimbs t.mem (Crypto.P256.ModPow.RISCV64.destination (inverseSite.calledState u)).base).value =

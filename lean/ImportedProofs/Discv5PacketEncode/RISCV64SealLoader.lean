@@ -28,6 +28,7 @@ structure SealLoader (base : BitVec 64) (cpu : Crypto.RISCV64.CPU) : Prop where
   cipherValid : ∀ r : CtrRoutine, (cipherRegion base r).Valid
   hashValid : (hashRegion base).Valid
   constantAccess : Readable cpu.mem (constantRegion (aesBase base))
+  constantAligned : (constantRegion (aesBase base)).base.toNat % 8 = 2
 
 theorem seal_loaded {l : Layout} {f : Discv5.PacketEncode.Frame}
     {base ret : BitVec 64} {child : CPU}
@@ -48,6 +49,6 @@ theorem seal_loaded {l : Layout} {f : Discv5.PacketEncode.Frame}
     images.wrapperValid,
     images.cipherValid,
     images.hashValid,
-    images.constantAccess⟩
+    images.constantAccess,images.constantAligned⟩
 
 end Discv5.PacketEncode.RISCV64

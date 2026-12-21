@@ -47,7 +47,7 @@ theorem FieldResources.data {op : FieldOp} {s : CPU} (c : FieldResources op s) :
       fun off even fits => c.config.window off even (by change _ ≤ 40; omega),
       c.result.window⟩
   have contract : Crypto.AES128CTR.RISCV64.DataGrants
-      (Crypto.P256.PointLoad.RISCV64.fieldCode op) s := by
+      (Crypto.P256.PointLoad.RISCV64.coreCode op) s := by
     cases op with
     | mul =>
       obtain ⟨rd, wr, _, _⟩ := c.multiply rfl

@@ -39,7 +39,7 @@ theorem user_retired {instructions}
     Retired stop m groups.length out := by
   induction path with
   | nil => exact .nil
-  | cons s op view _ _ _ _ _ step _ _ _ ih =>
+  | cons s op view _ _ _ _ _ step _ _ _ _ ih =>
     obtain ⟨rfl,quiet⟩ := idle.tail
     rw [List.flatten_cons,List.flatMap_append] at safe
     refine .cons ?_ step (ih quiet safe.split.2)

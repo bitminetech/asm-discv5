@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1Sign.InitSeedNativeRISCV64
 import ImportedProofs.Secp256k1Sign.InitSeed
 import Equal.Discv5ReseedRISCV64
 
@@ -37,6 +38,12 @@ variable {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {p : CopyLayout} {which : LinkedImage} {base : Addr} {s t : CPU}
     {m n : RegisterMachine} {a b : Config}
 
+structure Entry (layout : TranslatedMemory) (ordinary : Addr → Prop)
+    (p : CopyLayout) (which : LinkedImage) (base : Addr) (s : CPU) (m : RegisterMachine) : Prop where
+  serial : ReseedEntry layout p which base s m
+  exterior : ReseedPeerEntry layout ordinary p which base s m
+  footprint : SeedFootprint layout s
+
 structure Return (layout : TranslatedMemory) (ordinary : Addr → Prop)
     (p : CopyLayout) (which : LinkedImage) (base : Addr) (s : CPU)
     (m : RegisterMachine) (a : Config) (plan : ReseedSchedule layout ordinary)
@@ -51,18 +58,21 @@ structure Return (layout : TranslatedMemory) (ordinary : Addr → Prop)
   system : SystemRegistersAgree m final
   frame : RAMFrame ordinary m final
   effects : NativeEffects m final
+  rights : Discv5.Reseed.RISCV64.SamePermission s out
+  globals : ∀ j : Reg, j = 3 ∨ j = 4 → out.reg j = s.reg j
+  outside : ∀ q, SeedApart layout p which base s q → out.mem.read8 q = s.mem.read8 q
 
-theorem run (entry : NativeEntry layout ordinary p which base s m)
+theorem run (entry : Entry layout ordinary p which base s m)
     (input : SeedInput s.mem (key s) (s.reg 11) a)
     (plan : ReseedSchedule layout ordinary) :
     ∃ tr out final, Return layout ordinary p which base s m a plan tr out final := by
-  obtain ⟨final,out,trace,ran,shape,view,pc,sp,saved,digest,system,frame⟩ :=
-    nativeReseed_scheduled entry.serial entry.exterior plan entry.footprint
+  obtain ⟨final,out,trace,ran,shape,view,pc,sp,saved,digest,system,frame,rights,globals,outside⟩ :=
+    initReseed_scheduled entry.serial entry.exterior plan entry.footprint
   rw [seed_message input] at digest
-  exact ⟨trace,out,final,ran,shape,view,pc,sp,saved,digest,system,frame,ran.nativeEffects⟩
+  exact ⟨trace,out,final,ran,shape,view,pc,sp,saved,digest,system,frame,ran.nativeEffects,rights,globals,outside⟩
 
-theorem pair (left : NativeEntry layout ordinary p which base s m)
-    (right : NativeEntry layout ordinary p which base t n)
+theorem pair (left : Entry layout ordinary p which base s m)
+    (right : Entry layout ordinary p which base t n)
     (h : SeedInput s.mem (key s) (s.reg 11) a) (k : SeedInput t.mem (key t) (t.reg 11) b)
     (pub : SameReseedPublic s t) (x y : ReseedSchedule layout ordinary) :
     ∃ tr u v f g, Return layout ordinary p which base s m a x tr u f ∧

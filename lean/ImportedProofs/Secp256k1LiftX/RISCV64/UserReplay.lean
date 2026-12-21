@@ -102,7 +102,7 @@ theorem replay_in_user_mode_invariant {base : Addr} {P : Addr → Prop} {s out i
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
       have liveProfile := platform.native resumed (system.trans stable)
-      obtain ⟨ast, next, ran, projectedOp, nextView, nextSystem, nextFrame, _⟩ :=
+      obtain ⟨ast, next, ran, projectedOp, nextView, nextSystem, nextFrame, effects⟩ :=
         user_lift_step liveCode updated liveProfile
           (platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
           fetch (data _) liveFetch aligned fetchExec livePermit
@@ -119,7 +119,7 @@ theorem replay_in_user_mode_invariant {base : Addr} {P : Addr → Prop} {s out i
           nextRights ((metadata.trans kept).trans ordinaryFrame) (tick + 1) (fun path machine av => guard (.step fetched permit path) machine av)
           remaining (by simpa using ticks) nativeRegisters
       rw [access]
-      refine ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame executed, after, finalAgree,
+      refine ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
         (stable.trans nextSystem).trans finalSystem, (kept.trans ordinaryFrame).trans finalFrame, finalRights, ?_⟩
       intro taken instructions endpoint path prefixProof
       cases path with

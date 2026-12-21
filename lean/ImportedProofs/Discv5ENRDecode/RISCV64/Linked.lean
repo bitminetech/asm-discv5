@@ -10,8 +10,8 @@ def linkedAddress : LinkedImage → BitVec 64
   | .node => 0x414a0
 
 def zeroAddress : LinkedImage → BitVec 64
-  | .runner => 0x45360
-  | .node => 0x41120
+  | .runner => 0x45380
+  | .node => 0x41140
 
 def parserAddress : LinkedImage → BitVec 64
   | .runner => 0x4ef10

@@ -36,6 +36,7 @@ structure LinuxImage (base : BitVec 64) (cpu : Crypto.RISCV64.CPU) : Prop where
   cipherValid : ∀ r : CtrRoutine, (cipherRegion base r).Valid
   hashValid : (hashRegion base).Valid
   constantAccess : Readable cpu.mem (constantRegion (aesBase base))
+  constantAligned : (constantRegion (aesBase base)).base.toNat % 8 = 2
 
 theorem enter {s : CPU} {image : Addr → Prop} {link : Addr}
     (site : SealSite l f link s) (w : Workspace l f i image)
@@ -59,7 +60,7 @@ theorem enter {s : CPU} {image : Addr → Prop} {link : Addr}
     exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
   have checked : SealHost base child l :=
     ⟨host.pc,host.aligned,host.link,code,cipher,hash,constants,wp,cp,hp,host.wrapperValid,
-      host.cipherValid,host.hashValid,constantRead,narrow_scoped loan s.mem⟩
+      host.cipherValid,host.hashValid,constantRead,host.constantAligned,narrow_scoped loan s.mem⟩
   have here : SealSite l f link child :=
     ⟨site.stack,site.link,site.arg0,site.arg1,site.arg2,site.arg3,site.arg4⟩
   have place := seal_placement here w arch loaded (seal_grants base site w arch rights) checked

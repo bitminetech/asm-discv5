@@ -167,14 +167,14 @@ def destination (linked : LinkedImage) (site : Nat) : Option (BitVec 64) :=
   (encodingAt (image linked) site).bind (jalTarget site)
 
 def callOffsets (linked : LinkedImage) : List (Nat × BitVec 64) :=
-  [(56, -0x360), (98, match linked with | .runner => 0x97d0 | .node => 0x9c70),
+  [(56, -0x360), (98, match linked with | .runner => 0x9830 | .node => 0x9cd0),
    (218, -0x2e0), (520, -0x380),
    (598, -0x2e0), (642, -0x380),
    (730, -0x2e0), (806, -0x380),
-   (854, match linked with | .runner => 0x6c30 | .node => 0x70d0), (872, -0x190),
+   (854, match linked with | .runner => 0x6c90 | .node => 0x7130), (872, -0x190),
    (894, -0x380), (934, -0x2a0),
    (944, -0x380), (966, -0x190),
-   (986, match linked with | .runner => 0x7e40 | .node => 0x82e0)]
+   (986, match linked with | .runner => 0x7ea0 | .node => 0x8340)]
 
 theorem linked_calls (linked : LinkedImage) :
     (starts.filterMap fun site => (destination linked site).map (site, ·)) = callOffsets linked := by

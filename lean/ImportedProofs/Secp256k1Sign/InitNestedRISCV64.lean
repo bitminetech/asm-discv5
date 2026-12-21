@@ -25,7 +25,7 @@ open Discv5.Hash.RISCV64 (wrappedAddress wrapperFrame keccak_hash_within)
 open Discv5.IDSign.RISCV64 (Nested hashImage)
 open Discv5.Reseed.RISCV64 (nativeObservation nativeCopyObservation)
 variable {sk : Vector UInt8 32} {scope : BorrowScope} {authority : Authority}
-  {schedule : MemorySchedule scope.protected} {c : Nested (linkedAddress l + relative l .sign)}
+  {schedule : MemorySchedule scope.protected} {c : Nested (Discv5.RecordBuild.RISCV64.linkedAddress l + relative l .sign)}
 attribute [local irreducible] RecordBuild.reference signature wire
 
 /-- The executable caller remains shared throughout an inlined RecordBuild run.
@@ -43,7 +43,7 @@ structure Call (l : LinkLayout) (layout : TranslatedMemory) (p : Placement) (x :
   scope : BorrowScope
   authority : Authority
   loaded : ∀ i : Fin (Discv5.RecordBuild.RISCV64.bytes l).length,
-    cpu.mem.read8 (linkedAddress l + BitVec.ofNat 64 i.val) = (Discv5.RecordBuild.RISCV64.bytes l)[i.val].toBitVec
+    cpu.mem.read8 (Discv5.RecordBuild.RISCV64.linkedAddress l + BitVec.ofNat 64 i.val) = (Discv5.RecordBuild.RISCV64.bytes l)[i.val].toBitVec
   resources : Resources layout p l cpu entered x key (idle scope) authority
   loans : NestedLoans layout p l cpu scope
   continuation : CallerText scope cpu

@@ -92,7 +92,7 @@ theorem replay_in_user_mode {base : Addr} {P : Addr → Prop} {s out initial t :
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
       have liveProfile := platform.native resumed (system.trans stable)
-      obtain ⟨ast, next, ran, projectedOp, nextView, nextSystem, nextFrame, _⟩ :=
+      obtain ⟨ast, next, ran, projectedOp, nextView, nextSystem, nextFrame, effects⟩ :=
         user_double_step cert liveCode updated liveProfile
           (platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
           fetch (data _) liveFetch aligned fetchExec livePermit
@@ -104,7 +104,7 @@ theorem replay_in_user_mode {base : Addr} {P : Addr → Prop} {s out initial t :
           (op.step_agrees agrees inside) ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryFrame) (tick + 1) remaining (by simpa using ticks)
       rw [access]
-      exact ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame executed, after, finalAgree,
+      exact ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
         (stable.trans nextSystem).trans finalSystem, (kept.trans ordinaryFrame).trans finalFrame, finalRights⟩
 
 end Discv5.Imported.Secp256k1PointAdd.RISCV64

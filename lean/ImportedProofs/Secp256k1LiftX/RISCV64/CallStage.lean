@@ -11,7 +11,7 @@ open Crypto.P256.ModPow.RISCV64 (run)
 open Crypto.P256.ModAdd (Words)
 open Crypto.P256.ModAdd.RISCV64 (readLimbs writeLimbs)
 open Crypto.P256.PointLoad.ARM64 (FieldOp fieldValue)
-open Crypto.P256.PointLoad.RISCV64 (Operands fieldRead fieldMemory fieldRun fieldCode)
+open Crypto.P256.PointLoad.RISCV64 (Operands fieldRead fieldMemory fieldRun coreCode)
 
 def CallSite.entered (site : CallSite) (s : CPU) : CPU := run site.code s
 
@@ -56,11 +56,11 @@ theorem field_keeps_parity (op : FieldOp) (s : CPU) (args : Operands op s) :
   cases op
   · exact multiply_parity s args
   · exact Crypto.AES128CTR.RISCV64.run_keeps_register _ _ _ (fun instruction member bad => by
-      have slots : (fieldCode .add).all (fun i => !(i.registerTarget == some 19)) = true := by decide +kernel
+      have slots : (coreCode .add).all (fun i => !(i.registerTarget == some 19)) = true := by decide +kernel
       have allowed := List.all_eq_true.mp slots instruction member
       simp [bad] at allowed)
   · exact Crypto.AES128CTR.RISCV64.run_keeps_register _ _ _ (fun instruction member bad => by
-      have slots : (fieldCode .sub).all (fun i => !(i.registerTarget == some 19)) = true := by decide +kernel
+      have slots : (coreCode .sub).all (fun i => !(i.registerTarget == some 19)) = true := by decide +kernel
       have allowed := List.all_eq_true.mp slots instruction member
       simp [bad] at allowed)
 

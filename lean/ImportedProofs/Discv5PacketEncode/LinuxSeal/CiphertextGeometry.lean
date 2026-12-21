@@ -1,14 +1,16 @@
 import ImportedProofs.Discv5PacketEncode.LinuxSeal.CiphertextArgs
 import ImportedProofs.Discv5PacketEncode.LinuxSeal.PathResources
 import Proofs.AES128CTR.RISCV64CtrGeometry
+import Proofs.AES128GCMAE.RISCVCiphertextGeometry
 
-/- Adapted from asm-crypto 0e78dcddb1b557574bd8c871eae3ee90ba2c0b91,
+/- Adapted from asm-crypto 8d5954e13d12a42427acdfe4004679ca1c569168,
    Proofs/AES128GCMAE/RISCVCiphertextGeometry.lean, for the PacketEncode Linux user-mode proof. -/
 namespace Discv5.PacketSeal.RISCV64
 
 open Crypto.AES128GCMAE.RISCV64 hiding Invocation Environment SamePublic Result
 
 open Crypto.Baseline
+open Crypto.ARM64.Imported (read8_of_cell)
 open Crypto.RISCV64 (Addr CPU Access)
 open Crypto.AES128CTR.RISCV64 (ctrXorPC ctrStackRegion ctrKeyRegion ctrCounterRegion ctrSourceRegion ctrTargetRegion
   CtrXorRegions CtrXorSeparation)
@@ -69,7 +71,7 @@ set_option maxRecDepth 11000 in
 theorem ciphertext_geometry {base : Addr} (call : Invocation base) {s : CPU} {prior : List (List Access)}
     (start : NativePath call call.cpu prior s) (placed : PlacedCiphertext call s)
     (room : gcmRequired call.plaintext ≤ (wrapperOutputCapacity call.cpu).toNat) :
-    CtrXorRegions s ∧ CtrXorSeparation s := by
+    CtrXorRegions (aesBase base) s ∧ CtrXorSeparation (aesBase base) s := by
   have stack := ciphertext_stack call placed
   have key : ctrKeyRegion s = regionSlice (callStack call.cpu) 672 704 := by
     rw [ctrKeyRegion, placed.keys, workspace_address]; rfl
@@ -94,11 +96,16 @@ theorem ciphertext_geometry {base : Addr} (call : Invocation base) {s : CPU} {pr
   have keyAligned : (s.reg 10#5).toNat % 8 = 0 := by rw [placed.keys]; have := workspace_aligned call; omega
   have read (p : Addr) (hit : (callStack call.cpu).Contains p) := start.keeps_read p (call.stackAccess.bytes p hit)
   have write (p : Addr) (hit : (callStack call.cpu).Contains p) := start.keeps_write p (call.stackAccess.writes p hit)
+  have constant : Crypto.AES128CTR.RISCV64.constantRegion (aesBase base) = constantRegion (aesBase base) := by
+    simp [Crypto.AES128CTR.RISCV64.constantRegion, constantRegion, Crypto.AES128CTR.RISCV64.literalAddress]
   refine ⟨⟨fit, placed.stack ▸ workspace_aligned call, fun p h => read p (st.2 p (stack ▸ h)),
     fun p h => write p (st.2 p (stack ▸ h)), key ▸ k.1, keyAligned, fun p h => read p (k.2 p (key ▸ h)),
     counter ▸ n.1, fun p h => read p (n.2 p (counter ▸ h)), input ▸ src.1, srcAligned,
     fun p h => start.keeps_read p (call.inputAccess.bytes p (src.2 p (input ▸ h))), output ▸ dst.1, dstAligned,
-    fun p h => start.keeps_write p (call.outputAccess.writes p (dst.2 p (output ▸ h)))⟩, ?_⟩
+    fun p h => start.keeps_write p (call.outputAccess.writes p (dst.2 p (output ▸ h))),
+    Crypto.AES128CTR.RISCV64.bitslice_direction_permitted (aesBase base) s
+      (constant ▸ call.constantAccess.valid) (constant ▸ call.constantAligned)
+      (fun p h => start.keeps_read p (call.constantAccess.bytes p (constant ▸ h)))⟩, ?_⟩
   constructor
   · rw [stack, key]
     exact regionSlices_disjoint _ 64 608 672 704 call.stackAccess.valid (by decide) (by change 672 + 704 ≤ 1600; decide)
@@ -112,5 +119,15 @@ theorem ciphertext_geometry {base : Addr} (call : Invocation base) {s : CPU} {pr
     exact call.separate p (.inr (dst.2 p (output ▸ both.2))) (.inr (.inr (.inl (src.2 p (input ▸ both.1)))))
   · intro p both
     exact call.stackOutput p ⟨k.2 p (key ▸ both.1), dst.2 p (output ▸ both.2)⟩
+
+  · exact constant ▸ call.constantAccess.valid
+  · intro p both
+    exact call.separate p (.inl (st.2 p (stack ▸ both.1)))
+      (.inr (.inr (.inr (.inr (.inr (.inr (.inl (constant ▸ both.2))))))))
+  · intro p both
+    exact call.separate p (.inr (dst.2 p (output ▸ both.1)))
+      (.inr (.inr (.inr (.inr (.inr (.inr (.inl (constant ▸ both.2))))))))
+  · exact ⟨fun i => (read8_of_cell _ (start.keeps_unwritable _ (call.constants.immutable i))).trans
+      (call.constants.bytes i), fun i => by rw [start.keeps_permission]; exact call.constants.immutable i⟩
 
 end Discv5.PacketSeal.RISCV64

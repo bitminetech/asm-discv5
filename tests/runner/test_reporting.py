@@ -299,6 +299,32 @@ class Reporting(unittest.TestCase):
             run.assert_called_once()
             self.assertEqual(run.call_args.args[0][-3:], list(map(str, paths)))
 
+    def test_init_requires_all_twelve_edges_in_identity_scope(self):
+        registered = check["read_claims"](ROOT)
+        helper = check["IMPORTED"]["SIGN_CHECK"]
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            ordered = check["proof_order"](check["scoped_claims"](registered, scope))
+            (claim, deps), = [(c, d) for c, d in ordered if c["function"] == "discv5_init"]
+            self.assertEqual(claim, helper["init_registration"](isa))
+            self.assertNotIn(claim, check["owned_claims"](registered, isa))
+            local = claim["localCalls"]
+            spec = check["imported_call"](claim)
+            imports = check["IMPORTED"]["import_leaves"](spec)
+            self.assertEqual((len(local), len(imports)), (10, 2))
+            self.assertTrue({c["function"] for c in local} <= {d["function"] for d in deps})
+            edges = sorted((c["offset"], c.get("function", c.get("symbol"))) for c in local + imports)
+            self.assertEqual(edges, list(zip(helper["INIT_SITES"][isa], helper["INIT_CALLEES"], strict=True)))
+            for i, (site, _) in enumerate(edges):
+                self.assertEqual(helper["archive_site"](isa, claim["function"], site),
+                                 site + (4 * i if isa == "riscv64" else 0))
+            for i in range(len(local)):
+                with self.subTest(isa=isa, site=i), self.assertRaises(ValueError):
+                    check["imported_call"](dict(claim, localCalls=local[:i] + local[i+1:]))
+            for i in range(len(imports)):
+                bad = dict(spec, calls=imports[:i] + imports[i+1:])
+                with self.subTest(isa=isa, imported=i), self.assertRaises(ValueError):
+                    check["imported_call"](dict(claim, importedCall=bad))
+
     def test_record_change_requires_six_local_edges_in_identity_scope(self):
         registered = check["read_claims"](ROOT)
         helper = check["IMPORTED"]["SIGN_CHECK"]

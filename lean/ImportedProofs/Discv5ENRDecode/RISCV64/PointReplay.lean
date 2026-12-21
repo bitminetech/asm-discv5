@@ -62,7 +62,7 @@ theorem effectful_replay {base : Addr} {s serial initial : CPU}
           here.effects.trans effect, nextRights, here.fixed.trans
             (fun r h => platform_registers (.step fetched permit (.nil _)) code r h)⟩ remaining (by simpa using ticks)
       exact ⟨final, ast :: instructions,
-        .cons s op projected liveProfile fetch fetchExec (data _) projectedOp retired nextView nextFrame ran,
+        .cons s op projected liveProfile fetch fetchExec (data _) projectedOp retired nextView nextFrame effects ran,
         last, effect.trans endEffects⟩
 
 end Discv5.ENRDecode.RISCV64.Point

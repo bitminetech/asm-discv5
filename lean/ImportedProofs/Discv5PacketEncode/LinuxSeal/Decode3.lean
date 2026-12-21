@@ -41,7 +41,7 @@ private theorem agrees_4b (s : RegisterMachine)
 
 private theorem agrees_4c (s : RegisterMachine)
     (profile : UserDecodeProfile s) : (ChunkImageDecodeAt aesInstruction Crypto.AES128CTR.RISCV64.decodeChunk Crypto.AES128GCMAE.RISCV64.instructions) s 0x4c := by
-  reseed_sail_decode32 (0x3b2010ef#32) in s under profile as aesInstruction
+  reseed_sail_decode32 (0x3e2010ef#32) in s under profile as aesInstruction
     agrees ((fun idx => Crypto.AES128CTR.RISCV64.decodeChunk Crypto.AES128GCMAE.RISCV64.instructions[idx]!) 0x4c)
 
 private theorem agrees_4d (s : RegisterMachine)

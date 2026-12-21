@@ -34,6 +34,7 @@ structure SealHost (base : BitVec 64) (cpu : Crypto.RISCV64.CPU) (l : Layout) : 
   cipherValid : ∀ r : CtrRoutine, (cipherRegion base r).Valid
   hashValid : (hashRegion base).Valid
   constantAccess : Readable cpu.mem (constantRegion (aesBase base))
+  constantAligned : (constantRegion (aesBase base)).base.toNat % 8 = 2
   permissions : ScopedPermissions (callScope base cpu l.message.bytes 536 1304) cpu.mem
 
 structure SealArguments (call : Invocation base) (l : Layout) (i : Input) (a : Authdata) : Prop where
@@ -65,6 +66,7 @@ structure SealPlacement (base : BitVec 64) (cpu : Crypto.RISCV64.CPU) (l : Layou
   outputAccess : Writable cpu.mem (outputBuffer cpu 1304)
   stackAccess : Writable cpu.mem (callStack cpu)
   constantAccess : Readable cpu.mem (constantRegion (aesBase base))
+  constantAligned : (constantRegion (aesBase base)).base.toNat % 8 = 2
   keyAligned : (cpu.reg 10#5).toNat % 8 = 0
   ivAligned : (cpu.reg 11#5).toNat % 8 = 0
   inputAligned : (cpu.reg 12#5).toNat % 8 = 0
@@ -104,7 +106,7 @@ theorem seal_placement {s : Crypto.RISCV64.CPU} {image : BitVec 64 → Prop} {li
     ?_,
     ?_,
     ?_,
-    host.constantAccess,
+    host.constantAccess,host.constantAligned,
     ?_,
     ?_,
     ?_,
@@ -209,6 +211,7 @@ theorem seal_call {cpu : Crypto.RISCV64.CPU} (valid : l.Valid i) (sizes : Buffer
     outputAccess := platform.outputAccess
     stackAccess := platform.stackAccess
     constantAccess := platform.constantAccess
+    constantAligned := platform.constantAligned
     keyAligned := platform.keyAligned
     ivAligned := platform.ivAligned
     inputAligned := platform.inputAligned

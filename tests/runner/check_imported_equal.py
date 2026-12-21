@@ -73,7 +73,8 @@ VERIFY = {"arm64": VERIFY_ARM64, **ID_VERIFY_NONARM["VERIFY"]}
 SIGN_CHECK = runpy.run_path(str(Path(__file__).with_name("check_signing_images.py")))
 SIGN = {isa: SIGN_CHECK["registration"](isa)["importedCall"] for isa in SIGN_CHECK["SITES"]}
 RECORD = {isa: SIGN_CHECK["record_registration"](isa)["importedCall"] for isa in SIGN_CHECK["SITES"]}
-SIGNING = (*SIGN.values(), *RECORD.values())
+INIT = {isa: SIGN_CHECK["init_registration"](isa)["importedCall"] for isa in SIGN_CHECK["SITES"]}
+SIGNING = (*SIGN.values(), *RECORD.values(), *INIT.values())
 
 
 ENR_CHECK = runpy.run_path(str(Path(__file__).with_name("check_enr_decode_arm64_image.py")))
@@ -124,7 +125,7 @@ def riscv_import(spec):
 
 
 def import_leaves(spec):
-    if spec in HANDLE.values() or spec in DERIVE.values():
+    if spec in HANDLE.values() or spec in DERIVE.values() or spec in INIT.values():
         return spec["calls"]
     if spec in ENCODE.values():
         return spec["imports"]
@@ -157,7 +158,7 @@ def imported_call(claim):
                 any(claim.get(k) != v for k, v in SIGN_CHECK["change_registration"](isa).items())):
             raise ValueError("RecordChange requires all six local calls and the exact reviewed profile")
         return None
-    if claim["function"] in (SIGN_CHECK["NAME"], SIGN_CHECK["RECORD"]):
+    if claim["function"] in (SIGN_CHECK["NAME"], SIGN_CHECK["RECORD"], SIGN_CHECK["INIT"]):
         isa = claim["isa"]
         if (isa not in SIGN or "os" in claim or claim.get("localData") or claim.get("supportModules")
                 or any(claim.get(k) != v for k, v in SIGN_CHECK["signing_claim"](isa, claim["function"]).items())):
@@ -477,6 +478,11 @@ def check_receipt(target, record, spec):
             raise ValueError(f"{target}: incomplete ENR evidence")
         checker = ENR_CHECK if spec == ENR_ARM64 else ENR_X86_CHECK if spec == ENR_X86 else ENR_RV_CHECK
         checker["check_receipt"](target, record)
+        return
+    if spec in INIT.values():
+        if keys != {"importedCalls"}:
+            raise ValueError(f"{target}: missing Init evidence")
+        SIGN_CHECK["check_init_receipt"](target, record, spec)
         return
     if spec in SIGNING:
         if keys != {"importedCall"}:
@@ -1288,6 +1294,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         visit(f"Requirements.Discv5IDSign{suffix}", modules)
         visit(f"Requirements.Discv5RecordBuild{suffix}", modules)
         visit(f"Requirements.Discv5RecordChange{suffix}", modules)
+        visit(f"Requirements.Discv5Init{suffix}", modules)
         # The independent binary check exports only the supplier's image definitions.
         for module in dependencies(trusted / "tests/runner/lean/SigningImages.lean"):
             if not module.startswith("Models."):

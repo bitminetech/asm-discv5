@@ -2,6 +2,7 @@ import ImportedProofs.Secp256k1Verify.RISCV64.PrepareMemory
 import ImportedProofs.Secp256k1Verify.RISCV64.PointLocals
 import ImportedProofs.Secp256k1Verify.RISCV64.ScalarFrames
 import ImportedProofs.Secp256k1Verify.Point
+import Proofs.X25519Invert.RISCV64PublicBoundary
 
 namespace Discv5.Imported.Secp256k1Verify.RISCV64
 

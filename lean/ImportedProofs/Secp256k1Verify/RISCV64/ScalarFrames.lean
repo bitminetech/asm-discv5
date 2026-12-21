@@ -15,7 +15,7 @@ set_option maxRecDepth 18000
 set_option maxHeartbeats 6000000
 
 def scalarCost : Nat := 5 + Crypto.P256.ModMul.RISCV64.program.length
-def inverseCost : Nat := 6 + Crypto.P256.ModPow.RISCV64.stepBound
+def inverseCost : Nat := 6 + Crypto.P256.ModPow.RISCV64.verifyStepBound
 
 structure ScalarInputs (s u : CPU) (r sig hash : Nat) : Prop where
   r : localWord s u 544 = r
@@ -105,7 +105,7 @@ theorem Site.mul_length (site : Site) (mul : site.child = .mul) (s : CPU) :
   cases site <;> first | rfl | contradiction
 
 theorem inverse_length (s : CPU) :
-    (observations inverseSite.path s).length + Crypto.P256.ModPow.RISCV64.stepBound = inverseCost := by
+    (observations inverseSite.path s).length + Crypto.P256.ModPow.RISCV64.verifyStepBound = inverseCost := by
   rw [obs_length]
   rfl
 

@@ -24,14 +24,14 @@ def callSite (which : LinkedImage) (child : Child) : Site :=
 def callImmediate (which : LinkedImage) (child : Child) : BitVec 21 :=
   match which, child with
   | _, .copy => -844
-  | .runner, .sha => 16506
-  | .node, .sha => 17690
+  | .runner, .sha => 16538
+  | .node, .sha => 17722
 
 def childOffset (which : LinkedImage) (child : Child) : Addr :=
   match which, child with
   | _, .copy => -768
-  | .runner, .sha => 16592
-  | .node, .sha => 17776
+  | .runner, .sha => 16624
+  | .node, .sha => 17808
 
 def continuation (child : Child) : Addr := match child with
   | .copy => 80

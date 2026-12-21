@@ -1,0 +1,56 @@
+import ImportedProofs.Secp256k1Sign.InitPointKeepRISCV64
+
+namespace Discv5.Init.RISCV64
+
+open Crypto.RISCV64
+open Discv5.Baseline (Address)
+open Discv5.RecordBuild.Change (window)
+open EthLibIdentity.Cryptography.Secp256k1 (Fn)
+open Discv5.Hash.RISCV64
+
+set_option maxRecDepth 44000
+set_option maxHeartbeats 3700000
+attribute [local irreducible] reference nodeId
+
+variable {s t u v : CPU} {f : Frame} {p : LeafPlan f} {a : Config}
+    {q : Address} {n : Nat} {d : Fn} {tr : PointTrace} {ts : DigestTrace}
+
+def OutsideDigest (p : LeafPlan f) (s : CPU) (q : Address) (n : Nat) :=
+  ∀ i < n, let b := q + BitVec.ofNat 64 i
+           Discv5.RecordBuild.RISCV64.outsideHash (invoke p.link f .hash s) b
+
+theorem DigestRun.kept (h : DigestRun p s t a d ts)
+    (away : OutsideDigest p s q n) :
+    ∀ i < n, window t.mem.read8 q i = window s.mem.read8 q i := by
+  obtain ⟨r,m,done⟩ := h.call
+  intro i hi
+  have keep := Crypto.ARM64.Imported.read8_of_cell _ (done.2.2.2.2.2.2 _ (away i hi))
+  rw [invoke_memory] at keep
+  exact keep
+
+theorem OutsideStage.separate (h : OutsideStage p q n) (i : Nat) (hi : i < n)
+    (j : Nat) (hj : j < 2096) : q + BitVec.ofNat 64 i ≠ f.stage + BitVec.ofNat 64 j :=
+  fun eq => h.apart i hi j hj (congrArg p.zero.physical eq)
+
+structure ConfigSpace (p : LeafPlan f) (u v : CPU) : Prop where
+  expand : OutsidePoint p u f.config 152
+  hash : OutsideDigest p (atHash v) f.config 152
+
+theorem PointRun.ready_limits (h : PointRun p s u v a d tr)
+    (hash : DigestRun p (atHash v) t a d ts)
+    (off : OutsideStage p f.config 152) (space : ConfigSpace p u v) :
+    LimitInput t.mem f.config f.stage a := by
+  refine ⟨?_,off.separate⟩
+  intro i hi
+  exact (hash.kept space.hash i hi).trans
+    ((h.kept off space.expand i hi).trans (h.config i hi))
+
+def atSeed (s : CPU) (a : Config) := runOps s (limitOps (cap4 a) (cap6 a))
+
+theorem PointRun.seed (h : PointRun p s u v a d tr)
+    (hash : DigestRun p (atHash v) t a d ts)
+    (off : OutsideStage p f.config 152) (space : ConfigSpace p u v) :
+    SeedSite f (atSeed t a) a d :=
+  hash.post.install (h.ready_limits hash off space)
+
+end Discv5.Init.RISCV64

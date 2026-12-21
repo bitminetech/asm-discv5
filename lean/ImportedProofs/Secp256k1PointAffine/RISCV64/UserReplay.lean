@@ -31,6 +31,7 @@ inductive UserPeerTrace (layout : TranslatedMemory) (ordinary : Addr → Prop) :
       (retired : stepScalar.run (applyPeer before peer) = .ok (some ast) next)
       (afterView : VirtualState layout next (op.step s))
       (frame : RAMFrame layout.owned (applyPeer before peer) next)
+      (effects : NativeEffects (applyPeer before peer) next)
       (tail : UserPeerTrace layout ordinary next peers events asts final) :
       UserPeerTrace layout ordinary before (peer :: peers) (op.accesses s :: events) (ast :: asts) final
 
@@ -40,7 +41,7 @@ theorem UserPeerTrace.path {layout : TranslatedMemory} {ordinary : Addr → Prop
     PeerLocalPath layout ordinary m peers asts out := by
   induction trace with
   | nil => exact .nil _
-  | cons _ _ _ _ _ _ _ _ retired _ frame _ ih => exact .cons retired frame ih
+  | cons _ _ _ _ _ _ _ _ retired _ frame _ _ ih => exact .cons retired frame ih
 
 theorem UserPeerTrace.native_loan {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {m out : RegisterMachine} {peers events asts} {parent : BorrowScope}
@@ -50,7 +51,7 @@ theorem UserPeerTrace.native_loan {layout : TranslatedMemory} {ordinary : Addr �
     ∀ step ∈ events, ∀ a ∈ step, ∀ observed ∈ nativeObservation a, CallAccess parent (memoryEvent observed) := by
   induction trace with
   | nil => simp
-  | cons s op _ _ fetch executable _ _ _ _ _ _ ih =>
+  | cons s op _ _ fetch executable _ _ _ _ _ _ _ ih =>
     intro step member a listed observed actual
     rcases List.mem_cons.mp member with rfl | later
     · exact user_step_loan seen fetch executable (owns _ List.mem_cons_self) listed actual
@@ -127,7 +128,7 @@ theorem replay_in_user_mode {base : Addr} {P : Addr → Prop} {s out initial t :
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
       have liveProfile := platform.native resumed (system.trans stable)
-      obtain ⟨ast, next, ran, projectedOp, nextView, nextSystem, nextFrame, _⟩ :=
+      obtain ⟨ast, next, ran, projectedOp, nextView, nextSystem, nextFrame, effects⟩ :=
         user_affine_step cert liveCode updated liveProfile
           (platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
           fetch (data _) liveFetch aligned fetchExec livePermit
@@ -139,7 +140,7 @@ theorem replay_in_user_mode {base : Addr} {P : Addr → Prop} {s out initial t :
           (op.step_agrees agrees inside) ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryFrame) (tick + 1) remaining (by simpa using ticks)
       rw [access]
-      exact ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame executed, after, finalAgree,
+      exact ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
         (stable.trans nextSystem).trans finalSystem, (kept.trans ordinaryFrame).trans finalFrame, finalRights⟩
 
 end Discv5.Imported.Secp256k1PointAffine.RISCV64

@@ -96,7 +96,7 @@ theorem Checked.run {P : Addr → Prop} {s out initial : CPU}
         ih (liveCode.after_step permit) nextView ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryFrame) remaining (by simpa using ticks)
       exact ⟨final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _)
-        projectedOp ran nextView nextFrame executed,
+        projectedOp ran nextView nextFrame effects executed,
         ((applyPeer_effects m peer).trans effects).trans rest, after, (stable.trans nextSystem).trans finalSystem,
         (kept.trans ordinaryFrame).trans finalFrame, finalRights⟩
 

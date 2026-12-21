@@ -14,7 +14,7 @@ open Crypto.ARM64.Imported (caller_outside_delta)
 open Crypto.P256.ModAdd.RISCV64 (readLimbs wordAt)
 open Crypto.P256.ModMul.RISCV64 (savedMemory saved_words savedStack)
 open Crypto.P256.ModPow.RISCV64 (read_limbs_of_agreement read_word_of_agreement)
-open Crypto.P256.PointLoad.RISCV64 (fieldRead fieldRun fieldCode)
+open Crypto.P256.PointLoad.RISCV64 (fieldRead fieldRun coreCode)
 open Crypto.P256.ModMul (Modulus)
 
 set_option maxRecDepth 18000
@@ -41,7 +41,7 @@ structure LocalResult (s u t : CPU) (site : Site) : Prop where
 attribute [local irreducible] Site.calledState Site.mulAfter
 
 private theorem mul_keeps (s : CPU) (r : Reg)
-    (test : (fieldCode .mul).all (fun i => !(i.registerTarget == some r)) = true) :
+    (test : (coreCode .mul).all (fun i => !(i.registerTarget == some r)) = true) :
     (fieldRun .mul s).reg r = s.reg r := by
   apply Crypto.AES128CTR.RISCV64.run_keeps_register
   intro i member touches

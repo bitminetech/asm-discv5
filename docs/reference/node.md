@@ -189,6 +189,18 @@ discv5_init(config, state) -> status
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `config`, `state`.
 
+### Proofs
+
+The [Lean reference](../../lean/Reference/Discv5Init.lean) describes the key
+check, entropy seed, initial record and publication. The two-run statements
+compare calls with the same public configuration, status, public key result,
+node ID and published record. The private key and entropy may differ.
+On failure the entire previous state is preserved.
+
+- [ARM64 expected statement](../../lean/Requirements/Discv5InitARM64.lean) for Linux, macOS and Windows.
+- [x86-64 expected statement](../../lean/Requirements/Discv5InitX86_64.lean) for Linux, macOS and Windows.
+- [RISC-V expected statement](../../lean/Requirements/Discv5InitRISCV64.lean) for Linux.
+
 ## Function `discv5_step`
 
 Runs the node on a list of events at a time, and writes the actions that follow.

@@ -41,7 +41,7 @@ theorem CallableEntry.inverse_local_observed {s u : CPU} {history : List (List A
     (pc : u.pc = s.pc + BitVec.ofNat 64 inverseSite.argumentOffset)
     (state : ScalarState s u) (baseBound : localWord s u 736 < order) :
     ∃ t events, Replay (images s.pc) u events t ∧ InverseResult s u t ∧
-      events.length ≤ (observations inverseSite.path u).length + Crypto.P256.ModPow.RISCV64.stepBound ∧ InverseTrace s u events := by
+      events.length ≤ (observations inverseSite.path u).length + Crypto.P256.ModPow.RISCV64.verifyStepBound ∧ InverseTrace s u events := by
   let c := inverseSite.calledState u
   obtain ⟨_, call⟩ := h.geometry.linked_child_entry inverseSite past pc
   have g := inverse_geometry state.stack state.orderPtr call
@@ -115,7 +115,7 @@ theorem CallableEntry.inverse_local {s u : CPU} {history : List (List Access)} (
     (pc : u.pc = s.pc + BitVec.ofNat 64 inverseSite.argumentOffset)
     (state : ScalarState s u) (baseBound : localWord s u 736 < order) :
     ∃ t events, Replay (images s.pc) u events t ∧ InverseResult s u t ∧
-      events.length ≤ (observations inverseSite.path u).length + Crypto.P256.ModPow.RISCV64.stepBound := by
+      events.length ≤ (observations inverseSite.path u).length + Crypto.P256.ModPow.RISCV64.verifyStepBound := by
   obtain ⟨t,events,replay,result,bound,_⟩ := h.inverse_local_observed curve past pc state baseBound
   exact ⟨t,events,replay,result,bound⟩
 
