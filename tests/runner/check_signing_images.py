@@ -11,6 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = runpy.run_path(str(ROOT / "tests/runner/check_byte_helper_images.py"))
+STEP_STACK = runpy.run_path(str(ROOT / "tests/runner/check_step_stack.py"))
 PIN = "8d5954e13d12a42427acdfe4004679ca1c569168"
 SIGN = "crypto_secp256k1_sign"
 CALLERS = (
@@ -1078,6 +1079,11 @@ def node_bindings(caller, target, record):
     yield f"example : {scope}.archiveBytes{fmt} = {raw} := by decide +kernel"
     for kind in ("node", "runner"):
         row = record[kind]
+        if caller == STEP:
+            profile = row["stack"]
+            frames = [tuple(x) for x in profile["frames"]]
+            yield (f"example : {scope}.stackProfile.calls = {frames} ∧ "
+                   f"{scope}.stackProfile.limit = {profile['peak']} := by decide +kernel")
         base, layout = int(row["address"], 16), row["layout"]
         yield f"example : {scope}.bytes .{layout} = {list(bytes.fromhex(row['bytes']))} := by decide +kernel"
         calls = {int(pc): binding for pc, binding in row["localBindings"].items()}
@@ -1124,6 +1130,11 @@ def node_receipts(build, expected, models, isa, verified, caller):
                                "callEncoding": encoding.hex()}
             record[kind] = {"sha256": row["executable"], "address": hex(pc), "length": size,
                             "bytes": code.hex(), "layout": owner["layout"], "localBindings": local}
+            if caller == STEP:
+                binary = build / target / (kind + (".exe" if system == "windows" else ""))
+                require(sha256(binary.read_bytes()).hexdigest() == row["executable"],
+                        f"{target}/{kind}: executable changed before stack analysis")
+                record[kind]["stack"] = STEP_STACK["stack_profile"](binary, isa, pc, calls)
         result[target] = record
     return result
 

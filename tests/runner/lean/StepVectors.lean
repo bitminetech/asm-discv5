@@ -1,9 +1,78 @@
+import ImportedProofs.Secp256k1Sign.RecordChangeSchedule
 import Reference.Discv5StepCommit
 import ImportedProofs.Secp256k1Sign.InitState
 import ImportedProofs.Secp256k1Sign.RecordChangeAction
 
 open Discv5
 open RecordBuild.Change (prepared actionByte)
+
+namespace RecordChangeFixture
+
+open Discv5.RecordBuild Discv5.RecordBuild.Change
+open EthLibIdentity.Cryptography.Secp256k1 (Fn ofBytesBE)
+
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 48000
+
+/-- A full table rejects a valid seventeenth key before signing. The
+    reference must retain the entire original input for every action cursor. -/
+def data : Input := ⟨37,(List.range 16).map fun j => ⟨[UInt8.ofNat (j+65)],[]⟩⟩
+def request : Request := .entry ⟨[81],[]⟩
+def word (q : BitVec 64) : BitVec 64 :=
+  if q = 0 then 48 else if q = 8 then 5 else if q = 16 then 1 else if q = 24 then 81 else 0
+def read (q : BitVec 64) : BitVec 8 := (word q).truncate 8
+
+def secret (k : UInt8) : Vector UInt8 32 := Vector.ofFn fun j => if j.val == 31 then k else 0
+
+theorem valid : Ordered data := by
+  unfold Ordered Input.Valid
+  simp only [data, List.length_map, List.length_range, List.mem_map, List.mem_range,
+    EntrySet.capacity]
+  constructor
+  · refine ⟨le_rfl,?_⟩
+    rintro _ ⟨j,_,rfl⟩
+    simp [EntrySet.Entry.Valid,EntrySet.keyCapacity,EntrySet.valueCapacity]
+  · rw [List.pairwise_map]
+    simp only [SetEndpoint.key_before]
+    decide +kernel
+
+theorem event : EventData read word 0 request := by
+  refine .entry rfl ?_ ⟨rfl,rfl,rfl,rfl⟩
+  unfold Request.Valid
+  exact ⟨⟨by decide,by decide,by decide⟩,by decide +kernel⟩
+
+theorem full_table : full data request.writes = true := by decide +kernel
+
+theorem witness :
+    Ordered data ∧ EventData read word 0 request ∧
+    (∀ j : Fin 6, ∀ i : Fin 8, read (BitVec.ofNat 64 (j.val*8 + i.val)) =
+      Action.littleByte (word (BitVec.ofNat 64 (j.val*8))) i.val) ∧
+    secret 1 ≠ secret 2 ∧
+    ofBytesBE (secret 1).toList = 1 ∧ ofBytesBE (secret 2).toList = 2 ∧
+    Release data request (secret 1) (secret 2) ∧
+    (∀ sk, route data request sk = .full ∧
+      (RecordChange.path request.endpoint (route data request sk)).filterMap RecordChange.Block.edge =
+        [.save,.entry,.restore]) ∧
+    (∀ (d : Fn) used, RecordChange.reference data d request.writes used = (data,none)) := by
+  refine ⟨valid,event,by decide +kernel,by decide +kernel,by decide +kernel,by decide +kernel,?_,?_,?_⟩
+  · intro h
+    rw [full_table] at h
+    contradiction
+  · intro sk
+    rw [route, full_table, if_pos rfl]
+    exact ⟨rfl,rfl⟩
+  · intro d used
+    unfold RecordChange.reference change
+    generalize h : SetEndpoint.update data.entries request.writes = out
+    have eq := full_table
+    unfold full at eq
+    rw [h] at eq
+    rcases out with ⟨b,es⟩
+    change b = true at eq
+    subst b
+    rfl
+
+end RecordChangeFixture
 
 private def le (n : Nat) : ByteArray :=
   ⟨Array.ofFn fun k : Fin 8 => UInt8.ofNat (n >>> (8*k.val))⟩

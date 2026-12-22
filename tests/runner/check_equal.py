@@ -852,7 +852,7 @@ def check_context(args, claims):
              ":(glob)lean/ImportedProofs/Secp256k1*/check_native.py",
              "lean/ImportedProofs/Discv5HKDFExtract/check-linked.py",
              ":(glob)lean/Proofs/Discv5DeriveKeys*.lean",
-             "tests/runner/check_signing_images.py", "tests/runner/lean/SigningImages.lean",
+             "tests/runner/check_step_stack.py", "tests/runner/check_signing_images.py", "tests/runner/lean/SigningImages.lean",
              "lean/Models/Discv5IDSign.lean", "lean/Models/Discv5IDSignArchive.lean",
              "lean/Models/Discv5RecordBuild.lean", "lean/Models/Discv5RecordChange.lean", "lean/Models/Discv5Init.lean",
              "lean/Models/Discv5OnWhoareyouImage.lean", "lean/Models/Discv5OnDatagramImage.lean",
@@ -1281,6 +1281,8 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                             f"Discv5.OnWhoareyou.{isa.upper()}.Example.witness"))
             targets.extend((f"ImportedProofs.Secp256k1Sign.DatagramEmptyInvocation{isa.upper()}",
                             f"Discv5.OnDatagram.{isa.upper()}.Example.witness"))
+            targets.extend((f"Equal.Discv5Step{isa.upper()}",
+                            f"Discv5.Step.{isa.upper()}.Example.paired_witness"))
             for theorem in ("decoded", "effect", "one_draw"):
                 targets.extend((draw, f"Discv5.OnWhoareyou.{isa.upper()}.{theorem}"))
             if isa == "riscv64":
@@ -2848,7 +2850,7 @@ def identity_support_plan(trusted, registered):
                                "ClockData", "Seed", "QueueData", "ClockKeep", "Restart", "Initialized", "Guarantees",
                                "Route", "SelectRoute", "DispatchData", "Arguments", "PeerData", "QueryData",
                                "ChangeData",
-                               "Tag", "Minimum", "Decisions", "Check", "CheckName", "Traversal"))
+                               "Tag", "Minimum", "Decisions", "Check", "CheckName", "Traversal", "Loans", "Depth", "Storage"))
     shared.update(f"ImportedProofs.Secp256k1Sign.Datagram{part}"
                   for part in ("Control", "Input", "Copy", "Fields", "Inbound", "Staging",
                                "Decoder", "Reset", "Decision", "Endpoint", "Storage",
@@ -2982,6 +2984,16 @@ def identity_support_plan(trusted, registered):
                                "NamedWalk", "NameScan", "CursorBlock", "CursorPieces", "FieldReads",
                                "VisitReads", "CursorData", "ReadWalk", "ReadSpan", "ReadScan",
                                "BudgetLog", "VisitBound", "NameLimit", "Report", "VisitCost", "ShortPair",
+                               "ScalarData", "BudgetData", "SaveRows", "OpeningRows", "BudgetView",
+                               "AdvanceRows", "Advances", "RestoreRows", "BoundaryRows", "RowLoan",
+                               "SurveyLoan", "FrameLoan", "BoundarySafe", "RouteData", "SetupData",
+                               "SetupRows", "CommitLoan", "IterationRows", "LoopLoan", "TailRows",
+                               "LocalTrace", "ShortTrace", "TimerVisit", "QueryVisit", "WakeVisit",
+                               "PeerVisit", "PacketCouple", "PacketJoint", "ChangeJoint", "CallPoint",
+                               "ChangePair", "QueryPair", "PeerPair", "HandlerPair",
+                               "EventJoint", "TourPair", "QueuePair", "TimerSite", "TailPair",
+                               "SharedWork", "Joint", "TotalCost", "ServiceCost", "Services",
+                               "Geometry", "CycleData", "BoundData",
                                "Issue", "Choice", "SelectPath", "RouteFetch", "Query", "Routed",
                                "Dispatch", "LoopFetch", "DispatchFetch"))
         if isa in ("x86_64", "riscv64"):

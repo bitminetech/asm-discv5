@@ -269,6 +269,30 @@ discv5_step(state, tick, events, scratch, actions) -> status
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6).
 - Argument order: `state`, `tick`, `events`, `scratch`, `actions`.
 
+### Proofs
+
+The Lean reference covers [validation](../../lean/Reference/Discv5StepValidation.lean),
+[event parsing](../../lean/Reference/Discv5StepEvents.lean),
+[dispatch](../../lean/Reference/Discv5StepDispatch.lean) and
+[publication](../../lean/Reference/Discv5StepCommit.lean). The caller supplies
+separate, mapped buffers and stack space, keeps scratch private and maintains
+the loader, access and ABI conditions at each reached service boundary.
+The two runs agree on public addresses, capacities, event bytes and clocks.
+They also agree on the public inputs and permitted disclosures of each
+service they reach. The key and entropy may differ. The comparison covers
+Step's instruction and memory traces and the paired service calls. Timing
+is measured by costs on the trace and excludes host scheduling.
+
+The [stack checker](../../tests/runner/check_step_stack.py) follows direct
+calls and branch paths in both linked programs. Its decoding of LLVM
+disassembly and accounting of stack adjustments are trusted. Lean checks
+the extracted caller depths and callee peaks against the
+[stack profile](../../lean/ImportedProofs/Secp256k1Sign/StepDepth.lean).
+
+- [ARM64 expected statement](../../lean/Requirements/Discv5StepARM64.lean) for Linux, macOS and Windows.
+- [x86-64 expected statement](../../lean/Requirements/Discv5StepX86_64.lean) for Linux, macOS and Windows.
+- [RISC-V expected statement](../../lean/Requirements/Discv5StepRISCV64.lean) for Linux.
+
 ## Function `discv5_random`
 
 Writes n bytes from the DRBG of the state.

@@ -132,6 +132,34 @@ class Reporting(unittest.TestCase):
         with self.assertRaises(ValueError):
             check([entries[0], (104, "R_RISCV_RVC_JUMP", ".restore"), *entries[2:]])
 
+    def test_step_stack_walk(self):
+        stack = check["IMPORTED"]["SIGN_CHECK"]["STEP_STACK"]
+        walk = stack["stack_profile"]
+        code = ("10: e8 0b 00 00 00\tcallq\t0x20 <service>\n15: c3\tretq\n"
+                "20: 48 83 ec 10\tsubq\t$16, %rsp # immediate\n"
+                "24: 48 83 c4 10\taddq\t$16, %rsp\n28: c3\tretq")
+        with patch("subprocess.check_output", return_value=code):
+            self.assertEqual(walk("node", "x86_64", 16, {0: 32}), {"peak": 32, "frames": [[8, 24]]})
+            with self.assertRaisesRegex(ValueError, "edges"):
+                walk("node", "x86_64", 16, {0: 34})
+        for body, reason in [
+                ("10: e8 fb ff ff ff\tcallq\t0x10", "recursive"),
+                ("10: ff d0\tcallq\t*%rax", "unresolved"),
+                ("10: 90\tnop", "no instruction"),
+                ("10: 89 c4\tmovl\t%eax, %esp", "stack adjustment"),
+                ("10: 50\tpushq\t%rax\n11: c3\tretq", "invalid return"),
+                ("10: 74 01\tje\t0x13\n12: 50\tpushq\t%rax\n13: 58\tpopq\t%rax\n14: c3\tretq",
+                 "conflicting depths")]:
+            with self.subTest(body=body), patch("subprocess.check_output", return_value=body):
+                with self.assertRaisesRegex(ValueError, reason):
+                    walk("runner", "x86_64", 16, {})
+        delta = stack["stack_delta"]
+        self.assertEqual(delta("arm64", "stp", "x29, x30, [sp, #-16]!", None), 16)
+        self.assertEqual(delta("arm64", "ldp", "x29, x30, [sp], #16", None), -16)
+        self.assertEqual(delta("riscv64", "add", "sp, sp, t0", -4096), 4096)
+        with self.assertRaises(ValueError):
+            delta("riscv64", "add", "sp, sp, t0", None)
+
     def test_step_binds_validation_reseed_handlers_and_final_calls(self):
         registered = check["read_claims"](ROOT)
         helper = check["IMPORTED"]["SIGN_CHECK"]
@@ -139,11 +167,10 @@ class Reporting(unittest.TestCase):
                     "discv5_lookup_start", "discv5_record_change", "discv5_timers", "discv5_wakeup"]
         for scope, isa in check["IDENTITY_SCOPES"].items():
             claim = helper["node_registration"](isa, helper["STEP"])
-            candidates = [c for c in registered if c["function"] != helper["STEP"]] + [claim]
-            ordered = check["proof_order"](check["scoped_claims"](candidates, scope))
+            ordered = check["proof_order"](check["scoped_claims"](registered, scope))
             (step, deps), = [(c, d) for c, d in ordered if c["function"] == "discv5_step"]
             self.assertEqual(claim, step)
-            self.assertNotIn(step, check["owned_claims"](candidates, isa))
+            self.assertNotIn(step, check["owned_claims"](registered, isa))
             self.assertIsNone(check["imported_call"](step))
             calls = step["localCalls"]
             self.assertEqual([c["function"] for c in calls], expected)
