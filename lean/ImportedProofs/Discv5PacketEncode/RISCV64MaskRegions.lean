@@ -30,6 +30,7 @@ theorem mask_regions (site : MaskSite l f link s) (w : Workspace l f i image)
     (grants : MaskGrants s.mem l f)
     (loaded : ∀ p, maskImage base p → image p)
     (constantValid : (constantRegion base).Valid)
+    (constantAligned : (constantRegion base).base.toNat % 8 = 2)
     (constants : ∀ p, (constantRegion base).Contains p → s.mem.canRead p 1 = true) :
     WrapperCallRegions base s 520 520 := by
   obtain ⟨key,iv,plain,masked,allocation⟩ := site.regions w.stack arch
@@ -97,7 +98,7 @@ theorem mask_regions (site : MaskSite l f link s) (w : Workspace l f i image)
     · exact fun p h => grants.stackWrite p (subframe.2 p h)
   obtain ⟨_,_,available,aligned⟩ := crypto_stack w.stack arch s site.stack
   have expand : WrapperExpandRegions base s := by
-    refine ⟨by omega,aligned,?_,?_,?_,?_,?_,constantValid,constants⟩
+    refine ⟨by omega,aligned,?_,?_,?_,?_,?_,constantValid,constantAligned,constants⟩
     · rw [allocation]; exact grants.stackRead
     · rw [allocation]; exact grants.stackWrite
     · rw [key]; exact keyIn.1
@@ -112,7 +113,7 @@ theorem mask_regions (site : MaskSite l f link s) (w : Workspace l f i image)
       have align : f.plain.base.toNat % 8 = 0 := w.stack.area_aligned 2
       change (24 + f.plain.base.toNat) % 2^64 % 8 = 0
       omega
-  refine ⟨entry,expand,xor,room,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  refine ⟨entry,expand,xor,room,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
   all_goals try rw [allocation]
   all_goals try rw [key]
   all_goals try rw [iv]
@@ -124,6 +125,7 @@ theorem mask_regions (site : MaskSite l f link s) (w : Workspace l f i image)
   · exact privateKey
   · exact privateIV
   · exact fun p h => notLiteral p (w.stack.ctr_area.2 p h.1) h.2
+  · exact fun p h => notLiteral p (maskIn.2 p h.1) h.2
   · exact w.stack.area_disjoint (j := 2) (k := 3) (by decide)
   · exact fun p h => notIV p (maskIn.2 p h.2) h.1
 

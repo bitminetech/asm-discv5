@@ -17,8 +17,8 @@ set_option maxHeartbeats 3500000
 
 /-- The linker's two Linux images use different text addresses. -/
 def handshakeAddress : LinkedImage → Addr
-  | .runner => 0x48d30
-  | .node => 0x44af0
+  | .runner => 0x48d10
+  | .node => 0x44ad0
 
 theorem handshake_link (linked : LinkedImage) :
     OnHandshake.RISCV64.childPC (handshakeAddress linked) .message_decrypt =

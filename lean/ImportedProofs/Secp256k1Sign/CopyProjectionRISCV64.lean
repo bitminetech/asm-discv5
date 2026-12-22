@@ -228,7 +228,10 @@ theorem CopyEdge.run_stage (copy : CopyEdge) {linked : LinkLayout} {base : Addr}
       cases r <;> first | rfl | exact False.elim (system.1 rfl) |
         exact False.elim (system.2.1 rfl) | cases system.2.2
     exact serial.trans stable
-  · exact (show RAMFrame ordinary m out from fun a apart => serialFrame _ (fun h => apart (owned a h))).trans peerFrame
+  · have present := (_root_.RISCV64.discv5_copy.equal.memorySafety _ _ _ _ _ entry ran).2.2.2.2.present
+    have ram : RAMFrame ordinary m out :=
+      ⟨fun a apart => serialFrame _ (fun h => apart (owned a h)),present⟩
+    exact ram.trans peerFrame
   · exact (show NativeEffects m out from ⟨kept.effects, kept.tags, kept.choice, kept.counter⟩).trans peerEffects
 
 end Discv5.IDSign.RISCV64

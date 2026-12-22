@@ -45,6 +45,7 @@ theorem load_be_fetch {base : Addr} {s : CPU} {m : RegisterMachine} {layout : Tr
     simp only [ip, BitVec.toNat_add, BitVec.toNat_ofNat]
     rw [Nat.mod_eq_of_lt (show site.offset < 2 ^ 64 by omega),
       Nat.mod_eq_of_lt (show base.toNat + site.offset < 2 ^ 64 by omega)]
+  have aligned : ip.toNat % 2 = 0 := by rw [ipNat]; omega
   have ipEven : Sail.BitVec.access ip 0 = 0#1 :=
     halfword_aligned_of_toNat ip (by rw [ipNat]; omega)
   have wordAlignment : is_aligned_vaddr (.Virtaddr ip) 4 = decide (site.offset % 4 = 0) := by
@@ -53,7 +54,7 @@ theorem load_be_fetch {base : Addr} {s : CPU} {m : RegisterMachine} {layout : Tr
     rw [modulo]
   have two : (fetch_bytes ip ip 2).run m =
       .ok (.FetchBytes_Success (imageHalf site.offset)) m := by
-    have ram := (authority ip 2 (.inl rfl) (grant _ 2 within2)).ordinary
+    have ram := (authority ip 2 (.inl rfl) aligned (grant _ 2 within2)).ordinary
     rw [← load_be_mapped_half loaded within2]
     exact fetch_bytes_from_RAM ip ram
   have fetchHi (h : site.offset + 4 ≤ Discv5.LoadBE.Image.riscv64Bytes.length) :
@@ -62,18 +63,21 @@ theorem load_be_fetch {base : Addr} {s : CPU} {m : RegisterMachine} {layout : Tr
     have upper : ip + 2#64 = base + BitVec.ofNat 64 (site.offset + 2) := by
       rw [BitVec.ofNat_add, ← BitVec.add_assoc]
     rw [upper, ← load_be_mapped_half loaded h]
-    exact fetch_bytes_from_RAM ip ((authority _ 2 (.inl rfl) (grant _ 2 h)).ordinary)
-  have fetchWord (h : site.offset + 4 ≤ Discv5.LoadBE.Image.riscv64Bytes.length) :
+    exact fetch_bytes_from_RAM ip ((authority _ 2 (.inl rfl)
+      (by rw [← upper]; exact Discv5.Reseed.RISCV64.nextHalfEven ip aligned) (grant _ 2 h)).ordinary)
+  have fetchWord (word : site.offset % 4 = 0) (h : site.offset + 4 ≤ Discv5.LoadBE.Image.riscv64Bytes.length) :
       (fetch_bytes ip ip 4).run m =
         .ok (.FetchBytes_Success (imageHalf (site.offset + 2) ++ imageHalf site.offset)) m := by
-    have ram := fetch_bytes_from_RAM ip (authority ip 4 (.inr rfl) (grant _ 4 h)).ordinary
+    have ram := fetch_bytes_from_RAM ip (authority ip 4 (.inr rfl) (by rw [ipNat]; omega) (grant _ 4 h)).ordinary
     rw [mappedBytes_four, load_be_mapped_half loaded within2] at ram
     have upper : ip + 2#64 = base + BitVec.ofNat 64 (site.offset + 2) := by
       rw [BitVec.ofNat_add, ← BitVec.add_assoc]
     rwa [upper, load_be_mapped_half loaded h] at ram
   have fetched := fetch_from_granules m ip (imageHalf site.offset) (imageHalf (site.offset + 2))
     (view.regs.pc.trans (congrArg some pc)) ipEven (run_currentlyEnabled_zca m profile.misa)
-    (fun yes => fetchWord (withinWord (by simpa [wordAlignment] using yes))) (fun _ => two)
+    (fun yes => by
+      have word : site.offset % 4 = 0 := by simpa [wordAlignment] using yes
+      exact fetchWord word (withinWord word)) (fun _ => two)
     (fun _ yes => fetchHi (withinBase yes))
   rwa [load_be_fetch_word member] at fetched
 

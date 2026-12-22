@@ -14,7 +14,7 @@ variable {base : Addr} {layout : TranslatedMemory} {ordinary : Addr → Prop}
 
 theorem MacRetired.window {s t : CPU} {e : List Access} {ast : instruction}
     (step : MacRetired base s e t ast) :
-    s.mem.canExec s.pc 4 = true ∧ ∃ op : Crypto.X25519.Invert.RISCV64.Op, e = op.accesses s := by
+    (s.pc.toNat % 2 = 0 ∧ s.mem.canExec s.pc 4 = true) ∧ ∃ op : Crypto.X25519.Invert.RISCV64.Op, e = op.accesses s := by
   cases step with
   | @localOp r op ast _ _ window _ =>
     exact ⟨window,.core (.core (.core (.core op))),rfl⟩
@@ -37,7 +37,7 @@ theorem MacTrace.protected_access
     intro e member a listed b actual
     rcases List.mem_cons.mp member with rfl | later
     · obtain ⟨exec,op,rfl⟩ := decoded.window
-      exact user_step_loan (op := op) seen fetch exec (owns _ List.mem_cons_self) listed actual
+      exact user_step_loan (op := op) seen fetch exec.1 exec.2 (owns _ List.mem_cons_self) listed actual
     · exact ih (fun u hu => owns u (List.mem_cons_of_mem _ hu)) e later a listed b actual
 
 theorem Trace.protected_access

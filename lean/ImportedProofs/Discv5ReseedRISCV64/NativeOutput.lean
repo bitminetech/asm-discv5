@@ -57,6 +57,6 @@ theorem nativeReseed_owned {layout : TranslatedMemory} {p : CopyLayout} {which :
   obtain ⟨final,out,run,view,pc,sp,saved,digest,system,frame⟩ :=
     nativeReseed_physical entry footprint.keyObserved
   exact ⟨final,out,run,view,pc,sp,saved,digest,system,
-    fun physical outside => frame physical (fun owned => outside (footprint.ownership physical owned))⟩
+    frame.widen footprint.ownership⟩
 
 end Discv5.Reseed.RISCV64

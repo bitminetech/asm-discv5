@@ -286,18 +286,21 @@ class Reporting(unittest.TestCase):
     def test_identity_vectors_require_local_record_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
-            paths = [base / name for name in ("handshake.bin", "init.bin", "step.bin")]
+            paths = [base / name for name in ("handshake.bin", "init.bin", "step.bin", "packet.bin")]
             args = SimpleNamespace(id_verify_vectors=paths[0], trusted=ROOT)
             for missing in paths:
                 for path in paths:
                     path.write_bytes(b"" if path == missing else b"x")
-                with self.assertRaisesRegex(ValueError, "nonempty handshake, init and step"):
+                with self.assertRaisesRegex(ValueError, "nonempty handshake, init, step and packet"):
                     check["check_identity_vectors"](args, "image", base / "lean", "lib")
             paths[-1].write_bytes(b"x")
             with patch("subprocess.run") as run:
                 check["check_identity_vectors"](args, "image", base / "lean", "lib")
-            run.assert_called_once()
-            self.assertEqual(run.call_args.args[0][-3:], list(map(str, paths)))
+            self.assertEqual(run.call_count, 2)
+            for call, name, files in zip(run.call_args_list, ("IDVerifyVectors", "DatagramVectors"),
+                                         (paths[:3], [paths[3], paths[2]])):
+                runner = ROOT / f"tests/runner/lean/{name}.lean"
+                self.assertEqual(call.args[0][-len(files)-1:], list(map(str, [runner, *files])))
 
     def test_init_requires_all_twelve_edges_in_identity_scope(self):
         registered = check["read_claims"](ROOT)

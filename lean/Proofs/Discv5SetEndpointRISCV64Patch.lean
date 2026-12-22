@@ -24,7 +24,17 @@ theorem patch_frame {p : Placement} {initial current : Machine} {base peer : Add
     Frame p (patchRAM initial peer byte) (patchRAM current peer byte) := by
   refine ⟨⟨?_,?_⟩,?_,frame.present⟩
   · exact ⟨frame.stable.1.registers,frame.stable.1.tags,frame.stable.1.effects,frame.stable.1.cycles,frame.stable.1.choices⟩
-  · exact fun a metadata => (patch_stable frame.stable outside.1).2 a metadata |>.trans ((RAMFrame.insert (s := initial) outside.1 byte a metadata).symm)
+  · constructor
+    · exact fun a metadata => (patch_stable frame.stable outside.1).2 a metadata |>.trans
+        ((RAMFrame.insert (s := initial) outside.1 byte a metadata).symm)
+    · intro a mapped
+      by_cases eq : a = peer
+      · subst a
+        rw [Discv5.StoreBE.RISCV64.patchRAM_at]
+        rfl
+      · have ne := fun h => eq (BitVec.eq_of_toNat_eq h)
+        rw [patchRAM_outside _ _ _ _ ne] at mapped ⊢
+        exact frame.stable.2.present a mapped
   · intro a notOwned
     by_cases eq : a = peer
     · subst a

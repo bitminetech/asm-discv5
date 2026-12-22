@@ -2,6 +2,7 @@ import Proofs.Discv5RLPBytesEthLib
 import Requirements.Discv5RLPBytesRISCV64
 import Proofs.Discv5RLPBytesRISCV64Replay
 import Proofs.Discv5CopyRISCV64Contract
+import Proofs.Discv5CopyRISCV64Mapped
 
 set_option linter.unusedSimpArgs false
 
@@ -550,7 +551,12 @@ private theorem memory_safety : requirements.memorySafety := by
   · intro addr outside
     rw [mem]
     exact patch_footprint addr outside
-  · intro phys metadata
+  · constructor
+    case present =>
+      intro a mapped
+      rw [mem]
+      exact Discv5.Copy.RISCV64.outputMemory_present _ _ _ _ _ mapped
+    intro phys metadata
     rw [mem]
     apply patch_footprint
     rintro ⟨i, hi, eq⟩

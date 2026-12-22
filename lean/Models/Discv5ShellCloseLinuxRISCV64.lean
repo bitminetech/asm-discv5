@@ -1,3 +1,4 @@
+import Models.RISCV64MetadataFrame
 import Models.Discv5ShellNowLinuxRISCV64Registers
 import Reference.Discv5ShellCloseLinux
 
@@ -79,7 +80,7 @@ structure Kept (s t : Machine) : Prop where
   choice : t.choiceState = s.choiceState
 
 def Stable (place : Placement) (base : Address) (initial live : Machine) : Prop :=
-  Kept initial live ∧ RAMFrame place.ordinary initial live ∧
+  Kept initial live ∧ MetadataFrame place.ordinary initial live ∧
     ∀ v, (code base).Contains v → live.mem[(place.backing v).toNat]? = initial.mem[(place.backing v).toNat]?
 
 structure LinuxBoundary (place : Placement) (base origin : Address) (initial : Machine) : Prop where

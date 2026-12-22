@@ -613,7 +613,7 @@ theorem find_call_granted {p : Placement} {s : Machine} {base : Address} (entry 
     | find call =>
       have limit := (checked.find.termination p before (childPC base .find) child).2 out _ call.1
       simpa [Discv5.CandidateFind.RISCV64.bound, Discv5.Reference.CandidateFind.capacity] using limit
-  obtain ⟨result, abi, outside⟩ := find_returns checked child executed
+  obtain ⟨result, abi, outside, metadata⟩ := find_returns checked child executed
   have bound : link before = resumePC base 58 := by
     unfold link
     rw [show before.regs.get? .x1 = some (resumePC base 58) from returnReg]
@@ -651,7 +651,7 @@ theorem find_call_granted {p : Placement} {s : Machine} {base : Address} (entry 
       exact entry.platform.backingSeparate x addr separate (.inr (.inl writeChild)) (.inr (.inl own)) alias.symm
     exact (outside _ apart).trans (congrArg (fun memory => memory[(p.physical addr).toNat]?) memBefore)
   refine ⟨_, out, ((((run.append branchRun).append first).append second).append jump).append step,
-    ⟨f.find entry abi.2.2.2 childStackFits outside, resume, abi.2.1.trans sp⟩, restore, ?_, ?_,
+    ⟨f.find entry abi.2.2.2 childStackFits outside metadata, resume, abi.2.1.trans sp⟩, restore, ?_, ?_,
     ⟨before, memBefore, callA0, callA1, result, ?_⟩, ?_, ?_⟩
   · exact (abi.2.2.1 2 (by decide)).trans (by
       simpa [savedGpr, before, c, b, a, jumpTo, writeAdvance, prepared, enterChild, Gpr.write,

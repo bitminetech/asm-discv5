@@ -40,7 +40,7 @@ theorem enterChild_peer {layout : TranslatedMemory} {ordinary : Addr → Prop}
   obtain ⟨fetch,_⟩ := platform.ram _ s (ready.trans system) perms (metadata.trans peerFrame) projected
   obtain ⟨out,ran,after,kept,_,frame,effects⟩ := enterChild which child base atSite loaded projected
     (platform.native _ (ready.trans system)) fetch executable even evenDest
-  have allowed := grantLocalFetches (call_site_linked which child).1 loaded atSite fetch executable
+  have allowed := grantLocalFetches (call_site_linked which child).1 loaded atSite fetch executable even
   exact ⟨out,⟨.cons ran frame (.nil out),effects,⟨s,atSite,projected,allowed⟩⟩,after,system.trans kept,
     peerFrame.trans (frame_widen frame platform.ownsOrdinary)⟩
 

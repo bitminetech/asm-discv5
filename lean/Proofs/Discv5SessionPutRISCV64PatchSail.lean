@@ -139,7 +139,17 @@ theorem ObserveFrame.patch_peer {p : Placement} {s t : Machine} {base phys : Add
     ObserveFrame p (patchRAM s phys value) (patchRAM t phys value) := by
   refine ⟨⟨?_, ?_⟩, ?_, frame.present⟩
   · exact ⟨frame.1.1.registers, frame.1.1.tags, frame.1.1.effects, frame.1.1.cycles, frame.1.1.nondeterminism⟩
-  · intro index outside
+  · constructor
+    case present =>
+      intro index mapped
+      by_cases eq : index = phys
+      · subst index
+        rw [Discv5.Copy.RISCV64.patchRAM_at]
+        rfl
+      · have ne := fun h => eq (BitVec.eq_of_toNat_eq h)
+        rw [Discv5.Copy.RISCV64.patchRAM_outside _ _ _ _ ne] at mapped ⊢
+        exact frame.1.2.present index mapped
+    intro index outside
     have patchOutside : index.toNat ≠ phys.toNat := by
       intro eq
       exact outside ((BitVec.eq_of_toNat_eq eq).symm ▸ peer.ordinary)

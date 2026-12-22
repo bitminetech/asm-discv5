@@ -1,3 +1,4 @@
+import Models.RISCV64MetadataFrame
 import Models.Discv5ShellNowLinuxRISCV64
 import Models.Discv5LoadBERISCV64Replay
 import Models.Discv5ENREndpointRISCV64RAM
@@ -48,7 +49,7 @@ def Owned (place : Placement) (stack a : Address) : Prop :=
   ∃ v, (timespec stack).Contains v ∧ place.backing v = a
 
 def Stable (place : Placement) (base : Address) (initial live : Machine) : Prop :=
-  Kept initial live ∧ RAMFrame place.ordinary initial live ∧
+  Kept initial live ∧ MetadataFrame place.ordinary initial live ∧
     ∀ v, (code base).Contains v → live.mem[(place.backing v).toNat]? = initial.mem[(place.backing v).toNat]?
 
 def stackView (place : Placement) (s : Machine) : LinuxMapping :=

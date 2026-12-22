@@ -48,7 +48,7 @@ theorem parse_rule (o : Start l i d code initial)
   have guardA := Guard.follow guard stepA.mem
   have target : (listOriginState initial.pc i.query.offset s).readReg64 (.gpr 19) = field l i.query := arg
   have baseAddr : (listOriginState initial.pc i.query.offset s).readReg64 (.gpr 27) = origin l i.query := by
-    change (s.readReg64 (.gpr 28)+23776#64)+i.query.offset = _
+    change (s.readReg64 (.gpr 28)+23776#64) + i.query.offset = _
     rw [h.work]; rfl
   have spanAt : (listOriginState initial.pc i.query.offset s).readReg64 (.gpr 19) + 24#64 = field l i.query+24#64 := by rw [target]
   have spanWord : (listOriginState initial.pc i.query.offset s).mem.read64 (field l i.query+24#64) = (num (1+childrenRecords xs)) := by

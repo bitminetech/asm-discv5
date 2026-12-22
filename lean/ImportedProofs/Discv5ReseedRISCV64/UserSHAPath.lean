@@ -14,8 +14,19 @@ set_option maxRecDepth 30000
 set_option maxHeartbeats 20000000
 
 def FetchAuthority (layout : TranslatedMemory) (m : RegisterMachine) (s : CPU) : Prop :=
-  ∀ a n, (n = 2 ∨ n = 4) → s.mem.canExec a n = true →
+  ∀ a n, (n = 2 ∨ n = 4) → a.toNat % n = 0 → s.mem.canExec a n = true →
     VirtualRead layout m s.mem a n (.InstructionFetch ())
+
+theorem nextHalfEven (pc : Addr) (h : pc.toNat % 2 = 0) :
+    (pc + 2#64).toNat % 2 = 0 := by
+  rw [BitVec.toNat_add]
+  change (pc.toNat + 2) % 2^64 % 2 = 0
+  omega
+
+theorem wordEven (pc : Addr) (h : is_aligned_vaddr (.Virtaddr pc) 4 = true) :
+    pc.toNat % 4 = 0 := by
+  rw [Discv5.RISCV64.LinuxRAM.word_aligned_of_toNat] at h
+  exact of_decide_eq_true h
 
 theorem subExec (mem : Memory) (pc : Addr) (exec : mem.canExec pc 4 = true)
     (offset : Nat) (bound : offset + 2 ≤ 4) :
@@ -30,15 +41,23 @@ theorem fetchVirtual (layout : TranslatedMemory) (m : RegisterMachine) (s : CPU)
     (authority : FetchAuthority layout m s) (half : Sail.BitVec.access s.pc 0 = 0#1)
     (executable : s.mem.canExec s.pc 4 = true) :
     (fetch ()).run m = .ok (instructionBits s.mem s.pc) m := by
+  have even : s.pc.toNat % 2 = 0 := by
+    change BitVec.ofBool (s.pc.getLsbD 0) = 0#1 at half
+    apply Nat.mod_two_eq_zero_iff_testBit_zero.mpr
+    change s.pc.getLsbD 0 = false
+    cases h : s.pc.getLsbD 0
+    · rfl
+    · rw [h] at half
+      contradiction
   apply fetch_of_granules m s.mem s.pc view.regs.pc half compressed
-  · intro _
-    have grants := authority s.pc 4 (.inr rfl) executable
+  · intro aligned
+    have grants := authority s.pc 4 (.inr rfl) (wordEven _ aligned) executable
     rw [fetch_bytes_from_RAM s.pc grants.ordinary, readView_bytes, readValue_four, BitVec.setWidth_eq]
   · intro _
-    have grants := authority s.pc 2 (.inl rfl) (by simpa using subExec s.mem s.pc executable 0 (by decide))
+    have grants := authority s.pc 2 (.inl rfl) even (by simpa using subExec s.mem s.pc executable 0 (by decide))
     rw [fetch_bytes_from_RAM s.pc grants.ordinary, readView_bytes, readValue_two, BitVec.setWidth_eq]
   · intro _ _
-    have grants := authority (s.pc + 2#64) 2 (.inl rfl) (subExec s.mem s.pc executable 2 (by decide))
+    have grants := authority (s.pc + 2#64) 2 (.inl rfl) (nextHalfEven _ even) (subExec s.mem s.pc executable 2 (by decide))
     rw [fetch_bytes_from_RAM s.pc grants.ordinary, readView_bytes, readValue_two, BitVec.setWidth_eq]
 
 theorem pathFetchPermission {base pc : Addr} {m : Memory} {i : Instruction}

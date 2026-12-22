@@ -13,7 +13,7 @@ open Discv5.LoadBE.RISCV64 (Machine)
 private theorem patch_preserves {place : Placement} {initial s : Machine} {a : Address}
     (b : BitVec 8) (peer : Peer place initial a) :
     Stable place (pc initial) (source initial) s (patch s a b) := by
-  refine ⟨⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩, RAMFrame.insert peer.1 _, ?_⟩
+  refine ⟨⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩, MetadataFrame.insert peer.1 _, ?_⟩
   intro v borrowed
   have apart : (place.backing v).toNat ≠ a.toNat :=
     fun eq => peer.2.1 v borrowed (BitVec.eq_of_toNat_eq eq)

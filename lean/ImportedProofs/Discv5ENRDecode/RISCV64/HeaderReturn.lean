@@ -71,7 +71,7 @@ theorem Mapping.execute (g : Mapping layout ram p linked start s)
   have path := paths peers ticks
   have owned := g.frame a small entry complete
   have stable : RAMFrame ram m serial :=
-    fun x h => owned x (fun hit => h (env.platform.ownsOrdinary x hit))
+    owned.widen env.platform.ownsOrdinary
   have safe := (_root_.RISCV64.discv5_rlp_header.equal.memorySafety _ _ _ _ _ entry complete).1
   obtain ⟨ret, _, _, k⟩ := _root_.RISCV64.discv5_rlp_header.equal.abi _ _ _ _ _ entry complete
   have effects : NativeEffects m serial := ⟨k.effects, k.tags, k.choice, k.counter⟩

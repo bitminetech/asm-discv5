@@ -21,7 +21,7 @@ theorem hash_local_within {layout : TranslatedMemory} {ordinary : Addr → Prop}
     intro a member
     rcases List.mem_append.mp member with head | suffix
     · rcases List.mem_append.mp head with instruction | memory
-      · exact observation_within (grantFetches fetch atSite.executable (long_instruction_scalar atSite.bits)
+      · exact observation_within (grantFetches fetch atSite.executable atSite.even (long_instruction_scalar atSite.bits)
           a instruction)
       · exact observation_within (grantData atSite.valid data atSite.data a memory)
     · exact ih a suffix

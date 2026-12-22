@@ -1,3 +1,4 @@
+import Proofs.Discv5StoreBERISCV64Mapped
 import Proofs.Discv5RLPUIntEthLib
 import Requirements.Discv5RLPUIntRISCV64
 import Proofs.Discv5RLPUIntRISCV64Replay
@@ -421,7 +422,12 @@ private theorem memory_safety : requirements.memorySafety := by
   · intro addr outside
     rw [mem]
     exact patch_footprint addr outside
-  · intro phys metadata
+  · constructor
+    case present =>
+      intro a mapped
+      rw [mem]
+      exact Discv5.StoreBE.RISCV64.outputMemory_present _ _ _ _ _ mapped
+    intro phys metadata
     rw [mem]
     apply patch_footprint
     rintro ⟨i, hi, eq⟩

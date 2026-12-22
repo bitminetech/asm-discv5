@@ -154,7 +154,7 @@ theorem equal_entry {p : Placement} {s t : Machine} {base a b : Address}
     · intro u same
       have profile := entry.platform.profile u (stable u same).1
       exact ⟨profile.1, profile.2.1⟩
-    · intro u same addr width sizes span
+    · intro u same addr width sizes span _
       have ordinary := entry.platform.fetchRam u (stable u same) addr width sizes
         ⟨childCode base .equal, child_code_listed base .equal, span⟩
       have equalMapping : view p u = view p t := by simp [view, same.memory]

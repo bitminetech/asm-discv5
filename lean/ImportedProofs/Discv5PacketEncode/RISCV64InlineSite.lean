@@ -77,10 +77,7 @@ theorem Editing.ambient (edit : Editing p owned s t)
     let q := put u .nextPC pc
     have write : Ambient p q (patchRAM q (p.physical addr) v) := by
       refine ⟨fun _ _ => rfl,rfl,rfl,fun h => h,?_,rfl,rfl,rfl,rfl⟩
-      intro b outside
-      apply StoreBE.RISCV64.patchRAM_outside
-      intro equal
-      exact outside (BitVec.eq_of_toNat_eq equal ▸ ordinary addr safe)
+      exact RAMFrame.insert (s := q) (ordinary addr safe) v
     exact ((ih.put_reg .nextPC pc (by decide)).trans write).put_reg .PC pc (by decide)
 
 structure InlineSite (linked : LinkedImage) (p : Placement) (base stop : Address)

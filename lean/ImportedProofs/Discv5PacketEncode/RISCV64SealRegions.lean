@@ -33,10 +33,11 @@ theorem mask_placement {s : Crypto.RISCV64.CPU} {image : BitVec 64 → Prop} {li
     (grants : MaskGrants s.mem l f)
     (loaded : ∀ p, maskImage base p → image p)
     (constantValid : (constantRegion base).Valid)
+    (constantAligned : (constantRegion base).base.toNat % 8 = 2)
     (constants : ∀ p, (constantRegion base).Contains p → s.mem.canRead p 1 = true)
     (host : MaskHost base s) :
     ∃ placed : MaskPlacement base s, placed.platform = host.platform :=
-  ⟨⟨mask_regions site w arch sizes data grants loaded constantValid constants,
+  ⟨⟨mask_regions site w arch sizes data grants loaded constantValid constantAligned constants,
    host.pc,host.aligned,host.link,host.code,host.executable,host.literals,host.permissions,host.platform⟩,rfl⟩
 
 end Mask

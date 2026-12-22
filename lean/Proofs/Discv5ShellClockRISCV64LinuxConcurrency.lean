@@ -9,7 +9,7 @@ open Discv5.ShellNow.LinuxRISCV64 (ClockCompletion)
 
 theorem peer_stable {p : Placement} {s : Machine} {a : Address} (peer : Peer p s a) (b : BitVec 8) :
     Stable p (pc s) s (patch s a b) := by
-  refine ⟨⟨⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩, RAMFrame.insert peer.1 _⟩, ?_⟩
+  refine ⟨⟨⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩, MetadataFrame.insert peer.1 _⟩, ?_⟩
   intro v pinned
   have different : a.toNat ≠ (p.backing v).toNat :=
     fun eq => peer.2.1 v pinned (BitVec.eq_of_toNat_eq eq.symm)

@@ -30,7 +30,9 @@ theorem find_serial {layout : TranslatedMemory} {p : Placement} {base : Addr} {m
   refine ⟨final, trace, completed,
     _root_.RISCV64.discv5_node_find.equal.reference p m final base trace grant.entry completed,
     _root_.RISCV64.discv5_node_find.equal.abi p m final base trace grant.entry completed, allowed,
-    fun a exterior => outside a (fun inside => exterior (grant.owned a inside)), ?_, bounded⟩
+    ⟨fun a exterior => outside a (fun inside => exterior (grant.owned a inside)),
+      (Discv5.NodeFind.RISCV64.verified_completed _root_.RISCV64.discv5_equal.equal grant.entry completed).1.frame.stable.2.present⟩,
+    ?_, bounded⟩
   intro a retained
   classical
   by_cases seen : layout.observed a

@@ -99,7 +99,7 @@ theorem actual_fetch {place : Placement} {s t : Machine} {base : Address} {site 
       .ok (.FetchBytes_Success (fetchHalf live base site.offset)) t := by
     rw [← half_loaded loaded]
     exact fetch_bytes_from_RAM ip (entry.platform.fetchRam t frame.stable ip 2 (.inl rfl)
-      (.inl (body_span entry.callerValid (by omega)))).ordinary
+      (.inl (body_span entry.callerValid (by omega))) (by rw [ipNat]; omega)).ordinary
   have upper : ip + 2#64 = base + BitVec.ofNat 64 (site.offset + 2) := by
     rw [BitVec.ofNat_add, ← BitVec.add_assoc]
   have needsUpper (h : isRVC (fetchHalf live base site.offset) = false) : site.encoding.width = 4 := by
@@ -114,7 +114,10 @@ theorem actual_fetch {place : Placement} {s t : Machine} {base : Address} {site 
       .ok (.FetchBytes_Success (fetchHalf live base (site.offset + 2))) t := by
     rw [upper, ← half_loaded loaded]
     exact fetch_bytes_from_RAM ip (entry.platform.fetchRam t frame.stable _ 2 (.inl rfl)
-      (.inl (body_span entry.callerValid (by have := within4 (.inr (needsUpper needs)); omega)))).ordinary
+      (.inl (body_span entry.callerValid (by have := within4 (.inr (needsUpper needs)); omega))) (by
+        rw [← upper, BitVec.toNat_add, ipNat]
+        change (base.toNat + site.offset + 2) % 2^64 % 2 = 0
+        omega)).ordinary
   have four (aligned : is_aligned_vaddr (.Virtaddr ip) 4 = true) : (fetch_bytes ip ip 4).run t =
       .ok (.FetchBytes_Success (fetchHalf live base (site.offset + 2) ++ fetchHalf live base site.offset)) t := by
     have a : ip.toNat % 4 = 0 := by
@@ -122,7 +125,7 @@ theorem actual_fetch {place : Placement} {s t : Machine} {base : Address} {site 
       exact of_decide_eq_true aligned
     have o : site.offset % 4 = 0 := by omega
     have ram := fetch_bytes_from_RAM ip (entry.platform.fetchRam t frame.stable ip 4 (.inr rfl)
-      (.inl (body_span entry.callerValid (within4 (.inl o))))).ordinary
+      (.inl (body_span entry.callerValid (within4 (.inl o)))) a).ordinary
     rw [mappedBytes_four, half_loaded loaded] at ram
     rwa [upper, half_loaded loaded] at ram
   have result := fetch_from_granules t ip (fetchHalf live base site.offset) (fetchHalf live base (site.offset + 2))

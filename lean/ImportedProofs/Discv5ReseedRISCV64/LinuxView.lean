@@ -123,6 +123,14 @@ theorem NativeWrite.frame (layout : TranslatedMemory) (m : RegisterMachine)
     (virtual physical : Addr) (w : Width) (value : Addr)
     (span : layout.StoreSpan virtual physical w.bytes) :
     RAMFrame layout.owned m (NativeWrite m physical value w) := by
+  constructor
+  case present =>
+    intro p h
+    cases w
+    · exact (RAMFrame.insert (s := m) (a := physical) (ordinary := fun _ => True)
+        trivial (value.setWidth 8)).present p h
+    · exact ENREndpoint.RISCV64.writeRAM_present m physical 4 (value.setWidth 32) p h
+    · exact ENREndpoint.RISCV64.writeRAM_present m physical 8 value p h
   intro p kept
   have outside : ∀ i < w.bytes, p ≠ physical + BitVec.ofNat 64 i :=
     fun i h same => kept (same ▸ span.ownedBytes i h)

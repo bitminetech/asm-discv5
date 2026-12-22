@@ -51,11 +51,11 @@ inductive MacRetired (base : Addr) (s : CPU) : List Access → CPU → instructi
       (member : r ∈ localBodies)
       (fetched : r.fetch (Crypto.HMACSHA256.RISCV64.decodeAt r) Crypto.HMACSHA256.RISCV64.Op.width
         (routineAddress base r) s.pc s.mem.read8 = some op)
-      (window : s.mem.canExec s.pc 4 = true)
+      (window : s.pc.toNat % 2 = 0 ∧ s.mem.canExec s.pc 4 = true)
       (decode : hmacInstruction (op.width,ast) = some op) :
       MacRetired base s (op.accesses s) (op.step s) ast
   | digest {i : Instruction} {ast}
-      (fetch : fetched (shaAddress base) s = some i) (window : s.mem.canExec s.pc 4 = true)
+      (fetch : fetched (shaAddress base) s = some i) (window : s.pc.toNat % 2 = 0 ∧ s.mem.canExec s.pc 4 = true)
       (decode : scalarOp ast = some i.op) :
       MacRetired base s (i.observations s) (i.step s) ast
 
@@ -79,7 +79,9 @@ private theorem local_retired {r : Crypto.HMACSHA256.Routine} {op : Crypto.HMACS
   have active : linkedCode base s.pc := by simpa using pc
   obtain ⟨ast,out,run,projection,after,system,frame,effects,window⟩ :=
     mac_step member found allowed active code.localExec view profile (later _) fetch (data _)
-  exact ⟨ast,out,.localOp member found window projection,run,after,system,frame,effects⟩
+  have perm := List.all_eq_true.mp allowed (.fetch s.pc op.width) List.mem_cons_self
+  simp only [Access.permitted,Bool.and_eq_true,beq_iff_eq] at perm
+  exact ⟨ast,out,.localOp member found ⟨perm.1,window⟩ projection,run,after,system,frame,effects⟩
 
 private theorem sha_case {returned : Bool} {s next : CPU} {event} {addr : Addr}
     (checked : checkedStep addr s = some (next,event,returned)) :
@@ -110,7 +112,7 @@ private theorem digest_retired {returned : Bool} {s next : CPU} {event} {m : Reg
   obtain ⟨ast,out,run,projection,after,system,frame,effects⟩ :=
     sha_retired (i := i) view profile (later i.bytes) fetch (data i.bytes) code.shaLoaded
       decoded fits aligned code.shaExec rights
-  exact ⟨ast,out,MacRetired.digest parsed (pathFetchPermission decoded fits aligned code.shaExec).2 projection,run,after,system,frame,effects⟩
+  exact ⟨ast,out,MacRetired.digest parsed (pathFetchPermission decoded fits aligned code.shaExec) projection,run,after,system,frame,effects⟩
 
 theorem mac_retired {s next : CPU} {event} {m : RegisterMachine}
     (step : ProgramStep base s event next) (code : EntrySailText base s)

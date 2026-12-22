@@ -1,3 +1,4 @@
+import Models.RISCV64MetadataFrame
 import Requirements.Discv5ShellReceiveRISCV64LinuxNative
 
 noncomputable section
@@ -20,7 +21,7 @@ def WritableBacking (place : Placement) (owner : Machine) (physical : Address) :
 
 def RuntimeStable (place : Placement) (entry current : Machine) : Prop :=
   current.regs.get? .cur_privilege = entry.regs.get? .cur_privilege ∧
-  current.tags = entry.tags ∧ RAMFrame place.ordinary entry current
+  current.tags = entry.tags ∧ MetadataFrame place.ordinary entry current
 
 def Frame (place : Placement) (entry current : Machine) : Prop :=
   RuntimeStable place entry current ∧

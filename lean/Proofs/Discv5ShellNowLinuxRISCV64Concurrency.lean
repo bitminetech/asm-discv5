@@ -7,7 +7,7 @@ open Discv5.LoadBE.RISCV64 (Machine)
 
 theorem patch_stable {place : Placement} {initial s : Machine} {a : Address}
     (peer : Peer place initial a) (b : BitVec 8) : Stable place (pc initial) s (patch s a b) := by
-  refine ⟨⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩, RAMFrame.insert peer.1 _, ?_⟩
+  refine ⟨⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩, MetadataFrame.insert peer.1 _, ?_⟩
   intro v pinned
   have different : a.toNat ≠ (place.backing v).toNat :=
     fun eq => peer.2.1 v pinned (BitVec.eq_of_toNat_eq eq.symm)

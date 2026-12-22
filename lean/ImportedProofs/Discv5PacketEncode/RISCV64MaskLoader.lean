@@ -27,6 +27,7 @@ structure MaskLoader (base : Addr) (s : CPU) : Prop where
   literals : CtrLiteralsLoaded base s.mem
   fetch : ∀ r : CtrRoutine, s.mem.canExec (r.address base) (byteLength r.bytes + 2) = true
   constants : (constantRegion base).Valid
+  constantAligned : (constantRegion base).base.toNat % 8 = 2
   readable : ∀ p, (constantRegion base).Contains p → s.mem.canRead p 1 = true
 
 theorem mask_loaded {l : Layout} {f : Discv5.PacketEncode.Frame}
@@ -43,6 +44,7 @@ theorem mask_loaded {l : Layout} {f : Discv5.PacketEncode.Frame}
     images.literals,
     images.fetch,
     images.constants,
+    images.constantAligned,
     images.readable⟩
 
 end Discv5.PacketEncode.RISCV64

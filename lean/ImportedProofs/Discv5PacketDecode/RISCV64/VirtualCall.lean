@@ -73,7 +73,7 @@ theorem enter_actual_child {layout : TranslatedMemory} {m : RegisterMachine} {s 
   · intro a seen
     rw [mem]
     exact view.ram a seen
-  · apply grantFetches authority executable
+  · apply grantFetches authority executable even
     intro _
     cases shape : found.encoding with
     | compressed low => simp [shape, Encoding.width] at width

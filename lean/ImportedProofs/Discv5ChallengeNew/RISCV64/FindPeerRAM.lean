@@ -40,6 +40,16 @@ theorem find_frame_patch_both {p : Placement} {initial m : RegisterMachine} {phy
   have kept : Kept (patchRAM initial phys byte) (patchRAM m phys byte) :=
     ⟨same.registers, same.tags, same.effects, same.cycles, same.nondeterminism⟩
   have exterior : RAMFrame p.ordinary (patchRAM initial phys byte) (patchRAM m phys byte) := by
+    constructor
+    case present =>
+      intro a h
+      by_cases sameAddr : a = phys
+      · subst a
+        rw [Discv5.StoreBE.RISCV64.patchRAM_at]
+        rfl
+      · have ne := fun h => sameAddr (BitVec.eq_of_toNat_eq h)
+        rw [Discv5.StoreBE.RISCV64.patchRAM_outside _ _ _ _ ne] at h ⊢
+        exact frame.stable.2.present a h
     intro a notRAM
     exact ((find_patch_stable frame.stable ram byte).2 a notRAM).trans
       ((RAMFrame.insert (s := initial) ram byte) a notRAM).symm

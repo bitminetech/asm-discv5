@@ -62,13 +62,14 @@ theorem DigestWindow.atBody (window : DigestWindow base s) {r : Routine}
   exact window_at (window.calls r linked) (by omega)
 
 theorem DigestWindow.authority (window : DigestWindow base s)
-    (live : Live w m s) : LocalTextAuthority base w.memory m s := by
+    (live : Live w m s) (even : s.pc.toNat % 2 = 0) : LocalTextAuthority base w.memory m s := by
   intro r op linked fetched
   have grant := (w.platform.ram _ _ live.system live.rights live.frame live.view).1
   have exec := window.atBody linked fetched
-  exact ⟨fun _ => grant _ _ (.inr rfl) exec,
-    fun _ => grant _ _ (.inl rfl) (by simpa using subExec _ _ exec 0 (by decide)),
-    fun _ _ => grant _ _ (.inl rfl) (subExec _ _ exec 2 (by decide))⟩
+  exact ⟨fun h => grant _ _ (.inr rfl) (by
+      simpa [Discv5.RISCV64.LinuxRAM.word_aligned_of_toNat] using h) exec,
+    fun _ => grant _ _ (.inl rfl) even (by simpa using subExec _ _ exec 0 (by decide)),
+    fun _ _ => grant _ _ (.inl rfl) (Reseed.RISCV64.nextHalfEven _ even) (subExec _ _ exec 2 (by decide))⟩
 
 private theorem scalar_pc (i : Instruction) (s : CPU) :
     ∀ p n, Access.fetch p n ∈ i.observations s → p = s.pc := by
@@ -99,13 +100,17 @@ private theorem sha_event {b : Addr} {event : List Access} {ret : Bool}
 theorem DigestWindow.grants (window : DigestWindow base s)
     (code : ShaCode (shaAddress base) s.mem) {event : List Access}
     (step : ProgramStep base s event t) :
-    s.mem.canExec s.pc 4 = true ∧ (∀ p n, Access.fetch p n ∈ event → p = s.pc) ∧
+    s.pc.toNat % 2 = 0 ∧ s.mem.canExec s.pc 4 = true ∧ (∀ p n, Access.fetch p n ∈ event → p = s.pc) ∧
       event.all (Access.permitted s.mem) = true := by
   cases step with
-  | hmac linked fetched permit => exact ⟨window.atBody linked fetched, hmac_pc _ _, permit⟩
+  | hmac linked fetched permit =>
+    have grant := List.all_eq_true.mp permit _ (List.mem_cons_self ..)
+    exact ⟨beq_iff_eq.mp (Bool.and_eq_true_iff.mp grant).1,
+      window.atBody linked fetched, hmac_pc _ _, permit⟩
   | sha checked =>
     obtain ⟨i, dec, _⟩ := sha_checked checked code
-    have fit := (decodeAt_range dec).2
-    exact ⟨window_at window.sha (Nat.le_trans (Nat.le_add_right _ _) fit), sha_event checked⟩
+    obtain ⟨even,exec⟩ := Reseed.RISCV64.pathFetchPermission dec code.valid code.aligned
+      (window.text code).executable
+    exact ⟨even,exec,sha_event checked⟩
 
 end Discv5.DeriveKeys.RISCV64

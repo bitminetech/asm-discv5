@@ -611,7 +611,7 @@ theorem first_find_witness {p : Placement} {s : Machine} {base : Address}
   have child := find_entry entry frame pc callA0 callA1 sp returnReg
     (lookup_count_before_find entry memBefore callA0) savedBefore
   obtain ⟨out, trace, executed, _⟩ := child_terminates (base := base) checked_callees .find p child
-  obtain ⟨result, abi, outside⟩ := find_returns checked_callees child executed
+  obtain ⟨result, abi, outside, metadata⟩ := find_returns checked_callees child executed
   have bound : link before = resumePC base 58 := by
     unfold link
     rw [show before.regs.get? .x1 = some (resumePC base 58) from returnReg]
@@ -674,7 +674,7 @@ theorem first_find_witness {p : Placement} {s : Machine} {base : Address}
     have ev25 (x : Machine) := setup_register_event_public x s base 25 (by decide)
     refine ⟨eqBefore, eqAfter, before, out, eqEvents, _, eqEntry, eqCall, eqPC, eqLink, eqA, eqB, eqN,
       child, call, frame, memBefore, callA0, callA1, sp, returnReg,
-      ⟨frame.find entry abi.2.2.2 childStackFits outside, resume, abi.2.1.trans sp⟩, restore, keptLookup, keptNode, table, result, ?_⟩
+      ⟨frame.find entry abi.2.2.2 childStackFits outside metadata, resume, abi.2.1.trans sp⟩, restore, keptLookup, keptNode, table, result, ?_⟩
     simpa only [List.append_assoc, List.cons_append, List.nil_append, List.append_nil, ev22, ev23, ev24, ev25] using joined
 
 

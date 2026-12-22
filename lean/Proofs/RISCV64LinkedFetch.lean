@@ -68,11 +68,11 @@ set_option maxHeartbeats 1500000 in
 /-- Prove a live Sail fetch at a reviewed site. A compressed instruction may
   share a granule with bytes beyond the symbol. Those bytes are granted by the
   executable extent and have no effect on the decoder result. -/
-theorem fetch_site {mapping : LinuxMapping} {s : Machine} {base : Address}
+theorem fetch_site_aligned {mapping : LinuxMapping} {s : Machine} {base : Address}
     {image : List (BitVec 8)} {extent : Nat} (valid : (Region.mk base extent).Valid)
     (alignedBase : base.toNat % 4 = 0) (loaded : ImageMapped mapping base image)
     (compressed : (currentlyEnabled .Ext_Zca).run s = .ok true s)
-    (ram : ∀ a width, (width = 2 ∨ width = 4) → Span ⟨base, extent⟩ a width →
+    (ram : ∀ a width, (width = 2 ∨ width = 4) → a.toNat % width = 0 → Span ⟨base, extent⟩ a width →
       OrdinaryRead mapping s a width (.InstructionFetch ()))
     {site : Site} (geometry : ValidSite image extent site)
     (atPC : s.regs.get? .PC = some (base + BitVec.ofNat 64 site.offset)) :
@@ -98,11 +98,11 @@ theorem fetch_site {mapping : LinuxMapping} {s : Machine} {base : Address}
       (fetch_bytes address address 4).run s = .ok (.FetchBytes_Success (high ++ low)) s := by
     rw [word_aligned_of_toNat, offsetPC] at h
     have atWord : site.offset % 4 = 0 := by have := of_decide_eq_true h; omega
-    have read := fetch_bytes_from_RAM address (ram address 4 (.inr rfl) (region_span valid (large (.inl atWord))))
+    have read := fetch_bytes_from_RAM address (ram address 4 (.inr rfl) (by rw [offsetPC]; omega) (region_span valid (large (.inl atWord))))
     rwa [mappedBytes_four, lowWord] at read
   have narrow (_ : is_aligned_vaddr (.Virtaddr address) 4 = false) :
       (fetch_bytes address address 2).run s = .ok (.FetchBytes_Success low) s := by
-    have read := fetch_bytes_from_RAM address (ram address 2 (.inl rfl) (region_span valid lowerInCode))
+    have read := fetch_bytes_from_RAM address (ram address 2 (.inl rfl) (by rw [offsetPC]; omega) (region_span valid lowerInCode))
     rwa [lowWord] at read
   have follow (_ : is_aligned_vaddr (.Virtaddr address) 4 = false) (long : isRVC low = false) :
       (fetch_bytes address (address + 2#64) 2).run s = .ok (.FetchBytes_Success high) s := by
@@ -120,7 +120,10 @@ theorem fetch_site {mapping : LinuxMapping} {s : Machine} {base : Address}
       apply region_span valid
       have := large (.inr width)
       omega
-    exact fetch_bytes_from_RAM address (ram _ 2 (.inl rfl) span)
+    exact fetch_bytes_from_RAM address (ram _ 2 (.inl rfl) (by
+      rw [BitVec.toNat_add, offsetPC]
+      change ((base.toNat + site.offset + 2) % 2^64) % 2 = 0
+      omega) span)
   rw [fetch_from_granules s address low high atPC aligned compressed whole narrow follow]
   cases shape : site.encoding with
   | compressed half =>
@@ -136,6 +139,18 @@ theorem fetch_site {mapping : LinuxMapping} {s : Machine} {base : Address}
       rw [highPC, mapped_half loaded (by omega : site.offset + 2 + 2 ≤ image.length)]
     simp only [h, highExact, classification, Bool.false_eq_true, if_false, Encoding.fetchResult]
     exact congrArg (fun bits => EStateM.Result.ok (FetchResult.F_Base bits) s) wholeWord
+
+theorem fetch_site {mapping : LinuxMapping} {s : Machine} {base : Address}
+    {image : List (BitVec 8)} {extent : Nat} (valid : (Region.mk base extent).Valid)
+    (alignedBase : base.toNat % 4 = 0) (loaded : ImageMapped mapping base image)
+    (compressed : (currentlyEnabled .Ext_Zca).run s = .ok true s)
+    (ram : ∀ a width, (width = 2 ∨ width = 4) → Span ⟨base, extent⟩ a width →
+      OrdinaryRead mapping s a width (.InstructionFetch ()))
+    {site : Site} (geometry : ValidSite image extent site)
+    (atPC : s.regs.get? .PC = some (base + BitVec.ofNat 64 site.offset)) :
+    (fetch ()).run s = .ok (Encoding.fetchResult site.encoding) s :=
+  fetch_site_aligned valid alignedBase loaded compressed
+    (fun a w width _ => ram a w width) geometry atPC
 
 theorem covered_granules {base : Address} {extent : Nat} {image : List (BitVec 8)} {site : Site}
     (valid : (Region.mk base extent).Valid) (aligned : base.toNat % 4 = 0)

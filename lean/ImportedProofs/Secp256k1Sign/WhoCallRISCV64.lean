@@ -144,7 +144,7 @@ theorem scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop}
   intro a member
   unfold fetches at member
   rw [← atSite] at member
-  exact observation_within (Discv5.Reseed.RISCV64.grantFetches fetch executable
+  exact observation_within (Discv5.Reseed.RISCV64.grantFetches fetch executable even
     (long_instruction_scalar bits) a member)
 
 end Discv5.OnWhoareyou.RISCV64

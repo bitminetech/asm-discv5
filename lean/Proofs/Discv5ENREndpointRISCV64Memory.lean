@@ -5,6 +5,19 @@ namespace Discv5.ENREndpoint.RISCV64
 open Discv5.Baseline Discv5.RISCV64.LinuxRAM
 open Discv5.LoadBE.RISCV64 (Machine)
 
+theorem writeRAM_present (s : Machine) (base : Address) (w : Nat) (bytes : BitVec (8 * w))
+    (p : Address) (h : s.mem[p.toNat]?.isSome) :
+    (writeRAM s base w bytes).mem[p.toNat]?.isSome := by
+  unfold writeRAM
+  generalize List.range w = indices
+  induction indices generalizing s with
+  | nil => exact h
+  | cons i rest ih =>
+    let a := base + BitVec.ofNat 64 i
+    let b := (bytes >>> (8 * i)).setWidth 8
+    have change := RAMFrame.insert (ordinary := fun _ => True) (s := s) (a := a) trivial b
+    exact ih _ (change.present p h)
+
 theorem writeRAM_outside (s : Machine) (base p : Address) (w : Nat) (bytes : BitVec (8 * w))
     (away : ∀ i < w, p ≠ base + BitVec.ofNat 64 i) :
     (writeRAM s base w bytes).mem[p.toNat]? = s.mem[p.toNat]? := by
@@ -50,12 +63,17 @@ theorem stable_effect {place : Placement} {base src dst : Address} {initial s t 
     (platform : LinuxBoundary place base src dst initial) (w : Option Store)
     (grant : WriteGranted dst w) (kept : Kept s t) (memory : t.mem = (storeEffect place s w).mem) :
     Stable place base src s t := by
-  refine ⟨kept, ?_, ?_⟩
+  refine ⟨kept, ⟨?_,?_⟩, ?_⟩
   · intro p outside
     rw [memory]
     exact effectFrame platform w grant p (by
       rintro ⟨v, owned, same⟩
       exact outside (same ▸ platform.ordinaryBacking v (Or.inr owned)))
+  · intro p h
+    rw [memory]
+    cases w with
+    | none => exact h
+    | some w => exact writeRAM_present s (place.backing w.virtual) w.width w.bytes p h
   · intro v protectedByte
     rw [memory]
     exact effectFrame platform w grant _ (by

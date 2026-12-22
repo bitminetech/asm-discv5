@@ -31,7 +31,7 @@ theorem child_inherits {p : Placement} {initial s t : Machine}
     cases r <;> decide
   have fixed : Kept s t :=
     ⟨fun r h => kept.registers r (covered r h), kept.tags, kept.output, kept.counter, kept.choice⟩
-  exact ⟨⟨head.stable.1.trans fixed, fun addr immutable => (congrArg (fun m => m[addr.toNat]?) kept.memory).trans (head.stable.2 addr immutable)⟩,
+  exact ⟨⟨head.stable.1.trans fixed, head.stable.2.trans (RAMFrame.same kept.memory)⟩,
     fun addr outside => (congrArg (fun m => m[addr.toNat]?) kept.memory).trans (head.outside addr outside)⟩
 
 theorem callee_base_inside {p : Placement} {s : Machine} {base : Address} (entry : Entry p s base) :
@@ -123,7 +123,7 @@ theorem invoke_compare {p : Placement} {initial s : Machine} {base : Address}
     · intro t preserved
       have ⟨compressed, pads, _, _⟩ := entry.platform.profile t (child_inherits frame preserved).stable
       exact ⟨compressed, pads⟩
-    · intro t preserved addr width allowed covered
+    · intro t preserved addr width allowed covered _
       have grant := (entry.platform.fetchRam t (child_inherits frame preserved).stable addr width allowed (.inr covered)).ordinary
       have mappingSame : view p u = view p t := by unfold view; rw [preserved.memory]
       rw [mappingSame]

@@ -104,7 +104,7 @@ theorem replay_in_user_mode {base : Addr} {P : Addr → Prop} {s out initial t :
           (op.step_agrees agrees inside) ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryFrame) (tick + 1) remaining (by simpa using ticks)
       rw [access]
-      exact ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
+      exact ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch aligned fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
         (stable.trans nextSystem).trans finalSystem, (kept.trans ordinaryFrame).trans finalFrame, finalRights⟩
 
 end Discv5.Imported.Secp256k1PointMul.RISCV64

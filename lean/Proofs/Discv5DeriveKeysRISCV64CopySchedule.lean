@@ -36,8 +36,8 @@ theorem CopyRun.scheduled (call : CopyRun piece w.initial s t w.memory p m out e
     cases r <;> first | rfl | exact False.elim (system.1 rfl) |
       exact False.elim (system.2.1 rfl) | cases system.2.2
   have frame : RAMFrame w.ordinary m out := by
-    have preserved := (_root_.RISCV64.discv5_copy.equal.memorySafety _ _ _ _ _ call.entry call.run).2.2.2.1
-    exact fun a outside => preserved _ (fun inside => outside (grant.writes a inside))
+    obtain ⟨preserved,ram⟩ := (_root_.RISCV64.discv5_copy.equal.memorySafety _ _ _ _ _ call.entry call.run).2.2.2
+    exact ⟨fun a outside => preserved _ (fun inside => outside (grant.writes a inside)),ram.present⟩
   have view := live.after call.native sys (fun a => (call.progress.perm a).symm) frame
   have path := scheduledCopy call.entry call.run grant.authority (window env tick ev.length)
     (window_length ..)

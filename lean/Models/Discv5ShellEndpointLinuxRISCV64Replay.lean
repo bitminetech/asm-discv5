@@ -1,3 +1,4 @@
+import Models.RISCV64MetadataFrame
 import Models.Discv5ShellEndpointLinuxRISCV64
 import Models.Discv5ENREndpointRISCV64RAM
 import Models.Discv5LoadBERISCV64Replay
@@ -83,7 +84,7 @@ def Owned (place : Placement) (dst p : Address) : Prop :=
   ∃ v, (output dst).Contains v ∧ place.backing v = p
 
 def Stable (place : Placement) (base p : Address) (s t : Machine) : Prop :=
-  Kept s t ∧ RAMFrame place.ordinary s t ∧
+  Kept s t ∧ MetadataFrame place.ordinary s t ∧
     ∀ v, leased p base v → t.mem[(place.backing v).toNat]? = s.mem[(place.backing v).toNat]?
 
 structure LinuxBoundary (place : Placement) (base src dst : Address) (initial : Machine) : Prop where

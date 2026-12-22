@@ -42,7 +42,8 @@ theorem zero_backing (v : VirtualState layout m s) (entry : Entry p ram base m)
 
 theorem zero_owned (v : VirtualState layout m s) (entry : Entry p ram base m)
     (run : Completed base m out trace) (geo : ZeroMap layout p base s) : RAMFrame layout.owned m out := by
-  obtain ⟨_, _, keep⟩ := _root_.RISCV64.discv5_zero.equal.memorySafety _ _ _ _ _ _ entry run
+  obtain ⟨_, frame, keep⟩ := _root_.RISCV64.discv5_zero.equal.memorySafety _ _ _ _ _ _ entry run
+  refine ⟨?_,frame.present⟩
   intro a outside
   apply keep
   intro hit

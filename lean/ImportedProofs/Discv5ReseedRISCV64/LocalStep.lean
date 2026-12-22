@@ -26,13 +26,13 @@ theorem fetchWrapper {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
   apply fetch_of_granules m s.mem s.pc view.regs.pc (halfwordAddress s.pc even)
     (run_currentlyEnabled_zca m profile.misa)
   · intro aligned
-    have grants := authority s.pc 4 (.inr rfl) (executable.word aligned)
+    have grants := authority s.pc 4 (.inr rfl) (wordEven _ aligned) (executable.word aligned)
     rw [Discv5.RISCV64.LinuxRAM.fetch_bytes_from_RAM s.pc grants.ordinary, readView_bytes, readValue_four, BitVec.setWidth_eq]
   · intro unaligned
-    have grants := authority s.pc 2 (.inl rfl) (executable.low unaligned)
+    have grants := authority s.pc 2 (.inl rfl) even (executable.low unaligned)
     rw [Discv5.RISCV64.LinuxRAM.fetch_bytes_from_RAM s.pc grants.ordinary, readView_bytes, readValue_two, BitVec.setWidth_eq]
   · intro unaligned long
-    have grants := authority (s.pc + 2#64) 2 (.inl rfl) (executable.high unaligned long)
+    have grants := authority (s.pc + 2#64) 2 (.inl rfl) (nextHalfEven _ even) (executable.high unaligned long)
     rw [Discv5.RISCV64.LinuxRAM.fetch_bytes_from_RAM s.pc grants.ordinary, readView_bytes, readValue_two, BitVec.setWidth_eq]
 
 /-- Both wrapper and callee retirement use the same translated Sail fetch.

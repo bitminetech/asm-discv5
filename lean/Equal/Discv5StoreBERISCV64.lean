@@ -1,4 +1,5 @@
 import Proofs.Discv5StoreBEEthLib
+import Proofs.Discv5StoreBERISCV64Mapped
 import Requirements.Discv5StoreBERISCV64
 import Proofs.Discv5StoreBERISCV64Contract
 
@@ -202,7 +203,12 @@ theorem baseline : Equal requirements where
       rw [← eq]
       have contained := region_offset entry.outputFit (List.mem_range.mp inRange)
       exact ⟨contained, entry.ram.writeGrant _ contained⟩
-    · intro physical metadata
+    · constructor
+      case present =>
+        intro a mapped
+        rw [(actual entry call).2.2]
+        exact outputMemory_present _ _ _ _ _ mapped
+      intro physical metadata
       apply physical_frame entry call
       rintro ⟨i, hi, eq⟩
       have contained := region_offset entry.outputFit hi

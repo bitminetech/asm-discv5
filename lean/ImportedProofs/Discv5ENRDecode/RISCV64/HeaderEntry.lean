@@ -85,8 +85,10 @@ theorem Mapping.frame (g : Mapping layout ram p linked start s)
     (entry : Entry p m (headerAddress linked))
     (run : Completed p (headerAddress linked) m serial (callTrace m (headerAddress linked))) :
     RAMFrame layout.owned m serial := by
+  have safe := _root_.RISCV64.discv5_rlp_header.equal.memorySafety _ _ _ _ _ entry run
+  refine ⟨?_,safe.2.2.present⟩
   intro x away
-  apply (_root_.RISCV64.discv5_rlp_header.equal.memorySafety _ _ _ _ _ entry run).2.1
+  apply safe.2.1
   intro hit
   obtain ⟨b, hb, eq⟩ := g.backing entry hit
   exact away (eq.symm ▸ g.owns b (a.inside small hb))

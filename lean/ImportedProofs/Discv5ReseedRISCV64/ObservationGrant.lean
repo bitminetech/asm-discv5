@@ -41,7 +41,7 @@ theorem grantData {layout : TranslatedMemory} {m : RegisterMachine}
     exact ⟨perm,(grant perm).2⟩
 
 theorem grantFetches {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
-    {width : Nat} (fetch : FetchAuthority layout m s) (exec : WrapperFetchPermission s)
+    {width : Nat} (fetch : FetchAuthority layout m s) (exec : WrapperFetchPermission s) (even : s.pc.toNat % 2 = 0)
     (long : width ≠ 2 → isRVC (s.mem.read16 s.pc) = false) :
     ∀ a ∈ fetchGranules s.pc width, ObservationGranted layout m s width a := by
   intro a observed
@@ -49,26 +49,26 @@ theorem grantFetches {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
   · simp only [fetchGranules,if_pos aligned,List.mem_singleton] at observed
     subst a
     have permitted := exec.word (by simpa [Discv5.RISCV64.LinuxRAM.word_aligned_of_toNat] using aligned)
-    exact ⟨permitted,fetch _ _ (.inr rfl) permitted⟩
+    exact ⟨permitted,fetch _ _ (.inr rfl) aligned permitted⟩
   · have unaligned : is_aligned_vaddr (.Virtaddr s.pc) 4 = false := by
       simpa [Discv5.RISCV64.LinuxRAM.word_aligned_of_toNat] using aligned
     by_cases short : width = 2
     · simp only [fetchGranules,if_neg aligned,if_pos short,List.mem_singleton] at observed
       subst a
-      exact ⟨exec.low unaligned, fetch _ _ (.inl rfl) (exec.low unaligned)⟩
+      exact ⟨exec.low unaligned, fetch _ _ (.inl rfl) even (exec.low unaligned)⟩
     · simp only [fetchGranules,if_neg aligned,if_neg short,List.mem_cons,List.not_mem_nil,or_false] at observed
       rcases observed with rfl | rfl
-      · exact ⟨exec.low unaligned,fetch _ _ (.inl rfl) (exec.low unaligned)⟩
+      · exact ⟨exec.low unaligned,fetch _ _ (.inl rfl) even (exec.low unaligned)⟩
       · have permitted := exec.high unaligned (long short)
-        exact ⟨permitted,fetch _ _ (.inl rfl) permitted⟩
+        exact ⟨permitted,fetch _ _ (.inl rfl) (nextHalfEven _ even) permitted⟩
 
 theorem grantLocalFetches {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
     {which : LinkedImage} {base : Addr} {site : Site}
     (member : site ∈ sites which) (loaded : WrapperLoaded which base s.mem)
     (pc : s.pc = base + BitVec.ofNat 64 site.offset)
-    (fetch : FetchAuthority layout m s) (exec : WrapperFetchPermission s) :
+    (fetch : FetchAuthority layout m s) (exec : WrapperFetchPermission s) (even : s.pc.toNat % 2 = 0) :
     ∀ a ∈ fetchGranules s.pc site.encoding.width, ObservationGranted layout m s site.encoding.width a := by
-  apply grantFetches fetch exec
+  apply grantFetches fetch exec even
   intro long
   have word := fetchWord member loaded
   rw [←pc] at word
@@ -83,7 +83,7 @@ theorem grantLocalFetches {layout : TranslatedMemory} {m : RegisterMachine} {s :
       cases word
 
 theorem grantFullFetches {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
-    {width : Nat} (fetch : FetchAuthority layout m s) (exec : s.mem.canExec s.pc 4 = true) :
+    {width : Nat} (fetch : FetchAuthority layout m s) (exec : s.mem.canExec s.pc 4 = true) (even : s.pc.toNat % 2 = 0) :
     ∀ a ∈ fetchGranules s.pc width, ObservationGranted layout m s width a := by
   intro a observed
   have low : s.mem.canExec s.pc 2 = true := by
@@ -93,15 +93,15 @@ theorem grantFullFetches {layout : TranslatedMemory} {m : RegisterMachine} {s : 
   by_cases aligned : s.pc.toNat % 4 = 0
   · simp only [fetchGranules,if_pos aligned,List.mem_singleton] at observed
     subst a
-    exact ⟨exec,fetch _ _ (.inr rfl) exec⟩
+    exact ⟨exec,fetch _ _ (.inr rfl) aligned exec⟩
   · by_cases short : width = 2
     · simp only [fetchGranules,if_neg aligned,if_pos short,List.mem_singleton] at observed
       subst a
-      exact ⟨low,fetch _ _ (.inl rfl) low⟩
+      exact ⟨low,fetch _ _ (.inl rfl) even low⟩
     · simp only [fetchGranules,if_neg aligned,if_neg short,List.mem_cons,List.not_mem_nil,or_false] at observed
       rcases observed with rfl | rfl
-      · exact ⟨low,fetch _ _ (.inl rfl) low⟩
-      · exact ⟨high,fetch _ _ (.inl rfl) high⟩
+      · exact ⟨low,fetch _ _ (.inl rfl) even low⟩
+      · exact ⟨high,fetch _ _ (.inl rfl) (nextHalfEven _ even) high⟩
 
 theorem grantSHAObservations {layout : TranslatedMemory} {m : RegisterMachine}
     {s : CPU} {i : Instruction} {base : Addr} (decoded : decodeAt (s.pc-base).toNat = some i)
@@ -115,7 +115,8 @@ theorem grantSHAObservations {layout : TranslatedMemory} {m : RegisterMachine}
   change a ∈ (Access.fetch s.pc i.bytes :: i.op.accesses s).flatMap nativeObservation at seen
   simp only [List.flatMap_cons,List.mem_append] at seen
   rcases seen with execute | memory
-  · exact grantFullFetches fetch (pathFetchPermission decoded fits aligned exec).2 _ execute
+  · exact grantFullFetches fetch (pathFetchPermission decoded fits aligned exec).2
+      (pathFetchPermission decoded fits aligned exec).1 _ execute
   · obtain ⟨raw,known,hw⟩ := List.mem_flatMap.mp memory
     have permission : ∀ b ∈ i.op.accesses s, b.permitted s.mem = true :=
       fun b hb => List.all_eq_true.mp allowed b (List.mem_cons_of_mem _ hb)

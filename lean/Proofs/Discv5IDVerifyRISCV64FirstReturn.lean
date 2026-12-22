@@ -66,7 +66,7 @@ theorem user_trace_first_return {layout : TranslatedMemory} {ordinary : Addr →
     PhysicalFirstReturn env continuation tick m groups.length final := by
   induction ran generalizing tick with
   | nil => exact .done arrived
-  | @cons start next final peer peers ast asts groups s op view profile fetch executable data parsed retired after frame _ rest ih =>
+  | @cons start next final peer peers ast asts groups s op view profile fetch _aligned executable data parsed retired after frame _ rest ih =>
     have window : peerWindow env tick ((op.accesses s :: groups).length) =
         env tick :: peerWindow env (tick + 1) groups.length := by
       simp only [peerWindow, List.length_cons, List.range'_succ, List.map_cons]

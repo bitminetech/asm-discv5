@@ -1,3 +1,4 @@
+import Models.RISCV64MetadataFrame
 import Models.Discv5ShellSendRISCV64LinuxRegisters
 
 noncomputable section
@@ -39,7 +40,7 @@ def Writable (s : Machine) (v : Address) : Prop :=
 
 def RuntimeStable (place : Placement) (entry current : Machine) : Prop :=
   current.regs.get? .cur_privilege = entry.regs.get? .cur_privilege ∧
-  current.tags = entry.tags ∧ RAMFrame place.ordinary entry current
+  current.tags = entry.tags ∧ MetadataFrame place.ordinary entry current
 
 def encodeSocket (place : Placement) (s : Machine) (socket : Socket) : Prop :=
   mappedBytes (currentView place s) (contextAddress s) 8 = socket.descriptor.toBitVec ∧

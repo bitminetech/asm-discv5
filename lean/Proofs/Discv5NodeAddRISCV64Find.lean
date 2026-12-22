@@ -81,17 +81,12 @@ theorem find_run {p : Placement} {s t : Machine} {base : Address}
       ¬Discv5.NodeFind.RISCV64.OwnedPhysical p u physical := by
     rintro ⟨address, own, aliases⟩
     exact denied ⟨address, ⟨stack s, by simp [writeRegions], find_stack_in loans own⟩, aliases.symm⟩
-  have metadata : RAMFrame p.ordinary u finish := by
-    intro address blocked
-    apply outside
-    rintro ⟨v, own, eq⟩
-    have ordinary := (ready.platform.normal v own)
-    exact blocked (eq.symm ▸ ordinary)
+  obtain ⟨verifiedChild,sameTrace⟩ := Discv5.NodeFind.RISCV64.verified_completed
+    RISCV64.discv5_equal.equal ready done
+  have metadata := verifiedChild.frame.stable.2
   have ambient : Frame p s finish :=
     ⟨⟨stable.1.1.trans (find_kept abi.2.2.2), stable.1.2.trans metadata⟩,
       fun address denied => (outside address (outsideParent address denied)).trans (stable.2 address denied)⟩
-  have sameTrace := (Discv5.NodeFind.RISCV64.verified_completed
-    RISCV64.discv5_equal.equal ready done).2
   obtain ⟨depth,aligned⟩ := find_trace_bounds ready
   rw [← sameTrace] at depth
   have each := fun e found => find_grant entry loans (granted e found)

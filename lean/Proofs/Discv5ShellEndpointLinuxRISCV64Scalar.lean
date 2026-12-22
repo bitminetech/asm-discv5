@@ -33,7 +33,7 @@ theorem put_keeps (s : Machine) (r : Register) (v : RegisterType r) (scratch : v
   contradiction
 
 theorem Stable.refl (place : Placement) (base p : Address) (s : Machine) :
-    Stable place base p s s := ⟨Kept.refl _, RAMFrame.refl _ _, fun _ _ => rfl⟩
+    Stable place base p s s := ⟨Kept.refl _, MetadataFrame.refl _ _, fun _ _ => rfl⟩
 
 theorem Stable.trans {place : Placement} {base p : Address} {s t u : Machine}
     (left : Stable place base p s t) (right : Stable place base p t u) :
@@ -42,7 +42,7 @@ theorem Stable.trans {place : Placement} {base p : Address} {s t u : Machine}
 
 theorem stable_same {place : Placement} {base p : Address} {s t : Machine}
     (kept : Kept s t) (memory : t.mem = s.mem) : Stable place base p s t :=
-  ⟨kept, RAMFrame.same memory, fun _ _ => congrArg (fun m => m[_]?) memory⟩
+  ⟨kept, MetadataFrame.same memory, fun _ _ => congrArg (fun m => m[_]?) memory⟩
 
 theorem putPC_agrees {s : Machine} {rf : Registers} (same : agrees s rf) (v : Address) :
     agrees (put s .PC v) rf := by

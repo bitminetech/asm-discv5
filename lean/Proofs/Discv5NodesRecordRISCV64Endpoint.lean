@@ -1,4 +1,5 @@
 import Proofs.Discv5NodesRecordRISCV64Select
+import Proofs.Discv5ENREndpointRISCV64Contract
 import Proofs.Discv5NodesRecordEndpoint
 import Proofs.Discv5NodeAddRISCV64EndpointLease
 
@@ -52,6 +53,18 @@ theorem endpoint_entry (v : l.Valid) (target : l.target = .riscv64)
   · rw [pcEq,retEq]; exact outside
   · rw [retEq]; exact exec
 
+open Discv5.ENREndpoint.RISCV64 in
+private theorem stores_present (place : ENREndpoint.RISCV64.Placement) (u : Machine)
+    (es : List Footprint) (a : Address) (h : u.mem[a.toNat]?.isSome) :
+    (writeEvents place u es).mem[a.toNat]?.isSome := by
+  induction es generalizing u with
+  | nil => exact h
+  | cons e es ih =>
+    apply ih (storeEffect place u e.write)
+    cases e.write with
+    | none => exact h
+    | some w => exact writeRAM_present u (place.backing w.virtual) w.width w.bytes a h
+
 theorem endpoint_run (proof : Equal ENREndpoint.RISCV64.requirements) {r : ENRDecode.CheckedRecord}
     (src : ENREndpoint.RISCV64.source s = l.output.base) (dst : ENREndpoint.RISCV64.destination s = l.endpointBuffer.base)
     (published : Published (atBase (view p s) l.output.base) r)
@@ -76,9 +89,13 @@ theorem endpoint_run (proof : Equal ENREndpoint.RISCV64.requirements) {r : ENRDe
   rw [src,dst,same,field_view published] at result
   rw [dst] at frame
   refine ⟨t,events,done,bound,kept,⟨endpoint_kept (p := p) (s := s) ⟨.refl _,.same rfl⟩ kept,?_⟩,result.1,result.2,frame⟩
-  intro physical metadata
-  apply frame
-  rintro ⟨a,hit,alias⟩
-  exact metadata (alias ▸ normal a hit)
+  constructor
+  · intro physical metadata
+    apply frame
+    rintro ⟨a,hit,alias⟩
+    exact metadata (alias ▸ normal a hit)
+  · intro a h
+    rw [(ENREndpoint.RISCV64.exact_completed entry done).1.memory]
+    exact stores_present _ _ _ _ h
 
 end Discv5.NodesRecord.RISCV64

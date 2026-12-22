@@ -120,7 +120,7 @@ theorem replay_in_user_mode_invariant {ι : Type} {family : Images ι} {P : Addr
           nextRights ((metadata.trans kept).trans ordinaryFrame) (tick + 1) (fun path machine av => guard (.step fetched permit path) machine av)
           remaining (by simpa using ticks) nativeRegisters
       rw [access]
-      refine ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
+      refine ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch aligned fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
         (stable.trans nextSystem).trans finalSystem, (kept.trans ordinaryFrame).trans finalFrame, finalRights, ?_⟩
       intro taken instructions endpoint path prefixProof
       cases path with

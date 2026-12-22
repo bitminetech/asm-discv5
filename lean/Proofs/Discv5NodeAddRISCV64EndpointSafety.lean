@@ -33,7 +33,9 @@ private theorem endpoint_script_safe {p : Placement} {s u t v : Machine}
         out physical notOwned
     have framed : Frame p s after := by
       refine ⟨⟨endpoint_kept frame.1 head.kept, frame.1.2.trans ?_⟩, ?_⟩
-      · intro physical metadata
+      · have step := Discv5.ENREndpoint.RISCV64.stable_effect boundary _ out head.kept head.memory
+        refine ⟨?_,step.2.1.present⟩
+        intro physical metadata
         exact outside physical (by
           rintro ⟨address, writes, same⟩
           exact metadata (same ▸ (entry.platform.writeGrant _ (endpoint_output entry writes)).2))

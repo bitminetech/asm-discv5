@@ -18,7 +18,7 @@ set_option maxHeartbeats 20000000
 
 private theorem keccak_observations {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
     {op : Keccak256.RISCV64.Op}
-    (valid : validVirtualOp op = true)
+    (valid : validVirtualOp op = true) (even : s.pc.toNat % 2 = 0)
     (fetch : FetchAuthority layout m s)
     (data : VirtualData layout (setNextPC m (s.advance op.width).pc) s)
     (exec : s.mem.canExec s.pc 4 = true)
@@ -27,7 +27,7 @@ private theorem keccak_observations {layout : TranslatedMemory} {m : RegisterMac
   have onlyFetch (width : Nat) :
       ∀ a ∈ [Access.fetch s.pc width].flatMap nativeObservation, ObservationGranted layout m s width a := by
     simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil, nativeObservation] using
-      grantFullFetches (width := width) fetch exec
+      grantFullFetches (width := width) fetch exec even
   cases op with
   | xorImmediate => exact onlyFetch _
   | core i =>
@@ -37,7 +37,7 @@ private theorem keccak_observations {layout : TranslatedMemory} {m : RegisterMac
       change a ∈ (Access.fetch s.pc ins.bytes :: ins.op.accesses s).flatMap nativeObservation at seen
       rw [List.flatMap_cons, List.mem_append] at seen
       rcases seen with f | d
-      · exact grantFullFetches fetch exec _ f
+      · exact grantFullFetches fetch exec even _ f
       obtain ⟨event, member, hit⟩ := List.mem_flatMap.mp d
       have grant := grantData (op := ins.op) valid data
         (fun e h => List.all_eq_true.mp allowed e (List.mem_cons_of_mem _ h)) event member
@@ -185,7 +185,7 @@ theorem execute_virtual_keccak {base : Addr} {P : Addr → Prop} {env : MemorySc
     obtain ⟨final,trace,finalView,endSys,endFrame,endEffects⟩ :=
       ih (startSystem.trans afterSystem) (fun a => (startPerms a).trans (op.mem_perm current a).symm)
         (startFrame.trans ordinaryWrites) afterView nextImage nextRO nextExec
-    have granted := keccak_observations (virtual_valid decoded) fetch (data _) (executeFour decoded executable) grant
+    have granted := keccak_observations (virtual_valid decoded) even fetch (data _) (executeFour decoded executable) grant
     exact ⟨final,.cons view actualPeer peerView peerSystem peerFrame peerEffects fetch (data _) fetched
       afterFrame afterEffects projection granted trace,finalView,
       peerSystem.trans (afterSystem.trans endSys),peerFrame.trans (ordinaryWrites.trans endFrame),

@@ -22,8 +22,8 @@ theorem child_owned_platform {scope : BorrowScope} {layout : TranslatedMemory}
   intro m s system rights frame view
   obtain ⟨fetch, data⟩ := restricted.ram m s system rights frame ⟨view.regs, view.ram⟩
   refine ⟨?_, ?_⟩
-  · intro a n width executable
-    have proof := fetch a n width executable
+  · intro a n width aligned executable
+    have proof := fetch a n width aligned executable
     exact ⟨proof.atBacking, proof.observedBytes, proof.consecutive⟩
   · intro bytes
     have grants := data bytes

@@ -857,6 +857,9 @@ def check_context(args, claims):
              "lean/Models/Discv5RecordBuild.lean", "lean/Models/Discv5RecordChange.lean", "lean/Models/Discv5Init.lean",
              "lean/Models/Discv5OnWhoareyouImage.lean", "lean/Models/Discv5OnDatagramImage.lean",
              "lean/Models/Discv5StepImage.lean", "lean/Reference/Discv5OnWhoareyou.lean",
+             "lean/Reference/Discv5OnDatagram.lean", "lean/Reference/Discv5StepEvents.lean",
+             "lean/Reference/Discv5StepValidation.lean", "tests/runner/lean/DatagramVectors.lean",
+             "tests/runner/datagram_vectors.c", "tests/runner/run_datagram_linux_vectors.py",
              "tests/runner/lean/WhoareyouVectors.lean", "tests/runner/whoareyou_vectors.c",
              "tests/runner/run_whoareyou_linux_vectors.py",
              "lean/Models/Discv5OnWhoareyou.lean", ":(glob)lean/Proofs/Discv5OnWhoareyou*Draw.lean",
@@ -1016,7 +1019,8 @@ def build_expected(trusted, claims):
         targets.update((
             "Equal.Discv5CopyRISCV64", "Models.Discv5LoadBERISCV64",
             "Models.Discv5ShellSendRISCV64LinuxImage", "Models.RISCV64LinuxRAM",
-            "Models.RISCV64RAMFrame",
+            "Models.RISCV64RAMFrame", "Models.RISCV64MetadataFrame",
+            "Proofs.Discv5CopyRISCV64Mapped", "Proofs.Discv5StoreBERISCV64Mapped",
             "Proofs.Discv5ENREndpointRISCV64Memory", "Proofs.Discv5ENREndpointRISCV64RAM",
             "Proofs.Discv5StoreBERISCV64RAM", "Proofs.RISCV64LinuxRAM",
         ))
@@ -1269,9 +1273,8 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                                     f"Discv5.IDSign.{isa.upper()}.{theorem}"))
             draw = f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw"
             targets.extend(("ImportedProofs.Secp256k1Sign.WhoEmptySpace", "Discv5.OnWhoareyou.Empty.conditions"))
-            if isa != "riscv64":
-                targets.extend((f"ImportedProofs.Secp256k1Sign.WhoEmptyInvocation{isa.upper()}",
-                                f"Discv5.OnWhoareyou.{isa.upper()}.Example.witness"))
+            targets.extend((f"ImportedProofs.Secp256k1Sign.WhoEmptyInvocation{isa.upper()}",
+                            f"Discv5.OnWhoareyou.{isa.upper()}.Example.witness"))
             for theorem in ("decoded", "effect", "one_draw"):
                 targets.extend((draw, f"Discv5.OnWhoareyou.{isa.upper()}.{theorem}"))
             if isa == "riscv64":
@@ -2703,7 +2706,14 @@ def identity_support_plan(trusted, registered):
             raise ValueError(f"unowned DeriveKeys proof {path}")
         for isa in owners:
             groups[isa].add(f"Proofs.{source.stem}")
-    # The signing vectors use the identity and record references.
+    # The vector runners use the identity, record, packet and event references.
+    shared.update(("Reference.Discv5OnDatagram", "Reference.Discv5StepEvents",
+                   "Reference.Discv5StepValidation"))
+    shared.update(f"ImportedProofs.Secp256k1Sign.Datagram{part}"
+                  for part in ("Control", "Input", "Copy", "Fields", "Inbound", "Staging",
+                               "Decoder", "Reset", "Decision", "Endpoint", "Storage",
+                               "Wire", "Plain", "Auth", "Slices", "Acceptance", "AuthFields",
+                               "MessageLink", "HandshakeLink", "Header", "HeaderLink", "Hold", "Delivery"))
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild",
                    "Reference.Discv5RecordChange", "Reference.Discv5Init", "Proofs.Discv5RecordBuild"))
     shared.update(("Reference.Discv5OnWhoareyou", "ImportedProofs.Secp256k1Sign.WhoResponse",
@@ -2791,10 +2801,27 @@ def identity_support_plan(trusted, registered):
                                             "WireText"))
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.{wrapper}{part}{isa.upper()}"
                            for wrapper in ("Who", "Datagram", "Step") for part in ("Code", "Call"))
+        groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}{isa.upper()}"
+                           for part in ("Blocks", "Open", "Family", "Clear", "Packet", "Status",
+                                        "Message", "Restore", "Start", "Copy", "Fetch", "Trace",
+                                        "Normalize", "Payload", "Decoder", "Handoff", "Select", "Branch",
+                                        "Dispatch", "Selected", "ReadHeader", "Handed"))
+        if isa == "x86_64":
+            groups[isa].add("ImportedProofs.Secp256k1Sign.DatagramDecodeBoundX86_64")
+        if isa == "riscv64":
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}RISCV64"
+                               for part in ("Segment", "Operands", "Local", "Replay", "Native"))
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.{part}{isa.upper()}"
                            for part in (*SIGNING_CALLS[isa], *RECORD_CALLS[isa], *CHANGE_CALLS[isa], *INIT_CALLS[isa]))
         if isa == "riscv64":
             groups[isa].add("ImportedProofs.Secp256k1Sign.WhoProjectRISCV64")
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.WhoEmpty{part}RISCV64"
+                               for part in ("Memory", "Bytes", "Code", "Lookup", "Shape", "LookupEntry",
+                                            "Search", "Registers", "Stack", "Open", "Rights", "Entry", "Invocation"))
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.WhoUser{part}RISCV64"
+                               for part in ("Board", "Translation", "Protection", "Access", "Store",
+                                            "Read", "Profile", "Backing", "Machine", "Platform",
+                                            "Request", "Boundary"))
             groups[isa].update(f"ImportedProofs.Secp256k1Sign.Who{part}RISCV64"
                                for part in ("SearchFetch", "ReplyFetch", "JourneyFetch",
                                             "FindView", "Segment", "Operands", "Local",
@@ -2837,14 +2864,15 @@ def check_identity_vectors(args, image, lean, lean_path):
     fixture = args.id_verify_vectors
     if fixture is None:
         return
-    fixtures = (fixture, fixture.with_name("init.bin"), fixture.with_name("step.bin"))
+    fixtures = (fixture, fixture.with_name("init.bin"), fixture.with_name("step.bin"), fixture.with_name("packet.bin"))
     if lean_path is None or any(not f.is_file() or f.stat().st_size == 0 for f in fixtures):
-        raise ValueError("identity vectors require the pinned proof overlay and nonempty handshake, init and step fixtures")
-    runner = args.trusted / "tests/runner/lean/IDVerifyVectors.lean"
+        raise ValueError("identity vectors require the pinned proof overlay and nonempty handshake, init, step and packet fixtures")
     command = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro"), (fixture.parent, "ro")))
-    subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
-                              str(lean), "-DwarningAsError=true", STACK, "--run", str(runner), *map(str, fixtures)],
-                   check=True)
+    for name, inputs in (("IDVerifyVectors", fixtures[:3]), ("DatagramVectors", (fixtures[3], fixtures[2]))):
+        runner = args.trusted / f"tests/runner/lean/{name}.lean"
+        subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
+                                  str(lean), "-DwarningAsError=true", STACK, "--run", str(runner), *map(str, inputs)],
+                       check=True)
 
 
 def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sources, work,

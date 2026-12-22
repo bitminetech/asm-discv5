@@ -73,7 +73,7 @@ theorem move_schedule (args : MoveArgs linked site src dst n u)
   have regs : v.pc = resumePC linked site := by
     change (serial.regs.get? .PC).getD 0 = _
     rw [ret, ra]; rfl
-  have stable : RAMFrame ram m serial := fun a h => frame a (fun inside => h (platform.ownsOrdinary a inside))
+  have stable : RAMFrame ram m serial := frame.widen platform.ownsOrdinary
   have effects : NativeEffects m serial := ⟨kept.effects, kept.tags, kept.choice, kept.counter⟩
   refine ⟨_, v, ⟨p, serial, entry, g.map, args.source, args.destination, call, ⟨fetch, read, write⟩, frame, rfl, path⟩,
     ⟨applyHistory_view peers.reverse (g.map.view args here.view entry call),

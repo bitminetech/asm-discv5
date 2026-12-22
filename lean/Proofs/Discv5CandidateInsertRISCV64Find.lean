@@ -17,21 +17,17 @@ private theorem find_keep (r : Register) (stays : writableRegister r = false) :
   cases r <;> first | rfl | contradiction
 
 theorem Frame.find {p : Placement} {s before after : Machine} {base : Address} (frame : Frame p s before)
-    (entry : Entry p s (base := base))
+    (_entry : Entry p s (base := base))
     (kept : Discv5.CandidateFind.RISCV64.Kept before after)
     (stack : Discv5.CandidateFind.RISCV64.stack before = childStack s)
-    (outside : Discv5.CandidateFind.RISCV64.OutsideSpill p before after) :
+    (outside : Discv5.CandidateFind.RISCV64.OutsideSpill p before after)
+    (metadata : RAMFrame p.ordinary before after) :
     Frame p s after := by
   have bound (a : Address) (untouched : ¬OwnsPhysical p s a) :
       after.mem[a.toNat]? = before.mem[a.toNat]? := by
     apply outside
     rintro ⟨addr, onStack, eq⟩
     exact untouched ⟨addr, .inr (.inl (stack ▸ onStack)), eq.symm⟩
-  have metadata : RAMFrame p.ordinary before after := by
-    intro a nonRAM
-    apply bound
-    rintro ⟨addr, written, eq⟩
-    exact nonRAM (eq ▸ (entry.platform.writeGrant addr written).2)
   exact ⟨⟨frame.stable.1.trans ⟨fun r h => kept.registers r (find_keep r h), kept.tags,
     kept.effects, kept.cycles, kept.nondeterminism⟩, frame.stable.2.trans metadata⟩,
     fun a untouched => (bound a untouched).trans (frame.outside a untouched),

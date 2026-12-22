@@ -37,14 +37,14 @@ theorem digest_run (path : ProgramExecution base s xs t)
     have start := live.peer (env tick)
     obtain ⟨fetch, data⟩ := w.platform.ram _ _ start.system start.rights start.frame start.view
     have windows := padded.keep start.rights
-    obtain ⟨exec, pc, permit⟩ := windows.grants code step
+    obtain ⟨even, exec, pc, permit⟩ := windows.grants code step
     obtain ⟨ast, after, ran, view, stable, frame, effects⟩ :=
       user_step step start.view (w.platform.native _ start.system)
         (fun _ => w.platform.native _ (start.system.trans (.setNextPC _ _)))
-        fetch (windows.authority start) data (windows.text code) code.valid code.aligned
+        fetch (windows.authority start even) data (windows.text code) code.valid code.aligned
     have before := live.before (live.pc_observed (by decide : 0 < 4) exec)
     have one := Run.step (env := env) (tick := tick) start.view before (.digest step)
-      ran (start.observations pc exec permit) effects
+      ran (start.observations pc even exec permit) effects
     have arrived := start.after view stable (fun p => (step.perm p).symm)
       (frame_widen frame w.platform.ownsOrdinary)
     obtain ⟨out, later, last⟩ := ih (code.preserved_by_execution (.cons step (.nil _)))

@@ -27,9 +27,8 @@ theorem Frame.patchByte {p : Placement} {s t : Machine} {base a : Address}
     (owns : Writable p s a) (byte : BitVec 8) : Frame p s (patchRAM t (p.physical a) byte) := by
   have ordinary := (entry.platform.writeGrant a owns).2
   have keep : Kept t (patchRAM t (p.physical a) byte) := ⟨fun _ _ => rfl,rfl,rfl,rfl,rfl⟩
-  have metadata : RAMFrame p.ordinary t (patchRAM t (p.physical a) byte) := by
-    intro addr denied
-    exact patchRAM_outside _ _ _ _ (fun same => denied (BitVec.eq_of_toNat_eq same ▸ ordinary))
+  have metadata : RAMFrame p.ordinary t (patchRAM t (p.physical a) byte) :=
+    RAMFrame.insert (s := t) ordinary byte
   refine ⟨⟨frame.1.1.trans keep,frame.1.2.trans metadata⟩,?_⟩
   intro physical outside
   exact (patchRAM_outside _ _ _ _ (fun same =>

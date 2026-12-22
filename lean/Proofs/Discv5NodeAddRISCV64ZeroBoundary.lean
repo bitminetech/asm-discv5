@@ -89,7 +89,7 @@ theorem zero_entry {p : Placement} {s t : Machine} {base : Address}
       disjoint := fun a b code out alias => entry.platform.codeSeparate b a (owns b out) (zero_code_in code) alias.symm
       distinct := ?_
     }
-    · intro u keep ram a w width span
+    · intro u keep ram a w width _ span
       obtain ⟨translate,fetch⟩ := entry.platform.fetchRAM u (stable u keep ram) a w width
         (fun j fit => zero_code_in (span j fit))
       refine ⟨translate,?_⟩

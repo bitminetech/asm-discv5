@@ -28,7 +28,8 @@ theorem embed_frame {p : Placement} {initial v : Machine} {actual : Nat} {root :
   have kept : Discv5.SendPacket.RISCV64.Kept (actionStart p initial root) v :=
     ⟨fun r h => fr.stable.1.registers r (Bool.or_eq_false_iff.mp h).1,
       fr.stable.1.tags, fr.stable.1.effects, fr.stable.1.cycles, fr.stable.1.choices⟩
-  refine ⟨⟨ready.frame.stable.1.trans kept, ready.frame.stable.2.trans fr.stable.2⟩, ?_⟩
+  refine ⟨⟨ready.frame.stable.1.trans kept, ready.frame.stable.2.trans fr.stable.2⟩, ?_,
+    ready.frame.present.trans fr.present⟩
   intro addr outside
   apply Eq.trans (fr.outside addr _) (ready.frame.outside addr outside)
   rintro ⟨a, grant, eq⟩

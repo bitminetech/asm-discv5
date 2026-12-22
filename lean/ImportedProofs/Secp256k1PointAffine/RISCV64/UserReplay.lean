@@ -25,6 +25,7 @@ inductive UserPeerTrace (layout : TranslatedMemory) (ordinary : Addr → Prop) :
       (beforeView : VirtualState layout (applyPeer before peer) s)
       (profile : UserDecodeProfile (applyPeer before peer))
       (fetch : FetchAuthority layout (applyPeer before peer) s)
+      (even : s.pc.toNat % 2 = 0)
       (executable : s.mem.canExec s.pc 4 = true)
       (data : VirtualData layout (setNextPC (applyPeer before peer) (s.advance op.width).pc) s)
       (decoded : callerInstruction (op.width, ast) = some op)
@@ -41,7 +42,7 @@ theorem UserPeerTrace.path {layout : TranslatedMemory} {ordinary : Addr → Prop
     PeerLocalPath layout ordinary m peers asts out := by
   induction trace with
   | nil => exact .nil _
-  | cons _ _ _ _ _ _ _ _ retired _ frame _ _ ih => exact .cons retired frame ih
+  | cons _ _ _ _ _ _ _ _ _ retired _ frame _ _ ih => exact .cons retired frame ih
 
 theorem UserPeerTrace.native_loan {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {m out : RegisterMachine} {peers events asts} {parent : BorrowScope}
@@ -51,10 +52,10 @@ theorem UserPeerTrace.native_loan {layout : TranslatedMemory} {ordinary : Addr �
     ∀ step ∈ events, ∀ a ∈ step, ∀ observed ∈ nativeObservation a, CallAccess parent (memoryEvent observed) := by
   induction trace with
   | nil => simp
-  | cons s op _ _ fetch executable _ _ _ _ _ _ _ ih =>
+  | cons s op _ _ fetch even executable _ _ _ _ _ _ _ ih =>
     intro step member a listed observed actual
     rcases List.mem_cons.mp member with rfl | later
-    · exact user_step_loan seen fetch executable (owns _ List.mem_cons_self) listed actual
+    · exact user_step_loan seen fetch even executable (owns _ List.mem_cons_self) listed actual
     · exact ih (fun e eSeen => owns e (List.mem_cons_of_mem _ eSeen)) step later a listed observed actual
 
 private theorem code_live {base : Addr} {s t : CPU} {P : Addr → Prop}
@@ -140,7 +141,7 @@ theorem replay_in_user_mode {base : Addr} {P : Addr → Prop} {s out initial t :
           (op.step_agrees agrees inside) ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryFrame) (tick + 1) remaining (by simpa using ticks)
       rw [access]
-      exact ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
+      exact ⟨actual, final, ast :: asts, .cons c op updated liveProfile fetch aligned fetchExec (data _) projectedOp ran nextView nextFrame effects executed, after, finalAgree,
         (stable.trans nextSystem).trans finalSystem, (kept.trans ordinaryFrame).trans finalFrame, finalRights⟩
 
 end Discv5.Imported.Secp256k1PointAffine.RISCV64

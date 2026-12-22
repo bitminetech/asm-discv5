@@ -26,7 +26,7 @@ open Discv5.Imported.Secp256k1PointAffine.RISCV64 (only_fetch native_fetch_grant
 
 theorem Live.observations (h : Live w m s) {event : List Access}
     (pc : ∀ p n, Access.fetch p n ∈ event → p = s.pc)
-    (exec : s.mem.canExec s.pc 4 = true)
+    (even : s.pc.toNat % 2 = 0) (exec : s.mem.canExec s.pc 4 = true)
     (permit : event.all (Access.permitted s.mem) = true) :
     ∀ a ∈ event.flatMap nativeObservation, a.Within w.memory.observed := by
   intro a member
@@ -41,7 +41,7 @@ theorem Live.observations (h : Live w m s) {event : List Access}
     subst p
     have fetch := (w.platform.ram _ _ h.system h.rights h.frame h.view).1
     cases a with
-    | fetch => exact (native_fetch_grants fetch exec width seen).observedBytes
+    | fetch => exact (native_fetch_grants fetch even exec width seen).observedBytes
     | read | write =>
       simp only [nativeObservation, fetchGranules] at seen
       split at seen <;> (try split at seen) <;> simp at seen
@@ -65,7 +65,7 @@ theorem key_run (path : Replay (imagesAt base) s xs t)
     have before := live.before (live.pc_observed (by decide : 0 < 4) grant)
     have step := Run.step (env := env) (tick := tick) start.view before (.key op decoded)
       retired (start.observations (fun _ _ seen => (only_fetch (op := op) (s := s) seen).1)
-        grant permit) effects
+        even grant permit) effects
     have arrived := start.after view sys (fun p => (op.permissions s p).symm)
       (frame_widen frame w.platform.ownsOrdinary)
     have exec (p n) := Crypto.HMACSHA256.RISCV64.allPerm_eq_of_perm (op.permissions s) (·.x) p n

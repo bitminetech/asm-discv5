@@ -2,6 +2,7 @@ import Reference.Discv5NodeRemove
 import Proofs.Discv5NodeRemoveRISCV64Replay
 import Proofs.Discv5StoreBERISCV64RAM
 import Proofs.Discv5ENREndpointRISCV64RAM
+import Proofs.Discv5ENREndpointRISCV64Memory
 
 namespace Discv5.Model.NodeRemove.RISCV64
 
@@ -98,6 +99,7 @@ theorem storeFrame {place : Placement} {table : Region} {s : Machine} {physical 
     {width : Nat} {value : BitVec (8 * width)}
     (cover : ∀ i < width, owned place table (physical + BitVec.ofNat 64 i)) :
     RAMFrame (owned place table) s (writeRAM s physical width value) := by
+  refine ⟨?_,Discv5.ENREndpoint.RISCV64.writeRAM_present s physical width value⟩
   intro p outside
   unfold writeRAM
   dsimp only

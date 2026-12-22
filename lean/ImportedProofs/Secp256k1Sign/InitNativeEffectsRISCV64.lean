@@ -25,7 +25,7 @@ theorem scalar_effects {peers events asts}
     (h : UserPeerTrace layout ordinary m peers events asts n) : NativeEffects m n := by
   induction h with
   | nil => exact .refl _
-  | cons _ _ _ _ _ _ _ _ _ _ _ effects _ ih =>
+  | cons _ _ _ _ _ _ _ _ _ _ _ _ effects _ ih =>
     exact ((applyPeer_effects _ _).trans effects).trans ih
 
 structure CommonRAM (g : TablePlan p) (label : SeedLabel) : Prop where

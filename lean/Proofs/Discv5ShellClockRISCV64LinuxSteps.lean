@@ -27,7 +27,7 @@ theorem putKeeps (s : Machine) (r : Register) (v : RegisterType r) (scratch : vo
   simp [scratch] at preserved
 
 theorem Stable.refl (p : Placement) (base : Address) (s : Machine) : Stable p base s s :=
-  ⟨⟨Kept.refl s, RAMFrame.refl _ _⟩, fun _ _ => rfl⟩
+  ⟨⟨Kept.refl s, MetadataFrame.refl _ _⟩, fun _ _ => rfl⟩
 
 theorem Stable.trans {p : Placement} {base : Address} {s t u : Machine}
     (a : Stable p base s t) (b : Stable p base t u) : Stable p base s u :=
@@ -35,7 +35,7 @@ theorem Stable.trans {p : Placement} {base : Address} {s t u : Machine}
 
 theorem stable_same {p : Placement} {base : Address} {s t : Machine}
     (kept : Kept s t) (same : t.mem = s.mem) : Stable p base s t :=
-  ⟨⟨kept, RAMFrame.same same⟩, fun a _ => congrArg (fun mem => mem[(p.backing a).toNat]?) same⟩
+  ⟨⟨kept, MetadataFrame.same same⟩, fun a _ => congrArg (fun mem => mem[(p.backing a).toNat]?) same⟩
 
 theorem putStable {p : Placement} {base : Address} (s : Machine)
     (r : Register) (v : RegisterType r) (scratch : volatile r = true) :

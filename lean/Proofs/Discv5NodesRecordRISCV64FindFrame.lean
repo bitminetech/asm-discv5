@@ -1,3 +1,4 @@
+import Equal.Discv5CandidateFindRISCV64
 import Proofs.Discv5NodesRecordBorrow
 import Proofs.Discv5NodesRecordRISCV64Table
 import Proofs.Discv5NodesRecordRISCV64Return
@@ -29,6 +30,7 @@ theorem find_frame {code : Address} (v : l.Valid) (target : l.target = .riscv64)
     (sp : u.regs.get? .x2 = some l.childSP) (keep : Retained l p base s u)
     (disjoint : ∀ a b, DataByte l a → l.childStack.Contains b → p.physical a ≠ p.physical b)
     (entry : CandidateFind.RISCV64.Entry p u code)
+    {trace} (complete : CandidateFind.RISCV64.Completed code u t trace)
     (abi : CandidateFind.RISCV64.ABIFrame u t)
     (outside : CandidateFind.RISCV64.OutsideSpill p u t) :
     Retained l p base s t ∧ DataSame l (reader p t) (reader p u) ∧ Live p u t := by
@@ -40,7 +42,12 @@ theorem find_frame {code : Address} (v : l.Valid) (target : l.target = .riscv64)
     apply congrArg (fun o : Option (BitVec 8) => o.getD 0) (outside (p.physical a) _)
     rintro ⟨b,stack,eq⟩
     exact disjoint a b hit (inside b stack) eq
-  · intro a missing
+  · obtain ⟨w,run,frame,returned,_⟩ := CandidateFind.RISCV64.run_call
+      _root_.RISCV64.discv5_equal.equal entry
+    obtain ⟨_,eq⟩ := (CandidateFind.RISCV64.Replay.match_prefix entry run returned complete.1).2 complete.2
+    cases eq
+    refine ⟨?_,frame.stable.2.present⟩
+    intro a missing
     apply outside
     rintro ⟨b,hit,rfl⟩
     exact missing (entry.platform.normal b hit)

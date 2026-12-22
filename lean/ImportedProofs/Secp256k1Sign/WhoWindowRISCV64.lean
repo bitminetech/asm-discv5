@@ -93,7 +93,7 @@ theorem Running.resume_window (h : Running r m s) (w : Window r i child ram)
     Running r n (projection layout n s) ∧ Across r.initial i (projection layout n s) u := by
   obtain ⟨g,f⟩ := physical_fixed x.regs y.regs gp tp
   have p : Projected layout ordinary m n s := from_registers h.mapped y.regs g f sys
-    (fun q off => frame q (fun hit => off (w.included q hit))) effects
+    (frame.widen w.included) effects
   refine ⟨h.resume p ?_,w.cross p.mapped y⟩
   intro q exec
   rw [← h.permission] at exec

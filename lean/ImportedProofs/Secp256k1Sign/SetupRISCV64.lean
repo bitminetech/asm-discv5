@@ -95,7 +95,7 @@ theorem scheduled {layout : TranslatedMemory} {ordinary : Addr → Prop}
   intro a member
   unfold fetches at member
   rw [← atSite] at member
-  exact Discv5.IDVerify.RISCV64.observation_within (Discv5.Reseed.RISCV64.grantFetches fetch executable
+  exact Discv5.IDVerify.RISCV64.observation_within (Discv5.Reseed.RISCV64.grantFetches fetch executable even
     (Discv5.IDVerify.RISCV64.long_instruction_scalar bits) a member)
 
 

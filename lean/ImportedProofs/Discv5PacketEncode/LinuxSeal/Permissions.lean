@@ -112,8 +112,8 @@ theorem child_platform {scope : BorrowScope} {layout : TranslatedMemory} {ordina
   obtain ⟨fetch, data⟩ := platform.ram m (restoreRights initial current) system
     (restore_permission initial current) metadata ⟨⟨view.regs.pc, view.regs.gprs⟩, view.ram⟩
   refine ⟨?_, ?_⟩
-  · intro a n width executable
-    have grant := fetch a n width (child_exec_refines rights a n executable)
+  · intro a n width aligned executable
+    have grant := fetch a n width aligned (child_exec_refines rights a n executable)
     exact ⟨grant.atBacking, grant.observedBytes, grant.consecutive⟩
   · intro bytes
     let grants := data bytes

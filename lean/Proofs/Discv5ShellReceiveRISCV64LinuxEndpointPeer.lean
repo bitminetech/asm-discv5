@@ -50,7 +50,7 @@ private theorem endpointPatchedEntry {place : Placement} {s : Machine} {a : Addr
       (updated : EndpointStable (endpointPlacement place (patch s a b)) (pc s) (EndpointSource s) (patch s a b) t) :
       EndpointStable (endpointPlacement place s) (pc s) (EndpointSource s) s t := by
     refine ⟨⟨updated.1.registers, updated.1.tags, updated.1.output, updated.1.counter, updated.1.choice⟩,
-      (RAMFrame.insert peer.1 b).trans updated.2.1, ?_⟩
+      (MetadataFrame.insert peer.1 b).trans updated.2.1, ?_⟩
     intro p leased
     exact (updated.2.2 p leased).trans (patchMemory (peer.2.1 p leased))
   have codeExtent : (EndpointCode (pc s)).Valid := entry.width

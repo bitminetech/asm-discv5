@@ -1,3 +1,4 @@
+import Models.RISCV64MetadataFrame
 import Models.Discv5ShellClockRISCV64Linux
 import Reference.Discv5ShellClockRISCV64Linux
 
@@ -57,7 +58,7 @@ def Owns (p : Placement) (stack out a : Address) : Prop :=
   ∃ v, borrowed stack out v ∧ p.backing v = a
 
 def CPUStable (p : Placement) (s t : Machine) : Prop :=
-  Kept s t ∧ RAMFrame p.ordinary s t
+  Kept s t ∧ MetadataFrame p.ordinary s t
 
 def Stable (p : Placement) (base : Address) (s t : Machine) : Prop :=
   CPUStable p s t ∧

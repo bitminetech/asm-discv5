@@ -135,9 +135,9 @@ theorem fetched_transition {layout : Placement} {initial s after : Machine} {bas
     (kept : Kept s after) :
     Retires base continuation s [observe base (Discv5.StoreBE.RISCV64.pointer s) site] after :=
   .next site member pc internal
-    (fetch_site (mapping := codeView layout s) (image := image)
+    (fetch_site_aligned (mapping := codeView layout s) (image := image)
       valid align loaded (env.profile s stable).1
-      (fun a w width cover => (env.fetchRAM s stable ram a w width cover).ordinary) (geometry member) pc)
+      (fun a w width aligned cover => (env.fetchRAM s stable ram a w width aligned cover).ordinary) (geometry member) pc)
     (decoded_with_extensions s (env.profile s stable).1 (env.profile s stable).2 member) retired kept (.done _)
 
 end Discv5.Zero.RISCV64

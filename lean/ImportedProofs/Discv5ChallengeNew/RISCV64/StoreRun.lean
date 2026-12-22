@@ -62,7 +62,7 @@ theorem store_run (entry : Entry layout ordinary p linked s initial)
       (before.physical.trans ram).trans (applyHistory_frame _ _)⟩, post, effects.trans (history_effects _ _)⟩
   unfold ExecutionAt
   rw [length]
-  refine ⟨path, history_footprint ?_ _⟩
+  refine ⟨path, history_footprint ⟨?_,ram.present⟩ _⟩
   intro a outside
   have safety := (_root_.RISCV64.discv5_store_be.equal.memorySafety _ _ _ _ _ grant.entry call).2.2.1
   apply safety

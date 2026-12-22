@@ -68,7 +68,8 @@ theorem decoder_resume {x : Lane linked (recordList l) 10240} {cpu : CPU} {trace
   obtain ⟨ret,sp,out,back⟩ := mapping
   have f := done.live.frame
   rw [ram] at f
-  have stable : Live p x.start t := ⟨actual_kept entry done,fun a k => f a (fun r => k (loan.ordinary a r))⟩
+  have stable : Live p x.start t := ⟨actual_kept entry done,
+    ⟨fun a k => f a (fun r => k (loan.ordinary a r)),f.present⟩⟩
   have live : Live p s t := ⟨site.live.1.trans stable.1,site.live.2.trans stable.2⟩
   obtain ⟨reg,result⟩ := decoder_result (x := x) (p := p) v small done.live.view out
     (fun a hit => back a (.inr (.inl hit))) done.published

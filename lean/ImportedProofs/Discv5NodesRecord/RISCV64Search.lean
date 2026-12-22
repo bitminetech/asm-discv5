@@ -67,7 +67,7 @@ theorem Buffered.search (proof : Equal CandidateFind.RISCV64.requirements)
   refine ⟨entry,?_⟩
   obtain ⟨t,trace,done,steps,abi,⟨word,value⟩,result,frame⟩ :=
     find_run (s := c) proof v slot left right entry
-  obtain ⟨keep,same,live⟩ := find_frame v h.target (sp.trans resume.sp) saved disjoint entry abi frame
+  obtain ⟨keep,same,live⟩ := find_frame v h.target (sp.trans resume.sp) saved disjoint entry done abi frame
   have pc : t.regs.get? .PC = some (sitePC base 115) := by simpa [link,ret] using done.2
   have data : DataSame l (reader p t) (reader p u) := same
   have peer := data.peer v resume.peer

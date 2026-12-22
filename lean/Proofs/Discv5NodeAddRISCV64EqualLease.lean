@@ -51,7 +51,7 @@ theorem equal_child_environment {p : Placement} {s t : Machine} {base : Address}
       executeGrant := fun a within => (entry.platform.execGrant a (equal_code within)).1
       readGrant := fun a within => (entry.platform.readGrant a (inputs a within)).1
     }
-    · intro u proof a w width granule
+    · intro u proof a w width granule _aligned
       have grant := entry.platform.fetchRAM u (equal_frame frame proof).1 a w width
         (fun i hi => equal_code (granule i hi))
       have mapping : view p u = view p t := by unfold view; rw [proof.memory]

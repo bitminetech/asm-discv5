@@ -147,9 +147,9 @@ private theorem actualChildEntry {p : Placement} {initial child : Machine} {base
     refine ⟨(frame.stable.1.registers .cur_privilege rfl).trans entry.platform.user, ?_, ?_, ?_, ?_, status, ?_, ?_, ?_⟩
     · intro s safe
       exact entry.platform.profile s (still safe)
-    · intro s safe addr width form span
+    · intro s safe addr width form span aligned
       rw [← sameView safe]
-      exact (entry.platform.fetchRam s (still safe) addr width form (.inr span)).ordinary
+      exact (entry.platform.fetchRam s (still safe) addr width form (.inr span) aligned).ordinary
     · intro s safe addr input
       rw [← sameView safe]
       exact (entry.platform.bytesRam s (still safe) addr (loans input)).ordinary

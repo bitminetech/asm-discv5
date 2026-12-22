@@ -41,10 +41,8 @@ theorem peer_preserves (peer : g.Peer) (h : plan = serial g → peer = none) :
   | none => exact ⟨.refl _, RAMFrame.refl _ _⟩
   | some peer =>
     refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
-    intro a miss
-    apply Discv5.Copy.RISCV64.patchRAM_outside
-    intro collision
-    exact miss (.inr ⟨(fun same => by cases h same), peer, (BitVec.eq_of_toNat_eq collision).symm⟩)
+    exact RAMFrame.insert (a := peer.physical) (.inr ⟨(fun same => by cases h same),peer,rfl⟩)
+      peer.byte
 
 theorem history_preserves (peers : List g.Peer) (h : plan = serial g → ∀ a ∈ peers, a = none) :
     Preserved plan s actual m (applyHistory peers m) := by
@@ -94,8 +92,9 @@ theorem CopyPath.preserves {seg : CopySegment} {trace}
   obtain ⟨_, place, out, pre, mapping, _, target, call, rfl⟩ := run
   have verified := RISCV64.discv5_copy.equal
   have kept := (verified.abi _ _ _ _ _ pre call).1
-  have outside := (verified.memorySafety _ _ _ _ _ pre call).2.2.2.1
+  obtain ⟨outside,ram⟩ := (verified.memorySafety _ _ _ _ _ pre call).2.2.2
   have bytes : RAMFrame (MayChange plan s actual) m out := by
+    refine ⟨?_,ram.present⟩
     intro a miss
     apply outside
     rintro ⟨i, hi, eq⟩

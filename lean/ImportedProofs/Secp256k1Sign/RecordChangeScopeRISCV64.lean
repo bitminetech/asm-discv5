@@ -93,7 +93,7 @@ theorem ScheduledLocal.within {layout : TranslatedMemory} {ordinary : Addr → P
     intro a member
     rcases List.mem_append.mp member with head | later
     · rcases List.mem_append.mp head with instruction | data
-      · exact observation_within (grantFetches fetch atSite.executable long _ instruction)
+      · exact observation_within (grantFetches fetch atSite.executable atSite.even long _ instruction)
       · exact localData atSite permissions data
     · exact ih _ later
 

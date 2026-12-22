@@ -20,7 +20,7 @@ private def context := 393216
 private def actions := 524288
 private def q (slot : Nat) := 233136 + 152 * slot
 
-private def buildCase (kind : Nat) : Except String ByteArray := do
+private def buildCase (isa : PacketEncode.Architecture) (kind : Nat) : Except String ByteArray := do
   let j := if kind == 7 then 31 else 0
   let cap := if kind == 6 then 24 else 2048
   let now := if kind == 7 then 18446744073709551615 else 117
@@ -64,8 +64,11 @@ private def buildCase (kind : Nat) : Except String ByteArray := do
       else if context ≤ k ∧ k < context + s.size then s[k-context]!
       else if actions ≤ k ∧ k < actions + a.size then a[k-actions]! else 0
     some (some ⟨true,true,false,false,true⟩,byte.toBitVec)⟩
+  let sp : BitVec 64 := match isa with
+    | .x86_64 => 917512
+    | _ => 917504
   let input : Input := ⟨mem,
-    ⟨65536,⟨393216,65536⟩,⟨524288,cap⟩,.reply,5472,.arm64,1048576⟩,
+    ⟨65536,⟨393216,65536⟩,⟨524288,cap⟩,.reply,24,isa,sp⟩,
     ⟨src,dst,ep,fun _ => 0,.empty,seed,13,
      fun _ => ⟨⟨0,fun _ => 0,fun _ => 0⟩,0,Vector.replicate 16 0⟩,BitVec.ofNat 64 now,cap,0⟩⟩
   let expected : Route := match kind with
@@ -100,6 +103,10 @@ def main (args : List String) : IO Unit := do
   let [output] := args | throw (IO.userError "expected output path")
   let mut data := ByteArray.empty
   for kind in [:8] do
-    let .ok bytes := buildCase kind | throw (IO.userError s!"bad handshake case {kind}")
+    let bytes ← IO.ofExcept (buildCase .arm64 kind)
+    for isa in [PacketEncode.Architecture.x86_64, .riscv64] do
+      let other ← IO.ofExcept (buildCase isa kind)
+      unless bytes == other do
+        throw (IO.userError s!"WHOAREYOU reference differs across architectures in case {kind}")
     data := data ++ bytes
   IO.FS.writeBinFile output data

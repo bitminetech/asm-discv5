@@ -61,7 +61,7 @@ structure Boundary (placement : Placement) (initial : Machine) (base : Address) 
     (currentlyEnabled .Ext_Zca).run s = .ok true s ∧
     (currentlyEnabled .Ext_Zicfilp).run s = .ok false s
   fetchRam : ∀ s, Stable placement initial s → ∀ addr width, (width = 2 ∨ width = 4) →
-    (Span (callerCode base) addr width ∨ Span (calleeCode base) addr width) →
+    (Span (callerCode base) addr width ∨ Span (calleeCode base) addr width) → addr.toNat % width = 0 →
     ReadAt (view placement s) s addr (placement.physical addr) width (.InstructionFetch ())
   bytesRam : ∀ s, Stable placement initial s → ∀ addr, DataBytes placement initial addr →
     ReadAt (view placement s) s addr (placement.physical addr) 1 (.Load .Data)

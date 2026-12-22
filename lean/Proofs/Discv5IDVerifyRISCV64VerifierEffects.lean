@@ -87,7 +87,7 @@ theorem verifier_effectful_replay {base : Addr} {covered : Addr → Prop} {s ser
           ((metadata.trans kept).trans ordinaryFrame) remaining (by simpa using ticks)
       rw [access]
       exact ⟨actual, final, ast :: instructions,
-        .cons t op projected liveProfile fetch fetchExec (data _) projectedOp retired nextView nextFrame effects ran,
+        .cons t op projected liveProfile fetch aligned fetchExec (data _) projectedOp retired nextView nextFrame effects ran,
         lastView, lastAgreement, ((applyPeer_effects m peer).trans effects).trans endEffects⟩
 
 set_option maxRecDepth 100000 in

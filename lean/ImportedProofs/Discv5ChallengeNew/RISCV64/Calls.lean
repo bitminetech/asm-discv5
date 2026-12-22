@@ -15,8 +15,8 @@ set_option maxRecDepth 1000000
 set_option maxHeartbeats 12000000
 
 def wrappedAddress : LinkedImage → Word
-  | .runner => 0x47530
-  | .node => 0x432f0
+  | .runner => 0x47510
+  | .node => 0x432d0
 
 def edge (i : Fin 8) : Site := edges[i.val]'(by exact i.isLt)
 

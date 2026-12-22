@@ -84,6 +84,8 @@ theorem find_stage (entry : Entry layout ordinary p linked s initial)
     exact localEffects.trans (history_effects _ _)
   · have grant := find_grant_from_caller entry ctx.entry sp
     have rights := (_root_.RISCV64.discv5_node_find.equal.memorySafety p m last _ _ ctx.entry run).2
-    exact ⟨last, rfl, run, fun a outside => rights a (fun written => outside (grant.owned _ written)), kept⟩
+    exact ⟨last, rfl, run,
+      ⟨fun a outside => rights a (fun written => outside (grant.owned _ written)),
+        post.frame.stable.2.present⟩, kept⟩
 
 end Discv5.ChallengeNew.RISCV64

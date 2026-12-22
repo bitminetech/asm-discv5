@@ -34,6 +34,7 @@ structure MaskImage (base : Addr) (s : CPU) : Prop where
   literals : CtrLiteralsLoaded base s.mem
   fetch : ∀ r : CtrRoutine, s.mem.canExec (r.address base) (byteLength r.bytes + 2) = true
   constants : (constantRegion base).Valid
+  constantAligned : (constantRegion base).base.toNat % 8 = 2
   readable : ∀ p, (constantRegion base).Contains p → s.mem.canRead p 1 = true
 
 theorem mask_entry {image : Addr → Prop}
@@ -56,7 +57,7 @@ theorem mask_entry {image : Addr → Prop}
   have constants (p) (hit : (constantRegion base).Contains p) : child.mem.canRead p 1 = true :=
     view_read (scope := loan) (.inl (.inr (.inr (.inr (.inr hit))))) (host.readable p hit)
   have regions := mask_regions here w arch sizes (data.narrow loan) (mask_grants base site w arch rights)
-    loaded host.constants constants
+    loaded host.constants host.constantAligned constants
   have key (j : Fin 16) : child.mem.read8 (atByte (child.reg 10#5) j.val) =
       (maskingKey i.destination)[j].toBitVec := by
     rw [here.arg0]

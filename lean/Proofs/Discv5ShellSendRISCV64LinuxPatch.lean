@@ -32,7 +32,7 @@ theorem patchKnown {s : Machine} {rf : Registers} (known : agrees s rf) (a : Add
 theorem patchRuntime {place : Placement} {initial s : Machine} {a : Address} {b : BitVec 8}
     (stable : RuntimeStable place initial s) (ordinary : place.ordinary a) :
     RuntimeStable place initial (patch s a b) :=
-  ⟨stable.1, stable.2.1, stable.2.2.trans (RAMFrame.insert ordinary b)⟩
+  ⟨stable.1, stable.2.1, stable.2.2.trans (MetadataFrame.insert ordinary b)⟩
 
 theorem patchLoaded {place : Placement} {table : DescriptorTable} {socket : Socket}
     {action : Action} {initial s : Machine} {a : Address} {b : BitVec 8}

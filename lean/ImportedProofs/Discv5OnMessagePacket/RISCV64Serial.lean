@@ -16,8 +16,8 @@ set_option maxHeartbeats 3500000
 
 /-- The linker's two Linux images use different text addresses. -/
 def callerAddress : LinkedImage → Addr
-  | .runner => 0x48990
-  | .node => 0x44750
+  | .runner => 0x48970
+  | .node => 0x44730
 
 theorem decrypt_link (linked : LinkedImage) :
     OnMessagePacket.RISCV64.childPC (callerAddress linked) .message_decrypt =

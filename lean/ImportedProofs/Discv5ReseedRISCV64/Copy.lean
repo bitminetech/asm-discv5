@@ -28,8 +28,8 @@ theorem copyReturns {view : TranslatedMemory} {p : CopyLayout} {m : RegisterMach
   obtain ⟨⟨out, events, call, length⟩, _⟩ := _root_.RISCV64.discv5_copy.equal.termination p base m entry
   obtain ⟨kept, stack, pc⟩ := _root_.RISCV64.discv5_copy.equal.abi p base m out events entry call
   obtain ⟨bytes, _⟩ := _root_.RISCV64.discv5_copy.equal.reference p base m out events entry call
-  obtain ⟨_, _, _, frame, _⟩ := _root_.RISCV64.discv5_copy.equal.memorySafety p base m out events entry call
-  exact ⟨out, events, call, length, kept, stack, pc, bytes, fun a apart =>
-    frame a.toNat (fun writes => apart (privateOutput a writes))⟩
+  obtain ⟨_, _, _, frame, ram⟩ := _root_.RISCV64.discv5_copy.equal.memorySafety p base m out events entry call
+  exact ⟨out, events, call, length, kept, stack, pc, bytes, ⟨fun a apart =>
+    frame a.toNat (fun writes => apart (privateOutput a writes)),ram.present⟩⟩
 
 end Discv5.Reseed.RISCV64

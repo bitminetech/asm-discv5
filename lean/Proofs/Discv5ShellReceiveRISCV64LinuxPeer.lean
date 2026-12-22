@@ -130,7 +130,7 @@ theorem Entry.patched {place : Placement} {table : DescriptorTable} {socket : So
     Entry place table socket deadline (patch initial a b) := by
   have runtime (current : Machine) (stable : RuntimeStable place (patch initial a b) current) :
       RuntimeStable place initial current :=
-    ⟨stable.1, stable.2.1, (RAMFrame.insert peer.1 b).trans stable.2.2⟩
+    ⟨stable.1, stable.2.1, (MetadataFrame.insert peer.1 b).trans stable.2.2⟩
   refine {entry with
     generalRegisters := by
       intro r
@@ -198,7 +198,7 @@ theorem Kept.peerStep {place : Placement} {initial s : Machine} {a : Address} {b
     (kept : Kept place initial initial s) (peer : Peer place initial a) :
     RuntimeStable place initial (patch s a b) → Frame place (patch initial a b) (patch s a b) := by
   intro runtime
-  have compatible : RAMFrame place.ordinary (patch initial a b) (patch s a b) := by
+  have compatible : MetadataFrame place.ordinary (patch initial a b) (patch s a b) := by
     intro p ordinary
     have same := runtime.2.2 p ordinary
     have apart : p ≠ a := fun eq => ordinary (eq.symm ▸ peer.1)

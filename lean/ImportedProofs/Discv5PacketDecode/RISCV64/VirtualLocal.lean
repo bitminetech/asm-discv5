@@ -136,7 +136,7 @@ theorem LogicalLocalPath.scheduled {linked : LinkedImage} {base : Addr} {s out i
           ObservationGranted layout affected s site.encoding.width a := by
         intro a member
         rcases List.mem_append.mp member with fetched | accessed
-        · apply grantFetches fetch first.executable ?_ a fetched
+        · apply grantFetches fetch first.executable first.even ?_ a fetched
           intro long
           have word := first.bits
           cases encoding : site.encoding with

@@ -128,7 +128,7 @@ theorem zero_entry {p : Placement} {extent : Nat} {s : Machine} {base : Address}
     refine ⟨user, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro v kept
       exact entry.platform.profile v (frame.stable.1.trans (child_kept kept))
-    · intro v kept ram a n ok span
+    · intro v kept ram a n ok _ span
       rcases ok with rfl | rfl
       · exact entry.platform.fetch v (caller_keeps_zero frame kept ram) a 2 (.inl rfl) (.inr span)
       · exact entry.platform.fetch v (caller_keeps_zero frame kept ram) a 4 (.inr rfl) (.inr span)

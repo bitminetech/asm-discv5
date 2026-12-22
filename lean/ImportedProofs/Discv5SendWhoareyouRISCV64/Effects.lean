@@ -32,6 +32,7 @@ theorem tail_preserves {j ops queue leave} {entered : RegisterMachine}
   have kept := RISCV64.discv5_send_packet.equal.effects _ _ _ _ _ _ pre done
   have queueResult : Preserved plan s actual child out := by
     refine ⟨⟨kept.effects, kept.tags, kept.choices, kept.cycles⟩, ?_⟩
+    refine ⟨?_, checked.1.frame.stable.2.present⟩
     intro phys outside
     apply checked.1.frame.outside
     rintro ⟨a, writable, eq⟩
@@ -58,8 +59,9 @@ theorem Execution.preserves {tr : Observation} (run : Execution plan s actual ch
 theorem Execution.serial_frame {tr : Observation}
     (run : Execution (serial g) s actual challenge m n tr) (entry : NativeEntry g s m actual challenge) :
     RAMFrame (writablePhysical g.layout s actual) m n := by
+  refine ⟨?_,(run.preserves entry).frame.present⟩
   intro a outside
-  apply (run.preserves entry).frame
+  apply (run.preserves entry).frame.outside
   rintro (write | peer)
   · exact outside write
   · exact peer.1 rfl
@@ -69,7 +71,7 @@ theorem Execution.protected_frame {tr : Observation} (run : Execution plan s act
     (a : Addr) (seen : g.layout.observed a)
     (outside : ¬writablePhysical g.layout s actual (g.layout.backing a)) :
     n.mem[(g.layout.backing a).toNat]? = m.mem[(g.layout.backing a).toNat]? := by
-  apply (run.preserves entry).frame
+  apply (run.preserves entry).frame.outside
   rintro (write | ⟨_, peer, hit⟩)
   · exact outside write
   · exact peer.apart a seen hit.symm

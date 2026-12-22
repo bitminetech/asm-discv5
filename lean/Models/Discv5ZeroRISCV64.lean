@@ -53,7 +53,7 @@ structure LinuxBoundary (layout : Placement) (ordinary : Address → Prop) (init
     (currentlyEnabled .Ext_Zca).run s = .ok true s ∧
     (currentlyEnabled .Ext_Zicfilp).run s = .ok false s
   fetchRAM : ∀ s, Kept initial s → RAMFrame ordinary initial s →
-    ∀ a w, (w = 2 ∨ w = 4) → Span (code base) a w →
+    ∀ a w, (w = 2 ∨ w = 4) → a.toNat % w = 0 → Span (code base) a w →
       ReadAt (codeView layout s) s a (layout.physical a) w (.InstructionFetch ())
   storeRAM : ∀ s, Kept initial s → RAMFrame ordinary initial s →
     ∀ a, (output initial).Contains a →

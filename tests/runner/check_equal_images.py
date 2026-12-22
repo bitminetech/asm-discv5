@@ -1261,9 +1261,9 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
                     x86_additional_imports=tuple(call["offset"] for call in winsock_imports) if isa == "x86_64" else ())[symbol]
                 if isa == "riscv64" and (registry["challenge_new"](claim) or fn in (
                         "discv5_on_message_packet", "discv5_on_handshake")):
-                    addresses = {"discv5_challenge_new": {"runner": 0x47530, "node": 0x432F0},
-                                 "discv5_on_message_packet": {"runner": 0x48990, "node": 0x44750},
-                                 "discv5_on_handshake": {"runner": 0x48D30, "node": 0x44AF0}}
+                    addresses = {"discv5_challenge_new": {"runner": 0x47510, "node": 0x432D0},
+                                 "discv5_on_message_packet": {"runner": 0x48970, "node": 0x44730},
+                                 "discv5_on_handshake": {"runner": 0x48D10, "node": 0x44AD0}}
                     if int(record[name]["address"], 16) != addresses[fn][name]:
                         raise ValueError(f"{target}/{name}: unexpected linked {fn} address")
                     record["loadMapping"] = "pc = fixed linked executable symbol address + byte offset"

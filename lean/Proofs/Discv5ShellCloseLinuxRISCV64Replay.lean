@@ -60,7 +60,7 @@ theorem put_keeps (s : Machine) (r : Register) (v : RegisterType r) (scratch : v
   contradiction
 
 theorem Stable.refl (place : Placement) (base : Address) (s : Machine) : Stable place base s s :=
-  ⟨Kept.refl s, RAMFrame.refl _ _, fun _ _ => rfl⟩
+  ⟨Kept.refl s, MetadataFrame.refl _ _, fun _ _ => rfl⟩
 
 theorem Stable.trans {place : Placement} {base : Address} {s t u : Machine}
     (before : Stable place base s t) (after : Stable place base t u) : Stable place base s u :=
@@ -69,7 +69,7 @@ theorem Stable.trans {place : Placement} {base : Address} {s t u : Machine}
 
 theorem stable_same {place : Placement} {base : Address} {s t : Machine}
     (kept : Kept s t) (same : t.mem = s.mem) : Stable place base s t :=
-  ⟨kept, RAMFrame.same same, fun a _ => congrArg (fun mem => mem[(place.backing a).toNat]?) same⟩
+  ⟨kept, MetadataFrame.same same, fun a _ => congrArg (fun mem => mem[(place.backing a).toNat]?) same⟩
 
 theorem put_stable {place : Placement} {base : Address} (s : Machine)
     (r : Register) (v : RegisterType r) (scratch : volatile r = true) :

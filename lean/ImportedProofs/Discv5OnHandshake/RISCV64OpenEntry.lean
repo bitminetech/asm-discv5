@@ -44,6 +44,7 @@ structure HandshakeOpenHost (linked : LinkedImage) (s : CPU)
   cipherExec : ∀ r : CtrRoutine,
     s.mem.canExec (r.address (aesBase (gcmBase linked))) (byteLength r.bytes + 2) = true
   constantAccess : Readable s.mem (constantRegion (aesBase (gcmBase linked)))
+  constantAligned : (constantRegion (aesBase (gcmBase linked))).base.toNat % 8 = 2
 
   headerAccess : Readable s.mem (decodedHeader l)
   keyAccess : Readable s.mem (keyArea l)
@@ -90,6 +91,7 @@ theorem handshake_open_entry (linked : LinkedImage) (s : CPU)
     host.hashExec,
     host.cipherExec,
     host.constantAccess,
+    host.constantAligned,
     decoded.matching,
     data.layout,
     ?_,

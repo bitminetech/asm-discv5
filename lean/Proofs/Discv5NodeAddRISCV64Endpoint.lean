@@ -12,6 +12,18 @@ open Discv5.ENREndpoint.RISCV64 (Observation GPR)
 set_option maxRecDepth 50000
 set_option maxHeartbeats 4000000
 
+open Discv5.ENREndpoint.RISCV64 in
+private theorem writes_present (p : ENREndpoint.RISCV64.Placement) (s : Machine)
+    (es : List Footprint) (a : Address) (h : s.mem[a.toNat]?.isSome) :
+    (writeEvents p s es).mem[a.toNat]?.isSome := by
+  induction es generalizing s with
+  | nil => exact h
+  | cons e es ih =>
+    apply ih (storeEffect p s e.write)
+    cases e.write with
+    | none => exact h
+    | some w => exact writeRAM_present s (p.backing w.virtual) w.width w.bytes a h
+
 theorem endpoint_entry {p : Placement} {s : Machine} {base : Address}
     {enr : EthLib.Networking.Enr.Enr} (entry : Entry p s base enr) :
     let t := endpointEntered p s base
@@ -108,11 +120,15 @@ theorem endpoint_run {p : Placement} {s : Machine} {base : Address}
   refine ⟨t, trace, endpoint_replay entry native, bound, returned, ⟨?_,?_⟩, abi, outside, result, completed⟩
   · have stable : Stable p s u := frame.1
     refine ⟨endpoint_kept stable abi, stable.2.trans ?_⟩
-    intro physical metadata
-    apply outside
-    rintro ⟨address, owns, equal⟩
-    have write := endpoint_output entry owns
-    exact metadata (equal ▸ (entry.platform.writeGrant _ write).2)
+    refine ⟨?_,?_⟩
+    · intro physical metadata
+      apply outside
+      rintro ⟨address, owns, equal⟩
+      have write := endpoint_output entry owns
+      exact metadata (equal ▸ (entry.platform.writeGrant _ write).2)
+    · intro a h
+      rw [(ENREndpoint.RISCV64.exact_completed childEntry completed).1.memory]
+      exact writes_present _ _ _ _ h
   · intro physical denied
     apply Eq.trans _ (frame.2 physical denied)
     apply outside

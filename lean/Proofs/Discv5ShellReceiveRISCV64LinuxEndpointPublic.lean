@@ -55,7 +55,7 @@ private theorem endpointPublicEntry {place : Placement} {owner s : Machine} {liv
       (updated : EndpointStable (endpointPlacement place {s with mem := live}) (pc s) (EndpointSource s) {s with mem := live} t) :
       EndpointStable (endpointPlacement place s) (pc s) (EndpointSource s) s t := by
     refine ⟨⟨updated.1.registers, updated.1.tags, updated.1.output, updated.1.counter, updated.1.choice⟩,
-      (show RAMFrame place.ordinary s {s with mem := live} from fun p metadata => (same p (visible.1 p metadata)).symm).trans updated.2.1, ?_⟩
+      (show MetadataFrame place.ordinary s {s with mem := live} from fun p metadata => (same p (visible.1 p metadata)).symm).trans updated.2.1, ?_⟩
     intro p leased
     exact (updated.2.2 p leased).trans ((same _ (visible.2 p leased)).symm)
   have codeExtent : (EndpointCode (pc s)).Valid := entry.width

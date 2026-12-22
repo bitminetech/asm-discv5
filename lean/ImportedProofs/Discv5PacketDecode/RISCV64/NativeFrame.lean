@@ -71,7 +71,7 @@ theorem FullRun.shared (ctx : Context layout ordinary placement linked initial p
     SharedPreserved layout linked initial packet start final := by
   intro a shared
   have visible := (ctx.env.observed a).mpr (.inl shared)
-  apply full.frame
+  apply full.frame.outside
   rintro (owned | ⟨peer, _, same⟩)
   · obtain ⟨q, writable, mapped⟩ := ctx.env.writable _ owned
     have equal := ctx.env.unique _ writable a visible mapped.symm

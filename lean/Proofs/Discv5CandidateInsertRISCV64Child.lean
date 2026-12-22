@@ -1,4 +1,6 @@
 import Proofs.Discv5CandidateInsertRISCV64Execute
+import Proofs.Discv5CandidateFindRISCV64Run
+import Proofs.Discv5CandidateFindRISCV64Deterministic
 
 namespace Discv5.CandidateInsert.RISCV64
 
@@ -58,11 +60,14 @@ theorem find_returns {base : Address} {p : Placement} {s t : Machine} {trace : L
     (checked : Checked) (entry : Discv5.CandidateFind.RISCV64.Entry p s (childPC base .find))
     (call : ChildRun base .find s trace t) :
     Discv5.CandidateFind.RISCV64.Returned p s t ∧ Discv5.CandidateFind.RISCV64.ABIFrame s t ∧
-      Discv5.CandidateFind.RISCV64.OutsideSpill p s t := by
+      Discv5.CandidateFind.RISCV64.OutsideSpill p s t ∧ RAMFrame p.ordinary s t := by
   cases call with
   | find call =>
-    exact ⟨checked.find.reference p s _ t _ entry call, checked.find.abi p s _ t _ entry call,
-      (checked.find.memorySafety p s _ t _ entry call).2⟩
+    obtain ⟨u, run, frame, returned, _⟩ := Discv5.CandidateFind.RISCV64.run_call checked.compare entry
+    have eq := ((Discv5.CandidateFind.RISCV64.Replay.match_prefix entry run returned call.1).2 call.2).2
+    cases eq
+    exact ⟨checked.find.reference p s _ _ _ entry call, checked.find.abi p s _ _ _ entry call,
+      (checked.find.memorySafety p s _ _ _ entry call).2, frame.stable.2⟩
 
 theorem closer_returns {base : Address} {p : Placement} {s t : Machine} {trace : List Access}
     (checked : Checked) (entry : Discv5.Requirements.Closer.RISCV64.Entry (view p s) s)

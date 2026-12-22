@@ -77,7 +77,7 @@ theorem LocalPath.observe_peer {which : LinkedImage} {base : Addr} {s out initia
           ObservationGranted layout affected s site.encoding.width a := by
         intro a member
         rcases List.mem_append.mp member with execute | memory
-        · exact grantLocalFetches first.member first.image first.pc fetch first.executable a execute
+        · exact grantLocalFetches first.member first.image first.pc fetch first.executable first.aligned a execute
         · exact grantData first.valid (data _) first.permissions a memory
       exact ⟨final, .cons projected first fetch (data _) granted ran frame effects witness, agreement, (stable.trans unchanged).trans endSys,
         (kept.trans ordinaryWrites).trans endFrame⟩

@@ -73,7 +73,7 @@ theorem MaskImage.carry {target : Addr} {u : CPU}
     rw [ctr_same_exec perm]
     exact (image.executable r).executable
   · intro i
-    have fit : (⟨(constantRegion target).base, 10⟩ : Region).Valid := image.constants
+    have fit : (⟨(constantRegion target).base, 30⟩ : Region).Valid := image.constants
     have hit : (constantRegion target).Contains (literalAddress target i) := region_byte fit i.isLt
     exact (same _ (.inr hit)).trans (image.literals.bytes i)
   · intro i

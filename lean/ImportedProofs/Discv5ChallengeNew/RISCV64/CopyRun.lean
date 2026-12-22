@@ -75,9 +75,10 @@ theorem copy_run (entry : Entry layout ordinary p linked s initial)
     refine ⟨path, ?_⟩
     rw [history]
     apply history_footprint
+    have safety := (_root_.RISCV64.discv5_copy.equal.memorySafety _ _ _ _ _ grant.entry call).2.2.2
+    refine ⟨?_,safety.2.present⟩
     intro a outside
-    have safety := (_root_.RISCV64.discv5_copy.equal.memorySafety _ _ _ _ _ grant.entry call).2.2.2.1
-    exact safety a.toNat (fun hit => outside (grant.owned a hit))
+    exact safety.1 a.toNat (fun hit => outside (grant.owned a hit))
   · rw [history]
     exact effects.trans (history_effects _ _)
 

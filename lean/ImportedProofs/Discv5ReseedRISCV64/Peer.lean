@@ -13,7 +13,7 @@ set_option maxHeartbeats 6800000
 theorem frame_widen {small big : Addr → Prop} {m out : RegisterMachine}
     (h : RAMFrame small m out) (covers : ∀ p, small p → big p) :
     RAMFrame big m out :=
-  fun p unchanged => h p (fun h => unchanged (covers p h))
+  h.widen covers
 
 /-- The platform's metadata lies outside ordinary RAM. All owned physical
 writes are ordinary. Each immutable mapping grant may be reused when the

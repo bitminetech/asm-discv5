@@ -81,7 +81,7 @@ theorem Running.resume_random (h : Running r m s) (space : RandomSpace r a)
     intro peer mem
     simp at mem)
   refine h.resume (from_registers h.mapped view.regs gp tp sys
-    (fun q out => ram q (fun hit => out (space.permitted q hit))) effects) ?_
+    (ram.widen space.permitted) effects) ?_
   intro q exec
   rw [← h.permission] at exec
   exact project_unchanged h.mapped ram q (space.free q exec)

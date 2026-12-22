@@ -97,37 +97,11 @@ theorem bucket_run {p : Placement} {s t : Machine} {base : Address}
     (fun e present => bucket_body_grants loans (bodyGrants e (List.mem_append_left _ present)))
   obtain ⟨safeChild,peerChild,childFrame,childSP⟩ := distance_checked_replay entry beforeFrame beforeSP
     inner.1 (fun e present => bucket_distance_grants entry loans (childGrants e present))
-  obtain ⟨safeAfter,peerAfter,_,_⟩ := bucket_checked_replay entry childFrame childSP
+  obtain ⟨safeAfter,peerAfter,ambient,_⟩ := bucket_checked_replay entry childFrame childSP
     (by decide) resumed afterDepth
     (fun e present => bucket_body_grants loans (bodyGrants e (List.mem_append_right _ present)))
   have executed := safeBefore.append (safeChild.append safeAfter)
   have peers := peerBefore.append (peerChild.append peerAfter)
-  have stackBase : (Discv5.Bucket.RISCV64.stack t).base = (stack s).base := by
-    change ((t.regs.get? .x2).getD 0) - 112#64 = stackPointer s - 256#64
-    rw [sp]
-    change stackPointer s - 144#64 - 112#64 = stackPointer s - 256#64
-    rw [BitVec.sub_sub]
-    rfl
-  have outsideParent (physical : Address) (denied : ¬OwnsPhysical p s physical) :
-      ¬Discv5.Bucket.RISCV64.OwnsPhysical p t physical := by
-    rintro ⟨address, own, aliases⟩
-    have lo := own.1
-    have hi := own.2
-    change (Discv5.Bucket.RISCV64.stack t).base.toNat ≤ address.toNat at lo
-    change address.toNat < (Discv5.Bucket.RISCV64.stack t).base.toNat + 112 at hi
-    rw [stackBase] at lo hi
-    apply denied
-    refine ⟨address, ⟨stack s, by simp [writeRegions], lo, ?_⟩, aliases.symm⟩
-    change address.toNat < (stack s).base.toNat + 256
-    omega
-  have metadata : RAMFrame p.ordinary t finish := by
-    intro address blocked
-    apply outside
-    rintro ⟨v, own, eq⟩
-    exact blocked (eq.symm ▸ ready.platform.normal v own)
-  have ambient : Frame p s finish :=
-    ⟨⟨frame.1.1.trans (bucket_kept abi.2.2.2), frame.1.2.trans metadata⟩,
-      fun address denied => (outside address (outsideParent address denied)).trans (frame.2 address denied)⟩
   refine ⟨finish, _, executed.replay, ambient, ?_, ret, abi.2.1.trans sp, abi.2.2.1, result, outside, ?_, ⟨executed, peers⟩, trace, ready, completed, rfl⟩
   · simpa [Discv5.Bucket.RISCV64.Transcript.length, Nat.add_assoc] using bound
   · intro event listed

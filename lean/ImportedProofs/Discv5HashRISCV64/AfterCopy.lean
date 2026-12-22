@@ -237,8 +237,8 @@ theorem copy_stage {layout : TranslatedMemory} {ordinary : Addr → Prop} {p : P
       cases r <;> first | rfl | exact False.elim (sys.1 rfl) | exact False.elim (sys.2.1 rfl) | cases sys.2.2
     exact unchanged.trans stable
   · have safety := _root_.RISCV64.discv5_copy.equal.memorySafety p (destination linked .copy) m out events entry call
-    obtain ⟨_,_,_,frame,_⟩ := safety
-    have stableMem : RAMFrame ordinary m out := fun a apart => frame _ (fun h => apart (owned a h))
+    obtain ⟨_,_,_,frame,ram⟩ := safety
+    have stableMem : RAMFrame ordinary m out := ⟨fun a apart => frame _ (fun h => apart (owned a h)),ram.present⟩
     exact stableMem.trans threadFrame
   · exact (show NativeEffects m out from ⟨kept.effects,kept.tags,kept.choice,kept.counter⟩).trans peerEffects
 

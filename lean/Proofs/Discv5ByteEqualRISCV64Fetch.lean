@@ -86,19 +86,21 @@ private theorem fetch_packet {mapping : LinuxMapping} (s : Machine) (address : A
     (half : BitVec 16) (atPC : s.regs.get? .PC = some address)
     (aligned : Sail.BitVec.access address 0 = 0#1)
     (compressed : (currentlyEnabled .Ext_Zca).run s = .ok true s)
-    (word : OrdinaryRead mapping s address 4 (.InstructionFetch ()))
+    (word : address.toNat % 4 = 0 → OrdinaryRead mapping s address 4 (.InstructionFetch ()))
     (low : OrdinaryRead mapping s address 2 (.InstructionFetch ()))
     (upper : OrdinaryRead mapping s (address + 2#64) 2 (.InstructionFetch ()))
     (encodedHalf : mappedBytes mapping address 2 = half) :
     (fetch ()).run s = .ok
       (if isRVC half then .F_RVC half else .F_Base (BitVec.append (mappedBytes mapping (address + 2#64) 2) half)) s := by
-  have wordFetch := fetch_bytes_from_RAM address word
   have lowFetch := fetch_bytes_from_RAM address low
   have upperFetch := fetch_bytes_from_RAM address upper
-  rw [mappedBytes_four, encodedHalf] at wordFetch
   rw [encodedHalf] at lowFetch
-  exact fetch_from_granules s address half (mappedBytes mapping (address + 2#64) 2)
-    atPC aligned compressed (fun _ => wordFetch) (fun _ => lowFetch) (fun _ _ => upperFetch)
+  refine fetch_from_granules s address half (mappedBytes mapping (address + 2#64) 2)
+    atPC aligned compressed ?_ (fun _ => lowFetch) (fun _ _ => upperFetch)
+  intro wordAligned
+  rw [word_aligned_of_toNat] at wordAligned
+  have wordFetch := fetch_bytes_from_RAM address (word (of_decide_eq_true wordAligned))
+  rwa [mappedBytes_four, encodedHalf] at wordFetch
 
 set_option maxHeartbeats 2000000 in
 /-- Construct the exact live Sail fetch from the reviewed bytes and the ordinary
@@ -145,8 +147,15 @@ theorem fetch_site {mapping : LinuxMapping} {initial s : Machine} {base : Addres
     rw [address_offset]
     exact code_span base valid _ _ (by omega)
   have word := boundary.fetchRAM s protectedState address 4 (.inr rfl) wordSpan
-  have lower := boundary.fetchRAM s protectedState address 2 (.inl rfl) lowSpan
-  have higher := boundary.fetchRAM s protectedState (address + 2#64) 2 (.inl rfl) highSpan
+  have loEven : address.toNat % 2 = 0 := by
+    simp only [address, BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  have hiEven : (address + 2#64).toNat % 2 = 0 := by
+    rw [BitVec.toNat_add]
+    change (address.toNat + 2) % 2^64 % 2 = 0
+    omega
+  have lower := boundary.fetchRAM s protectedState address 2 (.inl rfl) lowSpan loEven
+  have higher := boundary.fetchRAM s protectedState (address + 2#64) 2 (.inl rfl) highSpan hiEven
   have fetched := fetch_packet s address (lowBits site.encoding) atPC aligned compressed
     word lower higher low
   have decoded := fetched_width listed upper full

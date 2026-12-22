@@ -39,7 +39,7 @@ theorem serial_hash {layout : TranslatedMemory} {p : Placement} {linked : Linked
     native_hash entry (noPeers layout layout.owned linked s)
   have same := HashNativeRun.deterministic ran checked
   cases same
-  exact ⟨abi,digest,fun p outside => frame p (fun owned => outside (entry.owned p owned)),sys⟩
+  exact ⟨abi,digest,frame.widen entry.owned,sys⟩
 
 def requirements : Requirements where
   image := archive

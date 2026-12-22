@@ -222,8 +222,8 @@ theorem hash_call_platform {outer : TranslatedMemory} {ordinary : Addr → Prop}
     ⟨⟨view.regs.pc, view.regs.gprs⟩, fun a observed => (view.ram a observed).trans (writeBits_octet _ _ a).symm⟩
   obtain ⟨fetch, data⟩ := platform.ram m lifted sys (hashReturnView_permissions rights) ram outerView
   refine ⟨?_, fun n => narrow_platform_data rights (data n)⟩
-  intro a n width allowed
-  have read := fetch a n width ((recover_exec a n).trans allowed)
+  intro a n width aligned allowed
+  have read := fetch a n width aligned ((recover_exec a n).trans allowed)
   exact ⟨(hashReturnView_readView initial s outer.observed) ▸ read.atBacking,
     read.observedBytes, read.consecutive⟩
 
