@@ -21,7 +21,7 @@ theorem pending_check (s : State) (base : Address) (pc : s.pc = base + 44)
     let t := runDecoded pendingTest s
     t.pc = base + (if s.mem.read8 (s.readReg64 .x0 + 124) = 1#8 then 60 else 556) ∧
       t.readReg64 .x19 = s.readReg64 .x0 ∧ t.readReg64 (.gpr 28) = s.readReg64 (.gpr 28) ∧
-      t.sp = s.sp ∧ t.mem = s.mem := by
+      t.sp = s.sp ∧ t.mem = s.mem ∧ t.status = s.status := by
   have read (u : State) (ok : u.mem.canRead (u.readReg64 .x19 + 124) 1 = true) :
       runDecoded [.ldr .W32 .B8 false .x9 (.Offset .x19 124)] u =
         (u.writeReg64 .x9 ((u.mem.read8 (u.readReg64 .x19 + 124)).zeroExtend 64)).advancePC := by
@@ -49,8 +49,8 @@ theorem pending_check (s : State) (base : Address) (pc : s.pc = base + 44)
   erw [result,cond]
   by_cases h : b = 1#8
   · rw [if_neg (by simp [h]),if_pos h]
-    exact ⟨by change s.pc + 4 + 4 + 4 + 4 = _;rw [pc];bv_omega,rfl,rfl,rfl,rfl⟩
+    exact ⟨by change s.pc + 4 + 4 + 4 + 4 = _;rw [pc];bv_omega,rfl,rfl,rfl,rfl,rfl⟩
   · rw [if_pos (decide_eq_true h),if_neg h]
-    exact ⟨by change s.pc + 4 + 4 + 4 + 500 = _;rw [pc];bv_omega,rfl,rfl,rfl,rfl⟩
+    exact ⟨by change s.pc + 4 + 4 + 4 + 500 = _;rw [pc];bv_omega,rfl,rfl,rfl,rfl,rfl⟩
 
 end Discv5.OnWhoareyou.ARM64

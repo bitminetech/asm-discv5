@@ -2936,6 +2936,12 @@ discv5_on_whoareyou(scratch) -> nothing
 |---|---|---|
 | `scratch` | scratch | `StepScratch` |
 
+### Caller must
+
+- Provide the decoded WHOAREYOU challenge in `StepScratch` and the initialized state, generator and action buffer for the current step.
+- Maintain valid request counts and message lengths in all 32 slots. The matching waiting request must identify the peer used for the handshake.
+- Keep the local record within 300 bytes and reserve space for the handshake and any retransmissions.
+
 ### Function does
 
 - Matches the request by nonce; a request already answered once is left alone.
@@ -2959,6 +2965,19 @@ discv5_on_whoareyou(scratch) -> nothing
 - Symbol: `discv5_on_whoareyou`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`.
+
+### Proofs
+
+The [Lean reference](../../lean/Reference/Discv5OnWhoareyou.lean) specifies
+the effects of the request lookup, each failure path, session installation
+and packet delivery. The two-run statements compare instruction and memory
+traces for calls with the same public layout, lookup decisions, cryptographic
+status and packet and retransmission metadata. They track the bytes released
+by the send and resend operations separately.
+
+- [ARM64 expected statement](../../lean/Requirements/Discv5OnWhoareyouARM64.lean) for Linux, macOS and Windows.
+- [x86-64 expected statement](../../lean/Requirements/Discv5OnWhoareyouX86_64.lean) for Linux, macOS and Windows.
+- [RISC-V expected statement](../../lean/Requirements/Discv5OnWhoareyouRISCV64.lean) for Linux.
 
 ## Function `discv5_on_handshake`
 

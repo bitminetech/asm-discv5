@@ -127,6 +127,8 @@ def record_registration(isa):
 def archive_site(isa, caller, site):
     if isa != "riscv64":
         return site
+    if caller == WHO:
+        return site + 4 * NODE_WRAPPERS[WHO][isa][1].index(site)
     if caller == INIT:
         return site + 4 * INIT_SITES[isa].index(site)
     if caller == CHANGE:
@@ -137,6 +139,8 @@ def archive_site(isa, caller, site):
 
 
 def signing_claim(isa, caller):
+    if caller == WHO:
+        return who_registration(isa)
     if caller == INIT:
         return init_registration(isa)
     if caller == CHANGE:
@@ -162,10 +166,14 @@ def archive_evidence(archive, isa, system, models, caller=NAME):
     for call in signing_claim(isa, caller)["localCalls"]:
         site, name = call["offset"], call["function"]
         raw = archive_site(isa, caller, site)
-        dest = TOOLS["symbol_address"](table, name)
+        dest = TOOLS["symbol_address"](table, node_symbol(system, name) if caller == WHO else name)
+        if caller == WHO and system == "linux" and name in NODE_EXPORTS:
+            # The archive relocation is checked by check_node_object.
+            bindings[site] = {"instruction": hex(start + raw), "destination": hex(dest)}
+            continue
         if isa == "arm64" and system != "windows":
             word = int.from_bytes(code[raw:raw+4], "little")
-            require(word >> 26 == 0x25 and start + raw + ((word & 0x3ffffff) - 0x4000000) * 4 == dest,
+            require(word >> 26 == 0x25 and call_target(isa, start + raw, code[raw:raw+4]) == dest,
                     f"{archive}: wrong local BL target")
         if isa == "x86_64" and system == "linux":
             require(code[raw] == 0xe8 and start + raw + 5 +
@@ -189,8 +197,8 @@ def check_registered(build, expected, source, export, isa):
 
 
 def signing_receipts(build, expected, models, isa, verified, caller=NAME):
-    if caller == INIT:
-        return init_receipts(build, expected, models, isa, verified)
+    if caller in (INIT, WHO):
+        return key_receipts(build, expected, models, isa, verified, caller)
     claim = signing_claim(isa, caller)
     normalized = archive_layout(isa, "windows" if isa == "arm64" and caller == NAME else "linux")
     require(expected == models[isa, caller + "." + normalized], f"wrong {caller} requirements image")
@@ -328,8 +336,8 @@ def record_bindings(target, record):
 
 
 def lean_bindings(target, record):
-    if record["symbol"] == INIT:
-        yield from init_bindings(target, record)
+    if record["symbol"] in (INIT, WHO):
+        yield from key_bindings(target, record)
         return
     if record["symbol"] == RECORD:
         yield from record_bindings(target, record)
@@ -654,116 +662,161 @@ def init_registration(isa):
             "requirements": f"{arch}.{INIT}.requirements", "proofModule": f"Equal.Discv5Init{arch}"}
 
 
-def init_relocation(isa, system, leaf):
+WHO = "discv5_on_whoareyou"
+WHO_EDGES = ("findRequest", "drawKey", "publicKey", "copyLocal", "copyRemote", "derive", "sign",
+             "copyPoint", "install", "drawIV", "copyId", "storeCounter", "drawTail", "copyRecord",
+             "message", "encode", "send", "copyNonce", "resend")
+
+
+def who_registration(isa):
+    arch = isa.upper()
+    size, sites = NODE_WRAPPERS[WHO][isa]
+    children = NODE_WRAPPERS[WHO]["callees"]
+    imported = {"symbol": children[2], "offset": sites[2], "abi": ABI[isa],
+                "module": f"ImportedProofs.Secp256k1Sign.WhoKey{arch}",
+                "theorem": f"Discv5.OnWhoareyou.{arch}.key_pair",
+                "publicTheorem": f"Discv5.OnWhoareyou.{arch}.Resources.pair",
+                "textSHA256": INIT_HASHES[isa][0]}
+    return {"function": WHO, "isa": isa, "profile": "position-independent-core-imported-call",
+            "entryAlignment": 1 if isa == "x86_64" else 4, "executableExtent": size,
+            "localCalls": [{"function": name, "offset": pc}
+                           for name, pc in zip(children, sites, strict=True) if name.startswith("discv5_")],
+            "importedCall": {"repository": "asm-crypto", "revision": PIN, "calls": [imported]},
+            "document": "node.md", "expectedModule": f"Requirements.Discv5OnWhoareyou{arch}",
+            "requirements": f"{arch}.{WHO}.requirements", "proofModule": f"Equal.Discv5OnWhoareyou{arch}"}
+
+
+def key_relocation(isa, system, caller, leaf):
     name = ("_" if system == "macos" else "") + leaf["symbol"]
     if (isa, system) == ("x86_64", "linux"):
         name += "-0x4"
-    return {"offset": archive_site(isa, INIT, leaf["offset"]) + int(isa == "x86_64"),
+    return {"offset": archive_site(isa, caller, leaf["offset"]) + int(isa == "x86_64"),
             "type": TYPES[isa][system], "symbol": name}
 
 
-def init_receipts(build, expected, models, isa, verified):
-    claim = init_registration(isa)
-    require(expected == models[isa, INIT + "." + archive_layout(isa, "linux")],
-            f"{isa}: wrong Init requirements image")
+def key_receipts(build, expected, models, isa, verified, caller):
+    claim = signing_claim(isa, caller)
+    require(expected == models[isa, caller + "." + archive_layout(isa, "linux")],
+            f"{isa}: wrong {caller} requirements image")
     result = {}
     for target, checked in verified.items():
         system = target.split("-")[0]
         archive = build / target / "libasm-discv5.a"
-        evidence = archive_evidence(archive, isa, system, models, INIT)
+        evidence = archive_evidence(archive, isa, system, models, caller)
         require(evidence["sha256"] == checked["archive"], f"{target}: inconsistent archive")
-        imports = {leaf["symbol"]: {"archive": init_relocation(isa, system, leaf)}
+        imports = {leaf["symbol"]: {"archive": key_relocation(isa, system, caller, leaf)}
                    for leaf in claim["importedCall"]["calls"]}
         record = {"profile": f"{system}-{ABI[isa]}-position-independent-core-imported-call",
                   "loadMapping": ("linked ELF address" if isa == "riscv64" else "linked virtual address plus loader slide"),
-                  "symbol": INIT, "nativeSymbol": "_" + INIT if system == "macos" else INIT,
-                  "archive": evidence, "importedCalls": imports, "poolBytes": models[isa, INIT + ".pool"].hex()}
+                  "symbol": caller, "nativeSymbol": claim.get("macosSymbol", caller) if system == "macos" else caller,
+                  "archive": evidence, "importedCalls": imports}
+        if caller == INIT:
+            record["poolBytes"] = models[isa, INIT + ".pool"].hex()
         for kind in ("node", "runner"):
             row = checked[kind]
             symbols = row["symbols"]
-            owner = symbols[INIT]
+            owner = symbols[caller]
             pc = owner["entry"]
-            code = models[isa, INIT + "." + owner["layout"]]
+            code = models[isa, caller + "." + owner["layout"]]
             width = 5 if isa == "x86_64" else 4
             local = {}
-            for site, name in zip(INIT_SITES[isa], INIT_CALLEES, strict=True):
+            sites, children = ((INIT_SITES[isa], INIT_CALLEES) if caller == INIT else
+                               (NODE_WRAPPERS[WHO][isa][1], NODE_WRAPPERS[WHO]["callees"]))
+            for site, name in zip(sites, children, strict=True):
                 call = {"instruction": hex(pc + site), "destination": hex(owner["calls"][site]),
                         "callEncoding": code[site:site+width].hex()}
                 if name in imports:
                     imports[name][kind] = {**call, "provider": symbols[name]}
                 else:
                     local[site] = call
-            record[kind] = {"sha256": row["executable"], "address": hex(pc), "length": INIT_SIZE[isa],
-                            "bytes": code.hex(), "layout": owner["layout"], "localBindings": local,
-                            "pool": hex(owner["pool"])}
-        check_init_receipt(target, record, claim["importedCall"])
+            record[kind] = {"sha256": row["executable"], "address": hex(pc), "length": claim["executableExtent"],
+                            "bytes": code.hex(), "layout": owner["layout"], "localBindings": local}
+            if caller == INIT:
+                record[kind]["pool"] = hex(owner["pool"])
+        check_key_receipt(target, record, claim["importedCall"])
         result[target] = record
     return result
 
 
-def check_init_receipt(target, record, spec):
+def check_key_receipt(target, record, spec):
     system, isa = target.split("-")
-    claim = init_registration(isa)
-    require(spec == claim["importedCall"] and record["symbol"] == INIT and
-            record["nativeSymbol"] == ("_" + INIT if system == "macos" else INIT),
-            f"{target}: unregistered Init binding")
+    caller = record["symbol"]
+    require(caller in (INIT, WHO), f"{target}: unknown public key caller")
+    claim = signing_claim(isa, caller)
+    require(spec == claim["importedCall"] and
+            record["nativeSymbol"] == (claim.get("macosSymbol", caller) if system == "macos" else caller),
+            f"{target}: unregistered {caller} binding")
     local = {c["offset"] for c in claim["localCalls"]}
     archive = record["archive"]
-    require(archive["length"] == (396 if isa == "riscv64" else INIT_SIZE[isa]) ==
-            len(bytes.fromhex(archive["bytes"])) and set(map(int, archive["localBindings"])) == local,
-            f"{target}: incomplete Init archive")
+    raw_size = claim["executableExtent"]
+    if isa == "riscv64":
+        raw_size = 396 if caller == INIT else raw_size + 4 * len(WHO_EDGES)
+    require(archive["length"] == raw_size == len(bytes.fromhex(archive["bytes"])) and
+            set(map(int, archive["localBindings"])) == local, f"{target}: incomplete {caller} archive")
     imports = record["importedCalls"]
     require(set(imports) == {leaf["symbol"] for leaf in spec["calls"]} and
-            len(bytes.fromhex(record["poolBytes"])) == 33, f"{target}: incomplete Init imports or pool")
+            (caller != INIT or len(bytes.fromhex(record["poolBytes"])) == 33),
+            f"{target}: incomplete {caller} imports or pool")
     for kind in ("node", "runner"):
         row = record[kind]
         pc, code = int(row["address"], 16), bytes.fromhex(row["bytes"])
         layout = ("windows" if system == "windows" else system + "Node" if kind == "node"
                   else "linuxRunner" if isa == "riscv64" else "unixRunner")
         sites = {int(site): call for site, call in row["localBindings"].items()}
-        require(row["layout"] == layout and row["length"] == INIT_SIZE[isa] and
-                len(code) == INIT_SIZE[isa] + (2 if isa == "riscv64" else 0) and
-                pc % claim["entryAlignment"] == 0 and row["pool"] == hex(pc - INIT_POOL_DISTANCE[isa]) and
-                set(sites) == local and len(sites) == len(row["localBindings"]), f"{target}/{kind}: wrong Init image")
+        require(row["layout"] == layout and row["length"] == claim["executableExtent"] and
+                len(code) == claim["executableExtent"] + (2 if isa == "riscv64" else 0) and
+                pc % claim["entryAlignment"] == 0 and
+                (caller != INIT or row["pool"] == hex(pc - INIT_POOL_DISTANCE[isa])) and
+                set(sites) == local and len(sites) == len(row["localBindings"]), f"{target}/{kind}: wrong {caller} image")
         for leaf in spec["calls"]:
             item = imports[leaf["symbol"]]
             call = item[kind]
             provider = call["provider"]
             require(set(item) == {"archive", "node", "runner"} and
-                    item["archive"] == init_relocation(isa, system, leaf) and
+                    item["archive"] == key_relocation(isa, system, caller, leaf) and
                     provider["sha256"] == leaf["textSHA256"] and provider["size"] > 0 and
-                    call["destination"] == hex(provider["entry"]), f"{target}: wrong Init provider")
+                    call["destination"] == hex(provider["entry"]), f"{target}: wrong {caller} provider")
             sites[leaf["offset"]] = call
         for site, call in sites.items():
             data = bytes.fromhex(call["callEncoding"])
             require(data == code[site:site+len(data)] and call["instruction"] == hex(pc + site) and
                     call["destination"] == hex(call_target(isa, pc + site, data)),
-                    f"{target}/{kind}: incorrect Init call at {site:#x}")
+                    f"{target}/{kind}: incorrect {caller} call at {site:#x}")
 
 
-def init_bindings(target, record):
+def key_bindings(target, record):
     system, isa = target.split("-")
-    scope = "Discv5.Init." + isa.upper()
+    caller = record["symbol"]
+    scope = ("Discv5.Init." if caller == INIT else "Discv5.OnWhoareyou.") + isa.upper()
+    sites, edges = ((INIT_SITES[isa], INIT_EDGES) if caller == INIT else
+                    (NODE_WRAPPERS[WHO][isa][1], WHO_EDGES))
+    offset = "callOffset" if caller == WHO and isa == "riscv64" else "site"
     if isa == "riscv64":
         fmt = ""
+    elif caller == WHO and isa == "arm64":
+        fmt = {"windows": " true false", "macos": " false true", "linux": " false false"}[system]
+    elif caller == WHO:
+        fmt = " false" if system == "linux" else " true"
     elif isa == "arm64":
         fmt = " true" if system == "windows" else " false"
     else:
         fmt = {"windows": " true false", "macos": " true true", "linux": " false false"}[system]
     raw = list(bytes.fromhex(record["archive"]["bytes"]))
     yield f"example : {scope}.archiveBytes{fmt} = {raw} := by decide +kernel"
-    yield f"example : Discv5.Init.labels = {list(bytes.fromhex(record['poolBytes']))} := by decide +kernel"
+    if caller == INIT:
+        yield f"example : Discv5.Init.labels = {list(bytes.fromhex(record['poolBytes']))} := by decide +kernel"
     for kind in ("node", "runner"):
         row = record[kind]
         base, layout = int(row["address"], 16), row["layout"]
         yield f"example : {scope}.bytes .{layout} = {list(bytes.fromhex(row['bytes']))} := by decide +kernel"
-        yield f"example : {scope}.poolDistance = {base - int(row['pool'], 16)} := by decide +kernel"
+        if caller == INIT:
+            yield f"example : {scope}.poolDistance = {base - int(row['pool'], 16)} := by decide +kernel"
         calls = {int(pc): binding for pc, binding in row["localBindings"].items()}
-        for leaf in init_registration(isa)["importedCall"]["calls"]:
+        for leaf in signing_claim(isa, caller)["importedCall"]["calls"]:
             calls[leaf["offset"]] = record["importedCalls"][leaf["symbol"]][kind]
-        for site, edge in zip(INIT_SITES[isa], INIT_EDGES, strict=True):
+        for site, edge in zip(sites, edges, strict=True):
             dest = int(calls[site]["destination"], 16)
-            yield (f"example : {scope}.site .{edge} = {site} ∧ "
+            yield (f"example : {scope}.{offset} .{edge} = {site} ∧ "
                    f"{scope}.targetOffset .{layout} .{edge} = ({dest - base} : Int) := by decide +kernel")
         if isa == "riscv64":
             yield f"example : {scope}.linkedAddress .{layout} = {base:#x}#64 := by decide +kernel"

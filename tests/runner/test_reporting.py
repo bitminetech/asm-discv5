@@ -325,6 +325,35 @@ class Reporting(unittest.TestCase):
                 with self.subTest(isa=isa, imported=i), self.assertRaises(ValueError):
                     check["imported_call"](dict(claim, importedCall=bad))
 
+    def test_whoareyou_requires_all_nineteen_calls_in_identity_scope(self):
+        registered = check["read_claims"](ROOT)
+        helper = check["IMPORTED"]["SIGN_CHECK"]
+        name = "discv5_on_whoareyou"
+        info = helper["NODE_WRAPPERS"][name]
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            ordered = check["proof_order"](check["scoped_claims"](registered, scope))
+            (claim, deps), = [(c, d) for c, d in ordered if c["function"] == name]
+            self.assertEqual(claim, helper["who_registration"](isa))
+            self.assertNotIn(claim, check["owned_claims"](registered, isa))
+            local = claim["localCalls"]
+            spec = check["imported_call"](claim)
+            leaf, = check["IMPORTED"]["import_leaves"](spec)
+            self.assertEqual(len(local), 18)
+            self.assertEqual(leaf["symbol"], "crypto_secp256k1_public_key")
+            self.assertTrue({c["function"] for c in local} <= {d["function"] for d in deps})
+            edges = sorted((c["offset"], c.get("function", c.get("symbol"))) for c in local + [leaf])
+            self.assertEqual(edges, list(zip(info[isa][1], info["callees"], strict=True)))
+            for i, (site, _) in enumerate(edges):
+                self.assertEqual(helper["archive_site"](isa, name, site),
+                                 site + (4 * i if isa == "riscv64" else 0))
+            for i in range(len(local)):
+                with self.subTest(isa=isa, site=i), self.assertRaises(ValueError):
+                    check["imported_call"](dict(claim, localCalls=local[:i] + local[i+1:]))
+            for patch in ({"offset": leaf["offset"] + 4}, {"textSHA256": "0" * 64}):
+                with self.subTest(isa=isa, patch=patch), self.assertRaises(ValueError):
+                    bad = dict(spec, calls=[dict(leaf, **patch)])
+                    check["imported_call"](dict(claim, importedCall=bad))
+
     def test_record_change_requires_six_local_edges_in_identity_scope(self):
         registered = check["read_claims"](ROOT)
         helper = check["IMPORTED"]["SIGN_CHECK"]

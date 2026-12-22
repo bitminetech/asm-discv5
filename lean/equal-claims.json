@@ -7005,6 +7005,306 @@
       "proofModule": "Equal.Discv5RecordChangeRISCV64"
     },
     {
+      "function": "discv5_on_whoareyou",
+      "isa": "arm64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 584,
+      "localCalls": [
+        {
+          "function": "discv5_request_find",
+          "offset": 36
+        },
+        {
+          "function": "discv5_random",
+          "offset": 84
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 128
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 140
+        },
+        {
+          "function": "discv5_derive_keys",
+          "offset": 176
+        },
+        {
+          "function": "discv5_id_sign",
+          "offset": 216
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 240
+        },
+        {
+          "function": "discv5_session_put",
+          "offset": 272
+        },
+        {
+          "function": "discv5_random",
+          "offset": 308
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 324
+        },
+        {
+          "function": "discv5_store_be",
+          "offset": 340
+        },
+        {
+          "function": "discv5_random",
+          "offset": 356
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 416
+        },
+        {
+          "function": "discv5_request_message",
+          "offset": 428
+        },
+        {
+          "function": "discv5_packet_encode",
+          "offset": 488
+        },
+        {
+          "function": "discv5_send_packet",
+          "offset": 504
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 520
+        },
+        {
+          "function": "discv5_requests_resend",
+          "offset": 552
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "calls": [
+          {
+            "symbol": "crypto_secp256k1_public_key",
+            "offset": 104,
+            "abi": "aapcs64",
+            "module": "ImportedProofs.Secp256k1Sign.WhoKeyARM64",
+            "theorem": "Discv5.OnWhoareyou.ARM64.key_pair",
+            "publicTheorem": "Discv5.OnWhoareyou.ARM64.Resources.pair",
+            "textSHA256": "e0ce45e4d57c7e39f467678b3602238e13f02bc7a2e8e7de7c490be701b581a8"
+          }
+        ]
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnWhoareyouARM64",
+      "requirements": "ARM64.discv5_on_whoareyou.requirements",
+      "proofModule": "Equal.Discv5OnWhoareyouARM64"
+    },
+    {
+      "function": "discv5_on_whoareyou",
+      "isa": "x86_64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 1,
+      "executableExtent": 608,
+      "localCalls": [
+        {
+          "function": "discv5_request_find",
+          "offset": 24
+        },
+        {
+          "function": "discv5_random",
+          "offset": 77
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 126
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 142
+        },
+        {
+          "function": "discv5_derive_keys",
+          "offset": 175
+        },
+        {
+          "function": "discv5_id_sign",
+          "offset": 217
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 251
+        },
+        {
+          "function": "discv5_session_put",
+          "offset": 277
+        },
+        {
+          "function": "discv5_random",
+          "offset": 314
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 333
+        },
+        {
+          "function": "discv5_store_be",
+          "offset": 353
+        },
+        {
+          "function": "discv5_random",
+          "offset": 371
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 450
+        },
+        {
+          "function": "discv5_request_message",
+          "offset": 461
+        },
+        {
+          "function": "discv5_packet_encode",
+          "offset": 520
+        },
+        {
+          "function": "discv5_send_packet",
+          "offset": 537
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 556
+        },
+        {
+          "function": "discv5_requests_resend",
+          "offset": 588
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "calls": [
+          {
+            "symbol": "crypto_secp256k1_public_key",
+            "offset": 96,
+            "abi": "sysv-amd64",
+            "module": "ImportedProofs.Secp256k1Sign.WhoKeyX86_64",
+            "theorem": "Discv5.OnWhoareyou.X86_64.key_pair",
+            "publicTheorem": "Discv5.OnWhoareyou.X86_64.Resources.pair",
+            "textSHA256": "8231eeb083ffe8cbd87ba278cc34889d3287f7db2cdaa9ba740ea164b80bb920"
+          }
+        ]
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnWhoareyouX86_64",
+      "requirements": "X86_64.discv5_on_whoareyou.requirements",
+      "proofModule": "Equal.Discv5OnWhoareyouX86_64"
+    },
+    {
+      "function": "discv5_on_whoareyou",
+      "isa": "riscv64",
+      "profile": "position-independent-core-imported-call",
+      "entryAlignment": 4,
+      "executableExtent": 540,
+      "localCalls": [
+        {
+          "function": "discv5_request_find",
+          "offset": 34
+        },
+        {
+          "function": "discv5_random",
+          "offset": 78
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 128
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 138
+        },
+        {
+          "function": "discv5_derive_keys",
+          "offset": 178
+        },
+        {
+          "function": "discv5_id_sign",
+          "offset": 210
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 236
+        },
+        {
+          "function": "discv5_session_put",
+          "offset": 268
+        },
+        {
+          "function": "discv5_random",
+          "offset": 292
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 308
+        },
+        {
+          "function": "discv5_store_be",
+          "offset": 320
+        },
+        {
+          "function": "discv5_random",
+          "offset": 332
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 386
+        },
+        {
+          "function": "discv5_request_message",
+          "offset": 394
+        },
+        {
+          "function": "discv5_packet_encode",
+          "offset": 454
+        },
+        {
+          "function": "discv5_send_packet",
+          "offset": 466
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 480
+        },
+        {
+          "function": "discv5_requests_resend",
+          "offset": 506
+        }
+      ],
+      "importedCall": {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "calls": [
+          {
+            "symbol": "crypto_secp256k1_public_key",
+            "offset": 102,
+            "abi": "rv64gc-lp64d",
+            "module": "ImportedProofs.Secp256k1Sign.WhoKeyRISCV64",
+            "theorem": "Discv5.OnWhoareyou.RISCV64.key_pair",
+            "publicTheorem": "Discv5.OnWhoareyou.RISCV64.Resources.pair",
+            "textSHA256": "fd48af2c3d619c635b893737dc7bf0bee825e8bcac941bd964ad9aa552acb5e8"
+          }
+        ]
+      },
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnWhoareyouRISCV64",
+      "requirements": "RISCV64.discv5_on_whoareyou.requirements",
+      "proofModule": "Equal.Discv5OnWhoareyouRISCV64"
+    },
+    {
       "function": "discv5_init",
       "isa": "arm64",
       "macosSymbol": "_discv5_init",

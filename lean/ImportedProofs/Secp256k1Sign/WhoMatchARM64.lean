@@ -18,6 +18,7 @@ structure Decision (base : Address) (i : Input) (s t : State) : Prop where
   kept : t.readReg64 (.gpr 28) = s.readReg64 (.gpr 28)
   stack : t.sp = s.sp
   mem : t.mem = s.mem
+  live : t.status = .Running
   slot : ∀ k, find i = some k → t.readReg64 .x19 = pointer i
 
 variable {i j : Input} {base sp start : Address}
@@ -31,13 +32,13 @@ theorem Lookup.Ran.decide_request (l : LinkLayout)
   cases f : find i with
   | none =>
     simp only [pointer_zero f,Option.isSome,Bool.false_eq_true,↓reduceIte,show (0 : BitVec 64) = 0#64 from rfl]
-    exact ⟨by simp [waiting,f],rfl,rfl,rfl,by simp [f]⟩
+    exact ⟨by simp [waiting,f],rfl,rfl,rfl,h.completed.2.2,by simp [f]⟩
   | some k =>
     simp only [show pointer i ≠ 0#64 from pointer_active f fits,Option.isSome,↓reduceIte,pending_decoded]
     have read := h.readable f
     rw [← h.result] at read
-    obtain ⟨pc,slot,kept,stack,mem⟩ := pending_check (n.setPC (start + 44)) start rfl read
-    refine ⟨?_,kept,stack,mem,fun _ _ => slot.trans h.result⟩
+    obtain ⟨pc,slot,kept,stack,mem,live⟩ := pending_check (n.setPC (start + 44)) start rfl read
+    refine ⟨?_,kept,stack,mem,live.trans h.completed.2.2,fun _ _ => slot.trans h.result⟩
     rw [pc]
     change start + (if n.mem.read8 (n.readReg64 .x0 + 124) = 1#8 then 60 else 556) = _
     rw [h.result];erw [h.marker f]
