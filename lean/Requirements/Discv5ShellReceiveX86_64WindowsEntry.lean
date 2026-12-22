@@ -33,9 +33,9 @@ structure Entry (g : Grants) (api : APIs) (table : DescriptorTable) (socket : So
     Discv5.ShellNow.X86_64.Windows.importImage
   endpointLoaded : Discv5.ShellEndpoint.X86_64.ImageLoaded .windows (endpointPC s.rip) s.mem
   clockIAT : s.mem.readSize .q (Discv5.ShellNow.X86_64.Windows.importSlot (clockPC s.rip)).base = api.clock
-  pollIAT : s.mem.readSize .q (pollPC s.rip + 6 + 0x13ba) = api.poll
-  receiveIAT : s.mem.readSize .q (receivePC s.rip + 6 + 0x13da) = api.receive
-  errorIAT : s.mem.readSize .q (errorPC s.rip + 6 + 0x13f2) = api.error
+  pollIAT : s.mem.readSize .q (pollPC s.rip + 6 + 0x136a) = api.poll
+  receiveIAT : s.mem.readSize .q (receivePC s.rip + 6 + 0x138a) = api.receive
+  errorIAT : s.mem.readSize .q (errorPC s.rip + 6 + 0x13a2) = api.error
   codeRoom : 0x3c0 ≤ s.rip.toNat
   stackRoom : 304 ≤ s.regs.rsp.toNat
   stackAlignment : s.regs.rsp.toNat % 16 = 8

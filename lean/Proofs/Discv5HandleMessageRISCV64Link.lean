@@ -17,8 +17,8 @@ set_option maxRecDepth 24000
 open Discv5.Bucket.RISCV64 (put_replace)
 
 def decoderDelta : Binary → BitVec 21
-  | .runner => 28400
-  | .node => 29584
+  | .runner => 28464
+  | .node => 29648
 
 def DecoderLinked (p : Placement) (base : Address) (s : Machine) (parser : Address) :=
   ∃ b : Binary, ImageMapped (view p s) base (imageBytes b) ∧

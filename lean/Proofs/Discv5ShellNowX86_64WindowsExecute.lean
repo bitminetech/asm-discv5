@@ -12,8 +12,8 @@ namespace Discv5.ShellNow.X86_64.Windows
 open X86 Discv5.Baseline
 
 theorem import_effect (s : Cpu) (live : s.ms = none)
-    (canonicalTarget : canonical (s.mem.readSize .q (s.rip + 6 + 5194)) = true) :
-    step importInstruction s = s.setRip (s.mem.readSize .q (s.rip + 6 + 5194)) := by
+    (canonicalTarget : canonical (s.mem.readSize .q (s.rip + 6 + 5114)) = true) :
+    step importInstruction s = s.setRip (s.mem.readSize .q (s.rip + 6 + 5114)) := by
   simp [importInstruction, step, Cpu.stopped, live, Cpu.readOperand, Cpu.readMem,
     Ea.addr, Ea.offset, Cpu.setRipChecked]
   split <;> simp_all [Cpu.setRip]
@@ -126,15 +126,15 @@ theorem called_slot {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
     exact fits)
 
 theorem called_target {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
-    (called s).mem.readSize .q ((called s).rip + 6 + 5194) = api := by
-  have addr : (called s).rip + 6 + 5194 = (importSlot s.rip).base := by
+    (called s).mem.readSize .q ((called s).rip + 6 + 5114) = api := by
+  have addr : (called s).rip + 6 + 5114 = (importSlot s.rip).base := by
     simp [called_pc, importCode, importSlot, BitVec.add_assoc]
   rw [addr, called_slot e]
 
 theorem jump_import {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
     step importInstruction (called s) = (called s).setRip api := by
   have live : (called s).ms = none := by simpa [called_live] using e.live
-  have canon : canonical ((called s).mem.readSize .q ((called s).rip + 6 + 5194)) = true := by
+  have canon : canonical ((called s).mem.readSize .q ((called s).rip + 6 + 5114)) = true := by
     rw [called_target e]
     exact e.apiExecutable.1
   rw [import_effect _ live canon, called_target e]

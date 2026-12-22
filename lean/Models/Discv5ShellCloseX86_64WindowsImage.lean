@@ -18,8 +18,8 @@ def chunks : List (List UInt8) :=
    [0x48, 0x83, 0xc4, 0x28], [0x41, 0x5f], [0x41, 0x5e], [0x41, 0x5d],
    [0x41, 0x5c], [0x5d], [0x5b], [0xc3]]
 
-def closeThunk : List UInt8 := [0xff, 0x25, 0x02, 0x14, 0x00, 0x00]
-def cleanupThunk : List UInt8 := [0xff, 0x25, 0xca, 0x13, 0x00, 0x00]
+def closeThunk : List UInt8 := [0xff, 0x25, 0xb2, 0x13, 0x00, 0x00]
+def cleanupThunk : List UInt8 := [0xff, 0x25, 0x7a, 0x13, 0x00, 0x00]
 
 def body : List UInt8 := chunks.flatten
 
@@ -28,8 +28,8 @@ def image : List UInt8 := body ++ closeThunk ++ cleanupThunk
 def closePC (base : Val) : Val := base + 0xbc0
 def cleanupPC (base : Val) : Val := base + 0xbd0
 
-def closeSlot (base : Val) : Val := closePC base + 6 + 0x1402
-def cleanupSlot (base : Val) : Val := cleanupPC base + 6 + 0x13ca
+def closeSlot (base : Val) : Val := closePC base + 6 + 0x13b2
+def cleanupSlot (base : Val) : Val := cleanupPC base + 6 + 0x137a
 
 open Discv5.ShellClock.X86_64.Macos (imm32)
 

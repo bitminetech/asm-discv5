@@ -481,13 +481,13 @@
             "operation": "closesocket",
             "offset": 33,
             "stubDelta": 2975,
-            "iatDelta": 5128
+            "iatDelta": 5048
           },
           {
             "operation": "WSACleanup",
             "offset": 56,
             "stubDelta": 2968,
-            "iatDelta": 5072
+            "iatDelta": 4992
           }
         ],
         "library": "WS2_32.dll",
@@ -839,61 +839,61 @@
             "operation": "WSAStartup",
             "offset": 136,
             "stubDelta": 3784,
-            "iatDelta": 5208
+            "iatDelta": 5144
           },
           {
             "operation": "socket",
             "offset": 208,
             "stubDelta": 3728,
-            "iatDelta": 5256
+            "iatDelta": 5192
           },
           {
             "operation": "setsockopt",
             "offset": 275,
             "stubDelta": 3677,
-            "iatDelta": 5232
+            "iatDelta": 5168
           },
           {
             "operation": "ioctlsocket",
             "offset": 315,
             "stubDelta": 3653,
-            "iatDelta": 5192
+            "iatDelta": 5128
           },
           {
             "operation": "bind",
             "offset": 352,
             "stubDelta": 3632,
-            "iatDelta": 5152
+            "iatDelta": 5088
           },
           {
             "operation": "getsockname",
             "offset": 388,
             "stubDelta": 3612,
-            "iatDelta": 5152
+            "iatDelta": 5088
           },
           {
             "operation": "WSAGetLastError",
             "offset": 418,
             "stubDelta": 3598,
-            "iatDelta": 5096
+            "iatDelta": 5032
           },
           {
             "operation": "closesocket",
             "offset": 429,
             "stubDelta": 3603,
-            "iatDelta": 5112
+            "iatDelta": 5048
           },
           {
             "operation": "WSAGetLastError",
             "offset": 452,
             "stubDelta": 3564,
-            "iatDelta": 5096
+            "iatDelta": 5032
           },
           {
             "operation": "WSACleanup",
             "offset": 460,
             "stubDelta": 3588,
-            "iatDelta": 5056
+            "iatDelta": 4992
           }
         ],
         "library": "WS2_32.dll",
@@ -1263,19 +1263,19 @@
             "operation": "WSAPoll",
             "offset": 96,
             "stubDelta": 3296,
-            "iatDelta": 5056
+            "iatDelta": 4976
           },
           {
             "operation": "recvfrom",
             "offset": 172,
             "stubDelta": 3236,
-            "iatDelta": 5088
+            "iatDelta": 5008
           },
           {
             "operation": "WSAGetLastError",
             "offset": 279,
             "stubDelta": 3049,
-            "iatDelta": 5112
+            "iatDelta": 5032
           }
         ],
         "library": "WS2_32.dll",
@@ -1829,13 +1829,13 @@
             "operation": "sendto",
             "offset": 123,
             "stubDelta": 3429,
-            "iatDelta": 5128
+            "iatDelta": 5048
           },
           {
             "operation": "WSAGetLastError",
             "offset": 133,
             "stubDelta": 3371,
-            "iatDelta": 5112
+            "iatDelta": 5032
           }
         ],
         "library": "WS2_32.dll",

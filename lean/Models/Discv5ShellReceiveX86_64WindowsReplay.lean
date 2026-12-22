@@ -21,8 +21,8 @@ def deadlineWord (s : Cpu) : Region := ⟨s.regs.rsi, 8⟩
 def event (s : Cpu) : Region := ⟨s.regs.rdx, eventCapacity⟩
 
 def iatRegions (base : Val) : List Region :=
-  [⟨pollPC base + 6 + 0x13ba, 8⟩, ⟨receivePC base + 6 + 0x13da, 8⟩,
-   ⟨errorPC base + 6 + 0x13f2, 8⟩]
+  [⟨pollPC base + 6 + 0x136a, 8⟩, ⟨receivePC base + 6 + 0x138a, 8⟩,
+   ⟨errorPC base + 6 + 0x13a2, 8⟩]
 
 def ownerReads (s : Cpu) : List Region :=
   [stack s, returnWord s, context s, deadlineWord s] ++ iatRegions s.rip

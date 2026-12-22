@@ -44,15 +44,15 @@ def stubBytes : Operation → List UInt8
   | .cleanup => cleanupThunk
 
 def displacement : Operation → Val
-  | .startup => 0x1458
-  | .socket => 0x1488
-  | .setOption => 0x1470
-  | .ioctl => 0x1448
-  | .bind => 0x1420
-  | .name => 0x1420
-  | .lastError => 0x13e8
-  | .close => 0x13f8
-  | .cleanup => 0x13c0
+  | .startup => 0x1418
+  | .socket => 0x1448
+  | .setOption => 0x1430
+  | .ioctl => 0x1408
+  | .bind => 0x13e0
+  | .name => 0x13e0
+  | .lastError => 0x13a8
+  | .close => 0x13b8
+  | .cleanup => 0x1380
 
 def iatSlot (base : Val) (op : Operation) : Val := stub op base + displacement op
 

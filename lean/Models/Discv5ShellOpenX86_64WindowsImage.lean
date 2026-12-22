@@ -48,15 +48,15 @@ def chunks : List (List UInt8) :=
    [0x41, 0x5d], [0x41, 0x5c], [0x5d],
    [0x5b], [0xc3]]
 
-def startupThunk : List UInt8 := [0xff, 0x25, 0x52, 0x14, 0x00, 0x00]
-def socketThunk : List UInt8 := [0xff, 0x25, 0x82, 0x14, 0x00, 0x00]
-def optionThunk : List UInt8 := [0xff, 0x25, 0x6a, 0x14, 0x00, 0x00]
-def ioctlThunk : List UInt8 := [0xff, 0x25, 0x42, 0x14, 0x00, 0x00]
-def bindThunk : List UInt8 := [0xff, 0x25, 0x1a, 0x14, 0x00, 0x00]
-def nameThunk : List UInt8 := [0xff, 0x25, 0x1a, 0x14, 0x00, 0x00]
-def errorThunk : List UInt8 := [0xff, 0x25, 0xe2, 0x13, 0x00, 0x00]
-def closeThunk : List UInt8 := [0xff, 0x25, 0xf2, 0x13, 0x00, 0x00]
-def cleanupThunk : List UInt8 := [0xff, 0x25, 0xba, 0x13, 0x00, 0x00]
+def startupThunk : List UInt8 := [0xff, 0x25, 0x12, 0x14, 0x00, 0x00]
+def socketThunk : List UInt8 := [0xff, 0x25, 0x42, 0x14, 0x00, 0x00]
+def optionThunk : List UInt8 := [0xff, 0x25, 0x2a, 0x14, 0x00, 0x00]
+def ioctlThunk : List UInt8 := [0xff, 0x25, 0x02, 0x14, 0x00, 0x00]
+def bindThunk : List UInt8 := [0xff, 0x25, 0xda, 0x13, 0x00, 0x00]
+def nameThunk : List UInt8 := [0xff, 0x25, 0xda, 0x13, 0x00, 0x00]
+def errorThunk : List UInt8 := [0xff, 0x25, 0xa2, 0x13, 0x00, 0x00]
+def closeThunk : List UInt8 := [0xff, 0x25, 0xb2, 0x13, 0x00, 0x00]
+def cleanupThunk : List UInt8 := [0xff, 0x25, 0x7a, 0x13, 0x00, 0x00]
 
 def thunks : List (List UInt8) :=
   [startupThunk, socketThunk, optionThunk, ioctlThunk, bindThunk,
@@ -109,15 +109,15 @@ def bodyCalls : List (Nat × Val) :=
     | _ => none
 
 theorem import_decode :
-    decode startupThunk = some (importInstruction 0x1458) ∧
-    decode socketThunk = some (importInstruction 0x1488) ∧
-    decode optionThunk = some (importInstruction 0x1470) ∧
-    decode ioctlThunk = some (importInstruction 0x1448) ∧
-    decode bindThunk = some (importInstruction 0x1420) ∧
-    decode nameThunk = some (importInstruction 0x1420) ∧
-    decode errorThunk = some (importInstruction 0x13e8) ∧
-    decode closeThunk = some (importInstruction 0x13f8) ∧
-    decode cleanupThunk = some (importInstruction 0x13c0) := by decide +kernel
+    decode startupThunk = some (importInstruction 0x1418) ∧
+    decode socketThunk = some (importInstruction 0x1448) ∧
+    decode optionThunk = some (importInstruction 0x1430) ∧
+    decode ioctlThunk = some (importInstruction 0x1408) ∧
+    decode bindThunk = some (importInstruction 0x13e0) ∧
+    decode nameThunk = some (importInstruction 0x13e0) ∧
+    decode errorThunk = some (importInstruction 0x13a8) ∧
+    decode closeThunk = some (importInstruction 0x13b8) ∧
+    decode cleanupThunk = some (importInstruction 0x1380) := by decide +kernel
 
 theorem image_decode : (chunks ++ thunks).all
     (fun bytes => match decode bytes with

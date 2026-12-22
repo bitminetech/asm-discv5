@@ -16,13 +16,13 @@ inductive Binary where
   deriving DecidableEq
 
 def decoderSite : Binary → Site
-  | .runner => ⟨128, .base 0x6f1060ef, .JAL (28400, .Regidx 1), .JAL (28400, .Regidx 1)⟩
-  | .node => ⟨128, .base 0x390070ef, .JAL (29584, .Regidx 1), .JAL (29584, .Regidx 1)⟩
+  | .runner => ⟨128, .base 0x731060ef, .JAL (28464, .Regidx 1), .JAL (28464, .Regidx 1)⟩
+  | .node => ⟨128, .base 0x3d0070ef, .JAL (29648, .Regidx 1), .JAL (29648, .Regidx 1)⟩
 
 def imageBytes (b : Binary) : List (BitVec 8) :=
   let call := match b with
-    | .runner => [0xef,0x60,0x10,0x6f]
-    | .node => [0xef,0x70,0x00,0x39]
+    | .runner => [0xef,0x60,0x10,0x73]
+    | .node => [0xef,0x70,0x00,0x3d]
   linkedBytes.take 128 ++ call ++ linkedBytes.drop 132
 
 def Present (p : Placement) (s : Machine) (base : Address) :=

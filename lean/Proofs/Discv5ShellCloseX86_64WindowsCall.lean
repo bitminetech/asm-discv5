@@ -29,8 +29,8 @@ def NativeImport.thunk : NativeImport → Site
   | .startup => .thunkCleanup
 
 def NativeImport.displacement : NativeImport → Val
-  | .socket => 0x1402
-  | .startup => 0x13ca
+  | .socket => 0x13b2
+  | .startup => 0x137a
 
 def NativeImport.target (targets : ImportTargets) : NativeImport → Val
   | .socket => targets.close

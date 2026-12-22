@@ -13,7 +13,7 @@ def image : List UInt8 :=
    0x41,0x5f,0x41,0x5e,0x41,0x5d,0x41,0x5c,0x5d,0x5b,0xc3]
 
 /-- The named BCrypt import thunk in the linked executable. -/
-def importImage : List UInt8 := [0xff,0x25,0x4a,0x14,0,0]
+def importImage : List UInt8 := [0xff,0x25,0xfa,0x13,0,0]
 
 def imm32 (a b c d : UInt8) : Val :=
   ((d.toBitVec ++ c.toBitVec ++ b.toBitVec ++ a.toBitVec).signExtend 64)
@@ -52,7 +52,7 @@ def decode : List UInt8 → Option Instr
   | _ => none
 
 def importInstruction : Instr :=
-  ⟨.jmp (.indirect (.mem {ripRel := true, disp := 5194})), 6⟩
+  ⟨.jmp (.indirect (.mem {ripRel := true, disp := 5114})), 6⟩
 
 theorem decode_import : decode importImage = some importInstruction := by decide +kernel
 

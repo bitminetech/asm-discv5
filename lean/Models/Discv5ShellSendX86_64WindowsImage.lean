@@ -20,8 +20,8 @@ def wrapperImage : List UInt8 :=
   windowsImage.drop 138
 
 def thunkImage : Import → List UInt8
-  | .sendto => [0xff, 0x25, 0x02, 0x14, 0, 0]
-  | .lastError => [0xff, 0x25, 0xf2, 0x13, 0, 0]
+  | .sendto => [0xff, 0x25, 0xb2, 0x13, 0, 0]
+  | .lastError => [0xff, 0x25, 0xa2, 0x13, 0, 0]
 
 def image := wrapperImage ++ thunkImage .sendto ++ thunkImage .lastError
 
@@ -35,8 +35,8 @@ def rel32 : Import → Val
   | .lastError => 0xd26
 
 def slotDisp : Import → Val
-  | .sendto => 0x1402
-  | .lastError => 0x13f2
+  | .sendto => 0x13b2
+  | .lastError => 0x13a2
 
 def returnPC (base : Val) (name : Import) := base + BitVec.ofNat 64 (callOffset name) + 5
 def thunkPC (base : Val) (name : Import) := returnPC base name + rel32 name
@@ -78,7 +78,7 @@ theorem imports_decode (name : Import) :
 
 theorem linked_offsets (base : Val) :
     thunkPC base .sendto = base + 0xde0 ∧ thunkPC base .lastError = base + 0xdb0 ∧
-    slotPC base .sendto = base + 0x21e8 ∧ slotPC base .lastError = base + 0x21a8 := by
+    slotPC base .sendto = base + 0x2198 ∧ slotPC base .lastError = base + 0x2158 := by
   simp only [slotPC, thunkPC, returnPC, BitVec.add_assoc]
   exact ⟨rfl, rfl, rfl, rfl⟩
 

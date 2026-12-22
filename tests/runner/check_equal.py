@@ -89,8 +89,8 @@ SYSTEM_MACOS_CLOSE_IMPORTS = {
 }
 WINDOWS_X86_SEND = {
     "operations": [
-        {"operation": "sendto", "offset": 123, "stubDelta": 3429, "iatDelta": 5128},
-        {"operation": "WSAGetLastError", "offset": 133, "stubDelta": 3371, "iatDelta": 5112},
+        {"operation": "sendto", "offset": 123, "stubDelta": 3429, "iatDelta": 5048},
+        {"operation": "WSAGetLastError", "offset": 133, "stubDelta": 3371, "iatDelta": 5032},
     ],
     "library": "WS2_32.dll", "apiAbi": "win64", "flags": 0,
 }
@@ -113,8 +113,8 @@ WINDOWS_ARM64_CLOSE = {
 }
 WINDOWS_X86_CLOSE = {
     "operations": [
-        {"operation": "closesocket", "offset": 33, "stubDelta": 2975, "iatDelta": 5128},
-        {"operation": "WSACleanup", "offset": 56, "stubDelta": 2968, "iatDelta": 5072},
+        {"operation": "closesocket", "offset": 33, "stubDelta": 2975, "iatDelta": 5048},
+        {"operation": "WSACleanup", "offset": 56, "stubDelta": 2968, "iatDelta": 4992},
     ],
     "library": "WS2_32.dll", "apiAbi": "win64",
 }
@@ -130,9 +130,9 @@ WINDOWS_ARM64_RECEIVE = {
 SHELL_WINDOWS_X86_RECEIVE = "linked-shell-windows-x86-64-receive"
 WINDOWS_X86_RECEIVE = {
     "operations": [
-        {"operation": "WSAPoll", "offset": 96, "stubDelta": 3296, "iatDelta": 5056},
-        {"operation": "recvfrom", "offset": 172, "stubDelta": 3236, "iatDelta": 5088},
-        {"operation": "WSAGetLastError", "offset": 279, "stubDelta": 3049, "iatDelta": 5112},
+        {"operation": "WSAPoll", "offset": 96, "stubDelta": 3296, "iatDelta": 4976},
+        {"operation": "recvfrom", "offset": 172, "stubDelta": 3236, "iatDelta": 5008},
+        {"operation": "WSAGetLastError", "offset": 279, "stubDelta": 3049, "iatDelta": 5032},
     ],
     "library": "WS2_32.dll", "apiAbi": "win64",
 }
@@ -266,16 +266,16 @@ SHELL_ENVIRONMENT_TARGETS = {
     }),
     SHELL_WINDOWS_X86_OPEN: (("discv5_shell_open", "x86_64", "windows"), {
         "operations": [
-            {"operation": "WSAStartup", "offset": 136, "stubDelta": 3784, "iatDelta": 5208},
-            {"operation": "socket", "offset": 208, "stubDelta": 3728, "iatDelta": 5256},
-            {"operation": "setsockopt", "offset": 275, "stubDelta": 3677, "iatDelta": 5232},
-            {"operation": "ioctlsocket", "offset": 315, "stubDelta": 3653, "iatDelta": 5192},
-            {"operation": "bind", "offset": 352, "stubDelta": 3632, "iatDelta": 5152},
-            {"operation": "getsockname", "offset": 388, "stubDelta": 3612, "iatDelta": 5152},
-            {"operation": "WSAGetLastError", "offset": 418, "stubDelta": 3598, "iatDelta": 5096},
-            {"operation": "closesocket", "offset": 429, "stubDelta": 3603, "iatDelta": 5112},
-            {"operation": "WSAGetLastError", "offset": 452, "stubDelta": 3564, "iatDelta": 5096},
-            {"operation": "WSACleanup", "offset": 460, "stubDelta": 3588, "iatDelta": 5056},
+            {"operation": "WSAStartup", "offset": 136, "stubDelta": 3784, "iatDelta": 5144},
+            {"operation": "socket", "offset": 208, "stubDelta": 3728, "iatDelta": 5192},
+            {"operation": "setsockopt", "offset": 275, "stubDelta": 3677, "iatDelta": 5168},
+            {"operation": "ioctlsocket", "offset": 315, "stubDelta": 3653, "iatDelta": 5128},
+            {"operation": "bind", "offset": 352, "stubDelta": 3632, "iatDelta": 5088},
+            {"operation": "getsockname", "offset": 388, "stubDelta": 3612, "iatDelta": 5088},
+            {"operation": "WSAGetLastError", "offset": 418, "stubDelta": 3598, "iatDelta": 5032},
+            {"operation": "closesocket", "offset": 429, "stubDelta": 3603, "iatDelta": 5048},
+            {"operation": "WSAGetLastError", "offset": 452, "stubDelta": 3564, "iatDelta": 5032},
+            {"operation": "WSACleanup", "offset": 460, "stubDelta": 3588, "iatDelta": 4992},
         ],
         "library": "WS2_32.dll", "apiAbi": "win64",
     }),

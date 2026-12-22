@@ -60,7 +60,7 @@ theorem call_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
     exact ⟨byte, e.writeGrant _ byte⟩
 
 theorem import_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
-    Granted g api s ⟨s.rip + 0xfc0, 6, some (s.rip + 0x2410, 8), none, false, []⟩ := by
+    Granted g api s ⟨s.rip + 0xfc0, 6, some (s.rip + 0x23c0, 8), none, false, []⟩ := by
   refine ⟨by simp, ?_, ?_, by simp, by simp⟩
   · intro _ j within
     have byte : (importCode s.rip).Contains (s.rip + 0xfc0 + BitVec.ofNat 64 j) :=
@@ -69,7 +69,7 @@ theorem import_granted {g : Grants} {api : Val} {s : Cpu} (e : Entry g api s) :
   · intro a n access j within
     simp only [Option.some.injEq, Prod.mk.injEq] at access
     obtain ⟨rfl, rfl⟩ := access
-    have byte : (importSlot s.rip).Contains (s.rip + 0x2410 + BitVec.ofNat 64 j) :=
+    have byte : (importSlot s.rip).Contains (s.rip + 0x23c0 + BitVec.ofNat 64 j) :=
       region_offset _ e.slotValid j within
     have read : readableRegion s.rip s.regs.rsp _ := Or.inr (Or.inr byte)
     exact ⟨read, e.readGrant _ read⟩

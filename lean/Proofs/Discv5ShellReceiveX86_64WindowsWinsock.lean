@@ -33,9 +33,9 @@ def Winsock.displacement : Winsock → Val
   | .error => 0xbe4
 
 def Winsock.iatDelta : Winsock → Val
-  | .poll => 0x13ba
-  | .receive => 0x13da
-  | .error => 0x13f2
+  | .poll => 0x136a
+  | .receive => 0x138a
+  | .error => 0x13a2
 
 def Winsock.returnOffset : Winsock → Val
   | .poll => 0x65
