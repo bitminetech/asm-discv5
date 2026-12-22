@@ -3,7 +3,7 @@ import ImportedProofs.Secp256k1Sign.InitReportRISCV64
 namespace Discv5.Init.RISCV64
 
 open Crypto.RISCV64
-open Discv5.Imported.Secp256k1PublicKey.RISCV64
+open Discv5.Init.RISCV64.KeyCall
 open Discv5.Reseed.RISCV64 (SamePermission step_keeps_permissions)
 open EthLibIdentity.Cryptography.Secp256k1 (Fn)
 open Discv5.RecordBuild.Change (window)

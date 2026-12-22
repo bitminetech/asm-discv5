@@ -60,7 +60,7 @@ theorem seal_stage {origin s : RegisterMachine} {linked : LinkedImage} {p : Plac
     (prior : SealReady (ramView p s) l f i a)
     (used : i.flag ≠ 1) :
     ∃ events final, SealExecution linked p base stop l f i a text peer tick s events final ∧
-      CipherState p text origin final ∧
+      CipherState p text origin final ∧ Discv5.Reseed.RISCV64.NativeEffects s final ∧
       EncodedByteList (ramView p final) f.ciphertext.base (cipherList i a) ∧
       AtBody linked p base stop l f i a text 151 final ∧ TailPointer final l f i a ∧
       Preserved s final ∧ BodyFrame l f text (ramView p s) (ramView p final) ∧
@@ -84,10 +84,11 @@ theorem seal_stage {origin s : RegisterMachine} {linked : LinkedImage} {p : Plac
       host.sealAligned zca host.sealReturn prior used
       rights host.sealText sealCode platform virtual tick
   let peers := List.ofFn (fun j : Fin events.length => peer (tick+j.val))
-  obtain ⟨out,final,asts,replay,after,system,ram,equal,ret,encoded,_,_,_,resume,ptr,kept,body,result⟩ :=
+  obtain ⟨out,final,asts,replay,after,system,ram,effects,equal,ret,encoded,_,_,_,resume,ptr,kept,body,result⟩ :=
     run peers (by simp [peers])
   exact ⟨events,final,⟨path,jump,cpu,virtual,site,trace,bound,access,out,asts,
     replay,after,system,ram,equal,ret⟩,here.after same system ram after body,
+    (Discv5.Reseed.RISCV64.NativeEffects.mk enter.output enter.tags enter.choice enter.cycles).trans effects,
     encoded,resume,ptr,kept,body,result⟩
 
 end Discv5.PacketEncode.RISCV64

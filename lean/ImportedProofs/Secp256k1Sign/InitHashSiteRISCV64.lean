@@ -9,7 +9,7 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild (stateAt)
 open Discv5.RecordBuild.Change (Same)
 open EthLibIdentity.Cryptography.Secp256k1 (Fn)
-open Discv5.Imported.Secp256k1Decompress.RISCV64 (stack destination)
+open Crypto.Secp256k1.Decompress.RISCV64 (stackBuffer outputBuffer)
 
 set_option maxRecDepth 38000
 set_option maxHeartbeats 2800000
@@ -46,12 +46,12 @@ structure HashSite (f : Frame) (s : CPU) (c : Config) (d : Fn) : Prop where
 
 theorem ExpandSite.regions (h : ExpandSite f s c d) (space : Space f) {i : Nat} (hi : i < 2096) :
     let a := f.stage + BitVec.ofNat 64 i
-    ¬ (stack (invoke l f .decompress s)).Contains a ∧ ¬ (destination (invoke l f .decompress s)).Contains a := by
+    ¬ (stackBuffer (invoke l f .decompress s)).Contains a ∧ ¬ (outputBuffer (invoke l f .decompress s)).Contains a := by
   constructor
-  · unfold stack
+  · unfold stackBuffer Crypto.HMACSHA256.stackRegion
     rw [(h.sitePC.invoke_fixed (l := l)).stack]
-    exact space.outside (k := 784) (size := 784) (by decide) (by decide) hi
-  · unfold destination
+    exact space.outside (k := 816) (size := 816) (by decide) (by decide) hi
+  · unfold outputBuffer
     have dst : (invoke l f .decompress s).reg 11 = f.sp + 112 := by
       rw [← h.dst]
       simp (config := {decide := true}) [invoke,entryState,CPU.put,CPU.reg]

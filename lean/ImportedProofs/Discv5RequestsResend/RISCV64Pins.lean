@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5SendMessage.RISCV64Whole
 import ImportedProofs.Discv5RequestDispatch.RISCV64Known
 import ImportedProofs.Discv5RequestsResend.RISCV64Boot
 noncomputable section
@@ -34,7 +35,17 @@ variable {j : Fin 32}
 
 def remaining (idx : Nat) := BitVec.ofNat 64 (32 - idx)
 
-structure Pinned  (p : Placement) (base : Address) (l : Layout) (a : Fin 32) (code : Address → Prop) (initial : Machine) (idx : Nat) (next : Address) (s : Machine) : Prop where
+open SendMessage.RISCV64 (OrdinarySlot OrdinaryStores)
+open PacketEncode.RISCV64 (Ambient)
+
+/-- Physical RAM used by the spill area, the deadline stores, and nested sends. -/
+structure ResendStores (p : Placement) (l : Layout) (initial : Machine) : Prop where
+  spill : ∀ j < 13, OrdinarySlot p (Bucket.RISCV64.slotAddress initial j)
+  deadline : ∀ j : Fin 32, OrdinarySlot p ((record l j.val).base+128#64)
+  child : ∀ (j : Fin 32) (m : Machine), m.regs.get? .x2 = some l.sp →
+    OrdinaryStores p (selectSlot l j) m
+
+structure Pinned (p : Placement) (base : Address) (l : Layout) (a : Fin 32) (code : Address → Prop) (initial : Machine) (idx : Nat) (next : Address) (s : Machine) : Prop where
   pc : s.regs.get? .PC = some next
   sp : s.regs.get? .x2 = some l.sp
   work : s.regs.get? .x26 = some l.scratch.base
@@ -44,6 +55,7 @@ structure Pinned  (p : Placement) (base : Address) (l : Layout) (a : Fin 32) (co
   frame : Preserved l code (ramView p (pushState p initial base 13)) (ramView p s)
   peer : s.regs.get? .x9 = some (record l a.val).base
   left : s.regs.get? .x19 = some (remaining idx)
+  ambient : ResendStores p l initial → Ambient p initial s
 
 variable {idx : Nat} {q u : Address}
 
@@ -52,9 +64,10 @@ theorem Pinned.holds (h : Pinned p base l a code initial j.val q s) (o : Start p
 
 theorem Pinned.resume (h : Pinned p base l a code initial j.val q s)
     (back : Resumed s t u) (hold : Holding l j t)
-    (preserved : Preserved l code (ramView p s) (ramView p t)) : Pinned p base l a code initial j.val u t := by
+    (preserved : Preserved l code (ramView p s) (ramView p t))
+    (native : ResendStores p l initial → Ambient p s t) : Pinned p base l a code initial j.val u t := by
   refine ⟨back.pc,hold.sp,hold.work,hold.slot,back.fixed.trans h.fixed,hold.saved,
-    h.frame.trans preserved,?_,?_⟩
+    h.frame.trans preserved,?_,?_,fun ram => (h.ambient ram).trans (native ram)⟩
   · exact (back.saved 2 (by decide) (by decide)).trans h.peer
   · exact (back.saved 4 (by decide) (by decide)).trans h.left
 

@@ -38,6 +38,7 @@ theorem mask_certified {s : CPU} {image : Addr → Prop}
       ∀ peers : List (Option (PeerWrite layout ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath layout ordinary m peers asts final ∧
           VirtualState layout final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
+          Discv5.Reseed.RISCV64.NativeEffects m final ∧
           SamePermission s out ∧
           LinuxReturn (packetScope l f image).protected f.ctr f.masked s out ∧
           EncodedByteList out.mem f.masked.base (maskList i a) := by
@@ -62,6 +63,7 @@ theorem seal_certified {s : CPU} {image : Addr → Prop}
       ∀ peers : List (Option (PeerWrite layout ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath layout ordinary m peers asts final ∧
           VirtualState layout final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
+          Discv5.Reseed.RISCV64.NativeEffects m final ∧
           SamePermission s out ∧
           LinuxReturn (packetScope l f image).protected f.gcm f.ciphertext s out ∧
           EncodedByteList out.mem f.ciphertext.base (cipherList i a) := by

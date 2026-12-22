@@ -156,7 +156,7 @@ theorem linked_mask_stage {binary : Binary} {base : Addr} {s initial : CPU}
   have initialFetch : CtrUserFetchGrants (Callee.ctr.target binary base) initial := by
     intro r
     exact (ctr_same_exec rights _ _).symm.trans (fetches r)
-  obtain ⟨final, asts, ran, view, stable, frame, rightsOut⟩ :=
+  obtain ⟨final, asts, ran, view, stable, frame, _, rightsOut⟩ :=
     ctr_schedule_in_user_mode (fixed_ctr_schedule (P := layout.observed) native 0)
       code held (fun _ _ _ => rfl) (mask_fetch_grant initialFetch) (fun _ h => h)
       platform linked.afterView system rights metadata peers ticks

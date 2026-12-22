@@ -71,7 +71,7 @@ theorem ctr_wrapper_success_linux {base : Addr} {s initial : CPU} {key : AES128K
         ∃ final asts, Discv5.SendWhoareyou.RISCV64.ObservedPath layout ordinary initial m peers asts final
           (wrapperSuccessEvents s) ∧
           VirtualState layout final out ∧ SystemRegistersAgree m final ∧
-          RAMFrame ordinary m final ∧ SamePermission initial out := by
+          RAMFrame ordinary m final ∧ NativeEffects m final ∧ SamePermission initial out := by
   obtain ⟨native, bound, result⟩ := wrapper_success_of_regions base s key input regions
     pc aligned link capacity count encodedKey encodedInput code executable literals
   have path : CtrScheduledRun base (noLogicalOutsideWrite P) tick s (wrapperSuccessEvents s)

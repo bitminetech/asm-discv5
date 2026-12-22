@@ -102,7 +102,7 @@ private theorem openDecode177 (m : RegisterMachine) (profile : UserDecodeProfile
 
 private theorem openDecode178 (m : RegisterMachine) (profile : UserDecodeProfile m) :
     ChunkImageDecodeAt aesInstruction Crypto.AES128CTR.RISCV64.decodeChunk Crypto.AES128GCMAD.RISCV64.instructions m 178 := by
-  reseed_sail_decode32 (0x168000ef#32) in m under profile as aesInstruction
+  reseed_sail_decode32 (0x178000ef#32) in m under profile as aesInstruction
     agrees ((fun j => Crypto.AES128CTR.RISCV64.decodeChunk Crypto.AES128GCMAD.RISCV64.instructions[j]!) 178)
 
 private theorem openDecode179 (m : RegisterMachine) (profile : UserDecodeProfile m) :

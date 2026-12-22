@@ -35,20 +35,21 @@ structure ResultState (l : Layout) (i : Input) (a : Fin 32) (code : Address → 
     (p : Placement) (initial t : Machine) : Prop where
   abi : Returned initial t
   effect : Round l code a (ramView p initial) (ramView p t) i 32
+  ambient : ResendStores p l initial → PacketEncode.RISCV64.Ambient p initial t
 
 theorem exit_exit (o : Start p base l i a code initial)
     (h : Pinned p base l a code initial 32 (sitePC base 52) s)
     (_guard : Guard p base initial s)
     (access : ExitPlatform p initial s base) :
     ∃ v, BodyReplay base (link initial) s (exitTrace initial base) v ∧ (ramView p v) = (ramView p s) ∧
-      Returned initial v := by
+      Returned initial v ∧ (ResendStores p l initial → PacketEncode.RISCV64.Ambient p initial v) := by
   have ep : Epilogue base l initial s := by
     exact ⟨h.pc,h.sp,h.fixed⟩
-  obtain ⟨v,run,mem,abi,_⟩ := leave o ep ⟨o.space.upper_valid,h.frame.saved⟩ access
+  obtain ⟨v,run,mem,abi,native,_⟩ := leave o ep ⟨o.space.upper_valid,h.frame.saved⟩ access
   have unchanged : (ramView p v) = (ramView p s) := by
     change v.mem = s.mem at mem
     unfold ramView view; rw [mem]
-  exact ⟨v,run,unchanged,abi⟩
+  exact ⟨v,run,unchanged,abi,fun ram => (h.ambient ram).trans native⟩
 
 
 end Discv5.RequestsResend.RISCV64

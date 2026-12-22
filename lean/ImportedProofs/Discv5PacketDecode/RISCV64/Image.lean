@@ -13,8 +13,8 @@ inductive LinkedImage
   deriving DecidableEq
 
 def ctrWord : LinkedImage → BitVec 32
-  | .runner => 0x1bb040ef
-  | .node => 0x65b040ef
+  | .runner => 0x1db040ef
+  | .node => 0x67b040ef
 
 /-- Linux link relaxation replaces each external call pair with one JAL.
 The linked Runner and node differ only in the external CTR displacement. -/
@@ -121,8 +121,8 @@ theorem local_call_destinations (linked : LinkedImage) :
   cases linked <;> decide +kernel
 
 theorem ctr_destination :
-    destination .runner ctrSite = some 0x4a50 ∧
-    destination .node ctrSite = some 0x4ef0 := by
+    destination .runner ctrSite = some 0x4a70 ∧
+    destination .node ctrSite = some 0x4f10 := by
   decide +kernel
 
 theorem only_calls (linked : LinkedImage) :

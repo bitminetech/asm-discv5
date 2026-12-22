@@ -5,7 +5,7 @@ namespace Discv5.Init.ARM64
 open Arm64 Crypto.ARM64.Imported
 open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (window)
-open Discv5.Imported.Secp256k1PublicKey.ARM64
+open Crypto.Secp256k1.PublicKey.ARM64 (borrowScope)
 
 set_option maxRecDepth 44000
 set_option maxHeartbeats 3500000

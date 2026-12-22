@@ -15,7 +15,7 @@ theorem Return.resume {s t : Cpu} {l : LinkLayout}
     (h : At f s (site .decompress)) (dst : s.regs.get .rsi = f.sp)
     (r : Return (invoke l f .decompress s) t d p tr) :
     After f .decompress t ∧ Expanded (byteView t.mem) f.sp d := by
-  obtain ⟨point,post⟩ := r.post
+  have post := r.post
   have direction := congrArg (fun a => a.2.2.2.2.2) r.run.keeps_platform
   have sp : t.regs.get .rsp = f.sp := by
     have k : t.regs.get .rsp = s.regs.get .rsp - 8#64 + 8#64 := post.sp

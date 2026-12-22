@@ -33,6 +33,19 @@ structure AtReturn (c : Context p l i code) (initial s : Machine) : Prop where
 
 variable {c : Context p l i code} {initial : Machine}
 
+theorem queued_ambient {t : Machine} {base actual trace}
+    (entry : SendPacket.RISCV64.Entry p actual s base)
+    (done : SendPacket.RISCV64.Completed base s t trace) :
+    PacketEncode.RISCV64.Ambient p s t := by
+  have frame := (SendPacket.RISCV64.execution_facts _root_.RISCV64.discv5_action.equal
+    _root_.RISCV64.discv5_copy.equal entry done).1.frame
+  have k := frame.stable.1
+  refine ⟨?_,k.registers _ rfl,k.registers _ rfl,populated_slots frame.present,
+    frame.stable.2,k.tags,k.effects,k.cycles,k.choices⟩
+  intro r outside
+  apply k.registers
+  cases r <;> first | rfl | exact False.elim (by revert outside; decide)
+
 theorem queued (o : Origin c initial) (g : QueueGrants c initial) (h : Checked c initial s 0) :
     ∃ t es, Chain (Step c) [.body 3,.send] s es t ∧
       Recorded c initial (sendLabels c.base) es ∧ AtReturn c initial t := by
@@ -46,7 +59,8 @@ theorem queued (o : Origin c initial) (g : QueueGrants c initial) (h : Checked c
   have path := Chain.next head (Chain.single step)
   have fixed := (queue_fixed entry done).trans (sendSend_platform _ _ _ _)
   have arrived : Arrived c initial t :=
-    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fixed kept⟩
+    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fixed kept
+      (fun _ => (sendSend_ambient _ _ _ _).trans (queued_ambient entry done))⟩
   exact ⟨t,_,path,.cons (.body rfl) (.cons (.send call args encoded step) .nil),
     arrived,back.pc,back.live,result⟩
 

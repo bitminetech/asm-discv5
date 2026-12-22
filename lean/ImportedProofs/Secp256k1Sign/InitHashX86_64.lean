@@ -17,7 +17,7 @@ open Crypto.X86_64 (byteView byteView_read)
 
 theorem Expand.Return.expanded {s t : Cpu} {d : Fn} {p tr}
     (h : Expand.Return s t d p tr) : Expanded (byteView t.mem) (s.regs.get .rsi) d :=
-  Init.expanded h.bytes
+  h.bytes
 
 theorem digest_run {s out : Cpu} {c : Config} {d : Fn} {base sha keccak shaWord keccakWord a trace}
     (admitted : Discv5.Hash.X86_64.Entry base sha keccak shaWord keccakWord s 64 a)

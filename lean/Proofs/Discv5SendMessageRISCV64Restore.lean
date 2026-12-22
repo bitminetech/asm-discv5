@@ -313,7 +313,8 @@ private theorem finish_restored {p : Placement} {initial s spill : Machine} {bas
     (stackRestored : spill.regs.get? .x2 = some (stack initial).base)
     (regs : ∀ i < 13, savedGpr spill i = savedGpr initial i)
     (value : spill.regs.get? .x10 = s.regs.get? .x10) :
-    ∃ t, BodyReplay base (link initial) s (exitTrace initial base) t ∧ Frame p s t ∧ t.mem = s.mem ∧
+    ∃ t, t = advance (advanceData spill (base+314#64) .x2 (stackPointer initial)) (link initial) ∧
+      BodyReplay base (link initial) s (exitTrace initial base) t ∧ Frame p s t ∧ t.mem = s.mem ∧
       t.regs.get? .PC = some (link initial) ∧ t.regs.get? .x10 = s.regs.get? .x10 ∧
       t.regs.get? .x2 = initial.regs.get? .x2 ∧ (∀ i < 13, savedGpr t i = savedGpr initial i) := by
   let popped := advanceData spill (base + 314#64) .x2 (stackPointer initial)
@@ -327,7 +328,7 @@ private theorem finish_restored {p : Placement} {initial s spill : Machine} {bas
     exact regs i fit
   have ra : popped.regs.get? .x1 = some (link initial) := (saved 0 (by decide)).trans post.linkReg
   have last := return_link post framePopped eq (read_put _ _ _) ra
-  refine ⟨final, ?_, advance_frame framePopped _, eq, read_put _ _ _, ?_, ?_, ?_⟩
+  refine ⟨final, rfl, ?_, advance_frame framePopped _, eq, read_put _ _ _, ?_, ?_, ?_⟩
   · simpa only [exitTrace, List.append_assoc, List.singleton_append] using (native.append release).append last
   · unfold final popped advance advanceData
     rw [read_put_other _ _ _ _ (by decide), read_put_other _ _ _ _ (by decide),
@@ -345,7 +346,9 @@ private theorem finish_restored {p : Placement} {initial s spill : Machine} {bas
 theorem finish {p : Placement} {initial s : Machine} {base : Address}
     (entry : SaveEntry p initial base) (post : RestoreEntry p initial s base)
     (pc : s.regs.get? .PC = some (base + 286#64)) (sp : s.regs.get? .x2 = some (stack initial).base) :
-    ∃ t, BodyReplay base (link initial) s (exitTrace initial base) t ∧ Frame p s t ∧ t.mem = s.mem ∧
+    ∃ t, t = advance (advanceData (restored initial s base 13) (base+314#64) .x2
+      (stackPointer initial)) (link initial) ∧
+      BodyReplay base (link initial) s (exitTrace initial base) t ∧ Frame p s t ∧ t.mem = s.mem ∧
       t.regs.get? .PC = some (link initial) ∧ t.regs.get? .x10 = s.regs.get? .x10 ∧
       t.regs.get? .x2 = initial.regs.get? .x2 ∧ (∀ i < 13, savedGpr t i = savedGpr initial i) := by
   exact finish_restored (spill := restored initial s base 13) entry post

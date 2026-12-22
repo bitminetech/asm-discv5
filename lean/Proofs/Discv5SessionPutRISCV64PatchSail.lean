@@ -137,7 +137,7 @@ theorem patch_execution {E A : Type} {action : EStateM E Machine A} {s t : Machi
 theorem ObserveFrame.patch_peer {p : Placement} {s t : Machine} {base phys : Address}
     (entry : Entry p s base) (frame : ObserveFrame p s t) (peer : Peer p s base phys) (value : BitVec 8) :
     ObserveFrame p (patchRAM s phys value) (patchRAM t phys value) := by
-  refine ⟨⟨?_, ?_⟩, ?_⟩
+  refine ⟨⟨?_, ?_⟩, ?_, frame.present⟩
   · exact ⟨frame.1.1.registers, frame.1.1.tags, frame.1.1.effects, frame.1.1.cycles, frame.1.1.nondeterminism⟩
   · intro index outside
     have patchOutside : index.toNat ≠ phys.toNat := by

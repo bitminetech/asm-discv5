@@ -60,6 +60,7 @@ theorem gcm_reached {linked : LinkedImage} {s cpu : CPU} {packet : ByteList} {he
     outputAccess := o ▸ eager_writable perms eager entry.messageAccess
     stackAccess := st ▸ eager_writable perms eager
       (writable_slice entry.stackAccess 0 1600 (by change 0 + 1600 ≤ 3024; decide))
+    constantAligned := entry.constantAligned
     constantAccess := eager_readable perms eager entry.constantAccess }
   · intro j hit
     have point := caller_region_contains_offset _ wFit j (by change j < byteLength instructions + 2; omega)

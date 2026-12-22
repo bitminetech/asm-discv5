@@ -6,8 +6,8 @@ open LeanRV64D
 open Discv5.LogDistance.RISCV64 (Site Encoding encodingAt)
 
 def linkedAddress : LinkedImage → BitVec 64
-  | .runner => 0x45d20
-  | .node => 0x41ae0
+  | .runner => 0x45d00
+  | .node => 0x41ac0
 
 def copyAddress (linked : LinkedImage) : BitVec 64 := linkedAddress linked - 0x9a0
 

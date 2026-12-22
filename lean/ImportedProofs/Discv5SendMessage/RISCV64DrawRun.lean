@@ -36,7 +36,7 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : SiteIndex} {n : Nat} 
     (gen : Generator (ramView p s) l i start)
     (prefixRun : BodyReplay c.base (link initial) s trace child) (len : trace.length = n)
     (call : DrawCall p s child l d c.base next code)
-    (held : fixedRegs child = fixedRegs s) :
+    (held : fixedRegs child = fixedRegs s) (localState : PacketEncode.RISCV64.Ambient p s child) :
     ∃ t count events, Chain (Step c) [.body n,.random] s [.body trace,.random count events] t ∧
       Observed c initial (.draw d next) (.random count events) ∧
       Arrived c initial t ∧ Resumed l s t c.base next ∧
@@ -46,12 +46,20 @@ theorem draw_segment {d : DrawSite} {start : Word} {next : SiteIndex} {n : Nat} 
   obtain ⟨cpu,external⟩ := g.host atSite.reach reach call
   obtain ⟨entry,t,events,run,path,_,fixed,back,effect,kept⟩ :=
     execute_draw o.v o.sep o.a gen call g.target (o.even next) external
+  have native : PacketEncode.RISCV64.Ambient p child t := by
+    obtain ⟨u,out,_,_,_,view,sys,ram,eff,stages,_⟩ :=
+      Random.RISCV64.run_wrapper_fixed entry.1.entry
+        (List.replicate (Random.RISCV64.ticks c.bind.linked cpu) none) (List.length_replicate ..)
+    have eq := path.unique (scheduled_steps stages)
+    subst u
+    exact ⟨sys,congrArg Prod.fst fixed,congrArg Prod.snd fixed,
+      fun _ => Reseed.RISCV64.present_of_view view.regs,ram,eff.tags,eff.output,eff.counter,eff.choice⟩
   let count := Random.RISCV64.ticks c.bind.linked cpu
   have step : Step c .random child (.random count events) t := by
     exact .random entry.1 run path
   have path' := Chain.next head (Chain.single step)
   exact ⟨t,count,events,path',.draw call ⟨cpu,entry⟩ step,⟨atSite.reach.extend path',
-    atSite.resident.advance (fixed.trans held) kept⟩,back,effect⟩
+    atSite.resident.advance (fixed.trans held) kept (fun _ => localState.trans native)⟩,back,effect⟩
 
 theorem iv_segment (o : Origin c initial) (g : DrawGrants c initial) :
     let s := (firstState p c.base initial l)
@@ -63,7 +71,7 @@ theorem iv_segment (o : Origin c initial) (g : DrawGrants c initial) :
   obtain ⟨head,atSite,cur,live,opened⟩ := begin_run o
   obtain ⟨run,call⟩ := prepare_iv (atSite.region o) cur (o.align .random) live code
   obtain ⟨t,_,events,path,obs,arrived,back,effect⟩ := draw_segment (n := 4) o g atSite opened.random
-    run rfl call (sendIv_platform _ _ _ _)
+    run rfl call (sendIv_platform _ _ _ _) (sendIv_ambient _ _ _ _)
   exact ⟨t,_,.next head path,.cons (.body rfl) (.cons (.body rfl) (.cons obs .nil)),
     arrived,back,opened,effect⟩
 

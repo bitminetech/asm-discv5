@@ -70,7 +70,7 @@ theorem KeySite.bytes (h : KeySite f s) (data : Slice s.mem f.config 152 c.byte)
   exact data.config_key.octets
 
 theorem KeySite.together (h : KeySite f s) (k : KeySite f t) :
-    Discv5.Imported.Secp256k1PublicKey.RISCV64.PublicEntry (invoke l f .publicKey s) (invoke l f .publicKey t) := by
+    Discv5.Init.RISCV64.KeyCall.PublicEntry (invoke l f .publicKey s) (invoke l f .publicKey t) := by
   refine ⟨(h.sitePC.invoke_fixed (l := l)).stack.trans (k.sitePC.invoke_fixed (l := l)).stack.symm,
     ?_,?_,(h.sitePC.link (l := l)).trans (k.sitePC.link (l := l)).symm⟩
   all_goals simp (config := {decide := true}) [invoke,entryState,CPU.put,CPU.reg]

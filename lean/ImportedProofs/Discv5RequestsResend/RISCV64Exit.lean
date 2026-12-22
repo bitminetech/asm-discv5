@@ -44,20 +44,37 @@ structure Epilogue (base : Address) (l : Layout) (initial t : Machine) : Prop wh
   sp : t.regs.get? .x2 = some (l.sp)
   fixed : fixedRegs t = fixedRegs initial
 
+open SendMessage.RISCV64 (extend_put extend_data)
+open PacketEncode.RISCV64 (Ambient)
+
+theorem restored_ambient (initial start : Machine) (base : Address) (n : Nat) :
+    Ambient p start (restored initial start base n) := by
+  induction n with
+  | zero => exact .refl _ _
+  | succ n ih =>
+    have ok : NodeAdd.RISCV64.volatile (destination n) = true := by
+      match n with
+      | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | _ + 13 => rfl
+    rw [restored,restoreValue]
+    exact extend_put rfl (extend_put ok (extend_put rfl ih))
+
 theorem leave (o : Start p base l i a code initial) (e : Epilogue base l initial t)
     (saved : SameBytes (ramView p (pushState p initial base 13)) (ramView p t) (upper l))
     (platform : ExitPlatform p initial t base) :
     ∃ v, BodyReplay base (link initial) t (exitTrace initial base) v ∧ v.mem = t.mem ∧
-      Returned initial v ∧ v.regs.get? .x10 = t.regs.get? .x10 := by
+      Returned initial v ∧ Ambient p t v ∧ v.regs.get? .x10 = t.regs.get? .x10 := by
   have distinct : DistinctSlots p initial :=
     fun q z h k => o.linear.unique q z (.inr (.inl (o.covers h))) (.inr (.inl (o.covers k)))
   have restore := restore_frame o.entry o.parent distinct saved platform
   have top := (e.sp).trans (congrArg some o.sp.symm)
   have pc := e.pc
-  obtain ⟨v,path,frame,mem,pc',res,sp',regs⟩ := finish o.entry restore pc top
+  obtain ⟨v,final,path,frame,mem,pc',res,sp',regs⟩ := finish o.entry restore pc top
   have platform' : fixedRegs v = fixedRegs t :=
     Prod.ext (frame.stable.1.registers .x3 rfl) (frame.stable.1.registers .x4 rfl)
-  exact ⟨v,path,mem,⟨pc',sp',regs,platform'.trans e.fixed⟩,res⟩
+  have native : Ambient p t v := by
+    rw [final]
+    exact extend_put rfl (extend_put rfl (extend_data rfl (restored_ambient initial t base 13)))
+  exact ⟨v,path,mem,⟨pc',sp',regs,platform'.trans e.fixed⟩,native,res⟩
 
 
 end Discv5.RequestsResend.RISCV64

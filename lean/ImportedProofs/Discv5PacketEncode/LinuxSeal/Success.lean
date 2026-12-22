@@ -37,6 +37,7 @@ theorem seal_success_linux {base : Addr} (call : Invocation base)
       ∀ peers : List (Option (PeerWrite layout ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath layout ordinary m peers asts final ∧
           VirtualState layout final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
+          Discv5.Reseed.RISCV64.NativeEffects m final ∧
           SamePermission call.cpu out ∧
           CipherReturn P (callStack call.cpu) (outputBuffer call.cpu call.outputExtent) call.cpu out ∧
           EncodedByteList out.mem (outputBuffer call.cpu call.outputExtent).base (cipherList i a) := by
@@ -51,11 +52,11 @@ theorem seal_success_linux {base : Addr} (call : Invocation base)
   obtain ⟨shape,within,encoded⟩ := result.output (cipherList i a) (by rw [ref])
   refine ⟨events,trace,bound,path.native_observations,?_⟩
   intro peers ticks
-  obtain ⟨out,final,asts,ran,related,agreement,system,frame,rights⟩ :=
+  obtain ⟨out,final,asts,ran,related,agreement,system,frame,effects,rights⟩ :=
     native_path_in_user_mode call path held (serialMemory P) (fun _ _ _ => rfl) seen platform view
       (BorrowAgreement.refl _ _) (fun _ _ => rfl) (fun _ => rfl) (RAMFrame.refl _ _) tick peers ticks
   have reg (r : Reg) : out.reg r = serial.reg r := by unfold CPU.reg; rw [agreement.registers]
-  refine ⟨out,final,asts,ran,related,system,frame,rights,
+  refine ⟨out,final,asts,ran,related,system,frame,effects,rights,
     ⟨agreement.pc.symm.trans result.returned,(reg _).trans result.stack,
       fun j => (reg _).trans (result.saved j),fun r h => (reg r).trans (result.platform r h),
       (reg _).trans status,?_⟩,?_⟩

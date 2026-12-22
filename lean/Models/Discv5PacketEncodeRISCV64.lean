@@ -13,8 +13,8 @@ inductive LinkedImage where
   deriving DecidableEq
 
 def linkedAddress : LinkedImage → BitVec 64
-  | .runner => 0x46010
-  | .node => 0x41dd0
+  | .runner => 0x45ff0
+  | .node => 0x41db0
 
 def protocolOffset : Nat := 536
 def protocolBytes : List (BitVec 8) := [0x64, 0x69, 0x73, 0x63, 0x76, 0x35]
@@ -23,12 +23,12 @@ private abbrev r : BitVec 5 → regidx := .Regidx
 private abbrev c : BitVec 3 → cregidx := .Cregidx
 
 def edge388 : LinkedImage → Site
-  | .runner => ⟨388, .base 0x5dc040ef, .JAL (17884, r 1), .JAL (17884, r 1)⟩
-  | .node => ⟨388, .base 0x27d040ef, .JAL (19068, r 1), .JAL (19068, r 1)⟩
+  | .runner => ⟨388, .base 0x5fc040ef, .JAL (17916, r 1), .JAL (17916, r 1)⟩
+  | .node => ⟨388, .base 0x29d040ef, .JAL (19100, r 1), .JAL (19100, r 1)⟩
 
 def edge470 : LinkedImage → Site
-  | .runner => ⟨470, .base 0x64a040ef, .JAL (17994, r 1), .JAL (17994, r 1)⟩
-  | .node => ⟨470, .base 0x2eb040ef, .JAL (19178, r 1), .JAL (19178, r 1)⟩
+  | .runner => ⟨470, .base 0x66a040ef, .JAL (18026, r 1), .JAL (18026, r 1)⟩
+  | .node => ⟨470, .base 0x30b040ef, .JAL (19210, r 1), .JAL (19210, r 1)⟩
 
 def sites0 : List Site :=
   [⟨0, .compressed 0x72fd, .C_LUI (-1, r 5), .UTYPE (-1, r 5, .LUI)⟩,

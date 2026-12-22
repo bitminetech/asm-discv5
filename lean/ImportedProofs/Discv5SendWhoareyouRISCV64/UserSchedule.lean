@@ -55,11 +55,11 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
     ∃ final asts, ObservedPath layout ordinary initial m peers asts final events ∧
       VirtualState layout final out ∧ SystemRegistersAgree m final ∧
-      RAMFrame ordinary m final ∧ SamePermission initial out := by
+      RAMFrame ordinary m final ∧ NativeEffects m final ∧ SamePermission initial out := by
   induction path generalizing m peers with
   | nil =>
     cases peers with
-    | nil => exact ⟨m, [], .nil _, view, fun _ _ => rfl, RAMFrame.refl _ _, rights⟩
+    | nil => exact ⟨m, [], .nil _, view, fun _ _ => rfl, RAMFrame.refl _ _, .refl _, rights⟩
     | cons => simp at ticks
   | @step tick s out r op tail fetched grants later ih =>
     cases peers with
@@ -67,6 +67,9 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
     | cons peer remaining =>
       let c := s.write (schedule.advance tick s)
       let resumed := applyPeer m peer
+      have peerEffects : NativeEffects m resumed := by
+        unfold resumed
+        cases peer <;> exact ⟨rfl,rfl,rfl,rfl⟩
       have stable := applyPeer_sys m peer
       have kept := applyPeer_frame m peer
       have projected := applyPeer_view view peer
@@ -107,10 +110,11 @@ theorem ctr_schedule_in_user_mode {P : Addr → Prop} {schedule : MemorySchedule
       have nextRights : SamePermission initial (op.step c) :=
         fun p => (cRights p).trans (op.permissions c p).symm
       have remainingTicks : remaining.length = tail.length := by simpa using ticks
-      obtain ⟨final, asts, run, agreement, endSystem, endFrame, endRights⟩ :=
+      obtain ⟨final, asts, run, agreement, endSystem, endFrame, endEffects, endRights⟩ :=
         ih (cCode.after_step grants) nextState ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryWrites) remaining remainingTicks
       exact ⟨final, ast :: asts, .cons updated ran width decodedAst cRights grants nextState nextFrame effects run, agreement,
-        (stable.trans nextSystem).trans endSystem, (kept.trans ordinaryWrites).trans endFrame, endRights⟩
+        (stable.trans nextSystem).trans endSystem, (kept.trans ordinaryWrites).trans endFrame,
+        (peerEffects.trans effects).trans endEffects, endRights⟩
 
 end Discv5.SendWhoareyou.RISCV64

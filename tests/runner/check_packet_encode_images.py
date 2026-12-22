@@ -24,7 +24,7 @@ SITES = {
 }
 PROTOCOL = {"arm64": (192, 624), "x86_64": (195, 752), "riscv64": (144, 536)}
 EXTENTS = {"arm64": 624, "x86_64": 745, "riscv64": 534}
-RV_ADDRESS = {"runner": (0x46010, 0x4a770, 0x4a830), "node": (0x41dd0, 0x469d0, 0x46a90)}
+RV_ADDRESS = {"runner": (0x45ff0, 0x4a770, 0x4a830), "node": (0x41db0, 0x469d0, 0x46a90)}
 
 
 def native(system, name):

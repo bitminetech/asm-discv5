@@ -61,6 +61,7 @@ theorem mask_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement}
       ∀ peers : List (Option (PeerWrite (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary child peers asts final ∧
           VirtualState (translation p (packetScope l f text).protected (packetScope l f text).exclusive) final out ∧ SystemRegistersAgree child final ∧ RAMFrame p.ordinary child final ∧
+          Discv5.Reseed.RISCV64.NativeEffects child final ∧
           SamePermission cpu out ∧
           CipherExit p (packetScope l f text).protected f.ctr f.masked (sitePC linked base Transfer.ctr.resume) child final ∧
           EncodedByteList (ramView p final) f.masked.base (maskList i a) ∧
@@ -97,13 +98,13 @@ theorem mask_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement}
     mask_at_call w arch sizes fit mapped loaded mem ptr site prior rights loadedImage host platform virtual tick
   refine ⟨path,jump,site,events,trace,bound,access,?_⟩
   intro peers eq
-  obtain ⟨out,final,asts,replay,after,system,ram,same,ret,encoded,cursor,code,stack,kept,body,result⟩ :=
+  obtain ⟨out,final,asts,replay,after,system,ram,effects,same,ret,encoded,cursor,code,stack,kept,body,result⟩ :=
     run peers eq
   have enter : Ambient p s child := (prep.ambient p).dispatch _ _
   have recovered := initial.host.after_cipher (enter.system.trans system) (enter.ram.trans ram) body
   have resume : AtBody linked p base stop l f i a text 126 final :=
     ⟨recovered,cursor,initial.regs.transport (pushed.trans kept),stack⟩
-  exact ⟨out,final,asts,replay,after,system,ram,same,ret,encoded,cursor,code,stack,
+  exact ⟨out,final,asts,replay,after,system,ram,effects,same,ret,encoded,cursor,code,stack,
     resume,pushed.trans kept,body,result⟩
 
 end Discv5.PacketEncode.RISCV64

@@ -13,16 +13,12 @@ variable {l : Layout} {i : Input} {s : State}
 
 variable {t : State}
 
-theorem queue_keeps (v : l.Valid i) (q : QueueArgs s l i) (ok : PacketReady s.mem l i)
-    {r : Crypto.Baseline.Region} (valid : r.Valid)
-    (stack : ∀ a, r.Contains a → ¬ LocalWrite s a)
-    (separate : ∀ a b, r.Contains a → l.actions.Contains b → a ≠ b)
-    (run : SendPacket.ARM64.Result s t i.destination i.padding (wire i (material i))) :
-    PacketEncode.SameBytes s.mem t.mem r := by
+theorem queue_cell (v : l.Valid i) (q : QueueArgs s l i) (ok : PacketReady s.mem l i)
+    (run : SendPacket.ARM64.Result s t i.destination i.padding (wire i (material i)))
+    (a : Address) (stack : ¬LocalWrite s a) (outside : ¬l.actions.Contains a) :
+    t.mem.cells a = s.mem.cells a := by
   unfold SendPacket.ARM64.Result at run
   rw [q.capacity,q.used,← ok.send] at run
-  refine ⟨valid,?_⟩
-  intro a h
   by_cases room : sendLength i ≤ i.capacity - 24 - i.used
   · rw [queue_fits ok room] at run
     obtain ⟨record,used⟩ := queue_regions q
@@ -30,13 +26,24 @@ theorem queue_keeps (v : l.Valid i) (q : QueueArgs s l i) (ok : PacketReady s.me
     have count := (queue_used_region v).2
     have recordFree : ¬ (actionBytes s).Contains a := by
       rw [record]
-      exact fun hit => separate a a h (area.2 a hit) rfl
+      exact fun hit => outside (area.2 a hit)
     have countFree : ¬ (usedWord s).Contains a := by
       rw [used]
-      exact fun hit => separate a a h (count.2 a hit) rfl
-    exact Crypto.ARM64.Imported.read8_of_cell a (run.2 a (stack a h) recordFree countFree)
+      exact fun hit => outside (count.2 a hit)
+    exact run.2 a stack recordFree countFree
   · rw [queue_short ok (Nat.lt_of_not_le room)] at run
-    exact Crypto.ARM64.Imported.read8_of_cell a (run a (stack a h))
+    exact run a stack
+
+theorem queue_keeps (v : l.Valid i) (q : QueueArgs s l i) (ok : PacketReady s.mem l i)
+    {r : Crypto.Baseline.Region} (valid : r.Valid)
+    (stack : ∀ a, r.Contains a → ¬ LocalWrite s a)
+    (separate : ∀ a b, r.Contains a → l.actions.Contains b → a ≠ b)
+    (run : SendPacket.ARM64.Result s t i.destination i.padding (wire i (material i))) :
+    PacketEncode.SameBytes s.mem t.mem r := by
+  refine ⟨valid,?_⟩
+  intro a h
+  exact Crypto.ARM64.Imported.read8_of_cell a
+    (queue_cell v q ok run a (stack a h) (fun hit => separate a a h hit rfl))
 
 theorem send_result {r m : Arm64.Memory} (v : l.Valid i) (input : AtEncoder l i r m)
     (after : Dispatch l i m s.mem 0)

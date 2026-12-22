@@ -5,7 +5,7 @@ namespace Discv5.Init.RISCV64
 open Crypto.RISCV64
 open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (window)
-open Discv5.Imported.Secp256k1PublicKey.RISCV64
+open Discv5.Init.RISCV64.KeyCall
 
 set_option maxRecDepth 44000
 set_option maxHeartbeats 3500000

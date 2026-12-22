@@ -271,7 +271,8 @@ theorem call_copy {p : Placement} {s u : Machine} {base : Address} (callee : Che
     rw [dstVal]
     exact payload_subset entry (region_contains_offset (payloadRegion s) (payload_region_valid entry) i hi)
   have after : Frame p s final := by
-    refine ⟨⟨frame.stable.1.trans (from_copy_kept abi.1), frame.stable.2.trans safe.2.2.2.2⟩, ?_⟩
+    refine ⟨⟨frame.stable.1.trans (from_copy_kept abi.1), frame.stable.2.trans safe.2.2.2.2⟩, ?_,
+      frame.slots.trans (.copy start done)⟩
     intro phys outside
     refine (safe.2.2.2.1 _ (fun ⟨i, hi, eq⟩ => outside
       ⟨_, .inr (written i hi), BitVec.eq_of_toNat_eq eq⟩)).trans (frame.outside _ outside)

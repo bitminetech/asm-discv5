@@ -18,14 +18,20 @@ abbrev CheckedCompare := Discv5.Requirements.ByteEqual.RISCV64.Expected
 def compareEvents (base a b : Address) : List Access :=
   (Discv5.Model.ByteEqual.RISCV64.callTrace (target base) a b 12).map childAccess
 
-private theorem child_frame {p : Placement} {s t u : Machine} (frame : Frame p s t)
-    (keeps : Discv5.Model.ByteEqual.RISCV64.Preserves t u) : Frame p s u := by
+private theorem child_stable {p : Placement} {s t u : Machine} (frame : Frame p s t)
+    (keeps : Discv5.Model.ByteEqual.RISCV64.Preserves t u) : Stable p s u := by
   have saved : Kept t u := by
     refine ⟨?_, keeps.tags, keeps.output, keeps.counter, keeps.choice⟩
     intro r fixed
     apply keeps.registers
     cases r <;> simp_all only [volatile, Discv5.Model.ByteEqual.RISCV64.writable, Bool.true_eq_false]
-  refine ⟨⟨frame.stable.1.trans saved, frame.stable.2.trans (.same keeps.memory)⟩, ?_⟩
+  exact ⟨frame.stable.1.trans saved, frame.stable.2.trans (.same keeps.memory)⟩
+
+private theorem child_frame {p : Placement} {s t u : Machine} (frame : Frame p s t)
+    (keeps : Discv5.Model.ByteEqual.RISCV64.Preserves t u)
+    (present : ∀ r, (t.regs.get? r).isSome = true → (u.regs.get? r).isSome = true) :
+    Frame p s u := by
+  refine ⟨child_stable frame keeps, ?_, fun r h => present r (frame.present r h)⟩
   intro addr outside
   rw [keeps.memory]
   exact frame.outside addr outside
@@ -128,7 +134,7 @@ private theorem actualChildEntry {p : Placement} {initial child : Machine} {base
       exact .inl (eq ▸ table_span entry present (off := 112) (width := 12) (by decide) i hi)
     · exact .inr r
   have still {s : Machine} (safe : Discv5.Model.ByteEqual.RISCV64.Preserves child s) : Stable p initial s :=
-    (child_frame frame safe).stable
+    child_stable frame safe
   have sameView {s : Machine} (safe : Discv5.Model.ByteEqual.RISCV64.Preserves child s) :
       view p s = view p child := by
     unfold view
@@ -295,7 +301,7 @@ theorem invoke_compare {p : Placement} {initial s : Machine} {base : Address}
     change (view p child).byteAt (b + BitVec.ofNat 64 j) = (view p initial).byteAt (b + BitVec.ofNat 64 j) at rByte
     rw [lByte, rByte]
     rfl
-  refine ⟨last, first.raw.append (inline_compare entry nativeTail.raw), ⟨child_frame childFrame keeps, returned,
+  refine ⟨last, first.raw.append (inline_compare entry nativeTail.raw), ⟨child_frame childFrame keeps nativeTail.present, returned,
     (keeps.registers .x2 rfl).trans sp, keeps.memory.trans c.memory⟩, output, ?_, ?_, ?_⟩
   · exact (keeps.registers .x9 rfl).trans (by
       simp (config := {decide := true}) only [child, entered, prepared, read_put_other])

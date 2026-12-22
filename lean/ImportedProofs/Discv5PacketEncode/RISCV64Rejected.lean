@@ -43,7 +43,9 @@ theorem rejected_run (valid : l.Valid i) (entry : SaveEntry linked p s base (lin
       t.regs.get? .PC = some (link s) ∧ t.regs.get? .x10 = some result.status ∧
       t.regs.get? .x2 = s.regs.get? .x2 ∧ (∀ k < 13, savedGpr t k = savedGpr s k) ∧
       t.regs.get? .x3 = s.regs.get? .x3 ∧ t.regs.get? .x4 = s.regs.get? .x4 ∧
-      (∀ a : Address, ¬OwnsPhysical p s a → t.mem[a.toNat]? = s.mem[a.toNat]?) := by
+      (∀ a : Address, ¬OwnsPhysical p s a → t.mem[a.toNat]? = s.mem[a.toNat]?) ∧
+      ∃ v, Routing (initialArgs p base l s i) v ∧ Frame p v t ∧
+        t = Bucket.RISCV64.advance (release s (restored s v base 13) base) (link s) := by
   let u := checkedState linked p base l s i
   obtain ⟨path,next,prior,verdict,correct⟩ := entry_contract valid entry region data
   refine ⟨correct,?_⟩
@@ -64,7 +66,7 @@ theorem rejected_run (valid : l.Valid i) (entry : SaveEntry linked p s base (lin
   have env := restore v route
   have post : RestoreEntry linked p s v base := ⟨env.ready,env.user,env.readAddress,
     env.dataProfile,env.stackReadRam,words,env.linkReg,env.linkAligned⟩
-  obtain ⟨t,run,returned,mem,target,code,ptr,regs⟩ := finish entry post pc sp
+  obtain ⟨t,exactOut,run,returned,mem,target,code,ptr,regs⟩ := finish entry post pc sp
   have initial := (entry_path entry data).2.2.1
   have fixed (q : Register) (isFixed : q = .x3 ∨ q = .x4) :
       t.regs.get? q = s.regs.get? q := by
@@ -72,7 +74,7 @@ theorem rejected_run (valid : l.Valid i) (entry : SaveEntry linked p s base (lin
       exact (returned.stable.1.registers _ (by decide)).trans
         ((route.keeps _ (by decide)).trans (initial.stable.1.registers _ (by decide)))
   refine ⟨_,t,exactOps,path.append (gate.append run),target,code.trans status,ptr,regs,
-    fixed .x3 (.inl rfl),fixed .x4 (.inr rfl),?_⟩
+    fixed .x3 (.inl rfl),fixed .x4 (.inr rfl),?_,v,route,returned,exactOut⟩
   intro a out
   rw [mem,same]
   exact (setup entry).2.2.2.outside a out

@@ -69,6 +69,7 @@ structure SealHost (base : BitVec 64) (machine : Machine) (cpu : Crypto.RISCV64.
   hashValid : (hashRegion base).Valid
   ram : ∀ p, (callScope base cpu l.message.bytes 536 1304).protected p → RAMWindow p 1
   constantAccess : Readable cpu.mem (constantRegion (aesBase base))
+  constantAligned : (constantRegion (aesBase base)).base.toNat % 8 = 2
   permissions : ScopedPermissions (callScope base cpu l.message.bytes 536 1304) cpu.mem
 
 structure SealGrants (m : Arm64.Memory) (l : Layout) (f : Discv5.PacketEncode.Frame) : Prop where
@@ -111,7 +112,7 @@ theorem seal_placement {s : Crypto.RISCV64.CPU} {image : BitVec 64 → Prop} {li
     ?_,
     ?_,
     ?_,
-    host.constantAccess,
+    host.constantAccess,host.constantAligned,
     ?_,
     ?_,
     ?_,

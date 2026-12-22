@@ -18,7 +18,6 @@ variable {q : Boot g label a} {xs : History} {ys : Callees}
 open Discv5.Reseed.RISCV64 (NativeEffects TranslatedMemory applyPeer_effects frame_widen)
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace)
-open Discv5.Imported.Secp256k1PublicKey.RISCV64 (WrapperPeerExecution Retirements CallIn)
 
 variable {layout : TranslatedMemory} {ordinary : Addr → Prop}
 
@@ -28,21 +27,6 @@ theorem scalar_effects {peers events asts}
   | nil => exact .refl _
   | cons _ _ _ _ _ _ _ _ _ _ _ effects _ ih =>
     exact ((applyPeer_effects _ _).trans effects).trans ih
-
-theorem wrapper_effects {peers events}
-    (h : WrapperPeerExecution layout ordinary m peers events n) : NativeEffects m n := by
-  induction h with
-  | nil => exact .refl _
-  | cons _ _ _ _ _ effects _ ih =>
-    exact ((applyPeer_effects _ _).trans effects).trans ih
-
-theorem key_effects {base policy} {c : CallIn base policy} {env tr}
-    (run : Retirements c env tr n) : NativeEffects c.machine n := by
-  cases run with
-  | reject ran => exact wrapper_effects ran
-  | success first mul args affine last =>
-    exact ((((wrapper_effects first).trans (scalar_effects mul)).trans
-      (wrapper_effects args)).trans (scalar_effects affine)).trans (wrapper_effects last)
 
 structure CommonRAM (g : TablePlan p) (label : SeedLabel) : Prop where
   copy : p.copy.ordinary = p.ordinary
@@ -58,7 +42,8 @@ theorem Child.preserved {ev} (run : Child g label a s e m ev t n)
   | zero _ _ _ _ out => exact ⟨out.system,out.ram,out.effects⟩
   | copy _ _ _ _ out => exact ⟨out.system,same.copy ▸ out.ram,out.effects⟩
   | derive _ _ ram k =>
-    exact ⟨k.post.system,ram ▸ k.post.metadata,key_effects k.ran.retirements⟩
+    obtain ⟨_,path⟩ := k.ran.retirements
+    exact ⟨k.post.system,ram ▸ k.post.metadata,scalar_effects path⟩
   | expand _ native =>
     obtain ⟨_,path⟩ := native.trace
     exact ⟨native.system,native.ram,scalar_effects path⟩

@@ -143,6 +143,7 @@ structure Frame (p : Placement) (s t : Machine) : Prop where
   outside : ∀ addr, ¬(∃ a, inRegion (owned s) a ∧ addr = p.physical a) →
     t.mem.get? addr.toNat = s.mem.get? addr.toNat
   present : ∀ i < 13, (savedGpr s i).isSome = true → (savedGpr t i).isSome = true
+  slots : ∀ r : Register, (s.regs.get? r).isSome = true → (t.regs.get? r).isSome = true
 
 def effectiveAddress (s : Machine) (site : Site) : Address :=
   match site.scalar with

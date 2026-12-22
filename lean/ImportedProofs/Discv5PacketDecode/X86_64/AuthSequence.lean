@@ -126,7 +126,7 @@ theorem Entry.sequence_scheduled {p : Program} {a : Authority} {initial s : Cpu}
     rw [← length]
     exact inputBytes_eq sourceAt
   have value : out.regs.rax = (UInt64.ofNat (EthLibPacket.Base.ByteOrder.ofBE bytes)).toBitVec := by
-    rw [payload, Discv5.LoadBE.reference, EthLib.Base.ByteOrder.ofBE_eq_foldl] at delivered
+    rw [payload, Discv5.LoadBE.reference_foldl] at delivered
     have canonicalWord : out.regs.rax = BitVec.ofNat 64 out.regs.rax.toNat := by simp
     rw [canonicalWord, delivered, sequence_matches_big_endian]
   have keptHeader : out.regs.get .r12 = initial.regs.rdx :=

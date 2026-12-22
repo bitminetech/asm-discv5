@@ -11,7 +11,7 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild (stateAt)
 open Discv5.RecordBuild.Change (Same)
 open EthLibIdentity.Cryptography.Secp256k1 (Fn)
-open Discv5.Imported.Secp256k1Decompress.X86_64 (stack)
+open Crypto.Secp256k1.Decompress.X86_64 (stackBuffer)
 
 set_option maxRecDepth 38000
 set_option maxHeartbeats 2800000
@@ -47,14 +47,14 @@ structure HashSite (f : Frame) (s : Cpu) (c : Config) (d : Fn) : Prop where
 
 theorem ExpandSite.regions (h : ExpandSite f s c d) (space : Space f) {i : Nat} (hi : i < 2096) :
     let a := f.stage + BitVec.ofNat 64 i
-    ¬ (stack (invoke l f .decompress s)).Contains a ∧ ¬ (Discv5.Imported.Secp256k1Decompress.X86_64.output (invoke l f .decompress s)).Contains a := by
+    ¬ (stackBuffer (invoke l f .decompress s)).Contains a ∧ ¬ (Crypto.Secp256k1.Decompress.X86_64.outputBuffer (invoke l f .decompress s)).Contains a := by
   constructor
-  · unfold stack
+  · unfold stackBuffer
     have sp : (invoke l f .decompress s).regs.get .rsp = f.sp - 8#64 :=
       congrArg (· - 8#64) h.sitePC.stack
     rw [sp,Crypto.HMACSHA256.stackRegion,BitVec.sub_sub]
-    exact space.outside (k := 664) (size := 656) (by decide) (by decide) hi
-  · unfold Discv5.Imported.Secp256k1Decompress.X86_64.output
+    exact space.outside (k := 696) (size := 688) (by decide) (by decide) hi
+  · unfold Crypto.Secp256k1.Decompress.X86_64.outputBuffer
     rw [show (invoke l f .decompress s).regs.get .rsi = f.sp from h.dst]
     have off := space.below (k := 0) (size := 64) (by decide) hi
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl,BitVec.add_zero] at off
@@ -69,10 +69,12 @@ theorem ExpandSite.expanded {p tr} (h : ExpandSite f s c d) (space : Space f)
   · rw [mem]
     exact input
   · rw [mem]
-    obtain ⟨point,post⟩ := r.post
+    have post := r.post
     intro i hi
     obtain ⟨st,away⟩ := h.regions (l := l) space hi
-    exact (post.frame _ st away).trans
-      ((h.sitePC.push_keeps (l := l) space.stage i hi).trans (h.bytes i hi))
+    have preserved := post.frame (f.stage + BitVec.ofNat 64 i) st away
+    simp only [Crypto.X86_64.byteView_read] at preserved
+    apply Eq.trans _ ((h.sitePC.push_keeps (l := l) space.stage i hi).trans (h.bytes i hi))
+    exact preserved
 
 end Discv5.Init.X86_64

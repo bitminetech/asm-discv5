@@ -110,7 +110,8 @@ def exitTrace (linked : LinkedImage) (initial s : Machine) (base : Address) :=
 theorem finish {p : Placement} {initial s : Machine} {base : Address}
     (entry : SaveEntry linked p initial base (link initial)) (post : RestoreEntry linked p initial s base)
     (pc : s.regs.get? .PC = some (base+498#64)) (sp : s.regs.get? .x2 = some (stack initial).base) :
-    ∃ t, BodyReplay linked base (link initial) s (exitTrace linked initial s base) t ∧ Frame p s t ∧ t.mem = s.mem ∧
+    ∃ t, t = advance (release initial (restored initial s base 13) base) (link initial) ∧
+      BodyReplay linked base (link initial) s (exitTrace linked initial s base) t ∧ Frame p s t ∧ t.mem = s.mem ∧
       t.regs.get? .PC = some (link initial) ∧ t.regs.get? .x10 = s.regs.get? .x10 ∧
       t.regs.get? .x2 = initial.regs.get? .x2 ∧ (∀ i < 13, savedGpr t i = savedGpr initial i) := by
   let u := restored initial s base 13
@@ -125,7 +126,7 @@ theorem finish {p : Placement} {initial s : Machine} {base : Address}
     restored_saved (start := s) entry 13 i (by decide) fit
   have ra : u.regs.get? .x1 = some (link initial) := (saved 0 (by decide)).trans post.linkReg
   obtain ⟨last,kept⟩ := release_path post frame same next ptr ra
-  refine ⟨advance v (link initial),run.append last,kept,same,read_put _ _ _,?_,?_,?_⟩
+  refine ⟨advance v (link initial),rfl,run.append last,kept,same,read_put _ _ _,?_,?_,?_⟩
   · have ok : u.regs.get? .x10 = s.regs.get? .x10 := restored_keep initial s base 13 .x10 (.inr rfl)
     simp [v,advance,release,releaseAmount,releaseHigh,advanceData,read_put_other,ok]
   · simp [v,advance,release,advanceData,read_put_other,read_put,entry.stackReg]

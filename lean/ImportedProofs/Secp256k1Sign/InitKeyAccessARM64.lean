@@ -4,7 +4,7 @@ namespace Discv5.Init.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.Baseline (BorrowScope)
-open Discv5.Imported.Secp256k1PublicKey.ARM64
+open Crypto.Secp256k1.PublicKey.ARM64 (borrowScope)
 open Crypto.ARM64.Linked
 
 set_option maxRecDepth 40000
@@ -15,7 +15,7 @@ variable {s t : State} {f : Frame} {l : LinkLayout} {a b : Config}
 structure KeyAccess (l : LinkLayout) (f : Frame) (s : State) : Prop where
   ready : let p := f.target l .publicKey
           let u := invoke l f .publicKey s
-          CallerResources p (cpuCallScope p u) ⟨KeyCall.child p u,0⟩
+          KeyCall.Ready p u
 
 theorem KeySite.loan (h : KeySite f s) (data : Slice s.mem f.config 152 a.byte)
     (r : KeyAccess l f s) : KeyCall.Entry (f.target l .publicKey) (invoke l f .publicKey s) a :=

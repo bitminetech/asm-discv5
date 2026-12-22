@@ -58,7 +58,7 @@ theorem mask_stage {origin s : RegisterMachine} {linked : LinkedImage} {p : Plac
     (initial : AtBody linked p base stop l f i a text 121 s)
     (prior : MaskReady (ramView p s) l f i a) :
     ∃ events final, MaskExecution linked p base stop l f i a text peer tick s events final ∧
-      CipherState p text origin final ∧
+      CipherState p text origin final ∧ Discv5.Reseed.RISCV64.NativeEffects s final ∧
       EncodedByteList (ramView p final) f.masked.base (maskList i a) ∧
       AtBody linked p base stop l f i a text 126 final ∧
       Preserved s final ∧ BodyFrame l f text (ramView p s) (ramView p final) ∧
@@ -82,10 +82,11 @@ theorem mask_stage {origin s : RegisterMachine} {linked : LinkedImage} {p : Plac
       host.maskAligned zca host.maskReturn prior
       rights host.maskText maskCode platform virtual tick
   let peers := List.ofFn (fun j : Fin events.length => peer (tick+j.val))
-  obtain ⟨out,final,asts,replay,after,system,ram,equal,ret,encoded,_,_,_,resume,kept,body,result⟩ :=
+  obtain ⟨out,final,asts,replay,after,system,ram,effects,equal,ret,encoded,_,_,_,resume,kept,body,result⟩ :=
     run peers (by simp [peers])
   exact ⟨events,final,⟨path,jump,cpu,virtual,site,trace,bound,access,out,asts,
     replay,after,system,ram,equal,ret⟩,here.after same system ram after body,
+    (Discv5.Reseed.RISCV64.NativeEffects.mk enter.output enter.tags enter.choice enter.cycles).trans effects,
     encoded,resume,kept,body,result⟩
 
 end Discv5.PacketEncode.RISCV64

@@ -57,6 +57,7 @@ structure ParentEntry (linked : LinkedImage) (s : CPU) (packet : ByteList)
   cipherExec : ∀ r : CtrRoutine,
     s.mem.canExec (r.address (aesBase (gcmBase linked))) (byteLength r.bytes + 2) = true
   constantAccess : Readable s.mem (constantRegion (aesBase (gcmBase linked)))
+  constantAligned : (constantRegion (aesBase (gcmBase linked))).base.toNat % 8 = 2
   matched : MatchingDecode packet.bytes header
   packetLayout : packet.WellFormed
   packetEncoding : EncodedByteList s.mem (packetBuffer s packet).base packet

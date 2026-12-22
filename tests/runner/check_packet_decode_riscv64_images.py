@@ -10,7 +10,7 @@ COMMON, RESEED, FETCH = (RV[key] for key in ("COMMON", "RESEED", "FETCH"))
 command, demand, digest = (RV[key] for key in ("command", "demand", "digest"))
 TARGET = "linux-riscv64"
 CALLER, COPY, LOAD, CTR = "discv5_packet_decode", "discv5_copy", "discv5_load_be", "crypto_aes128_ctr"
-LINKED = {"runner": (0x45d20, 0x4a770), "node": (0x41ae0, 0x469d0)}
+LINKED = {"runner": (0x45d00, 0x4a770), "node": (0x41ac0, 0x469d0)}
 LINKED_EXTENT, ARCHIVE_EXTENT = 574, 626
 SITES = (68, 138, 150, 232, 314, 324, 374, 400, 410, 484, 500, 516, 532)
 CALLS = tuple((site + 4 * index, site, CTR if site == 150 else LOAD if site == 410 else COPY)

@@ -35,8 +35,8 @@ theorem SecretSite.outside {g : CopyLoan p .secret s} {xs} (h : SecretSite f s d
 
 def OutsidePoint (p : LeafPlan f) (u : CPU) (q : Address) (n : Nat) :=
   ∀ i < n, let b := q + BitVec.ofNat 64 i
-           ¬ (Discv5.Imported.Secp256k1Decompress.RISCV64.stack (invoke p.link f .decompress (atExpand u))).Contains b ∧
-           ¬ (Discv5.Imported.Secp256k1Decompress.RISCV64.destination (invoke p.link f .decompress (atExpand u))).Contains b
+           ¬ (Crypto.Secp256k1.Decompress.RISCV64.stackBuffer (invoke p.link f .decompress (atExpand u))).Contains b ∧
+           ¬ (Crypto.Secp256k1.Decompress.RISCV64.outputBuffer (invoke p.link f .decompress (atExpand u))).Contains b
 
 theorem PointRun.kept (h : PointRun p s u v a d tr) (stage : OutsideStage p q n)
     (away : OutsidePoint p u q n) :

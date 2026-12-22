@@ -69,7 +69,7 @@ theorem KeySite.bytes (h : KeySite f s) (data : Slice (byteView s.mem) f.config 
   exact key_bytes data (h.sitePC.push_keeps (l := l) off)
 
 theorem KeySite.together (h : KeySite f s) (k : KeySite f t) :
-    Discv5.Imported.Secp256k1PublicKey.X86_64.PublicEntry (invoke l f .publicKey s) (invoke l f .publicKey t) := by
+    KeyCall.PublicEntry (invoke l f .publicKey s) (invoke l f .publicKey t) := by
   exact ⟨rfl,congrArg (· - 8#64) (h.sitePC.stack.trans k.sitePC.stack.symm),
     h.src.trans k.src.symm,h.dst.trans k.dst.symm,
     (pushed l .publicKey f s).trans (pushed l .publicKey f t).symm⟩

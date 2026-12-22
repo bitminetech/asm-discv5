@@ -31,11 +31,11 @@ theorem seal_serial_in_user_mode {base : Addr} {P : Addr → Prop} {s out initia
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
     ∃ actual final asts, PeerLocalPath layout ordinary m peers asts final ∧
       VirtualState layout final actual ∧ BorrowAgreement P out actual ∧
-      SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ SamePermission initial actual := by
+      SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ NativeEffects m final ∧ SamePermission initial actual := by
   induction run generalizing m t tick peers with
   | nil =>
     cases peers with
-    | nil => exact ⟨t, m, [], .nil _, view, agree, fun _ _ => rfl, RAMFrame.refl _ _, rights⟩
+    | nil => exact ⟨t, m, [], .nil _, view, agree, fun _ _ => rfl, RAMFrame.refl _ _, .refl _, rights⟩
     | cons => simp at ticks
   | @step s out op off tail decoded pc code _ grants rest ih =>
     obtain ⟨even,fits,permit⟩ := grants
@@ -44,6 +44,9 @@ theorem seal_serial_in_user_mode {base : Addr} {P : Addr → Prop} {s out initia
     | cons peer remaining =>
       let c := t.write (schedule.advance tick t)
       let resumed := applyPeer m peer
+      have peerEffects : NativeEffects m resumed := by
+        unfold resumed
+        cases peer <;> exact ⟨rfl,rfl,rfl,rfl⟩
       have stable := applyPeer_sys m peer
       have kept := applyPeer_frame m peer
       have projected := applyPeer_view view peer
@@ -86,18 +89,19 @@ theorem seal_serial_in_user_mode {base : Addr} {P : Addr → Prop} {s out initia
         exact (allPerm_true_iff _ _ _ _).mp imageExec (off + j) (by omega)
       obtain ⟨fetch, data⟩ := platform.ram resumed c
         (system.trans stable) cRights (metadata.trans kept) updated
-      obtain ⟨ast, next, ran, _, nextView, nextSystem, nextFrame, _⟩ :=
+      obtain ⟨ast, next, ran, _, nextView, nextSystem, nextFrame, effects⟩ :=
         seal_fetched_in_user_mode updated (platform.native resumed (system.trans stable))
           (platform.native _ ((system.trans stable).trans (SystemRegistersAgree.setNextPC resumed _)))
           fetch (data _) liveCode atPC decoded aligned fetchExec livePermit
       have ordinaryFrame := frame_widen nextFrame platform.ownsOrdinary
       have nextRights : SamePermission initial (op.step c) :=
         fun p => (cRights p).trans (op.permissions c p).symm
-      obtain ⟨actual, final, asts, executed, after, finalAgree, finalSystem, finalFrame, finalRights⟩ :=
+      obtain ⟨actual, final, asts, executed, after, finalAgree, finalSystem, finalFrame, finalEffects, finalRights⟩ :=
         ih (fun e h => borrowed e (List.mem_cons_of_mem _ h)) nextView
           (op.step_agrees agrees inside) ((system.trans stable).trans nextSystem)
           nextRights ((metadata.trans kept).trans ordinaryFrame) (tick + 1) remaining (by simpa using ticks)
       exact ⟨actual, final, ast :: asts, .cons ran nextFrame executed, after, finalAgree,
-        (stable.trans nextSystem).trans finalSystem, (kept.trans ordinaryFrame).trans finalFrame, finalRights⟩
+        (stable.trans nextSystem).trans finalSystem, (kept.trans ordinaryFrame).trans finalFrame,
+        (peerEffects.trans effects).trans finalEffects, finalRights⟩
 
 end Discv5.PacketSeal.RISCV64

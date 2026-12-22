@@ -17,7 +17,7 @@ open Discv5.IDVerify.ARM64 (rawInput_octets)
 
 theorem Expand.Return.expanded {s t : State} {d : Fn} {p tr}
     (h : Expand.Return s t d p tr) : Expanded t.mem (s.readReg64 .x1) d :=
-  Init.expanded h.bytes
+  h.bytes
 
 theorem digest_run {base copy sha keccak calls} {s out : State} {seen : CallTrace} {c : Config} {d : Fn}
     (admitted : Entry base copy sha keccak calls s)

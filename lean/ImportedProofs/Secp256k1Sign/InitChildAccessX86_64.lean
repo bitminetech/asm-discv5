@@ -63,7 +63,7 @@ def PointSafe (p : LeafPlan f) (s u v : Cpu) (d : Fn) (tr : PointTrace) :=
     ∃ auth, ExpandAccess (invoke p.link f .decompress (atExpand u)) auth ∧
       Expand.Return (invoke p.link f .decompress (atExpand u)) v d auth tr.expand ∧
       ∀ e ∈ tr.expand, CallAccess
-        (Imported.Secp256k1Decompress.X86_64.scope (invoke p.link f .decompress (atExpand u)))
+        (Expand.scope (invoke p.link f .decompress (atExpand u)))
         (ReportedAccess e.1 e.2.1 e.2.2)
 
 theorem PointRun.safe {tr} (h : PointRun p s u v a d tr) : PointSafe p s u v d tr := by

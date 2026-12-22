@@ -65,30 +65,30 @@ theorem native_path_in_user_mode {base : Addr} (call : Invocation base) {s out l
     (peers : List (Option (PeerWrite layout ordinary))) (ticks : peers.length = events.length) :
     ∃ actual final asts, PeerLocalPath layout ordinary m peers asts final ∧
       VirtualState layout final actual ∧ BorrowAgreement P out actual ∧
-      SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ SamePermission call.cpu actual := by
+      SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ NativeEffects m final ∧ SamePermission call.cpu actual := by
   have extend {middle finish : CPU} {front : List (List Access)}
       {m : RegisterMachine} {peers : List (Option (PeerWrite layout ordinary))}
        :
       (∃ actual next asts, PeerLocalPath layout ordinary m (peers.take front.length) asts next ∧
         VirtualState layout next actual ∧ BorrowAgreement P middle actual ∧
-        SystemRegistersAgree m next ∧ RAMFrame ordinary m next ∧ SamePermission call.cpu actual) →
+        SystemRegistersAgree m next ∧ RAMFrame ordinary m next ∧ NativeEffects m next ∧ SamePermission call.cpu actual) →
       (∀ actual next, VirtualState layout next actual → BorrowAgreement P middle actual →
         SystemRegistersAgree m next → RAMFrame ordinary m next → SamePermission call.cpu actual →
         ∃ finalCPU final asts, PeerLocalPath layout ordinary next (peers.drop front.length) asts final ∧
           VirtualState layout final finalCPU ∧ BorrowAgreement P finish finalCPU ∧
-          SystemRegistersAgree next final ∧ RAMFrame ordinary next final ∧ SamePermission call.cpu finalCPU) →
+          SystemRegistersAgree next final ∧ RAMFrame ordinary next final ∧ NativeEffects next final ∧ SamePermission call.cpu finalCPU) →
       ∃ actual final asts, PeerLocalPath layout ordinary m peers asts final ∧
         VirtualState layout final actual ∧ BorrowAgreement P finish actual ∧
-        SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ SamePermission call.cpu actual := by
-    rintro ⟨actual, next, a, first, v, k, sys, ram, p⟩ continuePath
-    obtain ⟨out, final, b, more, v, k, sys', ram', p⟩ := continuePath actual next v k sys ram p
+        SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧ NativeEffects m final ∧ SamePermission call.cpu actual := by
+    rintro ⟨actual, next, a, first, v, k, sys, ram, eff, p⟩ continuePath
+    obtain ⟨out, final, b, more, v, k, sys', ram', eff', p⟩ := continuePath actual next v k sys ram p
     have joined := join first more
     rw [List.take_append_drop] at joined
-    exact ⟨out, final, a ++ b, joined, v, k, sys.trans sys', ram.trans ram', p⟩
+    exact ⟨out, final, a ++ b, joined, v, k, sys.trans sys', ram.trans ram', eff.trans eff', p⟩
   induction path generalizing live m tick peers with
   | done =>
     cases peers with
-    | nil => exact ⟨live, m, [], .nil _, view, agree, fun _ _ => rfl, RAMFrame.refl _ _, rights⟩
+    | nil => exact ⟨live, m, [], .nil _, view, agree, fun _ _ => rfl, RAMFrame.refl _ _, .refl _, rights⟩
     | cons => simp at ticks
   | @wrapper s mid out front back ran perms _ ih =>
     have split : peers.length = front.length + back.length := by simpa using ticks
@@ -111,11 +111,11 @@ theorem native_path_in_user_mode {base : Addr} (call : Invocation base) {s out l
     have codeScope (p : Addr) (member : codeBytes (aesBase base) p) : P p := by
       obtain ⟨r, i, fit, rfl⟩ := member
       exact held _ (cipher_held call r i fit)
-    obtain ⟨next, asts, first, v, sys, ram, pr⟩ :=
+    obtain ⟨next, asts, first, v, sys, ram, effect, pr⟩ :=
       ctr_schedule_in_user_mode scheduled (aes_live_code call held agree code) codeScope scheduleRights
         (aes_executable call) seen platform view system rights metadata (peers.take front.length)
         (by simp [List.length_take, Nat.min_eq_left bound])
-    apply extend (front := front) (peers := peers) ⟨_, _, _, first.native, v, same, sys, ram, pr⟩
+    apply extend (front := front) (peers := peers) ⟨_, _, _, first.native, v, same, sys, ram, effect, pr⟩
     intro actual next v k sys ram rights
     exact ih v k (system.trans sys) rights (metadata.trans ram) (tick + front.length)
       (peers.drop front.length) (by simp [split])
@@ -130,11 +130,11 @@ theorem native_path_in_user_mode {base : Addr} (call : Invocation base) {s out l
         (code i within)
     obtain ⟨actual, scheduled, same⟩ := ran.scheduled schedule protectedCode
       (fun e h a hit => fun i fit => held _ (within_scope (ran.borrowed_accesses perms e h a hit) i fit)) tick live agree
-    obtain ⟨next, asts, first, v, sys, ram, pr⟩ :=
+    obtain ⟨next, asts, first, v, sys, ram, effect, pr⟩ :=
       ghash_schedule_in_user_mode scheduled liveCode fetch.align protectedCode scheduleRights
         call.hashPlacement.executable seen platform view system rights metadata (peers.take front.length)
         (by simp [List.length_take, Nat.min_eq_left bound])
-    apply extend (front := front) (peers := peers) ⟨_, _, _, first, v, same, sys, ram, pr⟩
+    apply extend (front := front) (peers := peers) ⟨_, _, _, first, v, same, sys, ram, effect, pr⟩
     intro actual next v k sys ram rights
     exact ih v k (system.trans sys) rights (metadata.trans ram) (tick + front.length)
       (peers.drop front.length) (by simp [split])

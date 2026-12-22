@@ -71,6 +71,7 @@ theorem mask_parent {s : CPU} {image : Addr → Prop}
       ∀ peers : List (Option (PeerWrite (translation p (packetScope l f image).protected (packetScope l f image).exclusive) ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath (translation p (packetScope l f image).protected (packetScope l f image).exclusive) ordinary m peers asts final ∧
           VirtualState (translation p (packetScope l f image).protected (packetScope l f image).exclusive) final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
+          Discv5.Reseed.RISCV64.NativeEffects m final ∧
           SamePermission s out ∧
           CipherExit p (packetScope l f image).protected f.ctr f.masked link m final ∧
           EncodedByteList (ramView p final) f.masked.base (maskList i a) := by
@@ -78,8 +79,8 @@ theorem mask_parent {s : CPU} {image : Addr → Prop}
     mask_certified site w arch sizes data rights loaded host (fun _ h => h) platform view tick
   refine ⟨events,trace,bound,access,?_⟩
   intro peers ticks
-  obtain ⟨out,final,asts,path,after,system,ram,same,ret,encoded⟩ := run peers ticks
-  refine ⟨out,final,asts,path,after,system,ram,same,cipher_exit view after ret site.link,?_⟩
+  obtain ⟨out,final,asts,path,after,system,ram,effects,same,ret,encoded⟩ := run peers ticks
+  refine ⟨out,final,asts,path,after,system,ram,effects,same,cipher_exit view after ret site.link,?_⟩
   exact encoded_ram (span := f.masked) encoded sizes.mask le_rfl
     (w.stack.area_address 3).2.1 (fun q h => .inr (.inl ((w.stack.area_address 3).2.2 q h))) after
 
@@ -99,6 +100,7 @@ theorem seal_parent {s : CPU} {image : Addr → Prop}
       ∀ peers : List (Option (PeerWrite (translation p (packetScope l f image).protected (packetScope l f image).exclusive) ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath (translation p (packetScope l f image).protected (packetScope l f image).exclusive) ordinary m peers asts final ∧
           VirtualState (translation p (packetScope l f image).protected (packetScope l f image).exclusive) final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
+          Discv5.Reseed.RISCV64.NativeEffects m final ∧
           SamePermission s out ∧
           CipherExit p (packetScope l f image).protected f.gcm f.ciphertext link m final ∧
           EncodedByteList (ramView p final) f.ciphertext.base (cipherList i a) := by
@@ -106,8 +108,8 @@ theorem seal_parent {s : CPU} {image : Addr → Prop}
     seal_certified site w arch sizes payloadPresent data rights loaded host (fun _ h => h) platform view tick
   refine ⟨events,trace,bound,access,?_⟩
   intro peers ticks
-  obtain ⟨out,final,asts,path,after,system,ram,same,ret,encoded⟩ := run peers ticks
-  refine ⟨out,final,asts,path,after,system,ram,same,cipher_exit view after ret site.link,?_⟩
+  obtain ⟨out,final,asts,path,after,system,ram,effects,same,ret,encoded⟩ := run peers ticks
+  refine ⟨out,final,asts,path,after,system,ram,effects,same,cipher_exit view after ret site.link,?_⟩
   exact encoded_ram (span := f.ciphertext) encoded sizes.cipher le_rfl
     (w.stack.area_address 4).2.1 (fun q h => .inr (.inl ((w.stack.area_address 4).2.2 q h))) after
 

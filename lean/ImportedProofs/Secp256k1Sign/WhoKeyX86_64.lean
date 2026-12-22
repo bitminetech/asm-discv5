@@ -8,7 +8,6 @@ open X86
 open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.X86_64 (Environment byteView)
 open Crypto.Baseline (BorrowScope)
-open Discv5.Imported.Secp256k1PublicKey.X86_64 (PublicEntry)
 open Discv5.Init.X86_64.KeyCall
 open Discv5.Imported.Secp256k1PublicKey.ARM64 (compressedAt)
 
@@ -34,7 +33,7 @@ theorem key_return {h : Entry p s (keyContext i) left} {env tick tr} (l : LinkLa
       t.ms = none ∧ t.regs = u.regs ∧ t.mem = u.mem ∧ t.flags.df = u.flags.df := by
   have ok := key_outcome (i := i) (status := u.regs.get .rax)
     (data := compressedAt (byteView u.mem) (s.regs.get .rsi)) r.result
-  obtain ⟨answer,post⟩ := r.post
+  have post := r.post
   refine ⟨ok,?_⟩
   have status : u.regs.rax = 0 ↔ (publicKey (ephemeral i)).isSome = true := KeyResult.status ok
   have checked := key_check l u base post.live (post.continuation.trans link) targetOK

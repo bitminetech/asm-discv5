@@ -127,7 +127,7 @@ theorem Entry.sequence {base copy ctr loadBE : Addr} {calls : CallWords} {s t : 
     rw [src, ← len]
     exact input_at payload
   have exactValue : out.readReg64 .x0 = (UInt64.ofNat (EthLibPacket.Base.ByteOrder.ofBE bytes)).toBitVec := by
-    rw [childPayload, Discv5.LoadBE.reference, EthLib.Base.ByteOrder.ofBE_eq_foldl] at value
+    rw [childPayload, Discv5.LoadBE.reference_foldl] at value
     have eq : out.readReg64 .x0 = BitVec.ofNat 64 (out.readReg64 .x0).toNat := by simp
     rw [eq, value, sequence_matches_big_endian]
   have sameStack := congrArg State.sp abi.ambientEq

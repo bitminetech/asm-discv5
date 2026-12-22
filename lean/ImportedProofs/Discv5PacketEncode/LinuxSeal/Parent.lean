@@ -89,6 +89,7 @@ theorem call_seal_linux {s : CPU} {image : Addr → Prop}
       ∀ peers : List (Option (PeerWrite layout ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath layout ordinary m peers asts final ∧
           VirtualState layout final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
+          Discv5.Reseed.RISCV64.NativeEffects m final ∧
           SamePermission s out ∧
           LinuxReturn (packetScope l f image).protected f.gcm f.ciphertext s out ∧
           EncodedByteList out.mem f.ciphertext.base (cipherList i a) := by
@@ -112,11 +113,11 @@ theorem call_seal_linux {s : CPU} {image : Addr → Prop}
   refine ⟨events,⟨call,childSite,args,room,trace⟩,bound,
     fun e he q hq b hb => delegated.access (access e he q hq b hb),?_⟩
   intro peers ticks
-  obtain ⟨t,final,asts,path,after,system,ram,_,ret,output⟩ := run peers ticks
+  obtain ⟨t,final,asts,path,after,system,ram,effects,_,ret,output⟩ := run peers ticks
   obtain ⟨_,_,_,_,dest,stack⟩ := childSite.regions w.stack arch
   rw [extent,dest] at output ret
   rw [stack,state] at ret
-  refine ⟨restoreRights s t,final,asts,path,restored_view after,system,ram,restore_permission s t,
+  refine ⟨restoreRights s t,final,asts,path,restored_view after,system,ram,effects,restore_permission s t,
     ⟨ret.returns,ret.stackPointer,ret.saved,ret.reserved,ret.status,?_⟩,?_⟩
   · intro p hp offStack offOutput
     have eq := Crypto.ARM64.Imported.read8_of_cell p (ret.frame p hp offStack offOutput)

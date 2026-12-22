@@ -6,7 +6,7 @@ namespace Discv5.OnWhoareyou.RISCV64
 
 open Crypto.RISCV64 (CPU)
 open Crypto.Baseline (BorrowScope)
-open Discv5.Imported.Secp256k1PublicKey.RISCV64 (CallIn Environment PublicEntry)
+open Discv5.Init.RISCV64.KeyCall (CallIn Environment PublicEntry)
 open Discv5.Imported.Secp256k1PublicKey.ARM64 (compressedAt)
 
 set_option maxRecDepth 20000

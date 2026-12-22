@@ -5,7 +5,7 @@ namespace Discv5.Init.RISCV64
 open Crypto.RISCV64
 open Crypto.Baseline (BorrowScope Authority)
 open Discv5.Imported
-open Secp256k1Decompress.RISCV64
+open Expand (CallableEntry)
 open EthLibIdentity.Cryptography.Secp256k1 (Fn)
 
 set_option maxRecDepth 40000

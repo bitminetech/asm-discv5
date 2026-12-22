@@ -62,14 +62,20 @@ theorem encoder_segment (o : Origin c initial) (g : EncoderGrants c initial) (h 
   have step := Step.encode (c := c) entry exec
   have path := Chain.next first (Chain.single step)
   have fields := restored.2.2.2.trans (encodeStart_platform p c.base l i s)
+  obtain ⟨_,other,runOther,native,_⟩ := entry.run_ambient _root_.RISCV64.discv5_copy.equal
+    _root_.RISCV64.discv5_store_be.equal c.peer c.tick
+  have sameOut := exec.unique runOther
+  subst other
   have arrived : Arrived c initial t :=
-    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fields keep⟩
+    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fields keep
+      (fun ram => (encodeStart_ambient _ _ _ _ _ ram).trans native)⟩
   have sp' := restored.2.1.trans (platform.entry.stackReg.trans (congrArg some sp))
   have live := encode_live h.live restored sp'
   obtain ⟨last,cur,alive,result,unchanged⟩ := check_status live dispatch reg
     (arrived.region o) pc
   have finish := o.body (n := 1) last rfl
   have endState := arrived.resident.unchanged (statusBranch_platform c.base status t) unchanged
+    (statusBranch_ambient _ _ _)
   rw [o.a]
   exact ⟨_,_,status,path.append (Chain.single finish),
     .cons (.body rfl) (.cons (.encode target step) (.cons (.body rfl) .nil)),

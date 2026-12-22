@@ -51,6 +51,7 @@ structure Invocation (base : Addr) where
   outputAccess : Writable cpu.mem (outputBuffer cpu outputExtent)
   stackAccess : Writable cpu.mem (callStack cpu)
   constantAccess : Readable cpu.mem (constantRegion (aesBase base))
+  constantAligned : (constantRegion (aesBase base)).base.toNat % 8 = 2
   keyAligned : (cpu.reg 10#5).toNat % 8 = 0
   ivAligned : (cpu.reg 11#5).toNat % 8 = 0
   inputAligned : (cpu.reg 12#5).toNat % 8 = 0

@@ -39,6 +39,7 @@ structure GCMReached (linked : LinkedImage) (cpu : CPU) (packet : ByteList)
   outputAccess : Writable cpu.mem (outputBuffer cpu capacity)
   stackAccess : Writable cpu.mem (callStack cpu)
   constantAccess : Readable cpu.mem (constantRegion (aesBase (gcmBase linked)))
+  constantAligned : (constantRegion (aesBase (gcmBase linked))).base.toNat % 8 = 2
 
 noncomputable abbrev borrowedOpenCPU (linked : LinkedImage) (cpu : CPU) (capacity : Nat) : CPU :=
   childView (gcmLoan linked cpu capacity) cpu
@@ -109,6 +110,7 @@ theorem open_prepared {linked : LinkedImage} {s cpu : CPU} {packet : ByteList}
     aadAccess := child_readable ready.aadAccess (fun _ h => .inl (.inr (.inr (.inr (.inl h)))))
     outputAccess := child_writable ready.outputAccess (fun _ h => .inr h)
     stackAccess := child_writable ready.stackAccess (fun _ h => .inl h)
+    constantAligned := ready.constantAligned
     constantAccess := child_readable ready.constantAccess constantsHeld
     keyAligned := by change (cpu.reg 10#5).toNat % 8 = 0; rw [regs.key]; exact keyAlign
     ivAligned := by change (cpu.reg 11#5).toNat % 8 = 0; rw [regs.nonce]; exact aligned_add_eight _ _ headerAlign (by decide)

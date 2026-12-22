@@ -6,7 +6,7 @@ open X86
 open Crypto.X86_64 (byteView)
 open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.Baseline (BorrowScope)
-open Discv5.Imported.Secp256k1PublicKey.X86_64
+open KeyCall (CallResources)
 
 set_option maxRecDepth 40000
 set_option maxHeartbeats 2600000

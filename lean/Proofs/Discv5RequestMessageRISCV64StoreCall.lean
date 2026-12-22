@@ -1,3 +1,4 @@
+import Proofs.Discv5StoreBERISCV64Presence
 import Proofs.Discv5RequestMessageRISCV64Branches
 import Proofs.Discv5RequestMessageRISCV64Geometry
 import Proofs.Discv5StoreBERISCV64Contract
@@ -129,7 +130,8 @@ theorem store_checked {p : Placement} {initial s : Machine} {base : Address}
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
     omega
   have next : Frame p initial t := by
-    refine ⟨⟨frame.stable.1.trans (store_kept kept), frame.stable.2.trans metadata⟩, ?_, ?_⟩
+    refine ⟨⟨frame.stable.1.trans (store_kept kept), frame.stable.2.trans metadata⟩, ?_, ?_,
+      Discv5.RISCV64.RegistersPresent.trans frame.slots (.store entered call)⟩
     · intro address excluded
       exact (disjoint address (fun ⟨a, hit, same⟩ => excluded ⟨a, ⟨temporary initial, by simp [owned], hit⟩, same⟩)).trans
         (frame.outside address excluded)

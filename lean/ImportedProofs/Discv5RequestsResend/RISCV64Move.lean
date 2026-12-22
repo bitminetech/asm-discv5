@@ -41,11 +41,14 @@ theorem remaining_step (j : Fin 32) :
   rw [e,BitVec.ofNat_add]
   exact BitVec.add_sub_cancel _ _
 
+open SendMessage.RISCV64 (extend_data extend_put)
+
 theorem Searching.mark_pins (h : Searching p base l a code initial j.val q s) (v : BitVec 8) :
     Searching p base l a code initial j.val (sitePC base (markerTarget v))
       (marked base v s) :=
   by
-  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_⟩
+  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_,
+    fun ram => extend_put rfl (extend_put rfl (extend_data rfl (extend_data rfl (h.ambient ram))))⟩
   · simp only [marked,branchState,advanceData]
     rw [read_put]
   · simp only [marked,branchState,advanceData]
@@ -77,7 +80,8 @@ theorem Searching.self_pins (h : Searching p base l a code initial j.val q s) (s
     Searching p base l a code initial j.val (sitePC base (selfTarget slot peer))
       (selfState base slot peer s) :=
   by
-  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_⟩
+  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_,
+    fun ram => extend_put rfl (extend_put rfl (h.ambient ram))⟩
   · simp only [selfState,branchState]
     rw [read_put]
   · simp only [selfState,branchState]
@@ -107,7 +111,8 @@ theorem Searching.nodeResult_pins (h : Searching p base l a code initial j.val q
     Searching p base l a code initial j.val (sitePC base (nodeResultTarget v))
       (nodeResultState base v s) :=
   by
-  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_⟩
+  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_,
+    fun ram => extend_put rfl (extend_put rfl (h.ambient ram))⟩
   · simp only [nodeResultState,branchState]
     rw [read_put]
   · simp only [nodeResultState,branchState]
@@ -137,7 +142,8 @@ theorem Searching.endpointResult_pins (h : Searching p base l a code initial j.v
     Searching p base l a code initial j.val (sitePC base (endpointResultTarget v))
       (endpointResultState base v s) :=
   by
-  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_⟩
+  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_,
+    fun ram => extend_put rfl (extend_put rfl (h.ambient ram))⟩
   · simp only [endpointResultState,branchState]
     rw [read_put]
   · simp only [endpointResultState,branchState]
@@ -167,7 +173,8 @@ theorem Searching.advance_pins (h : Searching p base l a code initial j.val q s)
     Searching p base l a code initial (j.val+1) (sitePC base (loopTarget (remaining j.val)))
       (advanced base (record l j.val).base (remaining j.val) s) :=
   by
-  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_⟩
+  refine ⟨?_,?_,?_,?_,?_,?_,h.frame,?_,?_,
+    fun ram => extend_put rfl (extend_put rfl (extend_data rfl (extend_data rfl (h.ambient ram))))⟩
   · simp only [advanced,branchState,advanceData]
     rw [read_put]
   · simp only [advanced,branchState,advanceData]

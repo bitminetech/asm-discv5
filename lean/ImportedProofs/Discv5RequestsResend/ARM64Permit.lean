@@ -44,7 +44,7 @@ theorem checked_ops (o : Start l i a code initial) {op e x y}
     (_edge : Edge l initial.mem a x op y) (run : Audit c op s e t) :
     Every (Authorized l (callerCode initial).Contains) e.wrapper := by
   cases run with
-  | @body _ _ part _ =>
+  | @body _ _ part _ _ =>
     cases part with
     | enter => exact checked_enter o
     | self => exact checked_self o

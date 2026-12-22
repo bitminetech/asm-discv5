@@ -8,16 +8,22 @@ open Discv5.LogDistance.RISCV64 (Machine)
 open Discv5.Bucket.RISCV64 (Placement)
 open Discv5.SessionFind.RISCV64 (volatile Kept)
 
-def RegisterFrame (s t : Machine) : Prop := Kept s t ∧ t.mem = s.mem
+open Discv5.RISCV64 (RegistersPresent)
 
-theorem RegisterFrame.refl (s : Machine) : RegisterFrame s s := ⟨Kept.refl s, rfl⟩
+structure RegisterFrame (s t : Machine) : Prop where
+  kept : Kept s t
+  memory : t.mem = s.mem
+  present : RegistersPresent s t
+
+theorem RegisterFrame.refl (s : Machine) : RegisterFrame s s := ⟨Kept.refl s, rfl, .refl _⟩
 
 theorem RegisterFrame.trans {s t u : Machine} (a : RegisterFrame s t) (b : RegisterFrame t u) :
-    RegisterFrame s u := ⟨a.1.trans b.1, b.2.trans a.2⟩
+    RegisterFrame s u := ⟨a.1.trans b.1, b.2.trans a.2, a.present.trans b.present⟩
 
 theorem RegisterFrame.observe {p : Placement} {s t u : Machine}
     (previous : ObserveFrame p s t) (next : RegisterFrame t u) : ObserveFrame p s u := by
-  refine ⟨⟨previous.1.1.trans next.1, previous.1.2.trans (.same next.2)⟩, ?_⟩
+  refine ⟨⟨previous.1.1.trans next.1, previous.1.2.trans (.same next.2)⟩, ?_,
+    RegistersPresent.trans previous.present next.present⟩
   intro address outside
   rw [next.2]
   exact previous.2 address outside
@@ -70,7 +76,7 @@ theorem framed_write (r : Register) (data : RegisterType r) (allowed : volatile 
   intro s a t eq
   change EStateM.Result.ok PUnit.unit (put s r data) = .ok a t at eq
   cases eq
-  refine ⟨⟨?_, rfl, rfl, rfl, rfl⟩, rfl⟩
+  refine ⟨⟨?_, rfl, rfl, rfl, rfl⟩, rfl, (RegistersPresent.refl s).write r data⟩
   intro other fixed
   apply read_put_other
   intro eq

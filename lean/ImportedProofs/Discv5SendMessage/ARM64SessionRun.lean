@@ -28,13 +28,13 @@ theorem session_segment (o : Origin c initial) (draw : DrawGrants c initial)
   obtain ⟨u,_,early,record,arrived,back,ptr,wrote,frame,bytes,gen⟩ := count_segment o g atSlot hit
   obtain ⟨run,call⟩ := prepare_suffix o.entry (arrived.cursor o back.pc back.running) back.live code
   obtain ⟨v,_,suffix,obs,found,ret,tail⟩ := draw_segment (n := 4) o draw arrived gen run rfl call
-    (sendSuffix_platform _ _)
+    rfl (sendSuffix_platform _ _)
   have prepared := session_prepared o.v hit o.input atSlot.front wrote frame bytes tail
   obtain ⟨last,cur,live,args,same,keep⟩ := join_hit o.v code hit ret.live
     (ret.slot.trans ptr) o.entry (found.cursor o ret.pc ret.running)
   have step := o.body (n := 4) last rfl
   have path := early.append (suffix.append (Chain.single step))
-  have endState := found.resident.advance (matched_platform _ _) keep
+  have endState := found.resident.advance (matched_platform _ _) keep (fun _ _ => rfl)
   rw [o.a]
   exact ⟨_,_,path,record.append (.cons (.body rfl)
     (.cons obs (.cons (.body rfl) .nil))),

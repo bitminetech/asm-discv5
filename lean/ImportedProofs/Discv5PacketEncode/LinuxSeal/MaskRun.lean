@@ -50,6 +50,7 @@ theorem call_mask_linux {s : CPU} {image : Addr → Prop}
       ∀ peers : List (Option (PeerWrite layout ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath layout ordinary m peers asts final ∧
           VirtualState layout final out ∧ SystemRegistersAgree m final ∧ RAMFrame ordinary m final ∧
+          Discv5.Reseed.RISCV64.NativeEffects m final ∧
           SamePermission s out ∧
           LinuxReturn (packetScope l f image).protected f.ctr f.masked s out ∧
           EncodedByteList out.mem f.masked.base (maskList i a) := by
@@ -73,8 +74,8 @@ theorem call_mask_linux {s : CPU} {image : Addr → Prop}
   refine ⟨wrapperSuccessEvents child,⟨child,entry,rfl⟩,entry.bound limit,
     fun e he r hr b hb => delegated.access (access e he r hr b hb),?_⟩
   intro peers ticks
-  obtain ⟨final,asts,ran,after,system,ram,_⟩ := physical peers ticks
-  refine ⟨restoreRights s out,final,asts,ran.native,restored_view after,system,ram,restore_permission s out,
+  obtain ⟨final,asts,ran,after,system,ram,effects,_⟩ := physical peers ticks
+  refine ⟨restoreRights s out,final,asts,ran.native,restored_view after,system,ram,effects,restore_permission s out,
     ⟨result.link,result.stack,result.registers,reserved,result.status,?_⟩,
     ⟨encoded.size,encoded.offset,encoded.count,encoded.bytes⟩⟩
   intro p _ offStack offOutput

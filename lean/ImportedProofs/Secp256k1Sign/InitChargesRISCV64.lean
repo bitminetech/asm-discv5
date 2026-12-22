@@ -23,8 +23,8 @@ def PointTrace.cost (tr : PointTrace) := tr.copy.length + tr.expand.length
 def TableTrace.cost (tr : TableTrace) := tr.id.length + tr.key.length + tr.network.length
 def TailTrace.cost (tr : TailTrace) := tr.copied.length + tr.cleared.length
 
-def keyBudget := Secp256k1PublicKey.RISCV64.maxSteps
-def expandBudget := Secp256k1Decompress.RISCV64.stepBound
+def keyBudget := Crypto.Secp256k1.PublicKey.RISCV64.acceptedBound
+def expandBudget := Crypto.Secp256k1.Decompress.RISCV64.stepBound
 
 theorem Started.cost {tr} (h : Started p s u v a tr) :
     tr.cost ≤ 10482 + keyBudget := by

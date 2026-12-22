@@ -31,7 +31,7 @@ theorem Started.cost {u v tr} (h : Started p s u v a tr) :
   obtain ⟨_,stage⟩ := h.stage
   exact Nat.add_le_add (le_of_eq stage.2.1) h.bound
 
-def expandBudget := 236715
+def expandBudget := Crypto.Secp256k1.Decompress.ARM64.stepBound
 
 theorem PointRun.cost {u v tr} (h : PointRun p s u v a d tr) :
     tr.cost ≤ 28 + expandBudget := by

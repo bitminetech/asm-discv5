@@ -1,3 +1,4 @@
+import Equal.Discv5MsgFinishRISCV64
 import Proofs.Discv5RequestMessageRISCV64FinishBoundary
 import Proofs.Discv5RequestMessageRISCV64Replay
 import Proofs.Discv5RequestMessageRISCV64Return
@@ -25,8 +26,11 @@ theorem finish_checked {p : Placement} {initial s : Machine} {base : Address}
   obtain ⟨t, trace, call, count, _, _⟩ := checked.termination p s (finishTarget base) entered
   obtain ⟨returned, sp, saved, kept⟩ := checked.abi p s (finishTarget base) t trace entered call
   obtain ⟨_, metadata, outside⟩ := checked.memorySafety p s (finishTarget base) t trace entered call
+  have execution := MsgFinish.RISCV64.execution_of_completed _root_.RISCV64.discv5_rlp_header.equal
+    _root_.RISCV64.discv5_copy.equal entered call
   have tFrame : Frame p initial t := by
-    refine ⟨⟨frame.stable.1.trans kept, frame.stable.2.trans metadata⟩, ?_, ?_⟩
+    refine ⟨⟨frame.stable.1.trans kept, frame.stable.2.trans metadata⟩, ?_, ?_,
+      Discv5.RISCV64.RegistersPresent.trans frame.slots execution.frame.slots⟩
     · intro address unowned
       apply Eq.trans (outside address _) (frame.outside address unowned)
       rintro ⟨a, inside, eq⟩

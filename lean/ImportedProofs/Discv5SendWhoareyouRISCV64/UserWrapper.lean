@@ -85,7 +85,7 @@ theorem ctr_success_in_user_mode {base : Addr} {s initial : CPU} {inputExtent ou
     intro r
     have same := ctr_same_exec rights (r.address base) (byteLength r.bytes + 2)
     exact same.symm.trans (fetchGrants r)
-  obtain ⟨final, asts, retired, state, stable, frame, keepsRights⟩ :=
+  obtain ⟨final, asts, retired, state, stable, frame, _, keepsRights⟩ :=
     ctr_schedule_in_user_mode scheduled code held scheduleRights (executable_at initialFetch) seen platform
       view system rights metadata peers ticks
   exact ⟨final, asts, out, retired, state, stable, frame, keepsRights, agrees, correct, bound, grants⟩

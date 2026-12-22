@@ -69,14 +69,14 @@ theorem success_run (copy : Equal Copy.RISCV64.requirements)
       out.regs.get? .PC = some (link s) ∧ out.regs.get? .x2 = s.regs.get? .x2 ∧
       out.regs.get? .x10 = some 0#64 ∧
       (∀ k < 13, savedGpr out k = savedGpr s k) ∧
-      fixedRegs out = fixedRegs s ∧
+      fixedRegs out = fixedRegs s ∧ Ambient p s out ∧
       Outputs (ramView p out) l i a ∧
       ReturnFrame l f text (ramView p (checkedState linked p base l s i)) (ramView p out) := by
   obtain ⟨guard,route,stable,_,a,ok,s₁,s₂,reference,_,blocks,mid,plain,u,header,
       first,ambient,frame,initial,ready⟩ :=
     start_encoding copy store w arch ptr entry region data choice input host
   have current := cipher.initial.advance ambient frame.toReturnFrame
-  obtain ⟨wire,target,published,last,returned,kept,outputs,platformWire⟩ :=
+  obtain ⟨wire,target,published,last,returned,kept,outputs,platformWire,wireEffects⟩ :=
     publish_wire copy w arch (buffer_sizes w.valid ok) cipher current peer tick initial ready
   have protectedFrame := frame.toReturnFrame.join kept
   have distinct : DistinctSlots p s := by
@@ -87,12 +87,27 @@ theorem success_run (copy : Equal Copy.RISCV64.requirements)
     intro x y hx hy eq
     exact host.words.host.current.site.unique x (.inr (.inl (inside x hx))) y
       (.inl (inside y hy)) (congrArg BitVec.toNat eq)
-  obtain ⟨ops,out,ending,pc,sp,_,zero,regs,finishKept,final,preserved⟩ :=
+  obtain ⟨ops,out,ending,pc,sp,_,zero,regs,finishKept,finalStep,final,preserved⟩ :=
     return_success arch ptr entry distinct route last (restore target returned)
       protectedFrame outputs
+  have initialFrame := (entry_path entry data).2.2.1
+  have regsKept := initialFrame.stable.1
+  have check := route.ambient p
+  have beginState : Ambient p s (checkedState linked p base l s i) :=
+    ⟨initialFrame.system.trans check.system,congrArg Prod.fst (checked_fixed entry data route),
+      congrArg Prod.snd (checked_fixed entry data route),fun _ => cipher.live,
+      initialFrame.stable.2.trans check.ram,check.tags.trans regsKept.tags,
+      check.output.trans regsKept.effects,check.cycles.trans regsKept.cycles,
+      check.choice.trans regsKept.nondeterminism⟩
+  have beforeExit : Ambient p (checkedState linked p base l s i) target :=
+    ⟨returned.system,(congrArg Prod.fst platformWire).trans ambient.gp,
+      (congrArg Prod.snd platformWire).trans ambient.tp,fun _ => returned.live,
+      returned.ram,wireEffects.tags.trans ambient.tags,wireEffects.output.trans ambient.output,
+      wireEffects.counter.trans ambient.cycles,wireEffects.choice.trans ambient.choice⟩
   exact ⟨a,⟨blocks,plain,wire,ops⟩,out,ok,s₁,s₂,reference,
     ⟨guard,mid,u,target,header,first,published,ending⟩,
     stable,pc,sp,zero,regs,
-    finishKept.trans (platformWire.trans (ambient.fixed.trans (checked_fixed entry data route))),final,preserved⟩
+    finishKept.trans (platformWire.trans (ambient.fixed.trans (checked_fixed entry data route))),
+    (beginState.trans beforeExit).trans finalStep,final,preserved⟩
 
 end Discv5.PacketEncode.RISCV64

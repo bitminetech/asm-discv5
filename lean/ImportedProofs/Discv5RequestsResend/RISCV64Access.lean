@@ -53,9 +53,11 @@ theorem Start.slot_align (o : Start p base l i a code initial)
 theorem Pinned.carry {q z : Address}
     (h : Pinned p base l a code initial j.val q s)
     (reg : Carry s t) (pc : t.regs.get? .PC = some z)
-    (keep : Preserved l code (ramView p s) (ramView p t)) :
+    (keep : Preserved l code (ramView p s) (ramView p t))
+    (native : ResendStores p l initial → PacketEncode.RISCV64.Ambient p s t) :
     Pinned p base l a code initial j.val z t := by
-  refine ⟨pc,?_,?_,?_,reg.fixed.trans h.fixed,reg.known h.live,h.frame.trans keep,?_,?_⟩
+  refine ⟨pc,?_,?_,?_,reg.fixed.trans h.fixed,reg.known h.live,h.frame.trans keep,?_,?_,
+    fun ram => (h.ambient ram).trans (native ram)⟩
   · exact (reg.reg _ (by decide) (by decide) (by decide) (by decide)).trans h.sp
   · exact (reg.reg _ (by decide) (by decide) (by decide) (by decide)).trans h.work
   · exact (reg.reg _ (by decide) (by decide) (by decide) (by decide)).trans h.slot

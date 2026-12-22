@@ -70,9 +70,10 @@ def OwnedPhysical (p : Placement) (s : Machine) (physical : Address) : Prop :=
 def CodeLoaded (p : Placement) (s : Machine) (base : Address) : Prop :=
   ∀ i < image.length, (view p s).byteAt (base + BitVec.ofNat 64 i) = image[i]!.toBitVec
 
-def ObserveFrame (p : Placement) (s t : Machine) : Prop :=
-  Discv5.SessionFind.RISCV64.Stable p s t ∧
-    ∀ physical, ¬OwnedPhysical p s physical → t.mem[physical.toNat]? = s.mem[physical.toNat]?
+structure ObserveFrame (p : Placement) (s t : Machine) : Prop where
+  stable : Discv5.SessionFind.RISCV64.Stable p s t
+  outside : ∀ physical, ¬OwnedPhysical p s physical → t.mem[physical.toNat]? = s.mem[physical.toNat]?
+  present : ∀ r, (s.regs.get? r).isSome = true → (t.regs.get? r).isSome = true
 
 def DataProfile (s : Machine) : Prop :=
   ∃ status mode, s.regs.get? .mstatus = some status ∧ _get_Mstatus_MPRV status = 0#1 ∧

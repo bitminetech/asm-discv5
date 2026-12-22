@@ -52,7 +52,7 @@ private theorem openDecode67 (m : RegisterMachine) (profile : UserDecodeProfile 
 
 private theorem openDecode68 (m : RegisterMachine) (profile : UserDecodeProfile m) :
     ChunkImageDecodeAt aesInstruction Crypto.AES128CTR.RISCV64.decodeChunk Crypto.AES128GCMAD.RISCV64.instructions m 68 := by
-  reseed_sail_decode32 (0x146010ef#32) in m under profile as aesInstruction
+  reseed_sail_decode32 (0x176010ef#32) in m under profile as aesInstruction
     agrees ((fun j => Crypto.AES128CTR.RISCV64.decodeChunk Crypto.AES128GCMAD.RISCV64.instructions[j]!) 68)
 
 private theorem openDecode69 (m : RegisterMachine) (profile : UserDecodeProfile m) :
@@ -77,7 +77,7 @@ private theorem openDecode72 (m : RegisterMachine) (profile : UserDecodeProfile 
 
 private theorem openDecode73 (m : RegisterMachine) (profile : UserDecodeProfile m) :
     ChunkImageDecodeAt aesInstruction Crypto.AES128CTR.RISCV64.decodeChunk Crypto.AES128GCMAD.RISCV64.instructions m 73 := by
-  reseed_sail_decode32 (0x13a010ef#32) in m under profile as aesInstruction
+  reseed_sail_decode32 (0x16a010ef#32) in m under profile as aesInstruction
     agrees ((fun j => Crypto.AES128CTR.RISCV64.decodeChunk Crypto.AES128GCMAD.RISCV64.instructions[j]!) 73)
 
 private theorem openDecode74 (m : RegisterMachine) (profile : UserDecodeProfile m) :

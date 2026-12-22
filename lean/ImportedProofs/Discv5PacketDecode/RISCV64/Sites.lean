@@ -9,8 +9,8 @@ private abbrev r : BitVec 5 → regidx := .Regidx
 private abbrev c : BitVec 3 → cregidx := .Cregidx
 
 def ctrEdge : LinkedImage → Site
-  | .runner => ⟨150, .base (ctrWord .runner), .JAL (18874, r 1), .JAL (18874, r 1)⟩
-  | .node => ⟨150, .base (ctrWord .node), .JAL (20058, r 1), .JAL (20058, r 1)⟩
+  | .runner => ⟨150, .base (ctrWord .runner), .JAL (18906, r 1), .JAL (18906, r 1)⟩
+  | .node => ⟨150, .base (ctrWord .node), .JAL (20090, r 1), .JAL (20090, r 1)⟩
 
 def sites0 : List Site :=
   [⟨0, .base 0xb8010113, .ITYPE (-1152, r 2, r 2, .ADDI), .ITYPE (-1152, r 2, r 2, .ADDI)⟩,

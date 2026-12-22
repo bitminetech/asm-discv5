@@ -7,7 +7,6 @@ open Crypto.X86_64 (byteView)
 open Crypto.ChaCha20.X86_64 (execute)
 open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (window)
-open Discv5.Imported.Secp256k1PublicKey.X86_64
 
 set_option maxRecDepth 44000
 set_option maxHeartbeats 3500000

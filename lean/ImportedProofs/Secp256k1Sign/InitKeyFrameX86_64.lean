@@ -9,7 +9,6 @@ open Crypto.ChaCha20.X86_64 (execute)
 open Discv5.Baseline (Address)
 open Discv5.RecordBuild (stateAt)
 open EthLibIdentity.Cryptography.Secp256k1 (Fn)
-open Discv5.Imported.Secp256k1PublicKey.X86_64
 
 set_option maxRecDepth 37000
 set_option maxHeartbeats 2800000

@@ -109,7 +109,7 @@ theorem native_path_in_user_mode {base : Addr} (call : Invocation base) {s out l
     have codeScope (p : Addr) (member : codeBytes (aesBase base) p) : P p := by
       obtain ⟨r, i, fit, rfl⟩ := member
       exact held _ (cipher_held call r i fit)
-    obtain ⟨next, asts, first, v, sys, ram, pr⟩ :=
+    obtain ⟨next, asts, first, v, sys, ram, _, pr⟩ :=
       ctr_schedule_in_user_mode scheduled (aes_live_code call held agree code) codeScope scheduleRights
         (aes_executable call) seen platform view system rights metadata (peers.take front.length)
         (by simp [List.length_take, Nat.min_eq_left bound])
@@ -128,7 +128,7 @@ theorem native_path_in_user_mode {base : Addr} (call : Invocation base) {s out l
         (code i within)
     obtain ⟨actual, scheduled, same⟩ := ran.scheduled schedule protectedCode
       (fun e h a hit => fun i fit => held _ (within_scope (ran.borrowed_accesses perms e h a hit) i fit)) tick live agree
-    obtain ⟨next, asts, first, v, sys, ram, pr⟩ :=
+    obtain ⟨next, asts, first, v, sys, ram, _, pr⟩ :=
       ghash_schedule_in_user_mode scheduled liveCode fetch.align protectedCode scheduleRights
         call.hashExec seen platform view system rights metadata (peers.take front.length)
         (by simp [List.length_take, Nat.min_eq_left bound])

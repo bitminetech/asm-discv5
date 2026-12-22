@@ -17,7 +17,7 @@ variable {f : Frame} {p : LeafPlan f} {g : TablePlan p} {label : SeedLabel}
     {back key rc : Address}
 
 open Crypto.Baseline (CallAccess)
-open Discv5.Imported.Secp256k1PublicKey.ARM64 (cpuCallScope)
+open Crypto.Secp256k1.PublicKey.ARM64 (borrowScope)
 open EthLibIdentity.Cryptography.Secp256k1 (Fn)
 variable {u v : State} {d : Fn}
 
@@ -39,7 +39,7 @@ theorem CopyRun.safe {e len tr} {r : CopyLoan p e s}
 
 def StartSafe (p : LeafPlan f) (s u : State) (tr : StartTrace) :=
   ZeroSafe (invoke p.link f .stage (startCPU s)) u tr.zero ∧
-    ∀ e ∈ tr.derive, CallAccess (cpuCallScope (f.target p.link .publicKey)
+    ∀ e ∈ tr.derive, CallAccess (borrowScope (f.target p.link .publicKey)
       (invoke p.link f .publicKey (atKey u))) (observedAccessEvent e)
 
 theorem Started.safe {tr} (h : Started p s u v a tr) : StartSafe p s u tr := by

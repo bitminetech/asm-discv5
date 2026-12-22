@@ -1,3 +1,4 @@
+import Proofs.Discv5RLPHeaderRISCV64Replay
 import Proofs.Discv5MsgFinishRISCV64Calls
 import Proofs.Discv5ByteEqualRISCV64Fetch
 
@@ -10,6 +11,26 @@ open Discv5.Bucket.RISCV64 (Placement view)
 open Discv5.Model.ByteEqual.RISCV64 (region_contains_offset)
 
 set_option maxRecDepth 14000
+
+private theorem header_trace_pc {layout : StoreBE.RISCV64.Placement} {s t : Machine} {base : Address}
+    {trace : List RLPHeader.RISCV64.Access} (size : (RLPHeader.RISCV64.textRegion base).Valid)
+    (run : RLPHeader.RISCV64.Retires layout base s trace t) :
+    ∀ a ∈ trace, (RLPHeader.RISCV64.textRegion base).Contains a.pc := by
+  induction run with
+  | done => simp
+  | next site member _ _ _ _ _ _ _ ih =>
+    intro a seen
+    rcases List.mem_cons.mp seen with rfl | other
+    · obtain ⟨i, fit, eq⟩ := List.mem_iff_getElem.mp member
+      have bound : ∀ j : Fin 22, (RLPHeader.RISCV64.siteAt j).offset < 68 := by decide +kernel
+      have h : site.offset < 68 := eq ▸ bound ⟨i, fit⟩
+      have noWrap : base.toNat + 68 ≤ 2^64 := size
+      change base.toNat ≤ (base + BitVec.ofNat 64 site.offset).toNat ∧
+        (base + BitVec.ofNat 64 site.offset).toNat < base.toNat + 68
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+      omega
+    · exact ih a other
+
 set_option linter.unusedSimpArgs false
 
 def headerChild (base : Address) (s : Machine) : Machine :=
@@ -209,7 +230,7 @@ theorem call_header {p : Placement} {s u : Machine} {base : Address} (callee : C
   let child := headerChild base u
   have start := header_entry entry ready
   have frame : Frame p s child := child_frame ready.cursor
-  obtain ⟨t, trace, done, count, _⟩ := callee.termination (headerLayout p) child (headerTarget base) start
+  obtain ⟨t, trace, done, count, unique⟩ := callee.termination (headerLayout p) child (headerTarget base) start
   have safe := callee.memorySafety (headerLayout p) child (headerTarget base) t trace start done
   have abi := callee.abi (headerLayout p) child (headerTarget base) t trace start done
   have cert := callee.reference (headerLayout p) child (headerTarget base) t trace start done
@@ -233,8 +254,13 @@ theorem call_header {p : Placement} {s u : Machine} {base : Address} (callee : C
     rw [dst]
     have bound : (headerRegion s).Valid := Nat.le_of_lt (header_region_valid entry)
     exact region_contains_offset _ bound i (by rwa [header_out ready] at hi)
+  obtain ⟨last, path, returnedSlot, _⟩ := RLPHeader.RISCV64.Scheduled.uniform_replay start
+  have same : last = t := (unique _ _ ⟨path.serial, returnedSlot, fun ev seen eq =>
+    start.linkOutside (eq ▸ header_trace_pc start.codeExtent path.serial ev seen)⟩).1
+  have slots := same ▸ path.slots
   have after : Frame p s t := by
-    refine ⟨⟨frame.stable.1.trans (from_header_kept abi.2.2.2), frame.stable.2.trans safe.2.2⟩, ?_⟩
+    refine ⟨⟨frame.stable.1.trans (from_header_kept abi.2.2.2), frame.stable.2.trans safe.2.2⟩, ?_,
+      Discv5.RISCV64.RegistersPresent.trans frame.slots slots⟩
     intro phys outside
     refine (safe.2.1 phys.toNat (fun ⟨i, hi, eq⟩ => outside
       ⟨_, .inr (outputRoute i hi), BitVec.eq_of_toNat_eq eq⟩)).trans (frame.outside _ outside)

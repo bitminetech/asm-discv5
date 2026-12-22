@@ -56,12 +56,22 @@ theorem Replay.trans {base : Address} {a b c : Machine} {x y : List Observation}
   | next site member atPC fetched decoded retired _ ih =>
     exact .next site member atPC fetched decoded retired (ih next)
 
+private theorem put_present (s : Machine) (r : Register) (v : RegisterType r) (q : Register)
+    (h : (s.regs.get? q).isSome = true) : ((put s r v).regs.get? q).isSome = true := by
+  by_cases eq : q = r
+  · subst q
+    rw [read_put]
+    rfl
+  rw [read_put_other _ _ _ _ eq]
+  exact h
+
 /-- The proof records the frame of each actual fetched step separately. The
 underlying machine relation itself contains no framing premise. -/
 inductive FramedReplay (base : Address) : Machine → List Observation → Machine → Prop where
   | done (s : Machine) : FramedReplay base s [] s
   | next {s after final : Machine} {event : Observation} {tail : List Observation}
       (retired : Replay base s [event] after) (frame : Preserves s after)
+      (present : ∀ r, (s.regs.get? r).isSome = true → (after.regs.get? r).isSome = true)
       (rest : FramedReplay base after tail final) : FramedReplay base s (event :: tail) final
 
 theorem FramedReplay.trans {base : Address} {a b c : Machine} {x y : List Observation}
@@ -69,13 +79,20 @@ theorem FramedReplay.trans {base : Address} {a b c : Machine} {x y : List Observ
     FramedReplay base a (x ++ y) c := by
   induction first with
   | done => exact next
-  | next retired frame _ ih => exact .next retired frame (ih next)
+  | next retired frame slots _ ih => exact .next retired frame slots (ih next)
+
+theorem FramedReplay.present {base : Address} {s final : Machine} {trace : List Observation}
+    (run : FramedReplay base s trace final) :
+    ∀ r, (s.regs.get? r).isSome = true → (final.regs.get? r).isSome = true := by
+  induction run with
+  | done => exact fun _ h => h
+  | next _ _ slots _ ih => exact fun r h => ih r (slots r h)
 
 theorem FramedReplay.raw {base : Address} {s final : Machine} {trace : List Observation}
     (run : FramedReplay base s trace final) : Replay base s trace final := by
   induction run with
   | done => exact .done _
-  | next retired _ _ ih => exact retired.trans ih
+  | next retired _ _ _ ih => exact retired.trans ih
 
 private theorem write_advance_step {mapping : LinuxMapping} {initial before : Machine} {base : Address}
     {leaseA leaseB : Region} (env : ReplayEnvironment mapping initial base leaseA leaseB)
@@ -93,7 +110,9 @@ private theorem write_advance_step {mapping : LinuxMapping} {initial before : Ma
     exact read_put before .nextPC _
   have frame := (prepared_preserves base index before).trans
     ((update_preserves _ register value allowed).trans (update_preserves _ .PC (sequentialTarget base index) rfl))
-  exact ⟨.next (fetched_step env index beforeProtected atPC handler _ next) frame (.done _), frame⟩
+  exact ⟨.next (fetched_step env index beforeProtected atPC handler _ next) frame
+    (fun q h => put_present _ .PC _ q (put_present _ register value q (put_present before .nextPC _ q h)))
+    (.done _), frame⟩
 
 private theorem advance_step {mapping : LinuxMapping} {initial before : Machine} {base : Address}
     {leaseA leaseB : Region} (env : ReplayEnvironment mapping initial base leaseA leaseB)
@@ -105,7 +124,7 @@ private theorem advance_step {mapping : LinuxMapping} {initial before : Machine}
     FramedReplay base before [observe base (siteAt index) before] after ∧ Preserves before after := by
   have frame := (prepared_preserves base index before).trans (update_preserves _ .PC (sequentialTarget base index) rfl)
   exact ⟨.next (fetched_step env index beforeProtected atPC handler _ (read_put before .nextPC _))
-    frame (.done _), frame⟩
+    frame (fun q h => put_present _ .PC _ q (put_present before .nextPC _ q h)) (.done _), frame⟩
 
 private theorem branch_step {mapping : LinuxMapping} {initial before : Machine} {base : Address}
     {leaseA leaseB : Region} (env : ReplayEnvironment mapping initial base leaseA leaseB)
@@ -119,7 +138,8 @@ private theorem branch_step {mapping : LinuxMapping} {initial before : Machine} 
   have frame := (prepared_preserves base index before).trans
     ((update_preserves _ .nextPC target rfl).trans (update_preserves _ .PC target rfl))
   exact ⟨.next (fetched_step env index beforeProtected atPC handler _ (read_put _ .nextPC target))
-    frame (.done _), frame⟩
+    frame (fun q h => put_present _ .PC _ q (put_present _ .nextPC target q (put_present before .nextPC _ q h)))
+    (.done _), frame⟩
 
 private theorem readable_vmem {mapping : LinuxMapping} {initial s : Machine} {base : Address}
     {leaseA leaseB : Region} (env : ReplayEnvironment mapping initial base leaseA leaseB)
@@ -556,7 +576,7 @@ theorem FramedReplay.match_prefix {base returnAddress : Address} {s final other 
     | done => exact ⟨Nat.le_refl 0, Preserves.refl s, fun _ => ⟨rfl, rfl⟩⟩
     | next site member atPC =>
       exact False.elim (outside site member (Option.some.inj (returns.symm.trans atPC)))
-  | @next s after final event tail first frame rest ih =>
+  | @next s after final event tail first frame _ rest ih =>
     cases first with
     | next site member atPC fetched decoded retired unit =>
       cases unit

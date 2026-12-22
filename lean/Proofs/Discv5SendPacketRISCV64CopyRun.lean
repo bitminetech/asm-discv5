@@ -1,4 +1,5 @@
 import Proofs.Discv5SendPacketRISCV64Copy
+import Proofs.Discv5CopyRISCV64Presence
 
 namespace Discv5.SendPacket.RISCV64
 
@@ -72,7 +73,8 @@ theorem invoke_copy {p : Placement} {s u : Machine} {actual : Nat} {base resume 
       change addr.toNat = (p.physical (Discv5.Copy.RISCV64.pointer u + BitVec.ofNat 64 i)).toNat at inside
       rwa [h] at inside
   have frame : Frame p s v := by
-    refine ⟨⟨ready.frame.stable.1.trans (copy_kept kept), ready.frame.stable.2.trans safe.2.2.2.2⟩, ?_⟩
+    refine ⟨⟨ready.frame.stable.1.trans (copy_kept kept), ready.frame.stable.2.trans safe.2.2.2.2⟩, ?_,
+      ready.frame.present.trans (fun r _ => Discv5.RISCV64.RegistersPresent.copy child run r)⟩
     intro addr outsideAll
     apply Eq.trans (outside addr _) (ready.frame.outside addr outsideAll)
     rintro ⟨a, hit, eq⟩

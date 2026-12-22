@@ -67,6 +67,17 @@ theorem begin_run (o : Origin c initial) :
   obtain ⟨run,cur,live,opened⟩ := opening o.entry o.v o.a o.sp o.sep o.input o.work o.peer o.ep
     o.read o.context o.write o.image
   have step := o.body (n := 15) run rfl
-  exact ⟨step,⟨⟨_,_,Chain.single step⟩,firstState_platform initial l,opened.kept⟩,cur,live,opened⟩
+  refine ⟨step,⟨⟨_,_,Chain.single step⟩,firstState_platform initial l,opened.kept,?_⟩,cur,live,opened⟩
+  intro q hit
+  simp only [firstState,flagged,put_perm,update_perm]
+  have free : ¬(localArea l).Contains q :=
+    fun inside => (o.sep.text q hit).1 ((local_stack o.v).2 q inside)
+  unfold localArea Layout.own at free
+  rw [o.a,o.sp] at free
+  change (pushed initial 6).mem.perm q = initial.mem.perm q
+  unfold Memory.perm
+  rw [show (pushed initial 6).mem.cells q = initial.mem.cells q from
+    stack_prefix_outside (bytes := Bucket.ARM64.savedBytes initial 6) o.entry
+      (by rw [Bucket.ARM64.saved_length]) free]
 
 end Discv5.SendMessage.ARM64

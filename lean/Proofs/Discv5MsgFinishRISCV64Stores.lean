@@ -75,7 +75,7 @@ theorem Frame.patchOutput {p : Placement} {s t : Machine} {base addr data : Addr
       have one : Kept start (patchRAM start (p.physical addr + BitVec.ofNat 64 i)
           ((data >>> (8 * i)).setWidth 8)) := ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
       exact one.trans (ih _)
-  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_⟩
+  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_, frame.slots⟩
   intro phys outside
   have same := patch_word_outside (s := t) (physical := p.physical addr) (value := data) (addr := phys)
     (fun i hi equal => outside ⟨addr + BitVec.ofNat 64 i, Or.inr (span i hi), equal.trans (back i hi).symm⟩)
@@ -87,7 +87,7 @@ theorem Frame.patchByte {p : Placement} {s t : Machine} {base addr : Address} (d
   have ram : RAMFrame p.ordinary t (patchRAM t (p.physical addr) data) := by
     exact RAMFrame.insert (entry.platform.outputOrdinary _ span) data
   have unchanged : Kept t (patchRAM t (p.physical addr) data) := ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
-  refine ⟨⟨frame.stable.1.trans unchanged, frame.stable.2.trans ram⟩, ?_⟩
+  refine ⟨⟨frame.stable.1.trans unchanged, frame.stable.2.trans ram⟩, ?_, frame.slots⟩
   intro phys outside
   have ne : phys ≠ p.physical addr := fun h => outside ⟨addr, .inr span, h⟩
   have atNat : phys.toNat ≠ (p.physical addr).toNat := fun h => ne (BitVec.eq_of_toNat_eq h)

@@ -17,7 +17,7 @@ open Discv5.IDVerify.RISCV64 (hash_message_octets)
 
 theorem Expand.Post.expanded {s t : CPU} {d : Fn}
     (h : Expand.Post s t d) : Expanded t.mem (s.reg 11) d :=
-  Init.expanded h.bytes
+  h.bytes
 
 theorem digest_reference {s : CPU} {c : Config} {d : Fn}
     (selected : s.reg 13 = 1) (size : (s.reg 11).toNat = 64)

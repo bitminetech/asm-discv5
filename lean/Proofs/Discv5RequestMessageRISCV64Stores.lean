@@ -44,7 +44,7 @@ theorem Frame.patchByte {p : Placement} {s t : Machine} {base addr : Address} (d
   have ram : RAMFrame p.ordinary t (patchRAM t (p.physical addr) data) := by
     exact RAMFrame.insert (entry.platform.ownedOrdinary _ ⟨temporary s, by simp [owned], span⟩) data
   have unchanged : Kept t (patchRAM t (p.physical addr) data) := ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
-  refine ⟨⟨frame.stable.1.trans unchanged, frame.stable.2.trans ram⟩, ?_, frame.present⟩
+  refine ⟨⟨frame.stable.1.trans unchanged, frame.stable.2.trans ram⟩, ?_, frame.present, frame.slots⟩
   intro phys outside
   have ne : phys ≠ p.physical addr := fun h => outside ⟨addr, ⟨temporary s, by simp [owned], span⟩, h⟩
   have atNat : phys.toNat ≠ (p.physical addr).toNat := fun h => ne (BitVec.eq_of_toNat_eq h)

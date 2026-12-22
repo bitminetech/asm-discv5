@@ -1,3 +1,4 @@
+import Proofs.Discv5StoreBERISCV64Presence
 import ImportedProofs.Discv5SendMessage.RISCV64FrontRun
 
 namespace Discv5.SendMessage.RISCV64
@@ -40,6 +41,17 @@ structure SessionGrants (c : Context p l i code) (initial : Machine) : Prop wher
 
 variable {c : Context p l i code} {initial : Machine}
 
+theorem prefix_ambient {t : Machine} {base events}
+    (done : PrefixEffect (PacketEncode.RISCV64.seqPlacement p) base s t events) :
+    PacketEncode.RISCV64.Ambient p s t := by
+  have k := done.keep
+  refine ⟨?_,k.protectedRegisters _ rfl,k.protectedRegisters _ rfl,
+    populated_slots (fun r _ => Discv5.RISCV64.RegistersPresent.store done.entry done.run r),
+    done.ram,k.tags,k.effects,k.counter,k.choice⟩
+  intro r outside
+  apply k.protectedRegisters
+  cases r <;> first | rfl | exact False.elim (by revert outside; decide)
+
 theorem stamp_segment (o : Origin c initial) (g : SessionGrants c initial)
     (atSlot : Located c initial s) (hit : selected i = some j) :
     let t := updated p c.base l i j s
@@ -62,6 +74,7 @@ theorem stamp_segment (o : Origin c initial) (g : SessionGrants c initial)
   have reach := atSlot.arrived.reach.extend (Chain.single step)
   have resident := atSlot.arrived.resident.advance (updated_platform p c.base l i j s)
     (done.preserves o.v o.sep (selected_bound hit))
+    (fun ram => updated_ambient _ _ _ _ _ _ ram (selected_bound hit))
   exact ⟨_,step,⟨reach,resident⟩,.body rfl,pc,live,ptr,value,done⟩
 
 theorem count_segment (o : Origin c initial) (g : SessionGrants c initial)
@@ -86,7 +99,8 @@ theorem count_segment (o : Origin c initial) (g : SessionGrants c initial)
   have path := Chain.next head (Chain.single step)
   have gen := wrote.session.generator o.v (selected_bound hit) atSlot.front.next
   exact ⟨t,_,.next update path,.cons logged (.cons (.body rfl) (.cons (.storeBE call args step) .nil)),
-    ⟨arrived.reach.extend path,arrived.resident.advance fields protectedBytes⟩,
+    ⟨arrived.reach.extend path,arrived.resident.advance fields protectedBytes
+      (fun _ => (sendCount_ambient _ _ _ _).trans (prefix_ambient done))⟩,
     back,back.slot.trans ptr,wrote,frame,bytes,generator_preserved o.v gen frame.state⟩
 
 end Discv5.SendMessage.RISCV64

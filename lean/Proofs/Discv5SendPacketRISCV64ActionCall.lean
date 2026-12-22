@@ -1,4 +1,5 @@
 import Proofs.Discv5SendPacketRISCV64ActionMemory
+import Equal.Discv5ZeroRISCV64
 
 namespace Discv5.SendPacket.RISCV64
 
@@ -259,6 +260,7 @@ structure ActionReturned (p : Placement) (s t : Machine) (base : Address) : Prop
   found : t.regs.get? .x18 = some (byteList s)
   scratch : t.regs.get? .x19 = some (cacheLengthWord p s)
   stable : Stable p s t
+  present : Discv5.RISCV64.RegisterSlots s t
   result : Discv5.Action.RISCV64.Result p (actionStart p s base) t
 
 theorem action_returned {p : Placement} {s t : Machine} {actual : Nat} {base : Address}
@@ -270,7 +272,15 @@ theorem action_returned {p : Placement} {s t : Machine} {actual : Nat} {base : A
   have child := action_entry entry
   obtain ⟨pc, sp, saved, kept⟩ := action.abi p actual a (actionPC base) t trace child done
   have safe := action.memorySafety p actual a (actionPC base) t trace child done
-  refine ⟨?_, sp.trans ready.sp, ?_, ?_, ?_, ?_, action.reference p actual a (actionPC base) t trace child done⟩
+  have live : Discv5.RISCV64.RegisterSlots a t := by
+    by_cases fits : Discv5.Action.RISCV64.size a ≤ Discv5.Action.RISCV64.available p a
+    · obtain ⟨_,_,_,run,frame⟩ := Discv5.Action.RISCV64.successful_run _root_.RISCV64.discv5_zero.equal child fits
+      rw [(done.unique child run).1]
+      exact frame.present
+    · obtain ⟨run,frame⟩ := Discv5.Action.RISCV64.rejected_run child (Nat.lt_of_not_ge fits)
+      rw [(done.unique child run).1]
+      exact frame.present
+  refine ⟨?_, sp.trans ready.sp, ?_, ?_, ?_, ?_, ready.frame.present.trans live, action.reference p actual a (actionPC base) t trace child done⟩
   · rw [action_link ready] at pc
     exact pc
   · exact (saved 2 (by decide)).trans ready.savedTarget

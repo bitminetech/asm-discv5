@@ -23,7 +23,7 @@ def Outcome (c : Config) (f : Frame) (t : Cpu) :=
 theorem Return.resume {scope} {key : Entry p (invoke l f .publicKey s) c scope}
     {env tick tr} (h : At f s (site .publicKey)) (dst : s.regs.get .rsi = f.stage + 32)
     (r : Return key env tick t tr) : After f .publicKey t ∧ Outcome c f t := by
-  obtain ⟨answer,post⟩ := r.post
+  have post := r.post
   have direction := congrArg (fun a => a.2.2.2.2.2) r.ran.platform
   have sp : t.regs.get .rsp = f.sp := by
     have k : t.regs.get .rsp = s.regs.get .rsp - 8#64 + 8#64 := post.stack

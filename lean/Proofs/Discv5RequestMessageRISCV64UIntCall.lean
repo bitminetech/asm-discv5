@@ -134,7 +134,7 @@ theorem uint_checked {p : Placement} {initial s : Machine} {base : Address}
         BitVec.ofNat 64 (RLPUInt.ethlibReference (RLPUInt.RISCV64.inputValue s)).length) ∧
       (∀ address, ¬(∃ a, (RLPUInt.RISCV64.output s).Contains a ∧ address = p.physical a) →
         t.mem.get? address.toNat = s.mem.get? address.toNat) := by
-  obtain ⟨t, trace, call, count, _⟩ := checked.termination (storeLayout p) s (uintTarget base) entered
+  obtain ⟨t, trace, call, count, unique⟩ := checked.termination (storeLayout p) s (uintTarget base) entered
   obtain ⟨_, _, _, kept⟩ := checked.abi (storeLayout p) s (uintTarget base) t trace entered call
   obtain ⟨_, outside, metadata⟩ := checked.memorySafety (storeLayout p) s (uintTarget base) t trace entered call
   have disjoint (address : Address) (excluded : ¬(∃ a, (RLPUInt.RISCV64.output s).Contains a ∧ address = p.physical a)) :
@@ -149,8 +149,13 @@ theorem uint_checked {p : Placement} {initial s : Machine} {base : Address}
       _ < (RLPUInt.RISCV64.pointer s).toNat + (RLPUInt.RISCV64.output s).size
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
     omega
+  obtain ⟨last, path, returnedSlot, _⟩ := RLPUInt.RISCV64.Scheduled.uniform_replay entered
+  have same : last = t := (unique _ _ ⟨path.serial, returnedSlot, fun ev seen eq =>
+    entered.linkOutside (eq ▸ uint_trace_pc entered.codeExtent path.serial ev seen)⟩).1
+  have slots := same ▸ path.slots
   have next : Frame p initial t := by
-    refine ⟨⟨frame.stable.1.trans (uint_kept kept), frame.stable.2.trans metadata⟩, ?_, ?_⟩
+    refine ⟨⟨frame.stable.1.trans (uint_kept kept), frame.stable.2.trans metadata⟩, ?_, ?_,
+      Discv5.RISCV64.RegistersPresent.trans frame.slots slots⟩
     · intro address excluded
       exact (disjoint address (fun ⟨a, hit, same⟩ => excluded ⟨a, ⟨temporary initial, by simp [owned], outTemp a hit⟩, same⟩)).trans
         (frame.outside address excluded)

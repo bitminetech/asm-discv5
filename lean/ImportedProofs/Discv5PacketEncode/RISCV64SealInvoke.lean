@@ -63,6 +63,7 @@ theorem seal_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement}
       ∀ peers : List (Option (PeerWrite (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath (translation p (packetScope l f text).protected (packetScope l f text).exclusive) p.ordinary child peers asts final ∧
           VirtualState (translation p (packetScope l f text).protected (packetScope l f text).exclusive) final out ∧ SystemRegistersAgree child final ∧ RAMFrame p.ordinary child final ∧
+          Discv5.Reseed.RISCV64.NativeEffects child final ∧
           SamePermission cpu out ∧
           CipherExit p (packetScope l f text).protected f.gcm f.ciphertext (sitePC linked base Transfer.gcm.resume) child final ∧
           EncodedByteList (ramView p final) f.ciphertext.base (cipherList i a) ∧
@@ -99,7 +100,7 @@ theorem seal_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement}
     seal_at_call w arch sizes fit mapped loaded mem ptr site prior used rights loadedImage host platform virtual tick
   refine ⟨path,jump,site,events,trace,bound,access,?_⟩
   intro peers eq
-  obtain ⟨out,final,asts,replay,after,system,ram,same,ret,encoded,cursor,code,stack,kept,body,result⟩ :=
+  obtain ⟨out,final,asts,replay,after,system,ram,effects,same,ret,encoded,cursor,code,stack,kept,body,result⟩ :=
     run peers eq
   have enter : Ambient p s child := (prep.ambient p).dispatch _ _
   have recovered := initial.host.after_cipher (enter.system.trans system) (enter.ram.trans ram) body
@@ -109,7 +110,7 @@ theorem seal_invoke {s : RegisterMachine} {linked : LinkedImage} {p : Placement}
     have move : child.regs.get? .x25 = t.regs.get? .x25 := by
       simp [child,dispatchTo,read_put_other]
     exact (cipher_preserved ret).2.trans (move.trans ((prep.keeps .x25 (by decide)).trans tail))
-  exact ⟨out,final,asts,replay,after,system,ram,same,ret,encoded,cursor,code,stack,
+  exact ⟨out,final,asts,replay,after,system,ram,effects,same,ret,encoded,cursor,code,stack,
     resume,ptr',pushed.trans kept,body,result⟩
 
 end Discv5.PacketEncode.RISCV64

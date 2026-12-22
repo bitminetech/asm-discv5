@@ -60,10 +60,10 @@ def Transfer.offset (linked : LinkedImage) : Transfer → Address
   | .copyIdNonce => -3216
   | .storeSequence => -3024
   | .copyMask => -3216
-  | .ctr => if linked = .node then 19456 else 18272
+  | .ctr => if linked = .node then 19488 else 18304
   | .copyIvOut => -3216
   | .copyMasked => -3216
-  | .gcm => if linked = .node then 19648 else 18464
+  | .gcm => if linked = .node then 19680 else 18496
   | .copySealed => -3216
 
 def Transfer.immediate (linked : LinkedImage) : Transfer → BitVec 21
@@ -77,10 +77,10 @@ def Transfer.immediate (linked : LinkedImage) : Transfer → BitVec 21
   | .copyIdNonce => -3506
   | .storeSequence => -3322
   | .copyMask => -3592
-  | .ctr => if linked = .node then 19068 else 17884
+  | .ctr => if linked = .node then 19100 else 17916
   | .copyIvOut => -3626
   | .copyMasked => -3636
-  | .gcm => if linked = .node then 19178 else 17994
+  | .gcm => if linked = .node then 19210 else 18026
   | .copySealed => -3704
 
 def Transfer.target (linked : LinkedImage) (base : Address) (k : Transfer) := base + k.offset linked

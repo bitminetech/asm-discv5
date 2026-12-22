@@ -70,7 +70,7 @@ theorem sequence_value (state : AuthState linked initial packet iv 1 nonce data 
   rw [List.take_length] at bytes
   have input := input_bytes layout.observed bytes
   rw [length] at input
-  rw [src, input, Discv5.LoadBE.reference, EthLib.Base.ByteOrder.ofBE_eq_foldl] at value
+  rw [src, input, Discv5.LoadBE.reference_foldl] at value
   rw [whoSequence, sequence_matches_big_endian, ← value, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   rfl
 

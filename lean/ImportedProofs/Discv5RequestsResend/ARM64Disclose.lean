@@ -37,9 +37,9 @@ theorem release_steps {xs es fs}
     | cons first tail =>
       have later := ih tail (fun j mem => pub j (List.mem_cons_of_mem _ mem))
       cases one with
-      | body keep =>
+      | body keep _ =>
         cases first with
-        | body keep' => exact .keep keep keep' later
+        | body keep' _ => exact .keep keep keep' later
       | node _ _ _ _ keep =>
         cases first with
         | node _ _ _ _ keep' => exact .keep keep keep' later

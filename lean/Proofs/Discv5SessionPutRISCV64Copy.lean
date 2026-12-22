@@ -149,7 +149,9 @@ theorem invoke_copy {p : Placement} {s u : Machine} {base : Address} {ep : Bool}
       (congrArg (fun bytes => bytes[a.toNat]?) (linked_memory base (copySite ep) u (copyTarget base) (copyBack base ep)))
   have childFrame := (actual_copy_call entry ready).2
   have frame : ObserveFrame p s t := by
-    refine ⟨⟨childFrame.1.1.trans kit, childFrame.1.2.trans mem.2.2.2.2⟩, ?_⟩
+    refine ⟨⟨childFrame.1.1.trans kit, childFrame.1.2.trans mem.2.2.2.2⟩, ?_,
+      Discv5.RISCV64.RegistersPresent.trans childFrame.present
+        (Discv5.RISCV64.RegistersPresent.copy atEntry complete)⟩
     intro a owned
     have avoid : ¬ CopyPhysical p s ep a := by
       intro hit

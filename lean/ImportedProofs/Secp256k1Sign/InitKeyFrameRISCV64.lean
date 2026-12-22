@@ -7,7 +7,7 @@ open Crypto.RISCV64
 open Discv5.Baseline (Address)
 open Discv5.RecordBuild (stateAt)
 open EthLibIdentity.Cryptography.Secp256k1 (Fn)
-open Discv5.Imported.Secp256k1PublicKey.RISCV64
+open Discv5.Init.RISCV64.KeyCall
 
 set_option maxRecDepth 37000
 set_option maxHeartbeats 2800000

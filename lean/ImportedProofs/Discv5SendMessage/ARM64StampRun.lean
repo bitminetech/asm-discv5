@@ -47,6 +47,7 @@ theorem stamp_segment (o : Origin c initial) (g : SessionGrants c initial)
   have reach := atSlot.arrived.reach.extend (Chain.single step)
   have resident := atSlot.arrived.resident.advance (updated_platform initial.pc l i j s)
     (done.preserves o.v o.sep (selected_bound hit))
+    (by intro q _; simp only [updated,stampUpdate,sequenceUpdate,put_perm,update_perm])
   exact ⟨_,step,⟨reach,resident⟩,.body rfl,pc,live,ptr,value,done⟩
 
 theorem count_segment (o : Origin c initial) (g : SessionGrants c initial)
@@ -73,7 +74,7 @@ theorem count_segment (o : Origin c initial) (g : SessionGrants c initial)
   have path := Chain.next head (Chain.single step)
   have gen := wrote.session.generator o.v (selected_bound hit) atSlot.front.next
   exact ⟨t,_,.next update path,.cons logged (.cons (.body rfl) (.cons (.storeBE call args step) .nil)),
-    ⟨arrived.reach.extend path,arrived.resident.advance fields protectedBytes⟩,
+    ⟨arrived.reach.extend path,arrived.resident.advance fields protectedBytes (fun q _ => done.perm q)⟩,
     back,back.slot.trans ptr,wrote,frame,bytes,generator_preserved o.v gen frame.state⟩
 
 end Discv5.SendMessage.ARM64

@@ -36,7 +36,7 @@ theorem copy_segment (o : Origin c initial) (g : FrontGrants c initial) :
   have path := earlier.append (.next head (Chain.single step))
   have fields := (copy_fixed done).trans ((sendSource_platform _ _).trans arrived.resident.fields)
   exact ⟨s,t,_,path,record.append (.cons (.body rfl) (.cons (.copy call args step) .nil)),
-    ⟨⟨_,_,path⟩,fields,keep⟩,ret,front⟩
+    ⟨⟨_,_,path⟩,fields,keep,fun q hit => (done.perm q).trans (arrived.resident.perm q hit)⟩,ret,front⟩
 
 theorem find_segment (o : Origin c initial) (g : FrontGrants c initial) :
     ∃ s t es, Chain (Step c) [.body 15,.body 4,.random,.body 4,.copy,.body 4,.find] initial es t ∧
@@ -52,8 +52,15 @@ theorem find_segment (o : Origin c initial) (g : FrontGrants c initial) :
   have step : Step c .find _ (.find events) t := .find entry done
   have path := earlier.append (.next head (Chain.single step))
   have fields := fixed.trans (sendFind_platform _ _)
-  exact ⟨s,t,_,path,record.append (.cons (.body rfl) (.cons (.find call args front step) .nil)),
-    ⟨⟨_,_,path⟩,arrived.resident.advance fields keep⟩,ret,value,after⟩
+  refine ⟨s,t,_,path,record.append (.cons (.body rfl) (.cons (.find call args front step) .nil)),
+    ⟨⟨_,_,path⟩,arrived.resident.advance fields keep ?_⟩,ret,value,after⟩
+  intro q hit
+  have frame := (_root_.ARM64.discv5_session_find.equal.memorySafety _ _ _ entry done).2.1
+  have away := fun z => (o.sep.text q hit).1 ((Layout.frame_stack o.v).2 q
+    (find_stack o.v o.a call.sp q z))
+  unfold Memory.perm
+  rw [frame q away]
+  rfl
 
 structure Located (c : Context l i code) (initial s : State) : Prop where
   arrived : Arrived c initial s

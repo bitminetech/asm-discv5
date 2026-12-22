@@ -1,3 +1,4 @@
+import Proofs.Discv5CopyRISCV64Presence
 import Requirements.Discv5SessionPutRISCV64Boundary
 import Proofs.Discv5SessionPutRISCV64Deterministic
 import Proofs.Discv5SessionFindRISCV64Execute
@@ -12,12 +13,13 @@ open Discv5.StoreBE.RISCV64 (patchRAM)
 open Discv5.Bucket.RISCV64 (Placement view patchWord patch_word_frame patch_word_outside)
 
 theorem ObserveFrame.refl (p : Placement) (s : Machine) : ObserveFrame p s s :=
-  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl⟩
+  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl, fun _ h => h⟩
 
 theorem ObserveFrame.put {p : Placement} {s t : Machine} (frame : ObserveFrame p s t)
     (r : Register) (value : RegisterType r) (canWrite : volatile r = true) :
     ObserveFrame p s (put t r value) := by
-  refine ⟨⟨frame.1.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.1.2⟩, frame.2⟩
+  refine ⟨⟨frame.1.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.1.2⟩, frame.2,
+    Discv5.RISCV64.RegistersPresent.write frame.present r value⟩
   intro other unchanged
   apply read_put_other
   intro equal
@@ -41,7 +43,7 @@ theorem ObserveFrame.patch {p : Placement} {s t : Machine} {base addr data : Add
           (patchRAM start (p.physical addr + BitVec.ofNat 64 i) ((data >>> (8 * i)).setWidth 8)) :=
         ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
       exact one.trans (ih _)
-  refine ⟨⟨frame.1.1.trans (kept _ _), frame.1.2.trans ram⟩, ?_⟩
+  refine ⟨⟨frame.1.1.trans (kept _ _), frame.1.2.trans ram⟩, ?_, frame.present⟩
   intro address outside
   have same := patch_word_outside (s := t) (physical := p.physical addr) (value := data) (addr := address)
     (fun i hi equal => outside ⟨addr + BitVec.ofNat 64 i, span i hi, (contiguous i hi).trans equal.symm⟩)

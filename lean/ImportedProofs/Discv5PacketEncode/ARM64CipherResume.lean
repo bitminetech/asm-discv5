@@ -26,8 +26,8 @@ private theorem code_kept {m n : Memory} (loaded : ImageLoaded base calls m)
       m.cells (sitePC base i + BitVec.ofNat 64 j) := by
     apply code
     have bound : 4 * i.val + j < 624 := by have := i.isLt; omega
-    have inside := offset_in fit (i := 4*i.val+j) bound
-    change (⟨base,624⟩ : Region).Contains (base + BitVec.ofNat 64 (4*i.val+j)) at inside
+    have inside := offset_in fit (i := 4 * i.val + j) bound
+    change (⟨base,624⟩ : Region).Contains (base + BitVec.ofNat 64 (4 * i.val + j)) at inside
     rwa [BitVec.ofNat_add,← BitVec.add_assoc] at inside
   refine ⟨align,?_,(read32_agrees (before := m) cells).trans encoded⟩
   rw [Memory.canExec,allPerm_true_iff] at exec ⊢

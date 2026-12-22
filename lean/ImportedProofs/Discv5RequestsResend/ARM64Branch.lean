@@ -34,7 +34,7 @@ theorem self_rule (o : Start l i a code initial)
   have go : selfTarget (record l j.val).base (record l a.val).base = 45 := by
     simp [selfTarget,eq]
   rw [go] at pins
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
     ⟨pins,w.2.skip no⟩
 
 theorem other_rule (o : Start l i a code initial)
@@ -49,7 +49,7 @@ theorem other_rule (o : Start l i a code initial)
   have go : selfTarget (record l j.val).base (record l a.val).base = 18 := by
     simp [selfTarget,eq]
   rw [go] at pins
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
     ⟨pins,w.2⟩
 
 theorem different_rule (o : Start l i a code initial)
@@ -63,7 +63,7 @@ theorem different_rule (o : Start l i a code initial)
   have go : nodeResultTarget (pair initial.mem l j a 0) = 45 := by
     rw [eq]; rfl
   rw [go] at pins
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
     ⟨pins,w.2.1.skip no⟩
 
 theorem same_rule (o : Start l i a code initial)
@@ -76,7 +76,7 @@ theorem same_rule (o : Start l i a code initial)
   have go : nodeResultTarget (pair initial.mem l j a 0) = 26 := by
     rw [eq]; rfl
   rw [go] at pins
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
     ⟨pins,w.2.1⟩
 
 theorem moved_rule (o : Start l i a code initial)
@@ -90,7 +90,7 @@ theorem moved_rule (o : Start l i a code initial)
   have go : endpointResultTarget (pair initial.mem l j a 72) = 45 := by
     rw [eq]; rfl
   rw [go] at pins
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
     ⟨pins,w.2.1.skip no⟩
 
 theorem matchPeer_rule (o : Start l i a code initial)
@@ -104,7 +104,7 @@ theorem matchPeer_rule (o : Start l i a code initial)
   have go : endpointResultTarget (pair initial.mem l j a 72) = 31 := by
     rw [eq]; rfl
   rw [go] at pins
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
     ⟨pins,⟨yes,w.2.1⟩⟩
 
 

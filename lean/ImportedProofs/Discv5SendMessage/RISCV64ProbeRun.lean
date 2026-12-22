@@ -39,12 +39,12 @@ theorem probe_keys (o : Origin c initial) (g : DrawGrants c initial)
   rw [lookupPC,miss] at cur
   obtain ⟨start,nonceCall⟩ := prepare_nonce (atSlot.arrived.region o) cur (o.align .random) atSlot.live code
   obtain ⟨t,_,_,path,first,atKey,back,nonce⟩ := draw_segment (n := 4) o g atSlot.arrived atSlot.front.next
-    start rfl nonceCall (sendNonce_platform _ _ _ _)
+    start rfl nonceCall (sendNonce_platform _ _ _ _) (sendNonce_ambient _ _ _ _)
   obtain ⟨middle,keyCall⟩ := prepare_key (atKey.region o) back.pc (o.align .random) back.live code
   have gen := nonce.next
   rw [BitVec.add_assoc] at gen
   obtain ⟨v,_,_,rest,second,arrived,returned,key⟩ := draw_segment (n := 6) o g atKey gen
-    middle rfl keyCall (sendKey_platform _ _ _ _)
+    middle rfl keyCall (sendKey_platform _ _ _ _) (sendKey_ambient _ _ _ _)
   exact ⟨t,v,_,path.append rest,
     .cons (.body rfl) (.cons first
       (.cons (.body rfl) (.cons second .nil))),arrived,returned,nonce,key⟩
@@ -59,18 +59,19 @@ theorem probe_segment (o : Origin c initial) (g : MaterialGrants c initial)
   have step := o.body (n := 9) pre rfl
   have atMsg : Arrived c initial (probeHeader p c.base l.scratch.base v) :=
     ⟨arrived.reach.extend (Chain.single step),
-     arrived.resident.advance (probeHeader_platform p _ _ _) kept⟩
+     arrived.resident.advance (probeHeader_platform p _ _ _) kept
+       (fun ram => probeHeader_ambient p _ _ _ ram.probe)⟩
   have gen := generator_preserved o.v key.next frame.state
   rw [BitVec.add_assoc] at gen
   obtain ⟨body,call⟩ := prepare_probe (atMsg.region o) pc (o.align .random) live buf code
   obtain ⟨u,_,_,send,obs,ready,ret,message⟩ := draw_segment (n := 4) o g.toDrawGrants atMsg gen
-    body rfl call (sendProbe_platform _ _ _ _)
+    body rfl call (sendProbe_platform _ _ _ _) (sendProbe_ambient _ _ _ _)
   have prepared := probe_prepared o.v miss atSlot.front nonce key frame words message
   obtain ⟨last,cur,live,args,same,keep⟩ := join_miss o.v code miss ret.live
     (ret.probe.trans buf) (ready.region o) ret.pc
   have finish := o.body (n := 4) last rfl
   have path := draws.append (.next step (send.append (Chain.single finish)))
-  have resident := ready.resident.advance (unmatched_platform _ _ _ _) keep
+  have resident := ready.resident.advance (unmatched_platform _ _ _ _) keep (fun _ => unmatched_ambient _ _ _ _)
   rw [o.a]
   exact ⟨_,_,path,record.append (.cons (.body rfl) (.cons (.body rfl)
     (.cons obs (.cons (.body rfl) .nil)))),

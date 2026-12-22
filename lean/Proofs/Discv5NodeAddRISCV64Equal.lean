@@ -178,7 +178,7 @@ private theorem compare_framed_safe {p : Placement} {s t u : Machine} {base : Ad
     SafeReplay p s base t (trace.map (fun e => findAccess (Discv5.NodeFind.RISCV64.childAccess e))) u := by
   induction run with
   | done => exact .done ⟨stack_at_depth entry (n := 144) (by decide) sp,frame⟩
-  | next actual preserves rest ih =>
+  | next actual preserves _ rest ih =>
     have after := equal_frame frame preserves
     have stack := (preserves.registers .x2 rfl).trans sp
     have one := SafeReplay.singleton

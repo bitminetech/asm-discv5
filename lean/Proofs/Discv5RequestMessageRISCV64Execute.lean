@@ -28,12 +28,13 @@ theorem Frame.saved {p : Placement} {s t : Machine} (frame : Frame p s t) (i : N
   | some actual => exact ⟨actual, rfl⟩
 
 theorem Frame.refl (placement : Placement) (s : Machine) : Frame placement s s :=
-  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl, fun _ _ h => h⟩
+  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl, fun _ _ h => h, fun _ h => h⟩
 
 theorem Frame.put {p : Placement} {s t : Machine} (frame : Frame p s t)
     (r : Register) (value : RegisterType r) (canWrite : volatile r = true) :
     Frame p s (put t r value) := by
-  refine ⟨⟨frame.stable.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.stable.2⟩, frame.outside, ?_⟩
+  refine ⟨⟨frame.stable.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.stable.2⟩, frame.outside, ?_,
+    Discv5.RISCV64.RegistersPresent.write frame.slots r value⟩
   · intro other unchanged
     apply read_put_other
     intro equal
@@ -64,7 +65,7 @@ theorem Frame.patch {p : Placement} {s t : Machine} {base addr data : Address}
       have one : Kept start (patchRAM start (p.physical addr + BitVec.ofNat 64 i)
           ((data >>> (8 * i)).setWidth 8)) := ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
       exact one.trans (ih _)
-  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_, ?_⟩
+  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_, ?_, frame.slots⟩
   · intro phys outside
     have same := patch_word_outside (s := t) (physical := p.physical addr) (value := data) (addr := phys)
       (fun i hi equal => outside ⟨addr + BitVec.ofNat 64 i, ⟨stack s, by simp [owned], span i hi⟩, equal.trans (back i hi).symm⟩)

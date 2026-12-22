@@ -23,7 +23,8 @@ open PacketEncode (SameBytes)
 
 inductive Audit (c : Driver l i a code initial) :
     RequestsResend.Op → State → Event → State → Prop where
-  | body {s t part} (same : SameBytes s.mem t.mem l.actions) :
+  | body {s t part} (same : SameBytes s.mem t.mem l.actions)
+      (perm : ∀ q, t.mem.perm q = s.mem.perm q) :
       Audit c (.body part) s (.body (localTrace initial l part)) t
   | node {s u t j ys}
       (whereAt : Pinned l a code initial j.val (sitePC initial.pc 21) s)
@@ -71,9 +72,10 @@ variable {c : Driver l i a code initial}
 
 theorem local_step {part : Local} {post : State → Prop}
     (path : Replay initial.pc (continuation initial) s (localTrace initial l part) t)
+    (perm : ∀ q, t.mem.perm q = s.mem.perm q)
     (same : SameBytes s.mem t.mem l.actions) (done : post t) :
     Total (Step c) (Audit c) (.body part) s post := by
-  refine Total.single (Step.body path rfl) ?_ (.body same) done
+  refine Total.single (Step.body path rfl) ?_ (.body same perm) done
   intro e u other
   cases other with
   | body alt length =>

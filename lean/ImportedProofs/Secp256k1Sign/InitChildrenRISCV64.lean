@@ -19,7 +19,7 @@ variable {q : Boot g label a} {xs : History} {ys : Callees}
 
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Reseed.RISCV64 (nativeObservation)
-open Discv5.Imported.Secp256k1PublicKey.RISCV64 (Owned)
+open Discv5.Init.RISCV64.KeyCall (Owned)
 open Crypto.Baseline (BorrowScope CallAccess)
 
 def ChildSafe (g : TablePlan p) (e : Edge) (s : CPU) (m n : RegisterMachine) :

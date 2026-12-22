@@ -43,10 +43,23 @@ structure Returned (l : Layout) (initial t : Machine) : Prop where
 
 variable {c : Context p l i code} {initial t : Machine}
 
-theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s) :
+open PacketEncode.RISCV64 (Ambient)
+
+theorem return_ambient (initial start : Machine) (base : Address) (n : Nat) :
+    Ambient p start (restored initial start base n) := by
+  induction n with
+  | zero => exact .refl _ _
+  | succ n ih =>
+    have ok : NodeAdd.RISCV64.volatile (destination n) = true := by
+      match n with
+      | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | _ + 13 => rfl
+    rw [restored,restoreValue]
+    exact extend_put rfl (extend_put ok (extend_put rfl ih))
+
+theorem return_segment_ambient (h : Invocation c initial) (ready : AtReturn c initial s) :
     ∃ t es, Chain (Step c) (lastBlocks l.isa) s es t ∧
       Recorded c initial [.body (returnTrace initial c.base)] es ∧
-    t.mem = s.mem ∧ Returned l initial t ∧ Functional l i (ramView p initial) (ramView p t) := by
+    (OrdinaryStores p l initial → Ambient p initial t) ∧ t.mem = s.mem ∧ Returned l initial t ∧ Functional l i (ramView p initial) (ramView p t) := by
   have o := h.origin
   have kept := ready.arrived.resident
   have sp := ready.live.sp
@@ -59,7 +72,7 @@ theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s)
       rw [o.a,o.sp]
       exact ha
     exact o.distinct a b (.inr (.inl ((local_stack o.v).2 a inside))) hb
-  obtain ⟨t,path,frame,memory,pc,value,top,regs,result⟩ :=
+  obtain ⟨t,final,path,frame,memory,pc,value,top,regs,result⟩ :=
     return_nonce o.entry o.a o.sp distinct (ready.arrived.region o s (.refl _) rfl) ready.cur
       sp ready.live.head kept.kept.saved (h.restore ready) ready.result
   have fields : fixedRegs t = fixedRegs s := by
@@ -69,9 +82,29 @@ theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s)
       exact advance_other _ _ _ _ _ (by decide) (by decide) (by decide)
     · refine Eq.trans (saved.registers .x4 rfl) ?_
       exact advance_other _ _ _ _ _ (by decide) (by decide) (by decide)
+  have native (ram : OrdinaryStores p l initial) : Ambient p initial t := by
+    rw [final]
+    have ready : Ambient p initial (returnPtr s c.base l.header.base) :=
+      extend_data rfl (kept.ambient ram)
+    have returned := ready.trans (return_ambient initial _ c.base 13)
+    exact extend_put rfl (extend_put rfl (extend_data rfl returned))
   have step := o.body (n := 16) path rfl
   rw [o.a]
-  exact ⟨t,_,Chain.single step,.cons (.body rfl) .nil,memory,⟨pc,top,value,regs,fields.trans kept.fields⟩,result⟩
+  exact ⟨t,_,Chain.single step,.cons (.body rfl) .nil,native,memory,⟨pc,top,value,regs,fields.trans kept.fields⟩,result⟩
+
+theorem return_segment (h : Invocation c initial) (ready : AtReturn c initial s) :
+    ∃ t es, Chain (Step c) (lastBlocks l.isa) s es t ∧
+      Recorded c initial [.body (returnTrace initial c.base)] es ∧
+    t.mem = s.mem ∧ Returned l initial t ∧ Functional l i (ramView p initial) (ramView p t) := by
+  obtain ⟨t,es,path,record,_,result⟩ := return_segment_ambient h ready
+  exact ⟨t,es,path,record,result⟩
+
+theorem execution_ambient {es : List Event} (h : Invocation c initial)
+    (run : Execution c initial es t) (ram : OrdinaryStores p l initial) : Ambient p initial t := by
+  obtain ⟨_,_,start,_,ready⟩ := before_return h.origin h.prepare h.encoder h.queue
+  obtain ⟨_,_,finish,_,native,_⟩ := return_segment_ambient h ready
+  obtain ⟨rfl,rfl⟩ := execution_unique run (start.append finish)
+  exact native ram
 
 theorem run_whole (h : Invocation c initial) :
     ∃ t es, Execution c initial es t ∧

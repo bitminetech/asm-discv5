@@ -28,16 +28,20 @@ structure Resident (p : Placement) (base : Address) (l : Layout) (code : Address
     (initial s : Machine) : Prop where
   fields : fixedRegs s = fixedRegs initial
   kept : Preserved l code (ramView p (pushState p initial base 13)) (ramView p s)
+  ambient : OrdinaryStores p l initial → PacketEncode.RISCV64.Ambient p initial s
 
 theorem Resident.advance (h : Resident p base l code initial s)
     (fields : fixedRegs t = fixedRegs s)
-    (keep : Preserved l code (ramView p s) (ramView p t)) : Resident p base l code initial t :=
-  ⟨fields.trans h.fields,h.kept.trans keep⟩
+    (keep : Preserved l code (ramView p s) (ramView p t))
+    (native : OrdinaryStores p l initial → PacketEncode.RISCV64.Ambient p s t) :
+    Resident p base l code initial t :=
+  ⟨fields.trans h.fields,h.kept.trans keep,fun ram => (h.ambient ram).trans (native ram)⟩
 
 theorem Resident.unchanged (h : Resident p base l code initial s)
     (fields : fixedRegs t = fixedRegs s)
-    (same : (ramView p t) = (ramView p s)) : Resident p base l code initial t :=
-  ⟨fields.trans h.fields,by rw [same]; exact h.kept⟩
+    (same : (ramView p t) = (ramView p s))
+    (native : PacketEncode.RISCV64.Ambient p s t) : Resident p base l code initial t :=
+  ⟨fields.trans h.fields,(by rw [same]; exact h.kept),fun ram => (h.ambient ram).trans native⟩
 
 theorem Resident.loaded (h : Resident p base l code initial s)
     (entry : SaveEntry p initial base)

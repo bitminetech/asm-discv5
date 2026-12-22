@@ -115,6 +115,7 @@ structure SealPlacement (base : BitVec 64) (machine : Machine) (cpu : Crypto.RIS
   outputAccess : Writable cpu.mem (outputBuffer cpu 1304)
   stackAccess : Writable cpu.mem (callStack cpu)
   constantAccess : Readable cpu.mem (constantRegion (aesBase base))
+  constantAligned : (constantRegion (aesBase base)).base.toNat % 8 = 2
   keyAligned : (cpu.reg 10#5).toNat % 8 = 0
   ivAligned : (cpu.reg 11#5).toNat % 8 = 0
   inputAligned : (cpu.reg 12#5).toNat % 8 = 0
@@ -195,6 +196,7 @@ theorem seal_call {machine : Machine} {cpu : Crypto.RISCV64.CPU} (valid : l.Vali
     outputAccess := platform.outputAccess
     stackAccess := platform.stackAccess
     constantAccess := platform.constantAccess
+    constantAligned := platform.constantAligned
     keyAligned := platform.keyAligned
     ivAligned := platform.ivAligned
     inputAligned := platform.inputAligned

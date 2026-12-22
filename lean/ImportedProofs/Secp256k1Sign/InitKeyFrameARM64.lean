@@ -7,7 +7,7 @@ open Arm64 Crypto.ARM64.Imported
 open Discv5.Baseline (Address)
 open Discv5.RecordBuild (stateAt)
 open EthLibIdentity.Cryptography.Secp256k1 (Fn)
-open Discv5.Imported.Secp256k1PublicKey.ARM64
+open Crypto.Secp256k1.PublicKey.ARM64 (borrowScope)
 
 set_option maxRecDepth 37000
 set_option maxHeartbeats 2800000
@@ -27,7 +27,7 @@ theorem KeySite.returned {tr} (h : KeySite f s)
   intro i hi lo
   obtain ⟨stack,dest⟩ := key_space (delta := 64) (depth := 1312) low high lo hi
   let q := f.stage + BitVec.ofNat 64 i
-  have space : ¬(cpuCallScope p (invoke l f .publicKey s)).exclusive q := by
+  have space : ¬(borrowScope p (invoke l f .publicKey s)).exclusive q := by
     change ¬ ((Crypto.HMACSHA256.stackRegion s.sp 1312).Contains q ∨
       (⟨s.readReg64 .x1,33⟩ : Crypto.Baseline.Region).Contains q)
     rw [h.sitePC.stack,h.dst]

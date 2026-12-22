@@ -92,6 +92,6 @@ theorem begin_run (o : Origin c initial) :
   obtain ⟨run,cur,live,opened⟩ := opening o.entry o.v o.a o.sp o.sep o.input o.work o.peer o.ep
     o.distinct o.map o.access o.store
   have step := o.body (n := 20) run rfl
-  exact ⟨step,⟨⟨_,_,Chain.single step⟩,firstState_platform p c.base initial l,opened.kept⟩,cur,live,opened⟩
+  exact ⟨step,⟨⟨_,_,Chain.single step⟩,firstState_platform p c.base initial l,opened.kept,firstState_ambient p c.base initial l⟩,cur,live,opened⟩
 
 end Discv5.SendMessage.RISCV64

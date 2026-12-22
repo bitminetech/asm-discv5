@@ -16,20 +16,44 @@ open Discv5.Bucket.ARM64 (pushed offset_in savedBytes saved_length stack)
 
 variable {initial t : State}
 
+theorem byte_perm (m : Memory) (p a : Address) (b : BitVec 8) :
+    (m.write8 p b).perm a = m.perm a := by
+  by_cases eq : a = p
+  · subst a
+    simp only [Memory.perm, Memory.write8, Memory.rawPerm]
+    cases m.cells p with
+    | none => rfl
+    | some cell =>
+      obtain ⟨permission, _⟩ := cell
+      cases permission <;> rfl
+  · simp [Memory.perm, Memory.rawPerm, Memory.write8, eq]
+
+theorem word_perm (m : Memory) (p val q : Address) :
+    (m.write64 p val).perm q = m.perm q := by
+  simp only [Memory.write64, byte_perm]
+
+theorem update_perm (s : State) (r : BitVec 5) (x pc q : Address) :
+    (update s r x pc).mem.perm q = s.mem.perm q := rfl
+
+theorem put_perm (s : State) (pc a x q : Address) :
+    (putWord s pc a x).mem.perm q = s.mem.perm q := word_perm _ _ _ _
+
 structure Resident (l : Layout) (code : Address → Prop)
     (initial s : State) : Prop where
   fields : fixedRegs s = fixedRegs initial
   kept : Preserved l code (pushed initial 6).mem s.mem
+  perm : ∀ q, code q → s.mem.perm q = initial.mem.perm q
 
 theorem Resident.advance (h : Resident l code initial s)
     (fields : fixedRegs t = fixedRegs s)
-    (keep : Preserved l code s.mem t.mem) : Resident l code initial t :=
-  ⟨fields.trans h.fields,h.kept.trans keep⟩
+    (keep : Preserved l code s.mem t.mem)
+    (rights : ∀ q, code q → t.mem.perm q = s.mem.perm q) : Resident l code initial t :=
+  ⟨fields.trans h.fields,h.kept.trans keep,fun q hit => (rights q hit).trans (h.perm q hit)⟩
 
 theorem Resident.unchanged (h : Resident l code initial s)
     (fields : fixedRegs t = fixedRegs s)
     (same : t.mem = s.mem) : Resident l code initial t :=
-  ⟨fields.trans h.fields,by rw [same]; exact h.kept⟩
+  ⟨fields.trans h.fields,by rw [same]; exact h.kept,by rw [same]; exact h.perm⟩
 
 theorem Resident.loaded (h : Resident l code initial s)
     (entry : SaveEntry initial)

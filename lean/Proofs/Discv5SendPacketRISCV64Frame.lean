@@ -1,4 +1,5 @@
 import Proofs.Discv5SendPacketRISCV64Fetch
+import Proofs.Discv5ZeroRISCV64Presence
 
 namespace Discv5.SendPacket.RISCV64
 
@@ -14,6 +15,7 @@ def OwnsPhysical (p : Placement) (s : Machine) (physical : Address) : Prop :=
 structure Frame (p : Placement) (s t : Machine) : Prop where
   stable : Stable p s t
   outside : ∀ physical, ¬ OwnsPhysical p s physical → t.mem[physical.toNat]? = s.mem[physical.toNat]?
+  present : Discv5.RISCV64.RegisterSlots s t
 
 theorem Kept.refl (s : Machine) : Kept s s :=
   ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
@@ -24,12 +26,13 @@ theorem Kept.trans {a b c : Machine} (ab : Kept a b) (bc : Kept b c) : Kept a c 
     bc.choices.trans ab.choices⟩
 
 theorem Frame.refl (placement : Placement) (s : Machine) : Frame placement s s :=
-  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl⟩
+  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl, .refl s⟩
 
 theorem Frame.put {p : Placement} {s t : Machine} (frame : Frame p s t)
     (r : Register) (value : RegisterType r) (canWrite : volatile r = true) :
     Frame p s (put t r value) := by
-  refine ⟨⟨frame.stable.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.stable.2⟩, frame.outside⟩
+  refine ⟨⟨frame.stable.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.stable.2⟩, frame.outside,
+    frame.present.write r value⟩
   intro other unchanged
   apply read_put_other
   intro equal
@@ -51,7 +54,7 @@ theorem Frame.writeWord {p : Placement} {s t : Machine} {actual : Nat} {base add
       have one : Kept start (patchRAM start (p.physical addr + BitVec.ofNat 64 i)
           ((data >>> (8 * i)).setWidth 8)) := ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
       exact one.trans (ih _)
-  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_⟩
+  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_, frame.present⟩
   intro phys outside
   have same := patch_word_outside (s := t) (physical := p.physical addr) (value := data) (addr := phys)
     (fun i hi equal => outside ⟨addr + BitVec.ofNat 64 i, owned i hi, equal.trans (back i hi).symm⟩)

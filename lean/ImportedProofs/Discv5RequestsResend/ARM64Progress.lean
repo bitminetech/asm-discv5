@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5SendMessage.ARM64Resident
 import ImportedProofs.Discv5RequestsResend.ARM64Invariant
 namespace Discv5.RequestsResend.ARM64
 open RequestDispatch
@@ -21,15 +22,23 @@ variable {j : Fin 32}
 
 variable {c : Driver l i a code initial}
 
+private theorem saved_permissions (m : Memory) (addr q : Address) (bytes : List (BitVec 8)) :
+    (m.writeBytes addr bytes).perm q = m.perm q := by
+  induction bytes generalizing m addr with
+  | nil => rfl
+  | cons b bs ih =>
+    rw [Memory.writeBytes,ih,SendMessage.ARM64.byte_perm]
+
 theorem enter_rule (o : Start l i a code initial) :
     Total (Step c) (Audit c) (.body .enter) initial (Inv l i a code initial (.inspect 0)) :=
-  local_step o.path (save_stable o.space o.boot_save).actions ⟨o.head,o.origin⟩
+  local_step o.path (fun q => saved_permissions initial.mem (stack initial).base q (savedBytes initial 6))
+    (save_stable o.space o.boot_save).actions ⟨o.head,o.origin⟩
 
 theorem advance_rule (o : Start l i a code initial)
     (w : Inv l i a code initial (.next j) s) (guard : Guard initial s) :
     Total (Step c) (Audit c) (.body .advance) s (Inv l i a code initial (.inspect (j.val+1))) := by
   obtain ⟨path,pins⟩ := Searching.next_slot w.1 o guard
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩ ⟨pins,w.2⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩ ⟨pins,w.2⟩
 
 theorem leave_rule (o : Start l i a code initial)
     (w : Inv l i a code initial (.inspect 32) s) (guard : Guard initial s)
@@ -37,6 +46,7 @@ theorem leave_rule (o : Start l i a code initial)
     Total (Step c) (Audit c) (.body .leave) s (Inv l i a code initial (.done)) := by
   obtain ⟨v,path,mem,abi⟩ := exit_exit o w.1 guard host
   apply local_step path
+  · rw [mem]; exact fun _ => rfl
   · rw [mem]
     exact ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
   refine ⟨abi,?_⟩
@@ -54,7 +64,7 @@ theorem idle_rule (o : Start l i a code initial)
   have go : markerTarget (marker initial.mem l j.val) = 45 := by
     simp [markerTarget,markerJump]; exact cond
   rw [go] at pins
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
     ⟨pins,w.2.skip no⟩
 
 theorem waiting_rule (o : Start l i a code initial)
@@ -67,7 +77,7 @@ theorem waiting_rule (o : Start l i a code initial)
   have go : markerTarget (marker initial.mem l j.val) = 21 := by
     rw [cond]; rfl
   rw [go] at pins
-  exact local_step path ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
+  exact local_step path (fun _ => rfl) ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
     ⟨pins,w.2⟩
 
 

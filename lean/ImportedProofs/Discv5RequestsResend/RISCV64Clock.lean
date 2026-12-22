@@ -35,6 +35,8 @@ variable {c : Driver p base l i a code initial}
 
 open Discv5.Bucket.RISCV64 (OrdinaryWordWrite)
 
+open SendMessage.RISCV64 (extend_put extend_data extend_word)
+
 theorem Pinned.deadline {now : Address} (o : Start p base l i a code initial)
     (h : Pinned p base l a code initial j.val (sitePC base 46) s)
     (guard : Guard p base initial s)
@@ -58,7 +60,8 @@ theorem Pinned.deadline {now : Address} (o : Start p base l i a code initial)
       apply Carry.advance _ _ _ _ (by decide)
       apply Carry.advance _ _ _ _ (by decide)
       exact .refl _
-    apply h.carry _ _ loan
+    apply h.carry _ _ loan (fun ram => extend_put rfl (extend_word (ram.deadline j)
+      (extend_put rfl (extend_data rfl (extend_data rfl (.refl _ _))))))
     · exact regs.store (fallPC base 48) rfl
     · rw [← pc_add base 48 49 (BitVec.ofNat 64 (siteAt 48).encoding.width) rfl]; exact read_put _ _ _
 

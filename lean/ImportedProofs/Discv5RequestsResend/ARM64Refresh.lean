@@ -31,7 +31,7 @@ theorem refresh_rule (o : Start l i a code initial)
   have same := (edit.protected o.space (inside_table o.space.valid j.isLt)).queue
   have source := selected.source o
   have area : Space l ((issue l initial.mem a i j).input) code := selected.round.scan.space.packet source.2.valid
-  exact local_step path same ⟨pins,selected.round.emit selected.chosen (RequestsResend.update area receipt patch)⟩
+  exact local_step path (fun q => SendMessage.ARM64.word_perm s.mem _ _ q) same ⟨pins,selected.round.emit selected.chosen (RequestsResend.update area receipt patch)⟩
 
 
 end Discv5.RequestsResend.ARM64

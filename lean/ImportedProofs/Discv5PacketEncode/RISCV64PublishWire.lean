@@ -66,18 +66,19 @@ theorem publish_wire {origin s : RegisterMachine} {linked : LinkedImage} {p : Pl
     ∃ tr out, PublicationRun linked p base stop l f i a text peer tick s tr out ∧
       AtBody linked p base stop l f i a text 156 out ∧ CipherState p text origin out ∧
       ReturnFrame l f text (ramView p s) (ramView p out) ∧ Outputs (ramView p out) l i a ∧
-      fixedRegs out = fixedRegs s := by
-  obtain ⟨events,m,mask,stable,_,resume,_,frame,masked⟩ :=
+      fixedRegs out = fixedRegs s ∧ Discv5.Reseed.RISCV64.NativeEffects s out := by
+  obtain ⟨events,m,mask,stable,maskEffects,_,resume,_,frame,masked⟩ :=
     mask_stage w arch sizes host current peer tick initial prior
   obtain ⟨iv,b,header,c,branch,t,ivRun,headerRun,path,ambient,same,decision⟩ :=
     between_ciphers copy w sizes arch resume masked
+  have beforeBranch := maskEffects.trans ⟨ambient.output,ambient.tags,ambient.choice,ambient.cycles⟩
   have there := stable.advance ambient same
   have preserved := frame.toReturnFrame.join same
   rcases decision with ⟨challenge,last,published⟩ | ⟨used,atCall,tail,ready⟩
   · exact ⟨⟨events,iv,header,branch,none⟩,t,
       ⟨m,b,c,t,mask,ivRun,headerRun,path,.inl ⟨challenge,rfl,rfl⟩⟩,
-      last,there,preserved,published,ambient.fixed.trans mask.fixed⟩
-  · obtain ⟨auth,u,run,returned,encoded,atCopy,dst,_,kept,packet⟩ :=
+      last,there,preserved,published,ambient.fixed.trans mask.fixed,beforeBranch⟩
+  · obtain ⟨auth,u,run,returned,sealEffects,encoded,atCopy,dst,_,kept,packet⟩ :=
       seal_stage w arch sizes host there peer (tick + events.length) atCall tail ready used
     let addr := Segment.sealedBody.dst l f i a
     have setup : Preparing u (tailSource2 u base addr f.workingSP) := .arg11 (.arg10 .start _ _) _ _
@@ -90,6 +91,7 @@ theorem publish_wire {origin s : RegisterMachine} {linked : LinkedImage} {p : Pl
       ⟨m,b,c,t,mask,ivRun,headerRun,path,.inr ⟨used,auth,block,u,rfl,run,write⟩⟩,
       last,returned.advance live endFrame.toReturnFrame,
       (preserved.join kept.toReturnFrame).join endFrame.toReturnFrame,published,
-      live.fixed.trans (run.fixed.trans (ambient.fixed.trans mask.fixed))⟩
+      live.fixed.trans (run.fixed.trans (ambient.fixed.trans mask.fixed)),
+      (beforeBranch.trans sealEffects).trans ⟨live.output,live.tags,live.choice,live.cycles⟩⟩
 
 end Discv5.PacketEncode.RISCV64

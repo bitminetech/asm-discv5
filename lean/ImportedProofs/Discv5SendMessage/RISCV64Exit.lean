@@ -61,7 +61,10 @@ theorem return_nonce (entry : SaveEntry p initial base)
     (same : SameBytes (ramView p (pushState p initial base 13)) (ramView p s) l.savedArea)
     (platform : ExitPlatform p initial (returnPtr s base l.header.base) base)
     (result : Functional l i (ramView p initial) (ramView p s)) :
-    ∃ t, BodyReplay base (link initial) s (returnTrace initial base) t ∧
+    ∃ t, t = Bucket.RISCV64.advance (Bucket.RISCV64.advanceData
+      (restored initial (returnPtr s base l.header.base) base 13) (base+314#64) .x2
+      (stackPointer initial)) (link initial) ∧
+      BodyReplay base (link initial) s (returnTrace initial base) t ∧
       Frame p (returnPtr s base l.header.base) t ∧ t.mem = s.mem ∧
       t.regs.get? .PC = some (link initial) ∧ t.regs.get? .x10 = some l.nonce.base ∧
       t.regs.get? .x2 = initial.regs.get? .x2 ∧ (∀ j < 13, savedGpr t j = savedGpr initial j) ∧
@@ -72,7 +75,7 @@ theorem return_nonce (entry : SaveEntry p initial base)
     unfold returnPtr
     rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]
     exact sp
-  obtain ⟨t,tail,frame,mem,exitPC,ret,stackReg,regs⟩ := finish entry post next ptr
+  obtain ⟨t,final,tail,frame,mem,exitPC,ret,stackReg,regs⟩ := finish entry post next ptr
   change t.mem = s.mem at mem
   rw [value] at ret
   change t.regs.get? .x10 = some (l.header.base+16#64) at ret
@@ -80,6 +83,6 @@ theorem return_nonce (entry : SaveEntry p initial base)
   have eq : ramView p t = ramView p s := by
     unfold ramView view
     rw [mem]
-  exact ⟨t,step.append tail,frame,mem,exitPC,ret,stackReg,regs,by rw [eq]; exact result⟩
+  exact ⟨t,final,step.append tail,frame,mem,exitPC,ret,stackReg,regs,by rw [eq]; exact result⟩
 
 end Discv5.SendMessage.RISCV64

@@ -50,7 +50,7 @@ theorem bounds (o : Start l i a code initial) {xs es} (run : Chain (Audit c) xs 
   | cons one _ ih =>
     obtain ⟨ks,tail,le⟩ := ih
     cases one with
-    | @body _ _ part _ =>
+    | @body _ _ part _ _ =>
       exact ⟨(localTrace initial l part).length :: ks,.cons rfl tail,Nat.add_le_add (le_refl _) le⟩
     | @node _ u _ j ys h argEq en run _ =>
       subst u

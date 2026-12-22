@@ -47,11 +47,11 @@ theorem leave_rule (o : Start p base l i a code initial)
     (w : Inv p base l i a code initial (.inspect 32) s) (guard : Guard p base initial s)
     (host : ExitPlatform p initial s base) :
     Total (Step c) (Audit c) (.body .leave) s (Inv p base l i a code initial (.done)) := by
-  obtain ⟨v,path,mem,abi⟩ := exit_exit o w.1 guard host
+  obtain ⟨v,path,mem,abi,native⟩ := exit_exit o w.1 guard host
   apply local_step path
   · rw [mem]
     exact ⟨(save_stable o.space o.boot_save).actions.valid,fun _ _ => rfl⟩
-  refine ⟨abi,?_⟩
+  refine ⟨abi,?_,native⟩
   rw [mem]
   exact w.2
 

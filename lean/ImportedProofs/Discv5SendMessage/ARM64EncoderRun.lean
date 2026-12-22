@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5SendMessage.ARM64EncoderPermissions
 import ImportedProofs.Discv5SendMessage.ARM64Loader
 
 namespace Discv5.SendMessage.ARM64
@@ -44,8 +45,13 @@ theorem encoder_segment (o : Origin c initial) (g : EncoderGrants c initial) (h 
   have step := Step.encode (c := c) entry exec
   have path := Chain.next first (Chain.single step)
   have fields := restored.2.2.2.2.trans (encodeStart_platform initial.pc l s)
+  have permissions (q : Address) (hit : code q) : t.mem.perm q = s.mem.perm q := by
+    rw [exec.text_permissions entry _root_.ARM64.discv5_copy.equal
+      _root_.ARM64.discv5_store_be.equal q (.inl hit)]
+    change (outputHeader initial.pc l.scratch.base s).mem.perm q = _
+    simp only [outputHeader,put_perm,update_perm]
   have arrived : Arrived c initial t :=
-    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fields keep⟩
+    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fields keep permissions⟩
   have live := encode_live h.live restored stack
   obtain ⟨last,cur,alive,result,unchanged⟩ := check_status live dispatch reg
     o.entry (arrived.cursor o pc active)

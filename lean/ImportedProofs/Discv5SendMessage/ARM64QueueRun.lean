@@ -32,13 +32,22 @@ theorem queued (o : Origin c initial) (g : QueueGrants c initial) (h : Checked c
   obtain ⟨run,call,args⟩ := stage_send o.entry h.cur h.live code
   have head := o.body (n := 3) run rfl
   have grant := g.host (h.arrived.reach.extend (Chain.single head)) call
-  obtain ⟨entry,t,trace,done,_,back,result,kept,_⟩ :=
+  obtain ⟨entry,t,trace,done,_,back,result,kept,sent⟩ :=
     execute_queue o.v o.sep o.a o.udp input encoded call args grant
   have step : Step c .send _ (.send trace) t := .send entry done
   have path := Chain.next head (Chain.single step)
   have fixed := (queue_fixed entry done).trans (sendSend_platform _ _)
+  have permissions (q : Address) (hit : code q) : t.mem.perm q = s.mem.perm q := by
+    have after := encoded.extend o.v (call_stack o.v o.sep call.memory).1
+    have ok := after.ready rfl
+    have shape := queue_args o.v o.udp after.queue ok args.1 args.2
+    have away := fun z => (o.sep.text q hit).1 ((Layout.frame_stack o.v).2 q
+      (queue_stack o.v o.a call.sp q z).1)
+    unfold Memory.perm
+    rw [queue_cell o.v shape ok sent q away (fun z => o.sep q hit (.inr (.inr (.inr z))))]
+    rfl
   have arrived : Arrived c initial t :=
-    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fixed kept⟩
+    ⟨h.arrived.reach.extend path,h.arrived.resident.advance fixed kept permissions⟩
   exact ⟨t,_,path,.cons (.body rfl) (.cons (.send call args encoded step) .nil),
     arrived,arrived.cursor o back.pc back.running,back.live,result⟩
 

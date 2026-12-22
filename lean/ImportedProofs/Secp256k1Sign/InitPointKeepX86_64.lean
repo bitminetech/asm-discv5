@@ -33,8 +33,8 @@ theorem SecretSite.outside {g : CopyLoan p .secret s} {xs} (h : SecretSite f s d
 
 def OutsidePoint (p : LeafPlan f) (u : Cpu) (q : Address) (n : Nat) :=
   ∀ i < n, let b := q + BitVec.ofNat 64 i
-           ¬ (Discv5.Imported.Secp256k1Decompress.X86_64.stack (invoke p.link f .decompress (atExpand u))).Contains b ∧
-           ¬ (Discv5.Imported.Secp256k1Decompress.X86_64.output (invoke p.link f .decompress (atExpand u))).Contains b
+           ¬ (Crypto.Secp256k1.Decompress.X86_64.stackBuffer (invoke p.link f .decompress (atExpand u))).Contains b ∧
+           ¬ (Crypto.Secp256k1.Decompress.X86_64.outputBuffer (invoke p.link f .decompress (atExpand u))).Contains b
 
 theorem PointRun.kept (h : PointRun p s u v a d tr) (stage : OutsideStage p q n)
     (away : OutsidePoint p u q n) :
@@ -47,8 +47,10 @@ theorem PointRun.kept (h : PointRun p s u v a d tr) (stage : OutsideStage p q n)
   intro i hi
   have prior := h.initial.outside move stage i hi
   obtain ⟨st,dst⟩ := away i hi
-  obtain ⟨_,post⟩ := run.post
-  exact (post.frame _ st dst).trans
-    ((h.site.sitePC.push_keeps (l := p.link) stage.link i hi).trans prior)
+  have post := run.post
+  have preserved := post.frame (q + BitVec.ofNat 64 i) st dst
+  simp only [Crypto.X86_64.byteView_read] at preserved
+  apply Eq.trans _ ((h.site.sitePC.push_keeps (l := p.link) stage.link i hi).trans prior)
+  exact preserved
 
 end Discv5.Init.X86_64

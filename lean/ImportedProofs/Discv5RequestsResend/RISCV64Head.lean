@@ -67,9 +67,17 @@ theorem boot_known (o : Start p base l i a code initial) : Known (boot p base in
   iterate 7 refine Known.advance ?_ _ _ _
   exact initial_known o
 
+open SendMessage.RISCV64 (extend_data push_ambient)
+
+theorem boot_ambient (ram : ResendStores p l initial) :
+    PacketEncode.RISCV64.Ambient p initial (boot p base initial l a) := by
+  unfold boot first table setupCall
+  exact extend_data rfl (extend_data rfl (extend_data rfl (extend_data rfl
+    (extend_data rfl (extend_data rfl (extend_data rfl (push_ambient ram.spill)))))))
+
 theorem Start.head (o : Start p base l i a code initial) :
     Searching p base l a code initial 0 (sitePC base 21) (boot p base initial l a) := by
-  refine ⟨?_,?_,?_,?_,?_,boot_known o,fun _ _ => rfl,?_,?_⟩
+  refine ⟨?_,?_,?_,?_,?_,boot_known o,(fun _ _ => rfl),?_,?_,boot_ambient⟩
   · exact read_put _ _ _
   · simp only [boot,first,table,setupCall]
     rw [advance_other _ _ _ _ _ (by decide) (by decide) (by decide)]

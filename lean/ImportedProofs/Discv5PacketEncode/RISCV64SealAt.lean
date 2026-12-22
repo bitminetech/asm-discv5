@@ -53,6 +53,7 @@ theorem seal_at_call {s child : RegisterMachine} {linked : LinkedImage} {p : Pla
       ∀ peers : List (Option (PeerWrite (translation p (packetScope l f text).protected (packetScope l f text).exclusive) ordinary)), peers.length = events.length →
         ∃ out final asts, PeerLocalPath (translation p (packetScope l f text).protected (packetScope l f text).exclusive) ordinary child peers asts final ∧
           VirtualState (translation p (packetScope l f text).protected (packetScope l f text).exclusive) final out ∧ SystemRegistersAgree child final ∧ RAMFrame ordinary child final ∧
+          Discv5.Reseed.RISCV64.NativeEffects child final ∧
           SamePermission cpu out ∧
           CipherExit p (packetScope l f text).protected f.gcm f.ciphertext (sitePC linked base Transfer.gcm.resume) child final ∧
           EncodedByteList (ramView p final) f.ciphertext.base (cipherList i a) ∧
@@ -68,10 +69,10 @@ theorem seal_at_call {s child : RegisterMachine} {linked : LinkedImage} {p : Pla
     seal_parent site w arch sizes used (prior.child w sizes keep) rights loadedImage host platform virtual tick
   refine ⟨events,trace,bound,access,?_⟩
   intro peers ticks
-  obtain ⟨out,final,asts,path,after,system,ram,same,ret,encoded⟩ := run peers ticks
+  obtain ⟨out,final,asts,path,after,system,ram,effects,same,ret,encoded⟩ := run peers ticks
   obtain ⟨pc,stack,code,retained⟩ := seal_resume w fit mapped loaded mem sp ret
   have bytes : Retained l f text 4 (ramView p s).read8 (ramView p final).read8 := retained
-  exact ⟨out,final,asts,path,after,system,ram,same,ret,encoded,pc,code,stack,(cipher_preserved ret).1,
+  exact ⟨out,final,asts,path,after,system,ram,effects,same,ret,encoded,pc,code,stack,(cipher_preserved ret).1,
     bytes.body_frame w (by decide),prior.toPacketPrefix.retained w sizes bytes⟩
 
 end Discv5.PacketEncode.RISCV64
