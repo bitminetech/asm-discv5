@@ -29,7 +29,7 @@ def wrapperCode (s : State) : Region := ⟨s.pc, 188⟩
 
 def hashCodeRegion (s : State) : Region := ⟨hashAddress s.pc, 132⟩
 def verifyImage (layout : LinkLayout) (s : State) : Region :=
-  ⟨verifyAddress s.pc layout, 0x1418⟩
+  ⟨verifyAddress s.pc layout, 0x1420⟩
 
 def callScope (layout : LinkLayout) (s : State) : Crypto.Baseline.BorrowScope where
   shared p := (wrapperCode s).Contains p ∨ (copyCode s).Contains p ∨ (hashCodeRegion s).Contains p ∨
@@ -72,7 +72,7 @@ theorem saved_inside {layout : LinkLayout} {s : State} (entry : CallerEntry layo
   exact regionSlice_inside _ _ _ entry.stackGrant.toReadable.valid (by change 2048 + 96 ≤ 2144; decide +kernel)
 
 theorem CallerEntry.saveAccess {layout : LinkLayout} {s : State} (entry : CallerEntry layout s) :
-    Secp256k1LiftX.ARM64.SaveAccess s := by
+    SaveAccess s := by
   have small : 96 ≤ s.sp.toNat := Nat.le_trans (by decide) entry.stackSize
   have frame := stackRegion_aligned s.sp 96 entry.alignment (by decide) small
   refine ⟨beq_iff_eq.mpr (mask_aligned _ entry.alignment), mask_aligned _ frame, ?_⟩

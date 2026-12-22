@@ -7,7 +7,6 @@ open Crypto.X86_64 (Event)
 open Crypto.X86_64.Linked (LinkedReplay)
 open Crypto.X86_64.FieldReplay (fetch loaded)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
 
 set_option maxHeartbeats 2600000
 set_option maxRecDepth 30000
@@ -78,8 +77,8 @@ private theorem verify_endpoint
     xs.length = ys.length ∧ t = u := by
   refine independent_endpoint (verify_fetch s.rip) ?_ ?_ left.path right.path
     left.result.pc right.result.pc left.first right.first
-  · rintro (_ | _) <;> first | exact left.entry.executable .verify | exact left.entry.executable _
-  · rintro (_ | _) <;> first | exact left.entry.code .verify | exact left.entry.code _
+  · exact fun r => ⟨(left.entry.toAccess.code_authority r).code,left.entry.separate⟩
+  · exact left.entry.code
 
 theorem Atom.unique {op : Operation}
     (left : Atom base layout v s op n t) (right : Atom base layout v s op m u) :
@@ -112,7 +111,7 @@ theorem Atom.unique {op : Operation}
     obtain ⟨rfl,rfl⟩ := h.execution.unique k.execution
     exact ⟨rfl,rfl⟩
   · rename_i h _ _ k
-    exact independent_endpoint (point_fetch s.rip) h.entry.executable h.entry.code
+    exact independent_endpoint (point_fetch s.rip) h.entry.invocation.access h.entry.invocation.code
       h.path k.path h.result.pc k.result.pc h.first k.first
   · exact verify_endpoint (by assumption) (by assumption)
 

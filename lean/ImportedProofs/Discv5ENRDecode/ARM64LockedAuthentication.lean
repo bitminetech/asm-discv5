@@ -31,7 +31,7 @@ theorem lockedAuthenticationInputs {base target encoded table out stack off wire
     (shape : acceptedPrefix wire rows)
     (decoded : EthLib.Networking.Enr.decode wire = .ok record)
     (keyBytes : publishedKeyBytes s.mem out.base = key.data.toList)
-    (serial : Discv5.Imported.Secp256k1Decompress.ARM64.SerialResult
+    (serial : Expand.SerialResult
       (decompressEntry base target (requiredKeysGate base s)) point)
     (nodeHash : Discv5.Hash.ARM64.SerialResult (target .hash) calls
       (pointHashEntry base target (decompressReturnGate base point)) node)
@@ -41,7 +41,7 @@ theorem lockedAuthenticationInputs {base target encoded table out stack off wire
       (contentHashEntry base target rebuilt) ready) :
     ∃ content, encode record.content = .ok content ∧
       ((Discv5.Imported.Secp256k1Verify.reference
-        (Discv5.Imported.Secp256k1Verify.ARM64.entryInput (verifyEntry base target ready)) = .checked true) ↔
+        (Check.entryInput (verifyEntry base target ready)) = .checked true) ↔
         verifySignature key.data.toList (keccak256 content).toArray.toList record.signature.data.toList) := by
   have nodeRegs := afterPointHashRegisters serial nodeHash
   have signedRegs := nodeRegs.trans (afterSignatureRegisters signature)
@@ -95,7 +95,7 @@ theorem finishedAuthenticationBytes {base target encoded table out stack off wir
     (decoded : EthLib.Networking.Enr.decode wire = .ok record)
     (keyBytes : publishedKeyBytes s.mem out.base = key.data.toList)
     (accepted : decompressKey key.data.toList = some xy)
-    (serial : Discv5.Imported.Secp256k1Decompress.ARM64.SerialResult
+    (serial : Expand.SerialResult
       (decompressEntry base target (requiredKeysGate base s)) point)
     (nodeHash : Discv5.Hash.ARM64.SerialResult (target .hash) calls
       (pointHashEntry base target (decompressReturnGate base point)) node)
@@ -103,9 +103,9 @@ theorem finishedAuthenticationBytes {base target encoded table out stack off wir
     (reconstruction : ContentRebuilt base target signed rebuilt)
     (contentHash : Discv5.Hash.ARM64.SerialResult (target .hash) calls
       (contentHashEntry base target rebuilt) ready)
-    (verifier : Discv5.Imported.Secp256k1Verify.ARM64.Returned (verifyEntry base target ready) checked
+    (verifier : Check.Returned (verifyEntry base target ready) checked
       (Discv5.Imported.Secp256k1Verify.reference
-        (Discv5.Imported.Secp256k1Verify.ARM64.entryInput (verifyEntry base target ready)))) :
+        (Check.entryInput (verifyEntry base target ready)))) :
     memoryBytes32 checked.mem out.base = (keccak256 ⟨xy.toArray⟩).map UInt8.toBitVec ∧
       publishedKeyBytes checked.mem out.base = key.data.toList ∧
       (∀ a, ¬ AuthenticationScratchWrites s a → ¬ Within out.base 32 a → checked.mem.cells a =
@@ -261,7 +261,7 @@ theorem ParserContinuation.authenticationResult {base target encoded table out s
     rw [status]
     cases success : verdict
     · have reject : ¬ (Discv5.Imported.Secp256k1Verify.reference
-          (Discv5.Imported.Secp256k1Verify.ARM64.entryInput (verifyEntry base target ready)) = .checked true) := by
+          (Check.entryInput (verifyEntry base target ready)) = .checked true) := by
         intro accepted
         have contradicted : verdict = true := verification.mp accepted
         rw [success] at contradicted

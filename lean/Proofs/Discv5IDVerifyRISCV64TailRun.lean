@@ -51,12 +51,12 @@ theorem tail_run {linked : LinkLayout} {base : Addr} {s initial : CPU}
   exact ⟨final, ran, projected, stable, frame, exit_effect (statusExit s)⟩
 
 theorem tail_reference {input : Input} {entry returned : CPU}
-    (same : Secp256k1Verify.reference (Secp256k1Verify.RISCV64.nativeInput entry) = reference input)
-    (native : Secp256k1Verify.RISCV64.UserResult entry returned) :
+    (same : Supplier.RISCV64.value entry = reference input)
+    (native : Supplier.RISCV64.UserResult entry returned) :
     let final := exitState (statusExit returned)
     final.reg 10 = BitVec.ofNat 64 (status (reference input)) ∧
     match reference input with
-    | .invalidKey => ∀ p, (Secp256k1Verify.RISCV64.destination entry).Contains p →
+    | .invalidKey => ∀ p, (Supplier.RISCV64.destination entry).Contains p →
         final.mem.read8 p = entry.mem.read8 p
     | .checked valid => final.mem.read64 (entry.reg 13) = if valid then 1#64 else 0#64 := by
   obtain ⟨_, status, memory⟩ := returned_reference same native

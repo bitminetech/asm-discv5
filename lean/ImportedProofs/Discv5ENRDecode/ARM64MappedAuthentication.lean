@@ -38,7 +38,7 @@ theorem AuthenticationImages.move {base target sha keccak calls scratch out stac
   exact ⟨images.callerScratch,
     images.hash.transport images.hashStack images.hashScratch images.hashOut frame,
     images.hashStack, images.hashScratch, images.hashOut, images.header.move perm frame,
-    images.decompress.transport (cells images.decompressStack images.decompressScratch images.decompressOut),
+    images.decompress.transfer (cells images.decompressStack images.decompressScratch images.decompressOut),
     images.decompressStack, images.decompressScratch, images.decompressOut,
     images.verify.transport (cells images.verifyStack images.verifyScratch images.verifyOut),
     images.verifyStack, images.verifyScratch, images.verifyOut⟩
@@ -59,7 +59,7 @@ theorem AuthenticationMemory.grants {base target sha keccak calls encoded scratc
     AuthenticationGrants base target (target .copy) sha keccak calls initial s := by
   have source := mem.source loan cont auth parsed shape bounded
   refine ⟨fun _ => decompressGrants_atAuthentication mem.layout auth loan mem.scratchPtr mem.stackPtr
-    mem.aligned mem.capacity mem.stackMap mem.scratchMap images.decompress images.decompressStack
+    mem.aligned align mem.address mem.capacity mem.stackMap mem.scratchMap images.decompress images.decompressStack
     images.decompressScratch images.decompressOut,
     fun _ serial _ perm _ published =>
       mem.digestGrants source loan isolation images.header align serial perm published, ?_⟩
@@ -72,7 +72,7 @@ theorem AuthenticationMemory.grants {base target sha keccak calls encoded scratc
   have width := contentWithinHashCapacity (signedSource.geometry base target) bounded
   obtain ⟨values, keep⟩ := mem.verifyInputs auth loan isolation serial perm first sig copy width hash
   have frame := readyKeepsReturnFrame loan auth isolation saved serial first.serial sig copy (by omega) hash.serial
-  refine values.grants (images.verify.transport ?_) images.verifyStack images.verifyScratch frame
+  refine values.grants align (images.verify.transport ?_) images.verifyStack images.verifyScratch frame
   intro a h
   exact mem.protectedCells (t := ready) keep a (fun hit => images.verifyStack a ⟨hit, h⟩)
     (fun hit => images.verifyScratch a ⟨hit, h⟩) (fun hit => images.verifyOut a ⟨hit, h⟩)

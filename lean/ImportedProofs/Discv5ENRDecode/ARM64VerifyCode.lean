@@ -2,53 +2,58 @@ import ImportedProofs.Discv5ENRDecode.ARM64DecompressCode
 
 namespace Discv5.ENRDecode.ARM64
 
-open Arm64 Discv5.Imported
+open Arm64 Crypto.Secp256k1
+open Discv5.IDVerify.Supplier.ARM64 (images)
+open Crypto.Secp256k1.Verify.ARM64 (destination liftBase)
 
 set_option maxRecDepth 24000
 set_option maxHeartbeats 22000000
 
-theorem addCode (base : BitVec 64) (r : Secp256k1PointAdd.ARM64.Image) :
-    scalarCode (Secp256k1PointAdd.ARM64.images base r).code = true := by
-  have fixed : (Secp256k1PointAdd.ARM64.images base r).code =
-      (Secp256k1PointAdd.ARM64.images 0 r).code := by
-    cases r with
-    | wrapper => rfl
-    | child op => cases op <;> rfl
-  rw [fixed]
-  cases r with
-  | wrapper => decide +kernel
-  | child op => cases op <;> decide +kernel
+private theorem addParent : scalarCode (PointAdd.ARM64.imageAt 0 .parent).code = true := by
+  decide +kernel
 
-theorem doubleCode (base : BitVec 64) (r : Secp256k1PointDouble.ARM64.Image) :
-    scalarCode (Secp256k1PointDouble.ARM64.images base r).code = true := by
-  have fixed : (Secp256k1PointDouble.ARM64.images base r).code =
-      (Secp256k1PointDouble.ARM64.images 0 r).code := by
-    cases r with
-    | wrapper => rfl
-    | child op => cases op <;> rfl
-  rw [fixed]
+theorem addCode (base : BitVec 64) (r : PointAdd.ARM64.Routine) :
+    scalarCode (PointAdd.ARM64.imageAt base r).code = true := by
   cases r with
-  | wrapper => decide +kernel
-  | child op => cases op <;> decide +kernel
+  | parent => exact addParent
+  | field op =>
+    cases op with
+    | mul => exact liftCode 0 (.field .mul)
+    | add => exact liftCode 0 (.field .add)
+    | sub => exact liftCode 0 (.field .sub)
 
-theorem mulCode (base : BitVec 64) (r : Secp256k1PointMul.ARM64.Image) :
-    scalarCode (Secp256k1PointMul.ARM64.images base r).code = true := by
+private theorem doubleParent : scalarCode (PointDouble.ARM64.imageAt 0 .parent).code = true := by
+  decide +kernel
+
+theorem doubleCode (base : BitVec 64) (r : PointDouble.ARM64.Routine) :
+    scalarCode (PointDouble.ARM64.imageAt base r).code = true := by
+  cases r with
+  | parent => exact doubleParent
+  | field op =>
+    cases op with
+    | mul => exact liftCode 0 (.field .mul)
+    | add => exact liftCode 0 (.field .add)
+    | sub => exact liftCode 0 (.field .sub)
+
+theorem mulCode (base : BitVec 64) (r : PointMul.ARM64.Image) :
+    scalarCode (PointMul.ARM64.imageAt base r).code = true := by
+  cases r with
+  | main =>
+    change scalarCode (PointMul.ARM64.imageAt 0 .main).code = true
+    decide +kernel
+  | add op => rw [PointMul.ARM64.imageAt]; exact addCode _ op
+  | double op => rw [PointMul.ARM64.imageAt]; exact doubleCode _ op
+
+theorem verifyCode (base : BitVec 64) (r : Discv5.IDVerify.Supplier.ARM64.Image) :
+    scalarCode (images base r).code = true := by
   cases r with
   | wrapper =>
-    change scalarCode (Secp256k1PointMul.ARM64.images 0 .wrapper).code = true
+    change scalarCode (images 0 .wrapper).code = true
     decide +kernel
-  | add i => exact addCode _ i
-  | double i => exact doubleCode _ i
-
-theorem verifyCode (base : BitVec 64) (r : Secp256k1Verify.ARM64.Routine) :
-    scalarCode (Secp256k1Verify.ARM64.images base r).code = true := by
-  cases r with
-  | verify =>
-    change scalarCode (Secp256k1Verify.ARM64.images 0 .verify).code = true
-    decide +kernel
-  | lift op => exact liftCode _ op
-  | affine op => exact affineCode _ op
-  | pointMul i => exact mulCode _ i
-  | pointAdd i => exact addCode _ i
+  | lift op => exact liftCode (liftBase base) op
+  | product op => exact mulCode (base + destination .multiply) op
+  | inverse op => exact affineCode (base + destination .affine) op
+  | scalar j =>
+    exact liftCode (liftBase base) (.field .mul)
 
 end Discv5.ENRDecode.ARM64

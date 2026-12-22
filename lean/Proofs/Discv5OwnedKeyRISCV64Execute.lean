@@ -17,17 +17,24 @@ theorem Kept.trans {a b c : Machine} (ab : Kept a b) (bc : Kept b c) : Kept a c 
     bc.nondeterminism.trans ab.nondeterminism⟩
 
 theorem Frame.refl (placement : Placement) (s : Machine) : Frame placement s s :=
-  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl⟩
+  ⟨⟨.refl s, .refl _ _⟩, fun _ _ => rfl, fun _ h => h⟩
 
 theorem Frame.put {p : Placement} {s t : Machine} (frame : Frame p s t)
     (r : Register) (value : RegisterType r) (canWrite : volatile r = true) :
     Frame p s (put t r value) := by
-  refine ⟨⟨frame.stable.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.stable.2⟩, frame.outside⟩
-  intro other unchanged
-  apply read_put_other
-  intro equal
-  subst other
-  simp [canWrite] at unchanged
+  refine ⟨⟨frame.stable.1.trans ⟨?_, rfl, rfl, rfl, rfl⟩, frame.stable.2⟩, frame.outside, ?_⟩
+  · intro other unchanged
+    apply read_put_other
+    intro equal
+    subst other
+    simp [canWrite] at unchanged
+  · intro other live
+    by_cases h : other = r
+    · subst other
+      rw [read_put]
+      rfl
+    rw [read_put_other _ _ _ _ h]
+    exact frame.present _ live
 
 theorem Frame.patch {p : Placement} {s t : Machine} {base addr data : Address}
     (entry : Entry p s base) (frame : Frame p s t) (span : Span (stack s) addr 8)
@@ -44,7 +51,7 @@ theorem Frame.patch {p : Placement} {s t : Machine} {base addr data : Address}
       have one : Kept start (patchRAM start (p.physical addr + BitVec.ofNat 64 i)
           ((data >>> (8 * i)).setWidth 8)) := ⟨fun _ _ => rfl, rfl, rfl, rfl, rfl⟩
       exact one.trans (ih _)
-  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_⟩
+  refine ⟨⟨frame.stable.1.trans (kept _ _), frame.stable.2.trans ram⟩, ?_, frame.present⟩
   intro phys outside
   have same := patch_word_outside (s := t) (physical := p.physical addr) (value := data) (addr := phys)
     (fun i hi equal => outside ⟨addr + BitVec.ofNat 64 i, span i hi, equal.trans (back i hi).symm⟩)

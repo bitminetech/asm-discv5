@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1PointAffine.RISCV64.PowerEffect
 import ImportedProofs.Discv5ENRDecode.RISCV64.PointReplay
 
 namespace Discv5.ENRDecode.RISCV64
@@ -19,8 +20,9 @@ open Crypto.RISCV64.Linked (Replay)
 open Crypto.HMACSHA256.RISCV64 (allPerm_eq_of_perm within_scope)
 open Crypto.Baseline (BorrowScope CallAccess)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace only_fetch replay_frame write_event)
-open Discv5.Imported.Secp256k1Decompress.RISCV64
-  (Entry CallableEntry images scope Result stepBound stack destination fetchRegion SamePublic)
+open Expand
+  (Entry CallableEntry images scope stack destination fetchRegion SamePublic)
+open Crypto.Secp256k1.Decompress.RISCV64 (stepBound)
 
 variable {s t u : CPU} {layout : TranslatedMemory} {ram : Addr → Prop}
   {start m out : RegisterMachine} {groups : List (List Access)}
@@ -36,7 +38,7 @@ structure Path (u : CPU) (groups : List (List Access)) (t : CPU) : Prop where
   returned : t.pc = u.reg 1
 
 theorem complete (h : CallableEntry u) :
-    ∃ groups t, Path u groups t ∧ Result u t ∧ groups.length ≤ stepBound := by
+    ∃ groups t, Path u groups t ∧ Expand.Published u t ∧ groups.length ≤ stepBound := by
   obtain ⟨t, groups, replay, result, bound, access⟩ := h.serial
   exact ⟨groups, t, ⟨h, replay, access, result.pc⟩, result, bound⟩
 
@@ -46,7 +48,7 @@ theorem paired (h : CallableEntry u) (k : CallableEntry s) (same : SamePublic u 
   exact ⟨groups, a, b, ⟨h, left, owns, pc⟩, ⟨k, right, covers, next⟩⟩
 
 theorem Path.frame (h : Path u groups t) (p : Addr)
-    (away : ¬(stack u).Contains p) (outside : ¬(Discv5.Imported.Secp256k1Decompress.RISCV64.destination u).Contains p) :
+    (away : ¬(stack u).Contains p) (outside : ¬(Expand.destination u).Contains p) :
     t.mem.cells p = u.mem.cells p := by
   apply replay_frame h.replay p
   intro group inTrace a inGroup writing
@@ -60,7 +62,7 @@ private theorem no_early_return (entry : Entry u) (path : Replay (images u.pc) s
     intro step member width hit
     rcases List.mem_cons.mp member with rfl | later
     · obtain ⟨pc, _⟩ := only_fetch hit
-      have inside := entry.fetch_inside fetched
+      have inside := Expand.fetch_inside entry.imageRead.extent fetched
       rw [← pc] at inside
       exact entry.outLink inside
     · exact ih step later width hit
@@ -82,7 +84,9 @@ theorem Path.schedule (path : Path u groups t) (platform : PeerPlatform layout r
   have exec (r) : s.mem.canExec (fetchRegion u.pc r).base (fetchRegion u.pc r).bytes = true :=
     (allPerm_eq_of_perm here.perms (·.x) _ _).trans (h.fetch r)
   obtain ⟨out, ins, trace, live, effects⟩ := effectful_replay path.replay h.geometry.loaded
-    (h.geometry.executable .decompress).align exec platform here peers time
+    (fun r i hi => covered _ (.inl (.inl (h.geometry.code_within r i
+      (by change i < Crypto.Keccak256.byteLength ((images u.pc).bytes r) + 2; omega)))))
+    (h.geometry.executable .main).align exec platform here peers time
   refine ⟨out, ⟨⟨ins, trace⟩, ?_, no_early_return h.geometry path.replay, effects⟩, live⟩
   let parent : BorrowScope := ⟨layout.observed, layout.observed⟩
   have widened (group) (member : group ∈ groups) (a) (seen : a ∈ group) :

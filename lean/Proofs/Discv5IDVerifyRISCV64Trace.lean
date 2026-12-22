@@ -153,7 +153,7 @@ def VerifyReports {layout : TranslatedMemory} {ordinary : Addr → Prop} {linked
       events instructions middle ∧
     ScheduledLocal layout ordinary linked (linkedAddress linked) middle (tailPeersAt linked env callTick events.length returned)
       (TailBlock linked returned) (wrapperObservations returned (TailBlock linked returned)) final ∧
-    events.length ≤ Discv5.Imported.Secp256k1Verify.RISCV64.acceptedBound ∧
+    events.length ≤ Discv5.IDVerify.Supplier.RISCV64.acceptedBound ∧
     steps = events.length ∧
     trace = wrapperObservations hashed (Edge.verify.arguments linked) ++ edgeFetch linked .verify ++
       (events.flatten.flatMap nativeObservation) ++ wrapperObservations returned (TailBlock linked returned) ∧
@@ -246,7 +246,7 @@ theorem ReportedInvocation.race_free {layout : TranslatedMemory} {ordinary : Add
 
 def invocationBound : Nat :=
   67 + (7 * 155 + 8) + (7 * 155 + 2 + 64 + callSteps 155) +
-    Discv5.Imported.Secp256k1Verify.RISCV64.acceptedBound
+    Discv5.IDVerify.Supplier.RISCV64.acceptedBound
 
 theorem wrapper_prefix_budget (linked : LinkLayout) (child : CPU) (tick : Nat)
     (count : child.reg 11 = 155) :

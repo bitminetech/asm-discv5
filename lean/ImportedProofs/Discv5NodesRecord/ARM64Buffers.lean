@@ -77,7 +77,7 @@ theorem decoder_buffers (site : DecodeSite desc s u) (v : l.Valid) (target : l.t
       (n := 10240) word.symm (by decide)
     refine ⟨bound,?_⟩
     intro i
-    exact (d.plan.byte u.mem _ (first (0+i.val) (by omega))).trans (octets i)
+    exact (d.plan.byte u.mem _ (first (0 + i.val) (by omega))).trans (octets i)
   have align := Layout.child_alignment v
   rw [target] at align
   refine ⟨layout,input,⟨regions.scratch,(Layout.aligned v).2.2.2.2.1,by change 8 ≤ 10240; decide,cap⟩,

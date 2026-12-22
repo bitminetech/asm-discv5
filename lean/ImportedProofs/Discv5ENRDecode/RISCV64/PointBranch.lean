@@ -24,7 +24,6 @@ variable {s u v t : CPU} {linked : LinkedImage} {input : ByteList} {size : Nat} 
 
 open EthLib.Networking.Enr (Enr)
 open AES128GHASH.RV64 (octets)
-open Discv5.Imported.Secp256k1Decompress.RISCV64 (Result)
 variable {wire key : ByteArray} {record : Enr} {capacity : Nat}
 
 theorem RequiredRecord.invalid_point (r : RequiredRecord wire rows record key)
@@ -45,7 +44,7 @@ theorem RequiredRecord.invalid_point (r : RequiredRecord wire rows record key)
 
 def pointExit (linked : LinkedImage) (s : CPU) := Block.at858.out linked s
 
-theorem Point.Arguments.branch (args : Point.Arguments linked s u) (res : Result u v)
+theorem Point.Arguments.branch (args : Point.Arguments linked s u) (res : Expand.Published u v)
     (required : RequiredRecord input.bytes rows record key)
     (found : publishedKey s u.mem = key.data.toList) (state : ScanState linked s input rows v)
     (enough : 10240 ≤ size) :

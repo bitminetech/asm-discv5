@@ -31,12 +31,12 @@ theorem put_find_safe (st : PutStack l entry s) (host : PutHost l entry ret s te
   · intro i j hj
     apply (st.outside (host.separate _ (host.find.image _ (.inl ?_))).1).1
     rw [SessionFind.ARM64.sitePC,BitVec.add_assoc,← BitVec.ofNat_add]
-    exact Bucket.ARM64.offset_in host.find.callerValid (by change 4*i.val+j < 168; omega)
+    exact Bucket.ARM64.offset_in host.find.callerValid (by change 4 * i.val+j < 168; omega)
   · intro i hi j hj
     apply (st.outside (host.separate _ (host.find.image _ (.inr ?_))).1).1
     rw [BitVec.add_assoc,← BitVec.ofNat_add]
     change i < 11 at hi
-    exact Bucket.ARM64.offset_in host.find.calleeValid (by change 4*i+j < 44; omega)
+    exact Bucket.ARM64.offset_in host.find.calleeValid (by change 4 * i+j < 44; omega)
   · exact fun i j hj => (st.outside (host.separate _ (host.own i j hj)).1).2
 
 theorem put_apart (v : l.Valid d) (st : PutStack l entry s) (args : PutArgs l s)

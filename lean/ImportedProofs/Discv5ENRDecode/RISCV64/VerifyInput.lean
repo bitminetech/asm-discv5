@@ -1,5 +1,5 @@
 import ImportedProofs.Discv5ENRDecode.RISCV64.VerifyEntry
-import Proofs.Discv5IDVerifyRISCV64Reference
+import ImportedProofs.Discv5ENRDecode.VerifyReference
 
 namespace Discv5.ENRDecode.RISCV64
 
@@ -31,14 +31,20 @@ open Crypto.ARM64.Imported (allPerm_true_iff)
 variable {j n slotIndex site : Nat} {src dst : Addr} {before out : RegisterMachine}
   {placement : CopyLayout} {record : Enr} {key : ByteArray}
 
-open Discv5.Imported.Secp256k1Verify (Input inputOfBytes)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (nativeInput NativeResult SamePublic)
+open Discv5.IDVerify.Supplier (RawInput rawInput rawResult raw_memory raw_same)
+open Discv5.IDVerify.Supplier.RISCV64 (NativeResult SamePublic value)
 open EthLib.Cryptography.Hash.Keccak (keccak256)
 open EthLib.Serialization.Rlp (encode)
 variable {data : ByteArray}
 
-def verifyInput (key data : ByteArray) (record : Enr) :=
-  inputOfBytes key.data.toList (keccak256 data).toList record.signature.data.toList
+def nativeInput (s : CPU) := rawInput s.mem (s.reg 10) (s.reg 11) (s.reg 12)
+
+def verifyInput (key data : ByteArray) (record : Enr) : RawInput :=
+  (key.data.toList, (keccak256 data).toList, record.signature.data.toList)
+
+theorem native_value (s : CPU) : value s = rawResult (nativeInput s) := by
+  rw [value,Crypto.Secp256k1.Verify.RISCV64.expected]
+  exact raw_memory _ _ _ _
 
 theorem Digested.input_bytes {a : CPU} {initial : Memory}
     (h : Digested linked s t u input rows record)
@@ -58,17 +64,17 @@ theorem Digested.input_bytes {a : CPU} {initial : Memory}
     rw [id.count]
     exact before.bytes.trans result.key
   refine ⟨data, encoded, ?_⟩
-  rw [Discv5.IDVerify.RISCV64.native_input, args.key, args.digest, args.sig, mem, keyBytes,
+  rw [nativeInput, rawInput, args.key, args.digest, args.sig, mem, keyBytes,
     digest, h.signature]; rfl
 
 theorem Verifier.Arguments.public (a : Verifier.Arguments linked s u) (b : Verifier.Arguments linked s v)
-    (same : nativeInput u = nativeInput v) : SamePublic u v :=
-  ⟨a.pc.trans b.pc.symm, a.sp.trans b.sp.symm, a.link.trans b.link.symm,
-    a.key.trans b.key.symm, a.digest.trans b.digest.symm, a.sig.trans b.sig.symm,
-    a.result.trans b.result.symm, congrArg Input.tag same, congrArg Input.x same,
-    congrArg Input.hash same, congrArg Input.r same, congrArg Input.s same⟩
+    (same : nativeInput u = nativeInput v) : SamePublic u v := by
+  obtain ⟨k,d,x,y⟩ := raw_same same
+  exact ⟨a.pc.trans b.pc.symm, a.sp.trans b.sp.symm, a.key.trans b.key.symm,
+    a.result.trans b.result.symm, a.link.trans b.link.symm, k,d,x,y,
+    a.digest.trans b.digest.symm, a.sig.trans b.sig.symm⟩
 
-attribute [local irreducible] Discv5.Imported.Secp256k1Verify.reference
+attribute [local irreducible] value nativeInput Discv5.Imported.Secp256k1Verify.reference
 
 def validSignature (key data : ByteArray) (record : Enr) :=
   verifySignature key.data.toList (keccak256 data).toList record.signature.data.toList
@@ -78,11 +84,11 @@ theorem Verifier.Arguments.verdict (a : Verifier.Arguments linked s u) (res : Na
     validSignature key data record = true ↔
       v.reg 10#5 = 0#64 ∧ v.mem.read64 (scratchPtr s 472) ≠ 0#64 := by
   have result := res.result
-  rw [args] at result
+  rw [native_value, args] at result
   change _ ↔ v.reg 10 = 0#64 ∧ _
-  rw [res.status, args]
-  change decide (Discv5.Imported.Secp256k1Verify.reference (verifyInput key data record) = .checked true) = true ↔ _
-  cases answer : Discv5.Imported.Secp256k1Verify.reference (verifyInput key data record) with
+  rw [res.status, native_value, args]
+  change decide (rawResult (verifyInput key data record) = .checked true) = true ↔ _
+  cases answer : rawResult (verifyInput key data record) with
   | invalidKey => simp [Discv5.Imported.Secp256k1Verify.Result.status]
   | checked valid =>
     rw [answer] at result

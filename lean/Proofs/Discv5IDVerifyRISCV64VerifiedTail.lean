@@ -9,7 +9,7 @@ open Discv5.Reseed.RISCV64 (TranslatedMemory VirtualState PeerWrite PeerPlatform
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Crypto.ARM64.Imported (read8_of_cell)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (CallableEntry CurveConstants UserResult acceptedBound
+open Discv5.IDVerify.Supplier.RISCV64 (CallableEntry CurveConstants UserResult acceptedBound
   stack destination fetchRegion)
 open Discv5.Imported
 
@@ -20,12 +20,11 @@ theorem verified_tail {linked : LinkLayout} {base : Addr} {initial parent : CPU}
     (pc : parent.pc = base + 0x70#64)
     (loaded : CallableEntry (verifierEntry linked base parent))
     (curve : CurveConstants (verifierEntry linked base parent))
-    (physicalScope : ∀ a, (Discv5.Imported.Secp256k1Verify.RISCV64.scope
+    (physicalScope : ∀ a, (Discv5.IDVerify.Supplier.RISCV64.scope
       (verifierEntry linked base parent)).protected a → layout.observed a)
     (executable : ∀ r, let region := fetchRegion (verifierEntry linked base parent).pc r
       initial.mem.canExec region.base region.bytes = true)
-    (same : Secp256k1Verify.reference
-      (Secp256k1Verify.RISCV64.nativeInput (verifierEntry linked base parent)) = reference input)
+    (same : Supplier.RISCV64.value (verifierEntry linked base parent) = reference input)
     (platform : PeerPlatform layout ordinary entered initial)
     (view : VirtualState layout m (verifierEntry linked base parent))
     (system : SystemRegistersAgree entered m) (rights : SamePermission initial (verifierEntry linked base parent))

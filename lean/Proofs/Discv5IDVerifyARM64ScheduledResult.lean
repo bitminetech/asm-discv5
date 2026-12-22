@@ -45,7 +45,7 @@ theorem CallerEntry.scheduledResult {layout : LinkLayout} {s : State} (entry : C
     (env : BorrowEnvironment (callScope layout s) (fun _ => True)) (tick : Nat) :
     ∃ out events, ScheduledPath (program s.pc layout) env tick s events out ∧
       ScheduledResult layout s out ∧
-      events.length ≤ 818 + 5 + hashInstructionBound + (5 + Secp256k1Verify.ARM64.instructionBound) + 10 ∧
+      events.length ≤ 818 + 5 + hashInstructionBound + (5 + verifyBound) + 10 ∧
       (∀ e ∈ events, e.pc ≠ s.readReg64 .lr) ∧
       ∀ e ∈ events, CallAccess (callScope layout s) (observedAccessEvent e) := by
   obtain ⟨serial, out, events, done, path, cpu, cells, length, grants⟩ :=

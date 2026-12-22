@@ -6,9 +6,9 @@ open Arm64 Image
 open Crypto.Baseline (Region)
 open Crypto.HMACSHA256 (regionSlice regionSlice_inside regionSlices_disjoint disjoint_subsets)
 open Crypto.ARM64.Imported (allPerm_true_iff caller_region_contains_offset)
-open Discv5.Imported.Secp256k1Verify.ARM64
-  renaming stack → verifyStack, output → verifyOutput, input → verifyInput,
-    hash → verifyHash, signature → verifySignatureRegion
+open Crypto.Secp256k1.Verify.ARM64
+  renaming privateStack → verifyStack, resultBuffer → verifyOutput, keyBuffer → verifyInput,
+    messageBuffer → verifyHash, signatureBuffer → verifySignatureRegion
 
 set_option maxRecDepth 8192
 set_option maxHeartbeats 2400000
@@ -18,6 +18,7 @@ private theorem swapRegions {a b : Region} (apart : a.Disjoint b) : b.Disjoint a
 
 theorem VerifyInputs.grants {base target copy sha keccak calls encoded scratch out stack s initial}
     (values : VerifyInputs base target copy sha keccak calls encoded scratch out stack s)
+    (align : scratch.base.toNat % 8 = 0)
     (image : VerifyImageMap (target .verify) (base + 0x47c) s)
     (stackCode : stack.Disjoint (verifyImageRegion (target .verify)))
     (scratchCode : scratch.Disjoint (verifyImageRegion (target .verify)))
@@ -44,21 +45,29 @@ theorem VerifyInputs.grants {base target copy sha keccak calls encoded scratch o
     rfl
   have below : verifyStack e = regionSlice stack 0 1856 :=
     callerStack_slice (sp := s.sp) (width := 1856) mem.stackPtr (by decide)
-  have imageRegion : Discv5.Imported.Secp256k1Verify.ARM64.linked e = verifyImageRegion (target .verify) := rfl
+  have imageRegion : Discv5.IDVerify.Supplier.ARM64.region e.pc = verifyImageRegion (target .verify) := rfl
   have fit : 0 + 1856 ≤ stack.bytes := by rw [mem.layout.stackWidth]; decide
   have stackIn := regionSlice_inside stack 0 1856 mem.layout.stackValid fit
   have keyIn := regionSlice_inside out 32 33 mem.outMap.valid (by omega)
   have hashIn := regionSlice_inside scratch 440 32 mem.layout.scratchValid (by omega)
   have sigIn := regionSlice_inside scratch 8 64 mem.layout.scratchValid (by omega)
   have verdictIn := regionSlice_inside scratch 472 8 mem.layout.scratchValid (by omega)
-  have mapped : VerifyMappedCall e := by
-    refine ⟨values.live, image.code, image.within, callerStack_room mem.layout.stackValid
-      mem.layout.stackWidth mem.stackPtr, mem.aligned, image.aligned,
+  have link : e.readReg64 .lr = base + 0x47c := by simp [e, verifyEntry, Reg.lr]
+  have keyAlign : (e.readReg64 .x0).toNat % 8 = 0 := by
+    change (s.readReg64 .x21 + 32#64).toNat % 8 = 0
+    rw [mem.outPtr]
+    have a := mem.address
+    bv_omega
+  have outputAlign : (e.readReg64 .x3).toNat % 8 = 0 := by
+    change (s.readReg64 .x20 + 472#64).toNat % 8 = 0
+    rw [mem.scratchPtr]
+    bv_omega
+  have mapped : Check.Loan e := by
+    refine ⟨values.live, callerStack_room mem.layout.stackValid
+      mem.layout.stackWidth mem.stackPtr, mem.aligned, keyAlign, outputAlign,
       below.symm ▸ mem.stackMap.slice fit, key.symm ▸ values.key, hash.symm ▸ values.digest,
-      sig.symm ▸ values.signature, image.linkAlign, image.outside,
-      verdict.symm ▸ mem.scratchMap.slice (by omega), image.reading,
-      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, image.field, image.order,
-      ⟨image.curve.gx, image.curve.gy, image.curve.b3, image.curve.exp⟩⟩
+      sig.symm ▸ values.signature, verdict.symm ▸ mem.scratchMap.slice (by omega),
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by rw [link]; exact image⟩
     · rw [below, key]; exact swapRegions (disjoint_subsets mem.layout.outputStack keyIn stackIn)
     · rw [below, hash]; exact swapRegions (disjoint_subsets mem.layout.scratchStack hashIn stackIn)
     · rw [below, sig]; exact swapRegions (disjoint_subsets mem.layout.scratchStack sigIn stackIn)
@@ -72,7 +81,7 @@ theorem VerifyInputs.grants {base target copy sha keccak calls encoded scratch o
       exact swapRegions (regionSlices_disjoint scratch 8 64 472 8 mem.layout.scratchValid (by decide) (by omega))
     · rw [verdict, imageRegion]
       exact fun a h => scratchCode a ⟨verdictIn a h.1, h.2⟩
-  refine mapped.callGrants mem.caller image.continuation ?_ frame ?_ ?_
+  refine ⟨mem.caller, image.continuation, ?_, mapped, frame, ?_, ?_⟩
   · apply (allPerm_true_iff _ _ _ _).mpr
     intro i hi
     apply mem.scratchMap.read

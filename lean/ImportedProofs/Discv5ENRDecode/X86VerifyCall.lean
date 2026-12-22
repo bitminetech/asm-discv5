@@ -36,9 +36,8 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 open EthLib.Networking.Enr (Enr)
 open EthLib.Cryptography.Hash.Keccak (keccak256)
@@ -72,7 +71,7 @@ theorem ScanState.verify_call (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)
     (pc : t.rip = base + 1111#64)
     (h : VerifyContext base layout a child s off wire)
-    (image : VerifierResident (verifyBase base layout) t.mem) :
+    (image : VerifierResident (verifyBase base layout) s child t.mem) :
     ∃ u trace, VerifyStep base layout a child s t u trace := by
   obtain ⟨setup, state, here⟩ := r.verify_setup ctx img pc
   have current := (img.after ctx (.parent (limit := 16) ⟨setup, by count_steps⟩)).parent

@@ -19,29 +19,6 @@ private theorem hash_registers_public {s t a b : State}
     left.selector.trans right.selector.symm,
     left.link.trans ((congrArg (· + 0x80#64) same.pc).trans right.link.symm)⟩
 
-private theorem verify_input_public {layout : LinkLayout} {s t a b x y : State}
-    {ta tb : List InstructionObservation} (same : PublicInput s t)
-    (left : VerifyExecution layout s a (verifyChild layout s a) x ta)
-    (right : VerifyExecution layout t b (verifyChild layout t b) y tb) :
-    Secp256k1Verify.ARM64.WrapperPublic (verifyChild layout s a) (verifyChild layout t b) := by
-  have fields : Secp256k1Verify.ARM64.entryInput (verifyChild layout s a) =
-      Secp256k1Verify.ARM64.entryInput (verifyChild layout t b) := by
-    rw [verify_input_of_octets, verify_input_of_octets, left.key, right.key, left.signature, right.signature,
-      digest_octets left.digest, digest_octets right.digest, same.keyBytes, same.digest, same.signatureBytes]
-  have a := left.registers
-  have b := right.registers
-  have g := same.geometry
-  exact ⟨a.pc.trans ((congrArg (fun pc => verifyAddress pc layout) g.pc).trans b.pc.symm),
-    a.sp.trans ((congrArg (· - 288#64) g.stack).trans b.sp.symm),
-    a.key.trans (g.key.trans b.key.symm),
-    a.digest.trans ((congrArg (fun sp => sp - 288#64 + 160#64) g.stack).trans b.digest.symm),
-    a.signature.trans ((congrArg (· + 96#64) g.header).trans b.signature.symm),
-    a.output.trans (g.output.trans b.output.symm),
-    a.link.trans ((congrArg (· + 0x94#64) g.pc).trans b.link.symm),
-    congrArg Secp256k1Verify.Input.tag fields, congrArg Secp256k1Verify.Input.x fields,
-    congrArg Secp256k1Verify.Input.hash fields, congrArg Secp256k1Verify.Input.r fields,
-    congrArg Secp256k1Verify.Input.s fields⟩
-
 private theorem status_public {s t : State}
     (pc : s.pc = t.pc) (sp : s.sp = t.sp) (status : s.readReg64 .x0 = t.readReg64 .x0) :
     statusEvents s = statusEvents t := by
@@ -126,8 +103,7 @@ theorem public_serial {layout : LinkLayout} {s t : State}
     exact hashPublic regsA.pc (regsB.pc.trans imageSame.symm) execA.entry entry execA.result result hashCommon
   obtain ⟨verifiedA, _, vA, va, verA⟩ := runVerify entryA verifierA hashA
   obtain ⟨verifiedB, _, vB, vb, verB⟩ := runVerify entryB verifierB hashB
-  have verdict := verifier_public (verify_input_public same verA verB)
-    verA.entry verB.entry verA.curve verB.curve verA.run verB.run verA.returnSite verB.returnSite
+  have verdict := verifier_public entryA verifierA hashA entryB verifierB hashB same verA.run verB.run
   have verifySame : decodedEvents verifyCode hashedA ++
       [instructionObservation (Call.verify.instruction layout) (verifySetup hashedA)] ++ va =
       decodedEvents verifyCode hashedB ++ [instructionObservation (Call.verify.instruction layout) (verifySetup hashedB)] ++ vb := by

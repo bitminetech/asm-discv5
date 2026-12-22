@@ -186,7 +186,7 @@ def instructions (layout : LinkLayout) : List Instr := saveCode 96 ++
 theorem decoded (layout : LinkLayout) :
     (instructions layout).length * 4 = extent ∧
     (List.range (instructions layout).length).all (fun i =>
-      decodeAt (image layout) (4*i) == (instructions layout)[i]?) = true := by
+      decodeAt (image layout) (4 * i) == (instructions layout)[i]?) = true := by
   cases layout <;> decide +kernel
 
 end Discv5.Step.ARM64

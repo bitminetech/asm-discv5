@@ -5,7 +5,7 @@ namespace Discv5.ENRDecode.ARM64
 open Arm64 Image
 open Crypto.Baseline (Region)
 open Crypto.ARM64.Imported (caller_region_contains_offset)
-open Discv5.Imported.Secp256k1Decompress.ARM64 (SerialResult)
+open Expand (SerialResult)
 
 set_option maxRecDepth 8192
 set_option maxHeartbeats 2400000

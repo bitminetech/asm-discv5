@@ -1,5 +1,4 @@
 import Proofs.Discv5IDVerifyX86PublicStages
-import ImportedProofs.Secp256k1LiftX.X86_64.EntryPublic
 
 namespace Discv5.IDVerify.X86_64
 
@@ -12,8 +11,11 @@ open Crypto.Poly1305.X86_64 (callerEnter enteredCaller entered_caller_state call
 open Crypto.P256.ModPow.X86_64 (checkForm linear)
 open Crypto.P256.PointLoad.X86_64 (parentTrace local_observations scalar_access)
 open Crypto.X25519.Mul.X86_64 (publicEvents publicEvents_append)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (leave_public)
-open Discv5.Imported.Secp256k1PointAffine.X86_64 (plain_public)
+open Crypto.ChaCha20.X86_64 (returnInstr)
+open Crypto.Kzg.FrMul.X86_64 (restore_observe)
+open Crypto.HMACSHA256.X86_64 (returnSlots popInstruction release_step)
+open Crypto.Poly1305.X86_64 (execute_live_before)
+open Crypto.P256.ModPow.X86_64 (next_pc)
 
 open Crypto.Kzg.FrFromBytes.X86_64 (wrapperShape wrapper_form)
 
@@ -27,6 +29,50 @@ private theorem parent_events {ops : List Instr}
     simp only [parentTrace, publicEvents, local_observations (wrapper_form head) s,
       scalar_access head, ih tail]
 
+
+private theorem plain_public {ops : List Instr} {s t : Cpu} (pc : s.rip = t.rip)
+    (left : (execute ops s).ms = none) (right : (execute ops t).ms = none)
+    (plain : ∀ i ∈ ops, checkForm i = true ∧ linear i = true ∧ ∀ u, localAccesses u i = some []) :
+    publicEvents ops s = publicEvents ops t := by
+  induction ops generalizing s t with
+  | nil => rfl
+  | cons op trailing ih =>
+    obtain ⟨shape, linearStep, noData⟩ := plain op List.mem_cons_self
+    have leftLive := execute_live_before (op :: trailing) s left
+    have rightLive := execute_live_before (op :: trailing) t right
+    change (execute trailing (step op s)).ms = none at left
+    change (execute trailing (step op t)).ms = none at right
+    have nextS := next_pc shape leftLive (execute_live_before trailing (step op s) left) linearStep
+    have nextT := next_pc shape rightLive (execute_live_before trailing (step op t) right) linearStep
+    have next := nextS.trans ((congrArg (· + BitVec.ofNat 64 op.len) pc).trans nextT.symm)
+    simp only [publicEvents, noData, Option.getD_some, pc,
+      ih next left right (fun i member => plain i (List.mem_cons_of_mem _ member))]
+
+private theorem leave_public {s t : Cpu} (pc : s.rip = t.rip) (sp : s.regs.get .rsp = t.regs.get .rsp)
+    (liveS : s.ms = none) (liveT : t.ms = none) :
+    parentTrace leave s = parentTrace leave t := by
+  rw [parent_events (ops := leave) (by decide +kernel),
+    parent_events (ops := leave) (by decide +kernel)]
+  have pops (slots : List (GPR × Nat)) (u : Cpu) :
+      publicEvents (slots.map popInstruction ++ [returnInstr]) u =
+      observe (slots.map popInstruction ++ [returnInstr]) u := by
+    induction slots generalizing u with
+    | nil => rfl
+    | cons slot tail ih =>
+      simp only [List.map_cons, List.cons_append, publicEvents, observe, ih]
+      rfl
+  change (s.rip, ⟨.bin .add .q (.reg .rsp) (.imm 200), 7⟩, []) ::
+      publicEvents (returnSlots.map popInstruction ++ [returnInstr])
+        (step ⟨.bin .add .q (.reg .rsp) (.imm 200), 7⟩ s) =
+    (t.rip, ⟨.bin .add .q (.reg .rsp) (.imm 200), 7⟩, []) ::
+      publicEvents (returnSlots.map popInstruction ++ [returnInstr])
+        (step ⟨.bin .add .q (.reg .rsp) (.imm 200), 7⟩ t)
+  rw [pc, release_step _ _ _ liveS, release_step _ _ _ liveT, pops, pops]
+  exact congrArg (List.cons _) (restore_observe returnSlots liveS liveT
+    (congrArg (· + BitVec.ofNat 64 7) pc)
+    (by change (s.regs.set .rsp (s.regs.get .rsp + 200#64)).get .rsp =
+        (t.regs.set .rsp (t.regs.get .rsp + 200#64)).get .rsp
+        rw [Regs.get_set_same, Regs.get_set_same, sp]) (by decide +kernel))
 
 private theorem entry_arguments_plain :
     ∀ i ∈ arguments, checkForm i = true ∧ linear i = true ∧ ∀ u, localAccesses u i = some [] := by

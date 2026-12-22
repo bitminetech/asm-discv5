@@ -9,7 +9,7 @@ open LeanRV64D
 open Crypto.RISCV64 Crypto.RISCV64.SailPort
 open Discv5.Reseed.RISCV64 (TranslatedMemory PeerWrite PeerPlatform PeerLocalPath SamePermission)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (CallableEntry CurveConstants UserResult acceptedBound
+open Discv5.IDVerify.Supplier.RISCV64 (CallableEntry CurveConstants UserResult acceptedBound
   destination fetchRegion)
 open Discv5.Imported
 
@@ -55,9 +55,7 @@ structure VerifyStage (layout : TranslatedMemory) (ordinary : Addr → Prop) (li
   ram : Discv5.RISCV64.LinuxRAM.RAMFrame ordinary entered final
   call : UserResult (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)) returned
   input : let entry := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
-    Secp256k1Verify.RISCV64.nativeInput entry =
-      Secp256k1Verify.inputOfBytes (inputs initial).publicKey.toList (inputs initial).digest.toList
-        (inputs initial).signature.data.toList
+    Supplier.RISCV64.Bytes entry (inputs initial)
   abi : WrapperReturnABI initial (exitState (statusExit returned))
   status : (exitState (statusExit returned)).reg 10 = BitVec.ofNat 64 (status (reference (inputs initial)))
   answer : let entry := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
@@ -67,7 +65,7 @@ structure VerifyStage (layout : TranslatedMemory) (ordinary : Addr → Prop) (li
     | .checked valid =>
         (exitState (statusExit returned)).mem.read64 (initial.reg 14) = if valid then 1#64 else 0#64
   frame : let entry := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
-    ∀ p, layout.observed p → ¬(Secp256k1Verify.RISCV64.stack entry).Contains p → ¬(destination entry).Contains p →
+    ∀ p, layout.observed p → ¬(Supplier.RISCV64.stack entry).Contains p → ¬(destination entry).Contains p →
       (exitState (statusExit returned)).mem.read8 p = hashed.mem.read8 p
 
 set_option maxRecDepth 25000 in
@@ -117,7 +115,7 @@ theorem verifier_after_hash_stage {layout : TranslatedMemory} {ordinary : Addr �
     (verifierApart : ∀ j < (image linked).length,
       let a := linkedAddress linked + BitVec.ofNat 64 j
       let child := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
-      ¬(Secp256k1Verify.RISCV64.stack child).Contains a ∧ ¬(destination child).Contains a)
+      ¬(Supplier.RISCV64.stack child).Contains a ∧ ¬(destination child).Contains a)
     (initialSavedReadable : ∀ i < 13,
       (Access.read (frameSP initial + BitVec.ofNat 64 (i * 8)) .double).permitted initial.mem = true)
 :
@@ -135,7 +133,7 @@ theorem verifier_after_hash_stage {layout : TranslatedMemory} {ordinary : Addr �
   have callerCode := caller.retained_sites hash.state.permissions hashBytes
   obtain ⟨rawInput, destinationPtr⟩ := verifier_after_hash copies hash.returns hash.digest visible
     offSaves offPayload offHash hash.frame
-  have reference := (congrArg Secp256k1Verify.reference rawInput).trans (linked_reference (inputs initial))
+  have reference := rawInput.value_eq
   have pc : hashed.pc = linkedAddress linked + BitVec.ofNat 64 Edge.verify.setupOffset := hash.pc
   let callee := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
   have args := verifier_arguments_after_hash copies.sequence hash.returns hash.pc
@@ -157,7 +155,7 @@ theorem verifier_after_hash_stage {layout : TranslatedMemory} {ordinary : Addr �
     exact hash.eager _ ((previous.eager.trans lastCopy.eager) _ ready)
   have tailGrants (returned : CPU) (result : UserResult callee returned)
       (permissions : SamePermission initial returned)
-      (kept : ∀ a, layout.observed a → ¬(Secp256k1Verify.RISCV64.stack callee).Contains a →
+      (kept : ∀ a, layout.observed a → ¬(Supplier.RISCV64.stack callee).Contains a →
         ¬(destination callee).Contains a → returned.mem.cells a = hashed.mem.cells a) :
       FetchForBlock returned (statusSites linked (decide (returned.reg 10 = 0))) ∧
         FetchForBlock (statusExit returned) (exitSuffix linked) := by

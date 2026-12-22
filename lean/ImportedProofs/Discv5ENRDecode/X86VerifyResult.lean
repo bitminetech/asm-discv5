@@ -36,9 +36,8 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 open EthLib.Networking.Enr (Enr)
 open EthLib.Cryptography.Hash.Keccak (keccak256)
@@ -49,7 +48,8 @@ variable {record : Enr} {key : ByteArray} {initial : Mem} {capacity : Nat} {byte
 open Discv5.Imported.Secp256k1Verify (inputOfBytes)
 variable {data : ByteArray}
 
-attribute [local irreducible] Discv5.Imported.Secp256k1Verify.reference
+open Discv5.IDVerify.Supplier (rawResult)
+attribute [local irreducible] Discv5.IDVerify.Supplier.X86_64.value nativeInput Discv5.Imported.Secp256k1Verify.reference
 
 def validSignature (key data : ByteArray) (record : Enr) :=
   verifySignature key.data.toList (keccak256 data).toArray.toList record.signature.data.toList
@@ -66,10 +66,10 @@ theorem VerifyStep.result (c : VerifyStep base layout a child s t u trace)
   have done := c.run.result
   refine ⟨done.pc.trans c.boundary.ret, ?_⟩
   have result := done.result
-  rw [args] at result
-  rw [done.status, args]
-  change decide (Discv5.Imported.Secp256k1Verify.reference (verifyInput key data record) = .checked true) = true ↔ _
-  cases answer : Discv5.Imported.Secp256k1Verify.reference (verifyInput key data record) with
+  rw [native_value,args] at result
+  rw [done.status,native_value,args]
+  change decide (rawResult (verifyInput key data record) = .checked true) = true ↔ _
+  cases answer : rawResult (verifyInput key data record) with
   | invalidKey => simp [Discv5.Imported.Secp256k1Verify.Result.status]
   | checked valid =>
     rw [answer] at result

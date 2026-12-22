@@ -21,8 +21,8 @@ def Callee.site : Callee → Nat
 def Callee.displacement (binary : Binary) : Callee → Addr
   | .copyHeader => -8946#64
   | .ctr => match binary with
-    | .runner => 12528#64
-    | .node => 13712#64
+    | .runner => 12560#64
+    | .node => 13744#64
   | .copyIV => -9006#64
   | .copyMasked => -9018#64
   | .sendPacket => -3332#64

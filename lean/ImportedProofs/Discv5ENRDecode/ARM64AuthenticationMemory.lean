@@ -4,7 +4,7 @@ namespace Discv5.ENRDecode.ARM64
 
 open Arm64 Image
 open Crypto.Baseline (Region)
-open Discv5.Imported.Secp256k1Decompress.ARM64 (SerialResult)
+open Expand (SerialResult)
 open Discv5.Hash.ARM64 (CallWords)
 
 set_option maxRecDepth 8192

@@ -64,11 +64,11 @@ theorem wrapper_image_after_verifier {outer : BorrowScope} {base : Val} {layout 
     (apart : ∀ i < Crypto.Keccak256.byteLength (chunks layout),
       let p := base + BitVec.ofNat 64 i
       let child := verifierCall layout base (execute verifySetup s)
-      ¬(Discv5.Imported.Secp256k1Verify.X86_64.stack child).Contains p ∧ ¬(Discv5.Imported.Secp256k1Verify.X86_64.output child).Contains p ∧
+      ¬(Discv5.IDVerify.Supplier.X86_64.stack child).Contains p ∧ ¬(Discv5.IDVerify.Supplier.X86_64.output child).Contains p ∧
         ∀ j < 8, p ≠ s.regs.get .rsp - 8#64 + BitVec.ofNat 64 j)
     (frame : ∀ p, outer.protected p →
       let child := verifierCall layout base (execute verifySetup s)
-      ¬(Discv5.Imported.Secp256k1Verify.X86_64.stack child).Contains p → ¬(Discv5.Imported.Secp256k1Verify.X86_64.output child).Contains p →
+      ¬(Discv5.IDVerify.Supplier.X86_64.stack child).Contains p → ¬(Discv5.IDVerify.Supplier.X86_64.output child).Contains p →
       (∀ j < 8, p ≠ s.regs.get .rsp - 8#64 + BitVec.ofNat 64 j) → out.mem.read p = s.mem.read p) :
     loaded (chunks layout) base out := by
   apply loaded_of_same_bytes image

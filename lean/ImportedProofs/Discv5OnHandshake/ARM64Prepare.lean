@@ -23,7 +23,7 @@ theorem Cursor.reg (entry : SaveEntry initial) (start : Cursor initial i s)
     (dst : BitVec 5) (value : Address)
     (op : (program initial.pc).evalInst instructions[i.val]! s = (s.writeReg64 (.gpr dst) value).advancePC)
     (obs : observe s instructions[i.val]! = ⟨s.pc,none,none⟩)
-    (edge : BitVec.ofNat 64 (4*i.val)+4#64 = BitVec.ofNat 64 (4*j.val)) :
+    (edge : BitVec.ofNat 64 (4 * i.val)+4#64 = BitVec.ofNat 64 (4*j.val)) :
     let t := update s dst value (sitePC initial.pc j)
     Replay initial.pc (continuation initial) s [mark initial.pc i] t ∧ Cursor initial j t := by
   have effect : (program initial.pc).evalInst instructions[i.val]! s =
@@ -37,8 +37,8 @@ theorem Cursor.reg (entry : SaveEntry initial) (start : Cursor initial i s)
 
 theorem Cursor.call (entry : SaveEntry initial) (start : Cursor initial i s) (child : Child) (d : Address)
     (op : instructions[i.val]! = .bl d)
-    (edge : BitVec.ofNat 64 (4*i.val)+4#64 = BitVec.ofNat 64 (4*j.val))
-    (target : BitVec.ofNat 64 (4*i.val) + d = -childOffset child) :
+    (edge : BitVec.ofNat 64 (4 * i.val)+4#64 = BitVec.ofNat 64 (4*j.val))
+    (target : BitVec.ofNat 64 (4 * i.val) + d = -childOffset child) :
     Replay initial.pc (continuation initial) s [mark initial.pc i]
       ((s.writeReg64 .lr (sitePC initial.pc j)).setPC (childPC initial.pc child)) := by
   have effect : (program initial.pc).evalInst instructions[i.val]! s =

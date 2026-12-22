@@ -14,11 +14,11 @@ variable {a b : Authority} {o p : BorrowScope} {base stop : Val} {s t u : Cpu}
   {m n i j : Nat} {layout : LinkLayout} {part : Piece} {xs ys : List InstructionObservation}
 open Crypto.X86_64.FieldReplay (fetch)
 open Crypto.Keccak256 (byteLength)
-open Discv5.Imported.Secp256k1Verify.X86_64 (FullRoutine fullFamily routineOffset image_address
-  image_fits RegisterFlags)
+open Discv5.IDVerify.Supplier.X86_64 (Routine fullFamily routineOffset image_address
+  image_fits)
 
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority)
-open Discv5.Imported.Secp256k1Verify.X86_64 (Entry scope)
+open Discv5.IDVerify.Supplier.X86_64 (Entry scope)
 open private verifier_addr_linked from Proofs.Discv5IDVerifyX86VerifierDeterministic
 
 set_option maxHeartbeats 5000000 in

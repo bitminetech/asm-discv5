@@ -268,7 +268,7 @@ private theorem runner_certificate_38 (s : RegisterMachine)
 private theorem runner_certificate_39 (s : RegisterMachine)
     (profile : UserDecodeProfile s) :
     (ChunkImageDecodeAt aesInstruction decodeChunk runnerChunks) s 39 := by
-  reseed_sail_decode32 (0x0f0030ef#32) in s under profile as aesInstruction
+  reseed_sail_decode32 (0x110030ef#32) in s under profile as aesInstruction
     agrees (decodeChunk runnerChunks[39]!)
 
 private theorem runner_certificate_40 (s : RegisterMachine)
@@ -478,7 +478,7 @@ private theorem runner_certificate_73 (s : RegisterMachine)
 private theorem node_certificate_39 (s : RegisterMachine)
     (profile : UserDecodeProfile s) :
     (ChunkImageDecodeAt aesInstruction decodeChunk nodeChunks) s 39 := by
-  reseed_sail_decode32 (0x590030ef#32) in s under profile as aesInstruction
+  reseed_sail_decode32 (0x5b0030ef#32) in s under profile as aesInstruction
     agrees (decodeChunk nodeChunks[39]!)
 
 theorem runner_user (s : RegisterMachine) (profile : UserDecodeProfile s) (i : Nat)

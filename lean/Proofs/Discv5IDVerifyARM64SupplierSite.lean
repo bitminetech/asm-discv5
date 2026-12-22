@@ -34,9 +34,8 @@ structure Site (base : Addr) (t : State) : Prop where
   data : Grants base (localSP t) (request t) (framed t).mem
 
 structure Loader (layout : LinkLayout) (s : State) : Prop where
-  code : ∀ i, (images (verifyAddress s.pc layout) i).CodeLoaded s.mem
+  code : ∀ i, required i → (images (verifyAddress s.pc layout) i).CodeLoaded s.mem
   readable : Readable s.mem (region (verifyAddress s.pc layout))
-  table : Literals s.mem (verifyAddress s.pc layout)
   aligned : (verifyAddress s.pc layout).toNat % 8 = 0
   separate : (stack s).Disjoint (region (verifyAddress s.pc layout))
   key : (output s).Disjoint (callerKey s)
@@ -45,7 +44,7 @@ structure Loader (layout : LinkLayout) (s : State) : Prop where
   result : (output s).base.toNat % 8 = 0
 
 theorem prepared_site (entry : CallerEntry layout s) (h : Hashed s u)
-    (loader : Loader layout s) :
+    (loader : Loader layout s) (constants : Literals s.mem (verifyAddress s.pc layout)) :
     Site (verifyAddress s.pc layout) (project (verifyAddress s.pc layout) (verifyChild layout s u)) := by
   let b := verifyAddress s.pc layout
   let child := verifyChild layout s u
@@ -65,10 +64,10 @@ theorem prepared_site (entry : CallerEntry layout s) (h : Hashed s u)
   have table : Literals v.mem b := by
     have raw : Literals child.mem b := by
       rw [show child.mem = u.mem from mem]
-      exact loader.table.transfer loaded.table.valid (fun p hp => h.outside p (fun atStack =>
+      exact constants.transfer loaded.table.valid (fun p hp => h.outside p (fun atStack =>
         loader.separate p ⟨atStack,table_inside loader.readable.valid hp⟩))
     exact ⟨⟨raw.values.square,raw.values.x,raw.values.y,raw.values.z⟩,raw.half⟩
-  refine ⟨a,g,loaded,⟨c,loaded.code .wrapper⟩,loader.readable.valid,loader.aligned,
+  refine ⟨a,g,loaded,⟨c,loaded.code .wrapper trivial⟩,loader.readable.valid,loader.aligned,
     ?_,?_,sep,a.grants g c loaded table apart⟩
   · rw [r.key]; exact loader.input
   · rw [r.output]; exact loader.result

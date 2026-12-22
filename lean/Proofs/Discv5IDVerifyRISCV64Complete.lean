@@ -13,7 +13,7 @@ open Discv5.Copy.RISCV64 (Placement)
 open Discv5.Reseed.RISCV64 (TranslatedMemory PeerWrite PeerPlatform VirtualState SamePermission)
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Hash.RISCV64 (RawDigestLoans wrapperFrame wrapperStack)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (destination)
+open Discv5.IDVerify.Supplier.RISCV64 (destination)
 
 structure CopiesLoader (layout : TranslatedMemory) (ordinary : Addr → Prop) (p : Placement)
     (entered : RegisterMachine) (linked : LinkLayout) (initial : CPU) : Prop where
@@ -145,9 +145,9 @@ private theorem finish_from_hash {layout : TranslatedMemory} {ordinary : Addr �
   have out : destination callee = output initial := by
     change Region.mk (callee.reg 13) 8 = Region.mk (initial.reg 14) 8
     rw [args.outputPtr]
-  have stack : Discv5.Imported.Secp256k1Verify.RISCV64.stack callee =
+  have stack : Discv5.IDVerify.Supplier.RISCV64.stack callee =
       Crypto.HMACSHA256.stackRegion (frameSP initial) 1936 := by
-    unfold Discv5.Imported.Secp256k1Verify.RISCV64.stack
+    unfold Discv5.IDVerify.Supplier.RISCV64.stack
     rw [args.stackPtr]
   have scopeSeen : ∀ a, (verifierBorrow linked initial).protected a → layout.observed a := by
     intro a inside

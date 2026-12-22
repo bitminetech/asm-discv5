@@ -98,14 +98,14 @@ variable {key : ByteArray}
 theorem PointStep.joint (l : PointStep base layout a pointAuth s t u key one)
     (r : PointStep base layout a pointAuth v w x key two) (regs : s.regs = v.regs) :
     Joint base layout a pointAuth verifyAuth sha keccak sw kw s v extent off wire t (pointTest u) w (pointTest x)
-      (Discv5.Imported.Secp256k1Decompress.X86_64.maxSteps+100) := by
+      (Expand.maxSteps+100) := by
   obtain ⟨ops, first, last⟩ := l.call.execution.pair r.call.execution l.call.boundary.start
     (l.call.public_inputs r.call regs)
   have lc : PointCall base layout a pointAuth s t u key ops :=
     ⟨l.call.setup, l.call.call, l.call.boundary, first, l.call.count, l.call.keyBytes, l.call.front, l.call.edge⟩
   have rc : PointCall base layout a pointAuth v w x key ops :=
     ⟨r.call.setup, r.call.call, r.call.boundary, last, r.call.count, r.call.keyBytes, r.call.front, r.call.edge⟩
-  have body : Joint base layout a pointAuth verifyAuth sha keccak sw kw s v extent off wire t u w x (Discv5.Imported.Secp256k1Decompress.X86_64.maxSteps+50) := by
+  have body : Joint base layout a pointAuth verifyAuth sha keccak sw kw s v extent off wire t u w x (Expand.maxSteps+50) := by
     refine ⟨_, .point lc, ?_, ?_⟩
     have stack : localBase s = localBase v := by rw [localBase, localBase, regs]
     have out : outputBase s = outputBase v := by rw [outputBase, outputBase, regs]
@@ -120,12 +120,10 @@ theorem PointStep.joint (l : PointStep base layout a pointAuth s t u key one)
   simp only [Crypto.P256.PointLoad.X86_64.parent_trace_length,Block.ops,List.length_cons,List.length_nil]
   omega
 
-open Discv5.Imported.Secp256k1Verify.X86_64 (nativeInput)
-
 theorem VerifyStep.joint (l : VerifyStep base layout a verifyAuth s t u one)
     (r : VerifyStep base layout a verifyAuth v w x two) (regs : s.regs = v.regs)
     (args : nativeInput (verifyChild base layout t) = nativeInput (verifyChild base layout w)) :
-    Joint base layout a pointAuth verifyAuth sha keccak sw kw s v extent off wire t u w x (Discv5.Imported.Secp256k1Verify.X86_64.acceptedBound+100) := by
+    Joint base layout a pointAuth verifyAuth sha keccak sw kw s v extent off wire t u w x (Discv5.IDVerify.Supplier.X86_64.acceptedBound+100) := by
   obtain ⟨ops, first, last⟩ := l.run.pair r.run l.boundary.ip (l.public_inputs r regs args)
   have lc : VerifyStep base layout a verifyAuth s t u ops :=
     ⟨l.setup, l.call, l.boundary, first, l.front, l.edge⟩
@@ -199,7 +197,7 @@ theorem VerdictPath.joint
     (l : VerdictPath base layout a verifyAuth sha keccak sw kw s off wire rows t u)
     (r : VerdictPath base layout a verifyAuth sha keccak sw kw v off wire rows w x)
     (regs : s.regs = v.regs) (gl : TableRights s a) (gr : TableRights v a) :
-    Joint base layout a pointAuth verifyAuth sha keccak sw kw s v extent off wire t u w x (Discv5.Imported.Secp256k1Verify.X86_64.acceptedBound+62000) := by
+    Joint base layout a pointAuth verifyAuth sha keccak sw kw s v extent off wire t u w x (Discv5.IDVerify.Supplier.X86_64.acceptedBound+62000) := by
   cases l with
   | run body check last state pc args eq =>
     cases r with
@@ -207,7 +205,7 @@ theorem VerdictPath.joint
       have input := args.unique args'
       refine Joint.relax (.trans (body.joint body' regs state state' gl gr (pc.trans pc'.symm))
         (.trans (check.joint check' regs input) (.parent last.1 last'.1 ?_))) ?_
-      · rw [eq, eq', check.run.result.status, check'.run.result.status, input, regs]
+      · rw [eq, eq', check.run.result.status, check'.run.result.status, native_value, native_value, input, regs]
       · have bound := last.2
         omega
 

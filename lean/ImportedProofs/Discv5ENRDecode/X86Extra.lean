@@ -1,5 +1,5 @@
 import ImportedProofs.Discv5ENRDecode.X86Program
-import ImportedProofs.Secp256k1Verify.X86_64.Replay
+import Proofs.P256PointLoad.X86Native
 
 namespace Discv5.ENRDecode.X86_64
 

@@ -5,7 +5,7 @@ namespace Discv5.IDVerify.RISCV64
 open LeanRV64D
 open Crypto.RISCV64 Crypto.RISCV64.SailPort
 open Discv5.Hash.RISCV64 (HashReturn hashReference)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (stack linked source hash signature destination scope)
+open Discv5.IDVerify.Supplier.RISCV64 (stack linked source hash signature destination scope)
 
 structure VerifierArguments (linked : LinkLayout) (initial hashed child : CPU) : Prop where
   ip : child.pc = linkedAddress linked + Edge.verify.targetOffset linked
@@ -70,28 +70,25 @@ def verifierBorrow (layout : LinkLayout) (initial : CPU) : BorrowScope :=
 theorem VerifierArguments.scope {layout : LinkLayout} {initial hashed child : CPU}
     (arguments : VerifierArguments layout initial hashed child) :
     scope child = verifierBorrow layout initial := by
-  simp only [Discv5.Imported.Secp256k1Verify.RISCV64.scope, Discv5.Imported.Secp256k1Verify.RISCV64.stack, linked, source, Discv5.Imported.Secp256k1Verify.RISCV64.hash, signature, destination, verifierBorrow, arguments.ip,
+  simp only [Discv5.IDVerify.Supplier.RISCV64.scope, Discv5.IDVerify.Supplier.RISCV64.stack, linked, source, Discv5.IDVerify.Supplier.RISCV64.hash, signature, destination, verifierBorrow, arguments.ip,
     arguments.stackPtr, arguments.keyPtr, arguments.digestPtr, arguments.signaturePtr, arguments.outputPtr]
 
 open Crypto.ARM64.Imported (caller_region_contains_offset)
 open Crypto.Keccak256 (byteLength)
-open Crypto.P256.ModAdd.RISCV64 (readLimbs)
-open Discv5.Reseed.RISCV64 (SamePermission read64_of_bytes)
-open Discv5.Imported.Secp256k1Verify.RISCV64
-  (LiftTable CurveConstants images fetchRegion image_fits image_address imageOffset
-    orderRecordOffset inverseExponentOffset halfOrderOffset generatorOffset fieldOneOffset)
+open Discv5.Reseed.RISCV64 (SamePermission)
+open Discv5.IDVerify.Supplier.RISCV64 (Tables images fetchRegion image_fits image_address imageOffset)
 
 def verifierRegion (base : Addr) : Region := ⟨base, 0x1988⟩
 
 structure VerifierResident (base : Addr) (m : Memory) : Prop where
   code : Linked.Loaded (images base) m
-  lift : LiftTable ⟨base, Vector.replicate 32 0, m⟩
-  curve : CurveConstants ⟨base, Vector.replicate 32 0, m⟩
+  literals : ∀ n : Memory, (∀ p, (verifierRegion base).Contains p → n.read8 p = m.read8 p) →
+    Tables base n
 
 theorem verifier_image_byte {base : Addr} (extent : (verifierRegion base).Valid)
-    (r : Discv5.Imported.Secp256k1Verify.RISCV64.Image) (k : Nat) (fit : k < (fetchRegion base r).bytes) :
+    (r : Discv5.IDVerify.Supplier.RISCV64.Image) (k : Nat) (fit : k < (fetchRegion base r).bytes) :
     (verifierRegion base).Contains ((images base).address r + BitVec.ofNat 64 k) := by
-  have full := image_fits base r
+  have full := (image_fits base r).1
   rw [image_address, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact caller_region_contains_offset _ extent _ (by change _ < 0x1988; omega)
 
@@ -101,20 +98,7 @@ theorem verifier_resident_after_frame {base : Addr} {initial out : CPU}
     (resident : VerifierResident base initial.mem) (extent : (verifierRegion base).Valid)
     (bytes : ∀ p, (verifierRegion base).Contains p → out.mem.read8 p = initial.mem.read8 p)
     (permissions : SamePermission initial out) : VerifierResident base out.mem := by
-  have word (off : Nat) (inImage : off + 8 ≤ 0x1988) :
-      out.mem.read64 (base + BitVec.ofNat 64 off) = initial.mem.read64 (base + BitVec.ofNat 64 off) := by
-    apply read64_of_bytes
-    intro j
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    have inside := j.isLt
-    exact bytes _ (caller_region_contains_offset _ extent _ (by change _ < 0x1988; omega))
-  have limbs (off : Nat) (inImage : off + 32 ≤ 0x1988) :
-      (readLimbs out.mem (base + BitVec.ofNat 64 off)).value =
-        (readLimbs initial.mem (base + BitVec.ofNat 64 off)).value := by
-    unfold readLimbs
-    simp only [word off (by omega), BitVec.add_assoc, ← BitVec.ofNat_add,
-      word (off + 8) (by omega), word (off + 16) (by omega), word (off + 24) (by omega)]
-  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨?_, ?_⟩, ?_⟩
   · intro r i hi
     change UInt8.ofBitVec (out.mem.read8 ((images base).address r + BitVec.ofNat 64 i)) = _
     rw [bytes _ (verifier_image_byte extent r i (by change i < byteLength ((images base).bytes r) + 2; omega))]
@@ -123,23 +107,7 @@ theorem verifier_resident_after_frame {base : Addr} {initial out : CPU}
     change ((out.mem.perm _).w && !(out.mem.perm _).x) = false
     rw [← permissions]
     exact resident.code.readOnly r i hi
-  · exact ⟨(limbs 0x17b8 (by decide)).trans resident.lift.modulus,
-      (congrArg BitVec.toNat (word 0x17d8 (by decide))).trans resident.lift.inverse,
-      (limbs 0x1800 (by decide)).trans resident.lift.r2, (limbs 0x18e8 (by decide)).trans resident.lift.seven,
-      (limbs 0x17e0 (by decide)).trans resident.lift.one, (limbs 0x1928 (by decide)).trans resident.lift.exponent⟩
-  · have c := resident.curve
-    exact ⟨(limbs orderRecordOffset (by decide)).trans c.orderValue,
-      (word (orderRecordOffset + 32) (by decide)).trans c.orderInverse,
-      (limbs (orderRecordOffset + 40) (by decide)).trans c.orderOne,
-      (limbs (orderRecordOffset + 72) (by decide)).trans c.orderR2,
-      (limbs inverseExponentOffset (by decide)).trans c.orderExponent,
-      (limbs halfOrderOffset (by decide)).trans c.halfOrderValue,
-      (limbs generatorOffset (by decide)).trans c.gx,
-      (limbs (generatorOffset + 32) (by decide)).trans c.gy,
-      (limbs fieldOneOffset (by decide)).trans c.fieldOne,
-      (limbs 0x18c8 (by decide)).trans c.b3, (limbs 0x1908 (by decide)).trans c.affineExponent,
-      (limbs 0x17b8 (by decide)).trans c.fieldModulus, (word 0x17d8 (by decide)).trans c.fieldInverse,
-      (limbs 0x1800 (by decide)).trans c.fieldRadixSquare⟩
+  · exact fun n h => resident.literals n (fun p hit => (h p hit).trans (bytes p hit))
 
 open Discv5.Reseed.RISCV64 (TranslatedMemory PeerWrite)
 open Discv5.Hash.RISCV64 (HashSchedule wrapperStack wrapperFrame)

@@ -6,11 +6,10 @@ open X86
 open Crypto.Baseline (Authority Region BorrowScope)
 open Crypto.HMACSHA256 (stackRegion)
 open Crypto.ARM64.Imported (caller_region_contains_offset)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily routineOffset image_address image_fits)
 
-open Discv5.Imported.Secp256k1Verify.X86_64 (globalField)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority)
-open Crypto.P256.ModPow.X86_64 (Readable Writable)
+open Crypto.P256.PointLoad.X86_64 (Readable Writable)
+open Discv5.IDVerify.Supplier.X86_64 (Access linked input link stack signature output scope)
 
 structure VerifierPlacement (outer : BorrowScope) (authority : Authority) (base : Val)
     (layout : LinkLayout) (initial : Cpu) : Prop where
@@ -23,6 +22,8 @@ structure VerifierPlacement (outer : BorrowScope) (authority : Authority) (base 
   link : (hashLinkRegion initial).Valid
   room : 1808 ≤ (initial.regs.get .rsp - 256#64).toNat
   aligned : (initial.regs.get .rsp - 256#64).toNat % 16 = 8
+  keyAligned : (initial.regs.get .rdi).toNat % 8 = 0
+  resultAligned : (initial.regs.get .r8).toNat % 8 = 0
   imageAligned : (base + BitVec.ofInt 64 (verifyOffset layout)).toNat % 8 = 0
   separate : ∀ p, (verifyBorrow base layout initial).exclusive p → ¬(verifyBorrow base layout initial).shared p
   distinctWrites : (stackRegion (initial.regs.get .rsp - 256#64) 1808).Disjoint (Region.mk (initial.regs.get .r8) 8)
@@ -37,116 +38,69 @@ structure VerifierPlacement (outer : BorrowScope) (authority : Authority) (base 
   held : ∀ p, (verifyBorrow base layout initial).protected p → outer.protected p
   owned : ∀ p, (verifyBorrow base layout initial).exclusive p → outer.exclusive p
 
-set_option maxRecDepth 18000 in
-set_option maxHeartbeats 9000000 in
+set_option maxRecDepth 25000
+set_option maxHeartbeats 5000000
+
 theorem verifier_loader_entry {outer : BorrowScope} {authority : Authority} {base : Val} {layout : LinkLayout}
     {initial child : Cpu} (args : VerifyBoundary base layout initial child)
     (placed : VerifierPlacement outer authority base layout initial)
-    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) child.mem) :
+    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial authority child.mem) :
     Verify.Entry child authority ∧ ScopedAuthority (Verify.scope child) authority ∧
-      Verify.CurveConstants child ∧ Verify.FieldConstants child ∧ child.rip.toNat % 8 = 0 ∧
       (∀ p, (Verify.scope child).protected p → outer.protected p) ∧
       (∀ p, (Verify.scope child).exclusive p → outer.exclusive p) := by
-  let vbase := base + BitVec.ofInt 64 (verifyOffset layout)
-  have stackEq : Discv5.Imported.Secp256k1Verify.X86_64.stack child =
-      stackRegion (initial.regs.get .rsp - 256#64) 1808 := by unfold Discv5.Imported.Secp256k1Verify.X86_64.stack; rw [args.stackPtr]
-  have imageEq : Discv5.Imported.Secp256k1Verify.X86_64.linked child = verifierRegion vbase := by
-    unfold Discv5.Imported.Secp256k1Verify.X86_64.linked verifierRegion
-    rw [args.ip]
-  have inputEq : Discv5.Imported.Secp256k1Verify.X86_64.input child = ⟨initial.regs.get .rdi, 33⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.X86_64.input
-    rw [args.keyPtr]
-  have hashEq : Discv5.Imported.Secp256k1Verify.X86_64.hash child = ⟨initial.regs.get .rsp - 248#64 + 160#64, 32⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.X86_64.hash
-    rw [args.hashPtr]
-  have signatureEq : Discv5.Imported.Secp256k1Verify.X86_64.signature child = ⟨initial.regs.get .rdx + 96#64, 64⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.X86_64.signature
-    rw [args.signaturePtr]
-  have outputEq : Discv5.Imported.Secp256k1Verify.X86_64.output child = ⟨initial.regs.get .r8, 8⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.X86_64.output
-    rw [args.outputPtr]
-  have linkEq : Discv5.Imported.Secp256k1Verify.X86_64.link child = hashLinkRegion initial := by
-    unfold Discv5.Imported.Secp256k1Verify.X86_64.link hashLinkRegion
-    rw [args.stackPtr]
+  have mounted : Supplier.X86_64.Mounted child.rip
+      (Crypto.Secp256k1.Verify.X86_64.localSP child) authority child.mem := by
+    rw [args.ip,Crypto.Secp256k1.Verify.X86_64.localSP,args.stackPtr]
+    exact resident
+  have text : linked child = verifierRegion (base + BitVec.ofInt 64 (verifyOffset layout)) := by
+    rw [linked,args.ip]
   have gainRead {r : Region} (valid : r.Valid)
-      (restrict : ∀ p, r.Contains p → (verifyBorrow base layout initial).protected p) :
-      Readable r authority := ⟨valid, fun p hit => ⟨placed.canonicalData _ (restrict p hit), placed.reads _ (restrict p hit)⟩⟩
+      (restrict : ∀ p, r.Contains p → (scope child).protected p) : Readable authority r := by
+    rw [args.scope] at restrict
+    exact ⟨valid,fun p hit => ⟨placed.canonicalData _ (restrict p hit),placed.reads _ (restrict p hit)⟩⟩
   have gainWrite {r : Region} (valid : r.Valid)
-      (restrict : ∀ p, r.Contains p → (verifyBorrow base layout initial).exclusive p) :
-      Writable r authority :=
-    ⟨valid, fun p hit => ⟨placed.canonicalData _ (.inr (restrict p hit)), placed.writes _ (restrict p hit)⟩⟩
-  have c : Verify.CurveConstants child := by
-    have h := resident.curve
-    constructor <;> rw [args.ip]
-    exact h.orderValue
-    exact h.orderInverse
-    exact h.orderOne
-    exact h.orderR2
-    exact h.orderExponent
-    exact h.halfOrderValue
-    exact h.gx
-    exact h.gy
-    exact h.fieldOne
-    exact h.b3
-  have f : Verify.FieldConstants child := by
-    have h := resident.field
-    constructor <;> rw [args.ip]
-    exact h.modulus
-    exact h.inverse
-    exact h.one
-    exact h.tripleB
-    exact h.exponent
-  refine ⟨?_, args.scope.symm ▸ placed.rights, c, f, args.ip.symm ▸ placed.imageAligned,
-    args.scope.symm ▸ placed.held, args.scope.symm ▸ placed.owned⟩
-  refine ⟨args.live, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, args.stackPtr.symm ▸ placed.room,
-    args.stackPtr.symm ▸ placed.aligned, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, f.exponent⟩
-  · intro r
-    rw [args.ip]
-    exact resident.code (.basic r)
-  · intro r
-    rw [args.ip]
-    refine ⟨?_, placed.wx⟩
-    intro i hi
-    change i < Crypto.Keccak256.byteLength ((fullFamily vbase).bytes (.basic r)) at hi
-    have fit := image_fits vbase (.basic r)
-    change canonical ((fullFamily vbase).address (.basic r) + BitVec.ofNat 64 i) = true ∧
-      authority.executable ((fullFamily vbase).address (.basic r) + BitVec.ofNat 64 i)
-    rw [image_address, BitVec.add_assoc, ← BitVec.ofNat_add]
-    have seen := caller_region_contains_offset _ placed.image.fit (routineOffset (.basic r) + i)
-      (by change _ < 0x1998; omega)
-    exact ⟨placed.canonicalData _ (.inl (.inr (.inr (.inr (.inl seen))))), placed.code _ seen⟩
-  · rw [imageEq]; exact gainRead placed.image.fit (fun _ p => .inl (.inr (.inr (.inr (.inl p)))))
-  · rw [inputEq]; exact gainRead placed.key (fun _ p => .inl (.inl p))
-  · rw [hashEq]; exact gainRead placed.digest (fun _ p => .inl (.inr (.inl p)))
-  · rw [signatureEq]; exact gainRead placed.signature (fun _ p => .inl (.inr (.inr (.inl p))))
-  · rw [outputEq]; exact gainWrite placed.result (fun _ p => .inr p)
-  · rw [stackEq]; exact gainRead placed.stack (fun _ p => .inr (.inl p))
-  · rw [stackEq]; exact gainWrite placed.stack (fun _ p => .inl p)
-  · rw [linkEq]; exact gainRead placed.link (fun _ p => .inl (.inr (.inr (.inr (.inr p)))))
-  · rw [stackEq, inputEq]; exact fun p hit => placed.separate p (.inl hit.1) (.inl hit.2)
-  · rw [stackEq, hashEq]; exact fun p hit => placed.separate p (.inl hit.1) (.inr (.inl hit.2))
-  · rw [stackEq, signatureEq]; exact fun p hit => placed.separate p (.inl hit.1) (.inr (.inr (.inl hit.2)))
-  · rw [stackEq, outputEq]; exact placed.distinctWrites
-  · rw [stackEq, imageEq]; exact fun p hit => placed.separate p (.inl hit.1) (.inr (.inr (.inr (.inl hit.2))))
-  · rw [outputEq, inputEq]; exact fun p hit => placed.separate p (.inr hit.1) (.inl hit.2)
-  · rw [outputEq, hashEq]; exact fun p hit => placed.separate p (.inr hit.1) (.inr (.inl hit.2))
-  · rw [outputEq, signatureEq]; exact fun p hit => placed.separate p (.inr hit.1) (.inr (.inr (.inl hit.2)))
-  · rw [outputEq, imageEq]; exact fun p hit => placed.separate p (.inr hit.1) (.inr (.inr (.inr (.inl hit.2))))
-  · rw [outputEq, linkEq]; exact fun p hit => placed.separate p (.inr hit.1) (.inr (.inr (.inr (.inr hit.2))))
-  · change canonical (child.mem.readSize .q (child.regs.get .rsp)) = true
-    rw [args.linkWord]; exact placed.linkCanonical
-  · change ¬(Discv5.Imported.Secp256k1Verify.X86_64.linked child).Contains (child.mem.readSize .q (child.regs.get .rsp))
-    rw [imageEq, args.linkWord]; exact placed.linkExternal
-  · exact f.modulus
-  · rw [globalField, BitVec.add_assoc, show 0x17c8#64 + 32#64 = 0x17e8#64 from rfl, f.inverse]
-    rfl
-  · rw [globalField, BitVec.add_assoc, args.ip]
-    exact resident.montgomeryOne
-  · rw [globalField, BitVec.add_assoc, args.ip]
-    exact resident.montgomeryR2
-  · rw [args.ip]
-    exact resident.montgomerySeven
-  · rw [args.ip]
-    exact resident.squareExponent
+      (restrict : ∀ p, r.Contains p → (scope child).exclusive p) : Writable authority r := by
+    rw [args.scope] at restrict
+    exact ⟨valid,fun p hit => ⟨placed.canonicalData _ (.inr (restrict p hit)),placed.writes _ (restrict p hit)⟩⟩
+  have sep : ∀ p, (scope child).exclusive p → ¬(scope child).shared p := args.scope.symm ▸ placed.separate
+  have stackValid : (Supplier.X86_64.stack child).Valid := by
+    unfold Supplier.X86_64.stack Crypto.Secp256k1.Verify.X86_64.privateStack
+    rw [args.stackPtr]; exact placed.stack
+  have access : Access child authority := by
+    refine ⟨args.live,fun r => mounted.code r,text.symm ▸ placed.code,placed.wx,
+      gainRead (text.symm ▸ placed.image.fit) (fun _ hit => .inl (.inr (.inr (.inr (.inl hit))))),
+      gainRead ?_ (fun _ hit => .inl (.inl hit)),gainRead ?_ (fun _ hit => .inl (.inr (.inl hit))),
+      gainRead ?_ (fun _ hit => .inl (.inr (.inr (.inl hit)))),gainWrite ?_ (fun _ hit => .inr hit),
+      gainRead stackValid (fun _ hit => .inr (.inl hit)),gainWrite stackValid (fun _ hit => .inl hit),
+      gainRead ?_ (fun _ hit => .inl (.inr (.inr (.inr (.inr hit))))),
+      args.stackPtr.symm ▸ placed.room,args.stackPtr.symm ▸ placed.aligned,
+      args.keyPtr.symm ▸ placed.keyAligned,args.outputPtr.symm ▸ placed.resultAligned,
+      fun p hit => sep p (.inl hit.1) (.inl hit.2),
+      fun p hit => sep p (.inl hit.1) (.inr (.inl hit.2)),
+      fun p hit => sep p (.inl hit.1) (.inr (.inr (.inl hit.2))),?_,
+      fun p hit => sep p (.inl hit.1) (.inr (.inr (.inr (.inl hit.2)))),
+      fun p hit => sep p (.inr hit.1) (.inl hit.2),
+      fun p hit => sep p (.inr hit.1) (.inr (.inl hit.2)),
+      fun p hit => sep p (.inr hit.1) (.inr (.inr (.inl hit.2))),
+      fun p hit => sep p (.inr hit.1) (.inr (.inr (.inr (.inl hit.2)))),
+      fun p hit => sep p (.inr hit.1) (.inr (.inr (.inr (.inr hit.2)))),?_,?_⟩
+    · unfold input Crypto.Secp256k1.Verify.X86_64.keyBuffer
+      rw [args.keyPtr]; exact placed.key
+    · unfold Supplier.X86_64.hash Crypto.Secp256k1.Verify.X86_64.messageBuffer
+      rw [args.hashPtr]; exact placed.digest
+    · unfold signature Crypto.Secp256k1.Verify.X86_64.signatureBuffer
+      rw [args.signaturePtr]; exact placed.signature
+    · unfold Supplier.X86_64.output Crypto.Secp256k1.Verify.X86_64.resultBuffer
+      rw [args.outputPtr]; exact placed.result
+    · unfold link Crypto.Secp256k1.Verify.X86_64.returnSlot
+      rw [args.stackPtr]; exact placed.link
+    · unfold Supplier.X86_64.stack Crypto.Secp256k1.Verify.X86_64.privateStack Supplier.X86_64.output Crypto.Secp256k1.Verify.X86_64.resultBuffer
+      rw [args.stackPtr,args.outputPtr]; exact placed.distinctWrites
+    · rw [CallerABI.returnPC,args.linkWord]; exact placed.linkCanonical
+    · rw [text,CallerABI.returnPC,args.linkWord]; exact placed.linkExternal
+  refine ⟨access.enter mounted,?_,?_,?_⟩
+  · rw [args.scope]; exact placed.rights
+  · rw [args.scope]; exact placed.held
+  · rw [args.scope]; exact placed.owned
 
 end Discv5.IDVerify.X86_64

@@ -8,21 +8,21 @@ inductive LinkLayout where
   deriving Repr, DecidableEq
 
 def rlpOffset : LinkLayout → Int
-  | .linuxNode => 39488
-  | .unixRunner => 38144
-  | .macosNode => 40048
+  | .linuxNode => 39568
+  | .unixRunner => 38224
+  | .macosNode => 40128
   | .windows => -2368
 
 def decompressOffset : LinkLayout → Int
-  | .linuxNode => 30048
-  | .unixRunner => 28704
-  | .macosNode => 30608
+  | .linuxNode => 30128
+  | .unixRunner => 28784
+  | .macosNode => 30688
   | .windows => -11808
 
 def verifyOffset : LinkLayout → Int
-  | .linuxNode => 32928
-  | .unixRunner => 31584
-  | .macosNode => 33488
+  | .linuxNode => 33008
+  | .unixRunner => 31664
+  | .macosNode => 33568
   | .windows => -8928
 
 def callBytes (site : Nat) (destination : Int) : Array UInt8 :=

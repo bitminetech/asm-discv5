@@ -72,10 +72,8 @@ theorem HashCall.node_frame
 theorem point_payload {key : ByteArray} {events : List Event} {bytes : List UInt8}
     (c : PointCall base layout a child s t u key events) (success : decompressKey key.data.toList = some bytes) :
     readOctets u.mem (pointPtr s) 64 = bytes := by
-  have val := c.result.2.2 bytes success
-  rw [Discv5.Imported.Secp256k1Decompress.X86_64.outputAt,
-    Discv5.Imported.Secp256k1Decompress.X86_64.output, c.boundary.output] at val
-  exact (point_octets _ _).symm.trans val
+  rw [readOctets,copied_octets]
+  exact c.result.2.2 bytes success
 
 theorem HashBoundary.point_bytes (r : ParseRegisters s t) (ctx : ScanContext base layout a s extent off wire)
     (pl : HashPlacement p sha keccak (callSlot s) (pointPtr s) (outputBase s) 64 a)

@@ -9,7 +9,7 @@ open Crypto.X86_64 (DataByte Environment Event ReportedAccess)
 open Crypto.P256.PointLoad.X86_64 (parentTrace parent_trace_length)
 open Discv5.Copy.X86_64 (Observation continuation)
 open Discv5.Hash.X86_64 (allEvents instructionBound)
-open Discv5.Imported.Secp256k1Verify.X86_64 (acceptedBound)
+open Discv5.IDVerify.Supplier.X86_64 (acceptedBound)
 
 abbrev InstructionObservation := Event ⊕ Observation
 
@@ -85,7 +85,7 @@ theorem VerifyStage.observations {outer : BorrowScope} {env : Environment outer}
       Crypto.X86_64.Linked.LinkedSchedule (family base layout) caller env tick hashed prep {ready with mem := prepared} ∧
       Crypto.X86_64.Linked.LinkedSchedule (family base layout) caller env (tick + prep.length)
         {ready with mem := prepared} call {child with mem := entered} ∧
-      Crypto.X86_64.Linked.LinkedSchedule (Discv5.Imported.Secp256k1Verify.X86_64.fullFamily child.rip)
+      Crypto.X86_64.Linked.LinkedSchedule (Discv5.IDVerify.Supplier.X86_64.fullFamily child.rip)
         callee env (tick + prep.length + 1) {child with mem := entered} events returned ∧
       Crypto.X86_64.Linked.LinkedSchedule (family base layout) caller env (tick + prep.length + 1 + events.length)
         returned (returnTrace returned) final ∧
@@ -152,7 +152,7 @@ def VerifyObserves {outer : BorrowScope} (env : Environment outer) (base : Val) 
     Crypto.X86_64.Linked.LinkedSchedule (family base layout) caller env tick hashed prep {ready with mem := prepared} ∧
     Crypto.X86_64.Linked.LinkedSchedule (family base layout) caller env (tick + prep.length)
       {ready with mem := prepared} call {child with mem := entered} ∧
-    Crypto.X86_64.Linked.LinkedSchedule (Discv5.Imported.Secp256k1Verify.X86_64.fullFamily child.rip)
+    Crypto.X86_64.Linked.LinkedSchedule (Discv5.IDVerify.Supplier.X86_64.fullFamily child.rip)
       callee env (tick + prep.length + 1) {child with mem := entered} events returned ∧
     Crypto.X86_64.Linked.LinkedSchedule (family base layout) caller env (tick + prep.length + 1 + events.length)
       returned (returnTrace returned) final ∧
@@ -264,7 +264,7 @@ theorem observed_invocation {outer : BorrowScope} {env : Environment outer}
       (base + 0x82#64) shaWord keccakWord initial)
     (verifyCaller : VerifierCaller outer base layout caller initial)
     (verifyLoader : VerifierPlacement outer verifyAuthority base layout initial)
-    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial.mem)
+    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial verifyAuthority initial.mem)
     (result : ResultPlacement initial) :
     ∃ final trace, ObservedInvocation env base layout caller verifyAuthority sha keccak shaWord keccakWord tick
       initial final trace := by

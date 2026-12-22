@@ -26,12 +26,12 @@ open Crypto.ARM64.Imported (caller_region_contains_offset read8_of_cell)
 open Crypto.Keccak256 (byteLength)
 open Crypto.P256.ModAdd.RISCV64 (readLimbs)
 open Crypto.P256.ModPow.RISCV64 (read_limbs_of_agreement read_word_of_agreement)
-open Discv5.Imported.Secp256k1Decompress.RISCV64
+open Expand
   (Entry CallableEntry images scope stack fetchRegion LiftTable image_fits image_address)
 variable {s u v : CPU} {base : Addr} {image : LinkedImage} {input : ByteList} {size : Nat}
   {layout : TranslatedMemory} {ram : Addr → Prop} {m start : RegisterMachine}
 
-open Discv5.Imported.Secp256k1Decompress.RISCV64 (source)
+open Expand (source)
 open Crypto.HMACSHA256 (stackRegion)
 
 structure Arguments (image : LinkedImage) (s u : CPU) : Prop where
@@ -42,14 +42,14 @@ structure Arguments (image : LinkedImage) (s u : CPU) : Prop where
   result : u.reg 11 = s.reg 11 + 376#64
 
 theorem Arguments.stack_eq (h : Arguments image s u) :
-    stack u = regionSlice (stackBuffer s) 1152 784 := by
+    stack u = regionSlice (stackBuffer s) 1120 816 := by
   rw [stack, h.sp]
   simp [stackBuffer, stackRegion, regionSlice, frameBase, BitVec.sub_eq_add_neg, BitVec.add_assoc]
 
 theorem Arguments.stack_in (h : Arguments image s u) (b : Buffers s input size) :
     ∀ a, (stack u).Contains a → (stackBuffer s).Contains a := by
   rw [h.stack_eq]
-  exact regionSlice_inside _ _ _ b.stack.valid (by change 1152 + 784 ≤ 2064; decide)
+  exact regionSlice_inside _ _ _ b.stack.valid (by change 1120 + 816 ≤ 2064; decide)
 
 theorem Arguments.key_in (h : Arguments image s u) (b : Buffers s input size) :
     ∀ a, (source u).Contains a → (outputBuffer s).Contains a := by
@@ -57,29 +57,29 @@ theorem Arguments.key_in (h : Arguments image s u) (b : Buffers s input size) :
   exact b.field_inside (by decide)
 
 theorem Arguments.dest_in (h : Arguments image s u) (b : Buffers s input size) (enough : 10240 ≤ size) :
-    ∀ a, (Discv5.Imported.Secp256k1Decompress.RISCV64.destination u).Contains a →
+    ∀ a, (Expand.destination u).Contains a →
       (scratchBuffer s size).Contains a := by
-  rw [Discv5.Imported.Secp256k1Decompress.RISCV64.destination, h.result]
+  rw [Expand.destination, h.result]
   exact regionSlice_inside _ 376 64 b.scratch.valid (by change 376 + 64 ≤ size; omega)
 
-theorem Arguments.admit (h : Arguments image s u) (b : Buffers s input size) (enough : 10240 ≤ size)
+theorem Arguments.enter (h : Arguments image s u) (b : Buffers s input size) (enough : 10240 ≤ size)
     (mapped : Mapped (decompressAddress image) s) (f : Frozen s u)
     (perm : SamePermission s u) (reads : KeepsReads s u) : CallableEntry u := by
   have current : Mapped u.pc u := h.pc.symm ▸ mapped.after f perm
   have stackIn := h.stack_in b
   have srcIn := h.key_in b
   have destIn := h.dest_in b enough
-  have room : 784 ≤ (u.reg 2).toNat := by
+  have room : 816 ≤ (u.reg 2).toNat := by
     have fit := b.available
     rw [h.sp, frameBase, BitVec.toNat_sub_of_le (show (128#64).toNat ≤ (s.reg 2).toNat from Nat.le_trans (by decide) fit)]
-    change 784 ≤ (s.reg 2).toNat - 128
+    change 816 ≤ (s.reg 2).toNat - 128
     omega
   have aligned := b.frame_aligned
-  have valid : (stack u).Valid := by rw [h.stack_eq]; exact regionSlice_valid _ _ _ b.stack.valid (by change 1152 + 784 ≤ 2064; decide)
+  have valid : (stack u).Valid := by rw [h.stack_eq]; exact regionSlice_valid _ _ _ b.stack.valid (by change 1120 + 816 ≤ 2064; decide)
   have even : (stack u).base.toNat % 8 = 0 := by
-    change (u.reg 2 - 784#64).toNat % 8 = 0
+    change (u.reg 2 - 816#64).toNat % 8 = 0
     rw [BitVec.toNat_sub_of_le room, h.sp]
-    change ((frameBase s).toNat - 784) % 8 = 0
+    change ((frameBase s).toNat - 816) % 8 = 0
     omega
   have write (p) (prior : s.mem.canWrite p 1 = true) : u.mem.canWrite p 1 = true := by
     simp only [Arm64.Memory.canWrite, Arm64.Memory.allPerm] at prior ⊢
@@ -95,23 +95,26 @@ theorem Arguments.admit (h : Arguments image s u) (b : Buffers s input size) (en
     ?_, ?_, ⟨?_, ?_, fun p hit => write p (b.scratch.writes p (destIn p hit))⟩,
     fun p hit => b.outputStack _ ⟨srcIn p hit.2, stackIn p hit.1⟩,
     fun p hit => b.scratchStack _ ⟨destIn p hit.2, stackIn p hit.1⟩,
-    fun p hit => b.scratchOutput _ ⟨destIn p hit.1, srcIn p hit.2⟩⟩,
+    fun p hit => b.scratchOutput _ ⟨destIn p hit.1, srcIn p hit.2⟩, ?_⟩,
     current.fetch, current.table, current.inverse⟩
   · rw [source, h.key]
     exact regionSlice_valid _ 32 33 b.output.valid (by change 32 + 33 ≤ 3208; decide)
   · change u.pc.toNat % 8 = 0
     rw [h.pc]; cases image <;> decide
-  · rw [Discv5.Imported.Secp256k1Decompress.RISCV64.linked, h.pc, h.link]
+  · rw [Expand.linked, h.pc, h.link]
     unfold Region.Contains
     cases image <;> decide +kernel
   · rw [h.link]; cases image <;> decide
-  · rw [Discv5.Imported.Secp256k1Decompress.RISCV64.destination, h.result]
+  · rw [Expand.destination, h.result]
     exact regionSlice_valid _ 376 64 b.scratch.valid (by change 376 + 64 ≤ size; omega)
   · change (u.reg 11).toNat % 8 = 0
     have align := b.arguments 11 (by decide)
     rw [h.result, BitVec.toNat_add]
     change ((s.reg 11).toNat + 376) % 2^64 % 8 = 0
     omega
+  · have align := b.arguments 12 (by decide)
+    rw [h.key,fieldPtr]
+    bv_omega
 
 end Point
 

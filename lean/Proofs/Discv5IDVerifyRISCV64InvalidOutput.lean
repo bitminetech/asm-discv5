@@ -6,7 +6,7 @@ open LeanRV64D
 open Crypto.RISCV64 Crypto.RISCV64.SailPort
 open Discv5.Hash.RISCV64 (HashSchedule wrapperStack wrapperFrame)
 open Discv5.Reseed.RISCV64 (TranslatedMemory PeerWrite)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (destination)
+open Discv5.IDVerify.Supplier.RISCV64 (destination)
 
 theorem invalid_output_from_entry {layout : TranslatedMemory} {ordinary : Addr → Prop}
     {entered m beforeNative hashedNative final : RegisterMachine}

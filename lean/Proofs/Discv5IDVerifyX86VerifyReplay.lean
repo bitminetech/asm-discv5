@@ -2,22 +2,24 @@ import Proofs.Discv5IDVerifyX86Verify
 
 namespace Discv5.IDVerify.X86_64
 
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 24000
+attribute [local irreducible] Supplier.X86_64.value
+
 open X86
 open Crypto.Baseline (Authority BorrowScope KeepsBorrowed)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority)
 open Crypto.X86_64 (Environment)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.P256.ModPow.X86_64 (read_word_of_agreement)
-open Discv5.Imported.Secp256k1Verify.X86_64 (Entry CurveConstants FieldConstants fullFamily NativeResult
-  acceptedBound nativeInput scope stack output)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
-open Discv5.Imported.Secp256k1Verify (reference)
+open Discv5.IDVerify.Supplier.X86_64 (Entry fullFamily NativeResult
+  acceptedBound value scope stack output)
+open CallerABI (returnPC)
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 theorem verifier_replay_from_agreeing_memory {s : Cpu} {a : Authority} {outer : BorrowScope}
     (entry : Entry s a) (rights : ScopedAuthority (scope s) a)
-    (curve : CurveConstants s) (field : FieldConstants s) (align : s.rip.toNat % 8 = 0)
     (enclosing : ∀ p, (scope s).protected p → outer.protected p)
     (exclusive : ∀ p, (scope s).exclusive p → outer.exclusive p)
     (env : Environment outer) (tick : Nat) (actualMemory : Mem)
@@ -27,7 +29,7 @@ theorem verifier_replay_from_agreeing_memory {s : Cpu} {a : Authority} {outer : 
       events.length ≤ acceptedBound ∧ (∀ e ∈ events, e.1 ≠ returnPC s) ∧
       (∀ p, outer.protected p → ¬(stack s).Contains p → ¬(output s).Contains p →
         out.mem.read p = s.mem.read p) := by
-  obtain ⟨serial, events, path, result, bound, first⟩ := entry.serial rights curve field align
+  obtain ⟨serial, events, path, result, bound, first⟩ := entry.serial rights
   have ambient : ScopedAuthority outer a :=
     ⟨fun p h => enclosing p (rights.read p h), fun p h => exclusive p (rights.write p h),
       fun p h => enclosing p (rights.exec p h)⟩
@@ -38,25 +40,24 @@ theorem verifier_replay_from_agreeing_memory {s : Cpu} {a : Authority} {outer : 
     apply (kept p held).trans
     exact path.keeps_unwritable p (fun wrote => (rights.write p wrote).elim offStack offOutput)
   have answer := result.result
-  have value : match reference (nativeInput s) with
+  have answerValue : match value s with
       | .invalidKey => ∀ p, (output s).Contains p → m.read p = s.mem.read p
       | .checked valid => m.readSize .q (s.regs.get .rcx) = if valid then 1#64 else 0#64 := by
-    cases referenceResult : reference (nativeInput s) with
+    cases referenceResult : value s with
     | invalidKey =>
       rw [referenceResult] at answer
       exact fun p hit => (kept p (enclosing _ (.inr (.inr hit)))).trans (answer p hit)
     | checked valid =>
       rw [referenceResult] at answer
-      have word := read_word_of_agreement serial.mem m (output s) entry.outputWrite.extent
+      have word := read_word_of_agreement serial.mem m (output s) entry.resultSlot.valid
         (fun p hit => kept p (enclosing _ (.inr (.inr hit)))) 0 (by change _ ≤ 8; decide)
-      exact (by simpa only [output, BitVec.add_zero] using word : _ = _).trans answer
+      exact (by simpa only [output, Crypto.Secp256k1.Verify.X86_64.resultBuffer, BitVec.add_zero] using word : _ = _).trans answer
   exact ⟨{serial with mem := m}, events, actual,
     ⟨result.pc, result.sp, result.registers, result.live, result.platform, result.status,
-      fun p held => frame p (enclosing p held), value⟩, bound, first, frame⟩
+      fun p held => frame p (enclosing p held), answerValue⟩, bound, first, frame⟩
 
 theorem verifier_replay_in_caller_scope {s : Cpu} {a : Authority} {outer : BorrowScope}
     (entry : Entry s a) (rights : ScopedAuthority (scope s) a)
-    (curve : CurveConstants s) (field : FieldConstants s) (align : s.rip.toNat % 8 = 0)
     (enclosing : ∀ p, (scope s).protected p → outer.protected p)
     (exclusive : ∀ p, (scope s).exclusive p → outer.exclusive p)
     (env : Environment outer) (tick : Nat) :
@@ -64,7 +65,7 @@ theorem verifier_replay_in_caller_scope {s : Cpu} {a : Authority} {outer : Borro
       events.length ≤ acceptedBound ∧ (∀ e ∈ events, e.1 ≠ returnPC s) ∧
       (∀ p, outer.protected p → ¬(stack s).Contains p → ¬(output s).Contains p →
         out.mem.read p = s.mem.read p) :=
-  verifier_replay_from_agreeing_memory entry rights curve field align enclosing exclusive env tick s.mem
+  verifier_replay_from_agreeing_memory entry rights enclosing exclusive env tick s.mem
     (KeepsBorrowed.refl _ _)
 
 set_option maxRecDepth 20000 in
@@ -81,9 +82,6 @@ theorem scheduled_verify_call {base : Val} {layout : LinkLayout} {s : Cpu}
     (target : canonical (base + BitVec.ofInt 64 (verifyOffset layout)) = true)
     (entry : Entry (verifierCall layout base s) callee)
     (rights : ScopedAuthority (scope (verifierCall layout base s)) callee)
-    (curve : CurveConstants (verifierCall layout base s))
-    (field : FieldConstants (verifierCall layout base s))
-    (align : (verifierCall layout base s).rip.toNat % 8 = 0)
     (enclosing : ∀ p, (scope (verifierCall layout base s)).protected p → outer.protected p)
     (exclusive : ∀ p, (scope (verifierCall layout base s)).exclusive p → outer.exclusive p)
     (env : Environment outer) (tick : Nat) (actualMemory : Mem)
@@ -103,7 +101,7 @@ theorem scheduled_verify_call {base : Val} {layout : LinkLayout} {s : Cpu}
   obtain ⟨entered, jumped, kept⟩ := call.scheduled env callerRights (fun _ i fit => codeHeld i fit)
     tick actualMemory agree
   obtain ⟨out, events, ran, result, bound, first, frame⟩ :=
-    verifier_replay_from_agreeing_memory entry rights curve field align enclosing exclusive
+    verifier_replay_from_agreeing_memory entry rights enclosing exclusive
       env (tick + 1) entered kept
   have link : returnPC child = base + 0x99#64 := Discv5.Bucket.X86_64.read_write_word _ _ _
   have restored : out.regs.get .rsp = s.regs.get .rsp := by

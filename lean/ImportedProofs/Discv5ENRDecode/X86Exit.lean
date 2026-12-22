@@ -1,5 +1,5 @@
 import ImportedProofs.Discv5ENRDecode.X86Block
-import ImportedProofs.Secp256k1Verify.X86_64.Exit
+import ImportedProofs.Secp256k1LiftX.X86_64.ABI
 
 namespace Discv5.ENRDecode.X86_64
 

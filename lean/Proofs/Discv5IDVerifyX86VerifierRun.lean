@@ -10,7 +10,7 @@ open Crypto.ChaCha20.X86_64 (execute)
 open Crypto.Poly1305.X86_64 (CodeAuthority DataGrants DataPermitted)
 open Crypto.X86_64 (DataByte Environment)
 open Discv5.Hash.X86_64 (writableStack digestOutput allEvents)
-open Discv5.Imported.Secp256k1Verify.X86_64 (stack output)
+open Discv5.IDVerify.Supplier.X86_64 (stack output)
 
 def outsideDigestWrites (initial : Cpu) (p : Val) : Prop :=
   ¬(Region.mk (initial.regs.get .rsp - 256#64 - 904#64) 904).Contains p ∧
@@ -31,9 +31,10 @@ private theorem digest_slots {base : Val} {initial child : Cpu} (args : DigestCa
 
 private theorem verifier_slots {base : Val} {layout : LinkLayout} {initial child : Cpu}
     (args : VerifyBoundary base layout initial child) (p : Val) :
-    (¬(Discv5.Imported.Secp256k1Verify.X86_64.stack child).Contains p ∧
-      ¬(Discv5.Imported.Secp256k1Verify.X86_64.output child).Contains p) ↔ outsideVerifierWrites initial p := by
-  unfold outsideVerifierWrites Discv5.Imported.Secp256k1Verify.X86_64.stack Discv5.Imported.Secp256k1Verify.X86_64.output
+    (¬(Discv5.IDVerify.Supplier.X86_64.stack child).Contains p ∧
+      ¬(Discv5.IDVerify.Supplier.X86_64.output child).Contains p) ↔ outsideVerifierWrites initial p := by
+  simp only [outsideVerifierWrites,Crypto.Secp256k1.Verify.X86_64.privateStack,
+    Crypto.Secp256k1.Verify.X86_64.resultBuffer, Discv5.IDVerify.Supplier.X86_64.stack, Discv5.IDVerify.Supplier.X86_64.output]
   rw [args.stackPtr, args.outputPtr]
 
 structure VerifierCaller (outer : BorrowScope) (base : Val) (layout : LinkLayout)
@@ -71,7 +72,7 @@ theorem verifier_from_loader {outer : BorrowScope} {env : Environment outer}
     (hashRun : HashStage env base layout caller sha keccak shaWord keccakWord tf initial before hashed)
     (callerEntry : VerifierCaller outer base layout caller initial)
     (loader : VerifierPlacement outer callee base layout initial)
-    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial.mem) :
+    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial callee initial.mem) :
     ∃ mem events final,
       let hashChild := Edge.digest.enter layout base (execute digestSetup before)
       let hashTrace := allEvents (hashAddress layout base) sha keccak {hashChild with mem := mem} 155 events
@@ -94,9 +95,9 @@ theorem verifier_from_loader {outer : BorrowScope} {env : Environment outer}
   have hashArgs := digest_boundary_after_copies previous fourth live
   have verifyArgs := verifier_boundary_after_hash copies live hashRun.abi hashRun.live
   have kept := verifier_resident_from_hash live first second third fourth hashRun loader.image resident
-  obtain ⟨entry, rights, curve, field, aligned, held, owned⟩ := verifier_loader_entry verifyArgs loader kept
-  have output : Discv5.Imported.Secp256k1Verify.X86_64.output child = ⟨initial.regs.get .r8, 8⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.X86_64.output
+  obtain ⟨entry, rights, held, owned⟩ := verifier_loader_entry verifyArgs loader kept
+  have output : Discv5.IDVerify.Supplier.X86_64.output child = ⟨initial.regs.get .r8, 8⟩ := by
+    unfold Discv5.IDVerify.Supplier.X86_64.output Crypto.Secp256k1.Verify.X86_64.resultBuffer
     rw [verifyArgs.outputPtr]
   have hashedSP : hashed.regs.get .rsp = initial.regs.get .rsp - 248#64 :=
     (hash_return_registers fourth.result.live hashRun.abi).1.trans
@@ -105,7 +106,7 @@ theorem verifier_from_loader {outer : BorrowScope} {env : Environment outer}
     callerEntry.imageHeld callerEntry.inputsHeld
     (fun p seen => (callerEntry.inputsApart p seen).1.saved)
     callerEntry.inputsOffPayload _ _
-    callerEntry.saved _ _ _ (verify_setup_grants hashed caller) _ callerEntry.target entry rights curve field aligned
+    callerEntry.saved _ _ _ (verify_setup_grants hashed caller) _ callerEntry.target entry rights
     held owned (output.symm ▸ loader.result) _ callerEntry.tail callerEntry.returns callerEntry.savedRead
   · intro p seen i hi
     rw [BitVec.sub_sub]

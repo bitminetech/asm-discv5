@@ -1,11 +1,11 @@
-import ImportedProofs.Discv5ENRDecode.ARM64LiftBodyAccess
+import ImportedProofs.Discv5ENRDecode.ARM64CurvePlan
 
 namespace Discv5.ENRDecode.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.HMACSHA256.ARM64 (decodedEvents decodedEvents_append)
 open Crypto.Poly1305.ARM64 (run_append)
-open Crypto.P256.ModPow.ARM64 (address copyWords)
+open Crypto.Secp256k1.ModPow.ARM64 (address copyWords)
 open Crypto.AES128CTR.ARM64 (decoded_register_frame)
 
 set_option maxRecDepth 15000
@@ -124,13 +124,13 @@ theorem pointCopy96Ready (s : State) (dst src : Reg) (outOff inOff : Nat)
       rw [offOut, keepDst, BitVec.ofNat_add, BitVec.add_assoc]
     rw [← exactly]
     exact wrote i valid
-  obtain ⟨r0, w0⟩ := copy s 0 (by decide) known rfl rfl (availableSpan_slice source 0 32 (by decide))
+  obtain ⟨r0, w0⟩ := copy s 0 (by decide) known rfl rfl (Curve.take_span source 0 32 (by decide))
   obtain ⟨r1, w1⟩ := copy a 32 (by decide) later (pointCopyKeeps srcReg _ _ _ _ _)
-    (pointCopyKeeps dstReg _ _ _ _ _) (availableSpan_after (availableSpan_slice source 32 32 (by decide)) _)
+    (pointCopyKeeps dstReg _ _ _ _ _) (availableSpan_after (Curve.take_span source 32 32 (by decide)) _)
   obtain ⟨r2, w2⟩ := copy b 64 (by decide) last
     ((pointCopyKeeps srcReg _ _ _ _ _).trans (pointCopyKeeps srcReg _ _ _ _ _))
     ((pointCopyKeeps dstReg _ _ _ _ _).trans (pointCopyKeeps dstReg _ _ _ _ _))
-    (availableSpan_after (availableSpan_after (availableSpan_slice source 64 32 (by decide)) _) _)
+    (availableSpan_after (availableSpan_after (Curve.take_span source 64 32 (by decide)) _) _)
   have traceEq : decodedEvents (pointCopy96 dst src outOff inOff) s = e0 ++ e1 ++ e2 := by
     simp only [pointCopy96, e0, e1, e2, first, second, third, b, a, decodedEvents_append, run_append]
   rw [traceEq]

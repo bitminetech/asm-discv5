@@ -19,7 +19,7 @@ theorem saved_words (s : State) {k : Nat} (fit : k < 6) :
   exact saved_pair s 6 (by decide) fit
 
 theorem site_edge (base : Address) (i j : Site) (delta : Address)
-    (edge : BitVec.ofNat 64 (4*i.val)+delta = BitVec.ofNat 64 (4*j.val)) :
+    (edge : BitVec.ofNat 64 (4 * i.val)+delta = BitVec.ofNat 64 (4*j.val)) :
     sitePC base i+delta = sitePC base j := by
   simpa only [sitePC,BitVec.add_assoc] using congrArg (base + ·) edge
 

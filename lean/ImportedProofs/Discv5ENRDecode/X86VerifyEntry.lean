@@ -36,59 +36,43 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 
 theorem VerifyBoundary.entry (b : VerifyBoundary p back s t)
-    (place : VerifyPlacement p s a) (resident : VerifierResident p t.mem)
+    (place : VerifyPlacement p s a) (resident : VerifierResident p s a t.mem)
     (aligned : (callSlot s).toNat % 16 = 8)
     (target : canonical back = true) (external : ¬(verifierRegion p).Contains back) :
-    Discv5.Imported.Secp256k1Verify.X86_64.Entry t a ∧ ScopedAuthority (Discv5.Imported.Secp256k1Verify.X86_64.scope t) a ∧ Discv5.Imported.Secp256k1Verify.X86_64.CurveConstants t ∧ Discv5.Imported.Secp256k1Verify.X86_64.FieldConstants t := by
-  have image : Discv5.Imported.Secp256k1Verify.X86_64.linked t = verifierRegion p := by rw [Discv5.Imported.Secp256k1Verify.X86_64.linked, b.ip]; rfl
-  have input : Discv5.Imported.Secp256k1Verify.X86_64.input t = pointInput s := by rw [Discv5.Imported.Secp256k1Verify.X86_64.input, b.key]; rfl
-  have hash : Discv5.Imported.Secp256k1Verify.X86_64.hash t = verifyHash s := by rw [Discv5.Imported.Secp256k1Verify.X86_64.hash, b.digest]; rfl
-  have signature : Discv5.Imported.Secp256k1Verify.X86_64.signature t = verifySignatureBytes s := by rw [Discv5.Imported.Secp256k1Verify.X86_64.signature, b.signature]; rfl
-  have output : Discv5.Imported.Secp256k1Verify.X86_64.output t = verifyOutput s := by rw [Discv5.Imported.Secp256k1Verify.X86_64.output, b.output]; rfl
-  have stack : Discv5.Imported.Secp256k1Verify.X86_64.stack t = verifyStack s := by rw [Discv5.Imported.Secp256k1Verify.X86_64.stack, b.sp]; rfl
-  have link : Discv5.Imported.Secp256k1Verify.X86_64.link t = pointLink s := by rw [Discv5.Imported.Secp256k1Verify.X86_64.link, b.sp]; rfl
-  have curve : Discv5.Imported.Secp256k1Verify.X86_64.CurveConstants t := by
-    have h := resident.curve
-    constructor <;> rw [b.ip]
-    exact h.orderValue
-    exact h.orderInverse
-    exact h.orderOne
-    exact h.orderR2
-    exact h.orderExponent
-    exact h.halfOrderValue
-    exact h.gx
-    exact h.gy
-    exact h.fieldOne
-    exact h.b3
-  have field : Discv5.Imported.Secp256k1Verify.X86_64.FieldConstants t := by
-    have h := resident.field
-    constructor <;> rw [b.ip]
-    exact h.modulus
-    exact h.inverse
-    exact h.one
-    exact h.tripleB
-    exact h.exponent
-  refine ⟨?_, ?_, curve, field⟩
-  · constructor
+    Discv5.IDVerify.Supplier.X86_64.Entry t a ∧ ScopedAuthority (Discv5.IDVerify.Supplier.X86_64.scope t) a := by
+  have image : Discv5.IDVerify.Supplier.X86_64.linked t = verifierRegion p := by rw [Discv5.IDVerify.Supplier.X86_64.linked, b.ip]
+  have input : Discv5.IDVerify.Supplier.X86_64.input t = pointInput s := by rw [Discv5.IDVerify.Supplier.X86_64.input,Crypto.Secp256k1.Verify.X86_64.keyBuffer, b.key]; rfl
+  have hash : Discv5.IDVerify.Supplier.X86_64.hash t = verifyHash s := by rw [Discv5.IDVerify.Supplier.X86_64.hash,Crypto.Secp256k1.Verify.X86_64.messageBuffer, b.digest]; rfl
+  have signature : Discv5.IDVerify.Supplier.X86_64.signature t = verifySignatureBytes s := by rw [Discv5.IDVerify.Supplier.X86_64.signature,Crypto.Secp256k1.Verify.X86_64.signatureBuffer, b.signature]; rfl
+  have output : Discv5.IDVerify.Supplier.X86_64.output t = verifyOutput s := by rw [Discv5.IDVerify.Supplier.X86_64.output,Crypto.Secp256k1.Verify.X86_64.resultBuffer, b.output]; rfl
+  have stack : Discv5.IDVerify.Supplier.X86_64.stack t = verifyStack s := by rw [Discv5.IDVerify.Supplier.X86_64.stack,Crypto.Secp256k1.Verify.X86_64.privateStack, b.sp]; rfl
+  have link : Discv5.IDVerify.Supplier.X86_64.link t = pointLink s := by rw [Discv5.IDVerify.Supplier.X86_64.link,Crypto.Secp256k1.Verify.X86_64.returnSlot, b.sp]; rfl
+  have mounted : Discv5.IDVerify.Supplier.X86_64.Mounted t.rip (Crypto.Secp256k1.Verify.X86_64.localSP t) a t.mem := by
+    rw [b.ip,Crypto.Secp256k1.Verify.X86_64.localSP,b.sp]
+    exact resident
+  have access : Discv5.IDVerify.Supplier.X86_64.Access t a := by
+    constructor
     · exact b.live
-    · intro r; rw [b.ip]; exact resident.code (.basic r)
-    · rw [b.ip]; exact place.image.code
-    · rw [image]; exact place.image.read
-    · rw [input]; exact place.key
-    · rw [hash]; exact place.digest
-    · rw [signature]; exact place.signature
-    · rw [output]; exact place.output
-    · rw [stack]; exact place.read
-    · rw [stack]; exact place.write
-    · rw [link]; exact place.link
+    · exact fun r => mounted.code r
+    · rw [image]; exact place.image.code
+    · exact place.wx
+    · rw [image]; exact ⟨place.image.read.extent,place.image.read.read⟩
+    · rw [input]; exact ⟨place.key.extent,place.key.read⟩
+    · rw [hash]; exact ⟨place.digest.extent,place.digest.read⟩
+    · rw [signature]; exact ⟨place.signature.extent,place.signature.read⟩
+    · rw [output]; exact ⟨place.output.extent,place.output.write⟩
+    · rw [stack]; exact ⟨place.read.extent,place.read.read⟩
+    · rw [stack]; exact ⟨place.write.extent,place.write.write⟩
+    · rw [link]; exact ⟨place.link.extent,place.link.read⟩
     · rw [b.sp]; exact place.room
     · rw [b.sp]; exact aligned
+    · rw [b.key]; exact place.keyAligned
+    · rw [b.output]; exact place.outAligned
     · rw [stack, input]; exact fun q h => place.separate q (.inl h.1) (.inl h.2)
     · rw [stack, hash]; exact fun q h => place.separate q (.inl h.1) (.inr (.inl h.2))
     · rw [stack, signature]; exact fun q h => place.separate q (.inl h.1) (.inr (.inr (.inl h.2)))
@@ -99,16 +83,8 @@ theorem VerifyBoundary.entry (b : VerifyBoundary p back s t)
     · rw [output, signature]; exact fun q h => place.separate q (.inr h.1) (.inr (.inr (.inl h.2)))
     · rw [output, image]; exact fun q h => place.separate q (.inr h.1) (.inr (.inr (.inr (.inl h.2))))
     · rw [output, link]; exact fun q h => place.separate q (.inr h.1) (.inr (.inr (.inr (.inr h.2))))
-    · rw [b.ret]; exact target
-    · rw [image, b.ret]; exact external
-    · exact field.modulus
-    · rw [Discv5.Imported.Secp256k1Verify.X86_64.globalField, BitVec.add_assoc, show 0x17c8#64 + 32#64 = 0x17e8#64 from rfl, field.inverse]
-      rfl
-    · rw [Discv5.Imported.Secp256k1Verify.X86_64.globalField, BitVec.add_assoc, b.ip]; exact resident.montgomeryOne
-    · rw [Discv5.Imported.Secp256k1Verify.X86_64.globalField, BitVec.add_assoc, b.ip]; exact resident.montgomeryR2
-    · rw [b.ip]; exact resident.montgomerySeven
-    · rw [b.ip]; exact resident.squareExponent
-    · exact field.exponent
-  · rw [b.scope]; exact place.rights
+    · change canonical (returnPC t) = true; rw [b.ret]; exact target
+    · rw [image]; change ¬(verifierRegion p).Contains (returnPC t); rw [b.ret]; exact external
+  exact ⟨access.enter mounted,by rw [b.scope]; exact place.rights⟩
 
 end Discv5.ENRDecode.X86_64

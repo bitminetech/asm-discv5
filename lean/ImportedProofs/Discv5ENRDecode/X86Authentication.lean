@@ -36,9 +36,8 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 open EthLib.Networking.Enr (Enr)
 open EthLib.Cryptography.Hash.Keccak (keccak256)
@@ -63,12 +62,13 @@ structure AuthContext (base : Val) (layout : LinkLayout) (a pointAuth verifyAuth
   digest : DigestContext base sha keccak sw kw a s off wire
   verify : VerifyContext base layout a verifyAuth s off wire
 
-structure AuthImages (base : Val) (layout : LinkLayout) (sha keccak : Val) (sw kw : UInt32) (t : Cpu) : Prop where
+structure AuthImages (base : Val) (layout : LinkLayout) (sha keccak : Val) (sw kw : UInt32)
+    (s : Cpu) (verifyAuth : Authority) (t : Cpu) : Prop where
   caller : ScanImages base layout t
   point : PointImage (pointBase base layout) t
   hash : HashResident (hashBase base) sha keccak sw kw t
   header : loaded headerImage (headerBase base) t
-  verify : VerifierResident (verifyBase base layout) t.mem
+  verify : VerifierResident (verifyBase base layout) s verifyAuth t.mem
 
 inductive SignedPath (base : Val) (layout : LinkLayout) (a : Authority)
     (sha keccak : Val) (sw kw : UInt32) (s : Cpu) (off : Nat) (wire : ByteArray) (rows : Array Record) :

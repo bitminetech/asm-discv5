@@ -18,7 +18,7 @@ set_option maxHeartbeats 1800000
     remains in the actual memory. All visible data have the same bytes. -/
 structure KeyHost (k : LinkLayout) (s : State) (m : Memory) : Prop where
   access : Grants k (s.setMem m)
-  ecdh : ECDHImage k (s.setMem m)
+  ecdh : Supplier.ARM64.Mapped k (s.setMem m)
   copy : CopyImage (s.setMem m)
   digest : ExpandImage (hmacBase k (s.setMem m)) (s.setMem m)
   wrapper : Wrapper k (s.setMem m)

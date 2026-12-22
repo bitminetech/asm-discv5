@@ -27,17 +27,34 @@ abbrev CheckedCompare := Discv5.Requirements.ByteEqual.RISCV64.Expected
 def compareEvents (base a b : Address) (n : Nat) : List Access :=
   (Discv5.Model.ByteEqual.RISCV64.callTrace (target base) a b n).map childAccess
 
-private theorem child_frame {p : Placement} {s t u : Machine} (frame : Frame p s t)
-    (keeps : Discv5.Model.ByteEqual.RISCV64.Preserves t u) : Frame p s u := by
+private theorem child_stable {p : Placement} {s t u : Machine} (frame : Frame p s t)
+    (keeps : Discv5.Model.ByteEqual.RISCV64.Preserves t u) : Stable p s u := by
   have saved : Kept t u := by
     refine ⟨?_, keeps.tags, keeps.output, keeps.counter, keeps.choice⟩
     intro r fixed
     apply keeps.registers
     cases r <;> simp_all only [volatile, Discv5.Model.ByteEqual.RISCV64.writable, Bool.true_eq_false]
-  refine ⟨⟨frame.stable.1.trans saved, frame.stable.2.trans (.same keeps.memory)⟩, ?_⟩
-  intro addr outside
-  rw [keeps.memory]
-  exact frame.outside addr outside
+  exact ⟨frame.stable.1.trans saved, frame.stable.2.trans (.same keeps.memory)⟩
+
+open Discv5.Model.ByteEqual.RISCV64 Discv5.Requirements.ByteEqual.RISCV64 in
+private theorem child_frame {p : Placement} {s t u : Machine} (frame : Frame p s t)
+    (keeps : Discv5.Model.ByteEqual.RISCV64.Preserves t u)
+    {trace : List Observation} (entry : Discv5.Requirements.ByteEqual.RISCV64.Entry (view p t) t)
+    (done : Discv5.Requirements.ByteEqual.RISCV64.Completed t u trace) : Frame p s u := by
+  refine ⟨child_stable frame keeps, ?_, ?_⟩
+  · intro addr outside
+    rw [keeps.memory]
+    exact frame.outside addr outside
+  have readable : readableTail (left t) (right t) (remaining t).toNat (leftExtent t) (rightExtent t) := by
+    intro i inside
+    exact ⟨.inl (region_contains_offset (leftExtent t) entry.leftValid i inside),
+      .inr (region_contains_offset (rightExtent t) entry.rightValid i inside)⟩
+  obtain ⟨_, run, _, returned, _⟩ := replay_call entry.environment entry.atPC (left t) (right t)
+    (remaining t) (Discv5.Model.ByteEqual.RISCV64.link t)
+    entry.leftRegister entry.rightRegister entry.countRegister entry.returnRegister entry.returnAligned readable
+  obtain ⟨_, _, unique⟩ := run.match_prefix entry.returnOutside returned done.1
+  obtain ⟨_, rfl⟩ := unique done.2
+  exact fun r h => run.present r (frame.present r h)
 
 private theorem child_pc_span {p : Placement} {s : Machine} {base : Address}
     (entry : Entry p s base) {site : Discv5.LoadBE.RISCV64.Site}
@@ -133,7 +150,7 @@ private theorem actualChildEntry {p : Placement} {initial child : Machine} {base
     · obtain ⟨k, hk, eq⟩ := point_offset r
       exact .inr (.inr (eq ▸ name_point entry i k hk))
   have still {s : Machine} (safe : Discv5.Model.ByteEqual.RISCV64.Preserves child s) : Stable p initial s :=
-    (child_frame frame safe).stable
+    child_stable frame safe
   have sameView {s : Machine} (safe : Discv5.Model.ByteEqual.RISCV64.Preserves child s) :
       view p s = view p child := by
     unfold view
@@ -303,7 +320,7 @@ theorem invoke_compare {p : Placement} {initial s : Machine} {base : Address}
     have jMem : j < count i := List.mem_range.mp inRange
     change ((view p child).byteAt (a + BitVec.ofNat 64 j) == (view p child).byteAt (b + BitVec.ofNat 64 j)) = true ↔ _
     rw [childFrame.keyByte entry i length j jMem, childFrame.nameByte entry i j jMem]
-  refine ⟨last, first.raw.append (inline_compare entry tail), ⟨child_frame childFrame keeps,
+  refine ⟨last, first.raw.append (inline_compare entry tail), ⟨child_frame childFrame keeps checked compared,
     returned.trans (congrArg some (resume_site base)),
     (keeps.registers .x2 rfl).trans sp, keeps.memory.trans c.memory⟩, output, ?_⟩
   intro r held noLink

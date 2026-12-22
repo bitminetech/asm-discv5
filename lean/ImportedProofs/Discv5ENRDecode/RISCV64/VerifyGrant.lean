@@ -25,7 +25,7 @@ open Crypto.ARM64.Imported (caller_region_contains_offset read8_of_cell)
 open Crypto.Keccak256 (byteLength)
 open Crypto.P256.ModAdd.RISCV64 (readLimbs)
 open Crypto.P256.ModPow.RISCV64 (read_limbs_of_agreement read_word_of_agreement)
-open Discv5.Imported.Secp256k1Verify.RISCV64
+open Discv5.IDVerify.Supplier.RISCV64
   (Entry CallableEntry images scope stack fetchRegion LiftTable CurveConstants source hash signature destination)
 variable {s u v : CPU} {base : Addr} {image : LinkedImage} {input : ByteList} {size : Nat}
   {layout : TranslatedMemory} {ram : Addr → Prop} {m start : RegisterMachine}
@@ -58,12 +58,12 @@ theorem Arguments.key_in (h : Arguments image s u) (b : Buffers s input size) :
   exact b.field_inside (by decide)
 
 theorem Arguments.dest_in (h : Arguments image s u) (b : Buffers s input size) (enough : 10240 ≤ size) :
-    ∀ a, (Discv5.Imported.Secp256k1Verify.RISCV64.destination u).Contains a →
+    ∀ a, (Discv5.IDVerify.Supplier.RISCV64.destination u).Contains a →
       (scratchBuffer s size).Contains a := by
-  rw [Discv5.Imported.Secp256k1Verify.RISCV64.destination, h.result]
+  rw [Discv5.IDVerify.Supplier.RISCV64.destination, h.result]
   exact regionSlice_inside _ 472 8 b.scratch.valid (by change 472 + 8 ≤ size; omega)
 
-theorem Arguments.admit (h : Arguments image s u) (b : Buffers s input size) (enough : 10240 ≤ size)
+theorem Arguments.enter (h : Arguments image s u) (b : Buffers s input size) (enough : 10240 ≤ size)
     (mapped : Mapped (verifyAddress image) s) (f : Frozen s u)
     (perm : SamePermission s u) (reads : KeepsReads s u) : CallableEntry u ∧ CurveConstants u := by
   have current : Mapped u.pc u := h.pc.symm ▸ mapped.after f perm
@@ -86,15 +86,13 @@ theorem Arguments.admit (h : Arguments image s u) (b : Buffers s input size) (en
     simp only [Arm64.Memory.canWrite, Arm64.Memory.allPerm] at prior ⊢
     rw [← perm]
     exact prior
-  have digest (p : Addr) (hit : (Discv5.Imported.Secp256k1Verify.RISCV64.hash u).Contains p) :
+  have digest (p : Addr) (hit : (Discv5.IDVerify.Supplier.RISCV64.hash u).Contains p) :
       (scratchBuffer s size).Contains p := by
-    rw [Discv5.Imported.Secp256k1Verify.RISCV64.hash, h.digest] at hit
+    rw [Discv5.IDVerify.Supplier.RISCV64.hash, h.digest] at hit
     exact b.work_inside enough (slotIndex := 440) (n := 32) (by decide) p hit
   have sig (p : Addr) (hit : (signature u).Contains p) : (scratchBuffer s size).Contains p := by
     rw [signature, h.sig] at hit
     exact b.work_inside enough (slotIndex := 8) (n := 64) (by decide) p hit
-  have lift := current.resident.lift
-  have curve := current.resident.curve
   refine ⟨⟨⟨current.resident.code, current.grants, room, by rw [h.sp]; exact aligned,
     ⟨valid, even, fun p hit => reads p (b.stack.reads p (stackIn p hit))⟩,
     ⟨valid, even, fun p hit => write p (b.stack.writes p (stackIn p hit))⟩, ?_,
@@ -109,37 +107,38 @@ theorem Arguments.admit (h : Arguments image s u) (b : Buffers s input size) (en
     fun p hit => b.scratchStack _ ⟨digest p hit.2, stackIn p hit.1⟩,
     fun p hit => b.scratchStack _ ⟨sig p hit.2, stackIn p hit.1⟩,
     fun p hit => b.scratchStack _ ⟨destIn p hit.2, stackIn p hit.1⟩,
-    fun p hit => b.scratchOutput _ ⟨destIn p hit.1, srcIn p hit.2⟩, ?_, ?_⟩,
-    current.fetch, ⟨lift.modulus, lift.inverse, lift.r2, lift.seven, lift.one, lift.exponent⟩⟩,
-    ⟨curve.orderValue, curve.orderInverse, curve.orderOne, curve.orderR2, curve.orderExponent,
-     curve.halfOrderValue, curve.gx, curve.gy, curve.fieldOne, curve.b3, curve.affineExponent,
-     curve.fieldModulus, curve.fieldInverse, curve.fieldRadixSquare⟩⟩
+    fun p hit => b.scratchOutput _ ⟨destIn p hit.1, srcIn p hit.2⟩, ?_, ?_, ?_⟩,
+    current.fetch⟩,current.resident.literals⟩
   · rw [source, h.key]
     exact regionSlice_valid _ 32 33 b.output.valid (by change 32 + 33 ≤ 3208; decide)
-  · rw [Discv5.Imported.Secp256k1Verify.RISCV64.hash, h.digest]
+  · rw [Discv5.IDVerify.Supplier.RISCV64.hash, h.digest]
     exact regionSlice_valid _ 440 32 b.scratch.valid (by change 440 + 32 ≤ size; omega)
   · rw [signature, h.sig]
     exact regionSlice_valid _ 8 64 b.scratch.valid (by change 8 + 64 ≤ size; omega)
   · change u.pc.toNat % 8 = 0
     rw [h.pc]; cases image <;> decide
-  · rw [Discv5.Imported.Secp256k1Verify.RISCV64.linked, h.pc, h.link]
+  · rw [Discv5.IDVerify.Supplier.RISCV64.linked, h.pc, h.link]
     unfold Region.Contains
     cases image <;> decide +kernel
   · rw [h.link]; cases image <;> decide
-  · rw [Discv5.Imported.Secp256k1Verify.RISCV64.destination, h.result]
+  · rw [Discv5.IDVerify.Supplier.RISCV64.destination, h.result]
     exact regionSlice_valid _ 472 8 b.scratch.valid (by change 472 + 8 ≤ size; omega)
   · change (u.reg 13).toNat % 8 = 0
     have align := b.arguments 11 (by decide)
     rw [h.result, scratchPtr, BitVec.toNat_add]
     change ((s.reg 11).toNat + 472) % 2^64 % 8 = 0
     omega
-  · rw [Discv5.Imported.Secp256k1Verify.RISCV64.destination, h.result,
-      Discv5.Imported.Secp256k1Verify.RISCV64.hash, h.digest]
+  · rw [Discv5.IDVerify.Supplier.RISCV64.destination, h.result,
+      Discv5.IDVerify.Supplier.RISCV64.hash, h.digest]
     exact fun p hit => Crypto.HMACSHA256.regionSlices_disjoint _ 440 32 472 8 b.scratch.valid
       (by decide) (by change 472 + 8 ≤ size; omega) p ⟨hit.2, hit.1⟩
-  · rw [Discv5.Imported.Secp256k1Verify.RISCV64.destination, h.result, signature, h.sig]
+  · rw [Discv5.IDVerify.Supplier.RISCV64.destination, h.result, signature, h.sig]
     exact fun p hit => Crypto.HMACSHA256.regionSlices_disjoint _ 8 64 472 8 b.scratch.valid
       (by decide) (by change 472 + 8 ≤ size; omega) p ⟨hit.2, hit.1⟩
+
+  · have align := b.arguments 12 (by decide)
+    rw [h.key, fieldPtr]
+    bv_omega
 
 end Verifier
 

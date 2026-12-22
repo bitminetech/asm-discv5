@@ -1,11 +1,11 @@
-import ImportedProofs.Discv5ENRDecode.ARM64PowLoopAccess
-import Proofs.P256ModPow.ARMExecution
+import ImportedProofs.Discv5ENRDecode.ARM64FieldAccess
+import Proofs.Secp256k1ModPow.ARMExecution
 
 namespace Discv5.ENRDecode.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.HMACSHA256.ARM64 (decodedEvents)
-open Crypto.P256.ModPow.ARM64
+open Crypto.Secp256k1.ModPow.ARM64
 open Crypto.AES128CTR.ARM64 (instruction_register_frame)
 
 private def copyTransfer : List Instr :=

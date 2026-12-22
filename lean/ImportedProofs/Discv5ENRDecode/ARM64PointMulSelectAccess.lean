@@ -1,19 +1,21 @@
-import ImportedProofs.Discv5ENRDecode.ARM64PointFieldAccess
-import ImportedProofs.Secp256k1PointMul.ARM64.Mask
-import ImportedProofs.Secp256k1PointMul.ARM64.SelectPublic
+import ImportedProofs.Discv5ENRDecode.ARM64PointMulChildren
 
-namespace Discv5.ENRDecode.ARM64
+namespace Discv5.ENRDecode.ARM64.PointMul
 
 open Arm64 Crypto.ARM64.Imported
-open Crypto.HMACSHA256.ARM64 (decodedEvents writeWords_canRead writeWords_canWrite)
-open Crypto.ChaCha20.ARM64 (execute)
-open Discv5.Imported.Secp256k1PointMul.ARM64
+open Crypto.HMACSHA256.ARM64 (decodedEvents decodedEvents_append writeWords_canRead writeWords_canWrite)
+open Crypto.P256.PointLoad.ARM64 (FieldOp)
+open Crypto.Secp256k1.PointMul Crypto.Secp256k1.PointMul.ARM64
+open Curve (after take_span)
 
-set_option maxRecDepth 18000
-set_option maxHeartbeats 7000000
+set_option maxRecDepth 20000
+set_option maxHeartbeats 4500000
+
+variable {b : BitVec 64} {s t u : State} {mark : BitVec 64 → Bool}
+  {known : BitVec 64 → Prop} {es : List InstructionObservation}
 
 private theorem selectionReads (pc sp : BitVec 64) (i : Fin 12)
-    (event : InstructionObservation) (included : event ∈ selectTrace pc sp (sp + 96#64) i)
+    (event : InstructionObservation) (included : event ∈ selectTrace pc sp i)
     (a : BitVec 64) (read : a ∈ (observationAccesses event).reads) :
     ∃ j < 96, a = sp + BitVec.ofNat 64 j ∨ a = sp + 96#64 + BitVec.ofNat 64 j := by
   simp only [selectTrace, List.mem_cons, List.not_mem_nil, or_false] at included
@@ -23,11 +25,11 @@ private theorem selectionReads (pc sp : BitVec 64) (i : Fin 12)
     have := List.mem_range.mp small
     refine ⟨8 * i.val + j, by have := i.isLt; omega, .inl ?_⟩
     rw [wordOffset, BitVec.add_assoc, ← BitVec.ofNat_add]
-  · change a ∈ (List.range 8).map (fun j => sp + 96#64 + wordOffset i.val + BitVec.ofNat 64 j) at read
+  · change a ∈ (List.range 8).map (fun j => sp + (wordOffset i.val + 96#64) + BitVec.ofNat 64 j) at read
     obtain ⟨j, small, rfl⟩ := List.mem_map.mp read
     have := List.mem_range.mp small
     refine ⟨8 * i.val + j, by have := i.isLt; omega, .inr ?_⟩
-    rw [wordOffset, BitVec.add_assoc (sp + 96#64), ← BitVec.ofNat_add]
+    rw [BitVec.add_comm (wordOffset i.val), ← BitVec.add_assoc, wordOffset, BitVec.add_assoc (sp + 96#64), ← BitVec.ofNat_add]
   all_goals exact nomatch read
 
 private theorem selectionGrants {s : State} {bit : Bool} (ready : SelectInput s bit) (i : Fin 12) :
@@ -36,15 +38,14 @@ private theorem selectionGrants {s : State} {bit : Bool} (ready : SelectInput s 
   have before := selectPrefix_effect s bit ready i.val i.isLt.le
   have lhs : selectAddress mid = s.sp + wordOffset i.val := by rw [selectAddress, before.stack, before.cursor]
   have rhs : selectOther mid = s.sp + 96#64 + wordOffset i.val := by
-    rw [selectOther, before.candidate, ready.candidate, before.cursor]
-    rfl
+    rw [selectOther, before.alternate, ready.alternate, before.cursor]
   constructor
   · unfold State.spAligned
     rw [before.stack]
     exact ready.aligned
   · rw [lhs, before.memory]
     exact writeWords_canRead _ _ _ _ _ _ (ready.readable i)
-  · rw [rhs, before.memory]
+  · rw [rhs, before.memory, BitVec.add_assoc, BitVec.add_comm (96#64)]
     exact writeWords_canRead _ _ _ _ _ _ (ready.right i)
   · rw [lhs, before.memory, writeWords_canWrite]
     exact ready.write i
@@ -60,10 +61,10 @@ theorem pointMulSelectReady {s : State} {bit : Bool} (ready : SelectInput s bit)
     let atWord := selectPrefix s n
     have pre := selectPrefix_effect s bit ready n i.isLt.le
     have addrLeft : atWord.sp = s.sp := pre.stack
-    have addrRight : atWord.readReg64 .x11 = s.sp + 96#64 := pre.candidate.trans ready.candidate
+    have addrRight : atWord.readReg64 .x11 = s.sp + 96#64 := pre.alternate.trans ready.alternate
     rw [selectEvents, List.map_append, replayReady_append]
     refine ⟨ih (by omega), ?_⟩
-    rw [selectWord_observes _ i (selectionGrants ready i) pre.cursor, addrLeft, addrRight]
+    rw [selectWord_observes _ i (selectionGrants ready i) pre.cursor (by rw [addrRight, addrLeft]), addrLeft]
     apply keccakReadyWithReads
     intro event m a read marked
     obtain ⟨j, small, addr | addr⟩ := selectionReads _ _ i event m a read
@@ -72,28 +73,4 @@ theorem pointMulSelectReady {s : State} {bit : Bool} (ready : SelectInput s bit)
     · rw [addr] at marked ⊢
       exact availableSpan_after one _ j small marked
 
-theorem pointMulMaskReady {s : State} (i : Fin 256)
-    (counter : s.readReg64 .x21 = BitVec.ofNat 64 i.val)
-    (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop)
-    (input : availableSpan paint known (s.readReg64 .x20) 32) :
-    ReplayReady paint known ((maskEvents s).map observationAccesses) := by
-  apply keccakReadyWithReads
-  intro e member a read mark
-  simp only [maskEvents, List.mem_append, List.mem_singleton] at member
-  rcases member with (pfx | rfl) | tail
-  · change e ∈ instructionObservation limbIndex s ::
-      [instructionObservation (.ldr .W64 .X64 false .x10 scalarOperand) (execute limbIndex s)] at pfx
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at pfx
-    rcases pfx with rfl | rfl
-    · exact nomatch read
-    · change a ∈ (List.range 8).map (fun j => (evalAddrMode (execute limbIndex s) scalarOperand).1 +
-        BitVec.ofNat 64 j) at read
-      obtain ⟨j, finite, rfl⟩ := List.mem_map.mp read
-      have small := List.mem_range.mp finite
-      rw [limb_setup s i counter, scalarAddress, BitVec.add_assoc, ← BitVec.ofNat_add] at mark ⊢
-      exact input (8 * (i.val / 64) + j) (by have := i.isLt; omega) mark
-  · exact nomatch read
-  · rw [wrapperNoRead_events (ops := scalarTail) (by decide) _ _ tail] at read
-    exact nomatch read
-
-end Discv5.ENRDecode.ARM64
+end Discv5.ENRDecode.ARM64.PointMul

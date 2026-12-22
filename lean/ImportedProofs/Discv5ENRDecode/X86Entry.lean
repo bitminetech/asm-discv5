@@ -1,5 +1,6 @@
 import ImportedProofs.Discv5ENRDecode.X86Image
-import ImportedProofs.Secp256k1Verify.X86_64.Entry
+import Proofs.Poly1305.X86MacFragments
+import Proofs.Poly1305.X86CallerFrame
 
 namespace Discv5.ENRDecode.X86_64
 

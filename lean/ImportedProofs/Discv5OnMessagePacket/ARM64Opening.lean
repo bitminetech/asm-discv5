@@ -1,7 +1,6 @@
 import Equal.Discv5MessageDecryptARM64
 import ImportedProofs.Discv5OnMessagePacket.Handoff
 import ImportedProofs.Discv5OnMessagePacket.ARM64OpenEntry
-import ImportedProofs.Secp256k1Decompress.ARM64.Frame
 
 import ImportedProofs.Discv5OnMessagePacket.ARM64OpenHeld
 import ImportedProofs.Discv5OnMessagePacket.ARM64Children

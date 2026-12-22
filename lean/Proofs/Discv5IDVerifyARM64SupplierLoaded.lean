@@ -33,28 +33,34 @@ theorem image_held (base : Addr) (i : Image) (p : Addr)
   | inverse r => exact .inr (.inr (.inr (.inl ⟨r,hit⟩)))
   | scalar r => exact .inr (.inr (.inr (.inr ⟨r,hit⟩)))
 
+/-- A unary scalar site uses the exponentiation image. Only the binary sites
+    enter the field routine represented by the supplier's leaf image. -/
+def required : Image → Prop
+  | .scalar j => (Crypto.Secp256k1.Verify.scalarAt j).right ≠ none
+  | _ => True
+
 structure Loaded (base : Addr) (m : Memory) : Prop where
-  code : ∀ i, (images base i).CodeLoaded m
+  code : ∀ i, required i → (images base i).CodeLoaded m
   table : Readable m ⟨primePool base,464⟩
 
 theorem Loaded.projected (a : Loaded base t.mem) : Loaded base (project base t).mem := by
-  refine ⟨fun i => viewMemory_code (scope := borrowScope base t) (a.code i)
+  refine ⟨fun i req => viewMemory_code (scope := borrowScope base t) (a.code i req)
     (fun p hit => .inl (.inl (image_held base i p hit))),?_⟩
   exact viewMemory_readable (scope := borrowScope base t) a.table
     (fun _ hit => .inl (.inr (.inl hit)))
 
 theorem prepared_loaded (entry : CallerEntry layout s) (h : Hashed s u)
-    (code : ∀ i, (images base i).CodeLoaded s.mem)
+    (code : ∀ i, required i → (images base i).CodeLoaded s.mem)
     (readable : Readable s.mem (region base))
     (separate : (stack s).Disjoint (region base)) :
     Loaded base (project base (verifyChild layout s u)).mem := by
   apply Loaded.projected
   rw [(prepareVerify entry h).2.2.1]
   constructor
-  · intro i
-    apply native_image_preserved (code i)
+  · intro i req
+    apply native_image_preserved (code i req)
     intro j hj
-    have valid := (codeLoaded_iff.mp (code i)).2.1
+    have valid := (codeLoaded_iff.mp (code i req)).2.1
     have hit := caller_region_contains_offset
       ⟨(images base i).base,(images base i).code.length⟩ valid j hj
     have inside := text_inside readable.valid (image_held base i _ hit)

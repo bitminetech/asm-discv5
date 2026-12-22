@@ -31,7 +31,7 @@ variable {j n slotIndex site : Nat} {src dst : Addr} {before out : RegisterMachi
   {placement : CopyLayout} {record : Enr} {key : ByteArray}
 
 open EthLib.Serialization.Rlp (encode)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (nativeInput NativeResult)
+open Discv5.IDVerify.Supplier.RISCV64 (NativeResult)
 variable {a w : CPU} {initial : Memory} {data : ByteArray} {d : Decision}
 
 structure AuthPublication (s a v : CPU) (record : Enr) (checked : CheckedRecord) : Prop where

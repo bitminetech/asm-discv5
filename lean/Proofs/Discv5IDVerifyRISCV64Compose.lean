@@ -8,7 +8,7 @@ namespace Discv5.IDVerify.RISCV64
 open Crypto.RISCV64 Crypto.RISCV64.SailPort
 open AES128GHASH.RV64 (octets)
 open Discv5.Hash.RISCV64 (HashReturn hashReference wrapperStack wrapperFrame)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (UserResult destination)
+open Discv5.IDVerify.Supplier.RISCV64 (UserResult destination)
 open Discv5.Imported
 
 structure CopiedPreimage (initial domain challenge ephemeral destination : CPU) (observed : Addr → Prop) : Prop where
@@ -51,9 +51,7 @@ theorem verifier_after_hash {linked : LinkLayout} {initial domain challenge ephe
       ¬(Crypto.Baseline.Region.mk (child.reg 12) 32).Contains a)
     (framed : ∀ a, hashFrame (linked := linked) before hashed a) :
     let child := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
-    Secp256k1Verify.RISCV64.nativeInput child =
-      Secp256k1Verify.inputOfBytes (inputs initial).publicKey.toList (inputs initial).digest.toList
-        (inputs initial).signature.data.toList ∧
+    Supplier.RISCV64.Bytes child (inputs initial) ∧
       child.reg 13 = initial.reg 14 := by
   obtain ⟨key, signature⟩ := verifier_bytes_through_hash visible offSaves offPayload offHash
     copies.domainCopy copies.challengeCopy copies.ephemeralCopy copies.destinationCopy framed
@@ -76,7 +74,7 @@ theorem abi_after_hash_and_verifier {linked : LinkLayout}
       ¬(destination (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed))).Contains
         (frameSP initial + BitVec.ofNat 64 i))
     (verifyPreserves : let child := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
-      ∀ a, observed a → ¬(Secp256k1Verify.RISCV64.stack child).Contains a → ¬(destination child).Contains a →
+      ∀ a, observed a → ¬(Supplier.RISCV64.stack child).Contains a → ¬(destination child).Contains a →
         (exitState (statusExit returned)).mem.read8 a = hashed.mem.read8 a) :
     WrapperReturnABI initial (exitState (statusExit returned)) := by
   obtain ⟨copyGP, copyTP⟩ := copies.sequence.abi_registers

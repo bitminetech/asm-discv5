@@ -9,8 +9,8 @@ open Crypto.HMACSHA256.RISCV64 (within_scope)
 open Discv5.Reseed.RISCV64 (TranslatedMemory VirtualState PeerWrite PeerPlatform SamePermission)
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace replay_frame write_event only_fetch)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (Entry CallableEntry CurveConstants UserResult acceptedBound
-  scope stack destination fetchRegion images replay_in_user_mode platform_registers)
+open Discv5.IDVerify.Supplier.RISCV64 (Entry CallableEntry CurveConstants UserResult acceptedBound
+  scope stack destination fetchRegion images replay_in_user_mode)
 
 def VerifierObserved (layout : TranslatedMemory) (events : List (List Access)) : Prop :=
   ∀ a ∈ events.flatten.flatMap Discv5.Reseed.RISCV64.nativeObservation, a.Within layout.observed
@@ -68,25 +68,23 @@ theorem verifier_replay_in_caller_view {s initial : CPU} {m entered : RegisterMa
         out.mem.cells p = s.mem.cells p) := by
   obtain ⟨serial, events, path, result, bound, access⟩ := loaded.serial_owned curve
   let covered (p : Addr) := (scope s).protected p ∨ layout.observed p
-  let idle : MemorySchedule covered := ⟨fun _ cpu => cpu.mem, fun _ _ _ _ => rfl⟩
   have within (r) (i : Nat) (hi : i < byteLength ((images s.pc).bytes r)) :
       covered ((images s.pc).address r + BitVec.ofNat 64 i) :=
     .inl (.inl (.inl (loaded.geometry.code_within r i (by
       change i < byteLength ((images s.pc).bytes r) + 2
       omega))))
-  obtain ⟨actual, final, instructions, trace, projected, agrees, stable, frame, permissions⟩ :=
-    replay_in_user_mode path loaded.geometry.loaded idle (fun _ _ _ => rfl) within
+  obtain ⟨actual, final, instructions, trace, projected, agrees, stable, frame, permissions, _⟩ :=
+    replay_in_user_mode path loaded.geometry.loaded within
       (fun group member a included i fit => .inl (within_scope (access group member a included) i fit))
-      (loaded.geometry.executable .verify).align executable
-      (fun _ seen => .inr seen) platform view (BorrowAgreement.refl covered s) system rights metadata 0
+      (loaded.geometry.executable .main).align executable
+      (fun _ seen => .inr seen) platform view (BorrowAgreement.refl covered s) system rights metadata
       ((List.range events.length).map env) (by simp)
   have restricted : BorrowAgreement (scope s).protected serial actual :=
     ⟨agrees.pc, agrees.registers, fun p held => agrees.memory p (.inl held)⟩
   have reg (r : Reg) : actual.reg r = serial.reg r := by simp only [CPU.reg, agrees.registers]
   have callerResult : UserResult s actual :=
-    ⟨loaded.peer_result result restricted,
-      (reg _).trans (platform_registers path loaded.geometry.loaded _ (.inl rfl)),
-      (reg _).trans (platform_registers path loaded.geometry.loaded _ (.inr rfl))⟩
+    ⟨loaded.peer_result result.result restricted,
+      (reg _).trans result.gp, (reg _).trans result.tp⟩
   refine ⟨actual, final, events, instructions, trace, projected, stable, frame, permissions,
     callerResult, bound, verifier_observed trace physicalScope access, verifier_before_continuation loaded.geometry path, ?_⟩
   intro p observed offStack offOutput

@@ -51,12 +51,12 @@ theorem ObservedInvocation.public_reports {layoutA layoutB : TranslatedMemory} {
   obtain ⟨groups, runA, runB⟩ := verifyA.paired verifyB verifyPublic
   have prefixA := argument_observations .verify linked hashedA hashedB (hashA.pc.trans hashB.pc.symm)
   have returnPC := verifyA.call.result.pc.trans
-    (verifyPublic.link.trans verifyB.call.result.pc.symm)
+    (verifyPublic.call.link.trans verifyB.call.result.pc.symm)
   have stack := verifyA.call.result.sp.trans
-    (verifyPublic.stack.trans verifyB.call.result.sp.symm)
+    (verifyPublic.call.stack.trans verifyB.call.result.sp.symm)
   have route : returnedA.reg 10#5 = returnedB.reg 10#5 := by
-    have refA := (congrArg Secp256k1Verify.reference verifyA.input).trans (linked_reference (inputs s))
-    have refB := (congrArg Secp256k1Verify.reference verifyB.input).trans (linked_reference (inputs t))
+    have refA := verifyA.input.value_eq
+    have refB := verifyB.input.value_eq
     have statusA := verifyA.call.result.status
     have statusB := verifyB.call.result.status
     rw [refA, same.result] at statusA

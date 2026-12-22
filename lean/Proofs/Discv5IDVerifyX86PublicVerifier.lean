@@ -1,6 +1,5 @@
 import Proofs.Discv5IDVerifyX86Trace
 import Proofs.Discv5IDVerifyX86VerifierDeterministic
-import ImportedProofs.Secp256k1Verify.X86_64.PublicAccepted
 
 namespace Discv5.IDVerify.X86_64
 
@@ -11,8 +10,8 @@ open Crypto.HMACSHA256.X86_64 (ScopedAuthority)
 open Crypto.P256.PointLoad.X86_64 (parentTrace)
 open Crypto.X86_64 (Environment Event)
 open Crypto.X86_64.Linked (LinkedReplay)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
-open Discv5.Imported.Secp256k1Verify.X86_64 (SamePublic NativeResult fullFamily acceptedBound)
+open CallerABI (returnPC)
+open Discv5.IDVerify.Supplier.X86_64 (SamePublic NativeResult fullFamily acceptedBound)
 
 private theorem VerifyStage.replay_report {outer : BorrowScope} {env : Environment outer}
     {base : Val} {layout : LinkLayout} {caller callee : Authority} {tick : Nat}
@@ -27,7 +26,7 @@ private theorem VerifyStage.replay_report {outer : BorrowScope} {env : Environme
   let ready := execute verifySetup hashed
   let child := verifierCall layout base ready
   let prep := parentTrace verifySetup hashed
-  obtain ⟨entry, rights, _, _, _, held, owned⟩ := stage.context
+  obtain ⟨entry, rights, held, owned⟩ := stage.context
   obtain ⟨prepared, entered, returned, oldEvents, setup, call, agree, body, result, bound,
     before, tail, allowed⟩ := stage.run
   have ambient : ScopedAuthority outer callee :=
@@ -70,9 +69,9 @@ theorem VerifyStage.paired {oa ob : BorrowScope} {ea : Environment oa} {eb : Env
         (linkedTrace (verifierSetupTrace layout hashedA ++ events ++ returnTrace returnedA)) ∧
       VerifyObserves eb base layout cb vb tb hashedB finalB
         (linkedTrace (verifierSetupTrace layout hashedB ++ events ++ returnTrace returnedB)) := by
-  obtain ⟨ha, ra, curveA, fieldA, alignA, _, _⟩ := left.context
-  obtain ⟨hb, rb, curveB, fieldB, alignB, _, _⟩ := right.context
-  obtain ⟨events, _, _, p, q, pa, qa⟩ := same.serial ha hb ra rb curveA curveB fieldA fieldB alignA alignB
+  obtain ⟨ha, _, _, _⟩ := left.context
+  obtain ⟨hb, _, _, _⟩ := right.context
+  obtain ⟨events, _, _, p, q, pa, qa⟩ := same.serial ha hb
   obtain ⟨returnedA, resultA, a⟩ := left.replay_report p pa
   obtain ⟨returnedB, resultB, b⟩ := right.replay_report q qa
   exact ⟨events, returnedA, returnedB, resultA, resultB, a, b⟩

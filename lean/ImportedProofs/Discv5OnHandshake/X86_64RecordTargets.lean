@@ -7,7 +7,6 @@ open Crypto.X86_64 (Event)
 open Crypto.X86_64.Linked (LinkedReplay)
 open Crypto.X86_64.FieldReplay (fetch loaded)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
 
 set_option maxHeartbeats 2600000
 set_option maxRecDepth 30000
@@ -15,19 +14,14 @@ set_option maxRecDepth 30000
 variable {base : Val} {layout : LinkLayout} {s t u v : Cpu} {a b : Authority}
   {xs ys : List Event} {n m : Nat}
 
-open private Discv5.Imported.Secp256k1Decompress.X86_64.decode_bound from ImportedProofs.Secp256k1Decompress.X86_64.FirstReturn
-
 /-- A wrapper fetch and a transfer to a linked routine have disjoint PCs. -/
 theorem wrapper_range {op : Instr}
     (found : fetch decodeChunk (chunks layout) base s = some op) :
     (s.rip - base).toNat < 1178 := by
-  change (do
-    let i ← Crypto.X86_64.FieldReplay.decodeAt decodeChunk (chunks layout) (s.rip - base).toNat
-    decodeChunk (Crypto.Keccak256.fetchBytes (fun p => UInt8.ofBitVec (s.mem.read p)) s.rip i.len)) =
-      some op at found
-  obtain ⟨_,atSite,_⟩ := Option.bind_eq_some_iff.mp found
-  have fit := Discv5.Imported.Secp256k1Decompress.X86_64.decode_bound atSite
-  rwa [size_eq] at fit
+  obtain ⟨i,fit,pc⟩ := Discv5.IDSign.X86_64.linked_fetch_pc found
+  rw [size_eq] at fit
+  rw [pc,BitVec.add_comm base,BitVec.add_sub_cancel,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
+  exact fit
 
 def prefixCopy (s : Cpu) : Bool :=
   s.mem.read s.rip == 0x48#8 && s.mem.read (s.rip + 1#64) == 0x89#8 &&
@@ -79,13 +73,13 @@ theorem hash_prefix {sha keccak sw kw}
 
 theorem point_prefix (h : PointRun base a s t xs) : prefixCopy s = false := by
   apply starts_push
-  have eq := congrArg UInt8.toBitVec (h.entry.code .decompress 0 (by exact Nat.zero_lt_succ _))
+  have eq := congrArg UInt8.toBitVec (h.entry.invocation.code .main 0 (by exact Nat.zero_lt_succ _))
   change s.mem.read (s.rip + 0#64) = 0x53#8 at eq
   rwa [BitVec.add_zero] at eq
 
 theorem verify_prefix (h : VerifyRun base a s t xs) : prefixCopy s = false := by
   apply starts_push
-  have eq := congrArg UInt8.toBitVec (h.entry.code .verify 0 (by exact Nat.zero_lt_succ _))
+  have eq := congrArg UInt8.toBitVec (h.entry.code (.main ()) 0 (by exact Nat.zero_lt_succ _))
   change s.mem.read (s.rip + 0#64) = 0x53#8 at eq
   rwa [BitVec.add_zero] at eq
 

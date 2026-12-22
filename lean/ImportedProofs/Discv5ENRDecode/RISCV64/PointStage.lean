@@ -23,7 +23,8 @@ variable {s u v t : CPU} {linked : LinkedImage} {input : ByteList} {size : Nat} 
   {layout : TranslatedMemory} {ram : Addr → Prop} {m start : RegisterMachine}
   {peers : List (Option (PeerWrite layout ram))} {groups : List (List Access)}
 
-open Discv5.Imported.Secp256k1Decompress.RISCV64 (scope stepBound)
+open Expand (scope)
+open Crypto.Secp256k1.Decompress.RISCV64 (stepBound)
 open EthLib.Networking.Enr (Enr)
 open AES128GHASH.RV64 (octets)
 variable {record : Enr} {key : ByteArray} {placement : CopyLayout} {out : RegisterMachine}
@@ -71,7 +72,7 @@ theorem Scanned.decompress (scan : Scanned linked s u v input rows)
     (host : Point.Host layout linked s size) (here : Live layout ram start s m v) :
     ∃ groups, groups.length ≤ stepBound ∧ Point.Arguments linked s (pointEntry linked v) ∧
       publishedKey s (pointEntry linked v).mem = key.data.toList ∧
-      Discv5.Imported.Secp256k1Decompress.RISCV64.CallableEntry (pointEntry linked v) ∧
+      Expand.CallableEntry (pointEntry linked v) ∧
       ∀ pre body post : List (Option (PeerWrite layout ram)), pre.length = 4 →
       body.length = groups.length → post.length = 1 →
       ∃ out t, PointStage layout ram linked s m (pre ++ body ++ post) groups out ∧
@@ -84,7 +85,7 @@ theorem Scanned.decompress (scan : Scanned linked s u v input rows)
     ⟨pc, link, st.reading.cursor.stack, src, dst⟩
   have perm : SamePermission s (pointEntry linked v) :=
     fun a => (here.perms a).trans (setup.permissions a)
-  have admitted := args.admit env.buffers env.enough host.mapped st.frozen perm st.permissions
+  have admitted := args.enter env.buffers env.enough host.mapped st.frozen perm st.permissions
   obtain ⟨groups, returned, path, result, bound⟩ := Point.complete admitted
   refine ⟨groups, bound, args, bytes, admitted, ?_⟩
   intro pre body post p q r

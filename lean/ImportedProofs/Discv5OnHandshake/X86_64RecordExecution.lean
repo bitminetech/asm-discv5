@@ -7,7 +7,6 @@ open Crypto.X86_64 (Event)
 open Crypto.X86_64.Linked (LinkedReplay)
 open Crypto.X86_64.FieldReplay (fetch loaded)
 open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
 
 set_option maxHeartbeats 2600000
 set_option maxRecDepth 30000

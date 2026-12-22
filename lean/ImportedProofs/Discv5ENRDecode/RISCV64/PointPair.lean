@@ -23,8 +23,8 @@ variable {s t u v a : CPU} {linked : LinkedImage} {input : ByteList} {size : Nat
   {groups : List (List Access)} {d : Decision} {n : Nat}
 
 open AES128GHASH.RV64 (octets)
-open Discv5.Imported.Secp256k1Decompress.RISCV64 (stepBound)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (acceptedBound)
+open Crypto.Secp256k1.Decompress.RISCV64 (stepBound)
+open Discv5.IDVerify.Supplier.RISCV64 (acceptedBound)
 
 variable {x y : Lane linked input size} {i j k b : Nat} {l r : RegisterMachine} {tr tr' : Trace}
   {a' u' t' v' : CPU} {initial initial' : Memory}
@@ -40,7 +40,7 @@ theorem Lane.point (host : AuthHost x) (scan : Scanned linked x.s u a input rows
     (res : ScanResult x.s a input rows u.mem record key) (here : x.Here m a) (i : Nat) :
     ∃ out v, Point.Arguments linked x.s (pointEntry linked a) ∧
       publishedKey x.s (pointEntry linked a).mem = key.data.toList ∧
-      Discv5.Imported.Secp256k1Decompress.RISCV64.CallableEntry (pointEntry linked a) ∧
+      Expand.CallableEntry (pointEntry linked a) ∧
       x.Here out v ∧ PointOutcome linked x.s a v input size rows record key ∧
       ∀ alt w, Point.Path (pointEntry linked a) alt w →
         alt.length ≤ stepBound ∧ x.Path i m (pointTrace linked x.s alt) out := by

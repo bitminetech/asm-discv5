@@ -36,9 +36,8 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 def verifyTest (s : Cpu) : Cpu :=
   {afterTest s with rip := if s.regs.get .rax = 0 then s.rip + 5#64 else s.rip + 19#64}

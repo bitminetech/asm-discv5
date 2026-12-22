@@ -47,7 +47,6 @@ theorem PointStep.pair (l : PointStep base layout a pointAuth s t u key one)
   exact body.trans (.parent l.branch r.branch
     (trace959 first.result.live last.result.live (lc.result.1.trans rc.result.1.symm)))
 
-open Discv5.Imported.Secp256k1Verify.X86_64 (nativeInput)
 
 theorem VerifyStep.pair (l : VerifyStep base layout a verifyAuth s t u one)
     (r : VerifyStep base layout a verifyAuth v w x two) (regs : s.regs = v.regs)

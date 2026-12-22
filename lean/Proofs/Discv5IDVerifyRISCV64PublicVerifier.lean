@@ -7,7 +7,7 @@ open LeanRV64D
 open Crypto.RISCV64 Crypto.RISCV64.SailPort
 open Discv5.Reseed.RISCV64 (TranslatedMemory PeerWrite PeerLocalPath nativeObservation)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (SamePublic acceptedBound)
+open Discv5.IDVerify.Supplier.RISCV64 (SamePublic acceptedBound)
 
 def VerifyRetires {layout : TranslatedMemory} {ordinary : Addr → Prop} {linked : LinkLayout}
     {entered hashedNative final : RegisterMachine} {initial hashed returned : CPU}

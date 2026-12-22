@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86VerifyFetch
 import ImportedProofs.Discv5ENRDecode.X86VerifyEntry
 
 namespace Discv5.ENRDecode.X86_64
@@ -36,35 +37,27 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 
 structure VerifyRun (p : Val) (a : Authority) (t u : Cpu) (events : List Event) : Prop where
   path : LinkedReplay (fullFamily p) a t events u
-  entry : Discv5.Imported.Secp256k1Verify.X86_64.Entry t a
-  rights : ScopedAuthority (Discv5.Imported.Secp256k1Verify.X86_64.scope t) a
-  curve : Discv5.Imported.Secp256k1Verify.X86_64.CurveConstants t
-  field : Discv5.Imported.Secp256k1Verify.X86_64.FieldConstants t
-  aligned : t.rip.toNat % 8 = 0
-  result : Discv5.Imported.Secp256k1Verify.X86_64.NativeResult t u
-  bound : events.length ≤ Discv5.Imported.Secp256k1Verify.X86_64.acceptedBound
+  entry : Discv5.IDVerify.Supplier.X86_64.Entry t a
+  rights : ScopedAuthority (Discv5.IDVerify.Supplier.X86_64.scope t) a
+  result : Discv5.IDVerify.Supplier.X86_64.NativeResult t u
+  bound : events.length ≤ Discv5.IDVerify.Supplier.X86_64.acceptedBound
   first : ∀ e ∈ events, e.1 ≠ returnPC t
-  accesses : ∀ e ∈ events, CallAccess (Discv5.Imported.Secp256k1Verify.X86_64.scope t) (ReportedAccess e.1 e.2.1 e.2.2)
+  accesses : ∀ e ∈ events, CallAccess (Discv5.IDVerify.Supplier.X86_64.scope t) (ReportedAccess e.1 e.2.1 e.2.2)
 
 theorem VerifyBoundary.invoke (b : VerifyBoundary p back s t)
-    (place : VerifyPlacement p s a) (resident : VerifierResident p t.mem)
+    (place : VerifyPlacement p s a) (resident : VerifierResident p s a t.mem)
     (aligned : (callSlot s).toNat % 16 = 8)
     (target : canonical back = true) (external : ¬(verifierRegion p).Contains back) :
     ∃ u events, VerifyRun p a t u events := by
-  obtain ⟨entry, rights, curve, field⟩ := b.entry place resident aligned target external
-  let c : Discv5.Imported.Secp256k1Verify.X86_64.Call p := ⟨t, a, b.ip, entry, rights, curve, field, place.align⟩
-  have proof : Crypto.HMACSHA256.BorrowedNative.Complete Discv5.Imported.Secp256k1Verify.X86_64.specification :=
-    _root_.X86_64.crypto_secp256k1_verify.equal.referenceAndSafety
-  obtain ⟨u, events, run, bound, result, grants⟩ := proof (base := p) c (noPeer (Discv5.Imported.Secp256k1Verify.X86_64.scope t))
-  change Discv5.Imported.Secp256k1Verify.X86_64.NativeRun c (noPeer (Discv5.Imported.Secp256k1Verify.X86_64.scope t)) events u at run
-  exact ⟨u, events, noPeer_replay run.1, entry, rights, curve, field, by rw [b.ip]; exact place.align, result, bound, run.2.2,
-    fun e he => grants e he _ (.head _)⟩
+  obtain ⟨entry,rights⟩ := b.entry place resident aligned target external
+  obtain ⟨u,ev,path,result,bound,first⟩ := entry.serial rights
+  rw [b.ip] at path
+  exact ⟨u,ev,path,entry,rights,result,bound,first,replay_access rights path⟩
 
 end Discv5.ENRDecode.X86_64

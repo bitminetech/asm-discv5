@@ -1,6 +1,5 @@
 import Proofs.Discv5IDVerifyRISCV64Schedule
 import Proofs.Discv5IDVerifyRISCV64VerifyReplay
-import ImportedProofs.Secp256k1Verify.RISCV64.PublicAccepted
 
 namespace Discv5.IDVerify.RISCV64
 
@@ -12,7 +11,7 @@ open Crypto.Keccak256 (byteLength)
 open Discv5.Reseed.RISCV64 (TranslatedMemory PeerWrite VirtualState applyPeer PeerPlatform SamePermission)
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (only_fetch replay_transport view_scoped view_octets view_rights)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (CallableEntry CurveConstants fetchRegion images scope
+open Discv5.IDVerify.Supplier.RISCV64 (CallableEntry CurveConstants fetchRegion images scope
   SamePublic replay_in_user_mode borrowedView)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace)
 
@@ -103,18 +102,17 @@ theorem VerifierReplayContext.first_return {layout : TranslatedMemory} {ordinary
     ∃ final instructions, UserPeerTrace layout ordinary m (peerWindow env tick events.length) events instructions final ∧
       PhysicalFirstReturn env (callee.reg 1) tick m events.length final := by
   let covered (p : Addr) := (scope callee).protected p ∨ layout.observed p
-  let idle : MemorySchedule covered := ⟨fun _ cpu => cpu.mem, fun _ _ _ _ => rfl⟩
   have within (r) (i : Nat) (hi : i < byteLength ((images callee.pc).bytes r)) :
       covered ((images callee.pc).address r + BitVec.ofNat 64 i) :=
     .inl (.inl (.inl (context.loaded.geometry.code_within r i (by
       change i < byteLength ((images callee.pc).bytes r) + 2
       omega))))
-  obtain ⟨actual, final, instructions, trace, projected, agrees, _, _, _⟩ :=
-    replay_in_user_mode path context.loaded.geometry.loaded idle (fun _ _ _ => rfl) within
+  obtain ⟨actual, final, instructions, trace, projected, agrees, _, _, _, _⟩ :=
+    replay_in_user_mode path context.loaded.geometry.loaded within
       (fun group member a included i fit => .inl (within_scope (access group member a included) i fit))
-      (context.loaded.geometry.executable .verify).align context.executable
+      (context.loaded.geometry.executable .main).align context.executable
       (fun _ seen => .inr seen) context.platform context.view (BorrowAgreement.refl covered callee)
-      context.system context.rights context.metadata tick (peerWindow env tick events.length) (peerWindow_length ..)
+      context.system context.rights context.metadata (peerWindow env tick events.length) (peerWindow_length ..)
   have beforeContinuation {s out : CPU} {events : List (List Access)}
       (walk : Linked.Replay (images callee.pc) s events out) :
       ∀ group ∈ events, ∀ width, Access.fetch (callee.reg 1) width ∉ group := by
@@ -131,11 +129,6 @@ theorem VerifierReplayContext.first_return {layout : TranslatedMemory} {ordinary
   have arrived := projected.regs.pc.trans (congrArg some (agrees.pc.symm.trans stop))
   exact ⟨final, instructions, trace, user_trace_first_return trace rfl arrived (beforeContinuation path)⟩
 
-private theorem curve_in_view {s : CPU} (curve : CurveConstants s) : CurveConstants (borrowedView s) :=
-  ⟨curve.orderValue, curve.orderInverse, curve.orderOne, curve.orderR2, curve.orderExponent,
-    curve.halfOrderValue, curve.gx, curve.gy, curve.fieldOne, curve.b3, curve.affineExponent,
-    curve.fieldModulus, curve.fieldInverse, curve.fieldRadixSquare⟩
-
 theorem VerifierReplayContext.paired {layoutA layoutB : TranslatedMemory} {ordinaryA ordinaryB : Addr → Prop}
     {enteredA enteredB machineA machineB : RegisterMachine} {initA initB calleeA calleeB : CPU}
     (left : VerifierReplayContext layoutA ordinaryA enteredA machineA initA calleeA)
@@ -150,7 +143,7 @@ theorem VerifierReplayContext.paired {layoutA layoutB : TranslatedMemory} {ordin
       PhysicalFirstReturn envB (calleeB.reg 1) tickB machineB groups.length finalB ∧
       VerifierObserved layoutA groups ∧ VerifierObserved layoutB groups := by
   obtain ⟨events, _, _, p, q, pcA, pcB⟩ :=
-    same.in_view.serial left.loaded.in_view right.loaded.in_view (curve_in_view left.curve) (curve_in_view right.curve)
+    same.in_view.serial left.loaded.in_view right.loaded.in_view left.curve.in_view right.curve.in_view
   have ownedA := p.borrowed_accesses (view_scoped (scope calleeA) calleeA)
   have ownedB := q.borrowed_accesses (view_scoped (scope calleeB) calleeB)
   obtain ⟨_, runA, agreeA⟩ := replay_transport p (view_octets (scope calleeA) calleeA) (view_rights (scope calleeA) calleeA)

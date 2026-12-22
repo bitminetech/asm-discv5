@@ -1,11 +1,11 @@
-import ImportedProofs.Discv5ENRDecode.ARM64PowCopyAccess
+import ImportedProofs.Discv5ENRDecode.ARM64PowLoopAccess
 
 namespace Discv5.ENRDecode.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.HMACSHA256.ARM64 (decodedEvents decodedEvents_append saveCode restoreCode
   frameEnterEvents frameReturnEvents save_code_events restore_code_events)
-open Crypto.P256.ModPow.ARM64
+open Crypto.Secp256k1.ModPow.ARM64
 open Crypto.Poly1305.ARM64 (run_append)
 
 theorem knownFromEarlier {known : BitVec 64 → Prop}
@@ -29,8 +29,8 @@ private theorem powEntryFrame {base : BitVec 64} (c : Invocation base) :
   exact save_code_events _ _ aligned (mask_aligned _ frame) c.savedWrites
 
 private theorem powEntryReady {base : BitVec 64} (c : Invocation base) (paint : BitVec 64 → Bool)
-    (known : BitVec 64 → Prop) (operand : availableSpan paint known (c.cpu.readReg64 .x1) 32)
-    (table : availableSpan paint known (c.cpu.readReg64 .x3) 72) :
+    (known : BitVec 64 → Prop) (operand : availableSpan paint known (c.cpu.readReg64 .x0) 32)
+    (table : availableSpan paint known (c.cpu.readReg64 .x2) 72) :
     ReplayReady paint known ((decodedEvents enter c.cpu).map observationAccesses) ∧
     (∀ i < 32, replayWritten known ((decodedEvents enter c.cpu).map observationAccesses)
       (c.loopStart.sp + BitVec.ofNat 64 i)) ∧
@@ -55,12 +55,12 @@ private theorem powEntryReady {base : BitVec 64} (c : Invocation base) (paint : 
     · exact armFrameEnterNoReads _ _ _ _ saved
     · exact wrapperNoRead_events (ops := allocate) (by decide +kernel) _ _ allocating
   let afterFirst := replayWritten known (first.map observationAccesses)
-  have baseRead : availableSpan paint afterFirst (s.readReg64 .x1 + (0#12).zeroExtend 64) 32 := by
-    change availableSpan paint afterFirst ((opened c.cpu).readReg64 .x1 + 0#64) 32
+  have baseRead : availableSpan paint afterFirst (s.readReg64 .x0 + (0#12).zeroExtend 64) 32 := by
+    change availableSpan paint afterFirst ((opened c.cpu).readReg64 .x0 + 0#64) 32
     rw [c.open_frame.base, BitVec.add_zero]
     exact availableSpan_after operand _
-  have firstEffect := powCopyReady s .sp .x1 0 0 (by decide) paint afterFirst baseRead
-  have copiedBase := copy_effect s .sp .x1 0 0 (by decide)
+  have firstEffect := powCopyReady s .sp .x0 0 0 (by decide) paint afterFirst baseRead
+  have copiedBase := copy_effect s .sp .x0 0 0 (by decide)
     (by simpa using c.open_operands.base) (by simpa using c.open_operands.baseWrites)
   have oneTable : beforeOne.readReg64 .x21 = s.readReg64 .x21 := copiedBase.saved ⟨3, by decide⟩
   let afterCopy := replayWritten known ((first ++ firstCopy).map observationAccesses)
@@ -100,20 +100,20 @@ private theorem powEntryReady {base : BitVec 64} (c : Invocation base) (paint : 
 attribute [local irreducible] Invocation.loopStart Invocation.loopEnd loopTrace
 
 private theorem powLeaveReady (initial terminal : State)
-    (stackEnd : terminal.sp + 64#64 = initial.sp - 96#64)
-    (dst : terminal.readReg64 .x19 = initial.readReg64 .x0)
-    (aligned : (terminal.sp + 64#64) &&& 15#64 = 0#64)
+    (stackEnd : terminal.sp + 96#64 = initial.sp - 96#64)
+    (dst : terminal.readReg64 .x19 = initial.readReg64 .x3)
+    (aligned : (terminal.sp + 96#64) &&& 15#64 = 0#64)
     (readAcc : Crypto.P256.ModAdd.ARM64.ReadBlock terminal.mem (terminal.sp + 32#64))
     (writeDst : Crypto.P256.ModAdd.ARM64.WriteBlock terminal.mem (terminal.readReg64 .x19))
     (readSaved : ∀ i : Fin 12, terminal.mem.canRead
-      (terminal.sp + 64#64 + BitVec.ofNat 64 (8 * i.val)) 8 = true)
+      (terminal.sp + 96#64 + BitVec.ofNat 64 (8 * i.val)) 8 = true)
     (before : List InstructionObservation) (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop)
     (knownAcc : availableSpan paint (replayWritten known (before.map observationAccesses)) (terminal.sp + 32#64) 32)
     (frameMembers : ∀ e ∈ frameEnterEvents initial.pc initial.sp 96, e ∈ before) :
     ReplayReady paint (replayWritten known (before.map observationAccesses))
       ((decodedEvents leave terminal).map observationAccesses) ∧
     ∀ i < 32, replayWritten known ((before ++ decodedEvents leave terminal).map observationAccesses)
-      (initial.readReg64 .x0 + BitVec.ofNat 64 i) := by
+      (initial.readReg64 .x3 + BitVec.ofNat 64 i) := by
   let afterBefore := replayWritten known (before.map observationAccesses)
   have copied := powCopyReady terminal .x19 .sp 0 32 (by decide) paint afterBefore knownAcc
   let atRestore := runDecoded popLocal (runDecoded outputCopy terminal)
@@ -122,7 +122,7 @@ private theorem powLeaveReady (initial terminal : State)
       (by simpa using readAcc) (by simpa using writeDst)
     change (runDecoded popLocal (runDecoded outputCopy terminal)).sp = _
     rw [popLocal_effect]
-    change (runDecoded outputCopy terminal).sp + 64#64 = _
+    change (runDecoded outputCopy terminal).sp + 96#64 = _
     rw [outputCopy, copy.stack, stackEnd]
   have atRestoreAlign : atRestore.spAligned = true := by
     change (atRestore.sp &&& 15#64 == 0#64) = true
@@ -132,7 +132,7 @@ private theorem powLeaveReady (initial terminal : State)
       atRestore.mem.canRead (atRestore.sp + BitVec.ofNat 64 (8 * i.val)) 8 = true := by
     have copy := copy_effect terminal .x19 .sp 0 32 (by decide)
       (by simpa using readAcc) (by simpa using writeDst)
-    have spEq : atRestore.sp = terminal.sp + 64#64 := atRestoreSP.trans stackEnd.symm
+    have spEq : atRestore.sp = terminal.sp + 96#64 := atRestoreSP.trans stackEnd.symm
     have memEq : atRestore.mem = outputMemory terminal := by
       change (runDecoded popLocal (runDecoded outputCopy terminal)).mem = _
       rw [popLocal_effect]
@@ -181,11 +181,11 @@ private theorem powLeaveReady (initial terminal : State)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 6000000 in
 theorem powInvocationReady {base : BitVec 64} (c : Invocation base) (paint : BitVec 64 → Bool)
-    (known : BitVec 64 → Prop) (operand : availableSpan paint known (c.cpu.readReg64 .x1) 32)
-    (exp : availableSpan paint known (c.cpu.readReg64 .x2) 32)
-    (table : availableSpan paint known (c.cpu.readReg64 .x3) 72) :
+    (known : BitVec 64 → Prop) (operand : availableSpan paint known (c.cpu.readReg64 .x0) 32)
+    (exp : availableSpan paint known (c.cpu.readReg64 .x1) 32)
+    (table : availableSpan paint known (c.cpu.readReg64 .x2) 72) :
     ReplayReady paint known (c.trace.map observationAccesses) ∧
-    ∀ i < 32, replayWritten known (c.trace.map observationAccesses) (c.cpu.readReg64 .x0 + BitVec.ofNat 64 i) := by
+    ∀ i < 32, replayWritten known (c.trace.map observationAccesses) (c.cpu.readReg64 .x3 + BitVec.ofNat 64 i) := by
   let opening := decodedEvents enter c.cpu
   let rounds := loopTrace 256 c.loopStart
   let afterEntry := replayWritten known (opening.map observationAccesses)
@@ -212,12 +212,12 @@ theorem powInvocationReady {base : BitVec 64} (c : Invocation base) (paint : Bit
     rw [enter_shape]
     simp only [decodedEvents_append, powEntryFrame c]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ member)))
-  have stackEnd : c.loopEnd.sp + 64#64 = c.cpu.sp - 96#64 := by rw [c.loop_stack]; bv_omega
+  have stackEnd : c.loopEnd.sp + 96#64 = c.cpu.sp - 96#64 := by rw [c.loop_stack]; bv_omega
   have leave := powLeaveReady c.cpu c.loopEnd stackEnd c.loop_dest c.restoreAligned
     c.loop_result.ready.accReads c.resultWritable c.restoreReadable (opening ++ rounds) paint known knownAcc
     (fun e member => List.mem_append_left _ (frameMembers e member))
   refine ⟨?_, leave.2⟩
-  change ReplayReady paint known (((opening ++ rounds) ++ decodedEvents Crypto.P256.ModPow.ARM64.leave c.loopEnd).map observationAccesses)
+  change ReplayReady paint known (((opening ++ rounds) ++ decodedEvents Crypto.Secp256k1.ModPow.ARM64.leave c.loopEnd).map observationAccesses)
   rw [List.map_append, replayReady_append]
   refine ⟨?_, leave.1⟩
   rw [List.map_append, replayReady_append]

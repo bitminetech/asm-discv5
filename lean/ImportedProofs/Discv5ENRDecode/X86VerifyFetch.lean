@@ -1,4 +1,4 @@
-import Proofs.Discv5IDVerifyX86VerifierDecode
+import Proofs.Discv5IDVerifyX86SupplierUnique
 import ImportedProofs.Discv5ENRDecode.X86PointFetch
 
 namespace Discv5.ENRDecode.X86_64
@@ -18,11 +18,11 @@ def UniqueFetch (f : Family R) : Prop :=
     fetch (f.decoder r) (f.bytes r) (f.address r) s = some i →
     fetch (f.decoder q) (f.bytes q) (f.address q) s = some j → i = j
 
-theorem point_fetch (base : Val) : UniqueFetch (Discv5.Imported.Secp256k1Decompress.X86_64.family base) :=
+theorem point_fetch (base : Val) : UniqueFetch (Expand.family base) :=
   fun images left right => PointDecode.fetch_unique images left right
 
-theorem verify_fetch (base : Val) : UniqueFetch (Discv5.Imported.Secp256k1Verify.X86_64.fullFamily base) :=
-  fun images left right => Discv5.IDVerify.X86_64.verifier_fetch_unique images left right
+theorem verify_fetch (base : Val) : UniqueFetch (Discv5.IDVerify.Supplier.X86_64.fullFamily base) :=
+  fun images left right => Discv5.IDVerify.Supplier.X86_64.verifier_fetch_unique images left right
 
 theorem replay_access {scope : BorrowScope} (rights : ScopedAuthority scope a)
     (p : LinkedReplay f a t ops u) : ∀ e ∈ ops, CallAccess scope (ReportedAccess e.1 e.2.1 e.2.2) := by

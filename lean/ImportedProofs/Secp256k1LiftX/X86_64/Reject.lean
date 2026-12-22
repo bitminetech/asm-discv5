@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1LiftX.X86_64.ABI
 import ImportedProofs.Secp256k1LiftX.X86_64.Frame
 import ImportedProofs.Secp256k1LiftX.X86_64.Coordinate
 
@@ -9,8 +10,6 @@ open Crypto.HMACSHA256.X86_64 (enteredFrame frame_saved_memory frame_saved_outsi
   pushedMemory savedBase savedOffset restored_stack_and_link restored_register restored_status restored_live)
 open Crypto.Poly1305.X86_64 (caller_leave_execution)
 open Crypto.X86_64 (savedReg)
-
-def returnPC (s : Cpu) : Val := s.mem.readSize .q (s.regs.get .rsp)
 
 def tagByte (s : Cpu) : BitVec 8 := s.mem.read (s.regs.get .rsi)
 
@@ -24,14 +23,6 @@ theorem saved_value (s : Cpu) (i : Fin 6) :
       s.regs.get (savedReg i) := by
   rw [← frame_saved_memory .entry]
   exact frame_saved_word .entry s i
-
-structure Returned (s body out : Cpu) : Prop where
-  pc : out.rip = returnPC s
-  stack : out.regs.get .rsp = s.regs.get .rsp + 8#64
-  registers : ∀ i : Fin 6, out.regs.get (savedReg i) = s.regs.get (savedReg i)
-  status : out.regs.get .rax = body.regs.get .rax
-  memory : out.mem = body.mem
-  live : out.ms = none
 
 attribute [local irreducible] Crypto.HMACSHA256.X86_64.restoredState
 

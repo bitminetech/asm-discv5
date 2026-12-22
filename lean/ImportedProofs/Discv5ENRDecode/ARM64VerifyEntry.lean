@@ -62,7 +62,9 @@ theorem verifyEntry_steps {base : BitVec 64} {target : Callee → BitVec 64} {s 
 open Crypto.ARM64.Imported (InstructionObservation)
 open Crypto.ARM64.Linked (LinkedExecution)
 open Discv5.Imported.Secp256k1Verify (Result reference)
-open Discv5.Imported.Secp256k1Verify.ARM64 (CurveConstants Returned entryInput instructionBound)
+open Check (Returned entryInput)
+open Discv5.IDVerify.Supplier.ARM64 (images)
+open Crypto.Secp256k1.Verify.ARM64 (privateStack resultBuffer stepBound)
 
 private theorem verdictStatus (result : Result) (status word : BitVec 64)
     (statusEq : status = BitVec.ofNat 64 result.status)
@@ -78,7 +80,7 @@ private theorem returnedWord {e v : State} {answer : Result} {valid : Bool}
     (result : Returned e v answer) (checked : answer = .checked valid) :
     v.mem.read64 (e.readReg64 .x3) = if valid then 1 else 0 := by
   subst answer
-  exact result.resultWord
+  exact result.resultWord _ rfl
 
 /-- Execute the final linked verification and native ENR return. The
 verification output word is the only supplier output consumed here. -/
@@ -89,8 +91,8 @@ theorem verifyAndReturn {base : BitVec 64} {target : Callee → BitVec 64}
     (disp : target .verify - (base + 0x478) = imm.signExtend 64 <<< 2)
     (invoked : let e := verifyEntry base target s
       ∃ events finished, Steps (program base target) e finished ∧
-        LinkedExecution (Discv5.Imported.Secp256k1Verify.ARM64.images (target .verify)) e events finished ∧
-        events.length ≤ instructionBound ∧ Returned e finished (reference (entryInput e)) ∧
+        LinkedExecution (images (target .verify)) e events finished ∧
+        events.length ≤ stepBound ∧ Returned e finished (reference (entryInput e)) ∧
         (∀ event ∈ events, event.pc ≠ e.readReg64 .lr) ∧
         (finished.readReg64 .x0 = 0 → finished.mem.canRead (e.readReg64 .x3) 8 = true))
     (sp : s.sp = frameBase initial) (aligned : s.spAligned = true)
@@ -99,16 +101,16 @@ theorem verifyAndReturn {base : BitVec 64} {target : Callee → BitVec 64}
       s.mem.read8 (s.sp + BitVec.ofNat 64 i) =
         (initial.mem.writeBytes (frameBase initial) (Discv5.Bucket.ARM64.savedBytes initial 6)).read8
           (frameBase initial + BitVec.ofNat 64 i))
-    (stackApart : ∀ i < 96, ¬ (Discv5.Imported.Secp256k1Verify.ARM64.stack
+    (stackApart : ∀ i < 96, ¬ (privateStack
       (verifyEntry base target s)).Contains (s.sp + BitVec.ofNat 64 i))
-    (outputApart : ∀ i < 96, ¬ (Discv5.Imported.Secp256k1Verify.ARM64.output
+    (outputApart : ∀ i < 96, ¬ (resultBuffer
       (verifyEntry base target s)).Contains (s.sp + BitVec.ofNat 64 i)) :
     let e := verifyEntry base target s
     let answer := reference (entryInput e)
     ∃ out, ∃ events : List InstructionObservation, ∃ v,
       Steps (program base target) s out ∧
-      LinkedExecution (Discv5.Imported.Secp256k1Verify.ARM64.images (target .verify)) e events v ∧
-      events.length ≤ instructionBound ∧ Returned e v answer ∧
+      LinkedExecution (images (target .verify)) e events v ∧
+      events.length ≤ stepBound ∧ Returned e v answer ∧
       (∀ event ∈ events, event.pc ≠ base + 0x47c) ∧
       out.pc = initial.readReg64 .lr ∧ out.sp = initial.sp ∧ out.status = .Running ∧
       out.mem = v.mem ∧ out.readReg64 .x0 = (if answer = .checked true then 0 else 4) ∧
@@ -144,7 +146,7 @@ theorem verifyAndReturn {base : BitVec 64} {target : Callee → BitVec 64}
           (frameBase initial + BitVec.ofNat 64 i) := by
     intro i fit
     rw [vSP]
-    simpa only [Memory.read8, result.frame _ (stackApart i fit) (Or.inr (outputApart i fit))] using saved i fit
+    simpa only [Memory.read8, result.frame _ (stackApart i fit) (outputApart i fit)] using saved i fit
   obtain ⟨out, tail, link, outSP, running, memory, status, regs⟩ := finishVerification
     vPC result.live vLoaded vValidRead (vSP.trans sp)
     (by simpa only [State.spAligned, vSP] using aligned) vRead vSaved

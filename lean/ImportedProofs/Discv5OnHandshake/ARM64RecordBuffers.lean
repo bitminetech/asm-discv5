@@ -59,7 +59,7 @@ theorem decoder_buffers (site : AtChild base l q .decode u) (v : l.Valid msg)
     rawAt.preserve v dec (fun a hit => d.plan.byte u.mem a (visible a hit))
   obtain ⟨⟨sized,lower,_,_,offset,count⟩,payload⟩ := raw.byteList v dec
   have input : EncodedAt (d.view u).mem d.encoded 24 i.record :=
-    ⟨sized,lower,by change 24+i.record.size ≤ 324; omega,offset,count,payload⟩
+    ⟨sized,lower,by change 24 + i.record.size ≤ 324; omega,offset,count,payload⟩
   have first (i : Nat) (hi : i < 8) : d.plan.visible ((arena l).base + BitVec.ofNat 64 i) := by
     refine .inr ⟨arena_head v hi,?_⟩
     change ((arena l).base + BitVec.ofNat 64 i).toNat < (arena l).base.toNat + 8
@@ -73,7 +73,7 @@ theorem decoder_buffers (site : AtChild base l q .decode u) (v : l.Valid msg)
       (n := 10240) word.symm (by decide)
     refine ⟨bound,?_⟩
     intro i
-    exact (d.plan.byte u.mem _ (first (0+i.val) (by omega))).trans (octets i)
+    exact (d.plan.byte u.mem _ (first (0 + i.val) (by omega))).trans (octets i)
   have align := site.aligned
   refine ⟨layout,input,⟨regions.scratch.1,regions.align.2.1,by change 8 ≤ 10240; decide,cap⟩,
     ⟨regions.output.1,rfl,regions.align.2.2⟩,arg1,arg2,arg3,?_,?_,?_,?_,?_,?_,?_,

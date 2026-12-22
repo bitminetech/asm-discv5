@@ -1,12 +1,11 @@
 import Equal.Discv5MessageDecryptARM64
 import ImportedProofs.Discv5OnMessagePacket.Handoff
 import ImportedProofs.Discv5OnMessagePacket.ARM64OpenEntry
-import ImportedProofs.Secp256k1Decompress.ARM64.Frame
+import ImportedProofs.Discv5ENRDecode.ARM64CryptoObservedReplay
 
 namespace Discv5.MessageDecrypt.ARM64
 open Arm64 Crypto.ARM64.Imported Crypto.ARM64.Linked
 open Crypto.Baseline (CallAccess)
-open Discv5.Imported.Secp256k1Decompress.ARM64 (serial_frame)
 open SendMessage (Layout)
 open Discv5.OnMessagePacket (packetList Decoded Encrypted Outcome attempt outcome)
 
@@ -43,7 +42,10 @@ theorem decrypt_packet (base copy gcm : BitVec 64) (calls : CallWords) (s : Stat
   have run := LinkedSchedule.idle_execution scheduled result.abi.running
   refine ⟨entry,out,events,run,limit,result,grants,?_,outcome valid hit decoded result.status ?_⟩
   · intro q outside notMsg
-    apply serial_frame run _ grants q
+    apply Discv5.ENRDecode.ARM64.cryptoUnwritten run q
+    intro e he wrote
+    have exclusive := (grants e he).2.1 q wrote
+    revert exclusive
     rintro (stack | msg)
     · exact outside stack
     · apply notMsg

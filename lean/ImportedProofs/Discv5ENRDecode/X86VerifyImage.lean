@@ -1,7 +1,8 @@
 import ImportedProofs.Discv5ENRDecode.X86DigestSetup
 import Proofs.Discv5IDVerifyX86VerifierLoader
 import Proofs.Discv5IDVerifyX86VerifyInput
-import ImportedProofs.Secp256k1Verify.X86_64.Baseline
+import Proofs.Discv5IDVerifyX86SupplierResult
+import ImportedProofs.Discv5ENRDecode.VerifyReference
 
 namespace Discv5.ENRDecode.X86_64
 
@@ -39,9 +40,8 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 
 def verifyBase (base : Val) (layout : LinkLayout) := base + BitVec.ofInt 64 (verifyOffset layout)
@@ -57,17 +57,22 @@ def verifyScope (p : Val) (s : Cpu) : BorrowScope where
   exclusive q := (verifyStack s).Contains q ∨ (verifyOutput s).Contains q
 
 structure VerifyMapping (p : Val) (a : Authority) : Prop where
-  code : ∀ r, Crypto.X86_64.Linked.CodeAuthority ((Discv5.Imported.Secp256k1Verify.X86_64.family p).bytes r) ((Discv5.Imported.Secp256k1Verify.X86_64.family p).address r) a
+  code : ∀ q, (verifierRegion p).Contains q → a.executable q
   read : PointRead (verifierRegion p) a
   fixed : ∀ q, (verifierRegion p).Contains q → ¬a.writable q
 
+abbrev VerifierResident (p : Val) (s : Cpu) (a : Authority) (m : Mem) :=
+  Discv5.IDVerify.Supplier.X86_64.Mounted p (callSlot s - 888#64) a m
+
 theorem Stable.verifier (f : Stable a t u)
-    (m : VerifyMapping p a) (resident : VerifierResident p t.mem) : VerifierResident p u.mem :=
-  verifier_resident_after_frame resident m.read.extent (fun q hit => f q (m.fixed q hit))
+    (m : VerifyMapping p a) (resident : VerifierResident p s child t.mem) : VerifierResident p s child u.mem :=
+  resident.transfer m.read.extent (fun q hit => f q (m.fixed q hit))
 
 structure VerifyPlacement (p : Val) (s : Cpu) (a : Authority) : Prop where
   image : VerifyMapping p a
-  align : p.toNat % 8 = 0
+  wx : ∀ q, a.executable q → ¬a.writable q
+  keyAligned : (compressedPtr s).toNat % 8 = 0
+  outAligned : (verdictPtr s).toNat % 8 = 0
   key : PointRead (pointInput s) a
   digest : PointRead (verifyHash s) a
   signature : PointRead (verifySignatureBytes s) a
@@ -91,8 +96,11 @@ structure VerifyBoundary (p back : Val) (s t : Cpu) : Prop where
   live : t.ms = none
 
 theorem VerifyBoundary.scope (b : VerifyBoundary p back s t) :
-    Discv5.Imported.Secp256k1Verify.X86_64.scope t = verifyScope p s := by
-  simp only [Discv5.Imported.Secp256k1Verify.X86_64.scope, Discv5.Imported.Secp256k1Verify.X86_64.input, Discv5.Imported.Secp256k1Verify.X86_64.hash, Discv5.Imported.Secp256k1Verify.X86_64.signature, Discv5.Imported.Secp256k1Verify.X86_64.output, Discv5.Imported.Secp256k1Verify.X86_64.linked, Discv5.Imported.Secp256k1Verify.X86_64.stack, Discv5.Imported.Secp256k1Verify.X86_64.link, b.ip,
+    Discv5.IDVerify.Supplier.X86_64.scope t = verifyScope p s := by
+  simp only [Discv5.IDVerify.Supplier.X86_64.scope, Discv5.IDVerify.Supplier.X86_64.input, Discv5.IDVerify.Supplier.X86_64.hash, Discv5.IDVerify.Supplier.X86_64.signature, Discv5.IDVerify.Supplier.X86_64.output, Discv5.IDVerify.Supplier.X86_64.linked, Discv5.IDVerify.Supplier.X86_64.stack, Discv5.IDVerify.Supplier.X86_64.link, Crypto.Secp256k1.Verify.X86_64.privateStack,
+    Crypto.Secp256k1.Verify.X86_64.returnSlot,Crypto.Secp256k1.Verify.X86_64.keyBuffer,
+    Crypto.Secp256k1.Verify.X86_64.messageBuffer,Crypto.Secp256k1.Verify.X86_64.signatureBuffer,
+    Crypto.Secp256k1.Verify.X86_64.resultBuffer,b.ip,
     b.key, b.digest, b.signature, b.output, b.sp]
   rfl
 

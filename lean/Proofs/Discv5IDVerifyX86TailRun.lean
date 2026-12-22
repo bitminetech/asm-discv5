@@ -13,7 +13,7 @@ open Crypto.X86_64 (Environment savedReg)
 open Crypto.X86_64.FieldReplay (loaded)
 open Crypto.X86_64.Linked (LinkedReplay LinkedSchedule)
 open Crypto.P256.PointLoad.X86_64 (parentTrace)
-open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC Returned)
+open CallerABI (returnPC Returned)
 
 def statusTrace (s : Cpu) :=
   parentTrace statusBranch s ++
@@ -147,10 +147,10 @@ theorem scheduled_tail {base : Val} {layout : LinkLayout} {initial s : Cpu} {aut
     fun p held => (kept p held).trans (congrArg (fun mem => mem.read p) (memory.trans readyMemory))⟩
 
 open Crypto.P256.ModPow.X86_64 (read_word_of_agreement)
-open Discv5.Imported.Secp256k1Verify.X86_64 (NativeResult nativeInput output)
+open Discv5.IDVerify.Supplier.X86_64 (NativeResult value output)
 
 theorem scheduled_tail_reference {outer : BorrowScope} {input : Input} {child returned : Cpu} {actual : Mem}
-    (same : Discv5.Imported.Secp256k1Verify.reference (nativeInput child) =
+    (same : value child =
       Discv5.IDVerify.reference input)
     (result : NativeResult child returned)
     (target : canonical (returned.rip + 10#64) = true)
@@ -175,6 +175,6 @@ theorem scheduled_tail_reference {outer : BorrowScope} {input : Input} {child re
     rw [evaluated] at answer
     have word := read_word_of_agreement returned.mem actual (output child) valid
       (fun p inside => retains p (held p inside)) 0 (by change 0 + 8 ≤ 8; decide)
-    exact (by simpa only [output, BitVec.add_zero] using word : _ = _).trans answer
+    exact (by simpa only [output, Crypto.Secp256k1.Verify.X86_64.resultBuffer, BitVec.add_zero] using word : _ = _).trans answer
 
 end Discv5.IDVerify.X86_64

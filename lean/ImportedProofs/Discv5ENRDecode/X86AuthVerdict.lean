@@ -36,9 +36,8 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 open EthLib.Networking.Enr (Enr)
 open EthLib.Cryptography.Hash.Keccak (keccak256)
@@ -65,7 +64,7 @@ theorem Unchanged.node_id {m m' : Mem}
 def VerificationInput (base : Val) (layout : LinkLayout) (wire : ByteArray) (rows : Array Record)
     (t : Cpu) : Prop :=
   ∃ record key data, RequiredRecord wire rows record key ∧ encode record.content = .ok data ∧
-    Discv5.Imported.Secp256k1Verify.X86_64.nativeInput (verifyChild base layout t) = verifyInput key data record
+    nativeInput (verifyChild base layout t) = verifyInput key data record
 
 inductive VerdictPath (base : Val) (layout : LinkLayout) (a verifyAuth : Authority)
     (sha keccak : Val) (sw kw : UInt32) (s : Cpu) (off : Nat) (wire : ByteArray) (rows : Array Record) :
@@ -85,7 +84,7 @@ theorem ScanState.verdict (r : ScanState s t a off wire rows)
     (h : AuthContext base layout a pointAuth verifyAuth sha keccak sw kw s off wire)
     (hash : HashResident (hashBase base) sha keccak sw kw t)
     (code : loaded headerImage (headerBase base) t)
-    (verifier : VerifierResident (verifyBase base layout) t.mem)
+    (verifier : VerifierResident (verifyBase base layout) s verifyAuth t.mem)
     (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows)
     (shape : Portable.acceptedPrefix wire rows) (required : RequiredRecord wire rows record key)
     (keyBytes : publishedKey s t.mem = key.data.toList)

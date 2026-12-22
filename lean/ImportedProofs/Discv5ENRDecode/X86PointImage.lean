@@ -1,5 +1,6 @@
+import Proofs.P256ModPow.X86Invocation
 import ImportedProofs.Discv5ENRDecode.X86PointSetup
-import ImportedProofs.Secp256k1Decompress.X86_64.Baseline
+import ImportedProofs.Discv5ENRDecode.X86ExpandCall
 
 namespace Discv5.ENRDecode.X86_64
 
@@ -52,7 +53,7 @@ theorem ScanPath.keeps_unwritable (path : ScanPath base layout a t u fuel script
 
 def pointBase (base : Val) (layout : LinkLayout) := base + BitVec.ofInt 64 (decompressOffset layout)
 def pointRegion (ptr : Val) : Region := ⟨ptr, 0x2498⟩
-abbrev pointFamily := Discv5.Imported.Secp256k1Decompress.X86_64.family
+abbrev pointFamily := Expand.family
 
 structure PointImage (ptr : Val) (t : Cpu) : Prop where
   code : ∀ r, loaded ((pointFamily ptr).bytes r) ((pointFamily ptr).address r) t
@@ -62,7 +63,7 @@ structure PointImage (ptr : Val) (t : Cpu) : Prop where
   r2 : (readLimbs t.mem (ptr + 0x2350#64)).value = 0x1000007a2000e90a1
   seven : (readLimbs t.mem (ptr + 0x2438#64)).value = encodeMont prime 7
   squareExponent : (readLimbs t.mem (ptr + 0x2478#64)).value = sqrtExponent
-  inverseExponent : (readLimbs t.mem (ptr + 0x2458#64)).value = Discv5.Imported.Secp256k1PointAffine.inverseExponent
+  inverseExponent : (readLimbs t.mem (ptr + 0x2458#64)).value = Crypto.Secp256k1.PointAffine.exponent
 
 structure PointAuthority (ptr : Val) (a : Authority) : Prop where
   execute : ∀ r, Crypto.X86_64.Linked.CodeAuthority ((pointFamily ptr).bytes r) ((pointFamily ptr).address r) a

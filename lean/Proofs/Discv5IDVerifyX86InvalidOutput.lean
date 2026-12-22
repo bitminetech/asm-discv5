@@ -42,7 +42,7 @@ theorem invalid_output_from_entry {outer : BorrowScope} {env : Environment outer
   have hashReadySP := (digestSetupEffect.retained .rsp (by decide) (by decide) (by decide) (by decide)).trans stack
   have verifySetupEffect := verify_setup_effect hashed hash.live
   have verifyReadySP := (verifySetupEffect.retained .rsp (by decide) (by decide) (by decide) (by decide)).trans (hashSP.trans stack)
-  have resultAddress : Discv5.Imported.Secp256k1Verify.X86_64.output verifyChild = output initial := by
+  have resultAddress : Discv5.IDVerify.Supplier.X86_64.output verifyChild = output initial := by
     have pointer : verifyChild.regs.get .rcx = initial.regs.get .r8 :=
       verifySetupEffect.output.trans (hashOutput.trans resultPtr)
     exact congrArg (fun address => (⟨address, 8⟩ : Region)) pointer

@@ -120,13 +120,16 @@ theorem SignedPath.observe (p : SignedPath base layout a sha keccak sw kw s off 
       Block.ops, edgeTrace, List.length_cons, List.length_nil]
     omega
 
-theorem AuthPath.observe (p : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u) :
-    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ authenticationBudget := by
+private theorem observe_bounded (p : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u)
+    (pointLimit verifyLimit : Nat)
+    (hp : Expand.maxSteps ≤ pointLimit)
+    (hv : Discv5.IDVerify.Supplier.X86_64.acceptedBound ≤ verifyLimit) :
+    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ pointLimit + verifyLimit + 130000 := by
   cases p with
   | invalid point _ _ =>
     refine ⟨_, .trans (.point point.call) (.parent point.branch), ?_⟩
-    have bound := point.call.execution.bound
-    simp only [authenticationBudget, List.length_append, List.length_map,
+    have bound := point.call.execution.bound.trans hp
+    simp only [List.length_append, List.length_map,
       Crypto.P256.PointLoad.X86_64.parent_trace_length, Block.ops, edgeTrace, List.length_cons, List.length_nil]
     omega
   | checked point node verdict _ _ =>
@@ -136,13 +139,17 @@ theorem AuthPath.observe (p : AuthPath base layout a pointAuth verifyAuth sha ke
       refine ⟨_, .trans (.trans (.point point.call) (.parent point.branch))
         (.trans (.trans (.parent node.setup) (.hash node.call))
           (.trans path (.trans (.verify check) (.parent last.1)))), ?_⟩
-      have decompress := point.call.execution.bound
+      have decompress := point.call.execution.bound.trans hp
       have hash := node.call.run.ceiling
-      have verify := check.run.bound
+      have verify := check.run.bound.trans hv
       have tail := last.2
-      simp only [authenticationBudget, List.length_append, List.length_map,
+      simp only [List.length_append, List.length_map,
         Crypto.P256.PointLoad.X86_64.parent_trace_length, Block.ops, edgeTrace, List.length_cons, List.length_nil]
       omega
+
+theorem AuthPath.observe (p : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u) :
+    ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ authenticationBudget :=
+  observe_bounded p _ _ (Nat.le_refl _) (Nat.le_refl _)
 
 theorem DecoderPath.observe (p : DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t u fuel) :
     ∃ obs, Execution base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t obs u ∧ obs.length ≤ fuel := by

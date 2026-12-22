@@ -32,7 +32,7 @@ def Invocation.Scheduled {layout : LinkLayout} (c : Invocation layout) (env : c.
     ∀ e ∈ events, e.pc ≠ c.cpu.readReg64 .lr
 
 def instructionBudget : Nat :=
-  818 + 5 + hashInstructionBound + (5 + Secp256k1Verify.ARM64.instructionBound) + 10
+  818 + 5 + hashInstructionBound + (5 + verifyBound) + 10
 
 /-- Timing is stated for costs determined by architectural retirement and
 address observations under fixed public machine context. The platform boundary

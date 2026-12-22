@@ -22,7 +22,7 @@ open Crypto.Baseline (BorrowScope KeepsBorrowed CallAccess DataRace)
 open Crypto.X86_64 (Event Environment)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 open Discv5.Hash.X86_64 (allEvents)
 open Discv5.IDVerify.X86_64 (CopySchedule)
 

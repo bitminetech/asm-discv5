@@ -16,7 +16,7 @@ theorem CallerEntry.completeScheduled {layout : LinkLayout} {s : State} (entry :
       ScheduledPath (program s.pc layout) env tick s events out ∧
       CPUProjection serial = CPUProjection out ∧
       SameCellsOn (callScope layout s).protected serial.mem out.mem ∧
-      events.length ≤ 818 + 5 + hashInstructionBound + (5 + Secp256k1Verify.ARM64.instructionBound) + 10 ∧
+      events.length ≤ 818 + 5 + hashInstructionBound + (5 + verifyBound) + 10 ∧
       ∀ e ∈ events, CallAccess (callScope layout s) (observedAccessEvent e) := by
   obtain ⟨serial, ⟨events, path, bound, grants⟩, done⟩ := entry.completeBounded digest verifier
   obtain ⟨out, actual, regs, cells⟩ := path.scheduled done.live grants env tick s rfl (fun _ _ => rfl)

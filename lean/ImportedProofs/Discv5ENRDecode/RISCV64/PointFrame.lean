@@ -23,7 +23,7 @@ variable {s u v t : CPU} {linked : LinkedImage} {input : ByteList} {size : Nat} 
   {peers : List (Option (PeerWrite layout ram))} {groups : List (List Access)}
 
 open Crypto.RISCV64.Linked (Replay)
-open Discv5.Imported.Secp256k1Decompress.RISCV64 (images Result stack)
+open Expand (images stack)
 
 theorem Buffers.child_valid (b : Buffers s input size) : (childSpace s).Valid :=
   regionSlice_valid _ 0 1936 b.stack.valid (by change _ ≤ 2064; decide)
@@ -37,12 +37,12 @@ theorem Point.Path.auth (path : Point.Path u groups v) (args : Point.Arguments l
     (b : Buffers s input size) (enough : 10240 ≤ size) : AuthFrame s u v := by
   intro a child scratch _
   apply path.frame
-  · have area : stack u = regionSlice (childSpace s) 1152 784 := by
+  · have area : stack u = regionSlice (childSpace s) 1120 816 := by
       rw [args.stack_eq]
       simp [childSpace, regionSlice]
     rw [area]
-    exact fun hit => child (regionSlice_inside _ 1152 784 b.child_valid (by change _ ≤ 1936; decide) a hit)
-  · rw [Discv5.Imported.Secp256k1Decompress.RISCV64.destination, args.result]
+    exact fun hit => child (regionSlice_inside _ 1120 816 b.child_valid (by change _ ≤ 1936; decide) a hit)
+  · rw [Expand.destination, args.result]
     exact fun hit => scratch (regionSlice_inside _ 376 64 (b.auth_valid enough) (by change _ ≤ 480; decide) a hit)
 
 theorem point_reads {base : Addr} (path : Replay (images base) u groups v) : KeepsReads u v := by
@@ -55,7 +55,7 @@ theorem point_reads {base : Addr} (path : Replay (images base) u groups v) : Kee
     | core x => exact x.keeps_read before p 1 prior
     | shiftRight => exact prior
 
-theorem point_cursor (result : Result u v) (cur : Cursor s u input rows) : Cursor s v input rows := by
+theorem point_cursor (result : Expand.Published u v) (cur : Cursor s u input rows) : Cursor s v input rows := by
   apply cur.keep
   intro r hr
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -70,7 +70,7 @@ theorem point_cursor (result : Result u v) (cur : Cursor s u input rows) : Curso
 
 theorem Point.Path.restore (path : Point.Path u groups v) (args : Point.Arguments linked s u)
     (b : Buffers s input size) (enough : 10240 ≤ size) (state : ScanState linked s input rows u)
-    (entry : Resident linked s) (perm : SamePermission s v) (result : Result u v) :
+    (entry : Resident linked s) (perm : SamePermission s v) (result : Expand.Published u v) :
     ScanState linked s input rows v :=
   (path.auth args b enough).restore b enough state entry perm (point_reads path.replay)
     (point_cursor result state.reading.cursor)

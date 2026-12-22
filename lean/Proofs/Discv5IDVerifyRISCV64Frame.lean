@@ -27,11 +27,11 @@ theorem ObservedInvocation.read_only {layout : TranslatedMemory} {ordinary : Add
   have afterHash := hashedRun.frame p offWrapper offSHA offDigest
   let child := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare hashed)
   have args := verifier_arguments_after_hash copied.sequence hashedRun.returns hashedRun.pc
-  have stack : Discv5.Imported.Secp256k1Verify.RISCV64.stack child =
+  have stack : Discv5.IDVerify.Supplier.RISCV64.stack child =
       Crypto.HMACSHA256.stackRegion (frameSP initial) 1936 := by
-    unfold Discv5.Imported.Secp256k1Verify.RISCV64.stack
+    unfold Discv5.IDVerify.Supplier.RISCV64.stack
     rw [show child.reg 2 = _ from args.stackPtr]
-  have output : Discv5.Imported.Secp256k1Verify.RISCV64.destination child = IDVerify.RISCV64.output initial := by
+  have output : Discv5.IDVerify.Supplier.RISCV64.destination child = IDVerify.RISCV64.output initial := by
     change Region.mk (child.reg 13) 8 = Region.mk (initial.reg 14) 8
     rw [show child.reg 13 = _ from args.outputPtr]
   have afterVerify := verified.frame p seen (stack.symm ▸ readOnly.verifier) (output.symm ▸ readOnly.output)

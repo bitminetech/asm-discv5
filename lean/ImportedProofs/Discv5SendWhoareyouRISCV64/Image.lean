@@ -12,7 +12,7 @@ def runnerWords : List Encoding := [
   .base 0x02f00293, .base 0x00593823, .base 0x04800893, .base 0x01193023, .compressed 0x48e1,
   .base 0x01193423, .base 0x0009b823, .base 0x04800893, .base 0x0119b023, .compressed 0x48e1,
   .base 0x0119b423, .base 0x01890513, .base 0x05848593, .base 0x02f00613, .base 0xd0ffd0ef,
-  .compressed 0x8526, .base 0x04848593, .compressed 0x864a, .compressed 0x86ce, .base 0x0f0030ef,
+  .compressed 0x8526, .base 0x04848593, .compressed 0x864a, .compressed 0x86ce, .base 0x110030ef,
   .compressed 0x6889, .base 0xa7888893, .base 0x011d0a33, .base 0x03f00293, .base 0x005a3823,
   .base 0x51800893, .base 0x011a3023, .compressed 0x48e1, .base 0x011a3423, .base 0x018a0513,
   .base 0x04848593, .compressed 0x4641, .base 0xcd3fd0ef, .base 0x01898593, .base 0x02f00613,
@@ -29,7 +29,7 @@ def nodeWords : List Encoding := [
   .base 0x02f00293, .base 0x00593823, .base 0x04800893, .base 0x01193023, .compressed 0x48e1,
   .base 0x01193423, .base 0x0009b823, .base 0x04800893, .base 0x0119b023, .compressed 0x48e1,
   .base 0x0119b423, .base 0x01890513, .base 0x05848593, .base 0x02f00613, .base 0xd0ffd0ef,
-  .compressed 0x8526, .base 0x04848593, .compressed 0x864a, .compressed 0x86ce, .base 0x590030ef,
+  .compressed 0x8526, .base 0x04848593, .compressed 0x864a, .compressed 0x86ce, .base 0x5b0030ef,
   .compressed 0x6889, .base 0xa7888893, .base 0x011d0a33, .base 0x03f00293, .base 0x005a3823,
   .base 0x51800893, .base 0x011a3023, .compressed 0x48e1, .base 0x011a3423, .base 0x018a0513,
   .base 0x04848593, .compressed 0x4641, .base 0xcd3fd0ef, .base 0x01898593, .base 0x02f00613,
@@ -88,11 +88,11 @@ def archiveUnrelocated (bytes : List (BitVec 8)) : Bool :=
 theorem archive_calls : archiveUnrelocated archiveBytes = true := by decide +kernel
 
 theorem runner_links :
-    linkOffsets runnerBytes = some [-8848#64, 12640#64, -8848#64, -8848#64, -3152#64] := by
+    linkOffsets runnerBytes = some [-8848#64, 12672#64, -8848#64, -8848#64, -3152#64] := by
   decide +kernel
 
 theorem node_links :
-    linkOffsets nodeBytes = some [-8848#64, 13824#64, -8848#64, -8848#64, -3152#64] := by
+    linkOffsets nodeBytes = some [-8848#64, 13856#64, -8848#64, -8848#64, -3152#64] := by
   decide +kernel
 
 theorem same_body_without_calls :

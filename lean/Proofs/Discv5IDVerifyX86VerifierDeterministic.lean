@@ -10,8 +10,8 @@ open Crypto.X86_64 (Environment Event)
 open Crypto.X86_64.FieldReplay (loaded)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.ARM64.Imported (caller_region_contains_offset)
-open Discv5.Imported.Secp256k1Verify.X86_64
-  (Entry fullFamily FullRoutine routineOffset image_fits image_address linked scope)
+open Discv5.IDVerify.Supplier.X86_64
+  (Entry fullFamily Routine routineOffset image_fits image_address linked scope)
 
 def VerifyCode (base : Val) (s : Cpu) : Prop :=
   ∀ r, loaded ((fullFamily base).bytes r) ((fullFamily base).address r) s
@@ -19,21 +19,14 @@ def VerifyCode (base : Val) (s : Cpu) : Prop :=
 theorem verifier_code_from_agreement {s : Cpu} {authority : Authority} {outer : BorrowScope} {memory : Mem}
     (entry : Entry s authority) (held : ∀ p, (scope s).protected p → outer.protected p)
     (agree : KeepsBorrowed outer s.mem.read memory.read) : VerifyCode s.rip {s with mem := memory} := by
-  have original : VerifyCode s.rip s := by
-    intro r
-    cases r with
-    | basic part => exact entry.code part
-    | flags => exact entry.code .verify
+  have original : VerifyCode s.rip s := entry.code
   intro r i within
   exact (congrArg UInt8.ofBitVec (agree _ (held _ (entry.code_within r i within)))).trans (original r i within)
 
 private theorem verifier_addr_linked {s : Cpu} {authority : Authority}
-    (entry : Entry s authority) (r : FullRoutine) (i : Nat) (fit : i < byteLength ((fullFamily s.rip).bytes r)) :
-    (linked s).Contains ((fullFamily s.rip).address r + BitVec.ofNat 64 i) := by
-  have extent := image_fits s.rip r
-  rw [image_address, BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact caller_region_contains_offset (linked s) entry.image.extent (routineOffset r + i)
-    (by change _ < 0x1998; omega)
+    (entry : Entry s authority) (r : Routine) (i : Nat) (fit : i < byteLength ((fullFamily s.rip).bytes r)) :
+    (linked s).Contains ((fullFamily s.rip).address r + BitVec.ofNat 64 i) :=
+  entry.code_inside r i fit
 
 set_option maxRecDepth 40000 in
 set_option maxHeartbeats 5000000 in

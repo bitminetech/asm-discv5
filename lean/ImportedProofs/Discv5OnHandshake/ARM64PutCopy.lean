@@ -40,7 +40,7 @@ theorem copy_frame (host : PutHost l entry ret s text)
     CopyFramePolicy (copyTarget entry) (putPC entry j) dst src keep := by
   refine ⟨input,output,fun b h => code _ (host.own j b h),?_⟩
   intro i b hb
-  exact code _ (host.copies _ ⟨4*i.val+b,by omega,by rw [BitVec.ofNat_add,BitVec.add_assoc]⟩)
+  exact code _ (host.copies _ ⟨4 * i.val+b,by omega,by rw [BitVec.ofNat_add,BitVec.add_assoc]⟩)
 
 theorem put_copy_frames (v : l.Valid d) (host : PutHost l entry ret s text)
     (args : PutArgs l s) (st : PutStack l entry s) (slot : SlotWindows l (selectedAtEntry s)) :

@@ -64,13 +64,13 @@ variable {base stop : Address} {n k : Nat}
 private theorem next_read (h : Copy.ARM64.Cursor base stop s (k+n)) {i : Nat} (hi : i < n) :
     (s.mem.writeBytes (s.readReg64 .x0) (readBytes s.mem (s.readReg64 .x1) k)).read8
       (s.readReg64 .x1 + BitVec.ofNat 64 k + BitVec.ofNat 64 i) =
-      s.mem.read8 (s.readReg64 .x1 + BitVec.ofNat 64 (k+i)) := by
+      s.mem.read8 (s.readReg64 .x1 + BitVec.ofNat 64 (k + i)) := by
   rw [BitVec.add_assoc,← BitVec.ofNat_add]
   unfold Memory.read8
   rw [writeBytes_outside]
   rw [readBytes_length]
   intro hit
-  exact h.buffersSeparate _ ⟨k+i,by omega,rfl⟩ (Within.prefix hit (by omega))
+  exact h.buffersSeparate _ ⟨k + i,by omega,rfl⟩ (Within.prefix hit (by omega))
 
 private theorem word (h : Copy.ARM64.Cursor base stop s (8+n)) (g : Copy.ARM64.Cursor base stop t (8+n))
     (regs : CPUProjection s = CPUProjection t) (data : BytesAgree s t (8+n)) :
@@ -91,7 +91,7 @@ private theorem word (h : Copy.ARM64.Cursor base stop s (8+n)) (g : Copy.ARM64.C
     simp only [compared,project_pc,project_write,project_reg,project_advance,project_pstate,
       project_mem,reg_eq regs,regs]
   · intro i hi
-    exact (next_read h hi).trans ((data (8+i) (by omega)).trans (next_read g hi).symm)
+    exact (next_read h hi).trans ((data (8 + i) (by omega)).trans (next_read g hi).symm)
 
 private theorem byte (h : Copy.ARM64.Cursor base stop s (1+n)) (g : Copy.ARM64.Cursor base stop t (1+n))
     (regs : CPUProjection s = CPUProjection t) (data : BytesAgree s t (1+n)) :
@@ -110,7 +110,7 @@ private theorem byte (h : Copy.ARM64.Cursor base stop s (1+n)) (g : Copy.ARM64.C
     simp only [loadedByte,mem,src,value]
     simp only [project_pc,project_write,project_reg,project_advance,project_mem,reg_eq regs,regs]
   · intro i hi
-    exact (next_read h hi).trans ((data (1+i) (by omega)).trans (next_read g hi).symm)
+    exact (next_read h hi).trans ((data (1 + i) (by omega)).trans (next_read g hi).symm)
 
 private def PairedReturn (base stop : Address) (s t : State) :=
   ∃ u w left right, Copy.ARM64.Replay base stop s left u ∧ Copy.ARM64.Replay base stop t right w ∧

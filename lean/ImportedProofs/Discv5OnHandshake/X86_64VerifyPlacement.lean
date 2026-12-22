@@ -51,7 +51,9 @@ theorem place_verifier (v : l.Valid d) (h : SourceLoan l j src s) (space : Verif
   obtain ⟨two,apart⟩ := h.verifier_apart v space host.apart
   have key : (callerKey s).Valid := by rw [h.args.regions.1]; exact h.area.key.1
   exact ⟨host.image,space.child.1,key,space.digest.1,h.sig.1,h.outRange.1,space.link.1,
-    space.room,space.aligned,host.imageAligned,apart,two,host.linkCanonical,host.linkExternal,
+    space.room,space.aligned,
+    by rw [h.args.key]; exact h.area.keyAligned,by rw [h.args.out]; exact h.area.resultAligned,
+    host.imageAligned,apart,two,host.linkCanonical,host.linkExternal,
     host.canonicalData,host.reads,host.writes,host.code,host.wx,host.rights,host.held,host.owned⟩
 
 end Discv5.IDVerify.X86_64

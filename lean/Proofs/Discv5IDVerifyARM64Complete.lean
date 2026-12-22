@@ -1,3 +1,4 @@
+import Proofs.Discv5IDVerifyARM64SupplierPlatform
 import Proofs.Discv5IDVerifyARM64Verify
 import Proofs.Discv5IDVerifyARM64VerifyAccess
 
@@ -11,6 +12,8 @@ open Crypto.HMACSHA256 (stackRegion stackRegion_aligned stackRegion_valid region
 open Crypto.HMACSHA256.ARM64 (frameMem savedRegister read64_eq_of_cells writeWords_word decodedEvents)
 open Crypto.P256.ModPow.ARM64 (mask_aligned SystemFrame)
 open Discv5.Imported
+open Discv5.IDVerify.Supplier.ARM64 (Serial stack_window serial_platform)
+open Crypto.Secp256k1.Verify.ARM64 (resultBuffer)
 open AES128GHASH.RV64 (octets)
 
 set_option maxRecDepth 12000
@@ -38,14 +41,7 @@ structure Verified (layout : LinkLayout) (initial out : State) : Prop where
 
 structure VerifyExecution (layout : LinkLayout) (initial after child out : State)
     (trace : List InstructionObservation) : Prop where
-  registers : VerifyRegisters initial child layout
-  key : octets child.mem (child.readReg64 .x0) 33 = (inputs initial).publicKey.toList
-  digest : memoryBytes32 child.mem (child.readReg64 .x1) = (inputs initial).digest.map UInt8.toBitVec
-  signature : octets child.mem (child.readReg64 .x2) 64 = (inputs initial).signature.data.toList
-  entry : Verifier.Entry child
-  curve : Verifier.CurveConstants child
-  run : Crypto.ARM64.Linked.LinkedExecution (Verifier.images child.pc) child trace out
-  returnSite : out.pc = child.readReg64 .lr
+  run : Serial (verifyAddress initial.pc layout) (inputs initial) child trace out
   path : FetchedTrace (program initial.pc layout) after
     (decodedEvents verifyCode after ++ [instructionObservation (Call.verify.instruction layout) (verifySetup after)] ++
       trace) out
@@ -55,41 +51,15 @@ theorem runVerify {layout : LinkLayout} {initial after : State}
     (entry : CallerEntry layout initial) (linked : VerifyLinked layout initial)
     (h : Hashed initial after) :
     ∃ out, BoundedTrace (program initial.pc layout) after out
-      (5 + Secp256k1Verify.ARM64.instructionBound) (callScope layout initial) ∧ Verified layout initial out ∧
+      (5 + verifyBound) (callScope layout initial) ∧ Verified layout initial out ∧
         ∃ trace, VerifyExecution layout initial after (verifyChild layout initial after) out trace := by
   let child := verifyChild layout initial after
   obtain ⟨setup, regs, memory, physical⟩ := prepareVerify entry h
-  have key : octets child.mem (child.readReg64 .x0) 33 = (inputs initial).publicKey.toList := by
-    rw [regs.key, memory]
-    change octets after.mem (callerKey initial).base 33 = (readVector initial.mem (callerKey initial).base 33).toList
-    rw [readVector_octets]
-    apply octets_congr
-    intro i hi
-    exact h.outside _ (fun hp => entry.keySeparate _ ⟨hp,
-      caller_region_contains_offset _ entry.keyGrant.valid i hi⟩)
-  have digest : memoryBytes32 child.mem (child.readReg64 .x1) = (inputs initial).digest.map UInt8.toBitVec := by
-    rw [regs.digest, memory]
-    exact h.digest
-  have signature : octets child.mem (child.readReg64 .x2) 64 = (inputs initial).signature.data.toList := by
-    rw [regs.signature, memory, inputs_signature]
-    change octets after.mem (initial.readReg64 .x2 + 96#64) 64 =
-      octets initial.mem (initial.readReg64 .x2 + 96#64) 64
-    apply octets_congr
-    intro i hi
-    apply h.outside
-    intro hp
-    apply entry.headerSeparate _ ⟨hp, ?_⟩
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact caller_region_contains_offset (callerHeader initial) entry.headerGrant.valid (96 + i)
-      (by change 96 + i < 1064; omega)
-  obtain ⟨admitted, curve⟩ := admitVerify entry linked h regs memory
-  obtain ⟨events, out, serial, finished, estimated⟩ := verify_serial
-    (inputs initial) admitted curve key digest signature
-  have dst : Secp256k1Verify.ARM64.output child = output initial := by
-    unfold Secp256k1Verify.ARM64.output
-    rw [regs.output]
+  obtain ⟨events,out,finished⟩ := verify_serial entry linked h
+  have dst : resultBuffer child = output initial := by
+    rw [resultBuffer,regs.output]
     rfl
-  have low := verifyStackWindow regs
+  have low := stack_window regs
   have baseValid := entry.stackGrant.toReadable.valid
   have lowerInside := regionSlice_inside (stack initial) 0 1856 baseValid
     (by change 0 + 1856 ≤ 2144; decide)
@@ -99,7 +69,7 @@ theorem runVerify {layout : LinkLayout} {initial after : State}
     apply (finished.frame p (fun atLow => hp (lowerInside p (low ▸ atLow))) _).trans
     · rw [memory]
       exact h.outside p hp
-    · change _ ∨ ¬ (Secp256k1Verify.ARM64.output child).Contains p
+    · change _ ∨ ¬ (resultBuffer child).Contains p
       rwa [dst]
   have saves p (hp : (saved initial).Contains p) : out.mem.cells p = (frameMem initial 96).cells p := by
     apply (finished.frame p _ _).trans
@@ -121,16 +91,15 @@ theorem runVerify {layout : LinkLayout} {initial after : State}
       caller_region_contains_offset _ entry.outputGrant.toReadable.valid i.val i.isLt⟩
   have sameBefore : child.mem.read64 (child.readReg64 .x3) = initial.mem.read64 (output initial).base := by
     rw [memory, regs.output, before]
-  have transport (value : Secp256k1Verify.Result) (returned : Secp256k1Verify.ARM64.Returned child out value) :
-      out.mem.read64 (output initial).base =
-        publishValue (initial.mem.read64 (output initial).base) value := by
-    have dstRead : out.mem.read64 (output initial).base = out.mem.read64 (child.readReg64 .x3) :=
-      congrArg out.mem.read64 regs.output.symm
-    cases value
-    · exact dstRead.trans (returned.resultWord.trans sameBefore)
-    · exact dstRead.trans returned.resultWord
-  have publishWord : out.mem.read64 (output initial).base = published initial :=
-    transport (reference (inputs initial)) finished
+  have publishWord : out.mem.read64 (output initial).base = published initial := by
+    have write := finished.answer
+    unfold published
+    refine (congrArg out.mem.read64 regs.output.symm).trans ?_
+    cases verdict : reference (inputs initial) with
+    | invalidKey =>
+      have keep := read64_eq_of_cells _ (write.failure verdict)
+      exact keep.trans sameBefore
+    | checked b => exact write.success b verdict
   have code : (image layout initial.pc).CodeLoaded out.mem := by
     apply Discv5.Hash.ARM64.native_image_preserved entry.wrapper
     intro i hi
@@ -140,58 +109,19 @@ theorem runVerify {layout : LinkLayout} {initial after : State}
     have p := caller_region_contains_offset (wrapperCode initial) valid i hi
     exact outside _ (fun hp => entry.codeSeparate _ ⟨hp, p⟩)
       (.inr (fun atOutput => linked.outputWrapper _ ⟨atOutput, p⟩))
-  have sourceEq : Secp256k1Verify.ARM64.input child = callerKey initial := by
-    unfold Secp256k1Verify.ARM64.input
-    rw [regs.key]
-    rfl
-  have digestEq : Secp256k1Verify.ARM64.hash child = digestBuffer initial := by
-    unfold Secp256k1Verify.ARM64.hash
-    rw [regs.digest]
-    rfl
-  have sigEq : Secp256k1Verify.ARM64.signature child = callerSignature initial := by
-    unfold Secp256k1Verify.ARM64.signature
-    rw [regs.signature]
-    rfl
-  have imageEq : Verifier.linked child = verifyImage layout initial := by
-    unfold Secp256k1Verify.ARM64.linked
-    rw [regs.pc]
-    rfl
-  have owns p (hit : (Secp256k1Verify.ARM64.scope child).exclusive p) :
-      (callScope layout initial).exclusive p := by
-    rcases hit with scratch | result
-    · exact .inl (lowerInside p (low ▸ scratch))
-    · exact .inr (dst ▸ result)
-  have holds p (hit : (Secp256k1Verify.ARM64.scope child).protected p) :
-      (callScope layout initial).protected p := by
-    rcases hit with (keyRead | digestRead | signatureRead | imageRead) | writes
-    · exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (sourceEq ▸ keyRead)))))))))
-    · exact .inr (.inl (regionSlice_inside _ 2016 32 baseValid (by change 2016 + 32 ≤ 2144; decide)
-        p (digestWindow initial ▸ (digestEq ▸ digestRead))))
-    · have sig : (callerSignature initial).Contains p := sigEq ▸ signatureRead
-      have inside := regionSlice_inside (callerHeader initial) 96 64 entry.headerGrant.valid
-        (by change 96 + 64 ≤ 1064; decide) p sig
-      apply Or.inl
-      iterate 9 apply Or.inr
-      exact .inl inside
-    · exact .inl (.inr (.inr (.inr (.inr (.inr (.inl (imageEq ▸ imageRead)))))))
-    · exact .inr (owns p writes)
-  obtain ⟨safe, verifyPlatform⟩ := verifier_access admitted curve serial finished.continuation
-  have ran : BoundedTrace (program initial.pc layout) child out Secp256k1Verify.ARM64.instructionBound
-      (callScope layout initial) := by
-    refine ⟨events, linked_trace serial, estimated, ?_⟩
-    intro e found
-    have grant := safe e found
-    exact ⟨fun p hp => holds p (grant.1 p hp), fun p hp => owns p (grant.2.1 p hp),
-      grant.2.2.1, grant.2.2.2⟩
+  have verifyPlatform := serial_platform finished.run
+  have ran : BoundedTrace (program initial.pc layout) child out verifyBound
+      (callScope layout initial) :=
+    ⟨events,linked_trace finished.run,finished.bound,verifier_access entry linked h finished⟩
   have prepPlatform : SystemFrame after child := by
     change SystemFrame after (verifyChild layout initial after)
     unfold verifyChild
     exact (verify_setup_platform after).trans (call_platform layout initial.pc .verify (verifySetup after))
-  exact ⟨out, setup.append ran, ⟨finished.continuation.trans regs.link,
-    finished.stackRestored.trans regs.sp, finished.live, finished.status, publishWord, saves,
+  exact ⟨out, setup.append ran, ⟨finished.returned.trans regs.link,
+    finished.stack.trans regs.sp, finished.live, finished.answer.code, publishWord, saves,
     outside, code, (h.platform.trans prepPlatform).trans verifyPlatform⟩,
-    events, regs, key, digest, signature, admitted, curve, serial, finished.continuation,
-    physical.append (linked_trace serial)⟩
+    events, finished,
+    physical.append (linked_trace finished.run)⟩
 
 structure Completed (initial out : State) : Prop where
   continuation : out.pc = initial.readReg64 .lr
@@ -293,7 +223,7 @@ theorem finish {layout : LinkLayout} {initial out : State} (entry : CallerEntry 
 theorem CallerEntry.completeBounded {layout : LinkLayout} {initial : State} (entry : CallerEntry layout initial)
     (digest : DigestLinked layout initial) (verifier : VerifyLinked layout initial) :
     ∃ out, BoundedTrace (program initial.pc layout) initial out
-      (818 + 5 + hashInstructionBound + (5 + Secp256k1Verify.ARM64.instructionBound) + 10)
+      (818 + 5 + hashInstructionBound + (5 + verifyBound) + 10)
       (callScope layout initial) ∧
       Completed initial out := by
   obtain ⟨hashed, first, h⟩ := entry.hashPayload digest

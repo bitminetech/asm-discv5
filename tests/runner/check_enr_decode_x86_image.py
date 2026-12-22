@@ -9,6 +9,7 @@ from subprocess import check_output
 HERE = Path(__file__).parent
 SHARED = runpy.run_path(str(HERE / "check_enr_decode_arm64_image.py"))
 IDENTITY = runpy.run_path(str(HERE / "check_id_verify_nonarm.py"))
+SIGNING = runpy.run_path(str(HERE / "check_signing_images.py"))
 LOADER = SHARED["LOADER"]
 EXTENT = 1178
 KEY_OFFSET = 1184
@@ -21,13 +22,15 @@ IMPORTS = [
      "referenceTheorem": "Discv5.RLPDecode.Invocation.result_of_supplier",
      "textSHA256": "d24b516232c7dcd7de9e6a7b691cf8e4003fe340ecea10928e1a7b6da1fead54"},
     {"repository": "asm-crypto", "revision": SHARED["CRYPTO_REVISION"], "symbol": "crypto_secp256k1_decompress",
-     "offset": 954, "module": "ImportedProofs.Secp256k1Decompress.X86_64.Baseline",
-     "theorem": "X86_64.crypto_secp256k1_decompress.equal",
-     "textSHA256": "de1024820782b04bcdf9bdc06f10f4c6a984204c300a777e4fade6106210ef0d"},
+     "offset": 954, "module": "ImportedProofs.Discv5ENRDecode.X86ExpandCall",
+     "theorem": "Discv5.ENRDecode.X86_64.Expand.Entry.serial",
+     "publicTheorem": "Discv5.ENRDecode.X86_64.Expand.SamePublic.serial",
+     "textSHA256": "7dcf91e01732fb3d4fe5b8a4b4e00852ed919e5d6c8fe1605558308c6d16631e"},
     {"repository": "asm-crypto", "revision": SHARED["CRYPTO_REVISION"], "symbol": "crypto_secp256k1_verify",
-     "offset": 1134, "module": "ImportedProofs.Secp256k1Verify.X86_64.Baseline",
-     "theorem": "X86_64.crypto_secp256k1_verify.equal",
-     "textSHA256": IDENTITY["VERIFY"]["x86_64"]["textSHA256"]},
+     "offset": 1134, "module": "Proofs.Discv5IDVerifyX86SupplierResult",
+     "theorem": "Discv5.IDVerify.Supplier.X86_64.Entry.serial",
+     "publicTheorem": "Discv5.IDVerify.Supplier.X86_64.SamePublic.serial",
+     "textSHA256": "0cddd039087458e8a62bc7976a1a0468dff523265fab68b6cc53a53d591881cb"},
 ]
 SPEC = {"abi": "sysv-amd64", "calls": IMPORTS}
 LOCAL = {50: "discv5_zero", 251: "discv5_load_be", 706: "discv5_load_be", 809: "discv5_load_be",
@@ -143,10 +146,10 @@ def linked(path, os, expected, llvm, provider, sources, imports, kind):
             "localBindings": {site: edges[site] for site in LOCAL}}
 
 
-def check_registered(build, expected, tools, llvm, native, keccak, supplier):
+def check_registered(build, expected, tools, llvm, native, keccak, checked):
     if not __debug__ or len(expected) != EXTENT:
         raise ValueError("x86 ENR requires assertions and the complete ELF template")
-    providers = SHARED["provider_bindings"](build, supplier, llvm)
+    providers = {(p["target"], p["artifact"]): p for p in checked}
     artifacts = {}
     for os in ("linux", "macos", "windows"):
         target = os + "-x86_64"
@@ -200,11 +203,13 @@ def check_receipt(target, record):
             if name == "rlp_decode":
                 if sha256(bytes.fromhex(row["rlpImage"])).hexdigest() != leaf["textSHA256"]:
                     raise ValueError(f"{target}/{kind}: RLP decoder image differs")
-            elif name == "crypto_secp256k1_decompress":
-                if dst != provider["decompressAddress"]:
-                    raise ValueError(f"{target}/{kind}: decompression entry differs")
-            elif dst != provider["mapped_text"][0] + provider["entry_offset"] or length != provider["size"]:
-                raise ValueError(f"{target}/{kind}: verifier entry differs")
+            else:
+                op = name.removeprefix("crypto_secp256k1_")
+                body = provider["curve"][name]
+                call = provider["calls"][op]
+                if length != body["size"]:
+                    raise ValueError(f"{target}/{kind}: wrong pinned ENR {op} extent")
+                SIGNING["check_curve_call"](provider, edge, leaf, call)
             edges[site] = edge
         for site, edge in edges.items():
             expected = binding(base + site, int(edge["destination"], 16))

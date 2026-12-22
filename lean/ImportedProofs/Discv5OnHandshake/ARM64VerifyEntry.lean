@@ -24,9 +24,7 @@ open Crypto.HMACSHA256 (regionSlice_inside)
 open OnMessagePacket (packet_stack PacketData)
 
 structure VerifierHost (layout : LinkLayout) (s : State) : Prop where
-  code : ∀ r, (Verifier.images (verifyAddress s.pc layout) r).CodeLoaded s.mem
-  footprint : ∀ r i, i < (Verifier.images (verifyAddress s.pc layout) r).code.length →
-    (verifyImage layout s).Contains ((Verifier.images (verifyAddress s.pc layout) r).base + BitVec.ofNat 64 i)
+  code : ∀ r, Verifier.required r → (Verifier.images (verifyAddress s.pc layout) r).CodeLoaded s.mem
   aligned : (verifyAddress s.pc layout).toNat % 8 = 0
   grant : Readable s.mem (verifyImage layout s)
   table : VerifyTable s.mem (verifyAddress s.pc layout)
@@ -94,12 +92,14 @@ def signatureInvocation (v : l.Valid d) (call : AtChild base l q .verify s)
   have dst := a.regions.2.2.2.1
   have out := a.regions.2.2.2.2
   refine ⟨s,signature_entry v call a area host,host.digest,
-    ⟨ver.code,ver.footprint,ver.aligned,ver.grant,ver.table,ver.separate,ver.outputCode,?_,?_,
-      ver.outputWrapper,ver.continuationOutside⟩,?_,?_,host.ret⟩
+    ⟨ver.code,ver.aligned,ver.grant,ver.table,ver.separate,ver.outputCode,?_,?_,
+      ver.outputWrapper,ver.continuationOutside,?_,?_⟩,?_,?_,host.ret⟩
   · rw [out,key]; exact area.resultKey
   · rw [out,callerSignature,hdr]
     exact fun p h => area.resultHeader p ⟨h.1,regionSlice_inside _ 96 64 area.header.1
       (by change 96+64 ≤ 1064; decide) p h.2⟩
+  · rw [key]; exact area.keyAligned
+  · rw [out]; exact area.resultAligned
   · intro r hr
     simp only [List.mem_cons,List.not_mem_nil,or_false] at hr
     rcases hr with rfl|rfl|rfl|rfl|rfl

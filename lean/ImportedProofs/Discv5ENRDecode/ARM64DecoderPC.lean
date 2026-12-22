@@ -23,8 +23,9 @@ def decoderPC (base : BitVec 64) (target : Callee → BitVec 64)
   CodeSite (Rlp.ARM64.program (target .rlpDecode)) pc ∨
   CodeSite (Discv5.Hash.ARM64.program (target .hash) calls) pc ∨
   CodeSite (Crypto.Keccak256.ARM64.program keccak) pc ∨
-  (∃ r, CodeSite (Secp256k1Decompress.ARM64.images (target .decompress) r) pc) ∨
-  ∃ r, CodeSite (Secp256k1Verify.ARM64.images (target .verify) r) pc
+  (∃ r, CodeSite (Crypto.Secp256k1.Decompress.ARM64.imagesAt (target .decompress) r) pc) ∨
+  ∃ r, Discv5.IDVerify.Supplier.ARM64.required r ∧
+    CodeSite (Discv5.IDVerify.Supplier.ARM64.images (target .verify) r) pc
 
 theorem EntryBuffers.platformImage {base target encoded scratch out stack off wire initial}
     {sha keccak : BitVec 64} {calls : CallWords}
@@ -38,7 +39,7 @@ theorem EntryBuffers.platformImage {base target encoded scratch out stack off wi
   apply platformOfWords
   intro pc align exec
   rcases extent pc align exec with here | zero | copy | load | header | rlp | hash | digest |
-    ⟨r, point⟩ | ⟨r, verify⟩
+    ⟨r, point⟩ | ⟨r, req, verify⟩
   · exact here.safe entry.code (callerCode bindings auth)
   · exact safeZero zero parser.zero
   · exact safeCopy copy parser.parser.copy
@@ -48,6 +49,6 @@ theorem EntryBuffers.platformImage {base target encoded scratch out stack off wi
   · exact hash.safe images.hash.wrapperLoaded (hashCode images.hash)
   · exact digest.safe images.hash.keccakLoaded (keccakCode _)
   · exact point.safe (images.decompress.code r) (decompressCode _ r)
-  · exact verify.safe (images.verify.code r) (verifyCode _ r)
+  · exact verify.safe (images.verify.code r req) (verifyCode _ r)
 
 end Discv5.ENRDecode.ARM64

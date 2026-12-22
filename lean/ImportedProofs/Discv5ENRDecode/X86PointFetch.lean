@@ -1,31 +1,29 @@
-import ImportedProofs.Secp256k1Decompress.X86_64.FirstReturn
+import ImportedProofs.Discv5ENRDecode.X86ExpandBounds
 
 namespace Discv5.ENRDecode.X86_64.PointDecode
 
 open X86
 open Crypto.Keccak256 (byteLength fetchBytes)
 open Crypto.X86_64.FieldReplay (fetch loaded fetch_loaded)
-open Discv5.Imported.Secp256k1Decompress.X86_64 (Routine family routineOffset image_address)
+open Expand (Routine family routineOffset image_address)
 
 private def routines : List Routine :=
-  [.decompress, .lift .lift, .lift .power, .lift .multiply, .lift .add, .lift .subtract,
-   .affine .wrapper, .affine .exponentiate, .affine .multiply]
+  [.main, .lift .parent, .lift .power, .lift (.field .mul), .lift (.field .add), .lift (.field .sub),
+   .affine .parent, .affine (.leaf .power), .affine (.leaf .multiply)]
 
 private theorem listed (r : Routine) : r ∈ routines := by
-  cases r with
-  | decompress => simp [routines]
-  | lift part => cases part <;> simp [routines]
-  | affine part => cases part <;> simp [routines]
+  rcases r with _ | (_ | (_ | _ | _) | _) | (_ | (_ | _))
+  all_goals simp [routines]
 
 
 private def representative : Nat → Routine
-  | 0 => .decompress
-  | 0xfb0 => .lift .lift
-  | 0x1ce0 => .affine .wrapper
-  | 0x1d90 => .lift .power
-  | 0x1e70 => .lift .multiply
-  | 0x2230 => .lift .add
-  | _ => .lift .subtract
+  | 0 => .main
+  | 0xfb0 => .lift .parent
+  | 0x1cb0 => .affine .parent
+  | 0x1d50 => .lift .power
+  | 0x1e60 => .lift (.field .mul)
+  | 0x2230 => .lift (.field .add)
+  | _ => .lift (.field .sub)
 
 set_option maxRecDepth 30000
 set_option maxHeartbeats 5000000
@@ -35,10 +33,8 @@ private theorem representative_image (r : Routine) (off : Nat) :
     let canonical := representative (routineOffset r)
     Crypto.X86_64.FieldReplay.decodeAt (whole.decoder canonical) (whole.bytes canonical) off =
       Crypto.X86_64.FieldReplay.decodeAt (whole.decoder r) (whole.bytes r) off := by
-  cases r with
-  | decompress => rfl
-  | lift part => cases part <;> rfl
-  | affine part => cases part <;> rfl
+  rcases r with _ | (_ | (_ | _ | _) | _) | (_ | (_ | _))
+  all_goals rfl
 
 private def span (r : Routine) : Nat × Nat :=
   (routineOffset r, routineOffset r + byteLength ((family 0#64).bytes r))
@@ -57,19 +53,14 @@ private theorem spans_separate (r q : Routine) :
 
 private theorem decoder_fixed (base : Val) (r : Routine) :
     (family base).decoder r = (family 0#64).decoder r := by
-  cases r with
-  | decompress => rfl
-  | lift part => cases part <;> rfl
-  | affine part => cases part <;> rfl
+  rcases r with _ | (_ | (_ | _ | _) | _) | (_ | (_ | _))
+  all_goals rfl
 
 private theorem image_fixed (base : Val) (r : Routine) :
     (family base).bytes r = (family 0#64).bytes r := by
-  cases r with
-  | decompress => rfl
-  | lift part => cases part <;> rfl
-  | affine part => cases part <;> rfl
+  rcases r with _ | (_ | (_ | _ | _) | _) | (_ | (_ | _))
+  all_goals rfl
 
-open private decode_bound from ImportedProofs.Secp256k1Decompress.X86_64.FirstReturn
 
 private theorem checked_fetch {base : Val} {r : Routine} {s : Cpu} {i : Instr}
     (known : loaded ((family base).bytes r) ((family base).address r) s)
@@ -87,8 +78,13 @@ private theorem checked_fetch {base : Val} {r : Routine} {s : Cpu} {i : Instr}
   obtain ⟨expected, atSite, _⟩ := Option.bind_eq_some_iff.mp atFetch
   have parsed := atSite
   rw [decoder_fixed, image_fixed] at parsed
-  have fits := decode_bound parsed
-  have extent := Discv5.Imported.Secp256k1Decompress.X86_64.image_fits 0#64 r
+  have extent := Expand.image_fits 0#64 r
+  obtain ⟨k,within,pc⟩ := Discv5.IDSign.X86_64.linked_fetch_pc actual
+  rw [image_fixed] at within
+  have fits : off < byteLength ((family 0#64).bytes r) := by
+    unfold off start
+    rw [pc,Crypto.ARM64.Imported.address_delta,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega)]
+    exact within
   have capacity : off < 2^64 := by omega
   have address : s.rip = start + BitVec.ofNat 64 off :=
     (Crypto.ARM64.Imported.address_reconstruct start s.rip).symm

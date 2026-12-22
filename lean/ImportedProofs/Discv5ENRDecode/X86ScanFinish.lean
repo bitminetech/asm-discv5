@@ -57,7 +57,7 @@ theorem DecoderContext.finish (d : DecoderContext base layout a pointAuth verify
     (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows)
     (shape : Portable.acceptedPrefix wire rows)
     (state : ScanState s t a off wire rows)
-    (img : AuthImages base layout sha keccak sw kw t)
+    (img : AuthImages base layout sha keccak sw kw s verifyAuth t)
     (pc : t.rip = base + 929#64)
     (empty : Blank s m) (res : ScanResult s t off wire rows m record point) :
     ∃ out, DecoderPath base layout a pointAuth verifyAuth sha keccak sw kw s extent off wire t out (authenticationBudget + 16) ∧ Finished s out wire := by

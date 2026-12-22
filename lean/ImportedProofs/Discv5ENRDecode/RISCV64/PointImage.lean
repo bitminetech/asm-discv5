@@ -26,7 +26,7 @@ open Crypto.ARM64.Imported (caller_region_contains_offset read8_of_cell)
 open Crypto.Keccak256 (byteLength)
 open Crypto.P256.ModAdd.RISCV64 (readLimbs)
 open Crypto.P256.ModPow.RISCV64 (read_limbs_of_agreement read_word_of_agreement)
-open Discv5.Imported.Secp256k1Decompress.RISCV64
+open Expand
   (Entry CallableEntry images scope stack fetchRegion LiftTable image_fits image_address)
 variable {s u v : CPU} {base : Addr} {image : LinkedImage} {input : ByteList} {size : Nat}
   {layout : TranslatedMemory} {ram : Addr → Prop} {m start : RegisterMachine}
@@ -38,7 +38,7 @@ structure Mapped (base : Addr) (s : CPU) : Prop where
   grants : ∀ r, CodeGrants ((images base).bytes r) ((images base).address r) s
   fetch : ∀ r, s.mem.canExec (fetchRegion base r).base (fetchRegion base r).bytes = true
   table : LiftTable {s with pc := base}
-  inverse : (readLimbs s.mem (base + 0x2b18#64)).value = Discv5.Imported.Secp256k1PointAffine.inverseExponent
+  inverse : (readLimbs s.mem (base + 0x2b18#64)).value = Crypto.Secp256k1.PointAffine.exponent
   read : Readable s.mem (text base)
   fixed : ∀ p, (text base).Contains p → s.mem.canWrite p 1 ≠ true
 
@@ -57,7 +57,7 @@ theorem Mapped.after (h : Mapped base s) (f : Frozen s u) (perm : SamePermission
   refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, (limbs 0x2b18 (by decide)).trans h.inverse, ⟨extent, ?_⟩, ?_⟩
   · intro r i hi
     have hit : (text base).Contains ((images base).address r + BitVec.ofNat 64 i) := by
-      have fit := image_fits base r
+      have fit := (image_fits base r).1
       have lt : i < (fetchRegion base r).bytes := by change i < byteLength ((images base).bytes r) + 2; omega
       rw [image_address, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact caller_region_contains_offset _ extent _ (by change _ < 0x2b58; omega)

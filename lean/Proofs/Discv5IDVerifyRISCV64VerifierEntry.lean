@@ -9,8 +9,8 @@ open Crypto.ARM64.Imported (allPerm_true_iff)
 open Crypto.P256.ModPow.RISCV64 (Readable Writable)
 open Crypto.Keccak256 (byteLength)
 open Discv5.Reseed.RISCV64 (SamePermission KeepsEager)
-open Discv5.Imported.Secp256k1Verify.RISCV64
-  (CallableEntry CurveConstants LiftTable fetchRegion images)
+open Discv5.IDVerify.Supplier.RISCV64
+  (CallableEntry CurveConstants fetchRegion images)
 
 structure VerifierPlacement (linked : LinkLayout) (initial : CPU) : Prop where
   room : 1936 ≤ (frameSP initial).toNat
@@ -18,6 +18,7 @@ structure VerifierPlacement (linked : LinkLayout) (initial : CPU) : Prop where
   stackRead : Readable initial.mem (stackRegion (frameSP initial) 1936)
   stackWrite : Writable initial.mem (stackRegion (frameSP initial) 1936)
   key : (Region.mk (initial.reg 10) 33).Valid
+  keyAligned : (initial.reg 10).toNat % 8 = 0
   keyRead : ∀ p, (Region.mk (initial.reg 10) 33).Contains p → initial.mem.canRead p 1 = true
   digest : (Region.mk (frameSP initial + 272#64) 32).Valid
   digestRead : ∀ p, (Region.mk (frameSP initial + 272#64) 32).Contains p → initial.mem.canRead p 1 = true
@@ -52,22 +53,22 @@ theorem verifier_loader_entry {linked : LinkLayout} {initial hashed child : CPU}
     CallableEntry child ∧ CurveConstants child ∧
       (∀ r, initial.mem.canExec (fetchRegion child.pc r).base (fetchRegion child.pc r).bytes = true) := by
   let base := linkedAddress linked + Edge.verify.targetOffset linked
-  have stackEq : Discv5.Imported.Secp256k1Verify.RISCV64.stack child =
-      stackRegion (frameSP initial) 1936 := by unfold Discv5.Imported.Secp256k1Verify.RISCV64.stack; rw [args.stackPtr]
-  have imageEq : Discv5.Imported.Secp256k1Verify.RISCV64.linked child = verifierRegion base := by
-    unfold Discv5.Imported.Secp256k1Verify.RISCV64.linked verifierRegion
+  have stackEq : Discv5.IDVerify.Supplier.RISCV64.stack child =
+      stackRegion (frameSP initial) 1936 := by unfold Discv5.IDVerify.Supplier.RISCV64.stack; rw [args.stackPtr]
+  have imageEq : Discv5.IDVerify.Supplier.RISCV64.linked child = verifierRegion base := by
+    unfold Discv5.IDVerify.Supplier.RISCV64.linked verifierRegion
     rw [args.ip]
-  have keyEq : Discv5.Imported.Secp256k1Verify.RISCV64.source child = ⟨initial.reg 10, 33⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.RISCV64.source
+  have keyEq : Discv5.IDVerify.Supplier.RISCV64.source child = ⟨initial.reg 10, 33⟩ := by
+    unfold Discv5.IDVerify.Supplier.RISCV64.source
     rw [args.keyPtr]
-  have hashEq : Discv5.Imported.Secp256k1Verify.RISCV64.hash child = ⟨frameSP initial + 272#64, 32⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.RISCV64.hash
+  have hashEq : Discv5.IDVerify.Supplier.RISCV64.hash child = ⟨frameSP initial + 272#64, 32⟩ := by
+    unfold Discv5.IDVerify.Supplier.RISCV64.hash
     rw [args.digestPtr]
-  have signatureEq : Discv5.Imported.Secp256k1Verify.RISCV64.signature child = ⟨initial.reg 12 + 96#64, 64⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.RISCV64.signature
+  have signatureEq : Discv5.IDVerify.Supplier.RISCV64.signature child = ⟨initial.reg 12 + 96#64, 64⟩ := by
+    unfold Discv5.IDVerify.Supplier.RISCV64.signature
     rw [args.signaturePtr]
-  have outputEq : Discv5.Imported.Secp256k1Verify.RISCV64.destination child = ⟨initial.reg 14, 8⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.RISCV64.destination
+  have outputEq : Discv5.IDVerify.Supplier.RISCV64.destination child = ⟨initial.reg 14, 8⟩ := by
+    unfold Discv5.IDVerify.Supplier.RISCV64.destination
     rw [args.outputPtr]
   have takeRead {r : Region} (region : Readable initial.mem r) : Readable child.mem r :=
     ⟨region.extent, region.aligned, fun p hit => canRead_retained permissions eager p (region.bytes p hit)⟩
@@ -84,36 +85,15 @@ theorem verifier_loader_entry {linked : LinkLayout} {initial hashed child : CPU}
     intro i hi
     rw [← permissions]
     exact (allPerm_true_iff initial.mem (·.x) _ _).mp (original r) i hi
-  have lift : LiftTable child := by
-    have h := resident.lift
-    constructor <;> rw [args.ip]
-    exact h.modulus
-    exact h.inverse
-    exact h.r2
-    exact h.seven
-    exact h.one
-    exact h.exponent
   have curve : CurveConstants child := by
-    have h := resident.curve
-    constructor <;> rw [args.ip]
-    exact h.orderValue
-    exact h.orderInverse
-    exact h.orderOne
-    exact h.orderR2
-    exact h.orderExponent
-    exact h.halfOrderValue
-    exact h.gx
-    exact h.gy
-    exact h.fieldOne
-    exact h.b3
-    exact h.affineExponent
-    exact h.fieldModulus
-    exact h.fieldInverse
-    exact h.fieldRadixSquare
-  refine ⟨⟨?_, canExec, lift⟩, curve, original⟩
+    intro n same
+    unfold Supplier.RISCV64.linked at same
+    rw [args.ip] at same ⊢
+    exact resident.literals n same
+  refine ⟨⟨?_,canExec⟩,curve,original⟩
   refine ⟨args.ip.symm ▸ resident.code, ?_, args.stackPtr.symm ▸ placed.room, args.stackPtr.symm ▸ placed.stackAligned,
     ?_, ?_, keyEq.symm ▸ placed.key, ?_, hashEq.symm ▸ placed.digest, ?_, signatureEq.symm ▸ placed.signature,
-    ?_, ?_, ?_, ?_, ?_, args.returnPC.symm ▸ placed.returnEven, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, args.returnPC.symm ▸ placed.returnEven, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,by rw [args.keyPtr]; exact placed.keyAligned⟩
   · intro r
     refine ⟨?_, ?_⟩
     · rw [args.ip]; exact placed.fetchAligned r

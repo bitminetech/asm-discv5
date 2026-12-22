@@ -1,3 +1,4 @@
+import Proofs.Discv5IDVerifyX86SupplierRanges
 import Proofs.Discv5IDVerifyX86TraceFrames
 
 namespace Discv5.IDVerify.X86_64
@@ -9,7 +10,7 @@ open Crypto.X86_64.Linked (Family LinkedSchedule)
 open Crypto.Keccak256 (byteLength)
 open Crypto.ChaCha20.X86_64 (execute)
 open Discv5.Copy.X86_64 (Observation observe continuation)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily image_fits image_address routineOffset)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily image_fits image_address routineOffset)
 
 def InstructionObservation.pc : InstructionObservation → Val
   | .inl e => e.1

@@ -27,7 +27,6 @@ set_option maxHeartbeats 3000000
 set_option maxRecDepth 24000
 
 
-open Discv5.Imported.Secp256k1Verify.X86_64 (nativeInput)
 open EthLib.Networking.Enr (Enr)
 
 theorem RequiredRecord.unique {k l : ByteArray} {r q : Enr}
@@ -59,7 +58,7 @@ theorem VerdictPath.pair
       have input := args.unique args'
       refine .trans (body.pair body' regs state state' gl gr (pc.trans pc'.symm))
         (.trans (check.pair check' regs input) (.parent last.1 last'.1 ?_))
-      rw [eq, eq', check.run.result.status, check'.run.result.status, input, regs]
+      rw [eq, eq', check.run.result.status, check'.run.result.status, native_value, native_value, input, regs]
 
 theorem AuthPath.pair
     (l : AuthPath base layout a pointAuth verifyAuth sha keccak sw kw s off wire rows t u)

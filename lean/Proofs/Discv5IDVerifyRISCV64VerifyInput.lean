@@ -79,8 +79,7 @@ theorem verifier_prepared_input (linked : LinkLayout) (base : Addr) (parent : CP
     (digest : octets parent.mem (parent.reg 2 + 272#64) 32 = input.digest.toList)
     (signature : octets parent.mem (parent.reg 18 + 96#64) 64 = input.signature.data.toList) :
     let child := verifierEntry linked base (Edge.verify.prepare parent)
-    Secp256k1Verify.RISCV64.nativeInput child =
-      Secp256k1Verify.inputOfBytes input.publicKey.toList input.digest.toList input.signature.data.toList := by
+    Supplier.RISCV64.Bytes child input := by
   have set := Edge.arguments_effect .verify parent
   have keyAddress := congrArg Prod.fst set.1
   have digestAddress := congrArg (fun v => v.2.1) set.1
@@ -109,8 +108,7 @@ theorem verifier_input_after_hash {linked : LinkLayout}
     (key : octets returned.mem (s.reg 10) 33 = octets s.mem (s.reg 10) 33)
     (signature : octets returned.mem (s.reg 12 + 96#64) 64 = octets s.mem (s.reg 12 + 96#64) 64) :
     let child := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare returned)
-    Secp256k1Verify.RISCV64.nativeInput child =
-      Secp256k1Verify.inputOfBytes (inputs s).publicKey.toList (inputs s).digest.toList (inputs s).signature.data.toList ∧
+    Supplier.RISCV64.Bytes child (inputs s) ∧
     child.reg 13 = s.reg 14 := by
   obtain ⟨keyPtr, stack, header, output⟩ := restored_verifier_arguments copies hash
   have digestPtr := (hash_arguments_from_copies copies linked).2.2.1

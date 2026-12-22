@@ -1,7 +1,6 @@
 """Match the ARM64 ID verification wrapper to the exact staged executables."""
 
 import argparse
-from contextlib import redirect_stdout
 import hashlib
 import json
 from pathlib import Path
@@ -36,14 +35,14 @@ LOCAL_CALLS = [{"function": name, "offset": site} for site, name in CALLS.items(
 VERIFY_ARM64 = {
     "repository": "asm-crypto",
     "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
-    "module": "ImportedProofs.Secp256k1Verify.ARM64.Serial",
-    "theorem": "Discv5.Imported.Secp256k1Verify.ARM64.Entry.serial",
-    "requirements": "ARM64.crypto_secp256k1_verify.requirements",
-    "publicTheorem": "Discv5.Imported.Secp256k1Verify.ARM64.WrapperPublic.scheduled_trace",
+    "module": "Proofs.Discv5IDVerifyARM64Verify",
+    "theorem": "Discv5.IDVerify.ARM64.verify_serial",
+    "requirements": "Crypto.Secp256k1.Verify.ARM64.secp256k1_verify.requirements",
+    "publicTheorem": "Discv5.IDVerify.ARM64.verifier_public",
     "symbol": "crypto_secp256k1_verify",
     "abi": "aapcs64",
     "offset": 0x90,
-    "textSHA256": "43e8b2daade65ef5081683afbbf3959f20dacc5c0307305114cc190c9b67b403",
+    "textSHA256": "2eeadaf41753c29524fc3e8ab153f7cf0eecd9881072830ea3330e0c99589596",
 }
 
 
@@ -221,26 +220,17 @@ def check_archive(directory, os_name, expected, tools, arm64_calls, llvm):
                                  for site, (kind, symbol) in sorted(relocs.items())]}
 
 
-def check_registered(build, expected, tools, arm64_calls, llvm, sha_source, keccak_source, supplier):
+def check_registered(build, expected, tools, arm64_calls, llvm, sha_source, keccak_source, verified_rows):
     """Check the archive template and every staged linked image against pinned providers."""
     assert len(expected) == 188
     assert all(normalized_body(model_words(target_layout(target, binary))) == expected
                for target in TARGETS for binary in ("node", "runner"))
-    verify = runpy.run_path(str(ROOT / "tests/runner/check_secp256k1_verify_native.py"))
     with tempfile.TemporaryDirectory(prefix="discv5-id-verify-native-") as temporary:
         manifest = Path(temporary) / "executables.sha256"
-        entries = []
-        for target in verify["decompress"].point_add.TARGETS:
-            for binary in ("node", "runner"):
-                name = binary + (".exe" if target.startswith("windows-") else "")
-                digest = hashlib.sha256((build / target / name).read_bytes()).hexdigest()
-                entries.append(f"{digest}  {build.name}/{target}/{name}\n")
+        entries = [f"{row['sha256']}  {build.name}/{row['target']}/{row['artifact']}\n"
+                   for row in verified_rows]
         manifest.write_text("".join(entries))
         verified = Path(temporary) / "verified.json"
-        verify_bytes, _, _ = verify["model"]("ARM64")
-        assert hashlib.sha256(verify_bytes).hexdigest() == VERIFY_ARM64["textSHA256"]
-        with redirect_stdout(sys.stderr):
-            verified_rows = verify["check"](build, manifest, supplier, llvm)
         verified.write_text(json.dumps(verified_rows))
         provider_rows = {(row["target"], row["artifact"]): row for row in verified_rows}
         linked = check(build, manifest, verified, llvm, sha_source, keccak_source)

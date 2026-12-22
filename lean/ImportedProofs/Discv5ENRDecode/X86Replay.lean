@@ -10,25 +10,25 @@ open Crypto.X86_64.Linked (Family LinkedReplay)
 open Crypto.X86_64.FieldReplay (loaded fetch_loaded)
 open Crypto.HMACSHA256.X86_64 (PermittedAccesses)
 
-private abbrev scalarFamily := Discv5.Imported.Secp256k1Verify.X86_64.family 0
+private abbrev scalarFamily := Crypto.P256.PointLoad.X86_64.family 0
 
 def family (base : Val) (layout : LinkLayout) : Family (Option Extra) where
   bytes _ := chunks layout
   address _ := base
   decoder _ := decodeChunk
   form
-    | none => scalarFamily.form .verify
+    | none => scalarFamily.form .parent
     | some e => fun i => i = e.instr
   observes
-    | none => scalarFamily.observes .verify
+    | none => scalarFamily.observes .parent
     | some e => fun s _ => some (e.data s)
   observes_overlay := by
     rintro (_ | e) s m i
-    · exact scalarFamily.observes_overlay .verify s m i
+    · exact scalarFamily.observes_overlay .parent s m i
     · cases e <;> rfl
   memory_effect := by
     rintro (_ | e) i form
-    · exact scalarFamily.memory_effect (r := .verify) form
+    · exact scalarFamily.memory_effect (r := .parent) form
     · change i = e.instr at form
       subst i
       intro s m d live seen reads
@@ -38,7 +38,7 @@ def family (base : Val) (layout : LinkLayout) : Family (Option Extra) where
       exact ⟨.none, fun _ h => h.elim, memory, overlay⟩
   platform := by
     rintro (_ | e) i form
-    · exact scalarFamily.platform (r := .verify) form
+    · exact scalarFamily.platform (r := .parent) form
     · change i = e.instr at form
       subst i
       intro s live

@@ -1,15 +1,11 @@
-import ImportedProofs.Discv5ENRDecode.ARM64FieldAccess
-import Proofs.P256ModPow.ARMLoopReplay
+import ImportedProofs.Discv5ENRDecode.ARM64PowCopyAccess
+import Proofs.Secp256k1ModPow.ARMLoopReplay
 
 namespace Discv5.ENRDecode.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.HMACSHA256.ARM64 (decodedEvents)
-open Crypto.P256.ModPow.ARM64
-
-def availableSpan (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop)
-    (base : BitVec 64) (length : Nat) : Prop :=
-  ∀ i < length, paint (base + BitVec.ofNat 64 i) = true → known (base + BitVec.ofNat 64 i)
+open Crypto.Secp256k1.ModPow.ARM64
 
 theorem availableSpan_after {paint : BitVec 64 → Bool} {known : BitVec 64 → Prop}
     {base : BitVec 64} {length : Nat} (before : availableSpan paint known base length) (trace) :
@@ -23,40 +19,30 @@ theorem replayWritten_append (known : BitVec 64 → Prop) (left right : List Rlp
   | cons e es ih => exact ih (Written known e)
 
 private theorem productReady (site : ProductSite) (s : State) (paint : BitVec 64 → Bool)
-    (known : BitVec 64 → Prop) (localBase : availableSpan paint known s.sp 32)
-    (acc : availableSpan paint known (s.sp + 32#64) 32)
+    (known : BitVec 64 → Prop)
+    (left : availableSpan paint known (s.sp + site.leftOffset) 32)
+    (right : availableSpan paint known (s.sp + site.rightOffset.zeroExtend 64) 32)
     (table : availableSpan paint known (s.readReg64 .x21) 40) :
-    ReplayReady paint known ((site.trace s).map observationAccesses) := by
+    ReplayReady paint known ((site.trace s).map observationAccesses) ∧
+    availableSpan paint (replayWritten known ((site.trace s).map observationAccesses))
+      (s.sp + site.dstOffset) 32 := by
   unfold ProductSite.trace
-  rw [List.map_append, replayReady_append]
-  constructor
+  rw [List.map_append, replayReady_append, replayWritten_append]
+  obtain ⟨_, dst, arg0, arg1, modulus, _, _, _⟩ := site.enter s
+  let first := (decodedEvents (prepare site.rightOffset ++ [site.instruction]) s).map observationAccesses
+  have effect := fieldLeafReady .mul (site.callee s) paint (replayWritten known first)
+    (arg0.symm ▸ availableSpan_after left first) (arg1.symm ▸ availableSpan_after right first)
+    (modulus.symm ▸ availableSpan_after table first)
+  refine ⟨⟨?_,effect.1⟩,?_⟩
   · apply keccakReadyWithReads
     intro e member a read
     have safe : ((prepare site.rightOffset ++ [site.instruction]).all wrapperNoRead) = true := by
       cases site <;> decide +kernel
     rw [wrapperNoRead_events safe s e member] at read
     contradiction
-  · apply (fieldLeafReady .mul (site.callee s) paint _ ?_).1
-    intro r i pos arg bound marked
-    obtain ⟨_, _, left, right, modulus, _, _, _⟩ := site.enter s
-    have rCases : r = 1#5 ∨ r = 2#5 ∨ r = 3#5 := by
-      have hn : r.toNat = 1 ∨ r.toNat = 2 ∨ r.toNat = 3 := by omega
-      rcases hn with h | h | h
-      · exact .inl (BitVec.eq_of_toNat_eq h)
-      · exact .inr (.inl (BitVec.eq_of_toNat_eq h))
-      · exact .inr (.inr (BitVec.eq_of_toNat_eq h))
-    rcases rCases with rfl | rfl | rfl
-    · rw [show Reg.gpr 1#5 = Reg.x1 from rfl, left] at marked ⊢
-      exact availableSpan_after acc _ i bound marked
-    · rw [show Reg.gpr 2#5 = Reg.x2 from rfl, right] at marked ⊢
-      cases site
-      · exact availableSpan_after acc _ i bound marked
-      · change paint (s.sp + 0#64 + BitVec.ofNat 64 i) = true at marked
-        change replayWritten known _ (s.sp + 0#64 + BitVec.ofNat 64 i)
-        rw [BitVec.add_zero] at marked ⊢
-        exact availableSpan_after localBase _ i bound marked
-    · rw [show Reg.gpr 3#5 = Reg.x3 from rfl, modulus] at marked ⊢
-      exact availableSpan_after table _ i bound marked
+  · intro i fit _
+    rw [← dst]
+    exact effect.2 i fit
 
 private theorem gateReads (s : State) (bit : Fin 256) (counter : s.readReg64 .x22 = BitVec.ofNat 64 bit.val)
     (e : InstructionObservation) (inTrace : e ∈ decodedEvents (examineBit ++ [skip]) s)
@@ -99,37 +85,51 @@ theorem powCycleReady (s : State) (bit : Fin 256) (ready : Ready s)
     (exp : availableSpan paint known (s.readReg64 .x20) 32)
     (table : availableSpan paint known (s.readReg64 .x21) 40) :
     ReplayReady paint known ((cycleTrace s).map observationAccesses) := by
-  let squared := ProductSite.square.result s
+  let mulOut := ProductSite.square.result s
+  let squared := savedSquare s
   let squareTrace := (ProductSite.square.trace s).map observationAccesses
+  let copyTrace := (decodedEvents saveSquare mulOut).map observationAccesses
   let gateTrace := (decodedEvents (examineBit ++ [skip]) squared).map observationAccesses
-  have sq := ProductSite.square.product_effect s ready
+  have sq := (square_effect s ready).1
   have gate := branch_effect squared bit sq.ready (sq.regs.counter.trans counter)
-  have gateReady : ReplayReady paint (replayWritten known squareTrace) gateTrace := by
+  obtain ⟨sqReady,spare⟩ := productReady .square s paint known acc acc table
+  obtain ⟨_,_,_,_,_,stack,_⟩ :=
+    ProductSite.square.serial_product s (ProductSite.square.operands s ready)
+  have copyReady : ReplayReady paint (replayWritten known squareTrace) copyTrace := by
+    refine (powCopyReady mulOut .sp .sp 32 64 (by decide) paint _ ?_).1
+    change availableSpan paint _ ((ProductSite.square.result s).sp + 64#64) 32
+    rw [stack]
+    exact spare
+  have gateReady : ReplayReady paint (replayWritten (replayWritten known squareTrace) copyTrace)
+      gateTrace := by
     apply keccakReadyWithReads
     intro e member a read marked
     obtain ⟨i, small, rfl⟩ := gateReads squared bit (sq.regs.counter.trans counter) e member a read
     rw [sq.regs.exponent] at marked ⊢
-    exact availableSpan_after exp _ i small marked
+    exact availableSpan_after (availableSpan_after exp _) _ i small marked
   unfold cycleTrace
   rw [List.map_append, replayReady_append]
   constructor
   · unfold productTraces
-    rw [List.map_append, replayReady_append, List.map_append, replayReady_append]
-    refine ⟨⟨productReady .square s paint known localBase acc table, gateReady⟩, ?_⟩
+    rw [List.map_append, replayReady_append, List.map_append, replayReady_append,
+      List.map_append, replayReady_append, replayWritten_append, replayWritten_append,
+      replayWritten_append]
+    refine ⟨⟨⟨sqReady,copyReady⟩,gateReady⟩, ?_⟩
     split
-    · rw [replayWritten_append]
-      apply productReady
+    · refine (productReady .multiply (branch squared) paint _ ?_ ?_ ?_).1
       · rw [gate.regs.stack, sq.regs.stack]
-        exact availableSpan_after (availableSpan_after localBase _) _
+        exact availableSpan_after (availableSpan_after spare _) _
       · rw [gate.regs.stack, sq.regs.stack]
-        exact availableSpan_after (availableSpan_after acc _) _
+        change availableSpan paint _ (s.sp + 0#64) 32
+        rw [BitVec.add_zero]
+        exact availableSpan_after (availableSpan_after (availableSpan_after localBase _) _) _
       · rw [gate.regs.table, sq.regs.table]
-        exact availableSpan_after (availableSpan_after table _) _
+        exact availableSpan_after (availableSpan_after (availableSpan_after table _) _) _
     · exact trivial
   · apply keccakReadyWithReads
     intro e member a read
     rw [wrapperNoRead_events (ops := latch) (by decide +kernel) (products s) e member] at read
-    contradiction
+    exact False.elim (List.not_mem_nil read)
 
 theorem powLoopReady (rounds : Nat) (s : State) (fits : rounds ≤ 256) (ready : Ready s)
     (counter : s.readReg64 .x22 = BitVec.ofNat 64 (rounds - 1)) (paint : BitVec 64 → Bool)

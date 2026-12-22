@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.X86VerifyFetch
 import ImportedProofs.Discv5ENRDecode.X86PointEntry
 
 namespace Discv5.ENRDecode.X86_64
@@ -36,40 +37,24 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-def noPeer (scope : BorrowScope) : Environment scope where
-  memory _ c := c.mem
-  event _ _ := ⟨fun _ => False, fun _ => False, fun _ => False, fun _ => False⟩
-  keeps _ _ _ _ := rfl
-  permitted _ _ := by simp [Crypto.Baseline.EnvironmentAccess]
-
-theorem noPeer_replay {I : Type} {image : Crypto.X86_64.Linked.Family I} {scope : BorrowScope}
-    {tick : Nat} {events : List Event}
-    (run : LinkedSchedule image a (noPeer scope) tick t events u) : LinkedReplay image a t events u := by
-  induction run with
-  | nil => exact .nil _
-  | step live fetched form observed grants _ ih => exact .step live fetched form observed grants ih
-
 structure PointRun (p : Val) (a : Authority) (t u : Cpu) (events : List Event) : Prop where
   path : LinkedReplay (pointFamily p) a t events u
-  entry : Discv5.Imported.Secp256k1Decompress.X86_64.Entry t a
-  rights : ScopedAuthority (Discv5.Imported.Secp256k1Decompress.X86_64.scope t) a
-  result : Discv5.Imported.Secp256k1Decompress.X86_64.Result t u
-  bound : events.length ≤ Discv5.Imported.Secp256k1Decompress.X86_64.maxSteps
+  entry : Expand.Entry t a
+  rights : ScopedAuthority (Expand.scope t) a
+  result : Expand.Published t u
+  bound : events.length ≤ Expand.maxSteps
   first : ∀ e ∈ events, e.1 ≠ returnPC t
-  accesses : ∀ e ∈ events, CallAccess (Discv5.Imported.Secp256k1Decompress.X86_64.scope t) (ReportedAccess e.1 e.2.1 e.2.2)
+  accesses : ∀ e ∈ events, CallAccess (Expand.scope t) (ReportedAccess e.1 e.2.1 e.2.2)
 
 theorem PointBoundary.invoke {back : Val} (b : PointBoundary p back s t)
     (place : PointPlacement p s a) (img : PointImage p t) (aligned : (callSlot s).toNat % 16 = 8)
     (target : canonical back = true) (external : ¬(pointRegion p).Contains back) :
     ∃ u events, PointRun p a t u events := by
   have entry := b.entry place img aligned target external
-  have rights : ScopedAuthority (Discv5.Imported.Secp256k1Decompress.X86_64.scope t) a := by rw [b.scope]; exact place.rights
-  let c : Discv5.Imported.Secp256k1Decompress.X86_64.Call p := ⟨t, a, b.start, entry, rights⟩
-  have proof : Crypto.HMACSHA256.BorrowedNative.Complete Discv5.Imported.Secp256k1Decompress.X86_64.specification :=
-    _root_.X86_64.crypto_secp256k1_decompress.equal.referenceAndSafety
-  obtain ⟨out, events, run, len, result, grants⟩ := proof (base := p) c (noPeer (Discv5.Imported.Secp256k1Decompress.X86_64.scope t))
-  change Discv5.Imported.Secp256k1Decompress.X86_64.NativeRun c (noPeer (Discv5.Imported.Secp256k1Decompress.X86_64.scope t)) events out at run
-  exact ⟨out, events, noPeer_replay run.1, entry, rights, result, len, run.2.2,
-    fun e he => grants e he _ (.head _)⟩
+  have rights : ScopedAuthority (Expand.scope t) a := by rw [b.scope]; exact place.rights
+  obtain ⟨out,ev,path,result,bound,first⟩ := entry.serial
+  have access := replay_access rights path
+  rw [b.start] at path
+  exact ⟨out,ev,path,entry,rights,result,bound,first,access⟩
 
 end Discv5.ENRDecode.X86_64

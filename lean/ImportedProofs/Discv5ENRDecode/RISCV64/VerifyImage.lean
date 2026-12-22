@@ -26,7 +26,7 @@ open Crypto.ARM64.Imported (caller_region_contains_offset read8_of_cell)
 open Crypto.Keccak256 (byteLength)
 open Crypto.P256.ModAdd.RISCV64 (readLimbs)
 open Crypto.P256.ModPow.RISCV64 (read_limbs_of_agreement read_word_of_agreement)
-open Discv5.Imported.Secp256k1Verify.RISCV64
+open Discv5.IDVerify.Supplier.RISCV64
   (Entry CallableEntry images scope stack fetchRegion LiftTable CurveConstants source hash signature destination)
 variable {s u v : CPU} {base : Addr} {image : LinkedImage} {input : ByteList} {size : Nat}
   {layout : TranslatedMemory} {ram : Addr → Prop} {m start : RegisterMachine}

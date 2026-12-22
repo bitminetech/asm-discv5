@@ -89,7 +89,7 @@ theorem DecoderContext.joint_finish (l : DecoderContext base layout a pointAuth 
     (cap : scratchCapacity s = scratchCapacity v)
     (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows) (shape : Portable.acceptedPrefix wire rows)
     (ls : ScanState s t a off wire rows) (rs : ScanState v w a off wire rows)
-    (li : AuthImages base layout sha keccak sw kw t) (ri : AuthImages base layout sha keccak sw kw w)
+    (li : AuthImages base layout sha keccak sw kw s verifyAuth t) (ri : AuthImages base layout sha keccak sw kw v verifyAuth w)
     (lp : t.rip = base + 929#64) (rp : w.rip = base + 929#64)
     (empty : Blank s m) (empty' : Blank v m')
     (lw : PairWalk s off wire rows 3 0 0 none m t.mem true)

@@ -1,3 +1,4 @@
+import ImportedProofs.Secp256k1LiftX.ARM64.Entry
 import ImportedProofs.Secp256k1Sign.StatusARM64
 
 namespace Discv5.IDSign.ARM64

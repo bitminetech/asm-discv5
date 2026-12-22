@@ -404,6 +404,62 @@ class Reporting(unittest.TestCase):
                 sites = [helper["archive_site"](isa, claim["function"], pc) for pc in helper["RECORD_SITES"][isa]]
                 self.assertEqual(sites, [36, 78, 94, 134, 146, 172, 190, 220, 236, 248, 284])
 
+    def test_enr_uses_the_same_curve_text_as_init_and_identity(self):
+        claims = {(c["function"], c["isa"]): c for c in check["read_claims"](ROOT)}
+        imported = check["IMPORTED"]
+
+        def leaves(name, isa):
+            spec = check["imported_call"](claims[name, isa])
+            return {leaf["symbol"]: dict(leaf, revision=leaf.get("revision", spec.get("revision")))
+                    for leaf in imported["import_leaves"](spec)}
+
+        for isa in ("arm64", "x86_64", "riscv64"):
+            claim = claims["discv5_enr_decode", isa]
+            spec = check["imported_call"](claim)
+            registered = leaves("discv5_enr_decode", isa)
+            for op, owner in (("decompress", "discv5_init"), ("verify", "discv5_id_verify")):
+                symbol = "crypto_secp256k1_" + op
+                expected = leaves(owner, isa)[symbol]
+                for field in ("revision", "textSHA256"):
+                    with self.subTest(isa=isa, op=op, field=field):
+                        self.assertEqual(registered[symbol][field], expected[field])
+                        calls = [dict(leaf, **{field: "0" * len(expected[field])})
+                                 if leaf["symbol"] == symbol else leaf for leaf in spec["calls"]]
+                        with self.assertRaises(ValueError):
+                            check["imported_call"](dict(claim, importedCall=dict(spec, calls=calls)))
+
+    def test_identity_verifier_checks_native_target_and_child_extents(self):
+        checker = check["IMPORTED"]["SIGN_CHECK"]
+        for claim in check["read_claims"](ROOT):
+            if claim["function"] != "discv5_id_verify":
+                continue
+            isa = claim["isa"]
+            spec = check["imported_call"](claim)
+            self.assertEqual(spec["revision"], checker["PIN"])
+            self.assertEqual(spec["requirements"],
+                             f"Crypto.Secp256k1.Verify.{isa.upper()}.secp256k1_verify.requirements")
+            for key in ("theorem", "publicTheorem", "requirements", "module", "textSHA256"):
+                with self.assertRaises(ValueError):
+                    check["imported_call"](dict(claim, importedCall={**spec, key: "missing"}))
+            binding = dict(instruction="0x10", destination="0x100", callEncoding="01020304")
+            graph = {"crypto_secp256k1_" + suffix: dict(entry=512 + 32 * i, size=16)
+                     for i, suffix in enumerate(("lift_x", "point_mul", "point_add", "point_double",
+                                                 "point_affine", "mod_pow", "mod_mul", "mod_add", "mod_sub"))}
+            graph[spec["symbol"]] = dict(entry=256, sha256=spec["textSHA256"])
+            provider = dict(mapped_text=[0, 1024], curve=graph,
+                            call=dict(site=16, instruction="01020304", target=256))
+            validate = checker["check_verifier_provider"]
+            validate(provider, binding, spec)
+            for changed in (dict(binding, destination="0x104"), dict(binding, instruction="0x14"),
+                            dict(binding, callEncoding="01020305")):
+                with self.assertRaises(ValueError):
+                    validate(provider, changed, spec)
+            with self.assertRaises(ValueError):
+                validate(dict(provider, mapped_text=[0, 780]), binding, spec)
+            graph[spec["symbol"]]["sha256"] = "0" * 64
+            with self.assertRaises(ValueError):
+                validate(provider, binding, spec)
+
     def test_id_sign_owns_pinned_callees_and_layout(self):
         registered = check["read_claims"](ROOT)
         for scope, isa in check["IDENTITY_SCOPES"].items():

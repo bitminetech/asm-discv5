@@ -1,4 +1,7 @@
-import ImportedProofs.Discv5ENRDecode.ARM64EntryParser
+import Proofs.AES128GCMAE.ARMContract
+import Proofs.HMACSHA256.RegionSlice
+import ImportedProofs.Discv5ENRDecode.ARM64PairMemory
+import ImportedProofs.Discv5ENRDecode.ARM64CryptoObservedReplay
 
 namespace Discv5.ENRDecode.ARM64
 

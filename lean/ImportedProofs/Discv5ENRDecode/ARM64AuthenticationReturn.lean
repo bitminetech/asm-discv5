@@ -8,7 +8,9 @@ open Arm64 Image
 open Crypto.ARM64.Imported (InstructionObservation caller_region_contains_offset)
 open Crypto.ARM64.Linked (LinkedExecution)
 open Discv5.Imported.Secp256k1Verify (reference)
-open Discv5.Imported.Secp256k1Verify.ARM64 (Entry CurveConstants Returned entryInput images instructionBound stack output input signature linked hash)
+open Check (Returned entryInput)
+open Discv5.IDVerify.Supplier.ARM64 (images)
+open Crypto.Secp256k1.Verify.ARM64 (privateStack resultBuffer stepBound)
 
 structure SavedReturnFrame (initial s : State) : Prop where
   stack : s.sp = frameBase initial
@@ -41,34 +43,10 @@ structure VerifyCallGrants (base : BitVec 64) (target : Callee → BitVec 64) (i
   loaded : (program base target).CodeLoaded s.mem
   continuation : ∀ r, (images (target .verify) r).fetch (base + 0x47c) = none
   validPermission : s.mem.allPerm (fun p => p.r) (s.readReg64 .x20 + 472#64) 8 = true
-  resources : let e := verifyEntry base target s
-    ∃ (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop),
-      (∀ a, known a → e.mem.isLazyFree a = false) ∧
-      (∀ a, ¬ (stack e).Contains a → ¬ (output e).Contains a → paint a = false) ∧
-      Entry (e.setMem (eagerOn paint e.mem)) ∧ CurveConstants (e.setMem (eagerOn paint e.mem))
+  resources : Check.Loan (verifyEntry base target s)
   saved : SavedReturnFrame initial s
-  stackApart : ∀ i < 96, ¬ (stack (verifyEntry base target s)).Contains (s.sp + BitVec.ofNat 64 i)
-  outputApart : ∀ i < 96, ¬ (output (verifyEntry base target s)).Contains (s.sp + BitVec.ofNat 64 i)
-
-private theorem verifySignatureOperands {call : State} {paint : BitVec 64 → Bool} {known : BitVec 64 → Prop}
-    (unpainted : ∀ a, ¬ (stack call).Contains a → ¬ (output call).Contains a → paint a = false)
-    (entry : Entry (call.setMem (eagerOn paint call.mem))) :
-    VerifySignatureOperands (call.setMem (eagerOn paint call.mem)) paint known ∧
-      availableSpan paint known (call.readReg64 .x1) 32 := by
-  let staged := call.setMem (eagerOn paint call.mem)
-  have span (region : Crypto.Baseline.Region) (valid : region.Valid)
-      (outsideStack : (stack staged).Disjoint region) (outsideOutput : (output staged).Disjoint region) :
-      availableSpan paint known region.base region.bytes := by
-    intro i small marked
-    have inside := caller_region_contains_offset _ valid i small
-    have clear := unpainted _ (fun hs => outsideStack _ ⟨hs, inside⟩)
-      (fun ho => outsideOutput _ ⟨ho, inside⟩)
-    rw [clear] at marked
-    contradiction
-  exact ⟨⟨span (input staged) entry.inputGrant.valid entry.stackInput entry.outputInput,
-    span (linked staged) entry.imageGrant.valid entry.stackCode entry.outputCode,
-    span (signature staged) entry.signatureGrant.valid entry.stackSignature entry.outputSignature⟩,
-    span (hash staged) entry.hashGrant.valid entry.stackHash entry.outputHash⟩
+  stackApart : ∀ i < 96, ¬ (privateStack (verifyEntry base target s)).Contains (s.sp + BitVec.ofNat 64 i)
+  outputApart : ∀ i < 96, ¬ (resultBuffer (verifyEntry base target s)).Contains (s.sp + BitVec.ofNat 64 i)
 
 theorem returnAuthenticatedResult {base target initial s} {imm : BitVec 26}
     (pc : s.pc = base + 0x468) (live : s.status = .Running)
@@ -79,7 +57,7 @@ theorem returnAuthenticatedResult {base target initial s} {imm : BitVec 26}
     ∃ out, ∃ events : List InstructionObservation, ∃ checked,
       Steps (program base target) s out ∧
       LinkedExecution (images (target .verify)) call events checked ∧
-      events.length ≤ instructionBound ∧ Returned call checked answer ∧
+      events.length ≤ stepBound ∧ Returned call checked answer ∧
       (∀ event ∈ events, event.pc ≠ base + 0x47c) ∧
       AuthenticationReturn initial out (if answer = .checked true then 0 else 4) ∧
       out.mem = checked.mem := by
@@ -91,18 +69,15 @@ theorem returnAuthenticatedResult {base target initial s} {imm : BitVec 26}
   have verdictPerm : e.mem.allPerm (fun p => p.r) (e.readReg64 .x3) 8 = true := by
     rw [verdictAddr]
     exact grants.validPermission
-  obtain ⟨paint, known, clean, unpainted, entry, curve⟩ := grants.resources
-  obtain ⟨operands, digest⟩ := verifySignatureOperands unpainted entry
   obtain ⟨events, v, steps, linked, bound, result, first, verdictRead⟩ :=
-    runLinkedVerifyReplay (base := base) (target := target) atCall paint known clean unpainted verdictPerm
-      entry curve operands digest
+    runLinkedVerifyReplay (base := base) (target := target) atCall grants.resources verdictPerm
       (by rw [atCall, linkAddr]; exact grants.continuation)
   obtain ⟨out, trace, checked, path, linked, bound, result, first, ret, sp, running, mem, status, regs⟩ :=
     verifyAndReturn pc live grants.loaded disp ⟨events, v, steps, linked, bound, result, first, verdictRead⟩
       grants.saved.stack grants.saved.aligned grants.saved.readable grants.saved.bytes grants.stackApart grants.outputApart
   exact ⟨out, trace, checked, path, linked, bound, result, first, ⟨ret, sp, running, status, regs⟩, mem⟩
 
-open Discv5.Imported.Secp256k1Decompress.ARM64 (SerialResult)
+open Expand (SerialResult)
 
 inductive AuthenticationOutcome (base : BitVec 64) (target : Callee → BitVec 64) (initial s : State) :
     State → Prop where

@@ -1,5 +1,6 @@
 import Models.Discv5IDVerifyARM64
-import ImportedProofs.Secp256k1Verify.ARM64.Entry
+import Proofs.Secp256k1Verify.ARMEntry
+import Proofs.P256ModPow.ARMCode
 
 namespace Discv5.IDVerify.ARM64
 
@@ -74,8 +75,13 @@ theorem run_cons (i : Instr) (tail : List Instr) (s : State) :
     runDecoded (i :: tail) s = runDecoded tail (runDecoded [i] s) := by
   rfl
 
+structure SaveAccess (s : State) : Prop where
+  aligned : s.spAligned = true
+  frameAligned : (s.sp - 96#64) &&& 15#64 = 0#64
+  saved : ∀ i : Fin 12, s.mem.canWrite (s.sp - 96#64 + BitVec.ofNat 64 (8 * i.val)) 8 = true
+
 set_option linter.unusedSimpArgs false in
-theorem open_frame (s : State) (access : Discv5.Imported.Secp256k1LiftX.ARM64.SaveAccess s) :
+theorem open_frame (s : State) (access : SaveAccess s) :
     Opened s (runDecoded entryCode s) := by
   rw [entryCode, run_append, show runDecoded (saveCode 96) s = enteredState s 96 from
     enter_code s 96#64 access.aligned access.frameAligned access.saved]

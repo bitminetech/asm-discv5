@@ -1,11 +1,11 @@
-import ImportedProofs.Discv5ENRDecode.ARM64PointFieldAccess
+import ImportedProofs.Discv5ENRDecode.ARM64PowLoopAccess
 
 namespace Discv5.ENRDecode.ARM64
 
 open Arm64 Crypto.ARM64.Imported
 open Crypto.HMACSHA256.ARM64 (decodedEvents decodedEvents_append frameEnterEvents frameReturnEvents
   saveCode restoreCode save_code_events restore_code_events)
-open Crypto.P256.ModPow.ARM64 (address)
+open Crypto.Secp256k1.ModPow.ARM64 (address)
 open Crypto.Poly1305.ARM64 (run_append)
 
 set_option maxRecDepth 14000

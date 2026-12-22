@@ -25,7 +25,7 @@ theorem idle_reference {outer : BorrowScope}
       (base + 0x82#64) shaWord keccakWord initial)
     (verifyCaller : VerifierCaller outer base layout caller initial)
     (verifyLoader : VerifierPlacement outer verifyAuthority base layout initial)
-    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial.mem)
+    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial verifyAuthority initial.mem)
     (result : ResultPlacement initial) :
     ∃ final trace, ∀ {a b : Authority} {p : BorrowScope} {out obs},
       ObservedInvocation (noPeer p) base layout a b sha keccak shaWord keccakWord tick

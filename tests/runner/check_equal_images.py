@@ -985,36 +985,40 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
             elif spec in support["HANDLE"].values():
                 decoder = {"arm64": arm64_calls, "x86_64": x86_calls, "riscv64": riscv_calls}[isa]
                 artifacts = support["DISPATCH"]["check"](build, isa, systems, body, decoder, spec)
-            elif spec == support["ENR_RV"]:
-                if riscv_source is None or identity_supplier is None:
-                    raise ValueError("missing the pinned RISC-V ENR providers")
-                artifacts = support["ENR_RV_CHECK"]["check_registered"](
-                    build, body, tools, Path(shutil.which("llvm-objdump")).parent, riscv_source, identity_supplier)
-            elif spec == support["ENR_X86"]:
-                if imported_source is None or keccak_source is None or identity_supplier is None:
-                    raise ValueError("missing the pinned x86 ENR providers")
-                artifacts = support["ENR_X86_CHECK"]["check_registered"](
-                    build, body, tools, Path(shutil.which("llvm-objdump")).parent,
-                    imported_source, keccak_source, identity_supplier)
-            elif spec == support["ENR_ARM64"]:
-                if keccak_source is None:
-                    raise ValueError("missing the pinned ENR native provider")
-                artifacts = support["ENR_CHECK"]["check_registered"](
-                    build, body, tools, arm64_calls, Path(shutil.which("llvm-objdump")).parent, keccak_source)
-            elif spec == support["VERIFY_ARM64"]:
-                if keccak_source is None:
+            elif spec in support["ENR"].values():
+                llvm = Path(shutil.which("llvm-objdump")).parent
+                helper = support["ID_VERIFY_ARM64_CHECK" if isa == "arm64" else "ID_VERIFY_NONARM"]
+                providers = support["SIGN_CHECK"]["verifier_providers"](
+                    build, isa, spec["calls"][-1], checked_curve(isa)[1],
+                    helper["NATIVE"]["image"], llvm, caller=fn)
+                if isa == "riscv64":
+                    if riscv_source is None:
+                        raise ValueError("missing the pinned RISC-V ENR providers")
+                    artifacts = support["ENR_RV_CHECK"]["check_registered"](
+                        build, body, tools, llvm, riscv_source, providers)
+                elif isa == "arm64":
+                    artifacts = support["ENR_CHECK"]["check_registered"](
+                        build, body, tools, arm64_calls, llvm, providers)
+                else:
+                    if imported_source is None or keccak_source is None:
+                        raise ValueError("missing the pinned x86 ENR providers")
+                    artifacts = support["ENR_X86_CHECK"]["check_registered"](
+                        build, body, tools, llvm, imported_source, keccak_source, providers)
+            elif spec in support["VERIFY"].values():
+                _, graph = checked_curve(isa)
+                llvm = Path(shutil.which("llvm-objdump")).parent
+                helper = support["ID_VERIFY_ARM64_CHECK" if isa == "arm64" else "ID_VERIFY_NONARM"]
+                providers = support["SIGN_CHECK"]["verifier_providers"](
+                    build, isa, spec, graph, helper["NATIVE"]["image"], llvm)
+                digest_source = riscv_source if isa == "riscv64" else keccak_source
+                if digest_source is None:
                     raise ValueError("missing the pinned Verify and Keccak provider")
-                artifacts = support["ID_VERIFY_ARM64_CHECK"]["check_registered"](
-                    build, body, tools, arm64_calls, Path(shutil.which("llvm-objdump")).parent,
-                    imported_source, keccak_source, keccak_source)
-            elif support["identity_import"](spec):
-                sha_source, digest_source = ((riscv_source, riscv_source) if isa == "riscv64" else
-                                             (imported_source, keccak_source))
-                if sha_source is None or digest_source is None or identity_supplier is None:
-                    raise ValueError("missing the exact non-ARM identity providers")
-                artifacts = support["ID_VERIFY_NONARM"]["check_registered"](
-                    build, body, tools, Path(shutil.which("llvm-objdump")).parent,
-                    sha_source, digest_source, identity_supplier, isa)
+                if isa == "arm64":
+                    artifacts = helper["check_registered"](
+                        build, body, tools, arm64_calls, llvm, provider, digest_source, providers)
+                else:
+                    artifacts = helper["check_registered"](
+                        build, body, tools, llvm, provider, digest_source, isa, providers)
             elif spec in (support["CTR_PACKET_ARM64"], support["CTR_PACKET_X86"]):
                 artifacts = support["ctr_helper"](spec)["check"](
                     build, provider, root=here.resolve().parents[1], expected_body=body,

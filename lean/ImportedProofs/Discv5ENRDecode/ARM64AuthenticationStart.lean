@@ -1,50 +1,14 @@
 import ImportedProofs.Discv5ENRDecode.ARM64PairAuthentication
 import ImportedProofs.Discv5ENRDecode.ARM64DigestEntry
-import ImportedProofs.Discv5ENRDecode.ARM64LinkedCrypto
-import ImportedProofs.Discv5ENRDecode.ARM64DecompressTemporal
+import ImportedProofs.Discv5ENRDecode.ARM64LinkedExpand
 
 namespace Discv5.ENRDecode.ARM64
 
 open Arm64 Image
 open Crypto.ARM64.Imported (caller_region_contains_offset caller_region_write)
-open Crypto.P256.ModAdd.ARM64 (readLimbs)
-open Crypto.ARM64.Linked (LinkedExecution)
-open Discv5.Imported.Secp256k1Decompress.ARM64
-  (Entry SerialResult images inputTag inputX hasSerialTrace input linked output)
+open Expand (SerialResult)
 
-open Discv5.Imported.Secp256k1Decompress.ARM64 renaming stack → childStack
-
-abbrev DecompressCallGrants (call : State) : Prop :=
-  (readLimbs call.mem (call.pc + 0x1b48#64)).value =
-      Discv5.Imported.Secp256k1PointAffine.inverseExponent ∧
-    (∀ r, (images call.pc r).fetch (call.readReg64 .lr) = none) ∧
-    ∃ (paint : BitVec 64 → Bool) (known : BitVec 64 → Prop),
-      (∀ a, known a → call.mem.isLazyFree a = false) ∧
-      (∀ a, ¬ (childStack call).Contains a → ¬ (output call).Contains a → paint a = false) ∧
-      Entry (call.setMem (eagerOn paint call.mem))
-
-private theorem decompressReady {call final : State}
-    {paint : BitVec 64 → Bool} {known : BitVec 64 → Prop} {events}
-    (unpainted : ∀ a, ¬ (childStack call).Contains a → ¬ (output call).Contains a → paint a = false)
-    (entry : Entry (call.setMem (eagerOn paint call.mem)))
-    (trace : hasSerialTrace (call.setMem (eagerOn paint call.mem)) final events) :
-    ReplayReady paint known (events.map observationAccesses) := by
-  let staged := call.setMem (eagerOn paint call.mem)
-  apply decompressSerialReady entry trace paint known
-  · intro i small marked
-    have inside : (input staged).Contains (staged.readReg64 .x0 + BitVec.ofNat 64 i) :=
-      caller_region_contains_offset _ entry.inputGrant.valid i small
-    have clear := unpainted _ (fun hs => entry.stackInput _ ⟨hs, inside⟩)
-      (fun ho => entry.outputInput _ ⟨ho, inside⟩)
-    rw [clear] at marked
-    contradiction
-  · intro i small marked
-    have inside : (linked staged).Contains (staged.pc + BitVec.ofNat 64 i) :=
-      caller_region_contains_offset _ entry.imageGrant.valid i small
-    have clear := unpainted _ (fun hs => entry.stackCode _ ⟨hs, inside⟩)
-      (fun ho => entry.outputCode _ ⟨ho, inside⟩)
-    rw [clear] at marked
-    contradiction
+abbrev DecompressCallGrants := Expand.Loan
 
 theorem runAuthenticationStart {base target encoded table out stack off wire rows returned s n}
     {imm : BitVec 26}
@@ -63,7 +27,7 @@ theorem runAuthenticationStart {base target encoded table out stack off wire row
         (∀ a, returnedPoint.mem.perm a = s.mem.perm a) ∧
         (returnedPoint.readReg64 .x0 = 0 → ∀ i < 64,
           returnedPoint.mem.isLazyFree (call.readReg64 .x1 + BitVec.ofNat 64 i) = false) ∧
-        events.length ≤ 236715 ∧ (∀ event ∈ events, event.pc ≠ base + 0x3e0) ∧
+        events.length ≤ Crypto.Secp256k1.Decompress.ARM64.stepBound ∧ (∀ event ∈ events, event.pc ≠ base + 0x3e0) ∧
         Steps (program base target) s (decompressReturnGate base returnedPoint) ∧
         (program base target).CodeLoaded (decompressReturnGate base returnedPoint).mem ∧
         (decompressReturnGate base returnedPoint).pc =
@@ -95,10 +59,8 @@ theorem runAuthenticationStart {base target encoded table out stack off wire row
     have callLR : call.readReg64 .lr = base + 0x3e0 := by simp [call, decompressEntry, Reg.lr]
     have callCode : (program base target).CodeLoaded call.mem :=
       loadedAfterWordStore auth.memory.caller apart
-    obtain ⟨inverse, continuation, paint, known, clean, unpainted, entry⟩ := grants present
     obtain ⟨events, point, native, linked, bound, serial, first, publication⟩ :=
-      runLinkedDecompress (base := base) callPC paint known clean unpainted entry inverse
-        (fun _ trace => decompressReady unpainted entry trace) continuation
+      runLinkedDecompress (base := base) callPC (grants present)
     have pointCode : (program base target).CodeLoaded point.mem := linked.keeps_code callCode
     have pointPC := serial.continuation.trans callLR
     have tail := decompressReturnGate_steps pointPC serial.running pointCode

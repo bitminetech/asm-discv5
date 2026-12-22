@@ -9,6 +9,7 @@ from subprocess import check_output
 HERE = Path(__file__).parent
 SHARED = runpy.run_path(str(HERE / "check_enr_decode_arm64_image.py"))
 IDENTITY = runpy.run_path(str(HERE / "check_id_verify_nonarm.py"))
+SIGNING = runpy.run_path(str(HERE / "check_signing_images.py"))
 LOADER = SHARED["LOADER"]
 EXTENT = 1036
 ARCHIVE_EXTENT = 1096
@@ -22,14 +23,25 @@ IMPORTS = [
      "referenceTheorem": "Discv5.RLPDecode.Invocation.result_of_supplier",
      "textSHA256": "bcfe4a87629491b516ae5b710c10b5822bd6ff341dd7eccb41fdc3a268c066cf"},
     {"repository": "asm-crypto", "revision": SHARED["CRYPTO_REVISION"], "symbol": "crypto_secp256k1_decompress",
-     "offset": 854, "module": "ImportedProofs.Secp256k1Decompress.RISCV64.Serial",
-     "theorem": "Discv5.Imported.Secp256k1Decompress.RISCV64.CallableEntry.serial",
-     "publicTheorem": "Discv5.Imported.Secp256k1Decompress.RISCV64.SamePublic.serial",
-     "textSHA256": "beba72fbd83334c661ca8e262c3a4a8ca25eee441db8facc17db948096cf71bd"},
-    {**IDENTITY["VERIFY"]["riscv64"], "offset": 986},
+     "offset": 854, "module": "ImportedProofs.Discv5ENRDecode.RISCV64.ExpandSerial",
+     "theorem": "Discv5.ENRDecode.RISCV64.Expand.CallableEntry.serial",
+     "publicTheorem": "Discv5.ENRDecode.RISCV64.Expand.SamePublic.serial",
+     "textSHA256": "276f83bf018a97a1257e13ba9502fe571d0f04f6c92f2b026df032a2d28246bd"},
+    {
+        "repository": "asm-crypto",
+        "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
+        "module": "Proofs.Discv5IDVerifyRISCV64SupplierSerial",
+        "theorem": "Discv5.IDVerify.Supplier.RISCV64.CallableEntry.serial_owned",
+        "requirements": "Crypto.Secp256k1.Verify.RISCV64.secp256k1_verify.requirements",
+        "publicTheorem": "Discv5.IDVerify.Supplier.RISCV64.SamePublic.serial",
+        "symbol": "crypto_secp256k1_verify",
+        "abi": "rv64gc-lp64d",
+        "offset": 986,
+        "textSHA256": "ebd4c9b8d9effdfb9a28c524f2835de59b37e1df2ecb6d51555fc726f97a8def"
+    },
 ]
 SPEC = {"abi": "rv64gc-lp64d", "calls": IMPORTS}
-LENGTHS = (462, 612, 1870)
+LENGTHS = (462, 612, 1872)
 LOCAL = {
     56: "discv5_zero",
     218: "discv5_load_be",
@@ -222,10 +234,10 @@ def linked(path, llvm, provider, source, imports, kind):
             "helpers": helpers, "localBindings": {site: edges[site] for site in LOCAL}}
 
 
-def check_registered(build, expected, tools, llvm, source, supplier):
+def check_registered(build, expected, tools, llvm, source, checked):
     if not __debug__ or len(expected) != ARCHIVE_EXTENT:
         raise ValueError("RV64 ENR requires assertions and the complete ELF object body")
-    providers = SHARED["provider_bindings"](build, supplier, llvm)
+    providers = {(p["target"], p["artifact"]): p for p in checked}
     target = "linux-riscv64"
     directory = build / target
     archive = archive_binding(directory, expected, tools, llvm)
@@ -273,11 +285,13 @@ def check_receipt(target, record):
             if name == "rlp_decode":
                 if sha256(bytes.fromhex(row["rlpImage"])).hexdigest() != leaf["textSHA256"]:
                     raise ValueError(f"{target}/{kind}: RLP decoder image differs")
-            elif name == "crypto_secp256k1_decompress":
-                if dst != provider["decompressAddress"]:
-                    raise ValueError(f"{target}/{kind}: decompression entry differs")
-            elif dst != provider["mapped_text"][0] + provider["entry_offset"] or length != provider["size"]:
-                raise ValueError(f"{target}/{kind}: verifier entry differs")
+            else:
+                op = name.removeprefix("crypto_secp256k1_")
+                body = provider["curve"][name]
+                call = provider["calls"][op]
+                if length != body["size"]:
+                    raise ValueError(f"{target}/{kind}: wrong pinned ENR {op} extent")
+                SIGNING["check_curve_call"](provider, edge, leaf, call)
             edges[site] = edge
         for site, edge in edges.items():
             expected = binding(base + site, int(edge["destination"], 16))

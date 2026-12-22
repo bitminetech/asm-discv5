@@ -31,7 +31,7 @@ variable {j n slotIndex site : Nat} {src dst : Addr} {before out : RegisterMachi
   {placement : CopyLayout} {record : Enr} {key : ByteArray}
 
 open Crypto.RISCV64.Linked (Replay)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (images NativeResult scope hash signature)
+open Discv5.IDVerify.Supplier.RISCV64 (images NativeResult scope hash signature)
 
 structure Verifier.Host (layout : TranslatedMemory) (linked : LinkedImage) (s : CPU) (size : Nat) : Prop where
   mapped : Verifier.Mapped (verifyAddress linked) s
@@ -47,7 +47,7 @@ theorem Verifier.Host.covers (host : Verifier.Host layout linked s size)
   · apply host.text
     rw [← args.pc]; exact code
   · exact host.output a (args.key_in b a key)
-  · rw [Discv5.Imported.Secp256k1Verify.RISCV64.hash, args.digest] at digest
+  · rw [Discv5.IDVerify.Supplier.RISCV64.hash, args.digest] at digest
     exact host.scratch a (b.work_inside enough (slotIndex := 440) (n := 32) (by decide) a digest)
   · rw [signature, args.sig] at sig
     exact host.scratch a (b.work_inside enough (slotIndex := 8) (n := 64) (by decide) a sig)
@@ -59,7 +59,7 @@ theorem Verifier.Path.auth (path : Verifier.Path u groups v) (args : Verifier.Ar
   intro a child scratch _
   apply path.frame
   · rw [args.stack_eq]; exact child
-  · rw [Discv5.Imported.Secp256k1Verify.RISCV64.destination, args.result]
+  · rw [Discv5.IDVerify.Supplier.RISCV64.destination, args.result]
     exact fun hit => scratch (regionSlice_inside _ 472 8 (b.auth_valid enough) (by change _ ≤ 480; decide) a hit)
 
 theorem Verifier.Path.id (path : Verifier.Path u groups v) (args : Verifier.Arguments linked s u)

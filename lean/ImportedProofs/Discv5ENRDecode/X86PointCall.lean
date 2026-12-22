@@ -53,26 +53,43 @@ structure PointCall (base : Val) (layout : LinkLayout) (a child : Authority)
 
 variable {child : Authority} {events : List Event} {key : ByteArray}
 
-theorem PointCall.matches (c : PointCall base layout a child s t u key events) :
-    Discv5.Imported.Secp256k1Decompress.reference (Discv5.Imported.Secp256k1Decompress.X86_64.inputTag (enterPoint base layout t))
-      (Discv5.Imported.Secp256k1Decompress.X86_64.inputX (enterPoint base layout t)) = decompressKey key.data.toList := by
-  rw [← point_input, c.boundary.input, ← c.keyBytes]
-  rfl
+open Crypto.Secp256k1.Decompress.X86_64 (inputBytes agrees outputBuffer)
+open Crypto.Secp256k1.Decompress (reference)
+open Crypto.X86_64 (byteView)
+open AES128GHASH.RV64 (octets)
 
-attribute [local irreducible] Discv5.Imported.Secp256k1Decompress.reference
+attribute [local irreducible] Crypto.Secp256k1.Decompress.reference inputBytes decompressKey agrees
+
+theorem PointCall.source_key (c : PointCall base layout a child s t u key events) :
+    (inputBytes (enterPoint base layout t)).toList = key.data.toList := by
+  rw [point_input,c.boundary.input]
+  exact c.keyBytes
 
 theorem PointCall.result (c : PointCall base layout a child s t u key events) :
     u.rip = base + 959#64 ∧
     u.regs.get .rax = BitVec.ofNat 64 (Discv5.Imported.Secp256k1Decompress.status
       (decompressKey key.data.toList)) ∧
-    ∀ bytes, decompressKey key.data.toList = some bytes → Discv5.Imported.Secp256k1Decompress.X86_64.outputAt (enterPoint base layout t) u = bytes := by
+    ∀ bytes, decompressKey key.data.toList = some bytes →
+      octets (byteView u.mem) (pointPtr s) 64 = bytes := by
+  have spec := Discv5.IDVerify.Supplier.point_reference (inputBytes (enterPoint base layout t))
+  rw [c.source_key] at spec
   have done := c.execution.result
-  refine ⟨done.pc.trans c.boundary.ret, ?_, ?_⟩
-  · rw [done.status, c.matches]
-  · intro bytes ok
-    have hres := done.result
-    rw [c.matches, ok] at hres
-    exact hres
+  have val := done.value
+  rw [agrees] at val
+  rw [← spec]
+  refine ⟨done.pc.trans c.boundary.ret,?_⟩
+  cases ans : Crypto.Secp256k1.Decompress.reference (inputBytes (enterPoint base layout t)) with
+  | none =>
+    rw [ans] at val
+    exact ⟨val.1,by simp⟩
+  | some k =>
+    rw [ans] at val
+    refine ⟨val.1,?_⟩
+    intro bytes ok
+    have written := Discv5.Init.SupplierPoint.read_output (m := byteView u.mem)
+      (p := (enterPoint base layout t).regs.get .rsi) k val.2
+    rw [c.boundary.output] at written
+    exact written.trans (Option.some.inj ok)
 
 theorem ScanState.point_call (r : ScanState s t a off wire rows)
     (ctx : ScanContext base layout a s extent off wire) (img : ScanImages base layout t)

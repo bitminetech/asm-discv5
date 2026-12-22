@@ -16,7 +16,7 @@ open Discv5.Imported.Secp256k1LiftX.X86_64 (returnPC Returned)
 open Crypto.X86_64 (Event Environment)
 open Crypto.Baseline (BorrowScope)
 open Crypto.X86_64.Linked (Family)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 
 variable {base sha keccak stop : Val} {layout : LinkLayout} {t u : Cpu} {a : Authority}
     {outer : BorrowScope} {tick : Nat} {env : Environment outer} {ops : List Event}

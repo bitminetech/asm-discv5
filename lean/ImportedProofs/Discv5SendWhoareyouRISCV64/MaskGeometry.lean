@@ -49,6 +49,8 @@ theorem mask_geometry {original s : CPU} {base : Addr} {challenge : Challenge}
     (recordCtx : (challengeSlot original).Disjoint (scratch original))
     (constValid : (constantRegion base).Valid)
     (stackConst : ∀ a, (privateStack original).Contains a → ¬(constantRegion base).Contains a)
+    (constAligned : (constantRegion base).base.toNat % 8 = 2)
+    (scratchConst : ∀ a, (scratch original).Contains a → ¬(constantRegion base).Contains a)
     (constRead : ∀ a, (constantRegion base).Contains a → s.mem.canRead a 1 = true)
     (scratchRead : ∀ a, (scratch original).Contains a → s.mem.canRead a 1 = true)
     (scratchWrite : ∀ a, (scratch original).Contains a → s.mem.canWrite a 1 = true)
@@ -130,11 +132,11 @@ theorem mask_geometry {original s : CPU} {base : Addr} {challenge : Challenge}
     fun a h => scratchRead a (outputInside a h),
     fun a h => stackRead a (frameInside a h), fun a h => stackWrite a (frameInside a h)⟩,
     ⟨below, align, fun a h => stackRead a (allocationInside a h),
-      fun a h => stackWrite a (allocationInside a h), ?_, by rwa [key],
-      fun a h => recordRead a (keyInside a h), constValid, constRead⟩,
+      fun a h => stackWrite a (allocationInside a h), ?_, by rw [key]; exact recordAligned,
+      fun a h => recordRead a (keyInside a h), constValid, constAligned, constRead⟩,
     ⟨?_, fun a h => recordRead a (counterInside a h), sourceAl, ?_⟩, ?_,
     fun a h => scratchWrite a (outputInside a h),
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [inputRegion]; exact headerBounds.1
   · rw [outputRegion]; exact maskBounds.1
   · exact fun a h => stackCtx a (frameInside a h.1) (inputInside a h.2)
@@ -148,6 +150,7 @@ theorem mask_geometry {original s : CPU} {base : Addr} {challenge : Challenge}
   · exact fun a h => stackRecord a (allocationInside a h.1) (keyInside a h.2)
   · exact fun a h => stackRecord a (allocationInside a h.1) (counterInside a h.2)
   · exact fun a h => stackConst a (allocationInside a h.1) h.2
+  · exact fun a h => scratchConst a (outputInside a h.1) h.2
   · rw [inputRegion, outputRegion]
     exact fun a h => sep a (contains h.1) (contains h.2)
   · exact fun a h => recordCtx a (counterInside a h.1) (outputInside a h.2)

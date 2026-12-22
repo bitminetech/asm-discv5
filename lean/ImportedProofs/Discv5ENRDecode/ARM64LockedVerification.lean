@@ -5,7 +5,7 @@ namespace Discv5.ENRDecode.ARM64
 open Arm64 Image
 open Discv5.Copy.ARM64 (readBytes readBytes_length readBytes_append)
 open Discv5.Imported.Secp256k1Verify (inputOfBytes)
-open Discv5.Imported.Secp256k1Verify.ARM64 (entryInput inputTag inputX inputHash inputR inputS)
+open Check (entryInput)
 open Crypto.ARM64.Imported (memoryBytes32)
 open EthLib.Cryptography.Hash.Keccak (keccak256)
 open EthLib.Networking.Enr (Enr)
@@ -42,27 +42,9 @@ theorem verifyEntryReadsInputs {base target ready}
   have compressedAt : (readBytes call.mem (call.readReg64 .x0) 33).map UInt8.ofBitVec = key.data.toList := by
     rw [addr0, mem]
     exact compressed
-  have tag : inputTag call = (key.data.toList.headD 0).toNat := by
-    rw [← compressedAt]
-    rfl
-  have x : inputX call = Discv5.Imported.Secp256k1Verify.readBigEndian key.data.toList.tail := by
-    rw [← compressedAt, inputX, nativeOctets]
-    rfl
-  have message : inputHash call = Discv5.Imported.Secp256k1Verify.readBigEndian digest := by
-    rw [inputHash, nativeOctets, mem, addr1, signedContent]
-  let front := (readBytes call.mem (call.readReg64 .x2) 32).map UInt8.ofBitVec
-  let back := (readBytes call.mem (call.readReg64 .x2 + 32#64) 32).map UInt8.ofBitVec
-  have frontLength : front.length = 32 := by simp only [front, List.length_map, readBytes_length]
-  have sig : signature = front ++ back := by
-    rw [← signatureBytes, ← addr2, ← mem]
-    change (readBytes call.mem (call.readReg64 .x2) (32 + 32)).map UInt8.ofBitVec = _
-    rw [readBytes_append, List.map_append]
-  have r : inputR call = Discv5.Imported.Secp256k1Verify.readBigEndian (signature.take 32) := by
-    rw [inputR, nativeOctets, sig, ← frontLength, List.take_append_length, frontLength]
-  have s : inputS call = Discv5.Imported.Secp256k1Verify.readBigEndian (signature.drop 32) := by
-    rw [inputS, nativeOctets, sig, ← frontLength, List.drop_append_length, frontLength]
   change entryInput call = inputOfBytes key.data.toList digest signature
-  simp only [entryInput, inputOfBytes, tag, x, message, r, s]
+  simp only [entryInput,Discv5.IDVerify.Supplier.rawInput,nativeOctets]
+  rw [compressedAt,addr1,addr2,mem,signedContent,signatureBytes]
 
 theorem verifyEntryChecksSignature {base target ready}
     {key content : ByteArray} {signature : List UInt8}

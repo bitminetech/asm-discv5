@@ -27,7 +27,7 @@ open OnMessagePacket (packet_stack)
 open Discv5.Reseed.RISCV64 (TranslatedMemory PeerWrite PeerPlatform VirtualState SamePermission)
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Hash.RISCV64 (RawDigestLoans wrapperFrame wrapperStack)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (destination)
+open Discv5.IDVerify.Supplier.RISCV64 (destination)
 
 open Discv5.Copy.RISCV64 (codeRegion CodeLoaded LinuxBoundary)
 

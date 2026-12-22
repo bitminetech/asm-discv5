@@ -1,4 +1,4 @@
-import Proofs.Discv5IDVerifyARM64Input
+import Proofs.Discv5IDVerifyARM64Copy
 
 namespace Discv5.IDVerify.ARM64
 
@@ -103,18 +103,5 @@ theorem translate_reference (input : Input) (s : State)
     (translateStatus s).readReg64 .x0 = BitVec.ofNat 64 (status (reference input)) := by
   rw [(translate_effect s).result, value]
   cases reference input <;> rfl
-
-theorem verify_serial {s : State}
-    (input : Input) (entry : Secp256k1Verify.ARM64.Entry s) (curve : Secp256k1Verify.ARM64.CurveConstants s)
-    (key : octets s.mem (s.readReg64 .x0) 33 = input.publicKey.toList)
-    (hash : memoryBytes32 s.mem (s.readReg64 .x1) = input.digest.map UInt8.toBitVec)
-    (signature : octets s.mem (s.readReg64 .x2) 64 = input.signature.data.toList) :
-    ∃ (events : List InstructionObservation) (out : State),
-      Crypto.ARM64.Linked.LinkedExecution (Secp256k1Verify.ARM64.images s.pc) s events out ∧
-      Secp256k1Verify.ARM64.Returned s out (reference input) ∧
-      events.length ≤ Secp256k1Verify.ARM64.instructionBound := by
-  obtain ⟨events, out, run, bound, result⟩ := entry.serial curve
-  rw [linked_verify_input input s key hash signature] at result
-  exact ⟨events, out, run, result, bound⟩
 
 end Discv5.IDVerify.ARM64

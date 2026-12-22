@@ -1253,6 +1253,67 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
     return {"executable": sha256(binary.read_bytes()).hexdigest(), "symbols": bound}
 
 
+def verifier_providers(build, isa, spec, checked, image, llvm, caller="discv5_id_verify"):
+    """Attach the checked verifier graph to the exact native text and call site."""
+    rows = []
+    symbol = spec["symbol"]
+    for target, artifacts in checked.items():
+        require(target.endswith("-" + isa), f"{target}: wrong curve architecture")
+        for kind in ("runner", "node"):
+            name = kind + (".exe" if target.startswith("windows-") else "")
+            path = build / target / name
+            data = path.read_bytes()
+            record = artifacts[kind]
+            require(sha256(data).hexdigest() == record["executable"], f"{path}: changed image")
+            symbols = record["symbols"]
+            bound = symbols[symbol]
+            base, text = image(path, llvm)
+            file_offset = data.find(text)
+            require(file_offset >= 0 and data.find(text, file_offset + 1) == -1,
+                    f"{path}: ambiguous executable mapping")
+            start = bound["entry"] - base
+            end = start + bound["size"]
+            require(0 <= start < end <= len(text) and
+                    sha256(text[start:end]).hexdigest() == bound["sha256"] == spec["textSHA256"],
+                    f"{path}: wrong verifier text")
+            calls = symbols[caller]["curveCalls"]
+            call = calls["verify"]
+            require(call["target"] == bound["entry"], f"{path}: verifier target mismatch")
+            closure = {k: v for k, v in symbols.items() if k.startswith("crypto_secp256k1_")}
+            for routine, body in closure.items():
+                offset = body["entry"] - base
+                limit = offset + body["size"]
+                require(0 <= offset < limit <= len(text) and
+                        sha256(text[offset:limit]).hexdigest() == body["sha256"],
+                        f"{path}: {routine} outside checked text")
+            rows.append(dict(target=target, artifact=name, sha256=record["executable"],
+                             mapped_text=[base, base + len(text)], file_offset=file_offset,
+                             entry_offset=start, curve=closure, call=call))
+            if caller == "discv5_enr_decode":
+                rows[-1]["calls"] = calls
+    return rows
+
+
+def check_verifier_provider(provider, binding, spec):
+    check_curve_call(provider, binding, spec, provider["call"])
+
+
+def check_curve_call(provider, binding, spec, call):
+    name = spec["symbol"]
+    entry = int(binding["destination"], 16)
+    body = provider["curve"][name]
+    require(body["entry"] == entry and body["sha256"] == spec["textSHA256"],
+            "curve receipt does not match pinned text")
+    require(call == dict(site=int(binding["instruction"], 16), instruction=binding["callEncoding"], target=entry),
+            "curve call is not the checked caller instruction")
+    for suffix in ("lift_x", "point_mul", "point_add", "point_double", "point_affine",
+                   "mod_pow", "mod_mul", "mod_add", "mod_sub"):
+        child = provider["curve"]["crypto_secp256k1_" + suffix]
+        begin, end = provider["mapped_text"]
+        require(begin <= child["entry"] < child["entry"] + child["size"] <= end,
+                f"{suffix} lies outside the checked executable")
+
+
 def check(build, source, models, isa):
     def git(*args):
         return subprocess.check_output(["git", "-C", source, *args], text=True).strip()

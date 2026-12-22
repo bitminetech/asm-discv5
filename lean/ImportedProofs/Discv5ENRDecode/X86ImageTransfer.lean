@@ -84,8 +84,8 @@ theorem PointImage.transfer (img : PointImage p t) (rights : PointAuthority p a)
 theorem Stable.images (stable : Stable a t u)
     (ctx : ScanContext base layout a s extent off wire)
     (h : AuthContext base layout a pointAuth verifyAuth sha keccak sw kw s off wire)
-    (img : AuthImages base layout sha keccak sw kw t) :
-    AuthImages base layout sha keccak sw kw u :=
+    (img : AuthImages base layout sha keccak sw kw s verifyAuth t) :
+    AuthImages base layout sha keccak sw kw s verifyAuth u :=
   ⟨stable.scan ctx img.caller, img.point.transfer h.point.code stable, stable.hash h.node.mapping img.hash,
     stable.code (h.header.authority ctx.mapping.toClearRights) img.header, stable.verifier h.verify.code img.verify⟩
 

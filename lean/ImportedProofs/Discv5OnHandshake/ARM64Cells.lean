@@ -11,7 +11,7 @@ set_option maxHeartbeats 4000000
 theorem Cursor.jumpAt {initial s : State} {i j : Site} (entry : SaveEntry initial)
     (cur : Cursor initial i s) (delta : Address)
     (op : instructions[i.val]! = .b delta)
-    (edge : BitVec.ofNat 64 (4*i.val)+delta = BitVec.ofNat 64 (4*j.val)) :
+    (edge : BitVec.ofNat 64 (4 * i.val)+delta = BitVec.ofNat 64 (4*j.val)) :
     let t := s.setPC (sitePC initial.pc j)
     Replay initial.pc (continuation initial) s [mark initial.pc i] t ∧ Cursor initial j t := by
   have effect : (program initial.pc).evalInst instructions[i.val]! s =

@@ -11,7 +11,7 @@ open Discv5.Reseed.RISCV64 (TranslatedMemory VirtualState PeerWrite PeerPlatform
   SamePermission WrapperFetchPermission)
 open Discv5.RISCV64.LinuxRAM (RAMFrame)
 open Discv5.Imported.Secp256k1PointAffine.RISCV64 (UserPeerTrace)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (CallableEntry CurveConstants UserResult acceptedBound
+open Discv5.IDVerify.Supplier.RISCV64 (CallableEntry CurveConstants UserResult acceptedBound
   destination fetchRegion)
 open Discv5.Imported
 
@@ -36,13 +36,12 @@ theorem verify_from_parent (linked : LinkLayout)
         instructionBits s.mem addr = site.encoding.fetchResult)
     (loaded : CallableEntry (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare s)))
     (curve : CurveConstants (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare s)))
-    (physicalScope : ∀ a, (Discv5.Imported.Secp256k1Verify.RISCV64.scope
+    (physicalScope : ∀ a, (Discv5.IDVerify.Supplier.RISCV64.scope
       (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare s))).protected a → layout.observed a)
     (executable : ∀ r,
       let region := fetchRegion (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare s)).pc r
       initial.mem.canExec region.base region.bytes = true)
-    (same : Secp256k1Verify.reference (Secp256k1Verify.RISCV64.nativeInput
-      (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare s))) = reference input)
+    (same : Supplier.RISCV64.value (verifierEntry linked (linkedAddress linked) (Edge.verify.prepare s)) = reference input)
     (argumentPeers : List (Option (PeerWrite layout ordinary)))
     (ticks : argumentPeers.length = (Edge.verify.arguments linked).length)
     (callPeer : Option (PeerWrite layout ordinary))
@@ -51,7 +50,7 @@ theorem verify_from_parent (linked : LinkLayout)
       SamePermission initial returned →
       (∀ a, layout.observed a →
         let child := verifierEntry linked (linkedAddress linked) (Edge.verify.prepare s)
-        ¬(Secp256k1Verify.RISCV64.stack child).Contains a → ¬(destination child).Contains a → returned.mem.cells a = s.mem.cells a) →
+        ¬(Supplier.RISCV64.stack child).Contains a → ¬(destination child).Contains a → returned.mem.cells a = s.mem.cells a) →
       FetchForBlock returned (statusSites linked (decide (returned.reg 10 = 0))) ∧
         FetchForBlock (statusExit returned) (exitSuffix linked))
     (tailPeers : Nat → CPU → List (Option (PeerWrite layout ordinary)))
@@ -80,7 +79,7 @@ theorem verify_from_parent (linked : LinkLayout)
           (exitState (statusExit returned)).mem.read8 p = s.mem.read8 p
       | .checked valid =>
           (exitState (statusExit returned)).mem.read64 (entry.reg 13) = if valid then 1#64 else 0#64) ∧
-      (∀ p, layout.observed p → ¬(Secp256k1Verify.RISCV64.stack entry).Contains p → ¬(destination entry).Contains p →
+      (∀ p, layout.observed p → ¬(Supplier.RISCV64.stack entry).Contains p → ¬(destination entry).Contains p →
         (exitState (statusExit returned)).mem.read8 p = s.mem.read8 p) := by
   let base := linkedAddress linked
   let entry := verifierEntry linked base (Edge.verify.prepare s)
@@ -100,7 +99,7 @@ theorem verify_from_parent (linked : LinkLayout)
   rw [verifyOffset] at parentPC
   have grantTail (returned : CPU) (result : UserResult entry returned)
       (samePerm : SamePermission initial returned)
-      (frame : ∀ a, layout.observed a → ¬(Secp256k1Verify.RISCV64.stack entry).Contains a → ¬(destination entry).Contains a →
+      (frame : ∀ a, layout.observed a → ¬(Supplier.RISCV64.stack entry).Contains a → ¬(destination entry).Contains a →
         returned.mem.cells a = entry.mem.cells a) :
       FetchForBlock returned (statusSites linked (decide (returned.reg 10 = 0))) ∧
         FetchForBlock (statusExit returned) (exitSuffix linked) :=

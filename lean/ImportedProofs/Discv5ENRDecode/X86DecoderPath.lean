@@ -53,8 +53,8 @@ variable {events : List Discv5.Zero.X86_64.Observation}
   {z : Cpu} {capacity : Nat}
 
 def authenticationBudget : Nat :=
-  Discv5.Imported.Secp256k1Decompress.X86_64.maxSteps +
-  Discv5.Imported.Secp256k1Verify.X86_64.acceptedBound + 130000
+  Expand.maxSteps +
+  Discv5.IDVerify.Supplier.X86_64.acceptedBound + 130000
 
 def scanBudget := 1400000 + (authenticationBudget + 16)
 def recordBudget := 230 + scanBudget
@@ -109,7 +109,7 @@ structure DecoderContext (base : Val) (layout : LinkLayout) (a pointAuth verifyA
   disjoint : ∀ i < 3208, OutsideParse base layout s (outputBase s + BitVec.ofNat 64 i)
   write : ∀ q, (parsePlace base layout s).stack.Contains q ∨ (tableRegion s).Contains q → a.writable q
   auth : AuthContext base layout a pointAuth verifyAuth sha keccak sw kw s off wire
-  images : AuthImages base layout sha keccak sw kw s
+  images : AuthImages base layout sha keccak sw kw s verifyAuth s
 
 /-- Only the branches using a buffer require the corresponding access. -/
 structure DecoderEntry (base : Val) (layout : LinkLayout) (a pointAuth verifyAuth : Authority)

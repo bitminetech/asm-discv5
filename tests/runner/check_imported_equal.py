@@ -494,6 +494,9 @@ def check_receipt(target, record, spec):
         if keys != {"importedCall"}:
             raise ValueError(f"{target}: missing exact Verify evidence")
         ID_VERIFY_NONARM["check_receipt"](target, record, spec)
+        for kind in ("runner", "node"):
+            binding = record["importedCall"][kind]
+            SIGN_CHECK["check_verifier_provider"](binding["provider"], binding, spec)
         return
     if spec == VERIFY_ARM64:
         imported = record.get("importedCall", {})
@@ -511,6 +514,7 @@ def check_receipt(target, record, spec):
                                  spec["offset"])
             provider = binding["provider"]
             linked = record[kind]
+            SIGN_CHECK["check_verifier_provider"](provider, binding, spec)
             if (provider["sha256"] != linked["sha256"] or provider["mapped_text"] != linked["mapped_text"]
                 or provider["file_offset"] != linked["file_offset"]
                 or int(binding["destination"], 16) != provider["mapped_text"][0] + provider["entry_offset"]):
@@ -1286,10 +1290,13 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         if isa == "x86_64":
             visit("Proofs.Discv5IDVerifyX86DecoderBridge", modules)
         visit(f"Requirements.Discv5ENRDecode{suffix}", modules)
-    verifier_name = f"ImportedProofs.Secp256k1Verify.{suffix}.Baseline"
-    verifier_modules = {}
-    if isa != "arm64":
-        visit(verifier_name, verifier_modules)
+    pinned_providers = []
+    prefix = {"arm64": "ARM", "riscv64": "RISCV", "x86_64": "X86"}[isa]
+    for op in ("Verify", "Decompress"):
+        module = f"Proofs.Secp256k1{op}.{prefix}Equal"
+        theorem = f"Crypto.Secp256k1.{op}.{suffix}.secp256k1_{op.lower()}.equal"
+        visit(module, modules)
+        pinned_providers.append((module, theorem))
     if identity:
         visit(f"Requirements.Discv5IDVerify{suffix}", modules)
         visit(f"Requirements.Discv5IDSign{suffix}", modules)
@@ -1297,7 +1304,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         visit(f"Requirements.Discv5RecordChange{suffix}", modules)
         visit(f"Requirements.Discv5Init{suffix}", modules)
         visit(f"Requirements.Discv5OnWhoareyou{suffix}", modules)
-        # The independent binary check exports only the supplier's image definitions.
+    if identity or enr:
+        # Include the model imports even for standalone ENR image verification.
         for module in dependencies(trusted / "tests/runner/lean/SigningImages.lean"):
             if not module.startswith("Models."):
                 raise ValueError(f"unexpected signing image provider {module}")
@@ -1348,11 +1356,9 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         if objects not in supplier_path.split(":"):
             raise ValueError(f"missing built Identity package {name}")
         extended_objects.add(objects)
-    # Use the verifier's byte-order definitions in the isolated non-ARM Identity
+    # Use the verifier's byte-order definitions in the isolated Identity
     # environment. The original Hash provider is preserved for comparison below.
-    replacements = set()
-    if identity or isa != "arm64":
-        replacements.update(("EthLib/Base/ByteOrder.olean", "EthLib/Base/Proofs/ByteOrder.olean"))
+    replacements = {"EthLib/Base/ByteOrder.olean", "EthLib/Base/Proofs/ByteOrder.olean"}
     if isa == "x86_64":
         replacements.update(("Models/X86SHA256Decode.olean", "Proofs/X86_64/Observations.olean"))
     if any(not (supplier_objects / path).is_file() for path in replacements):
@@ -1453,24 +1459,6 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     else:
         force = set()
 
-    if isa != "arm64":
-        # Independently build the registered Verify provider on its original
-        # supplier before comparing it to the joint Identity environment.
-        original_verify = root / "verify-original"
-        shutil.copytree(supplier_objects, original_verify)
-        original_verify_path = f"{original_verify}:{supplier_path}"
-        baseline = Path("Proofs/Baseline.lean")
-        local_baseline = (trusted / "lean" / baseline).read_text()
-        if not local_baseline.startswith("import Init\n"):
-            raise ValueError("unexpected local baseline import header")
-        generated_baseline = root / "adapted" / baseline
-        generated_baseline.parent.mkdir(parents=True, exist_ok=True)
-        supplier_baseline = (supplier / "lean" / baseline).read_text()
-        generated_baseline.write_text(supplier_baseline + "\n" + local_baseline.removeprefix("import Init\n"))
-        compile_in(original_verify, original_verify_path,
-                   {"Proofs.Baseline": (generated_baseline, baseline)}, {"Proofs.Baseline"})
-        compile_in(original_verify, original_verify_path, verifier_modules)
-        compile_in(mixed, combined, verifier_modules)
     if any(f"Requirements.Discv5{caller}{suffix}" in supporting for caller in ("OnAddNode", "NodesRecord")):
         # The ordinary NodeAdd closure uses the local EthLib digest. Rebuild
         # the consumers of Keccak in the checked decoder environment. No
@@ -1482,13 +1470,13 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             raise ValueError(f"missing joint ENR dependencies: {sorted(force.difference(modules))}")
     compile_in(mixed, combined, modules, set(supporting) | force)
 
-    if isa != "arm64":
+    if pinned_providers:
         checker = trusted / "tests/runner/lean/CheckIdentityProvider.lean"
         command = docker(image, mixed, ((trusted, "ro"), (lean.parent.parent, "ro")),
                          stack_bytes=512 * 1024 ** 2)
         command += ["env", f"PATH={lean.parent}:/usr/bin:/bin", str(lean),
                     "--tstack=400000", "-DwarningAsError=true", "--run", str(checker)]
-        audits = [(original_verify_path, verifier_name, f"{suffix}.crypto_secp256k1_verify.equal", "exact")]
+        audits = [(supplier_path, module, theorem, "exact") for module, theorem in pinned_providers]
         hash_module = f"Equal.Discv5Hash{suffix}"
         original_hash = root / "hash-original"
         shutil.copytree(inherited, original_hash)

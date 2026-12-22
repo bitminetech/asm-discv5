@@ -26,7 +26,6 @@ variable {s u v t a : CPU} {linked : LinkedImage} {input : ByteList} {size : Nat
   {record : Enr} {key : ByteArray} {bytes : List UInt8} {m m' last : Memory} {spans : List PairSpan}
   {n j i k len width : Nat} {pairs : List (ByteArray × Item)}
 
-open Discv5.Imported.Secp256k1Verify.RISCV64 (nativeInput)
 variable {g h : List (List Access)} {d e : Decision} {other : CPU}
 
 theorem RequiredRecord.unique {wire k l : ByteArray} {r q : Enr}
@@ -46,7 +45,7 @@ theorem Verifier.Arguments.rebase (b : Verifier.Arguments linked other v)
 theorem Point.Arguments.common (a : Point.Arguments linked s u) (b : Point.Arguments linked other v)
     (regs : s.regs = other.regs) (xs : publishedKey s u.mem = key.data.toList)
     (ys : publishedKey other v.mem = key.data.toList) :
-    Discv5.Imported.Secp256k1Decompress.RISCV64.SamePublic u v := by
+    Expand.SamePublic u v := by
   have alt : Point.Arguments linked s v := by
     obtain ⟨pc, link, sp, src, dst⟩ := b
     refine ⟨pc, link, ?_, ?_, ?_⟩
@@ -69,7 +68,7 @@ theorem Verification.common (x : Verification linked s u record key g d)
   refine ⟨?_, Verifier.paired left.entry right.entry same x.curve y.curve⟩
   have status : l.reg 10#5 = r.reg 10#5 := by
     change l.reg 10 = r.reg 10
-    rw [ra.status, rb.status, agree]
+    rw [ra.status, rb.status, native_value, native_value, agree]
   rw [status] at fa
   have failed := fa.trans fb.symm
   have accepted := yes.trans yes'.symm

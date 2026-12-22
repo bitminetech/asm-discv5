@@ -29,7 +29,7 @@ private theorem peer_prefix {α : Type} (xs : List (Option α)) {n : Nat} (eq : 
 
 theorem Point.Path.rejoin (path : Point.Path u groups v)
     (platform : PeerPlatform layout ram start s) (here : Live layout ram start s m u)
-    (covered : ∀ a, (Discv5.Imported.Secp256k1Decompress.RISCV64.scope u).protected a → layout.observed a)
+    (covered : ∀ a, (Expand.scope u).protected a → layout.observed a)
     (time : peers.length = groups.length)
     (actual : Point.Native layout ram m peers (u.reg 1) groups out)
     (resumed : Live layout ram start s out v)
@@ -52,7 +52,7 @@ theorem Point.Path.rejoin (path : Point.Path u groups v)
 
 theorem Verifier.Path.rejoin (path : Verifier.Path u groups v)
     (platform : PeerPlatform layout ram start s) (here : Live layout ram start s m u)
-    (covered : ∀ a, (Discv5.Imported.Secp256k1Verify.RISCV64.scope u).protected a → layout.observed a)
+    (covered : ∀ a, (Discv5.IDVerify.Supplier.RISCV64.scope u).protected a → layout.observed a)
     (time : peers.length = groups.length)
     (actual : Verifier.Native layout ram m peers (u.reg 1) groups out)
     (resumed : Live layout ram start s out v)

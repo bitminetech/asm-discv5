@@ -11,7 +11,7 @@ open Arm64 Image
 open Crypto.Baseline (Region)
 open Discv5.Zero.ARM64 (Within)
 
-open Discv5.Imported.Secp256k1Decompress.ARM64 (SerialResult)
+open Expand (SerialResult)
 
 theorem parserKeepsReturnFrame {encoded scratch table out stack : Region} {initial entered parsed : State}
     (layout : CallerLayout encoded scratch out stack)

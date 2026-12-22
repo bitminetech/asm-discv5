@@ -68,7 +68,7 @@ theorem restored_abi_from_frame {initial ready final : CPU} (returned : Returned
     WrapperReturnABI initial final :=
   restored_abi returned stack (returned_saved_slots frame) even gp tp
 
-open Discv5.Imported.Secp256k1Verify.RISCV64 (stack destination UserResult)
+open Discv5.IDVerify.Supplier.RISCV64 (stack destination UserResult)
 
 theorem saved_memory_through_verifier {initial hashed child final : CPU} {observed : Addr → Prop}
     (childSP : child.reg 2 = frameSP initial)

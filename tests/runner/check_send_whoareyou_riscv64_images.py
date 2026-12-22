@@ -22,7 +22,7 @@ LINKED_EXTENT = 214
 CALLS = ((98, 98, COPY), (116, 112, CTR), (166, 158, COPY), (182, 170, COPY), (196, 180, SEND))
 LOCAL_CALLS = [{"function": symbol, "offset": site} for _, site, symbol in CALLS if symbol != CTR]
 TARGET = "linux-riscv64"
-LINKED = {"runner": (0x47610, 12640), "node": (0x433d0, 13824)}
+LINKED = {"runner": (0x475f0, 12672), "node": (0x433b0, 13856)}
 CTR_RISCV64 = {
     "repository": "asm-crypto",
     "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
@@ -70,6 +70,8 @@ def linked_aes(path, source, tools, ctr):
     literals, = re.findall(r"^def literals : Array UInt8 := #\[\n(.*?)\n\]$", model, re.M | re.S)
     expected_literals = bytes(int(octet, 16) for octet in re.findall(r"0x([0-9a-f]{2})\b", literals))
     demand(set(images) == set(ctr["ROUTINES"]) | {"literals"}, "incomplete linked CTR graph")
+    demand(images["literals"][0] == base + 0x187a and images["literals"][0] % 8 == 2
+           and len(images["literals"][1]) == 30, f"{path}: invalid CTR literal region")
     for name, (address, code) in images.items():
         offset, = re.findall(rf"^def {name}Offset : Nat := (0x[0-9a-f]+|[0-9]+)$", model, re.M)
         expected = expected_literals if name == "literals" else b"".join(instructions["riscv64", name])
@@ -172,7 +174,10 @@ def check_receipt(target, record):
                (hex(base), LINKED_EXTENT, LINKED_EXTENT, 4), f"{kind}: incorrect WHOAREYOU extent")
         aes, children = info["aes"], info["callees"]
         demand(set(aes) == {"ctr", "expand", "ctrXor", "encrypt4", "bitslice", "sbox", "mix", "literals"}
-               and aes["ctr"]["address"] == hex(base + delta) and set(children) == set(CLOSURE)
+               and aes["ctr"]["address"] == hex(base + delta)
+               and aes["literals"]["address"] == hex(base + delta + 0x187a)
+               and (base + delta + 0x187a) % 8 == 2 and aes["literals"]["length"] == 30
+               and set(children) == set(CLOSURE)
                and all(children[name]["address"] == hex(base - 3152 + layout[0])
                        for name, layout in CLOSURE.items())
                and all(row["length"] > 0 and re.fullmatch("[0-9a-f]{64}", row["sha256"])

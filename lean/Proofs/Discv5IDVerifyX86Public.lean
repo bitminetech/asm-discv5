@@ -21,7 +21,7 @@ structure LoadedInvocation (base sha keccak : Val) (layout : LinkLayout) (shaWor
       (base + 0x82#64) shaWord keccakWord initial
   verifyCaller : VerifierCaller outer base layout caller initial
   verifyLoader : VerifierPlacement outer verifyAuthority base layout initial
-  resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial.mem
+  resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial verifyAuthority initial.mem
   result : ResultPlacement initial
 
 private theorem digest_report {outer : BorrowScope} {env : Environment outer}

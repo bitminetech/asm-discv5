@@ -17,22 +17,16 @@ set_option maxHeartbeats 3800000
 
 variable {layout : LinkLayout} {s t : State}
 
-/-- The verifier now reads through the end of the half-order at 0x1420.
-    Include that extent in the shared loan without changing any writable byte. -/
-def callerScope (layout : LinkLayout) (s : State) : BorrowScope where
-  shared p := (callScope layout s).shared p ∨ (region (verifyAddress s.pc layout)).Contains p
-  exclusive := (callScope layout s).exclusive
-
 theorem caller_borrow (entry : CallerEntry layout s) (regs : VerifyRegisters s t layout)
     (ok : (region (verifyAddress s.pc layout)).Valid) :
-    ChildBorrow (callerScope layout s) (borrowScope (verifyAddress s.pc layout) t) := by
+    ChildBorrow (callScope layout s) (borrowScope (verifyAddress s.pc layout) t) := by
   have low : privateStack t = regionSlice (stack s) 0 1856 := by
     unfold privateStack stack stackRegion regionSlice
     rw [regs.sp,BitVec.sub_sub,BitVec.add_zero]
     rfl
   have valid := entry.stackGrant.toReadable.valid
   have owns p (hit : (borrowScope (verifyAddress s.pc layout) t).exclusive p) :
-      (callerScope layout s).exclusive p := by
+      (callScope layout s).exclusive p := by
     rcases hit with work|result
     · exact .inl (regionSlice_inside _ 0 1856 valid (by change 0 + 1856 ≤ 2144; decide)
         p (low ▸ work))
@@ -41,10 +35,13 @@ theorem caller_borrow (entry : CallerEntry layout s) (regs : VerifyRegisters s t
   refine ⟨?_,owns⟩
   intro p hit
   rcases hit with (code|table|key|digest|sig)|write
-  · exact .inl (.inr (text_inside ok code))
-  · exact .inl (.inr (table_inside ok table))
+  · apply Or.inl
+    iterate 5 apply Or.inr
+    exact .inl (text_inside ok code)
+  · apply Or.inl
+    iterate 5 apply Or.inr
+    exact .inl (table_inside ok table)
   · rw [keyBuffer,regs.key] at key
-    apply Or.inl
     apply Or.inl
     iterate 7 apply Or.inr
     exact .inl key
@@ -53,7 +50,6 @@ theorem caller_borrow (entry : CallerEntry layout s) (regs : VerifyRegisters s t
     exact .inr (.inl (regionSlice_inside _ 2016 32 valid (by change 2016 + 32 ≤ 2144; decide)
       p (digestWindow s ▸ h)))
   · rw [signatureBuffer,regs.signature] at sig
-    apply Or.inl
     apply Or.inl
     iterate 9 apply Or.inr
     exact .inl (regionSlice_inside (callerHeader s) 96 64 entry.headerGrant.valid
@@ -77,16 +73,16 @@ noncomputable def projectedCall {base : Addr} (fpcr : BitVec 32)
 
 theorem projected_loan (entry : CallerEntry layout s) (regs : VerifyRegisters s t layout)
     (ok : (region (verifyAddress s.pc layout)).Valid)
-    (eager : ∀ p, (callerScope layout s).protected p → t.mem.isLazyFree p = false)
+    (eager : ∀ p, (borrowScope (verifyAddress s.pc layout) t).protected p → t.mem.isLazyFree p = false)
     (fpcr : BitVec 32)
     (ready : Invocation (verifyAddress s.pc layout) (project (verifyAddress s.pc layout) t)) :
-    Loan (callerScope layout s) (projectedCall fpcr ready) t := by
+    Loan (callScope layout s) (projectedCall fpcr ready) t := by
   have h := caller_borrow entry regs ok
   constructor
   · simp only [projectedCall,projected_scope]
     exact h
   · cases t; rfl
   · simp only [projectedCall,projected_scope]
-    exact viewMemory_refines _ _ (fun p hp => eager p (h.protects p hp))
+    exact viewMemory_refines _ _ eager
 
 end Discv5.IDVerify.Supplier.ARM64

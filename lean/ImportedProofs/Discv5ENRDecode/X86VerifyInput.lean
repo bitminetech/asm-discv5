@@ -36,9 +36,8 @@ open Crypto.X86_64 (Event Environment ReportedAccess)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.Baseline (CallAccess)
 
-open Discv5.IDVerify.X86_64 (VerifierResident verifierRegion verifier_resident_after_frame
-  native_input hash_digest_octets)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.X86_64 (verifierRegion hash_digest_octets)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 variable {child : Authority} {trace : List Event} {back : Val}
 open EthLib.Networking.Enr (Enr)
 open EthLib.Cryptography.Hash.Keccak (keccak256)
@@ -49,8 +48,18 @@ variable {record : Enr} {key : ByteArray} {initial : Mem} {capacity : Nat} {byte
 open Discv5.Imported.Secp256k1Verify (inputOfBytes)
 variable {data : ByteArray}
 
+open Discv5.IDVerify.Supplier (rawInput rawResult raw_memory)
+open Discv5.IDVerify.Supplier.X86_64 (value)
+
+def nativeInput (t : Cpu) :=
+  rawInput (byteView t.mem) (t.regs.get .rdi) (t.regs.get .rsi) (t.regs.get .rdx)
+
+theorem native_value (t : Cpu) : value t = rawResult (nativeInput t) := by
+  rw [value,Crypto.Secp256k1.Verify.X86_64.expected]
+  exact raw_memory _ _ _ _
+
 def verifyInput (key data : ByteArray) (record : Enr) :=
-  inputOfBytes key.data.toList (keccak256 data).toArray.toList record.signature.data.toList
+  (key.data.toList, (keccak256 data).toArray.toList, record.signature.data.toList)
 
 structure VerifyBytes (s t : Cpu) (record : Enr) (key data : ByteArray) : Prop where
   keyBytes : publishedKey s t.mem = key.data.toList
@@ -61,7 +70,7 @@ theorem VerifyBytes.input (vals : VerifyBytes s t record key data)
     (ctx : ScanContext base layout a s extent off wire) (w : WorkBuffer base a s off wire)
     (regs : ParseRegisters s (verifySetup t))
     (b : VerifyBoundary (verifyBase base layout) (base + 1139#64) s (verifyChild base layout t)) :
-    Discv5.Imported.Secp256k1Verify.X86_64.nativeInput (verifyChild base layout t) = verifyInput key data record := by
+    nativeInput (verifyChild base layout t) = verifyInput key data record := by
   have out := Edge.verify.output regs ctx.mapping.toClearRights
   have buf := w.link_frame regs ctx.mapping.toClearRights .verify
   have keyKeep := out.subrange (by decide : 32 + 33 ≤ 3208)
@@ -77,7 +86,7 @@ theorem VerifyBytes.input (vals : VerifyBytes s t record key data)
   have sb : readOctets (verifyChild base layout t).mem (signaturePtr s) 64 = record.signature.data.toList :=
     sigKeep.octets.trans vals.signatureBytes
   simp only [readOctets, copied_octets] at kb db sb
-  rw [native_input, b.key, b.digest, b.signature, kb, db, sb]
+  rw [nativeInput,rawInput, b.key, b.digest, b.signature, kb, db, sb]
   rfl
 
 end Discv5.ENRDecode.X86_64

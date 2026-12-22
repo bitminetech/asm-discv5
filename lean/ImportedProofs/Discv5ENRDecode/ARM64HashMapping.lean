@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5ENRDecode.ARM64EntryParser
 import ImportedProofs.Discv5ENRDecode.ARM64AuthenticationMapping
 
 namespace Discv5.ENRDecode.ARM64

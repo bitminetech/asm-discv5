@@ -17,7 +17,7 @@ open Crypto.Baseline (BorrowScope KeepsBorrowed CallAccess DataRace)
 open Crypto.X86_64 (Event Environment)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.HMACSHA256.X86_64 (ScopedAuthority)
-open Discv5.Imported.Secp256k1Verify.X86_64 (fullFamily)
+open Discv5.IDVerify.Supplier.X86_64 (fullFamily)
 open Discv5.Hash.X86_64 (allEvents)
 open Discv5.IDVerify.X86_64 (CopySchedule)
 
@@ -45,11 +45,10 @@ theorem lift_point (g : ScopedAuthority outer pointAuth)
   have held : ∀ part, ∀ j < Crypto.Keccak256.byteLength ((pointFamily (pointBase base layout)).bytes part),
       outer.protected ((pointFamily (pointBase base layout)).address part + BitVec.ofNat 64 j) := by
     rw [← start]
-    exact fun part j fit => g.exec _ ((r.entry.executable part).code j fit).2
+    exact fun part j fit => g.exec _ ((r.entry.invocation.access part).code j fit).2
   obtain ⟨m, run, kept⟩ := r.path.scheduled env g held tick actual same
   exact ⟨m, .point run, kept⟩
 
-open Discv5.Imported.Secp256k1Verify.X86_64 (image_fits image_address routineOffset linked)
 open Crypto.ARM64.Imported (caller_region_contains_offset)
 
 theorem lift_verify (g : ScopedAuthority outer verifyAuth)
@@ -61,10 +60,7 @@ theorem lift_verify (g : ScopedAuthority outer verifyAuth)
       outer.protected ((fullFamily (verifyBase base layout)).address part + BitVec.ofNat 64 j) := by
     rw [← start]
     intro part j fit
-    have extent := image_fits t.rip part
-    rw [image_address, BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact g.read _ (r.entry.image.read _ (caller_region_contains_offset (linked t) r.entry.image.extent
-      (routineOffset part + j) (by change _ < 0x1998; omega))).2
+    exact g.read _ (r.entry.text.grant _ (r.entry.code_inside part j fit)).2
   obtain ⟨m, run, kept⟩ := r.path.scheduled env g held tick actual same
   exact ⟨m, .verify run, kept⟩
 

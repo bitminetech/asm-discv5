@@ -30,7 +30,7 @@ open Crypto.ARM64.Imported (allPerm_true_iff)
 variable {j n slotIndex site : Nat} {src dst : Addr} {before out : RegisterMachine}
   {placement : CopyLayout} {record : Enr} {key : ByteArray}
 
-open Discv5.Imported.Secp256k1Verify.RISCV64 (nativeInput NativeResult acceptedBound CurveConstants)
+open Discv5.IDVerify.Supplier.RISCV64 (NativeResult acceptedBound CurveConstants)
 open EthLib.Serialization.Rlp (encode)
 variable {a w : CPU} {initial : Memory} {data : ByteArray} {d : Decision}
 
@@ -71,13 +71,13 @@ theorem Digested.verify (h : Digested linked s t u input rows record)
   obtain ⟨data, encoded, eq⟩ := h.input_bytes id result env.buffers env.enough
   have perm : SamePermission s (verifyEntry linked u) :=
     fun x => (here.perms x).trans (setup.permissions x)
-  obtain ⟨entry, curve⟩ := args.admit env.buffers env.enough host.mapped st.frozen perm st.permissions
+  obtain ⟨entry, curve⟩ := args.enter env.buffers env.enough host.mapped st.frozen perm st.permissions
   obtain ⟨groups, returned, path, res, bound⟩ := Verifier.complete entry curve
   have rights : SamePermission s returned := by
     intro x
     apply (perm x).trans
     have stable {base : Addr} {v z : CPU} {events : List (List Access)}
-        (run : Crypto.RISCV64.Linked.Replay (Discv5.Imported.Secp256k1Verify.RISCV64.images base)
+        (run : Crypto.RISCV64.Linked.Replay (Discv5.IDVerify.Supplier.RISCV64.images base)
           v events z) : SamePermission v z := by
       induction run with
       | nil => exact fun _ => rfl

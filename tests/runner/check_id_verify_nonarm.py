@@ -1,15 +1,12 @@
 """Check the x86-64 and RV64 identity wrappers against the staged native executables."""
 
 import argparse
-from contextlib import redirect_stdout
 import hashlib
 import json
 from pathlib import Path
 import re
 import runpy
 import subprocess
-import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE = runpy.run_path(str(ROOT / "lean/ImportedProofs/Secp256k1PointDouble/check_native.py"))
@@ -33,14 +30,16 @@ ALIGNMENT = {"x86_64": 1, "riscv64": 4}
 
 def verify_spec(isa, theorem, digest):
     namespace = isa.upper()
-    proof = f"Discv5.Imported.Secp256k1Verify.{namespace}"
-    module = "UserComplete" if isa == "riscv64" else "Serial"
+    proof = f"Discv5.IDVerify.Supplier.{namespace}"
+    module = ("Proofs.Discv5IDVerifyX86SupplierResult" if isa == "x86_64"
+              else "Proofs.Discv5IDVerifyRISCV64SupplierSerial")
+    requirements = f"Crypto.Secp256k1.Verify.{namespace}.secp256k1_verify.requirements"
     return {
         "repository": "asm-crypto",
         "revision": "8d5954e13d12a42427acdfe4004679ca1c569168",
-        "module": f"ImportedProofs.Secp256k1Verify.{namespace}.{module}",
+        "module": module,
         "theorem": f"{proof}.{theorem}",
-        "requirements": f"{namespace}.crypto_secp256k1_verify.requirements",
+        "requirements": requirements,
         "publicTheorem": f"{proof}.SamePublic.serial",
         "symbol": "crypto_secp256k1_verify",
         "abi": ABI[isa],
@@ -51,9 +50,9 @@ def verify_spec(isa, theorem, digest):
 
 VERIFY = {
     "x86_64": verify_spec("x86_64", "Entry.serial",
-                          "f6fa661f31a1e431cef2ee12378bdc067fbe32db0fc728521901348bbadd66ca"),
+                          "0cddd039087458e8a62bc7976a1a0468dff523265fab68b6cc53a53d591881cb"),
     "riscv64": verify_spec("riscv64", "CallableEntry.serial_owned",
-                           "c3e3a7d1fa2cf360fe2eeca461ef0df2a009913cbfb8b268cfd01ee880f7b85f"),
+                           "ebd4c9b8d9effdfb9a28c524f2835de59b37e1df2ecb6d51555fc726f97a8def"),
 }
 
 
@@ -283,23 +282,9 @@ def check_archive(directory, expected, llvm, tools):
                                  for site, kind, symbol in actual]}
 
 
-def check_registered(build, expected, tools, llvm, sha_source, keccak_source, supplier, isa):
+def check_registered(build, expected, tools, llvm, sha_source, keccak_source, isa, rows):
     """Check all linked images, the original archives and the verifier import closure."""
-    verify = runpy.run_path(str(ROOT / "tests/runner/check_secp256k1_verify_native.py"))
     spec = VERIFY[isa]
-    verify_bytes, _, _ = verify["model"](isa.upper())
-    assert hashlib.sha256(verify_bytes).hexdigest() == spec["textSHA256"]
-    with tempfile.TemporaryDirectory(prefix="discv5-id-verify-native-") as temporary:
-        manifest = Path(temporary) / "executables.sha256"
-        entries = []
-        for target in verify["decompress"].point_add.TARGETS:
-            for kind in ("node", "runner"):
-                name = kind + (".exe" if target.startswith("windows-") else "")
-                digest = hashlib.sha256((build / target / name).read_bytes()).hexdigest()
-                entries.append(f"{digest}  {build.name}/{target}/{name}\n")
-        manifest.write_text("".join(entries))
-        with redirect_stdout(sys.stderr):
-            rows = verify["check"](build, manifest, supplier, llvm)
     providers = {(row["target"], row["artifact"]): row for row in rows}
     artifacts = {}
     for target in (target for target in TARGETS if target.endswith(isa)):

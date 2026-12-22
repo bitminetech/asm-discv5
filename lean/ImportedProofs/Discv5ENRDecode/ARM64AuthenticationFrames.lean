@@ -6,7 +6,7 @@ open Arm64 Image
 open Crypto.Baseline (Region)
 open Discv5.Zero.ARM64 (Within)
 open Crypto.ARM64.Imported (nonvolatile)
-open Discv5.Imported.Secp256k1Decompress.ARM64 (SerialResult)
+open Expand (SerialResult)
 open Discv5.Copy.ARM64 (readBytes readBytes_length writeBytes_outside)
 open Discv5.Hash.ARM64 (stackOwned digestRegion)
 open Discv5.RLPHeader.ARM64 (output)
@@ -91,12 +91,12 @@ theorem afterDecompressScratchFrame {base target s point}
     (decompressReturnGate base point).mem.cells a =
       (s.mem.write64 (s.readReg64 .x21 + 128#64) (s.readReg64 .x27)).cells a := by
   let call := decompressEntry base target (requiredKeysGate base s)
-  have noStack : ¬ (Discv5.Imported.Secp256k1Decompress.ARM64.stack call).Contains a := by
+  have noStack : ¬ (Crypto.Secp256k1.Decompress.ARM64.stackBuffer call).Contains a := by
     intro hit
     have here := regionWithin hit
-    change Within (s.sp - 704#64) 704 a at here
-    exact outside (.inl (nestedStack (width := 704) (by decide) here))
-  have noPoint : ¬ (Discv5.Imported.Secp256k1Decompress.ARM64.output call).Contains a := by
+    change Within (s.sp - 736#64) 736 a at here
+    exact outside (.inl (nestedStack (width := 736) (by decide) here))
+  have noPoint : ¬ (Crypto.Secp256k1.Decompress.ARM64.outputBuffer call).Contains a := by
     intro hit
     have here := regionWithin hit
     change Within (s.readReg64 .x20 + BitVec.ofNat 64 376) 64 a at here
@@ -222,7 +222,7 @@ theorem afterContentHashFrame {base target s rebuilt ready} {calls : Discv5.Hash
 
 theorem afterVerifyFrame {base target s ready checked result}
     (regs : AuthenticationRegisters s ready)
-    (checkedCall : Discv5.Imported.Secp256k1Verify.ARM64.Returned (verifyEntry base target ready) checked result)
+    (checkedCall : Check.Returned (verifyEntry base target ready) checked result)
     {a : BitVec 64} (outside : ¬ AuthenticationScratchWrites s a) :
     checked.mem.cells a = ready.mem.cells a := by
   apply checkedCall.frame
@@ -231,8 +231,7 @@ theorem afterVerifyFrame {base target s ready checked result}
     change Within (ready.sp - 1856#64) 1856 a at here
     rw [regs.sp] at here
     exact outside (.inl here)
-  · right
-    intro hit
+  · intro hit
     have here := regionWithin hit
     change Within (ready.readReg64 .x20 + 472#64) 8 a at here
     rw [regs.scratch] at here

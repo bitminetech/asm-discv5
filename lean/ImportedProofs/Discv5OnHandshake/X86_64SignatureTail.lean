@@ -26,7 +26,7 @@ theorem VerifyStage.idle_trace {auth : Authority} {initial : Cpu}
     (stage : VerifyStage (noPeer o) base layout a auth m initial s t) :
     ∃ xs, ∀ (p : BorrowScope) b g n u ys,
       VerifyObserves (noPeer p) base layout b g n s u ys → t = u ∧ xs = ys := by
-  obtain ⟨entry,rights,_,_,_,held,_⟩ := stage.context
+  obtain ⟨entry,rights,held,_⟩ := stage.context
   obtain ⟨prepared,entered,returned,events,prep,call,agree,body,_,_,_,tail,_⟩ := stage.run
   refine ⟨linkedTrace (verifierSetupTrace layout s ++ events ++ returnTrace returned),?_⟩
   intro scope caller callee tick out obs report

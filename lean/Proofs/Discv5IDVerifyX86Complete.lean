@@ -112,7 +112,7 @@ theorem run_from_loader {outer : BorrowScope} {env : Environment outer}
       (base + 0x82#64) shaWord keccakWord initial)
     (verifyCaller : VerifierCaller outer base layout caller initial)
     (verifyLoader : VerifierPlacement outer verifyAuthority base layout initial)
-    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial.mem)
+    (resident : VerifierResident (base + BitVec.ofInt 64 (verifyOffset layout)) initial verifyAuthority initial.mem)
     (result : ResultPlacement initial) :
     ∃ td tc te tf domain challenge ephemeral before hashed final,
       CopyStage env base layout caller .domain tick td initial domain ∧
@@ -145,8 +145,8 @@ theorem run_from_loader {outer : BorrowScope} {env : Environment outer}
     verifier_from_loader copies.live first second third fourth hashedRun verifyCaller verifyLoader resident
   let child := verifierCall layout base (execute verifySetup hashed)
   have v := verifier_boundary_after_hash copied copies.live hashedRun.abi hashedRun.live
-  have o : Discv5.Imported.Secp256k1Verify.X86_64.output child = ⟨initial.regs.get .r8, 8⟩ := by
-    unfold Discv5.Imported.Secp256k1Verify.X86_64.output
+  have o : Discv5.IDVerify.Supplier.X86_64.output child = ⟨initial.regs.get .r8, 8⟩ := by
+    unfold Discv5.IDVerify.Supplier.X86_64.output Crypto.Secp256k1.Verify.X86_64.resultBuffer
     rw [v.outputPtr]
   have invalid (bad : reference (inputs initial) = .invalidKey) (p : Val)
       (inside : (Region.mk (initial.regs.get .r8) 8).Contains p) : final.mem.read p = initial.mem.read p := by

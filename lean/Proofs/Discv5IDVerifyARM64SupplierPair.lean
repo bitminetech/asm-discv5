@@ -54,7 +54,8 @@ structure Prepared (layout : LinkLayout) (initial after : State) (base : Addr) w
   hashed : Hashed initial after
   pc : base = verifyAddress initial.pc layout
   fits : (region base).Valid
-  eager : ∀ p, (callerScope layout initial).protected p → after.mem.isLazyFree p = false
+  eager : ∀ p, (borrowScope base (verifyChild layout initial after)).protected p →
+    (verifyChild layout initial after).mem.isLazyFree p = false
   fpcr : BitVec 32
   ready : Invocation base (project base (verifyChild layout initial after))
 
@@ -72,14 +73,13 @@ theorem Prepared.regs (a : Prepared layout initial after base) :
   project_registers (prepareVerify a.entry a.hashed).2.1
 
 theorem Prepared.loan (a : Prepared layout initial after base) :
-    Loan (callerScope layout initial) a.call (verifyChild layout initial after) := by
-  obtain ⟨_,regs,memory,_⟩ := prepareVerify a.entry a.hashed
+    Loan (callScope layout initial) a.call (verifyChild layout initial after) := by
+  have regs := (prepareVerify a.entry a.hashed).2.1
   obtain ⟨entry,h,rfl,ok,eager,fpcr,ready⟩ := a
-  rw [← memory] at eager
   exact projected_loan entry regs ok eager fpcr ready
 
 abbrev Environment (layout : LinkLayout) (s : State) :=
-  BorrowEnvironment (callerScope layout s) (fun _ => True)
+  BorrowEnvironment (callScope layout s) (fun _ => True)
 
 /-- A paired comparison of the actual post-hash call sites. Each run has
     its own initial state, caller permissions, environment and start tick. -/

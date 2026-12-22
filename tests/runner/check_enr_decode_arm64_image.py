@@ -10,6 +10,7 @@ from struct import unpack_from
 from subprocess import check_output
 
 ROOT = Path(__file__).resolve().parents[2]
+SIGNING = runpy.run_path(str(ROOT / "tests/runner/check_signing_images.py"))
 LOADER = runpy.run_path(str(ROOT / "lean/ImportedProofs/Discv5RLPDecode/validation/loader.py"))
 SYMBOLS = {
     "zero": "discv5_zero",
@@ -137,13 +138,13 @@ IMPORTS = [
      "referenceTheorem": "Discv5.RLPDecode.Invocation.result_of_supplier",
      "textSHA256": "9167e0110935a18a5e4cfd57269a9fcef40f49264b9c466dbe370bbd9419f5a9"},
     {"repository": "asm-crypto", "revision": CRYPTO_REVISION, "symbol": "crypto_secp256k1_decompress",
-     "offset": 0x3dc, "module": "ImportedProofs.Discv5ENRDecode.ARM64DecompressReplay",
-     "theorem": "Discv5.ENRDecode.ARM64.replayDecompressor",
-     "textSHA256": "d66d410de9da235c2ca85b71894c733dc0afe2639ea8cb84aa7534f4fc1094c9"},
+     "offset": 0x3dc, "module": "ImportedProofs.Discv5ENRDecode.ARM64ExpandRun",
+     "theorem": "Discv5.ENRDecode.ARM64.Expand.execute",
+     "textSHA256": "33afb004c285598a73c6c3cf4e0e60d56c5d3e8b0a4cddc6309592dd60134e79"},
     {"repository": "asm-crypto", "revision": CRYPTO_REVISION, "symbol": "crypto_secp256k1_verify",
      "offset": 0x478, "module": "ImportedProofs.Discv5ENRDecode.ARM64VerifyPublication",
      "theorem": "Discv5.ENRDecode.ARM64.replayVerifier",
-     "textSHA256": "43e8b2daade65ef5081683afbbf3959f20dacc5c0307305114cc190c9b67b403"},
+     "textSHA256": "2eeadaf41753c29524fc3e8ab153f7cf0eecd9881072830ea3330e0c99589596"},
 ]
 SPEC = {"abi": "aapcs64", "calls": IMPORTS}
 LOCAL_CALLS = [{"function": symbol, "offset": site} for site, symbol in read_model(MODEL)[2].items()
@@ -193,33 +194,13 @@ def archive_binding(directory, platform, expected, keys, sites, tools, arm64_cal
                                  for i, typ, sym in sorted(locations)]}
 
 
-def provider_bindings(build, supplier, llvm):
-    from contextlib import redirect_stdout
-    from tempfile import TemporaryDirectory
-    import sys
-
-    verify = runpy.run_path(str(ROOT / "tests/runner/check_secp256k1_verify_native.py"))
-    with TemporaryDirectory() as work:
-        manifest = Path(work) / "checksums"
-        rows = []
-        for target in verify["decompress"].point_add.TARGETS:
-            for kind in ("node", "runner"):
-                name = kind + (".exe" if target.startswith("windows-") else "")
-                checksum = sha256((build / target / name).read_bytes()).hexdigest()
-                rows.append(f"{checksum}  {build.name}/{target}/{name}\n")
-        manifest.write_text("".join(rows))
-        with redirect_stdout(sys.stderr):
-            proofs = verify["check"](build, manifest, supplier, llvm)
-    return {(p["target"], p["artifact"]): p for p in proofs}
-
-
-def check_registered(build, expected, tools, arm64_calls, llvm, supplier):
+def check_registered(build, expected, tools, arm64_calls, llvm, checked):
     if not __debug__:
         raise RuntimeError("ENR binding requires assertions")
     model = read_model(MODEL)
     words, keys, sites, extent = model
     assert extent == EXTENT and expected == b"".join(w.to_bytes(4, "little") for w in words)
-    providers = provider_bindings(build, supplier, llvm)
+    providers = {(p["target"], p["artifact"]): p for p in checked}
     artifacts = {}
     for platform in ("linux", "macos", "windows"):
         target = platform + "-arm64"
@@ -240,7 +221,7 @@ def check_registered(build, expected, tools, arm64_calls, llvm, supplier):
             assert row["sha256"] == provider["sha256"]
             addresses = linked_symbols(path, llvm)
             assert addresses["crypto_secp256k1_verify"] == provider["mapped_text"][0] + provider["entry_offset"]
-            assert addresses["crypto_secp256k1_decompress"] == provider["decompressAddress"]
+            assert addresses["crypto_secp256k1_decompress"] == provider["curve"]["crypto_secp256k1_decompress"]["entry"]
             blob = path.read_bytes()
             start, text = LOADER["read_text"](llvm, path, "__text" if platform == "macos" else ".text")
             maps = tuple(LOADER["executable_mappings"](blob, platform, "ARM64"))
@@ -249,7 +230,7 @@ def check_registered(build, expected, tools, arm64_calls, llvm, supplier):
                 pc = row["entry"] + edge["site"]
                 edges[edge["site"]] = {"instruction": hex(pc), "destination": hex(edge["target"]),
                                        "callEncoding": text[pc - start:pc - start + 4].hex()}
-            for leaf, size in zip(IMPORTS, (1320, 180, provider["size"]), strict=True):
+            for leaf, size in zip(IMPORTS, (1320, 180, 800), strict=True):
                 name = leaf["symbol"]
                 base = addresses[name]
                 chunk = text[base - start:base - start + size]
@@ -306,11 +287,12 @@ def check_receipt(target, record):
             if name == "rlp_decode":
                 if edge["length"] != 1320 or sha256(bytes.fromhex(row["rlpImage"])).hexdigest() != leaf["textSHA256"]:
                     raise ValueError(f"{target}/{kind}: RLP image mismatch")
-            elif name == "crypto_secp256k1_decompress":
-                if edge["length"] != 180 or dst != provider["decompressAddress"]:
-                    raise ValueError(f"{target}/{kind}: decompressor mismatch")
-            elif edge["length"] != provider["size"] or dst != provider["mapped_text"][0] + provider["entry_offset"]:
-                raise ValueError(f"{target}/{kind}: verifier mismatch")
+            else:
+                op = name.removeprefix("crypto_secp256k1_")
+                size = 180 if op == "decompress" else 800
+                if edge["length"] != size or provider["curve"][name]["size"] != size:
+                    raise ValueError(f"{target}/{kind}: wrong pinned ENR {op} extent")
+                SIGNING["check_curve_call"](provider, edge, leaf, provider["calls"][op])
 
 
 def lean_bindings(record):

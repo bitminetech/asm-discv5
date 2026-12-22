@@ -239,9 +239,7 @@ theorem verifier_after_hash {base : Val} {linked : LinkLayout} {initial domain c
     (digestLinkApart : ∀ i < 32, ∀ j < 8, hashed.regs.get .rsp + 160#64 + BitVec.ofNat 64 i ≠
       hashed.regs.get .rsp - 8#64 + BitVec.ofNat 64 j) :
     let child := verifierCall linked base (execute verifySetup hashed)
-    Secp256k1Verify.X86_64.nativeInput child =
-      Secp256k1Verify.inputOfBytes (inputs initial).publicKey.toList (inputs initial).digest.toList
-        (inputs initial).signature.data.toList ∧ child.regs.get .rcx = initial.regs.get .r8 := by
+    Supplier.X86_64.Data child (inputs initial) ∧ child.regs.get .rcx = initial.regs.get .r8 := by
   obtain ⟨_, _, _, _, _, _, _, _, _, stack, keyPtr, headerPtr, resultPtr⟩ := copies.arguments live
   obtain ⟨hashSP, hashKey, hashHeader, hashOutput⟩ := hash_return_registers copies.destinationResult.live hashABI
   have keptKey := hashKey.trans keyPtr
@@ -298,12 +296,12 @@ theorem saved_through_hash_verifier {base : Val} {linked : LinkLayout}
       ¬(writableStack child).Contains p ∧ ¬(digestOutput child).Contains p)
     (verifyMemory : ∀ p, observe p →
       let child := verifierCall linked base (execute verifySetup hashed)
-      ¬(Secp256k1Verify.X86_64.stack child).Contains p → ¬(Secp256k1Verify.X86_64.output child).Contains p →
+      ¬(Supplier.X86_64.stack child).Contains p → ¬(Supplier.X86_64.output child).Contains p →
       (∀ i < 8, p ≠ hashed.regs.get .rsp - 8#64 + BitVec.ofNat 64 i) → returned.mem.read p = hashed.mem.read p)
     (verifyFootprint : ∀ i < 56,
       let p := savedBase initial + BitVec.ofNat 64 i
       let child := verifierCall linked base (execute verifySetup hashed)
-      ¬(Secp256k1Verify.X86_64.stack child).Contains p ∧ ¬(Secp256k1Verify.X86_64.output child).Contains p) :
+      ¬(Supplier.X86_64.stack child).Contains p ∧ ¬(Supplier.X86_64.output child).Contains p) :
     returned.mem.readSize .q (initial.regs.get .rsp) = initial.mem.readSize .q (initial.regs.get .rsp) ∧
       ∀ i : Fin 6, returned.mem.readSize .q (savedBase initial + BitVec.ofNat 64 (savedOffset i)) =
         initial.regs.get (savedReg i) := by

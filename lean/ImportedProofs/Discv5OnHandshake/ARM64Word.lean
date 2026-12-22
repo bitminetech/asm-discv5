@@ -17,7 +17,7 @@ theorem Cursor.load (entry : SaveEntry initial) (cur : Cursor initial i s)
     (dst src : BitVec 5) (off addr val : Address) (valid : dst ≠ 31#5)
     (address : s.readReg64 (.gpr src) + off = addr) (value : s.mem.read64 addr = val)
     (op : instructions[i.val]! = .ldr .W64 .X64 false (.gpr dst) (.Offset (.gpr src) off))
-    (edge : BitVec.ofNat 64 (4*i.val)+4#64 = BitVec.ofNat 64 (4*j.val))
+    (edge : BitVec.ofNat 64 (4 * i.val)+4#64 = BitVec.ofNat 64 (4*j.val))
     (grant : s.mem.canRead addr 8 = true) :
     let t := update s dst val (sitePC initial.pc j)
     Replay initial.pc (continuation initial) s [⟨sitePC initial.pc i,some (addr,8),none⟩] t ∧
@@ -44,7 +44,7 @@ theorem Cursor.store (entry : SaveEntry initial) (start : Cursor initial i s)
     (src : Reg) (dst : BitVec 5) (off addr val : Address)
     (address : s.readReg64 (.gpr dst) + off = addr) (value : s.readReg64 src = val)
     (op : instructions[i.val]! = .str .X64 src (.Offset (.gpr dst) off))
-    (edge : BitVec.ofNat 64 (4*i.val)+4#64 = BitVec.ofNat 64 (4*j.val))
+    (edge : BitVec.ofNat 64 (4 * i.val)+4#64 = BitVec.ofNat 64 (4*j.val))
     (grant : s.mem.canWrite addr 8 = true)
     (sep : ∀ z < 8, ¬(callerCode initial).Contains (addr + BitVec.ofNat 64 z)) :
     let t := putWord s (sitePC initial.pc j) addr val

@@ -25,7 +25,7 @@ open SendMessage.Layout (atOffset)
 open OnMessagePacket (packet_stack)
 
 open Crypto.P256.ModPow.RISCV64 (Readable Writable)
-open Discv5.Imported.Secp256k1Verify.RISCV64 (fetchRegion images)
+open Discv5.IDVerify.Supplier.RISCV64 (fetchRegion images)
 
 structure VerifyMapping (l : Layout) (linked : LinkLayout) (initial : CPU) : Prop where
   image : Readable initial.mem (verifierRegion (linkedAddress linked + Edge.verify.targetOffset linked))
@@ -55,7 +55,7 @@ theorem place_verifier (v : l.Valid d) (h : SourceLoan l j src s) (space : Verif
   have nestedIn := space.child.trans space.full
   have out : (s.reg 14).toNat % 8 = 0 := by rw [h.args.out]; exact h.area.resultAligned
   refine ⟨space.room,space.aligned,⟨space.child.1,nestedAlign,fun a x => host.read a (.inr (nestedIn.2 _ x))⟩,
-    ⟨space.child.1,nestedAlign,fun a x => host.write a (.inr (nestedIn.2 _ x))⟩,key,?_,
+    ⟨space.child.1,nestedAlign,fun a x => host.write a (.inr (nestedIn.2 _ x))⟩,key,by rw [h.args.key]; exact h.area.keyAligned,?_,
     space.digest.1,fun a x => host.read a (.inr (space.full.2 a (space.digest.2 a x))),h.sig.1,
     fun a x => host.read a (.inl (.inl (h.area.header.2 a (h.sig.2 a x)))),
     ⟨h.outRange.1,out,fun a x => host.write a (.inl (h.outRange.2 _ x))⟩,

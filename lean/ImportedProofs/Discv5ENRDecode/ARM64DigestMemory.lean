@@ -6,7 +6,7 @@ open Arm64 Image
 open Crypto.Baseline (Region)
 open Crypto.AES128GCMAE.ARM64 (Readable)
 open Crypto.HMACSHA256 (regionSlice)
-open Discv5.Imported.Secp256k1Decompress.ARM64 (SerialResult)
+open Expand (SerialResult)
 open Discv5.Copy.ARM64 (writeBytes_perm readBytes_length)
 open Discv5.RLPHeader.ARM64 (length tag)
 

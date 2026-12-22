@@ -1282,6 +1282,26 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             for theorem in ("decoded", "effect", "one_draw"):
                 targets.extend((draw, f"Discv5.OnWhoareyou.{isa.upper()}.{theorem}"))
             if isa == "riscv64":
+                for part, names in (
+                    ("Access", ("Entry.code_within", "CallableEntry.in_view")),
+                    ("Bounds", ("image_address", "image_fits", "code_within", "fetch_inside")),
+                    ("Certificates", ("user_certificates",)),
+                    ("Entry", ("CallableEntry.scalar", "Entry.saved_clear", "Entry.saved_outside", "CallableEntry.enter")),
+                    ("Family", ("images_loaded", "embed_main", "embed_lift", "embed_multiply", "embed_affine")),
+                    ("Geometry", ("Entry.space", "Entry.window", "Entry.clear", "Entry.frame_window", "Entry.frame_inside", "Entry.initial", "Entry.launch", "Entry.liftStack", "Entry.liftOutput")),
+                    ("Grants", ("Entry.read_digest", "Entry.grants")),
+                    ("Lift", ("CallableEntry.lift_entry",)),
+                    ("Native", ("Entry.fetch_inside", "replay_in_user_mode")),
+                    ("Permissions", ("Entry.lift_mem", "Entry.read", "Entry.write", "Entry.stack_slice", "Entry.image_slice", "Entry.code_valid", "Entry.exec", "Entry.loaded_lift", "Entry.image_saved")),
+                    ("Point", ("CallableEntry.point",)),
+                    ("PointAccess", ("Entry.native", "Entry.pool_read", "Entry.retained", "Entry.code", "Entry.padded_clear", "Entry.code_clear", "Entry.mul_geometry", "CallableEntry.exec")),
+                    ("Replay", ("embed_field", "scalarPath", "scalarRun", "pointPath", "calculation", "computation", "decision", "verifyPath")),
+                    ("Result", ("Bytes.value_eq", "CallableEntry.invocation", "CurveConstants.in_view", "SamePublic.in_view", "CallableEntry.publish", "SamePublic.serial")),
+                    ("Serial", ("CallableEntry.serial_owned", "CallableEntry.peer_result")),
+                ):
+                    for name in names:
+                        targets.extend((f"Proofs.Discv5IDVerifyRISCV64Supplier{part}",
+                                        f"Discv5.IDVerify.Supplier.RISCV64.{name}"))
                 targets.extend((draw, "Discv5.OnWhoareyou.RISCV64.projected",
                                 "ImportedProofs.Secp256k1Sign.LoanSail",
                                 "Discv5.IDSign.RISCV64.Loan.sail",
@@ -1332,12 +1352,34 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                     ("Scope", ("caller_borrow", "projected_scope", "projected_loan")),
                     ("Site", ("prepared_site", "Site.invocation")),
                     ("Spills", ("Geometry.spills_clear", "Geometry.spills_out", "Access.writable", "Access.invocation")),
+                    ("Frame", ("Site.text_valid", "Site.text_apart", "Site.code_clear", "Site.framed_code", "Site.pool_apart", "Site.pool_kept", "Site.pool_read", "Site.pool_clear", "Site.stack_access", "Site.lift_memory")),
+                    ("LiftTable", ("LiftTable.transfer", "lift_modulus", "lift_seven", "lift_power", "lift_power_text", "lift_mul_text", "Site.lift_stack", "Site.lift_output", "Site.lift_input")),
+                    ("Lift", ("Site.lift",)),
+                    ("Mapping", ("instruction_mapping", "serial_mapping", "cell_of_mapping")),
+                    ("Serial", ("serial_permission", "Serial.outside", "actual_serial")),
+                    ("First", ("Site.text_extent", "Site.boundary", "Serial.unique", "serial_pair")),
+                    ("Points", ("product_table", "affine_table", "affine_power", "affine_power_text", "affine_mul_text", "Site.multiply", "Site.affine", "Site.points")),
+                    ("Scalar", ("order_window", "exponent_window", "Site.scalar", "Site.ready", "at_call", "materialized")),
+                    ("Table", ("Table.transfer", "Site.window", "Table.projected")),
+                    ("Platform", ("serial_platform", "liftScalarSchedule", "ScalarSchedule.preservesFPCR")),
                 ):
                     for name in names:
                         targets.extend((f"Proofs.Discv5IDVerifyARM64Supplier{part}",
                                         f"Discv5.IDVerify.Supplier.ARM64.{name}"))
                 targets.extend(("Proofs.Discv5IDVerifyARM64VerifyCall",
                                 "Discv5.IDVerify.ARM64.prepareVerify"))
+                targets.extend(("Proofs.Discv5IDVerifyARM64Input",
+                                "Discv5.IDVerify.Supplier.ARM64.Serial.frame"))
+                targets.extend(("Proofs.Discv5IDVerifyARM64Verify",
+                                "Discv5.IDVerify.ARM64.verify_serial"))
+                targets.extend(("Proofs.Discv5IDVerifyARM64VerifyAccess",
+                                "Discv5.IDVerify.ARM64.verifier_access"))
+                targets.extend(("Proofs.Discv5IDVerifyARM64VerifyAccess",
+                                "Discv5.IDVerify.ARM64.verifier_public"))
+                targets.extend(("Proofs.Discv5IDVerifyARM64VerifySetup",
+                                "Discv5.IDVerify.ARM64.VerifyLinked.loader"))
+                targets.extend(("Proofs.Discv5IDVerifyARM64Complete",
+                                "Discv5.IDVerify.ARM64.runVerify"))
                 for part, names in (
                     ("Serial", ("Nested.serial", "Returned.agrees")),
                     ("First", ("Boundary.first", "Boundary.unique", "paired_returns")),
@@ -1351,6 +1393,26 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                     targets.extend((f"Proofs.Discv5DeriveKeysARM64{module}",
                                     f"Crypto.Secp256k1.ECDH.ARM64.Discv5Peer.{name}"))
             if isa == "x86_64":
+                for part, names in (
+                    ("Access", ("Access.code_inside", "Access.code_within", "Access.code_authority", "Access.target", "Access.space", "Access.window", "Access.clear", "Access.frame_window", "Access.frame_inside", "Access.frame_valid", "Access.initial", "Access.launch")),
+                    ("Bounds", ("inside", "Fits.inside_image", "Inside.held", "protect", "text_inside", "fetch_inside")),
+                    ("Entry", ("Mounted.transfer", "Access.saved_clear", "Access.saved_outside", "Access.decode", "Access.enter")),
+                    ("Family", ("Replay.main", "Replay.lift", "Replay.product", "Replay.affine", "full_fits", "full_inside")),
+                    ("Fetch", ("fetch",)),
+                    ("Geometry", ("Access.liftStack", "Access.liftOutput", "Access.liftLink", "Access.stack_slice", "Access.image_slice", "Access.liftPrime", "Access.liftSeven", "Access.liftExponent", "Access.lifted_memory", "Access.framed_memory", "Access.lifted_code", "Access.lift_rights")),
+                    ("Grants", ("Access.read_digest", "Access.grants")),
+                    ("Layout", ("parent_fits", "lift_fits", "mul_fits", "inverse_fits", "scalar_fits")),
+                    ("Lift", ("Access.lift_site", "Access.lift_entry")),
+                    ("Loan", ("Loan.schedule",)),
+                    ("Pair", ("Data.value_eq", "SamePublic.serial")),
+                    ("Ranges", ("image_address", "image_fits", "representative_image", "spans_separate", "decoder_fixed", "image_fixed")),
+                    ("Replay", ("scalar_path", "scalar_run", "points", "calculation", "computation", "decision", "replay")),
+                    ("Result", ("Access.before_return", "Entry.native", "Entry.serial")),
+                    ("Unique", ("verifier_fetch_unique",)),
+                ):
+                    for name in names:
+                        targets.extend((f"Proofs.Discv5IDVerifyX86Supplier{part}",
+                                        f"Discv5.IDVerify.Supplier.X86_64.{name}"))
                 for part, ns, names in (
                     ("Pair", "Crypto.Secp256k1.ECDH.X86_64.Discv5Peer", ("accepted_returns", "peer_paths")),
                     ("Unique", "Crypto.Secp256k1.ECDH.X86_64.Discv5Peer", ("checked_fetch", "key_fetch_unique")),
@@ -2779,7 +2841,9 @@ def identity_support_plan(trusted, registered):
                    "Reference.Discv5StepValidation", "Proofs.Discv5StepCapacity",
                    "Reference.Discv5StepDispatch", "Reference.Discv5StepCommit"))
     shared.update(f"ImportedProofs.Secp256k1Sign.Step{part}"
-                  for part in ("Buffer", "Cursor", "Datagram", "Record", "Items"))
+                  for part in ("Buffer", "Cursor", "Datagram", "Record", "Items",
+                               "Pending", "Scan", "Probe", "EntryProbe", "Body", "Walk",
+                               "Tag", "Minimum", "Decisions", "Check", "Traversal"))
     shared.update(f"ImportedProofs.Secp256k1Sign.Datagram{part}"
                   for part in ("Control", "Input", "Copy", "Fields", "Inbound", "Staging",
                                "Decoder", "Reset", "Decision", "Endpoint", "Storage",
@@ -2873,6 +2937,21 @@ def identity_support_plan(trusted, registered):
                                             "WireText"))
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.{wrapper}{part}{isa.upper()}"
                            for wrapper in ("Who", "Datagram", "Step") for part in ("Code", "Call"))
+        step_parts = {
+            "arm64": ("Open", "Compare", "Scratch", "Bounds", "Simple"),
+            "x86_64": ("Guard", "Phase", "Start", "Open", "Test", "Fields", "Alignment",
+                       "Bounds", "Count", "SizeCode"),
+            "riscv64": ("Open", "Fields", "Simple", "KeyProjection"),
+        }
+        groups[isa].update(f"ImportedProofs.Secp256k1Sign.Step{part}{isa.upper()}"
+                           for part in step_parts[isa] + (
+                               "Range", "Budget", "Room", "Gate", "Remaining", "Header",
+                               "Classify", "Next", "Advance", "TagCode", "Select", "Size",
+                               "Shell", "ShellRun", "GuardCode", "PacketGuard", "AddressGuard",
+                               "EntryGuard", "PacketPath", "AddressPath", "EntryPath",
+                               "FieldPath", "Tagged", "BodyPath", "KeyResult", "Owned", "Visit",
+                               "Retain", "KeyFrame", "KeyRun", "Resolve", "Round", "ScanFrame",
+                               "KeySaved", "Grant", "Traverse", "Capacity"))
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}{isa.upper()}"
                            for part in ("Blocks", "Open", "Family", "Clear", "Packet", "Status",
                                         "Message", "Restore", "Start", "Copy", "Fetch", "Trace",
@@ -3207,6 +3286,8 @@ def issue(args):
                 verify_id = any(c["function"] == "discv5_id_verify" for c in group)
                 support = list(support_plan[isa]) if verify_id else []
                 support.extend(c["expectedModule"] for c in group if c["function"] == "discv5_derive_keys")
+                curve_images = verify_id or enr
+
                 if enr:
                     support.append(IMPORTED["ENR_SUPPORT"][isa])
                     if isa == "arm64" and any(c["function"] == "discv5_handle_message" and
@@ -3225,18 +3306,13 @@ def issue(args):
                     return
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
-                if verify_id:
+                if curve_images:
                     exported = work / f"signing-{isa}.txt"
                     export = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro")))
                     exported.write_bytes(subprocess.check_output(export + [
                         "env", f"LEAN_PATH={path}", str(lean), STACK, "-DwarningAsError=true", "--run",
                         "tests/runner/lean/SigningImages.lean"]))
-                    if any(c["function"] in ("discv5_id_sign", "discv5_record_build") for c in group):
-                        signing_exports[isa] = exported
-                    else:
-                        checker = docker(image, args.trusted, ((args.trusted, "ro"), (args.build, "ro"), (work, "ro")))
-                        subprocess.run(checker + ["python3", "-IB", "tests/runner/check_signing_images.py",
-                                                  str(args.build), str(provider), str(exported), isa], check=True)
+                    signing_exports[isa] = exported
                 supplier = provider
         # The ENR scope owns OnNodes, including on the staged RISC-V lane.
         # Only a completed, audited Identity build can supply the record decoder.

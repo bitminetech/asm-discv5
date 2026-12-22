@@ -55,15 +55,12 @@ theorem copied_octets (m : Mem) (p : Val) (n : Nat) :
       rw [BitVec.add_comm (1 : Val)]
       rfl
 
-theorem read_coordinate (xs : List UInt8) : readCoordinate xs = ByteOrder.ofBE xs := by
-  rw [ByteOrder.ofBE_eq_foldl]; rfl
+open Crypto.Secp256k1.Decompress.X86_64 (inputBytes inputBuffer)
 
 theorem point_input (t : Cpu) :
-    decompressKey ((readBytes t.mem (t.regs.get .rdi) 33).map UInt8.ofBitVec) =
-      Discv5.Imported.Secp256k1Decompress.reference (Discv5.Imported.Secp256k1Decompress.X86_64.inputTag t) (Discv5.Imported.Secp256k1Decompress.X86_64.inputX t) := by
-  rw [decompressKey, readBytes, List.map_cons, List.headD_cons, List.tail_cons, read_coordinate, copied_octets]
-  rw [Discv5.Imported.Secp256k1Decompress.X86_64.inputX, digest_words_value]
-  simp only [digestValue, digestAt, Vector.toList_mk]
+    (inputBytes t).toList = (readBytes t.mem (t.regs.get .rdi) 33).map UInt8.ofBitVec := by
+  rw [copied_octets]
+  simp only [inputBytes,Crypto.Secp256k1.LiftX.bytesAt,Vector.toList,List.toList_toArray]
   rfl
 
 end Discv5.ENRDecode.X86_64

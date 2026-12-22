@@ -12,7 +12,7 @@ open Crypto.X86_64 (Environment DataByte)
 open Crypto.X86_64.FieldReplay (loaded)
 open Crypto.X86_64.Linked (LinkedSchedule)
 open Crypto.P256.PointLoad.X86_64 (parentTrace)
-open Discv5.Imported.Secp256k1Verify.X86_64 (Entry CurveConstants FieldConstants fullFamily
+open Discv5.IDVerify.Supplier.X86_64 (Entry fullFamily
   NativeResult scope stack output acceptedBound)
 open Discv5.Bucket.X86_64 (writeN_outside)
 
@@ -30,9 +30,6 @@ theorem verifier_from_parent {base : Val} {layout : LinkLayout} {s : Cpu}
     (target : canonical (base + BitVec.ofInt 64 (verifyOffset layout)) = true)
     (entry : Entry (verifierCall layout base (execute verifySetup s)) callee)
     (rights : ScopedAuthority (scope (verifierCall layout base (execute verifySetup s))) callee)
-    (curve : CurveConstants (verifierCall layout base (execute verifySetup s)))
-    (field : FieldConstants (verifierCall layout base (execute verifySetup s)))
-    (align : (verifierCall layout base (execute verifySetup s)).rip.toNat % 8 = 0)
     (held : ∀ p, (scope (verifierCall layout base (execute verifySetup s))).protected p → outer.protected p)
     (owned : ∀ p, (scope (verifierCall layout base (execute verifySetup s))).exclusive p → outer.exclusive p)
     (env : Environment outer) (tick : Nat) (actual : Mem)
@@ -63,7 +60,7 @@ theorem verifier_from_parent {base : Val} {layout : LinkLayout} {s : Cpu}
     setup.scheduled env callerRights (fun _ i fit => imageHeld i fit) tick actual agree
   obtain ⟨entered, out, events, call, enteredAgreement, ran, result, pc, sp, bound, first, frame⟩ :=
     scheduled_verify_call readyPC prepared.live readyImage code callerRights imageHeld spill target
-      entry rights curve field align held owned env _ mem kept
+      entry rights held owned env _ mem kept
   have stack := prepared.retained .rsp (by decide) (by decide) (by decide) (by decide)
   refine ⟨mem, entered, out, events, setupRun, call, enteredAgreement, ran, result, pc, sp.trans stack, bound, first, ?_⟩
   intro p observed offStack offOutput offSpill

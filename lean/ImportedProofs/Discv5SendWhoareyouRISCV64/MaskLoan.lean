@@ -33,6 +33,7 @@ structure MaskImage (base : Addr) (s : CPU) (layout : TranslatedMemory) : Prop w
   literals : CtrLiteralsLoaded base s.mem
   fetches : CtrUserFetchGrants base s
   constants : (constantRegion base).Valid
+  literalAlignment : (constantRegion base).base.toNat % 8 = 2
   read : ∀ a, (constantRegion base).Contains a → s.mem.canRead a 1 = true
   text : ∀ a, codeBytes base a ∨ (constantRegion base).Contains a →
     layout.observed a ∧ ¬(privateStack s).Contains a ∧ ¬(scratch s).Contains a
@@ -118,6 +119,7 @@ theorem mask_loan (space : QueueSpace binary base s layout p actual)
       space.lower space.align space.ctxAlign data.recordAlign space.ctx space.record space.validStack
       space.stackCtx space.stackRecord data.recordCtx image.constants
       (fun a stack lit => (image.text a (.inr lit)).2.1 stack)
+      image.literalAlignment (fun a ctx lit => (image.text a (.inr lit)).2.2 ctx)
       (fun a hit => read a (image.read a hit)) (fun a hit => read a (data.scratchRead a hit))
       (fun a hit => write a (data.scratchWrite a hit)) (fun a hit => read a (data.recordRead a hit))
       (fun a hit => read a (data.stackRead a hit)) (fun a hit => write a (data.stackWrite a hit))

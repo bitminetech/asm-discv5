@@ -66,7 +66,7 @@ theorem DecoderContext.pair_finish (l : DecoderContext base layout a pointAuth v
     (regs : s.regs = v.regs) (enough : 10240 ≤ capacity)
     (parsed : Discv5.RLPDecode.reference .enr wire = .ok rows) (shape : Portable.acceptedPrefix wire rows)
     (ls : ScanState s t a off wire rows) (rs : ScanState v w a off wire rows)
-    (li : AuthImages base layout sha keccak sw kw t) (ri : AuthImages base layout sha keccak sw kw w)
+    (li : AuthImages base layout sha keccak sw kw s verifyAuth t) (ri : AuthImages base layout sha keccak sw kw v verifyAuth w)
     (lp : t.rip = base + 929#64) (rp : w.rip = base + 929#64)
     (lw : PairWalk s off wire rows 3 0 0 none m t.mem true)
     (rw' : PairWalk v off wire rows 3 0 0 none m' w.mem true) :

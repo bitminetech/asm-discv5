@@ -48,7 +48,7 @@ structure SignatureHost (l : Layout) (k : LinkLayout) (s : Cpu) where
   verifier : VerifyMapping l outer verifyAuthority s.rip k s
   hashLoader : DigestLoader outer hashAuthority (hashAddress k s.rip) (linkedSHA k s.rip)
     (linkedKeccak k s.rip) (s.rip + 0x82#64) (shaRelocation k) (keccakRelocation k) s
-  resident : VerifierResident (s.rip + BitVec.ofInt 64 (verifyOffset k)) s.mem
+  resident : VerifierResident (s.rip + BitVec.ofInt 64 (verifyOffset k)) s verifyAuthority s.mem
   continuationApart : ContinuationApart s.rip (linkedSHA k s.rip) k (Verify.returnPC s)
   visible : ∀ a, Retained l a ∨ l.stack.Contains a ∨ (labelBytes s).Contains a → outer.protected a
   owned : ∀ a, outer.exclusive a → (spill s).Contains a ∨ (verdict l).Contains a
