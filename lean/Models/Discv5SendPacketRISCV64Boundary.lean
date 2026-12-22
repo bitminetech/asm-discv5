@@ -38,7 +38,7 @@ def outputRegion (p : Placement) (s : Machine) : Region :=
 def countRegion (p : Placement) (s : Machine) : Region :=
   ⟨Discv5.Action.RISCV64.countField p s, 8⟩
 
-structure Inputs (p : Placement) (s : Machine) (destination : ShellSockaddr.UDPEndpoint)
+structure Inputs (p : Placement) (s : Machine) (destination : Discv5.SendPacket.Destination)
     (padding : Fin 32 → UInt8) (packet : ByteArray) : Prop where
   udp : destination.wellFormed
   endpointBytes : ∀ i : Fin 32,
@@ -46,7 +46,7 @@ structure Inputs (p : Placement) (s : Machine) (destination : ShellSockaddr.UDPE
   packetLength : packet.size = SendPacket.RISCV64.packetLength p s
   packetBytes : ∀ i < packet.size, (view p s).byteAt ((recordLoan p s).base + BitVec.ofNat 64 i) = packet[i]!.toBitVec
 
-def expected (p : Placement) (s : Machine) (destination : ShellSockaddr.UDPEndpoint)
+def expected (p : Placement) (s : Machine) (destination : Discv5.SendPacket.Destination)
     (padding : Fin 32 → UInt8) (packet : ByteArray) : Option Send :=
   reference (Discv5.Action.RISCV64.capacity p s) (Discv5.Action.RISCV64.used p s)
     destination padding packet
@@ -71,7 +71,7 @@ def Published (p : Placement) (s : Machine) (r : Send) (t : Machine) : Prop :=
   (∀ i, dataOffset + r.packet.size ≤ i → i < (outputRegion p s).size →
     (view p t).byteAt ((outputRegion p s).base + BitVec.ofNat 64 i) = 0#8)
 
-def Result (p : Placement) (s t : Machine) (destination : ShellSockaddr.UDPEndpoint) (padding : Fin 32 → UInt8) (packet : ByteArray) : Prop :=
+def Result (p : Placement) (s t : Machine) (destination : Discv5.SendPacket.Destination) (padding : Fin 32 → UInt8) (packet : ByteArray) : Prop :=
   match expected p s destination padding packet with
   | none => ∀ a, ¬ privatePhysical p s a → t.mem[a.toNat]? = s.mem[a.toNat]?
   | some record => Published p s record t ∧

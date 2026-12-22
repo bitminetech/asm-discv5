@@ -29,7 +29,7 @@ def dispatchService (l : Layout) (i : Input)
       | none => Table.status initial.mem l d = 0#64 ∧ Reply.Stable l initial.mem v.mem
       | some _ => Table.status initial.mem l d ≠ 0#64 ∧
         SendMessage.Functional l i initial.mem v.mem ∧
-        (message r).encode.map MsgFinish.nativeBytes = .ok (MsgFinish.nativeBytes i.plaintext)
+        Encoded r i
   safe := fun e v =>
       Protected r d c initial v e
   isolated := fun e v =>

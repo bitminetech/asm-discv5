@@ -68,7 +68,7 @@ theorem copy_boundary {p : Placement} {s u : Machine} {actual : Nat} {base resum
   exact {
     user := (ready.frame.stable.1.registers .cur_privilege rfl).trans entry.platform.user
     profile := fun t k => entry.platform.profile t (ready.frame.stable.1.trans (copy_kept k))
-    fetchRAM := fun t k r a w width span =>
+    fetchRAM := fun t k r a w width span _ =>
       entry.platform.fetch t (stable t k r) a w width (fun i hi => text _ (span i hi))
     inputRAM := fun t k r a own => entry.platform.readByte t (stable t k r) a (.inl (src a own))
     addressUnmasked := fun t k r a own => entry.platform.readAddress t (stable t k r) a (.inl (src a own))

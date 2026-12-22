@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -32,11 +34,11 @@ attribute [local irreducible] invokeSite PacketEncode.reference IDSign.reference
 
 open Crypto.ARM64.Imported (caller_region_contains_offset read8_of_cell)
 
-theorem Retains.copy {tr g} {dst : Crypto.Baseline.Region} (text : Retains s u)
+theorem Retains.copy {tr g} {dst : Crypto.Baseline.Region} (text : Retains W s u)
     (entry : Copy.X86_64.Entry g u) (run : Copy.X86_64.Completed u v tr)
     (ptr : u.regs.rdi = dst.base) (width : u.regs.rdx.toNat = dst.bytes)
-    (valid : dst.Valid) (apart : ∀ q, textByte s q → ¬dst.Contains q) :
-    Retains s v := by
+    (valid : dst.Valid) (apart : ∀ q, W q → ¬dst.Contains q) :
+    Retains W s v := by
   have moved := copy_effect entry run width
   rw [ptr] at moved
   apply text.next
@@ -48,10 +50,10 @@ theorem Retains.copy {tr g} {dst : Crypto.Baseline.Region} (text : Retains s u)
   rw [eq]
   exact caller_region_contains_offset _ valid _ hk
 
-theorem Retains.party {d tr g} (text : Retains s u) (h : TextLoans l s i)
+theorem Retains.party {d tr g} (text : Retains W s u) (h : TextLoans W l s i)
     (space : Loan i j) (site : PartyCall l s i j d u)
     (entry : Copy.X86_64.Entry g u) (run : Copy.X86_64.Completed u v tr) :
-    Retains s v := by
+    Retains W s v := by
   have dst := (Party.room space d).1
   exact text.copy (dst := d.dst i) entry run site.dst (by rw [site.len,Party.width];rfl)
     dst.1 (fun q hit seen => (h.separate q hit).held (.inr (dst.2 _ seen)))
@@ -63,8 +65,8 @@ def KdfStates.visits (w : KdfStates) (l : LinkLayout) (t : Cpu) :=
 attribute [local irreducible] Loaded Retains callVisits
 
 theorem KdfPath.loaded {K w} (a : KdfPath l K s i idx pt t w)
-    (h : TextLoans l s i) (text : Retains s t) (exit : canonical (s.rip + 593) = true) :
-    Loaded s (w.visits l t) ∧ Retains s (derivedState l w.out) := by
+    (h : TextLoans W l s i) (text : Retains W s t) (exit : canonical (s.rip + 593) = true) :
+    Loaded W s (w.visits l t) ∧ Retains W s (derivedState l w.out) := by
   have start := a.copies.start
   have parties := a.copies.copies
   have space := loan start.valid start.matched
@@ -77,7 +79,7 @@ theorem KdfPath.loaded {K w} (a : KdfPath l K s i idx pt t w)
   obtain ⟨_,_,grant,run⟩ := a.run
   have cells := run.result.outcome
   rw [parties.derive.ptr] at cells
-  have derived : Retains s w.out := by
+  have derived : Retains W s w.out := by
     apply deriveCall.next
     intro q hit
     have free := h.separate q hit

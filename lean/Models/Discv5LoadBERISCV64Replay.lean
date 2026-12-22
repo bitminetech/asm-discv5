@@ -90,7 +90,7 @@ structure LinuxBoundary (mapping : LinuxMapping) (initial : Machine)
     (currentlyEnabled .Ext_Zca).run s = .ok true s ∧
     (currentlyEnabled .Ext_Zicfilp).run s = .ok false s
   fetchRAM : ∀ s, EnvironmentSame initial s → ∀ address width,
-    (width = 2 ∨ width = 4) → Span code address width →
+    (width = 2 ∨ width = 4) → Span code address width → address.toNat % width = 0 →
     OrdinaryRead mapping s address width (.InstructionFetch ())
   inputRAM : ∀ s, EnvironmentSame initial s → ∀ address,
     input.Contains address → OrdinaryRead mapping s address 1 (.Load .Data)

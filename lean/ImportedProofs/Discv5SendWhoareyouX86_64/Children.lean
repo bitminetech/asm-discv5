@@ -87,7 +87,7 @@ theorem ctr_child {base copy ctr send cryptoBase : Val} {edges : CallWords} {s :
 
 theorem send_child {base copy ctr send : Val} {edges : CallWords} {s : Cpu}
     {grants : Discv5.SendPacket.X86_64.Grants} {actual : Nat}
-    {destination : ShellSockaddr.UDPEndpoint} {padding : Fin 32 → UInt8} {packet : ByteArray}
+    {destination : Discv5.SendPacket.Destination} {padding : Fin 32 → UInt8} {packet : ByteArray}
     (call : CallEntry .sendPacket base copy ctr send edges s)
     (ready : Discv5.SendPacket.X86_64.Entry grants actual (called s send))
     (inputs : Discv5.SendPacket.X86_64.Inputs (called s send) destination padding packet) :

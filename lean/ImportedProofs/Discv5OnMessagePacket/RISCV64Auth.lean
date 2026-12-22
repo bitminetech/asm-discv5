@@ -40,6 +40,13 @@ theorem complete_auth (env : Boundary c i) {j : Nat}
     (prior.before env.valid env.ingress.outbound) (env.host.platform.region s start.visit)
     pc ctx stored mapping read write aligned
   have seg := native_segment (c := c) (i := i) path
+    (.store ((l.slot j).base + 64#64) (i.now + 1) (by
+      apply kept_put _ .PC _ rfl
+      refine ⟨?_,rfl,rfl,rfl,rfl⟩
+      intro r hr
+      rw [Bucket.RISCV64.word_regs]
+      exact (kept_put (advance_kept (advance_kept (.refl _) _ .x5 _ rfl) _ .x5 _ rfl) .nextPC _ rfl).registers r hr)
+      (by exact ⟨_,List.Mem.tail _ (List.Mem.tail _ (.head _)),rfl⟩) rfl)
   have ready := Progress.advance (more := [.native ((route linked l initial).call .dispatch),
     .dispatch j,.native (route linked l initial).joinHandler,.native (route linked l initial).leave])
     start seg change.saved (stamp_fixed p _ _)

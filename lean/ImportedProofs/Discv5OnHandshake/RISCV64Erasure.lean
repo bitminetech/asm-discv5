@@ -34,7 +34,7 @@ open private projected from ImportedProofs.Discv5OnHandshake.RISCV64KeyPair
 
 theorem raw_step (op s e t) (h : Audit c i op s e t) : Step c i op s e t := by
   cases h with
-  | native path => exact .native path rfl
+  | native path _ => exact .native path rfl
   | probe _ _ _ _ path _ _ => exact .probe path
   | decode x call _ start entry _ _ _ path _ physical _ =>
     have actual := decode_return (c := c) x call start entry path physical

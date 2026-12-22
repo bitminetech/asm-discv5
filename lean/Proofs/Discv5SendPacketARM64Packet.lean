@@ -49,7 +49,7 @@ private theorem byte_copied {m n : Memory} {a b : Address} {len i : Nat}
   have read := Option.some.inj eq
   rwa [read_at _ _ _ i within, read_at _ _ _ i within] at read
 
-theorem finish_packet {actual : Nat} {s v w t : State} {bytes : ByteArray} {destination : ShellSockaddr.UDPEndpoint} {padding : Fin 32 → UInt8}
+theorem finish_packet {actual : Nat} {s v w t : State} {bytes : ByteArray} {destination : Discv5.SendPacket.Destination} {padding : Fin 32 → UInt8}
     {idEvents copyEvents : List Discv5.Copy.ARM64.Observation}
     (entry : Entry actual s) (fits : Fits s)
     (out : w.readReg64 (.gpr 22) = (actionBytes s).base)

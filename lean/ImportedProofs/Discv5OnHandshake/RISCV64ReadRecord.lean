@@ -56,8 +56,8 @@ theorem complete_decoded (env : Boundary c i)
   have dec := Classical.choice env.decoded
   obtain ⟨path,pc,memory,kept⟩ := pos.decodeFailed
     (env.host.platform.region _ x.visit) actual
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
-  refine Block.prepend (more := decodeStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j (ENRDecode.reference 10240 i.record)) (native_segment path) ?_
+  obtain ⟨after,same⟩ := x.localStep path memory kept
+  refine Block.prepend (more := decodeStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j (ENRDecode.reference 10240 i.record)) (native_segment path (.same memory kept)) ?_
   rw [decode_branch] at pc
   by_cases ok : value = 0
   · obtain ⟨r,good,pub,_⟩ := matched.decoded dec result ok

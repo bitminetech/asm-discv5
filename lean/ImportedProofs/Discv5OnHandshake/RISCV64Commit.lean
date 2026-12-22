@@ -50,6 +50,13 @@ theorem complete_consume (env : Boundary c i)
     (env.host.platform.region _ x.visit) (env.host.markerMap j bound)
     (env.host.consume t q j x.visit bound pos)
   have seg := native_segment (c := c) (i := i) path
+    (.store ((challengeSlot l j).base + 64#64) 0 (by
+      apply kept_put _ .PC _ rfl
+      refine ⟨?_,rfl,rfl,rfl,rfl⟩
+      intro r hr
+      rw [Bucket.RISCV64.word_regs]
+      exact (kept_put (.refl _) .nextPC _ rfl).registers r hr)
+      (by exact ⟨_,List.Mem.head _,rfl⟩) rfl)
   have y := Progress.advance (more := .native (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).route :: (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).deliver src)
     x seg (cleared.saved env.valid bound) (by
       simp (disch := decide) only [fixedRegs,consumeState,storedWord,word_regs,read_put_other])

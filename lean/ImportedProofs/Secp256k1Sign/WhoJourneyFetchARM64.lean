@@ -53,7 +53,7 @@ theorem Performed.fetches (run : Performed l K s i code z) (h : Resources l K s 
     (g : TextAccess l s i code) : Fetches l s i z := by
   refine ⟨run.order,?_⟩
   intro w hit
-  obtain ⟨pc,installed⟩ := run.located h g w hit
-  exact ⟨pc,fun pair mem => installed.fetch w.1 mem⟩
+  obtain ⟨pc,installed⟩ := run.located h ⟨g.toTextLoans,g.toSendSeparate,g.loan⟩ (fun _ ok => .inl ok) w hit
+  exact ⟨pc,fun pair mem => (installed.installed g.image).fetch w.1 mem⟩
 
 end Discv5.OnWhoareyou.ARM64

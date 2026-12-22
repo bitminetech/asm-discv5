@@ -56,6 +56,6 @@ def AuthStates.safe (w : AuthStates) (l : LinkLayout) (H : AuthPlan) (s : State)
 theorem AuthPath.safe {w} (h : AuthPath l H s i j pt keys t w) :
     w.safe l H s i t := by
   obtain ⟨scope,a,_,_,grant,run,_⟩ := h.call
-  exact ⟨scope,a,grant,run.access⟩
+  exact ⟨scope,a,grant.1,run.access⟩
 
 end Discv5.OnWhoareyou.ARM64

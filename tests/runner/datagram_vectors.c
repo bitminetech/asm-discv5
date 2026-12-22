@@ -43,14 +43,14 @@ static void start(struct context *ctx, const byte *id) {
 static int check(void) {
     const byte *p = cases;
     unsigned seen = 0;
-    for (unsigned k = 0; k < 16; k++, p += 3776) {
+    for (unsigned k = 0; k < 32; k++, p += 3776) {
         const byte *id = p+8, *from = id+32, *event = from+32;
         const byte *in = event+1336, *header = in+1304;
         start(&actual, id);
         start(&expected, id);
         discv5_on_datagram(actual.scratch, event);
-        if (!same(actual.scratch+32, from, 32)) return 10*k+1;
-        if (!same(actual.scratch+8080, in, 1304)) return 10*k+2;
+        if (!same(actual.scratch+32, from, 32)) return 7*k+1;
+        if (!same(actual.scratch+8080, in, 1304)) return 7*k+2;
         /* Invoke the real child with scratch prepared from the Lean decode. */
         byte *s = expected.scratch;
         copy(s+32, from, 32);
@@ -59,21 +59,21 @@ static int check(void) {
             copy(s+136, header, 1064);
             put(s+5472, 1304);
             put(s+5480, 24);
-            if (!same(actual.scratch+136, header, 1064)) return 10*k+3;
+            if (!same(actual.scratch+136, header, 1064)) return 7*k+3;
         }
         switch (*p) {
         case 0: discv5_on_message_packet(s); break;
         case 1: discv5_on_whoareyou(s); break;
         case 2: discv5_on_handshake(s); break;
         case 3: break;
-        default: return 201;
+        default: return 250;
         }
         seen |= 1u << *p;
-        if (!same(actual.state, expected.state, sizeof actual.state)) return 10*k+4;
-        if (!same(actual.actions, expected.actions, sizeof actual.actions)) return 10*k+5;
-        if (!same(actual.scratch+5472, s+5472, 1304)) return 10*k+6;
+        if (!same(actual.state, expected.state, sizeof actual.state)) return 7*k+4;
+        if (!same(actual.actions, expected.actions, sizeof actual.actions)) return 7*k+5;
+        if (!same(actual.scratch+5472, s+5472, 1304)) return 7*k+6;
     }
-    return p == stop && seen == 15 ? 0 : 202;
+    return p == stop && seen == 15 ? 0 : 251;
 }
 #ifdef __x86_64__
 __attribute__((force_align_arg_pointer))

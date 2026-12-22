@@ -99,7 +99,7 @@ theorem linked_send {binary : Binary} {base : Addr} {s : CPU}
     {layout : TranslatedMemory} {before child : RegisterMachine}
     (linked : LinkedCall binary base .sendPacket s layout before child)
     {p : Discv5.Bucket.RISCV64.Placement} {actual : Nat}
-    {destination : ShellSockaddr.UDPEndpoint} {padding : Fin 32 → UInt8} {packet : ByteArray}
+    {destination : Discv5.SendPacket.Destination} {padding : Fin 32 → UInt8} {packet : ByteArray}
     (entry : Discv5.SendPacket.RISCV64.Entry p actual child (Callee.sendPacket.target binary base))
     (inputs : Discv5.SendPacket.RISCV64.Inputs p child destination padding packet) :
     ∃ out events, Discv5.SendPacket.RISCV64.Completed (Callee.sendPacket.target binary base) child out events ∧

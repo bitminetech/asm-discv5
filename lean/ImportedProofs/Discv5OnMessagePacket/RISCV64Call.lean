@@ -44,7 +44,7 @@ theorem call_packet {p : Placement} {base stop : Address} {s : Machine} {l : Lay
     BodyReplay base stop s (callTrace base port) t ∧
     AtChild base l slot port t ∧
     Intact l (ramView p s) (ramView p t) ∧
-    SameBytes (ramView p s) (ramView p t) (OnMessagePacket.saves l) ∧ Kept s t := by
+    SameBytes (ramView p s) (ramView p t) (OnMessagePacket.saves l) ∧ Kept s t ∧ t.mem = s.mem := by
   obtain ⟨path,placed,head,ret,mem,kept⟩ := invoke region port pc args target
   have aligned := child_alignment v
   simp only [Layout.linkBytes,PacketEncode.Frame.linkSize,arch] at aligned
@@ -53,7 +53,7 @@ theorem call_packet {p : Placement} {base stop : Address} {s : Machine} {l : Lay
     cases port <;> simp (disch := decide) only [callState,launch,prepare,called,
       sessionArgsState,decryptArgsState,dispatchArgsState,probeArgsState,allocateArgsState,
       createArgsState,sendArgsState,advance_other,read_put_other]
-  refine ⟨path,⟨placed,head,ret,ptr.trans (sp.trans (congrArg some eq)),aligned⟩,?_,?_,kept⟩
+  refine ⟨path,⟨placed,head,ret,ptr.trans (sp.trans (congrArg some eq)),aligned⟩,?_,?_,kept,mem⟩
   · intro q _
     exact congrArg (fun z => Option.getD (z[(p.physical q).toNat]?) 0) mem
   · refine ⟨(saves_inside v).1,fun q _ => ?_⟩

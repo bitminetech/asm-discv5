@@ -53,8 +53,8 @@ theorem complete_probe {q : Pointers} (env : Boundary c i)
     Done c i (.native (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).miss :: probeStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i (probe i).selected) s (Result c i) := by
   obtain ⟨path,pc,memory,kept⟩ := pos.miss
     (env.host.platform.region _ x.visit) actual
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
-  refine Block.prepend (more := probeStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i (probe i).selected) (native_segment path) ?_
+  obtain ⟨after,same⟩ := x.localStep path memory kept
+  refine Block.prepend (more := probeStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i (probe i).selected) (native_segment path (.same memory kept)) ?_
   rw [challenge_branch env.valid] at pc
   by_cases miss : choice l (probe i) = 0
   · have failed := probe_miss env.valid miss

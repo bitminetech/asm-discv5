@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -34,8 +36,8 @@ attribute [local irreducible] invokeSite PacketEncode.reference IDSign.reference
 open Discv5.RequestMessage.X86_64 (stack nested temporary output source destination)
 
 theorem MessagePath.loaded {P tr} (a : MessagePath l P s i idx pt keys sig code t v tr)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (callVisits l .message t) ∧ Retains s v := by
+    (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (callVisits l .message t) ∧ Retains W s v := by
   have start := a.start
   have valid := start.ready.kept.valid
   obtain ⟨first,call⟩ := (plain_message l).loaded start.ready.pc start.ready.active.stack start.ready.active.live h text
@@ -64,8 +66,8 @@ theorem MessagePath.loaded {P tr} (a : MessagePath l P s i idx pt keys sig code 
 open Crypto.X86_64 (byteView_write64)
 
 theorem AfterMessage.loaded {tr} (x : AfterMessage l s i j pt keys sig t v tr)
-    (h : TextLoans l s i) (text : Retains s v) :
-    Loaded s (callVisits l .encode v) ∧ Retains s (invokeSite l .encode v) := by
+    (h : TextLoans W l s i) (text : Retains W s v) :
+    Loaded W s (callVisits l .encode v) ∧ Retains W s (invokeSite l .encode v) := by
   obtain ⟨pc,live,_,mem,sp,_⟩ := prepare_encode v x.active.live
   rw [show v.regs.get .r15 = _ from x.active.work] at mem
   have pos : (execute encodeArgs v).rip = s.rip + 520 := by rw [pc,x.pc,BitVec.add_assoc];rfl

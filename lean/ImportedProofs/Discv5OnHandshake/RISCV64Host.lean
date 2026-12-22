@@ -67,7 +67,7 @@ structure Host (c : Driver p linked l code d b initial) (i : Input) : Prop where
     ∃ text, NodeFind.RISCV64.RequestEndHost text p s (childPC (MessageDecrypt.RISCV64.handshakeAddress linked) (targetChild .node)) ∧
       ∀ a, text a → ¬l.stack.Contains a
   signature : ∀ s q, Visited c i s → AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q .verify s →
-    ∃ cpu, Nonempty (IDVerify.RISCV64.SignatureHost l p c.signature s cpu)
+    ∃ cpu, ∃ h : IDVerify.RISCV64.SignatureHost l p c.signature s cpu, h.ordinary = c.signatureRAM s
   copy : ∀ s q (side : Party), Visited c i s → AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q side.port s →
     CopyHost (MessageDecrypt.RISCV64.handshakeAddress linked) l side (copyMap p) s
   keys : ∀ s q, Visited c i s → AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q .derive s →

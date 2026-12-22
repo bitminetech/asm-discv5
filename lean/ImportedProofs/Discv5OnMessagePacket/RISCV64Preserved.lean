@@ -55,10 +55,10 @@ theorem finish_packet {p : Placement} {base : Address} {initial s : Machine} {l 
     (fixed : fixedRegs s = fixedRegs initial)
     (host : ExitHost p initial s base) :
     ∃ t, BodyReplay base (link initial) s (exitTrace initial base) t ∧
-      t.mem = s.mem ∧ t.regs.get? .x10 = s.regs.get? .x10 ∧ OnPing.RISCV64.Returned initial t := by
+      Frame p s t ∧ t.mem = s.mem ∧ t.regs.get? .x10 = s.regs.get? .x10 ∧ OnPing.RISCV64.Returned initial t := by
   obtain ⟨t,path,frame,mem,pc',ret,sp',saved⟩ :=
     leave_packet valid arch origin entry distinct pc sp keep host
-  exact ⟨t,path,mem,ret,pc',sp',saved,
+  exact ⟨t,path,frame,mem,ret,pc',sp',saved,
     (frame_fixed frame).trans fixed⟩
 
 end Discv5.OnMessagePacket.RISCV64

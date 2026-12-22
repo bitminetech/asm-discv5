@@ -64,7 +64,7 @@ theorem Performed.fetches {exec} (run : Performed l K owner s i code z)
     (image : Installed l exec s.rip s) : Fetches l exec s i z := by
   refine ⟨run.order,?_⟩
   intro w hit
-  obtain ⟨pc,retained⟩ := run.loaded h g loan w hit
+  obtain ⟨pc,retained⟩ := run.loaded h g loan (fun _ ok => .inl ok) w hit
   exact ⟨pc,fun pair mem => (retained.installed image).fetch w.1 mem⟩
 
 end Discv5.OnWhoareyou.X86_64

@@ -10,6 +10,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 650000
 
@@ -27,11 +29,11 @@ open Discv5.SendMessage (Within)
 open Discv5.Copy.ARM64 (destination size)
 open Crypto.Baseline (Region)
 
-theorem Retains.copy {tr} {dst : Region} (text : Retains s u)
+theorem Retains.copy {tr} {dst : Region} (text : Retains W s u)
     (entry : Copy.ARM64.Entry u) (run : Copy.ARM64.Completed u v tr)
     (ptr : destination u = dst.base) (width : size u = dst.bytes)
-    (valid : dst.Valid) (apart : ∀ q, textByte s q → ¬dst.Contains q) :
-    Retains s v := by
+    (valid : dst.Valid) (apart : ∀ q, W q → ¬dst.Contains q) :
+    Retains W s v := by
   apply text.next
   intro q hit
   apply (_root_.ARM64.discv5_copy.equal.memorySafety u v tr entry run).2.1
@@ -42,10 +44,10 @@ theorem Retains.copy {tr} {dst : Region} (text : Retains s u)
   rw [eq]
   exact caller_region_contains_offset _ valid _ hn
 
-theorem Retains.party {d tr} (text : Retains s u) (h : TextLoans l s i)
+theorem Retains.party {d tr} (text : Retains W s u) (h : TextLoans W l s i)
     (space : Loan i j) (site : PartyCall l s i j d u)
     (entry : Copy.ARM64.Entry u) (run : Copy.ARM64.Completed u v tr) :
-    Retains s v := by
+    Retains W s v := by
   have dst := (Party.room space d).1
   exact text.copy (dst := d.dst i) entry run site.dst (site.len.trans (Party.width i d).symm)
     dst.1 (fun q hit seen => (h.separate q hit).held (.inr (dst.2 _ seen)))
@@ -57,8 +59,8 @@ def KdfStates.visits (w : KdfStates) (l : LinkLayout) (t : State) :=
 attribute [local irreducible] Loaded Retains enter
 
 theorem KdfPath.loaded {K w} (a : KdfPath l K s i idx pt t w)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (w.visits l t) ∧ Retains s (derivedState l w.out) := by
+    (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (w.visits l t) ∧ Retains W s (derivedState l w.out) := by
   have start := a.copies.start
   have parties := a.copies.copies
   have space := loan start.valid start.matched
@@ -70,7 +72,7 @@ theorem KdfPath.loaded {K w} (a : KdfPath l K s i idx pt t w)
   obtain ⟨_,grant,run⟩ := a.run
   have cells := run.result.outcome
   rw [parties.derive.ptr] at cells
-  have derived : Retains s w.out := by
+  have derived : Retains W s w.out := by
     apply deriveCall.next
     intro q hit
     have free := h.separate q hit

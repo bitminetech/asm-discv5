@@ -37,7 +37,7 @@ theorem packet_complete (env : Boundary c i) :
   have loader := env.host.platform
   obtain ⟨path,pc,sp,arg,frame⟩ := begin_packet env.valid env.arch loader.origin
     loader.entry loader.work (fun q h b hb => loader.unique q (.inl h) b (.inl hb))
-  have first := native_segment (c := c) (i := i) path
+  have first := native_segment (c := c) (i := i) path (.save (setup loader.entry).2)
   have start : Reached c i ((route linked l initial).parts i) initial := ⟨[],[],rfl,.nil _⟩
   have head : Positioned c i (.session :: .native (route linked l initial).key :: rest) 0 .session
       (pushState p initial (MessageDecrypt.RISCV64.callerAddress linked) 13) :=
@@ -54,9 +54,9 @@ theorem packet_complete (env : Boundary c i) :
   obtain ⟨jump,next,stay,result⟩ := after_session
     (loader.region _ ready.visit) back.pc
     back.ctx value
-  obtain ⟨progress,memory⟩ := ready.localStep jump stay.memory (kept_fixed stay.kept)
+  obtain ⟨progress,memory⟩ := ready.localStep jump stay.memory stay.kept
   apply Block.prepend (more := rest)
-    (first.append (launch.append (check.append (native_segment jump))))
+    (first.append (launch.append (check.append (native_segment jump (.same stay.memory stay.kept)))))
   unfold rest at progress ⊢
   have branch : located l i = 0#64 ↔ session i = none := env.peer.branch env.valid
   cases hit : session i with

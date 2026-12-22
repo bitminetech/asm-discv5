@@ -58,6 +58,6 @@ def AuthStates.safe (w : AuthStates) (l : LinkLayout) (H : AuthPlan) (s : Cpu) (
 theorem AuthPath.safe {w} (h : AuthPath l H s i j pt keys t w) :
     w.safe l H s i t := by
   obtain ⟨c,_,_,eq,grant,sch,_⟩ := h.call
-  exact ⟨c,eq,grant,sch.1.access⟩
+  exact ⟨c,eq,grant.1,sch.1.access⟩
 
 end Discv5.OnWhoareyou.X86_64

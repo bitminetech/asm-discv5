@@ -10,6 +10,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 3700000
 
@@ -29,9 +31,9 @@ open Bucket.ARM64 (write64_bytes)
 theorem NonceStart.located {out : PacketEncode.Output} {tr}
     (a : NonceStart l s i idx keys out u) (entry : Entry u) (run : Completed u v tr)
     (stamp : StampAccess v) (valid : i.layout.Valid i.send)
-    (h : TextLoans l s i) (text : Installed l s.pc u) :
-    Located l s (enter l .resend v) ∧ Installed l s.pc (invokeSite l .resend v) := by
-  have copied : Installed l s.pc v := by
+    (h : TextLoans W l s i) (text : ReadableFrame W s u) :
+    Located W s (enter l .resend v) ∧ ReadableFrame W s (invokeSite l .resend v) := by
+  have copied : ReadableFrame W s v := by
     apply text.cells
     intro q hit
     apply (_root_.ARM64.discv5_copy.equal.memorySafety _ _ _ entry run).2.1
@@ -43,7 +45,7 @@ theorem NonceStart.located {out : PacketEncode.Output} {tr}
   obtain ⟨pc,_,mem,_⟩ := prepare_resend v stamp.access0 stamp.access1 stamp.access2
   rw [active.slot,active.work] at mem
   have pos : (runDecoded resendArgs v).pc = s.pc + 552 := by rw [pc,ip,BitVec.add_assoc]; rfl
-  have saved : Installed l s.pc (runDecoded resendArgs v) := by
+  have saved : ReadableFrame W s (runDecoded resendArgs v) := by
     apply copied.cells
     intro q hit
     change (runDecoded resendArgs v).mem = stamped i idx.val v.mem at mem

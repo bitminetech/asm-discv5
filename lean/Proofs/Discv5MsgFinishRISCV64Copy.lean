@@ -149,7 +149,7 @@ theorem copy_entry {p : Placement} {s u : Machine} {base : Address} (entry : Ent
     exact {
       user := (frame.stable.1.registers .cur_privilege rfl).trans entry.platform.user
       profile := fun t k => entry.platform.profile t (frame.stable.1.trans (from_copy_kept k))
-      fetchRAM := fun t k r a w width span =>
+      fetchRAM := fun t k r a w width span _ =>
         read_at_view (a := view p t) (b := Copy.RISCV64.codeView (layout p) t) rfl
           (entry.platform.fetchRam t (stable t k r) a w width (.inr (.inr span)))
       inputRAM := fun t k r a span =>

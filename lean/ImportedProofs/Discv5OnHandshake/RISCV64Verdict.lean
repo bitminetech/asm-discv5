@@ -66,9 +66,9 @@ theorem complete_verdict {valid : Bool}
     (env.host.platform.region _ x.visit) read
     (by rw [work]; exact fun t h e => (env.host.reads _ x.visit t h e).2)
   rw [show q.work + 11016 = l.scratch.base + 11016 by rw [work]] at path
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
+  obtain ⟨after,same⟩ := x.localStep path memory kept
   refine Block.prepend (more := if valid then (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).derive i j src else (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).exit)
-    (native_segment path) ?_
+    (native_segment path (.same memory kept)) ?_
   cases valid with
   | false =>
     rw [if_neg (by decide)] at after ⊢

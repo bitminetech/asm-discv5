@@ -63,12 +63,12 @@ theorem Progress.advance (x : Progress c i (ops ++ more) s) (block : Segment c i
 
 theorem Progress.localStep {ys} (x : Progress c i (.native ys :: more) s)
     (path : BodyReplay (MessageDecrypt.RISCV64.callerAddress linked) (link initial) s ys t)
-    (memory : t.mem = s.mem) (fixed : fixedRegs t = fixedRegs s) :
+    (memory : t.mem = s.mem) (kept : Kept s t) :
     Progress c i more t ∧ (ramView p t) = (ramView p s) := by
   have same : (ramView p t) = (ramView p s) := by
     simp only [ramView,view,memory]
-  exact ⟨⟨Reached.advance (ops := [.native ys]) x.reached (native_segment path),
-    same.symm ▸ x.saves,fixed.trans x.fixed⟩,same⟩
+  exact ⟨⟨Reached.advance (ops := [.native ys]) x.reached (native_segment path (.same memory kept)),
+    same.symm ▸ x.saves,(OnMessagePacket.RISCV64.kept_fixed kept).trans x.fixed⟩,same⟩
 
 structure Positioned (c : Driver p linked l code d b initial) (i : Input)
     (ops : List (Part Access)) (slot : Word) (port : Port) (s : Machine) : Prop where
@@ -94,9 +94,9 @@ theorem Positioned.invoke (x : Positioned c i ops slot port s)
     (v : l.Valid d) (arch : l.isa = .riscv64) (host : Platform c i) :
     ∃ t, Segment c i [.native ((route linked l initial).call port)] s t ∧
       Progress c i ops t ∧ AtChild (MessageDecrypt.RISCV64.callerAddress linked) l slot port t ∧ Intact l (ramView p s) (ramView p t) := by
-  obtain ⟨path,start,data,save,kept⟩ :=
+  obtain ⟨path,start,data,save,kept,mem⟩ :=
     call_packet v arch (host.region _ x.progress.visit) x.pc x.sp x.args (host.target _)
-  have seg := native_segment (c := c) (i := i) path
+  have seg := native_segment (c := c) (i := i) path (.same mem kept)
   exact ⟨_,seg,Progress.advance x.progress seg save (kept_fixed kept),start,data⟩
 
 end Discv5.OnMessagePacket.RISCV64

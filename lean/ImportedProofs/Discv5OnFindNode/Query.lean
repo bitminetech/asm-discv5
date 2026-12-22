@@ -9,7 +9,6 @@ open EthLib.Serialization.Rlp (Item)
 open Reference.MsgField (subtreeRecords childrenRecords recordAddress)
 open NodesSend (Request Record)
 open SendMessage (Word Layout)
-open ShellSockaddr (UDPEndpoint)
 
 set_option maxRecDepth 24000
 set_option maxHeartbeats 2400000
@@ -54,7 +53,7 @@ structure Input where
   query : Query
   table : Table
   id : NodesSend.Id
-  source : UDPEndpoint
+  source : SendPacket.Destination
   record : Selector → Item
   encoding : Selector → ByteArray
 

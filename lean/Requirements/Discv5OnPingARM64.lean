@@ -18,7 +18,7 @@ def requirements : Requirements where
     | none => Table.status initial.mem l d = 0#64 ∧ Reply.Stable l initial.mem v.mem
     | some _ => Table.status initial.mem l d ≠ 0#64 ∧
       SendMessage.Functional l i initial.mem v.mem ∧
-      (message r).encode.map MsgFinish.nativeBytes = .ok (MsgFinish.nativeBytes i.plaintext)
+      Encoded r i
   abi := ∀ l i r d code (c : SendMessage.ARM64.Context l i (Reply.loan l (loan l code))) initial,
     Entry r d c initial → ∀ e v, Execution c initial e v → Returned initial v
   memorySafety := Links ∧ (∀ l i r d code (c : SendMessage.ARM64.Context l i (Reply.loan l (loan l code))) initial,

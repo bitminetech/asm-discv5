@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -29,11 +31,11 @@ open Discv5.SendMessage (Within)
 open Crypto.ARM64.Imported (caller_region_contains_offset)
 
 theorem Retains.random {base sha d auth tr} {site : Sample}
-    (text : Retains s u) (h : TextLoans l s i) (valid : i.layout.Valid i.send)
+    (text : Retains W s u) (h : TextLoans W l s i) (valid : i.layout.Valid i.send)
     (stack : Within (Reseed.X86_64.privateStack u) i.layout.stack)
     (src : u.regs.get .rdi = i.layout.state) (dst : output u = site.region i)
     (grant : Random.X86_64.Entry base sha d u auth)
-    (run : Random.X86_64.Completed base sha d auth u v tr) : Retains s v := by
+    (run : Random.X86_64.Completed base sha d auth u v tr) : Retains W s v := by
   have keep := (_root_.X86_64.discv5_random.equal.memorySafety _ _ _ _ _ _ _ grant run).1
   have count : countState u = i.layout.cursor := by unfold countState; rw [src]; rfl
   apply text.next
@@ -44,7 +46,7 @@ theorem Retains.random {base sha d auth tr} {site : Sample}
 
 theorem Taken.text {site off sha d auth tr}
     (r : Taken l s i j site off sha d auth u v tr)
-    (h : TextLoans l s i) (text : Retains s u) : Retains s v :=
+    (h : TextLoans W l s i) (text : Retains W s u) : Retains W s v :=
   text.random h r.start.kept.valid r.start.sub r.start.call.source r.start.call.dest
     r.start.grant r.run.1
 
@@ -52,8 +54,8 @@ def keyVisits (l : LinkLayout) (s : Cpu) (i : Input) (t u v : Cpu) : Visits :=
   searchVisits l s i t ++ callVisits l .drawKey (dispatch l i t) ++ callVisits l .publicKey u ++ [(.test .key,v)]
 
 theorem Gate.loaded (x : Gate s i t) (wait : waiting i = some j)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (callVisits l .drawKey t) ∧ Retains s (drawEntry l t) := by
+    (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (callVisits l .drawKey t) ∧ Retains W s (drawEntry l t) := by
   have ip : t.rip = s.rip + 51 := by rw [x.pc,wait];rfl
   obtain ⟨pc,_,_,mem,_⟩ := draw_key t x.live
   have pos : (execute (drawArgs .key) t).rip = s.rip + 77 := by rw [pc,ip,BitVec.add_assoc];rfl
@@ -63,9 +65,9 @@ attribute [local irreducible] Loaded Retains callVisits invokeSite
 
 theorem Checked.loaded {sha d g env tick tr ts auth}
     (x : Checked a scope auth l s i j sha d g env tick t u v xs ts tr)
-    (o : AnswerEntry a scope auth l s i j sha d g) (h : TextLoans l s i)
-    (loan : ∀ q, textByte s q → scope.protected q ∧ ¬auth.writable q) :
-    Loaded s (keyVisits l s i t u v) ∧ Retains s (testedKey l v) := by
+    (o : AnswerEntry a scope auth l s i j sha d g) (h : TextLoans W l s i)
+    (loan : ∀ q, W q → scope.protected q ∧ ¬auth.writable q) :
+    Loaded W s (keyVisits l s i t u v) ∧ Retains W s (testedKey l v) := by
   obtain ⟨first,found⟩ := x.arrived.loaded o.opening h
   obtain ⟨second,entry⟩ := x.arrived.gate.loaded o.wait h found
   obtain ⟨draw,call,⟨e,eq,key⟩,_⟩ := x.sampled
@@ -75,13 +77,13 @@ theorem Checked.loaded {sha d g env tick tr ts auth}
   obtain ⟨active,pc⟩ := start.site.after draw.2.2.2
   obtain ⟨ip,_,_,mem,_⟩ := public_key u active.live
   have pos : (execute publicArgs u).rip = s.rip + 96 := by rw [ip,pc,BitVec.add_assoc];rfl
-  have third : Loaded s (callVisits l .publicKey u) := enter_loaded pc drawn pos (drawn.via mem)
+  have third : Loaded W s (callVisits l .publicKey u) := enter_loaded pc drawn pos (drawn.via mem)
   have scratch := (OnWhoareyou.loan start.valid start.w).scalar
   have off : ∀ n < 32, ∀ z < 8, i.layout.scratch.base + 13096 + BitVec.ofNat 64 n ≠
       s.regs.rsp - 64 + BitVec.ofNat 64 z :=
     fun n hn => start.clear _ (.inr (scratch.2 _ (caller_region_contains_offset _ scratch.1 n hn)))
   obtain ⟨_,pushed⟩ := active.point pc draw.2.1 off start.address
-  have done : Retains s v := by
+  have done : Retains W s v := by
     apply (drawn.push h pushed).next
     intro q hit
     obtain ⟨visible,free⟩ := loan q hit

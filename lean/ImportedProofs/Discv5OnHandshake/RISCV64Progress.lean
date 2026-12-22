@@ -63,14 +63,17 @@ theorem Progress.advance (x : Progress c i (ops ++ more) s) (block : Segment c i
     (fixed : fixedRegs t = fixedRegs s) : Progress c i more t :=
   ⟨x.reached.advance block,x.saves.trans saved,fixed.trans x.fixed⟩
 
+theorem kept_fixed (keep : Kept s t) : fixedRegs t = fixedRegs s :=
+  Prod.ext (keep.registers .x3 rfl) (keep.registers .x4 rfl)
+
 theorem Progress.localStep {ys} (x : Progress c i (.native ys :: more) s)
     (path : BodyReplay (MessageDecrypt.RISCV64.handshakeAddress linked) (link initial) s ys t)
-    (memory : t.mem = s.mem) (fixed : fixedRegs t = fixedRegs s) :
+    (memory : t.mem = s.mem) (kept : Kept s t) :
     Progress c i more t ∧ (ramView p t) = (ramView p s) := by
   have same : (ramView p t) = (ramView p s) := by
     simp only [ramView,view,memory]
-  exact ⟨⟨Prefix.advance (ops := [.native ys]) x.reached (native_segment path),
-    same.symm ▸ x.saves,fixed.trans x.fixed⟩,same⟩
+  exact ⟨⟨Prefix.advance (ops := [.native ys]) x.reached (native_segment path (.same memory kept)),
+    same.symm ▸ x.saves,(kept_fixed kept).trans x.fixed⟩,same⟩
 
 structure Awaiting (c : Driver p linked l code d b initial) (i : Input)
     (ops : List (Part Access)) (q : Pointers) (port : Port) (s : Machine) : Prop where
@@ -92,16 +95,13 @@ structure Platform (c : Driver p linked l code d b initial) (i : Input) : Prop w
   exit : ∀ s, Visited c i s → s.regs.get? .PC = some ((MessageDecrypt.RISCV64.handshakeAddress linked) + 384#64) →
     ExitHost p initial s (MessageDecrypt.RISCV64.handshakeAddress linked)
 
-theorem kept_fixed (keep : Kept s t) : fixedRegs t = fixedRegs s :=
-  Prod.ext (keep.registers .x3 rfl) (keep.registers .x4 rfl)
-
 theorem Awaiting.invoke (x : Awaiting c i ops q port s)
     (v : l.Valid d) (arch : l.isa = .riscv64) (host : Platform c i) :
     ∃ t, Segment c i [.native ((plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).call port)] s t ∧
       Progress c i ops t ∧ AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q port t ∧ Intact l (ramView p s) (ramView p t) := by
-  obtain ⟨path,start,data,save,kept⟩ :=
+  obtain ⟨path,start,data,save,kept,mem⟩ :=
     call_handshake v arch (host.region _ x.progress.visit) x.pc x.sp x.args (host.target _)
-  have seg := native_segment (c := c) (i := i) path
+  have seg := native_segment (c := c) (i := i) path (.same mem kept)
   exact ⟨_,seg,Progress.advance x.progress seg save (kept_fixed kept),start,data⟩
 
 end Discv5.OnHandshake.RISCV64

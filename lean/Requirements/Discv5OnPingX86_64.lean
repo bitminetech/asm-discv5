@@ -19,7 +19,7 @@ def requirements : Requirements where
     | none => Table.status (byteView initial.mem) l d = 0#64 ∧ Reply.Stable l (byteView initial.mem) (byteView v.mem)
     | some _ => Table.status (byteView initial.mem) l d ≠ 0#64 ∧
       SendMessage.Functional l i (byteView initial.mem) (byteView v.mem) ∧
-      (message r).encode.map MsgFinish.nativeBytes = .ok (MsgFinish.nativeBytes i.plaintext)
+      Encoded r i
   abi := ∀ auth l i r d code (c : SendMessage.X86_64.Context l i (Reply.loan l (loan l code))) initial,
     Entry auth r d c initial → ∀ e v, Execution c initial e v → Returned initial v
   memorySafety := Links ∧ (∀ auth l i r d code (c : SendMessage.X86_64.Context l i (Reply.loan l (loan l code))) initial,

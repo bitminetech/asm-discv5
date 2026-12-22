@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -37,8 +39,9 @@ def AuthStates.visits (w : AuthStates) (l : LinkLayout) (t : Cpu) :=
   callVisits l .sign t ++ [(.test .signed,w.out)]
 
 theorem AuthPath.loaded {H w} (a : AuthPath l H s i idx pt keys t w)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (w.visits l t) ∧ Retains s (signedState l w.out) := by
+    (h : TextLoans W l s i) (text : Retains W s t)
+    (protectedBytes : ∀ q, W q → textByte s q ∨ H.caller q) :
+    Loaded W s (w.visits l t) ∧ Retains W s (signedState l w.out) := by
   obtain ⟨stage,entered⟩ := (plain_sign l).loaded a.site.ip a.before.active.stack a.before.active.live h text
   obtain ⟨_,_,_,eq,grant,_,_,post⟩ := a.call
   rw [eq] at grant post
@@ -49,16 +52,18 @@ theorem AuthPath.loaded {H w} (a : AuthPath l H s i idx pt keys t w)
   have output : IDSign.X86_64.output (invokeSite l .sign t) = signatureArea i := by
     rw [IDSign.X86_64.output,a.site.call.args.output]
     rfl
-  have done : Retains s w.out := by
+  have done : Retains W s w.out := by
     apply entered.next
     intro q hit
     have free := h.separate q hit
-    obtain ⟨b,hb,rfl⟩ := hit
-    apply post.frame _ (grant.text b hb)
-    · exact fun stack => free.stack (grant.stack.2 _ stack)
+    apply post.frame q
+    · rcases protectedBytes q hit with ⟨b,hb,rfl⟩ | outer
+      · exact grant.1.text b hb
+      · exact grant.2 q outer
+    · exact fun stack => free.stack (grant.1.stack.2 _ stack)
     · rw [output]
       exact fun sign => free.held (.inr (area.2 _ sign))
   exact ⟨stage.append (Loaded.single (b := .test .signed) (post.pc.trans a.site.call.back) done),
-    done.via (Sign.branch a.site.call.args post l s.rip a.site.call.back grant.exit).2.2.2.2.1⟩
+    done.via (Sign.branch a.site.call.args post l s.rip a.site.call.back grant.1.exit).2.2.2.2.1⟩
 
 end Discv5.OnWhoareyou.X86_64

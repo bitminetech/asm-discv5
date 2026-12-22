@@ -53,8 +53,8 @@ theorem complete_peer {result : Option Nat}
     Done c i (.native (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).lookup :: peerStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j result) s (Result c i) := by
   obtain ⟨path,pc,memory,kept⟩ := pos.noPeer
     (env.host.platform.region _ x.visit) actual
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
-  refine Block.prepend (more := peerStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j result) (native_segment path) ?_
+  obtain ⟨after,same⟩ := x.localStep path memory kept
+  refine Block.prepend (more := peerStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j result) (native_segment path (.same memory kept)) ?_
   have target := cached_branch (i := i) env.valid
   rw [choice] at target
   rw [target] at pc
@@ -75,12 +75,12 @@ theorem complete_peer {result : Option Nat}
     obtain ⟨prep,site,mem,held⟩ := pc.fromCache
       (env.host.platform.region _ after.visit) arg
     have looked : Progress c i (.native (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).cached :: (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).verify i j (.cached k)) _ := after
-    obtain ⟨entered,eq⟩ := looked.localStep prep mem (kept_fixed held)
+    obtain ⟨entered,eq⟩ := looked.localStep prep mem held
     have next := eq.trans same
     rw [← next] at prior selected
     have done := complete_verify (j := j) (src := .cached k) env entered site
       work state slot (congrArg (· + 32) member) flag prior selected
-    have full := Block.prepend (native_segment (c := c) (i := i) prep) done
+    have full := Block.prepend (native_segment (c := c) (i := i) prep (.same mem held)) done
     exact full
 
 theorem complete_table (env : Boundary c i)

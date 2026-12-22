@@ -13,7 +13,7 @@ variable {initial s t : State} {op : Instr} {a q : Address}
 theorem instruction_index {b pc : Address} {n : Nat}
     (start : b.toNat % 4 = 0) (aligned : pc.toNat % 4 = 0)
     (hit : (⟨b,4*n⟩ : Region).Contains pc) :
-    ∃ i : Fin n, pc = b+BitVec.ofNat 64 (4*i.val) := by
+    ∃ i : Fin n, pc = b+BitVec.ofNat 64 (4 * i.val) := by
   change b.toNat ≤ pc.toNat ∧ pc.toNat < b.toNat + 4*n at hit
   refine ⟨⟨(pc.toNat-b.toNat)/4,by omega⟩,?_⟩
   apply BitVec.eq_of_toNat_eq

@@ -52,9 +52,9 @@ theorem complete_tag (env : Boundary c i)
   have dec := Classical.choice env.decoded
   obtain ⟨path,pc,memory,kept⟩ := pos.badTag
     (env.host.platform.region _ x.visit) actual
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
+  obtain ⟨after,same⟩ := x.localStep path memory kept
   have pending := prior.advance env.valid (Unchanged.after_open env.valid frame)
-  refine Block.prepend (more := (match (attempt i k).2 with | some _ => (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).install j src | none => (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).exit)) (native_segment path) ?_
+  refine Block.prepend (more := (match (attempt i k).2 with | some _ => (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).install j src | none => (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).exit)) (native_segment path (.same memory kept)) ?_
   by_cases ok : value = 0
   · have success := answer.ok.mp ok
     rw [opened dec success] at after ⊢

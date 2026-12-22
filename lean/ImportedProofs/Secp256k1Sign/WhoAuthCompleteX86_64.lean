@@ -49,7 +49,7 @@ theorem AfterDerive.authenticate (x : AfterDerive s i j.val pt t)
   rw [← eq] at a
   rw [← eq'] at b
   obtain ⟨A,B,tr,run,run',platform,platform',ret,ret',afterA,afterB,site,checked,_⟩ :=
-    AtSign.pair (c := c) (d := d) a b grant grant' pc sp pub.toSigningPublic
+    AtSign.pair (c := c) (d := d) a b grant.1 grant'.1 pc sp pub.toSigningPublic
       (le.environment c) (re.environment d) le.tick re.tick
   let U : AuthStates := ⟨tr,A⟩
   let V : AuthStates := ⟨tr,B⟩

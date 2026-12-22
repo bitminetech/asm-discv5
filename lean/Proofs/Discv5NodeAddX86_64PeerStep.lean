@@ -428,17 +428,26 @@ theorem native_step_peer {s t : Cpu} {a : Val} {b : BitVec 8} {i : Instr}
     BytePatch (step i s) (step i t) a b :=
   native_step_peer_agreed patch live clear supported (patch_agrees patch reads) writes
 
+private theorem self_patch (s : Cpu) (a : Val) : BytePatch s s a (s.mem.read a) := by
+  refine ⟨rfl, ?_⟩
+  intro p
+  by_cases hit : p = a
+  · subst p; simp
+  · exact (Mem.read_write_ne _ _ _ _ hit).symm
+
+theorem ordinary_step_write_frame {s : Cpu} {i : Instr} {a : Val}
+    (live : s.ms = none) (ordinary : platformOrdinary i.op = true)
+    (supported : accessSupported i.op = true)
+    (writes : ∀ p n, (observe s i).write = some (p,n) → ∀ j < n, a ≠ p + BitVec.ofNat 64 j) :
+    (step i s).mem.read a = s.mem.read a := by
+  have final := ordinary_step_peer (self_patch s a) live ordinary supported (fun _ _ _ _ _ => rfl) writes
+  simpa using final.2 a
+
 theorem native_step_write_frame {s : Cpu} {i : Instr} {a : Val}
     (live : s.ms = none) (clear : s.flags.df = false) (supported : platformSupported i = true)
     (writes : ∀ p n, (observe s i).write = some (p,n) → ∀ j < n, a ≠ p + BitVec.ofNat 64 j) :
     (step i s).mem.read a = s.mem.read a := by
-  have original : BytePatch s s a (s.mem.read a) := by
-    refine ⟨rfl, ?_⟩
-    intro p
-    by_cases hit : p = a
-    · subst p; simp
-    · exact (Mem.read_write_ne _ _ _ _ hit).symm
-  have final := native_step_peer_agreed original live clear supported (fun _ _ _ _ _ => rfl) writes
+  have final := native_step_peer_agreed (self_patch s a) live clear supported (fun _ _ _ _ _ => rfl) writes
   simpa using final.2 a
 
 theorem Replay.write_frame {base stop : Val} {s t : Cpu} {events : List Access} {a : Val}

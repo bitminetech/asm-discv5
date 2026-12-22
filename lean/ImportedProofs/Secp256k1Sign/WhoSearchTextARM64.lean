@@ -10,6 +10,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 3700000
 
@@ -22,12 +24,12 @@ def searchVisits (l : LinkLayout) (s : State) (i : Input) (t : State) : Visits :
   enter l .findRequest s ++ [(.test .found,t)] ++
   if (find i).isSome then [(.test .pending,runDecoded (block l (.test .found)) t)] else []
 
-theorem Arrived.loaded (a : Arrived l s i t xs) (o : Opening l s i) (h : TextLoans l s i) :
-    Loaded s (searchVisits l s i t) ∧ Retains s (dispatch l i t) := by
-  have saved (q : Address) (hit : textByte s q) :
+theorem Arrived.loaded (a : Arrived l s i t xs) (o : Opening l s i) (h : TextLoans W l s i) :
+    Loaded W s (searchVisits l s i t) ∧ Retains W s (dispatch l i t) := by
+  have saved (q : Address) (hit : W q) :
       (frameMem s 96).cells q = s.mem.cells q :=
     writeWords_outside _ _ _ 12 _ (h.separate q hit).save
-  have first : Loaded s (enter l .findRequest s) := by
+  have first : Loaded W s (enter l .findRequest s) := by
     have step := open_frame s o.start.save
     refine enter_loaded ?_ (.refl _) step.pc ?_
     · change s.pc = s.pc + 0#64
@@ -36,7 +38,7 @@ theorem Arrived.loaded (a : Arrived l s i t xs) (o : Opening l s i) (h : TextLoa
       intro q hit
       rw [step.memory]
       exact saved q hit
-  have lookup : Retains s (toLookup l s) := by
+  have lookup : Retains W s (toLookup l s) := by
     obtain ⟨_,_,_,_,_,_,mem,_⟩ := entry_shape l s o.start.save
     intro q hit
     rw [mem]
@@ -54,8 +56,8 @@ theorem Arrived.loaded (a : Arrived l s i t xs) (o : Opening l s i) (h : TextLoa
     exact Loaded.single (b := .test .pending) rfl (found.via rfl)
 
 theorem Gate.loaded (l : LinkLayout) (g : Gate s i t) (wait : waiting i = some j)
-    (text : Retains s t) (read : t.mem.canRead (i.layout.scratch.base + 8) 8 = true) :
-    Loaded s (enter l .drawKey t) ∧ Retains s (drawEntry l t) := by
+    (text : Retains W s t) (read : t.mem.canRead (i.layout.scratch.base + 8) 8 = true) :
+    Loaded W s (enter l .drawKey t) ∧ Retains W s (drawEntry l t) := by
   have step := g.draw wait read l
   rw [← g.work] at read
   have draw := draw_key t read

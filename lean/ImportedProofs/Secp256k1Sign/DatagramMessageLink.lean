@@ -17,7 +17,7 @@ def messageInput (i : Input) (d : Delivery) (id : NodeId) (base : OnMessagePacke
     packet := i.packet
     header := opening d.header
     sender := id
-    endpoint := i.sender.udp
+    endpoint := i.sender.destination
     padding := fun _ => 0 }
 
 def messageDecoded (yes : reference i = some d) (msg : d.header.authdata = .message id)
@@ -30,9 +30,9 @@ def messageDecoded (yes : reference i = some d) (msg : d.header.authdata = .mess
   exact ⟨i.node,fit,w.opened fit,(c.flag w).trans fields.1,w.sender msg⟩
 
 theorem message_sender (yes : reference i = some d) (valid : i.Valid)
-    (port : i.sender.port.toNat < 65536) (id : NodeId) (base : OnMessagePacket.Input) :
+    (id : NodeId) (base : OnMessagePacket.Input) :
     (messageInput i d id base).endpoint.wellFormed ∧
       (messageInput i d id base).address = d.sender :=
-  ⟨i.sender.wellFormed,(Endpoint.typed valid.1 port).trans ((delivery i d).mp yes).2.1.symm⟩
+  ⟨i.sender.wellFormed,(Endpoint.forwarded valid.1).trans ((delivery i d).mp yes).2.1.symm⟩
 
 end Discv5.OnDatagram

@@ -19,6 +19,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -46,8 +48,9 @@ def Journey.visits (z : Journey) (l : LinkLayout) (s : Cpu) (i : Input) : Visits
         | some (_,v) => v.visits l i (signedState l b.out)
 
 theorem Performed.loaded (run : Performed l K owner s i code z) (h : Resources l K owner s i code)
-    (g : TextAccess l s i code)
-    (loan : ∀ q, textByte s q → owner.scope.protected q ∧ ¬owner.key.writable q) : Loaded s (z.visits l s i) := by
+    (g : CallerAccess W l s i code)
+    (loan : ∀ q, W q → owner.scope.protected q ∧ ¬owner.key.writable q)
+    (signing : ∀ q, W q → textByte s q ∨ K.auth.caller q) : Loaded W s (z.visits l s i) := by
   cases z with
   | idle w =>
     have x := run.1
@@ -72,7 +75,7 @@ theorem Performed.loaded (run : Performed l K owner s i code z) (h : Resources l
     · exact Loaded.single (b := .exit) derived.position prepared
     have auth := (granted.next key.kdf).sign derived.signed.derived
     have signed := derived.rest.outcome
-    obtain ⟨sign,reply⟩ := derived.signed.loaded g.toTextLoans prepared
+    obtain ⟨sign,reply⟩ := derived.signed.loaded g.toTextLoans prepared signing
     apply sign.append
     rcases response with _ | ⟨sig,v⟩
     · exact Loaded.single (b := .exit) signed.position reply

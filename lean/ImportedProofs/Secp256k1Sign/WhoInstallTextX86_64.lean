@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -37,13 +39,13 @@ open SessionPut.ExpectedX86_64 (outputSlot)
 open Crypto.X86_64 (byteView_write64)
 open Crypto.ARM64.Imported (read8_of_cell)
 
-theorem Retains.afterArgs {e : Edge} (o : TextLoans l s i)
-    (pc : t.rip = s.rip + BitVec.ofNat 64 (offset (.args e))) (text : Retains s t)
+theorem Retains.afterArgs {e : Edge} (o : TextLoans W l s i)
+    (pc : t.rip = s.rip + BitVec.ofNat 64 (offset (.args e))) (text : Retains W s t)
     (ip : (execute (block l (.args e)) t).rip = s.rip + BitVec.ofNat 64 (site e))
     (live : (execute (block l (.args e)) t).ms = none)
     (sp : (execute (block l (.args e)) t).regs.get .rsp = s.regs.rsp - 56)
-    (after : Retains s (execute (block l (.args e)) t)) :
-    Loaded s (callVisits l e t) ∧ Retains s (invokeSite l e t) := by
+    (after : Retains W s (execute (block l (.args e)) t)) :
+    Loaded W s (callVisits l e t) ∧ Retains W s (invokeSite l e t) := by
   refine ⟨enter_loaded pc text ip after,?_⟩
   have call : execute (block l (.call e)) (execute (block l (.args e)) t) =
       enter l e s.rip (execute (block l (.args e)) t) := call_effect l e _ _ live ip (o.targets e)
@@ -53,9 +55,9 @@ theorem Retains.afterArgs {e : Edge} (o : TextLoans l s i)
   rw [invokeSite,call]
   simp only [enter,st]
 
-theorem AtPut.loaded {g tr} (a : AtPut g l s i j pt keys sig t v tr) (h : TextLoans l s i)
-    (text : Retains s t) :
-    Loaded s (callVisits l .copyPoint t ++ callVisits l .install v) ∧ Retains s (invokeSite l .install v) := by
+theorem AtPut.loaded {g tr} (a : AtPut g l s i j pt keys sig t v tr) (h : TextLoans W l s i)
+    (text : Retains W s t) :
+    Loaded W s (callVisits l .copyPoint t ++ callVisits l .install v) ∧ Retains W s (invokeSite l .install v) := by
   have valid := a.kept.valid
   have room := valid.room
   have dst : Within (outgoingPoint i) i.layout.scratch :=
@@ -69,7 +71,7 @@ theorem AtPut.loaded {g tr} (a : AtPut g l s i j pt keys sig t v tr) (h : TextLo
   exact ⟨first.append second,entered⟩
 
 theorem InstalledPath.text {D owner g f tr} (a : InstalledPath l D owner g f s i idx pt keys sig t v tr)
-    (h : TextLoans l s i) (text : Retains s t) : Retains s v := by
+    (h : TextLoans W l s i) (text : Retains W s t) : Retains W s v := by
   have start := a.start
   have slot := chosen_inside start.kept.valid
   have frame := (_root_.X86_64.discv5_session_put.equal.memorySafety _ _ _ _ _ _ _ start.entry a.run).1
@@ -82,9 +84,9 @@ theorem InstalledPath.text {D owner g f tr} (a : InstalledPath l D owner g f s i
     rw [put_selected start.call.args start.offer.session]
     exact fun z => free.held (.inl (slot.2 _ z))
 
-theorem AfterPut.loaded (a : AfterPut s i j keys u v) (h : TextLoans l s i)
-    (text : Retains s v) :
-    Loaded s (callVisits l .drawIV v) ∧ Retains s (invokeSite l .drawIV v) := by
+theorem AfterPut.loaded (a : AfterPut s i j keys u v) (h : TextLoans W l s i)
+    (text : Retains W s v) :
+    Loaded W s (callVisits l .drawIV v) ∧ Retains W s (invokeSite l .drawIV v) := by
   obtain ⟨pc,live,_,sp,_,_,_,_,_,mem,_⟩ := draw_iv v a.active.live
   have pos : (execute (drawArgs .iv) v).rip = s.rip + 314 := by rw [pc,a.pc,BitVec.add_assoc]; rfl
   refine Retains.afterArgs h a.pc text pos live (sp.trans a.active.stack) ?_

@@ -46,8 +46,8 @@ theorem probe_to (env : Boundary c i) {more : List (Part Access)}
   obtain ⟨jump,next,stay,saved⟩ := after_probe
     (host.region _ ready.visit) back.pc back.ctx value
   obtain ⟨progress,memory⟩ :=
-    ready.localStep jump stay.memory (kept_fixed stay.kept)
-  refine ⟨_,path.append (native_segment jump),progress,next,stay.stack.trans back.sp,
+    ready.localStep jump stay.memory stay.kept
+  refine ⟨_,path.append (native_segment jump (.same stay.memory stay.kept)),progress,next,stay.stack.trans back.sp,
     stay.context,saved,?_⟩
   rw [memory]
   exact checked

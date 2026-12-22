@@ -10,6 +10,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 650000
 
@@ -21,11 +23,11 @@ open Discv5.SendMessage (Within)
 open Crypto.Secp256k1.PublicKey.ARM64 (frame)
 
 theorem Retains.random {base sha copy calls tr} {site : Sample}
-    (text : Retains s u) (h : TextLoans l s i) (valid : i.layout.Valid i.send)
+    (text : Retains W s u) (h : TextLoans W l s i) (valid : i.layout.Valid i.send)
     (stack : Within (callerStackRegion u) i.layout.stack)
     (src : u.readReg64 .x0 = i.layout.state) (dst : callerOutputRegion u = site.region i)
     (grant : Random.ARM64.Entry base sha copy calls u)
-    (run : Random.ARM64.Completed base sha copy calls u v tr) : Retains s v := by
+    (run : Random.ARM64.Completed base sha copy calls u v tr) : Retains W s v := by
   have keep := (_root_.ARM64.discv5_random.equal.memorySafety _ _ _ _ _ _ _ grant run).1
   have count : callerCounterRegion u = i.layout.cursor := by
     unfold callerCounterRegion
@@ -39,7 +41,7 @@ theorem Retains.random {base sha copy calls tr} {site : Sample}
 
 theorem Taken.text {site off sha copy calls tr}
     (a : Taken l s i j site off sha copy calls u v tr)
-    (h : TextLoans l s i) (text : Retains s u) : Retains s v :=
+    (h : TextLoans W l s i) (text : Retains W s u) : Retains W s v :=
   text.random h a.start.kept.valid a.start.sub a.start.call.source a.start.call.dest
     a.start.grant a.run.1
 
@@ -50,8 +52,8 @@ attribute [local irreducible] Loaded Retains enter
 
 theorem Checked.loaded {sha copy calls tr ts}
     (a : Checked l s i j sha copy calls t u v xs ts tr)
-    (o : AnswerEntry l s i j sha copy calls) (h : TextLoans l s i) :
-    Loaded s (keyVisits l s i t u v) ∧ Retains s (testedKey l v) := by
+    (o : AnswerEntry l s i j sha copy calls) (h : TextLoans W l s i) :
+    Loaded W s (keyVisits l s i t u v) ∧ Retains W s (testedKey l v) := by
   obtain ⟨first,found⟩ := a.arrived.loaded o.opening h
   obtain ⟨second,entry⟩ := a.arrived.gate.loaded l o.wait found (o.access _ _ a.arrived).1
   obtain ⟨draw,point,key,test,_⟩ := a.sampled
@@ -59,14 +61,14 @@ theorem Checked.loaded {sha copy calls tr ts}
     a.start.grant draw.1
   have pc : u.pc = s.pc + 88 := draw.2.2.2.1.trans a.start.site.back
   have pos : (runDecoded publicArgs u).pc = s.pc + 104 := by rw [(public_key u).1,pc,BitVec.add_assoc];rfl
-  have third : Loaded s (enter l .publicKey u) :=
+  have third : Loaded W s (enter l .publicKey u) :=
     enter_loaded pc drawn pos (drawn.via (public_key u).2.2.1)
   have stack := (a.start.next _ _ draw).2
   have dst : Crypto.Secp256k1.PublicKey.ARM64.output (invokeSite l .publicKey u) = pointArea i := by
     rw [Crypto.Secp256k1.PublicKey.ARM64.output,point.output]
     rfl
   have entered := drawn.via (u := invokeSite l .publicKey u) (a.start.point draw).2
-  have done : Retains s v := by
+  have done : Retains W s v := by
     apply entered.next
     intro q hit
     have free := h.separate q hit

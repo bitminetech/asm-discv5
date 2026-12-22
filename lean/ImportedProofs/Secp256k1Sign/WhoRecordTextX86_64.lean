@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -34,21 +36,21 @@ attribute [local irreducible] invokeSite PacketEncode.reference IDSign.reference
 open Crypto.X86_64 (byteView_write64 byteView_read64)
 open Crypto.ARM64.Imported (read8_of_cell)
 
-theorem Retains.update (h : Retains s t)
-    (keep : ∀ q, textByte s q → (byteView u.mem).read8 q = (byteView t.mem).read8 q) :
-    Retains s u := h.next keep
+theorem Retains.update (h : Retains W s t)
+    (keep : ∀ q, W q → (byteView u.mem).read8 q = (byteView t.mem).read8 q) :
+    Retains W s u := h.next keep
 
 theorem AtSequence.text (x : AtSequence s i j pt keys sig t)
-    (ok : canonical (s.rip + 455) = true) (h : TextLoans l s i) (text : Retains s t) :
-    Retains s (checkRecord t) := by
+    (ok : canonical (s.rip + 455) = true) (h : TextLoans W l s i) (text : Retains W s t) :
+    Retains W s (checkRecord t) := by
   apply text.update
   intro q hit
   exact (congrArg (fun m : Arm64.Memory => m.read8 q) (x.updates ok)).trans
     (read8_of_cell q (record_frame (m := byteView t.mem) x.kept.valid (h.separate q hit).held))
 
 theorem RecordStart.loaded {g} (x : RecordStart g l s i j pt keys sig t)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (callVisits l .copyRecord t) ∧ Retains s (invokeSite l .copyRecord t) := by
+    (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (callVisits l .copyRecord t) ∧ Retains W s (invokeSite l .copyRecord t) := by
   have a := x.choice.active
   obtain ⟨ip,live,_,mem,sp,_⟩ := prepare_copy_record t a.live
   have pos : (execute copyRecordArgs t).rip = s.rip + 450 := by
@@ -66,8 +68,8 @@ def recordVisits (l : LinkLayout) (i : Input) (t : Cpu) : Visits :=
   if older i then callVisits l .copyRecord t else []
 
 theorem RecordPath.loaded {tr g} (a : RecordPath l g s i idx pt keys sig t v tr)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (recordVisits l i t) ∧ Retains s v := by
+    (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (recordVisits l i t) ∧ Retains W s v := by
   rw [recordVisits]
   split
   next yes =>

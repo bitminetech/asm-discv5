@@ -144,9 +144,9 @@ theorem fetch_site {layout : Placement} {initial s : Machine} {base : Address} {
     omega
   have compress := (env.profile s stable).1
   have ram (a : Address) (width : Nat) (size : width = 2 ∨ width = 4)
-      (span : Span ⟨base, 20⟩ a width) :
+      (span : Span ⟨base, 20⟩ a width) (natural : a.toNat % width = 0) :
       OrdinaryRead (codeView layout s) s a width (.InstructionFetch ()) :=
-    (env.fetchRAM s stable metadata a width size span).ordinary
+    (env.fetchRAM s stable metadata a width size span natural).ordinary
   have word (isWord : is_aligned_vaddr (.Virtaddr pc) 4 = true) :
       (fetch_bytes pc pc 4).run s = .ok (.FetchBytes_Success (imageHalf (site.offset + 2) ++ imageHalf site.offset)) s := by
     have fits : site.offset + 4 ≤ 20 := by
@@ -154,11 +154,12 @@ theorem fetch_site {layout : Placement} {initial s : Machine} {base : Address} {
       left
       rw [word_aligned_of_toNat, modulus] at isWord
       exact of_decide_eq_true isWord
-    have h := fetch_bytes_from_RAM pc (ram pc 4 (Or.inr rfl) (code_span fit fits))
+    have h := fetch_bytes_from_RAM pc (ram pc 4 (Or.inr rfl) (code_span fit fits)
+      (by rw [word_aligned_of_toNat] at isWord; exact of_decide_eq_true isWord))
     rwa [word_loaded loaded fits] at h
   have low (_ : is_aligned_vaddr (.Virtaddr pc) 4 = false) :
       (fetch_bytes pc pc 2).run s = .ok (.FetchBytes_Success (imageHalf site.offset)) s := by
-    have h := fetch_bytes_from_RAM pc (ram pc 2 (Or.inl rfl) (code_span fit halfFit))
+    have h := fetch_bytes_from_RAM pc (ram pc 2 (Or.inl rfl) (code_span fit halfFit) (by omega))
     rwa [half_loaded loaded halfFit] at h
   have high (_ : is_aligned_vaddr (.Virtaddr pc) 4 = false) (isLong : isRVC (imageHalf site.offset) = false) :
       (fetch_bytes pc (pc + 2#64) 2).run s = .ok (.FetchBytes_Success (imageHalf (site.offset + 2))) s := by
@@ -166,7 +167,8 @@ theorem fetch_site {layout : Placement} {initial s : Machine} {base : Address} {
     have next : pc + 2#64 = base + BitVec.ofNat 64 (site.offset + 2) := by
       unfold pc
       rw [BitVec.add_assoc, show 2#64 = BitVec.ofNat 64 2 from rfl, ← BitVec.ofNat_add]
-    have h := fetch_bytes_from_RAM pc (ram _ 2 (Or.inl rfl) (code_span fit narrow))
+    have h := fetch_bytes_from_RAM pc (ram _ 2 (Or.inl rfl) (code_span fit narrow)
+      (by have := code_pc_mod baseAlign fit (show site.offset + 2 < 20 by omega); omega))
     rw [half_loaded loaded narrow] at h
     rwa [next]
   rw [fetch_from_granules s pc _ _ atPC aligned compress word low high, exactFetch]

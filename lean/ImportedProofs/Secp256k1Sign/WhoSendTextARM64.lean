@@ -10,6 +10,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 3700000
 
@@ -27,13 +29,13 @@ open Crypto.Baseline (Region)
 open Discv5.SendPacket.ARM64 (LocalWrite)
 open SendMessage (queue_used_region)
 
-structure SendSeparate (s : State) : Prop where
-  frame : ∀ q, textByte s q → ¬(Region.mk (s.sp - 96 - 96) 96).Contains q
-  child : ∀ q, textByte s q → ¬(Region.mk (s.sp - 96 - 192) 96).Contains q
+structure SendSeparate (W : Address → Prop) (s : State) : Prop where
+  frame : ∀ q, W q → ¬(Region.mk (s.sp - 96 - 96) 96).Contains q
+  child : ∀ q, W q → ¬(Region.mk (s.sp - 96 - 192) 96).Contains q
 
 theorem PlainArgs.located {e : Edge} (args : PlainArgs l e)
-    (pc : t.pc = s.pc + BitVec.ofNat 64 (offset (.args e))) (text : Installed l s.pc t) :
-    Located l s (enter l e t) ∧ Installed l s.pc (invokeSite l e t) := by
+    (pc : t.pc = s.pc + BitVec.ofNat 64 (offset (.args e))) (text : ReadableFrame W s t) :
+    Located W s (enter l e t) ∧ ReadableFrame W s (invokeSite l e t) := by
   obtain ⟨pos,_,mem,_⟩ := args t _ pc
   refine ⟨(Located.single pc text).append (Located.single (b := .call e) pos (text.via mem)),text.via ?_⟩
   rw [invokeSite,show block l (.call e) = [branch l e] from rfl,call_effect _ _ _ _ pos]
@@ -42,8 +44,8 @@ theorem PlainArgs.located {e : Edge} (args : PlainArgs l e)
 theorem SendStart.installed {actual out tr}
     (a : SendStart l s i idx pt keys sig out u)
     (rights : SendRights actual s i u) (sent : AfterSend s i idx keys out u v tr)
-    (h : TextLoans l s i) (apart : SendSeparate s) (text : Installed l s.pc u) :
-    Installed l s.pc v := by
+    (h : TextLoans W l s i) (apart : SendSeparate W s) (text : ReadableFrame W s u) :
+    ReadableFrame W s v := by
   have q := a.args
   have result := _root_.ARM64.discv5_send_packet.equal.reference actual u v tr
     _ _ _ rights.entry q.bytes sent.run

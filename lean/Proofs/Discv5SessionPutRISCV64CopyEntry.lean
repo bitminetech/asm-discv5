@@ -213,7 +213,7 @@ theorem actual_copy_entry {p : Placement} {s u : Machine} {base : Address} {ep :
   · refine {
       user := (frame.1.1.registers .cur_privilege rfl).trans entry.platform.user
       profile := fun c safe => entry.platform.profile c (steady safe)
-      fetchRAM := fun c safe m a w len loan => entry.platform.fetchRAM c (good safe m) a w len
+      fetchRAM := fun c safe m a w len loan _ => entry.platform.fetchRAM c (good safe m) a w len
         (.inr (.inr (.inr loan)))
       inputRAM := fun c safe m a loan => entry.platform.bytesRAM c (good safe m) a (.inl (src loan))
       addressUnmasked := fun c safe m a loan => entry.platform.address c (good safe m) a (.inl (src loan))

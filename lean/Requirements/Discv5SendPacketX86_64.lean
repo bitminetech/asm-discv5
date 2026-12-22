@@ -64,7 +64,7 @@ def Published (s : Cpu) (r : Send) (t : Cpu) : Prop :=
   (∀ i, dataOffset + r.packet.size ≤ i → i < length r.packet.size →
     t.mem.read ((actionBytes s).base + BitVec.ofNat 64 i) = 0)
 
-def Result (s t : Cpu) (destination : ShellSockaddr.UDPEndpoint) (padding : Fin 32 → UInt8) (packet : ByteArray) : Prop :=
+def Result (s t : Cpu) (destination : Discv5.SendPacket.Destination) (padding : Fin 32 → UInt8) (packet : ByteArray) : Prop :=
   match reference (Discv5.Action.X86_64.capacity s) (Discv5.Action.X86_64.used s) destination padding packet with
   | none => ∀ a, ¬ LocalWrite s a → t.mem.read a = s.mem.read a
   | some record => Published s record t ∧

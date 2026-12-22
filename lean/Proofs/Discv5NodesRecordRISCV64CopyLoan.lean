@@ -24,6 +24,7 @@ structure CopyLoad (l : Layout) (p : Placement) (s : Machine) (base : Address) :
   profile : ∀ t, Kept s t → (currentlyEnabled .Ext_Zca).run t = .ok true t ∧
     (currentlyEnabled .Ext_Zicfilp).run t = .ok false t
   fetchRAM : ∀ t, Live p s t → ∀ a width, (width = 2 ∨ width = 4) → Span (copyCode base) a width →
+    a.toNat % width = 0 →
     ReadAt (view p t) t a (p.physical a) width (.InstructionFetch ())
   inputRAM : ∀ t, Live p s t → ∀ a, l.message.Contains a → ReadAt (view p t) t a (p.physical a) 1 (.Load .Data)
   storeRAM : ∀ t, Live p s t → ∀ a, l.record.Contains a → OrdinaryByteWrite t a (p.physical a)

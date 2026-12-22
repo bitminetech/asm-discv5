@@ -40,11 +40,14 @@ def Program.loadBECode (p : Program) : Region := ⟨p.loadBE, LoadBE.Image.x86_6
 def Program.executable (p : Program) (address : Val) : Prop :=
   p.code.Contains address ∨ p.copyCode.Contains address ∨ p.loadBECode.Contains address ∨ codeBytes p.ctr address
 
+/-- The caller lends the continuation as shared text. Its execute grant must be
+    protected even though the address lies outside the decoder and its callees. -/
 def Program.scope (p : Program) (s : Cpu) (n : Nat) : BorrowScope where
   shared address :=
     (packetRegion s n).Contains address ∨ (nodeIdRegion s).Contains address ∨
     (returnRegion s).Contains address ∨ p.protocol.Contains address ∨
-    (literalRegion p.ctr).Contains address ∨ p.executable address
+    (literalRegion p.ctr).Contains address ∨ p.executable address ∨
+    address = s.mem.readSize .q s.regs.rsp
   exclusive address := (headerRegion s).Contains address ∨ (stackRegion s).Contains address
 
 structure Images (p : Program) (s : Cpu) : Prop where

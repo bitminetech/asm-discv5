@@ -46,10 +46,10 @@ theorem complete_route (env : Boundary c i)
     Done c i (.native (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).route :: (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).deliver src) s (Result c i) := by
   obtain ⟨path,afterBranch,memory,kept⟩ :=
     pos.cached (env.host.platform.region _ x.visit) pos.ctx.flag
-  obtain ⟨next,same⟩ := x.localStep path memory (kept_fixed kept)
+  obtain ⟨next,same⟩ := x.localStep path memory kept
   have ready := same.symm ▸ accepted
   have updated := same.symm ▸ effect
-  refine Block.prepend (more := (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).deliver src) (native_segment path) ?_
+  refine Block.prepend (more := (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).deliver src) (native_segment path (.same memory kept)) ?_
   have targetEq := (route_branch q.flag).trans (congrArg (fun v : Word => if v = 0 then 120 else 114) flag)
   rw [targetEq] at afterBranch
   cases src with

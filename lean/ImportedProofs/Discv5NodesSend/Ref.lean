@@ -8,7 +8,6 @@ namespace Discv5.NodesSend
 open EthLib.Serialization.Rlp EthLib.Networking.Discv5
 open MsgFinish (nativeBytes)
 open SendMessage (Input Word)
-open ShellSockaddr (UDPEndpoint)
 
 abbrev Id := List (BitVec 8)
 
@@ -24,7 +23,7 @@ def Record.Canonical (rec : Record) :=
 
 structure Request where
   id : Id
-  source : UDPEndpoint
+  source : SendPacket.Destination
   start : Nat
   total : Word
   records : List Record

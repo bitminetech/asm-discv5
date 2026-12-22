@@ -95,7 +95,7 @@ theorem no_length_write {g : Grants} {actual : Nat} {s v : Cpu} (entry : Entry g
   exact no_write_at entry fits 48 8 (by omega) a away (eq ▸ offset_in regionValid hi)
 
 theorem accepted_result {g : Grants} {actual : Nat} {s t : Cpu} {trace : Transcript}
-    {destination : ShellSockaddr.UDPEndpoint} {padding : Fin 32 → UInt8} {packet : ByteArray}
+    {destination : Discv5.SendPacket.Destination} {padding : Fin 32 → UInt8} {packet : ByteArray}
     (action : CheckedAction) (copy : CheckedCopy) (entry : Entry g actual s)
     (fits : Fits s) (run : Accepted g s trace t) (data : Inputs s destination padding packet) :
     Result s t destination padding packet := by

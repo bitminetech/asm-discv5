@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnMessagePacket.RISCV64Footprint
 import ImportedProofs.Discv5OnHandshake.RISCV64Stream
 import ImportedProofs.Discv5OnHandshake.Block
 
@@ -33,7 +34,8 @@ variable {p : Placement} {linked : LinkedImage} {l : Layout} {code : Word → Pr
 inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
     Part Access → Machine → Event → Machine → Prop where
   | native {s t ops}
-      (path : BodyReplay (MessageDecrypt.RISCV64.handshakeAddress linked) (link initial) s ops t) :
+      (path : BodyReplay (MessageDecrypt.RISCV64.handshakeAddress linked) (link initial) s ops t)
+      (frame : OnMessagePacket.RISCV64.NativeFrame p initial s t ops) :
       Audit c i (.native ops) s (.native ops) t
   | probe {s t ys q}
       (call : AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q .probe s)
@@ -81,7 +83,7 @@ inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
       (args : IDVerify.RISCV64.SignatureArgs l j src x.cpu)
       (input : IDVerify.RISCV64.inputs x.cpu = identity i j src)
       (entryState : x.entered = s)
-      (mapping : ∃ h : IDVerify.RISCV64.SignatureHost l p c.signature s x.cpu, x.layout = h.memory)
+      (mapping : ∃ h : IDVerify.RISCV64.SignatureHost l p c.signature s x.cpu, x.layout = h.memory ∧ x.ordinary = c.signatureRAM s)
       (path : x.Scheduled (fun _ => none) 0 ys count t out)
       (limit : count ≤ IDVerify.RISCV64.invocationBound)
       (safe : ∀ e ∈ ys, e.Within x.layout.observed) :
@@ -154,9 +156,10 @@ inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
 abbrev Segment (c : Driver p linked l code d b initial) (i : Input) := Block (Step c i) (Audit c i)
 abbrev Done (c : Driver p linked l code d b initial) (i : Input) := Complete (Step c i) (Audit c i)
 
-theorem native_segment {ops} (path : BodyReplay (MessageDecrypt.RISCV64.handshakeAddress linked) (link initial) s ops t) :
+theorem native_segment {ops} (path : BodyReplay (MessageDecrypt.RISCV64.handshakeAddress linked) (link initial) s ops t)
+      (frame : OnMessagePacket.RISCV64.NativeFrame p initial s t ops) :
     Segment c i [.native ops] s t := by
-  refine Block.single (.native path rfl) (.native path) ?_
+  refine Block.single (.native path rfl) (.native path frame) ?_
   intro e v other
   cases other with
   | native alt len =>

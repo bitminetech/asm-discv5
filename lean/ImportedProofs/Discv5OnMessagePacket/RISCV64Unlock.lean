@@ -49,9 +49,9 @@ theorem complete_decrypt (env : Boundary c i) {k : Nat} (hit : session i = some 
   obtain ⟨jump,next,stay,stored⟩ := after_decrypt (status := out.reg 10)
     (loader.region _ ready.visit) back.pc
     back.ctx saved arg
-  obtain ⟨progress,memory⟩ := ready.localStep jump stay.memory (kept_fixed stay.kept)
+  obtain ⟨progress,memory⟩ := ready.localStep jump stay.memory stay.kept
   apply Block.prepend (more := (route linked l initial).finish (reference i))
-    (launch.append (seg.append (native_segment jump)))
+    (launch.append (seg.append (native_segment jump (.same stay.memory stay.kept))))
   by_cases ok : authenticated i k
   · obtain ⟨zero,input⟩ := answer.accepted ok
     change out.reg 10 = 0#64 at zero

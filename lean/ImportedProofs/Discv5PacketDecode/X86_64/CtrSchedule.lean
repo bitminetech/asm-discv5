@@ -35,7 +35,7 @@ theorem Entry.ctr_scope_inside {p : Program} {a : Authority} {initial child : Cp
     · exact .inl (.inr (.inl (key x k)))
     · exact .inr (.inl (counter x v))
     · exact .inr (.inr (input x i))
-    · exact .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr c))))))))
+    · exact .inl (.inr (.inr (.inr (.inr (.inr (.inl (.inr (.inr (.inr c)))))))))
     · exact .inl (.inr (.inr (.inr (.inr (.inl l)))))
     · exact .inr (.inr (allocation x s))
     · exact .inr (.inr (output x o))

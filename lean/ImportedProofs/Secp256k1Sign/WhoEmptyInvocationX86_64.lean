@@ -52,7 +52,7 @@ def plan : HandshakePlan :=
   let wire : WirePlan := ⟨children,calls,copy,auth,send,finish,2048,
     fun _ => ⟨0,0,auth,copy,find,send,children,calls⟩⟩
   let draw : DrawPlan := ⟨wire,0,0⟩
-  ⟨⟨⟨draw,find,copy,copy⟩,.linuxNode,0⟩,.linuxNode⟩
+  ⟨⟨⟨draw,find,copy,copy⟩,.linuxNode,0,fun _ => False⟩,.linuxNode⟩
 
 theorem inhabited : Nonempty (Invocation (parameters plan)) := ⟨invocation plan⟩
 

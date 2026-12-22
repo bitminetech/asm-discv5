@@ -11,6 +11,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 3700000
 
@@ -28,15 +30,15 @@ open Discv5.SendMessage (Within offset_within)
 
 theorem Loaded.entered {e : Edge} (ip : t.pc = s.pc + BitVec.ofNat 64 (offset (.args e)))
     (pos : (runDecoded (block l (.args e)) t).pc = s.pc + BitVec.ofNat 64 (site e))
-    (text : Retains s t) (after : Retains s (invokeSite l e t)) : Loaded s (enter l e t) := by
+    (text : Retains W s t) (after : Retains W s (invokeSite l e t)) : Loaded W s (enter l e t) := by
   apply enter_loaded ip text pos
   apply after.via
   rw [invokeSite,show block l (.call e) = [branch l e] from rfl,call_effect _ _ _ _ pos]
   rfl
 
-theorem AtPut.loaded {tr} (a : AtPut l s i j pt keys sig t v tr) (h : TextLoans l s i)
-    (text : Retains s t) :
-    Loaded s (enter l .copyPoint t ++ enter l .install v) ∧ Retains s (invokeSite l .install v) := by
+theorem AtPut.loaded {tr} (a : AtPut l s i j pt keys sig t v tr) (h : TextLoans W l s i)
+    (text : Retains W s t) :
+    Loaded W s (enter l .copyPoint t ++ enter l .install v) ∧ Retains W s (invokeSite l .install v) := by
   have valid := a.kept.valid
   have room := valid.room
   have dst : Within (outgoingPoint i) i.layout.scratch :=
@@ -48,7 +50,7 @@ theorem AtPut.loaded {tr} (a : AtPut l s i j pt keys sig t v tr) (h : TextLoans 
   exact ⟨first.append second,entered⟩
 
 theorem InstalledPath.text {D tr} (a : InstalledPath l D s i idx pt keys sig t v tr)
-    (h : TextLoans l s i) (text : Retains s t) : Retains s v := by
+    (h : TextLoans W l s i) (text : Retains W s t) : Retains W s v := by
   have start := a.start
   have slot := chosen_inside start.kept.valid
   have frame := (_root_.ARM64.discv5_session_put.equal.memorySafety _ _ _ _ _ start.entry a.run).1
@@ -61,13 +63,13 @@ theorem InstalledPath.text {D tr} (a : InstalledPath l D s i idx pt keys sig t v
   · rw [put_selected start.call.args start.offer.session]
     exact fun z => free.held (.inl (slot.2 _ (DeriveKeys.ARM64.ofWithin _ slot.1 z)))
 
-theorem AfterPut.loaded (a : AfterPut s i j keys u v) (h : TextLoans l s i)
-    (text : Retains s v)
+theorem AfterPut.loaded (a : AfterPut s i j keys u v) (h : TextLoans W l s i)
+    (text : Retains W s v)
     (one : v.mem.canWrite ((chosenSlot i).base + 104) 8 = true)
     (two : (withCounter i v.mem).canWrite (i.layout.header.base + 32) 8 = true) :
-    Loaded s (enter l .drawIV v) ∧ Retains s (invokeSite l .drawIV v) := by
+    Loaded W s (enter l .drawIV v) ∧ Retains W s (invokeSite l .drawIV v) := by
   have keep := (a.active.iv a.pc a.selected one two l).2
-  have after : Retains s (invokeSite l .drawIV v) := by
+  have after : Retains W s (invokeSite l .drawIV v) := by
     apply text.next
     intro q hit
     rw [keep]

@@ -16,8 +16,13 @@ structure Decoder where
   placement : Copy.RISCV64.Placement
   image : PacketDecode.RISCV64.LinkedImage
 
+/-- Narrow the virtual permissions at the decoder boundary. The native machine,
+    registers and every byte still come from the caller. -/
+noncomputable def Decoder.borrow (g : Decoder) (i : Input) (s : CPU) : CPU :=
+  MessageDecrypt.RISCV64.childView (scope g.image s i.inbound.size) s
+
 structure DecodeEntry (g : Decoder) (c : DecodeSite) (i : Input) (s : CPU) (m : RegisterMachine) : Prop where
-  context : Context g.layout g.ordinary g.placement g.image s i.inbound i.node m
+  context : Context g.layout g.ordinary g.placement g.image (g.borrow i s) i.inbound i.node m
   pc : s.pc = c.pc
   stack : s.reg 2 = c.stack
   packet : s.reg 10 = c.packet
@@ -30,7 +35,7 @@ variable {g : Decoder} {c : DecodeSite} {i : Input} {s t : CPU} {m n : RegisterM
 theorem decoder_entry (l : LinkLayout) (base : Word) (b : Buffers)
     (pc : s.pc = base+112) (ctx : s.reg 26 = b.scratch) (packet : s.reg 18 = b.scratch+8080)
     (state : s.mem.read64 (b.scratch+8) = b.state)
-    (entry : Context g.layout g.ordinary g.placement g.image (toDecoder l base s) i.inbound i.node m) :
+    (entry : Context g.layout g.ordinary g.placement g.image (g.borrow i (toDecoder l base s)) i.inbound i.node m) :
     DecodeEntry g (decodeSite l base b (s.reg 2)) i (toDecoder l base s) m := by
   obtain ⟨ip,back,_,sp,_,src,id,out⟩ := handoff l base b s pc ctx packet state
   exact ⟨entry,ip,sp,src,id,out,back⟩
@@ -38,7 +43,7 @@ theorem decoder_entry (l : LinkLayout) (base : Word) (b : Buffers)
 structure Decoded (a : DecodeEntry g c i s m) (plan : Timeline g.layout g.ordinary)
     (ops : List instruction) (xs : List PacketDecode.RISCV64.Observation)
     (final : RegisterMachine) (out : CPU) : Prop where
-  full : FullRun plan g.image s i.inbound i.node m ops final xs out
+  full : FullRun plan g.image (g.borrow i s) i.inbound i.node m ops final xs out
 
 theorem DecodeEntry.pair (a : DecodeEntry g c i s m) (b : DecodeEntry g c i t n)
     (left right : Timeline g.layout g.ordinary) :
@@ -48,7 +53,10 @@ theorem DecodeEntry.pair (a : DecodeEntry g c i s m) (b : DecodeEntry g c i t n)
   obtain ⟨more,y,ys,v,path⟩ := full_run b.context right
   have same : places s = places t := by
     rw [places,places,a.stack,a.packet,a.node,a.header,b.stack,b.packet,b.node,b.header]
-  have eq : xs = ys := by rw [run.expected,path.expected,same]
+  have eq : xs = ys := by
+    rw [run.expected,path.expected]
+    change script g.image (places s) i.inbound i.node = script g.image (places t) i.inbound i.node
+    rw [same]
   subst ys
   exact ⟨u,v,x,y,ops,more,xs,⟨run⟩,⟨path⟩,run.length.trans path.length.symm,run.bounded a.context⟩
 

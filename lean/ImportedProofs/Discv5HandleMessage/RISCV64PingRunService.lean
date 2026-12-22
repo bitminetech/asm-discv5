@@ -38,7 +38,7 @@ def dispatchService (p : Placement) (base : Address) (l : Layout) (i : Input)
       | none => Table.status (ramView p initial) l d = 0#64 ∧ Reply.Stable l (ramView p initial) (ramView p v)
       | some _ => Table.status (ramView p initial) l d ≠ 0#64 ∧
         SendMessage.Functional l i (ramView p initial) (ramView p v) ∧
-        (message r).encode.map MsgFinish.nativeBytes = .ok (MsgFinish.nativeBytes i.plaintext)
+        Encoded r i
   safe := fun e v =>
       Protected base r d c initial v e
   isolated := fun e v =>

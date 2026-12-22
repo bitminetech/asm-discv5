@@ -40,7 +40,7 @@ theorem verify_cons {q : Pointers} {j : Nat} {src : Source}
     (call : AtChild (MessageDecrypt.RISCV64.handshakeAddress linked) l q .verify s)
     (work : q.work = l.scratch.base) (state : q.state = l.state)
     (slot : q.slot = (challengeSlot l j).base) (peer : q.key = staticKey l src)
-    (host : ∃ cpu, Nonempty (SignatureHost l p c.signature s cpu))
+    (host : ∃ cpu, ∃ h : SignatureHost l p c.signature s cpu, h.ordinary = c.signatureRAM s)
     (data : VerifyData l i j src (ramView p s))
     (finish : ∀ t value ys n,
       Step c i (.child .verify) s (.verify ys n) t →
@@ -49,23 +49,23 @@ theorem verify_cons {q : Pointers} {j : Nat} {src : Source}
       VerifyResult l i j src (ramView p s) (ramView p t) value →
       Done c i rest t post) :
     Done c i (.child .verify :: rest) s post := by
-  obtain ⟨cpu,⟨h⟩⟩ := host
+  obtain ⟨cpu,h,ram⟩ := host
   have args := IDVerify.RISCV64.signature_args call work state slot peer h.copies.view.regs
   let x := signatureInvocation valid call args (verify_areas valid bound source) h
   obtain ⟨u,z,run⟩ := IDVerify.RISCV64.run_from_loader (fun _ => none) 0
     x.copies x.hash x.sha x.verifier
   obtain ⟨trace,steps,report⟩ := run.reports
-  apply Complete.cons ⟨_,_,.verify x rfl ⟨h,rfl⟩ (signature_scheduled x report)⟩
+  apply Complete.cons ⟨_,_,.verify x rfl ⟨h,rfl,ram⟩ (signature_scheduled x report)⟩
   intro e t step
   cases step with
   | verify y start mapping path =>
-    obtain ⟨w,mem⟩ := mapping
+    obtain ⟨w,mem,grant⟩ := mapping
     obtain ⟨observed,seen⟩ := path.1
     subst s
     obtain ⟨sa,input,back,fixed,reg,result⟩ :=
       verify_all y valid arch bound source call work state slot peer w mem data observed
-    exact ⟨.verify y call work state slot peer reached sa input rfl ⟨w,mem⟩ path
+    exact ⟨.verify y call work state slot peer reached sa input rfl ⟨w,mem,grant⟩ path
       seen.budget seen.within,
-      finish _ _ _ _ (.verify y rfl ⟨w,mem⟩ path) back fixed reg result⟩
+      finish _ _ _ _ (.verify y rfl ⟨w,mem,grant⟩ path) back fixed reg result⟩
 
 end Discv5.OnHandshake.RISCV64

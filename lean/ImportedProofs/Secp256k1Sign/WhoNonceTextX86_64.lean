@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -34,10 +36,10 @@ attribute [local irreducible] invokeSite PacketEncode.reference IDSign.reference
 theorem NonceStart.loaded {out : PacketEncode.Output} {g tr}
     (x : NonceStart l s i idx keys out u) (entry : Copy.X86_64.Entry g u)
     (run : Copy.X86_64.Completed u v tr) (valid : i.layout.Valid i.send)
-    (h : TextLoans l s i) (text : Retains s u) :
-    Loaded s (callVisits l .resend v) ∧ Retains s (invokeSite l .resend v) := by
+    (h : TextLoans W l s i) (text : Retains W s u) :
+    Loaded W s (callVisits l .resend v) ∧ Retains W s (invokeSite l .resend v) := by
   obtain ⟨active,ip,moved⟩ := x.call.leave entry run
-  have copied : Retains s v := by
+  have copied : Retains W s v := by
     apply text.update
     intro q hit
     apply moved.frame

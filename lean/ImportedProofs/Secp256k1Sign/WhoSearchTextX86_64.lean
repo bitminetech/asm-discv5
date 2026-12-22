@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -30,13 +32,13 @@ def searchVisits (l : LinkLayout) (s : Cpu) (i : Input) (t : Cpu) : Visits :=
   callVisits l .findRequest s ++ [(.test .found,t)] ++
   if (find i).isSome then [(.test .pending,execute (block l (.test .found)) t)] else []
 
-theorem Arrived.loaded (x : Arrived a l s i t xs) (o : Opening a l s i) (h : TextLoans l s i) :
-    Loaded s (searchVisits l s i t) ∧ Retains s (dispatch l i t) := by
-  have saved (q : Address) (hit : textByte s q) :
+theorem Arrived.loaded (x : Arrived a l s i t xs) (o : Opening a l s i) (h : TextLoans W l s i) :
+    Loaded W s (searchVisits l s i t) ∧ Retains W s (dispatch l i t) := by
+  have saved (q : Address) (hit : W q) :
       (pushedMemory s 6).read q = s.mem.read q := by
     rw [← frame_saved_memory .entry]
     exact frame_saved_outside .entry s _ (h.separate q hit).save
-  have first : Loaded s (callVisits l .findRequest s) := by
+  have first : Loaded W s (callVisits l .findRequest s) := by
     have step := open_frame s o.start.live
     refine enter_loaded ?_ (.refl _) step.pc ?_
     · change s.rip = s.rip + 0#64
@@ -45,7 +47,7 @@ theorem Arrived.loaded (x : Arrived a l s i t xs) (o : Opening a l s i) (h : Tex
       intro q hit
       rw [step.memory]
       exact saved q hit
-  have lookup : Retains s (toLookup l s) := by
+  have lookup : Retains W s (toLookup l s) := by
     obtain ⟨_,_,_,_,_,_,mem,_⟩ := entry_shape l s o.start.live o.start.targetOK
     intro q hit
     rw [mem,Mem.writeSize,Discv5.Bucket.X86_64.writeN_outside]

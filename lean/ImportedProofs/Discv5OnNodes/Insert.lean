@@ -28,7 +28,7 @@ theorem endpoint_usable (r : ENRDecode.CheckedRecord) (record : NodeAdd.CheckedR
   let f := fields r
   let k := record.publicKey.toArray.toList.map UInt8.toBitVec ++ List.replicate 7 0
   have key : k.length = 40 := by simp [k]
-  change ∃ ep pad, _ ∧ (k ++ endpointBytes (ENREndpoint.reference f).2).drop 40 =
+  change ∃ (ep : ShellSockaddr.UDPEndpoint) (pad : Fin 32 → UInt8), _ ∧ (k ++ endpointBytes (ENREndpoint.reference f).2).drop 40 =
     List.ofFn (SendPacket.endpointBytes ep pad)
   rw [← key,List.drop_left]
   have p4 : ∃ u, f.port4 = nativePort u := extracted_port r.udp4

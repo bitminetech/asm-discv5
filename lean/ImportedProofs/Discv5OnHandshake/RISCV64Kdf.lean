@@ -83,9 +83,9 @@ theorem complete_key {result : Option SessionKeys} (env : Boundary c i)
   have dec := Classical.choice env.decoded
   obtain ⟨path,pc,memory,kept⟩ := pos.badKey
     (env.host.platform.region _ x.visit) actual
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
+  obtain ⟨after,same⟩ := x.localStep path memory kept
   have pending := prior.advance env.valid (answer.preserved env.valid).toBeforeOpen.toUnchanged
-  refine Block.prepend (more := (keyStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j src result)) (native_segment path) ?_
+  refine Block.prepend (more := (keyStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j src result)) (native_segment path (.same memory kept)) ?_
   have target := derivation_branch answer
   rw [outcome] at target
   rw [target] at pc

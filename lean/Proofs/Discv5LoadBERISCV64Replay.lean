@@ -166,7 +166,7 @@ private theorem actual_fetch {mapping : LinuxMapping} {initial before : Machine}
   have two : (fetch_bytes ip ip 2).run before =
       .ok (.FetchBytes_Success (imageHalf site.offset)) before := by
     have ram := entry.platform.fetchRAM before env ip 2 (.inl rfl)
-      (address_span entry.codeExtent within2)
+      (address_span entry.codeExtent within2) (by omega)
     rw [← mapped_half entry.image within2]
     exact fetch_bytes_from_RAM ip ram
   have fetchHi (h : site.offset + 4 ≤ Image.riscv64Bytes.length) :
@@ -176,19 +176,23 @@ private theorem actual_fetch {mapping : LinuxMapping} {initial before : Machine}
       rw [BitVec.ofNat_add, ← BitVec.add_assoc]
     rw [upper, ← mapped_half entry.image h]
     exact fetch_bytes_from_RAM ip (entry.platform.fetchRAM before env _ 2 (.inl rfl)
-      (address_span entry.codeExtent h))
-  have fetchWord (h : site.offset + 4 ≤ Image.riscv64Bytes.length) :
+      (address_span entry.codeExtent h) (by
+        rw [← upper,BitVec.toNat_add]
+        change (ip.toNat + 2) % 2^64 % 2 = 0
+        omega))
+  have fetchWord (natural : ip.toNat % 4 = 0) (h : site.offset + 4 ≤ Image.riscv64Bytes.length) :
       (fetch_bytes ip ip 4).run before =
         .ok (.FetchBytes_Success (imageHalf (site.offset + 2) ++ imageHalf site.offset)) before := by
     have ram := fetch_bytes_from_RAM ip (entry.platform.fetchRAM before env ip 4 (.inr rfl)
-      (address_span entry.codeExtent h))
+      (address_span entry.codeExtent h) natural)
     rw [mappedBytes_four, mapped_half entry.image within2] at ram
     have upper : ip + 2#64 = base + BitVec.ofNat 64 (site.offset + 2) := by
       rw [BitVec.ofNat_add, ← BitVec.add_assoc]
     rwa [upper, mapped_half entry.image h] at ram
   have fetched := fetch_from_granules before ip (imageHalf site.offset) (imageHalf (site.offset + 2))
     pc ipEven (entry.platform.profile before env).1
-    (fun yes => fetchWord (withinWord (by simpa [wordAlignment] using yes))) (fun _ => two)
+    (fun yes => fetchWord (by rw [word_aligned_of_toNat] at yes; exact of_decide_eq_true yes)
+      (withinWord (by simpa [wordAlignment] using yes))) (fun _ => two)
     (fun _ yes => fetchHi (withinBase yes))
   rwa [site_fetch_word members] at fetched
 

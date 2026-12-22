@@ -10,6 +10,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 3700000
 
@@ -29,8 +31,9 @@ def AuthStates.visits (w : AuthStates) (l : LinkLayout) (t : State) :=
   enter l .sign t ++ [(.test .signed,w.out)]
 
 theorem AuthPath.loaded {H w} (a : AuthPath l H s i idx pt keys t w)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (w.visits l t) ∧ Retains s (signedState l w.out) := by
+    (h : TextLoans W l s i) (text : Retains W s t)
+    (protectedBytes : ∀ q, W q → textByte s q ∨ H.caller q) :
+    Loaded W s (w.visits l t) ∧ Retains W s (signedState l w.out) := by
   obtain ⟨stage,entered⟩ := (plain_sign l).loaded a.site.ip text
   obtain ⟨_,_,_,_,grant,_,keep⟩ := a.call
   have valid := a.before.kept.valid
@@ -40,14 +43,16 @@ theorem AuthPath.loaded {H w} (a : AuthPath l H s i idx pt keys t w)
   have output : IDSign.ARM64.output (invokeSite l .sign t) = signatureArea i := by
     rw [IDSign.ARM64.output,a.site.call.args.output]
     rfl
-  have done : Retains s w.out := by
+  have done : Retains W s w.out := by
     apply entered.next
     intro q hit
     have free := h.separate q hit
-    obtain ⟨b,hb,rfl⟩ := hit
-    apply keep _ (grant.access.text b hb)
+    apply keep q
+    · rcases protectedBytes q hit with ⟨b,hb,rfl⟩ | outer
+      · exact grant.1.access.text b hb
+      · exact grant.2 q outer
     rintro (stack|sign)
-    · exact free.stack (grant.access.stack.2 _ stack)
+    · exact free.stack (grant.1.access.stack.2 _ stack)
     · rw [output] at sign
       exact free.held (.inr (area.2 _ sign))
   exact ⟨stage.append (Loaded.single (b := .test .signed) (a.returned.pc.trans a.site.call.back) done),

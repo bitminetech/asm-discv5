@@ -19,7 +19,7 @@ structure Session where
 structure Input where
   localId : NodeId
   peer : NodeId
-  destination : ShellSockaddr.UDPEndpoint
+  destination : SendPacket.Destination
   padding : Fin 32 → UInt8
   plaintext : ByteArray
   seed : Random.Reference.Key

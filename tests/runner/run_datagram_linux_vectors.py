@@ -22,7 +22,7 @@ def main():
         subprocess.run(["lean", "--tstack=400000", "-DwarningAsError=true", "--run",
                         HERE / "lean/DatagramVectors.lean", args.fixtures.resolve() / "packet.bin",
                         args.fixtures.resolve() / "step.bin", vectors], cwd=HERE.parents[1] / "lean", check=True)
-        if vectors.stat().st_size != 16 * 3776:
+        if vectors.stat().st_size != 32 * 3776:
             raise ValueError("incomplete datagram fixtures")
         for isa, machine in TARGETS.items():
             source = args.build.resolve() / f"linux-{isa}"
@@ -39,11 +39,11 @@ def main():
             qemu = f"qemu-{machine}"
             command = [] if isa == "x86_64" else [args.qemu_bin / qemu if args.qemu_bin else qemu]
             result = subprocess.run([*command, binary])
-            case, field = divmod(result.returncode, 10)
-            if 0 <= case < 16 and 1 <= field <= len(SECTIONS):
+            case, field = divmod(result.returncode, 7)
+            if 0 <= case < 32 and 1 <= field <= len(SECTIONS):
                 raise ValueError(f"{isa} datagram case {case} differs in {SECTIONS[field-1]}")
             result.check_returncode()
-            print(f"PASS linux/{isa} 16 datagram cases")
+            print(f"PASS linux/{isa} 32 datagram cases")
 
 
 if __name__ == "__main__":

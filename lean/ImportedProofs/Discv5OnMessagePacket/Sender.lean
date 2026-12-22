@@ -23,19 +23,19 @@ private theorem field_word (m : Memory) (a value : Word)
 private theorem endpoint_words (r : Request) (padding : Fin 32 → UInt8) (j : Fin 8) :
     endpointBytes r.source padding ⟨j.val,by omega⟩ = Action.littleByte r.portWord j.val ∧
     endpointBytes r.source padding ⟨8+j.val,by omega⟩ = Action.littleByte r.family j.val := by
-  rcases r with ⟨id,seq,dest⟩
+  rcases r with ⟨id,seq,⟨dest,upper⟩⟩
   cases dest <;> obtain ⟨j,h⟩ := j <;> interval_cases j <;> exact ⟨rfl,rfl⟩
 
 private theorem endpoint_ip (r : Request) (padding : Fin 32 → UInt8)
     (k : Nat) (h : k < r.address.length) (fit : 16+k < 32) :
     endpointBytes r.source padding ⟨16+k,fit⟩ = r.address[k] := by
-  rcases r with ⟨id,seq,dest⟩
+  rcases r with ⟨id,seq,⟨dest,upper⟩⟩
   cases dest with
   | ipv4 e p =>
     have enough : k < e.ip.toArray.size := by
       simpa only [Request.address,List.length_map,Array.length_toList] using h
     have len : k < 4 := by simpa using enough
-    change (if 16+k < 8 then Action.littleByte (p.toBitVec.zeroExtend 64) (16+k)
+    change (if 16+k < 8 then Action.littleByte (BitVec.append upper p.toBitVec) (16+k)
       else if 16+k < 16 then Action.littleByte 4 (16+k-8)
       else if 16+k < 16+4 then e.ip.toArray[16+k-16]!.toBitVec
       else (padding ⟨16+k,fit⟩).toBitVec) = _
@@ -46,7 +46,7 @@ private theorem endpoint_ip (r : Request) (padding : Fin 32 → UInt8)
     have enough : k < e.ip.toArray.size := by
       simpa only [Request.address,List.length_map,Array.length_toList] using h
     have len : k < 16 := by simpa using enough
-    change (if 16+k < 8 then Action.littleByte (p.toBitVec.zeroExtend 64) (16+k)
+    change (if 16+k < 8 then Action.littleByte (BitVec.append upper p.toBitVec) (16+k)
       else if 16+k < 16 then Action.littleByte 6 (16+k-8)
       else if 16+k < 16+16 then e.ip.toArray[16+k-16]!.toBitVec
       else (padding ⟨16+k,fit⟩).toBitVec) = _

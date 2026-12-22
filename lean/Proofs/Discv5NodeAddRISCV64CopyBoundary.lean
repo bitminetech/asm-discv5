@@ -94,7 +94,7 @@ theorem copy_entry {p : Placement} {s t : Machine} {base : Address} {offset : Na
   · refine {
       user := (frame.1.1.registers .cur_privilege rfl).trans entry.platform.user
       profile := fun u keep => entry.platform.profile u (frame.1.1.trans (copy_child_kept keep))
-      fetchRAM := fun u keep ram a w width span => entry.platform.fetchRAM u (stable u keep ram) a w width
+      fetchRAM := fun u keep ram a w width span _ => entry.platform.fetchRAM u (stable u keep ram) a w width
         (fun j fit => copy_code_in (span j fit))
       inputRAM := ?_
       addressUnmasked := fun u keep ram a inside => entry.platform.addressUnmasked u (stable u keep ram) a (reads a inside)

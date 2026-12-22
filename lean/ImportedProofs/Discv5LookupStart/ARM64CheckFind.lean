@@ -11,7 +11,7 @@ set_option maxHeartbeats 3200000
 variable {initial s t : State} {op : Instr} {a q : Address}
 
 theorem find_safe (i : Fin 33)
-    (pc : s.pc = (findAddress initial.pc) + BitVec.ofNat 64 (4*i.val))
+    (pc : s.pc = (findAddress initial.pc) + BitVec.ofNat 64 (4 * i.val))
     (grant : Granted initial (observe initial.pc s CandidateFind.ARM64.instructions[i.val]!)) :
     Safe initial s CandidateFind.ARM64.instructions[i.val]! := by
   obtain ⟨j,hj⟩ := i

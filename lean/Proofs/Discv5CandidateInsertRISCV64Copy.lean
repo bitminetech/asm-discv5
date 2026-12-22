@@ -94,7 +94,7 @@ theorem copy_entry {p : Discv5.Bucket.RISCV64.Placement} {s t : Machine} {base s
       have config := entry.platform.profile u (frame.stable.1.trans glue)
       exact ⟨config.1, config.2.1⟩
     refine ⟨user, profile, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro u kept metadata a n width span
+    · intro u kept metadata a n width span _
       exact entry.platform.fetchRam u (stable u kept metadata) a n width
         ⟨childCode base .copy, child_code_listed base .copy, span⟩
     · intro u kept metadata a inside

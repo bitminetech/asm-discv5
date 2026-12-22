@@ -41,7 +41,7 @@ def plan : HandshakePlan :=
   let calls : PacketEncode.ARM64.CallWords := ⟨0,0,0,0,0,0,0,0,0,0,0,0,0,0,0⟩
   let wire : WirePlan := ⟨children,calls,2048,fun _ => ⟨0,0,⟨0,0⟩,children,calls⟩⟩
   let draw : DrawPlan := ⟨wire,0,0,⟨0,0⟩⟩
-  ⟨⟨⟨draw⟩,.linuxNode⟩,.linuxNode⟩
+  ⟨⟨⟨draw⟩,.linuxNode,fun _ => False⟩,.linuxNode⟩
 
 theorem inhabited : Nonempty (Invocation (parameters plan)) := ⟨invocation plan⟩
 

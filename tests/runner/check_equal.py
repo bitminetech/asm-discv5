@@ -750,7 +750,7 @@ def enr_caller(claim):
 
 
 def identity_caller(claim):
-    return enr_caller(claim) or claim["function"] in ("discv5_record_change", "discv5_on_whoareyou")
+    return enr_caller(claim) or claim["function"] in ("discv5_record_change", "discv5_on_whoareyou", "discv5_on_datagram")
 
 
 def owned_claims(claims, scope):
@@ -764,11 +764,11 @@ def owned_claims(claims, scope):
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
                 and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet", "discv5_on_handshake") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
-        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_init", "discv5_on_whoareyou", "discv5_derive_keys")
+        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_init", "discv5_on_whoareyou", "discv5_on_datagram", "discv5_derive_keys")
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
-    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_init", "discv5_on_whoareyou", "discv5_derive_keys")
+    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_init", "discv5_on_whoareyou", "discv5_on_datagram", "discv5_derive_keys")
             and claim["function"] != "discv5_enr_decode" and not enr_caller(claim)
             and not packet_encoder(claim) and not encoder_caller(claim)]
 
@@ -1279,6 +1279,8 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
             targets.extend(("ImportedProofs.Secp256k1Sign.WhoEmptySpace", "Discv5.OnWhoareyou.Empty.conditions"))
             targets.extend((f"ImportedProofs.Secp256k1Sign.WhoEmptyInvocation{isa.upper()}",
                             f"Discv5.OnWhoareyou.{isa.upper()}.Example.witness"))
+            targets.extend((f"ImportedProofs.Secp256k1Sign.DatagramEmptyInvocation{isa.upper()}",
+                            f"Discv5.OnDatagram.{isa.upper()}.Example.witness"))
             for theorem in ("decoded", "effect", "one_draw"):
                 targets.extend((draw, f"Discv5.OnWhoareyou.{isa.upper()}.{theorem}"))
             if isa == "riscv64":
@@ -2843,13 +2845,17 @@ def identity_support_plan(trusted, registered):
     shared.update(f"ImportedProofs.Secp256k1Sign.Step{part}"
                   for part in ("Buffer", "Cursor", "Datagram", "Record", "Items",
                                "Pending", "Scan", "Probe", "EntryProbe", "Body", "Walk",
+                               "ClockData", "Seed", "QueueData", "ClockKeep",
+                               "Route", "SelectRoute", "DispatchData",
                                "Tag", "Minimum", "Decisions", "Check", "Traversal"))
     shared.update(f"ImportedProofs.Secp256k1Sign.Datagram{part}"
                   for part in ("Control", "Input", "Copy", "Fields", "Inbound", "Staging",
                                "Decoder", "Reset", "Decision", "Endpoint", "Storage",
                                "Wire", "Plain", "Auth", "Slices", "Acceptance", "AuthFields",
                                "MessageLink", "HandshakeLink", "Header", "HeaderLink", "Hold", "Delivery",
-                               "Retain", "Source", "Copies"))
+                               "Encrypted", "Ingress", "Embedded", "HandshakeData", "WhoData", "Clients", "WhoLookup",
+                               "DecisionTrace", "SamePacket", "CallerChain", "Node", "Walk",
+                               "Retain", "Source", "Copies", "Prefix"))
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild",
                    "Reference.Discv5RecordChange", "Reference.Discv5Init", "Proofs.Discv5RecordBuild"))
     shared.update(("Reference.Discv5OnWhoareyou", "ImportedProofs.Secp256k1Sign.WhoResponse",
@@ -2940,8 +2946,8 @@ def identity_support_plan(trusted, registered):
         step_parts = {
             "arm64": ("Open", "Compare", "Scratch", "Bounds", "Simple"),
             "x86_64": ("Guard", "Phase", "Start", "Open", "Test", "Fields", "Alignment",
-                       "Bounds", "Count", "SizeCode"),
-            "riscv64": ("Open", "Fields", "Simple", "KeyProjection"),
+                       "Bounds", "Count", "SizeCode", "Fetch", "Replay"),
+            "riscv64": ("Open", "Fields", "Simple", "KeyProjection", "Fetch", "Local", "Replay"),
         }
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.Step{part}{isa.upper()}"
                            for part in step_parts[isa] + (
@@ -2951,18 +2957,54 @@ def identity_support_plan(trusted, registered):
                                "EntryGuard", "PacketPath", "AddressPath", "EntryPath",
                                "FieldPath", "Tagged", "BodyPath", "KeyResult", "Owned", "Visit",
                                "Retain", "KeyFrame", "KeyRun", "Resolve", "Round", "ScanFrame",
-                               "KeySaved", "Grant", "Traverse", "Capacity"))
+                               "KeySaved", "Grant", "Traverse", "Capacity", "Fragment",
+                               "HeaderFetch", "FieldFetch", "TagFetch", "VisitFetch", "KeyFetch",
+                               "ScanFetch", "CapacityFetch", "StartFetch", "Preflight",
+                               "ClockCode", "Clock", "ClockStore", "ClockFetch",
+                               "Seed", "SeedCall", "SeedRun", "SeedPublic", "ClockEnter",
+                               "QueueCode", "Queue", "QueueFetch", "Loop", "DispatchCode",
+                               "Issue", "Choice", "SelectPath", "RouteFetch", "Query", "Routed",
+                               "Dispatch", "LoopFetch", "DispatchFetch"))
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}{isa.upper()}"
                            for part in ("Blocks", "Open", "Family", "Clear", "Packet", "Status",
                                         "Message", "Restore", "Start", "Copy", "Fetch", "Trace",
                                         "Normalize", "Payload", "Decoder", "Handoff", "Select", "Branch",
                                         "Dispatch", "Selected", "ReadHeader", "Handed",
-                                        "Preserve", "Assemble", "Resume"))
+                                        "Preserve", "Assemble", "Resume", "Transfer", "Ready",
+                                        "Paired", "Front", "FrontTrace", "Landing", "RouteRun", "Finish",
+                                        "Saved", "Drop", "Entries", "Handlers", "Arrival",
+                                        "Serve", "WhoCall", "RouteFields", "RouteTrace", "Tail", "Compose",
+                                        "CallerFrame", "WhoFrame", "MessageFrame", "HandshakeFrame",
+                                        "HandlerTail", "Services", "Child", "Borrow", "Tasks",
+                                        "ChildPair", "Station", "Gate", "Completion",
+                                        "LastTrace", "Loader", "Arguments", "Ticket", "Through",
+                                        "Coupled", "Twin", "Scope", "Inside", "Checks", "Cost",
+                                        "Execution", "Record", "Joint"))
+        datagram_example = {
+            "arm64": ("Copy", "Frozen", "Image", "Invocation", "Load", "Loader", "Memory",
+                      "Regions", "Resident", "Route", "Start", "Transfer"),
+            "x86_64": ("Copy", "Data", "Front", "Image", "Images", "Invocation", "Loader", "Memory",
+                       "Mount", "Payload", "Regions", "Rights", "Route", "Start", "Transfer"),
+            "riscv64": ("Boundary", "Code", "Copy", "Data", "Deployment", "Frozen", "Image", "Images",
+                        "Invocation", "Load", "Loader", "Memory", "Middle", "Mount", "Payload",
+                        "Platform", "Regions", "Rights", "Route"),
+        }
+        groups[isa].update(f"ImportedProofs.Secp256k1Sign.DatagramEmpty{part}{isa.upper()}"
+                           for part in datagram_example[isa])
+        if isa in ("x86_64", "arm64"):
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}{isa.upper()}"
+                               for part in ("Fragment", "DataTrace", "Public", "FrontRun", "CallerReplay"))
+        if isa == "arm64":
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}ARM64"
+                               for part in ("BranchTrace", "CallerStore", "CallerEffect", "CallerText"))
         if isa == "x86_64":
-            groups[isa].add("ImportedProofs.Secp256k1Sign.DatagramDecodeBoundX86_64")
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}X86_64"
+                               for part in ("DecodeBound", "Events", "Phase"))
         if isa == "riscv64":
             groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}RISCV64"
-                               for part in ("Segment", "Operands", "Local", "Replay", "Native"))
+                               for part in ("Segment", "Operands", "Local", "Replay", "Native", "Move",
+                                            "Phase", "Middle", "Continue", "Back", "ReturnFrame",
+                                            "ReturnHost", "KeyFrame", "Effects"))
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.{part}{isa.upper()}"
                            for part in (*SIGNING_CALLS[isa], *RECORD_CALLS[isa], *CHANGE_CALLS[isa], *INIT_CALLS[isa]))
         if isa == "riscv64":
@@ -3374,14 +3416,15 @@ def issue(args):
         if imported_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, overlay_path, docker,
                                                [claim for claim in checked
-                                                if not packet_encoder(claim) and not encoder_caller(claim) and not IMPORTED["gcm_import"](imported_call(claim))
+                                                if not identity_caller(claim) and not packet_encoder(claim)
+                                                and not encoder_caller(claim) and not IMPORTED["gcm_import"](imported_call(claim))
                                                 and not IMPORTED["ctr_import"](imported_call(claim))
                                                 and not IMPORTED["riscv_import"](imported_call(claim))
                                                 and not IMPORTED["identity_import"](imported_call(claim))])
         for isa, (path, _) in identity_providers.items():
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, path, docker,
                                                [claim for claim in checked if claim["isa"] == isa and
-                                                IMPORTED["identity_import"](imported_call(claim))])
+                                                (IMPORTED["identity_import"](imported_call(claim)) or identity_caller(claim))])
         if riscv_source is not None:
             IMPORTED["check_linked_branches"](args.trusted, work, image, lean, riscv_path, docker,
                                                [claim for claim in checked if IMPORTED["riscv_import"](imported_call(claim))])

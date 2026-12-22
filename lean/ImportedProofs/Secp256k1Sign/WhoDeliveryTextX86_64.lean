@@ -19,6 +19,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -32,10 +34,13 @@ variable {idx : Fin 32} {pt : Vector UInt8 33} {keys : SessionKeys} {sig : ByteA
 attribute [local irreducible] invokeSite PacketEncode.reference IDSign.reference publicKey
 
 
-structure TextAccess (l : LinkLayout) (s : Cpu) (i : Input) (code : Address → Prop)
-    : Prop extends TextLoans l s i, SendSeparate s where
-  loan : ∀ q, textByte s q → code q
+structure CallerAccess (W : Address → Prop) (l : LinkLayout) (s : Cpu) (i : Input) (code : Address → Prop)
+    : Prop extends TextLoans W l s i, SendSeparate W s where
+  loan : ∀ q, W q → code q
   exit : canonical (s.rip + 593) = true
+
+abbrev TextAccess (l : LinkLayout) (s : Cpu) (i : Input) (code : Address → Prop) :=
+  CallerAccess (textByte s) l s i code
 
 def WireStates.visits (w : WireStates) (l : LinkLayout) : Visits :=
   [(.test .encoded,w.encoded)] ++ callVisits l .send (afterEncoding l w.encoded) ++
@@ -43,7 +48,7 @@ def WireStates.visits (w : WireStates) (l : LinkLayout) : Visits :=
   [(.exit,w.delivery.scanned)]
 
 theorem Transmitted.loaded {P w} (a : Transmitted l P s i idx pt keys sig code t w)
-    (h : TextAccess l s i code) (text : Retains s t) : Loaded s (w.visits l) := by
+    (h : CallerAccess W l s i code) (text : Retains W s t) : Loaded W s (w.visits l) := by
   have d := a.delivered
   obtain ⟨check,ready⟩ := a.packet.loaded h.loan text h.exit
   obtain ⟨send,called⟩ := (plain_send l).loaded a.packet.send.pc
@@ -64,7 +69,7 @@ def SequenceStates.visits (w : SequenceStates) (l : LinkLayout) (i : Input) (t :
   callVisits l .encode w.message.returned ++ w.message.wire.visits l
 
 theorem SequenceRun.loaded {P w} (a : SequenceRun l P s i idx pt keys sig code t w)
-    (h : TextAccess l s i code) (text : Retains s t) : Loaded s (w.visits l i t) := by
+    (h : CallerAccess W l s i code) (text : Retains W s t) : Loaded W s (w.visits l i t) := by
   have check := Loaded.single (b := .test .attach) a.start.pc text
   have next := a.start.text a.compare h.toTextLoans text
   obtain ⟨record,ready⟩ := a.record.loaded h.toTextLoans next
@@ -78,7 +83,7 @@ def ReplyStates.visits (w : ReplyStates) (l : LinkLayout) (i : Input) (t : Cpu) 
 
 theorem ReplyRun.loaded {R w} (a : ReplyRun l R s i idx pt keys sig code t w)
     (o : ReplyAccess l R s i idx pt keys sig code t)
-    (h : TextAccess l s i code) (text : Retains s t) : Loaded s (w.visits l i t) := by
+    (h : CallerAccess W l s i code) (text : Retains W s t) : Loaded W s (w.visits l i t) := by
   obtain ⟨setup,ready⟩ := a.setup_loaded o h.toTextLoans text
   exact setup.append (a.rest.rest.rest.rest.loaded h ready)
 

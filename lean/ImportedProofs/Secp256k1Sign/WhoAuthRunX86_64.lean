@@ -22,6 +22,8 @@ structure AuthPlan where
   reply : ReplyPlan
   program : IDSign.X86_64.LinkLayout
   base : Val
+  /-- Extra caller bytes protected across the embedded signing schedule. -/
+  caller : Address → Prop
 
 variable {H : AuthPlan}
 
@@ -37,7 +39,7 @@ structure AuthPath (l : LinkLayout) (H : AuthPlan) (s : Cpu) (i : Input) (j : Fi
   derived : DeriveKeys.reference (derivation i j.val) = some keys
   site : AtSign l s i j.val pt keys t (invokeSite l .sign t)
   call : ∃ c : IDSign.X86_64.Invocation H.program H.base, ∃ env : c.Environment, ∃ tick,
-    c.cpu = (invokeSite l .sign t) ∧ SignAccess c.outer s i c.cpu ∧
+    c.cpu = (invokeSite l .sign t) ∧ (SignAccess c.outer s i c.cpu ∧ ∀ q, H.caller q → c.outer.protected q) ∧
     c.Scheduled env tick w.events w.out ∧ Crypto.X86_64.SHA.stablePlatform w.out = Crypto.X86_64.SHA.stablePlatform c.cpu ∧
     IDSign.X86_64.Post c.outer c.cpu w.out
   bound : w.events.length ≤ IDSign.X86_64.budget H.program (invokeSite l .sign t)
@@ -49,7 +51,7 @@ structure AuthAccess (l : LinkLayout) (H : AuthPlan) (s : Cpu) (i : Input) (j : 
   ok : canonical (target l s.rip .sign) = true
   clear : PushClear s i
   host : ∃ c : IDSign.X86_64.Invocation H.program H.base,
-    c.cpu = (invokeSite l .sign t) ∧ SignAccess c.outer s i c.cpu
+    c.cpu = (invokeSite l .sign t) ∧ (SignAccess c.outer s i c.cpu ∧ ∀ q, H.caller q → c.outer.protected q)
   next : ∀ {w}, AuthPath l H s i j pt keys t w →
     SignatureAccess l H.reply s i j pt keys code (signedState l w.out)
 

@@ -18,6 +18,8 @@ open Discv5.Baseline (Address)
 open Discv5.RecordBuild.Change (covers)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 52000
 set_option maxHeartbeats 5400000
 
@@ -36,8 +38,8 @@ open Discv5.SendMessage.Layout (atOffset)
 open Discv5.StoreBE.X86_64 (output)
 
 theorem SenderPath.loaded {D tr es} (a : SenderPath l D s i idx pt keys sig t u v tr es)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (callVisits l .copyId u ++ callVisits l .storeCounter v) ∧ Retains s (invokeSite l .storeCounter v) := by
+    (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (callVisits l .copyId u ++ callVisits l .storeCounter v) ∧ Retains W s (invokeSite l .storeCounter v) := by
   have valid := a.draw.kept.valid
   have room := valid.room
   have dst : Within i.layout.outgoingId i.layout.scratch :=
@@ -49,13 +51,13 @@ theorem SenderPath.loaded {D tr es} (a : SenderPath l D s i idx pt keys sig t u 
   exact ⟨first.append second,entered⟩
 
 theorem SuffixPath.loaded {D step tr} (a : SuffixPath l D s i idx pt keys sig t u v step tr)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (callVisits l .drawTail u) ∧ Retains s v := by
+    (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (callVisits l .drawTail u) ∧ Retains W s v := by
   have valid := a.counter.kept.valid
   have room := valid.room
   have dst : Within (atOffset i.layout.scratch 1216 4) i.layout.scratch :=
     offset_within (off := 1216) (n := 4) valid.scratch.1 (by omega) (by decide)
-  have stored : Retains s u := by
+  have stored : Retains W s u := by
     apply text.next
     intro q hit
     apply a.store.frame
@@ -71,8 +73,8 @@ def ReplyStates.setupVisits (w : ReplyStates) (l : LinkLayout) (t : Cpu) :=
     callVisits l .drawTail w.rest.rest.rest.stored
 
 theorem ReplyRun.setup_loaded {R w} (a : ReplyRun l R s i idx pt keys sig code t w)
-    (_o : ReplyAccess l R s i idx pt keys sig code t) (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (w.setupVisits l t) ∧ Retains s w.rest.rest.rest.drawn := by
+    (_o : ReplyAccess l R s i idx pt keys sig code t) (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (w.setupVisits l t) ∧ Retains W s w.rest.rest.rest.drawn := by
   obtain ⟨one,start⟩ := a.copied.loaded h text
   have path := a.rest.path
   have installed := path.text h start

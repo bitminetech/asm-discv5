@@ -10,7 +10,7 @@ open Crypto.Reference (aes128CtrXor aes128Expand aes128CtrXor_size)
 
 structure Challenge where
   peer : NodeId
-  destination : ShellSockaddr.UDPEndpoint
+  destination : Discv5.SendPacket.Destination
   padding : Fin 32 → UInt8
   iv : Block
   nonce : Vector UInt8 12

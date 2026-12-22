@@ -94,7 +94,7 @@ def input (s : Cpu) : Region := ⟨packetBase s + 24#64, packetLength s⟩
 def endpoint (s : Cpu) : Region := ⟨s.regs.rsi, 32⟩
 def lengthWord (s : Cpu) : Region := ⟨lengthField s, 8⟩
 
-structure Inputs (s : Cpu) (destination : ShellSockaddr.UDPEndpoint)
+structure Inputs (s : Cpu) (destination : Discv5.SendPacket.Destination)
     (padding : Fin 32 → UInt8) (packet : ByteArray) : Prop where
   udp : destination.wellFormed
   endpointBytes : ∀ i : Fin 32, s.mem.read ((endpoint s).base + BitVec.ofNat 64 i.val) =

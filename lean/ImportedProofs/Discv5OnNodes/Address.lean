@@ -61,6 +61,8 @@ theorem address_words (port : UInt16) (family lo hi : Word)
     (kind : family = 4 ∨ family = 6) :
     ∃ (ep : UDPEndpoint) (pad : Fin 32 → UInt8), ep.wellFormed ∧
       endpointBytes ⟨nativePort port,family,lo,hi⟩ = List.ofFn (SendPacket.endpointBytes ep pad) := by
+  have widened : port.toBitVec.zeroExtend 64 = 0#48 ++ port.toBitVec :=
+    BitVec.setWidth_eq_append (x := port.toBitVec) (w := 64) (by decide)
   rw [native_port]
   rcases kind with rfl | rfl
   · let ip : Vector UInt8 4 := Vector.ofFn (fun i => fromWords lo hi i.val)
@@ -70,8 +72,8 @@ theorem address_words (port : UInt16) (family lo hi : Word)
     intro j hj hk
     rw [List.length_ofFn] at hk
     refine (encoded_byte (port.toBitVec.zeroExtend 64) 4 lo hi j hk).trans ?_
-    rw [List.getElem_ofFn]
-    change _ = (if j < 8 then littleByte (port.toBitVec.zeroExtend 64) j
+    rw [List.getElem_ofFn, widened]
+    change _ = (if j < 8 then littleByte (0#48 ++ port.toBitVec) j
        else if j < 16 then littleByte 4 (j-8)
        else if j < 16 + 4 then ip.toArray[j-16]!.toBitVec else (fromWords lo hi (j-16)).toBitVec)
     split
@@ -89,8 +91,8 @@ theorem address_words (port : UInt16) (family lo hi : Word)
     intro j hj hk
     rw [List.length_ofFn] at hk
     refine (encoded_byte (port.toBitVec.zeroExtend 64) 6 lo hi j hk).trans ?_
-    rw [List.getElem_ofFn]
-    change _ = (if j < 8 then littleByte (port.toBitVec.zeroExtend 64) j
+    rw [List.getElem_ofFn, widened]
+    change _ = (if j < 8 then littleByte (0#48 ++ port.toBitVec) j
        else if j < 16 then littleByte 6 (j-8)
        else if j < 16 + 16 then ip.toArray[j-16]!.toBitVec else 0#8)
     split

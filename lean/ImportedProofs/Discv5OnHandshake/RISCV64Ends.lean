@@ -47,7 +47,11 @@ theorem start_segment {rest : List (Part Access)}
   obtain ⟨path,pc,sp,stable,q,work,state,args⟩ :=
     enter_handshake v arch plat.origin plat.entry plat.work (fun a ha b hb => plat.unique a (.inl ha) b (.inl hb)) data
       (fun t h e => (host.start t h e).1) (fun t h e => (host.start t h e).2)
+  have start := (setup plat.entry).2
   have segment := native_segment (c := c) (i := i) path
+    ⟨advance_kept (advance_kept (NodeAdd.RISCV64.bucket_kept start.stable.1)
+      _ .x26 _ rfl) _ .x19 _ rfl,
+      (OnMessagePacket.RISCV64.NativeFrame.save (ops := _) start).ram⟩
   have prior : Prefix c i ([.native (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).enter] ++
       (.native ((plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).call .probe) :: rest)) initial :=
     ⟨[],[],parts,.nil _⟩
@@ -67,7 +71,7 @@ theorem exit_segment {q : Pointers}
   obtain ⟨t,path,frame,mem,pc,_,sp,saved⟩ :=
     leave_handshake v arch plat.origin plat.entry plat.distinct pos.pc pos.sp x.saves
       (plat.exit s x.visit pos.pc)
-  exact ⟨t,native_segment path,mem,pc,sp,saved,
+  exact ⟨t,native_segment path (.same mem (NodeAdd.RISCV64.bucket_kept frame.stable.1)),mem,pc,sp,saved,
     (OnMessagePacket.RISCV64.frame_fixed frame).trans x.fixed⟩
 
 end Discv5.OnHandshake.RISCV64

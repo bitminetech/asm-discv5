@@ -11,7 +11,7 @@ set_option maxHeartbeats 3200000
 variable {initial s t : State} {op : Instr} {a q : Address}
 
 theorem equal_safe (i : Fin 11)
-    (pc : s.pc = (equalAddress initial.pc) + BitVec.ofNat 64 (4*i.val))
+    (pc : s.pc = (equalAddress initial.pc) + BitVec.ofNat 64 (4 * i.val))
     (grant : Granted initial (observe initial.pc s Model.ByteEqual.ARM64.instructions[i.val]!)) :
     Safe initial s Model.ByteEqual.ARM64.instructions[i.val]! := by
   obtain ⟨j,hj⟩ := i

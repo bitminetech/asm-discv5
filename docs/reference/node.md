@@ -2424,7 +2424,7 @@ discv5_on_ping(scratch) -> nothing
 ### Function does
 
 - Selects the second field with `discv5_msg_field` and checks its canonical unsigned encoding with `discv5_item_uint`. A missing, list-valued, oversized or noncanonical sequence leaves the state and queue unchanged.
-- For a valid sequence, constructs [EthLib PONG](../../lean/ImportedProofs/Discv5OnPing/Ref.lean) with the original request ID, local sequence, sender IP (4 or 16 bytes) and port. Calls `discv5_reply` with type 2 and the end pointer. Its session, generator and queue effects include the session-miss probe and the case where no SEND fits.
+- For a valid sequence, constructs [EthLib PONG](../../lean/ImportedProofs/Discv5OnPing/Ref.lean) with the original request ID, local sequence, sender IP (4 or 16 bytes) and port. The port scalar uses all eight bytes of the event field. Values above 65535 have an exact RLP encoding but fall outside the EthLib UDP port type. Calls `discv5_reply` with type 2 and the end pointer. Its session, generator and queue effects include the session-miss probe and the case where no SEND fits.
 
 ### Function never
 
@@ -3050,10 +3050,18 @@ discv5_on_datagram(scratch, event) -> nothing
 | `scratch` | scratch | `StepScratch` |
 | `event` | input | `DatagramEvent` |
 
+### Caller must
+
+- Establish the accessible extents independently of the size fields. Supply an aligned workspace of at least 65,536 bytes and a stable kind-1 event with family 4 or 6, length at most 1,280 and at least 56 + length accessible bytes. The packet may be empty or malformed.
+- Set up the current step's state pointer, local node ID, tick, generator and action space. Keep the event separate from writable storage. Reserve the state, workspace and private stack for the call and its callees. Concurrent calls may use disjoint storage.
+- Establish the core ABI and stable loader mappings, including the copy routine, packet decoder, three handlers and their callees. Provide their stack and memory grants at reachable calls. On RISC-V use ordinary RAM, map the final four-byte instruction fetch and supply a populated register file and platform mappings when a handler returns.
+- Treat packet bytes, node ID, address-family branch and buffer placement as public. Apply the selected handler's disclosure policy to its inputs and results. Keep temporary data private and control invocation timing and publication of actions.
+
 ### Function does
 
-- Keeps the sender endpoint with unused address bytes zero.
-- Decodes the packet and hands it on by flag; drops a packet that does not decode.
+- Copies the sender, including the full port word, and clears the twelve unused address bytes for IPv4.
+- Copies the packet to scratch and decodes it using the local node ID. A decode failure returns without calling a handler.
+- On success, initializes the empty message buffer and calls the message, WHOAREYOU or handshake handler selected by the decoded flag.
 
 ### Function never
 
@@ -3069,6 +3077,19 @@ discv5_on_datagram(scratch, event) -> nothing
 - Symbol: `discv5_on_datagram`, local to its object.
 - Convention: the core ABI for each ISA (ARCHITECTURE.md section 6). It returns no status.
 - Argument order: `scratch`, `event`.
+
+### Proofs
+
+The [Lean reference](../../lean/Reference/Discv5OnDatagram.lean) specifies
+the sender, packet and decoded header handed to the selected handler. The
+two-run statements compare caller observations, both copy traces and the
+decoder trace. They use the selected handler's rules for trace equivalence,
+timing and disclosure. On RISC-V the caller accounts for its own effects
+before and after dispatch separately from the handler's effects.
+
+- [ARM64 equal](../../lean/Requirements/Discv5OnDatagramARM64.lean) covers Linux, Windows and macOS.
+- [x86-64 equal](../../lean/Requirements/Discv5OnDatagramX86_64.lean) covers Linux, Windows and macOS.
+- [RISC-V equal](../../lean/Requirements/Discv5OnDatagramRISCV64.lean) covers Linux.
 
 ## Function `discv5_on_add_node`
 

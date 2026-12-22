@@ -55,8 +55,8 @@ theorem complete_match (env : Boundary c i)
   have dec := Classical.choice env.decoded
   obtain ⟨path,pc,memory,kept⟩ := pos.idMismatch
     (env.host.platform.region _ x.visit) actual
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
-  refine Block.prepend (more := compareStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j (resolve i)) (native_segment path) ?_
+  obtain ⟨after,same⟩ := x.localStep path memory kept
+  refine Block.prepend (more := compareStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j (resolve i)) (native_segment path (.same memory kept)) ?_
   rw [sender_branch] at pc
   by_cases id : r.nodeId = i.sender
   · have valid : identityBit i r ≠ 0 := mt identity_zero.mp (not_not.mpr id)
@@ -68,12 +68,12 @@ theorem complete_match (env : Boundary c i)
       (env.host.platform.region _ after.visit)
     have atRecord : Progress c i (.native (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).supplied ::
         (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).verify i j (.supplied (OnAddNode.routed i.record r size))) _ := after
-    obtain ⟨entered,eq⟩ := atRecord.localStep prep mem (kept_fixed held)
+    obtain ⟨entered,eq⟩ := atRecord.localStep prep mem held
     have next := eq.trans same
     rw [← next] at prior selected
     have done := complete_verify (j := j) (src := .supplied (OnAddNode.routed i.record r size))
       env entered site work state slot (congrArg (· + 2296) work) rfl prior selected
-    have full := Block.prepend (native_segment (c := c) (i := i) prep) done
+    have full := Block.prepend (native_segment (c := c) (i := i) prep (.same mem held)) done
     exact full
   · have failed := matched.mismatch dec good (identity_zero.mpr id)
     have missing := OnHandshake.mismatch dec good (mt (compared r i).mp id)

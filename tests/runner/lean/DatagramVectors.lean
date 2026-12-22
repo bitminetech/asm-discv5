@@ -85,8 +85,9 @@ private def packet (c : Cursor) (emit : Bool) : Except String (Cursor × ByteArr
   let (_,c) ← number c
   let padding := (8 - pkt.size % 8) % 8
   let addr : ByteArray := ⟨Array.ofFn fun k : Fin 16 => UInt8.ofNat (k.val+1)⟩
-  for family in [4,6] do
-    let ep := le 30303 ++ le family ++ addr
+  -- Exercise the first non-UDP port and a word with all upper bytes set.
+  for (family,port) in [(4,30303),(6,30303),(4,65536),(6,0xfedcba987654765f)] do
+    let ep := le port ++ le family ++ addr
     let event := le (56+pkt.size+padding) ++ le 1 ++ ep ++ le pkt.size ++ pkt ++
       (⟨Array.replicate padding 0⟩ : ByteArray)
     validate event (if pkt.size ≤ 1280 then 0 else 3)
@@ -183,7 +184,7 @@ def main (args : List String) : IO Unit := do
     match check (← IO.FS.readBinFile path) tag with
     | .ok (count,output) =>
       if tag == 3 then
-        unless output.size == 16 * 3776 do throw (IO.userError s!"unexpected native extent {output.size}")
+        unless output.size == 32 * 3776 do throw (IO.userError s!"unexpected native extent {output.size}")
         if let [file] := rest then IO.FS.writeBinFile file output
       IO.println s!"{path}: {count} cases passed"
     | .error msg => throw (IO.userError msg)

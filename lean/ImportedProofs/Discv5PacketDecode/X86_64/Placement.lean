@@ -12,7 +12,7 @@ open Crypto.Poly1305.X86_64 (Readable Writable)
 
 theorem Program.executable_shared {p : Program} {s : Cpu} {n : Nat} {x : Val}
     (code : p.executable x) : (p.scope s n).shared x :=
-  .inr (.inr (.inr (.inr (.inr code))))
+  .inr (.inr (.inr (.inr (.inr (.inl code)))))
 
 theorem Entry.images_frame {p : Program} {a : Authority} {initial current next : Cpu} {packet : ByteList}
     {node : EthLibPacket.Networking.Discv5.NodeId} (entry : Entry p a initial packet node)

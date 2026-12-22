@@ -49,8 +49,8 @@ theorem complete_length (env : Boundary c i)
     (env.host.platform.region _ x.visit) read
     (by rw [work]; exact fun t h e => (env.host.reads _ x.visit t h e).1)
   rw [work] at path
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
-  refine Block.prepend (more := (if i.record.size = 0 then (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).table i j else (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).record i j)) (native_segment path) ?_
+  obtain ⟨after,same⟩ := x.localStep path memory kept
+  refine Block.prepend (more := (if i.record.size = 0 then (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).table i j else (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).record i j)) (native_segment path (.same memory kept)) ?_
   rw [record_branch matched dec] at pc
   rw [← same] at prior matched search
   by_cases empty : i.record.size = 0
@@ -71,9 +71,9 @@ theorem complete_select (env : Boundary c i)
   unfold Plan.select at x ⊢
   obtain ⟨path,pc,memory,kept⟩ := pos.keepSlot
     (env.host.platform.region _ x.visit) actual
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
+  obtain ⟨after,same⟩ := x.localStep path memory kept
   rw [← same] at prior matched search
   have done := complete_length env after pc work state rfl rfl prior matched search
-  exact Block.prepend (native_segment path) done
+  exact Block.prepend (native_segment path (.same memory kept)) done
 
 end Discv5.OnHandshake.RISCV64

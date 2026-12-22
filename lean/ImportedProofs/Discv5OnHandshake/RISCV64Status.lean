@@ -47,10 +47,10 @@ theorem complete_status {result : Imported.Secp256k1Verify.Result}
   have dec := Classical.choice env.decoded
   obtain ⟨path,pc,memory,kept⟩ := pos.badIdentity
     (env.host.platform.region _ x.visit) actual
-  obtain ⟨after,same⟩ := x.localStep path memory (kept_fixed kept)
+  obtain ⟨after,same⟩ := x.localStep path memory kept
   have pending := prior.advance env.valid (answer.preserved env.valid).toBeforeOpen.toUnchanged
   rw [← same] at pending
-  refine Block.prepend (more := signatureStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j src result) (native_segment path) ?_
+  refine Block.prepend (more := signatureStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j src result) (native_segment path (.same memory kept)) ?_
   have status := answer.status
   rw [outcome] at status
   cases result with

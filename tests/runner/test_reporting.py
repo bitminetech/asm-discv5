@@ -358,6 +358,29 @@ class Reporting(unittest.TestCase):
                     bad = dict(spec, calls=[dict(leaf, **patch)])
                     check["imported_call"](dict(claim, importedCall=bad))
 
+    def test_datagram_binds_both_copies_and_all_destinations(self):
+        registered = check["read_claims"](ROOT)
+        helper = check["IMPORTED"]["SIGN_CHECK"]
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            ordered = check["proof_order"](check["scoped_claims"](registered, scope))
+            (claim, deps), = [(c, d) for c, d in ordered if c["function"] == "discv5_on_datagram"]
+            self.assertEqual(claim, helper["datagram_registration"](isa))
+            self.assertNotIn(claim, check["owned_claims"](registered, isa))
+            self.assertIsNone(check["imported_call"](claim))
+            calls = claim["localCalls"]
+            self.assertEqual([c["function"] for c in calls],
+                             ["discv5_copy", "discv5_copy", "discv5_packet_decode",
+                              "discv5_on_message_packet", "discv5_on_whoareyou", "discv5_on_handshake"])
+            self.assertTrue({c["function"] for c in calls} <= {d["function"] for d in deps})
+            for i, call in enumerate(calls):
+                raw = helper["archive_site"](isa, claim["function"], call["offset"])
+                self.assertEqual(raw, call["offset"] + (4 * i if isa == "riscv64" else 0))
+                with self.subTest(isa=isa, site=i), self.assertRaises(ValueError):
+                    check["imported_call"](dict(claim, localCalls=calls[:i] + calls[i+1:]))
+                with self.subTest(isa=isa, site=i), self.assertRaises(ValueError):
+                    changed = dict(call, offset=call["offset"] + 4)
+                    check["imported_call"](dict(claim, localCalls=calls[:i] + [changed] + calls[i+1:]))
+
     def test_record_change_requires_six_local_edges_in_identity_scope(self):
         registered = check["read_claims"](ROOT)
         helper = check["IMPORTED"]["SIGN_CHECK"]

@@ -1,3 +1,4 @@
+import ImportedProofs.Discv5OnMessagePacket.RISCV64Footprint
 import ImportedProofs.Discv5OnMessagePacket.RISCV64Stream
 import ImportedProofs.Discv5OnMessagePacket.Block
 import Proofs.Discv5OnMessagePacketRISCV64Unique
@@ -31,7 +32,8 @@ variable {p : Placement} {linked : LinkedImage} {l : Layout} {code : Word → Pr
 
 inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
     Part Access → Machine → Event → Machine → Prop where
-  | native {s t ops} (path : BodyReplay (MessageDecrypt.RISCV64.callerAddress linked) (link initial) s ops t) :
+  | native {s t ops} (path : BodyReplay (MessageDecrypt.RISCV64.callerAddress linked) (link initial) s ops t)
+      (frame : OnMessagePacket.RISCV64.NativeFrame p initial s t ops) :
       Audit c i (.native ops) s (.native ops) t
   | session {s t ys}
       (entry : SessionFind.RISCV64.Entry p s (childPC (MessageDecrypt.RISCV64.callerAddress linked) (targetChild .session)))
@@ -86,9 +88,10 @@ inductive Audit (c : Driver p linked l code d b initial) (i : Input) :
 abbrev Segment (c : Driver p linked l code d b initial) (i : Input) := Block (Step c i) (Audit c i)
 abbrev Done (c : Driver p linked l code d b initial) (i : Input) := Complete (Step c i) (Audit c i)
 
-theorem native_segment {ops} (path : BodyReplay (MessageDecrypt.RISCV64.callerAddress linked) (link initial) s ops t) :
+theorem native_segment {ops} (path : BodyReplay (MessageDecrypt.RISCV64.callerAddress linked) (link initial) s ops t)
+      (frame : OnMessagePacket.RISCV64.NativeFrame p initial s t ops) :
     Segment c i [.native ops] s t := by
-  refine Block.single (.native path rfl) (.native path) ?_
+  refine Block.single (.native path rfl) (.native path frame) ?_
   intro e v other
   cases other with
   | native alt len =>

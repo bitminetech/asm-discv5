@@ -11,6 +11,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 3700000
 
@@ -24,8 +26,12 @@ variable {idx : Fin 32} {pt : Vector UInt8 33} {keys : SessionKeys} {sig : ByteA
 attribute [local irreducible] invokeSite PacketEncode.reference IDSign.reference publicKey
 
 
+structure CallerAccess (W : Address → Prop) (l : LinkLayout) (s : State) (i : Input) (code : Address → Prop)
+    : Prop extends TextLoans W l s i, SendSeparate W s where
+  loan : ∀ q, W q → code q
+
 structure TextAccess (l : LinkLayout) (s : State) (i : Input) (code : Address → Prop)
-    : Prop extends TextLoans l s i, SendSeparate s where
+    : Prop extends TextLoans (textByte s) l s i, SendSeparate (textByte s) s where
   loan : ∀ q, textByte s q → code q
   image : Installed l s.pc s
 
@@ -35,7 +41,7 @@ def WireStates.visits (w : WireStates) (l : LinkLayout) : Visits :=
   [(.exit,w.delivery.scanned)]
 
 theorem Transmitted.located {P w} (a : Transmitted l P s i idx pt keys sig code t w)
-    (h : TextAccess l s i code) (text : Installed l s.pc t) : Located l s (w.visits l) := by
+    (h : CallerAccess W l s i code) (text : ReadableFrame W s t) : Located W s (w.visits l) := by
   have d := a.delivered
   obtain ⟨check,ready⟩ := a.packet.located h.loan text
   obtain ⟨send,called⟩ := (plain_send l).located a.packet.send.pc ready
@@ -55,26 +61,26 @@ def SequenceStates.visits (w : SequenceStates) (l : LinkLayout) (i : Input) (t :
 
 theorem SequenceRun.located {P w} (a : SequenceRun l P s i idx pt keys sig code t w)
     (o : SequenceAccess l P s i idx pt keys sig code t)
-    (h : TextAccess l s i code) (text : Retains s t) : Located l s (w.visits l i t) := by
+    (h : CallerAccess W l s i code) (text : Retains W s t) : Located W s (w.visits l i t) := by
   have check := Loaded.single (b := .test .attach) a.start.pc text
   have next := a.start.text a.compare h.toTextLoans text
   obtain ⟨record,ready⟩ := a.record.loaded h.toTextLoans next
   obtain ⟨message,returned⟩ := a.message.path.loaded h.toTextLoans ready
   have grant := (o.record.send a.record).encode a.message.path
   obtain ⟨encode,called⟩ := a.message.path.result.loaded grant h.toTextLoans returned
-  exact ((((check.append record).append message).append encode).located h.image).append
-    (a.message.finish.located h (called.installed h.image))
+  exact ((((check.append record).append message).append encode).located).append
+    (a.message.finish.located h (called.readable))
 
 def ReplyStates.visits (w : ReplyStates) (l : LinkLayout) (i : Input) (t : State) : Visits :=
   w.setupVisits l t ++ w.sequence.visits l i w.rest.rest.rest.drawn
 
 theorem ReplyRun.located {R w} (a : ReplyRun l R s i idx pt keys sig code t w)
     (o : ReplyAccess l R s i idx pt keys sig code t)
-    (h : TextAccess l s i code) (text : Retains s t) : Located l s (w.visits l i t) := by
+    (h : CallerAccess W l s i code) (text : Retains W s t) : Located W s (w.visits l i t) := by
   have sender := (o.next a.copied).sender a.rest.path
   have suffix := sender.next a.rest.rest.path
   have seq := suffix.next a.rest.rest.rest.path
   obtain ⟨setup,ready⟩ := a.setup_loaded o h.toTextLoans text
-  exact (setup.located h.image).append (a.rest.rest.rest.rest.located seq h ready)
+  exact (setup.located).append (a.rest.rest.rest.rest.located seq h ready)
 
 end Discv5.OnWhoareyou.ARM64

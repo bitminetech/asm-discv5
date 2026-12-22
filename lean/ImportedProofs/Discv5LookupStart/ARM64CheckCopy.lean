@@ -11,7 +11,7 @@ set_option maxHeartbeats 3200000
 variable {initial s t : State} {op : Instr} {a q : Address}
 
 theorem copy_safe (i : Fin 12)
-    (pc : s.pc = (copyAddress initial.pc) + BitVec.ofNat 64 (4*i.val))
+    (pc : s.pc = (copyAddress initial.pc) + BitVec.ofNat 64 (4 * i.val))
     (grant : Granted initial (observe initial.pc s Copy.ARM64.instructions[i.val]!)) :
     Safe initial s Copy.ARM64.instructions[i.val]! := by
   obtain ⟨j,hj⟩ := i

@@ -65,7 +65,7 @@ def imageRegions (s : State) : List Region := [callerCode s, actionCode s, zeroC
 def readRegions (s : State) : List Region :=
   headerLoan s :: input s :: endpoint s :: Discv5.Action.ARM64.scratchLoan s :: imageRegions s
 
-structure Inputs (s : State) (destination : ShellSockaddr.UDPEndpoint)
+structure Inputs (s : State) (destination : Discv5.SendPacket.Destination)
     (padding : Fin 32 → UInt8) (packet : ByteArray) : Prop where
   udp : destination.wellFormed
   endpointBytes : ∀ i : Fin 32, s.mem.read8 ((endpoint s).base + BitVec.ofNat 64 i.val) =

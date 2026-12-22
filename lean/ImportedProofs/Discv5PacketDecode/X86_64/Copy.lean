@@ -60,8 +60,8 @@ theorem Entry.copy_entry {p : Program} {a : Authority} {initial child : Cpu} {pa
       Region.Valid] using entry.copyPlaced
   · intro address ix dx
     have shared : (p.scope initial packet.size).shared address := by
-      change _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ p.executable address
-      exact .inr (.inr (.inr (.inr (.inr (.inr (.inl (inCopy address ix)))))))
+      change _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ p.executable address ∨ _
+      exact .inr (.inr (.inr (.inr (.inr (.inl (.inr (.inl (inCopy address ix))))))))
     exact entry.apart _ shared (loan.destinationHeld _ dx)
   · intro h
     exact entry.callerCopyApart _ ⟨loan.returnInCaller, inCopy _ h⟩

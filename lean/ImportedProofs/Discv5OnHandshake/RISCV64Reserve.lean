@@ -50,6 +50,13 @@ theorem complete_record (env : Boundary c i)
   obtain ⟨size,frame,saves⟩ := store.initialize env.valid
   let rest := .native (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).decoded :: decodeStep (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial) i j (ENRDecode.reference 10240 i.record)
   have block := native_segment (c := c) (i := i) path
+    (.store ((arena l).base + 0#64) 10240 (by
+      apply kept_put _ .PC _ rfl
+      refine ⟨?_,rfl,rfl,rfl,rfl⟩
+      intro r hr
+      rw [Bucket.RISCV64.word_regs]
+      exact (kept_put (advance_kept (advance_kept (advance_kept (advance_kept (advance_kept (.refl _) _ .x17 _ rfl) _ .x17 _ rfl) _ .x11 _ rfl) _ .x5 _ rfl) _ .x5 _ rfl) .nextPC _ rfl).registers r hr)
+      (by exact ⟨_,List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))),rfl⟩) rfl)
   have y := Progress.advance (more := (plan (MessageDecrypt.RISCV64.handshakeAddress linked) l initial).invoke .decode ++ rest)
     x block saves (by
       simp (disch := decide) only [fixedRegs,sizeState,storedWord,word_regs,read_put_other,

@@ -28,6 +28,9 @@ variable {p : Placement} {linked : LinkedImage} {l : Layout} {code : Word → Pr
   {b : HandleMessage.Directory} {initial s t u : Machine} {i : Input} {c : Driver p linked l code d b initial}
 
 /-- Each permitted handler execution must rejoin the packet epilogue. -/
+private theorem jump_kept (s : Machine) (pc : Address) : Kept s (branchState s pc) :=
+  kept_put (kept_put (.refl s) .nextPC pc rfl) .PC pc rfl
+
 theorem complete_handle (env : Boundary c i) {j : Nat}
     (branch : reference i = .authenticated j (plaintext i j))
     (head : Positioned c i (.dispatch j :: [.native (route linked l initial).joinHandler,.native (route linked l initial).leave]) 0 .dispatch s)
@@ -63,10 +66,10 @@ theorem complete_handle (env : Boundary c i) {j : Nat}
     have platform := env.host.platform
     obtain ⟨jump,next,memory,stack,_⟩ := after_dispatch
       (platform.region _ live.visit _ (Kept.refl _) rfl) back.pc (env.host.jump _ live.visit back.pc)
-    obtain ⟨ready,_⟩ := live.localStep jump memory (join_fixed _)
+    obtain ⟨ready,_⟩ := live.localStep jump memory (jump_kept _ _)
     obtain ⟨v,leave,last,ret⟩ := exit_segment env ready next (stack.trans back.sp)
     refine ⟨.dispatch entry run budget safe settled,?_⟩
-    apply ((native_segment (c := c) (i := i) jump).append leave).complete
+    apply ((native_segment (c := c) (i := i) jump (.same memory (jump_kept _ _))).append leave).complete
     refine ⟨ret,?_⟩
     rw [branch]
     exact ⟨rfl,m,t,_,current,entry,run,result,settled,last.trans memory⟩

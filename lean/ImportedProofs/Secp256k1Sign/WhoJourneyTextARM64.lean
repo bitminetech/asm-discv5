@@ -14,6 +14,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 3700000
 
@@ -41,13 +43,14 @@ def Journey.visits (z : Journey) (l : LinkLayout) (s : State) (i : Input) : Visi
         | some (_,v) => v.visits l i (signedState l b.out)
 
 theorem Performed.located (run : Performed l K s i code z) (h : Resources l K s i code)
-    (g : TextAccess l s i code) : Located l s (z.visits l s i) := by
+    (g : CallerAccess W l s i code)
+    (signing : ∀ q, W q → textByte s q ∨ K.auth.caller q) : Located W s (z.visits l s i) := by
   cases z with
   | idle w =>
     have x := run.1
     obtain ⟨start,done⟩ := x.before.loaded h.opening g.toTextLoans
-    exact (start.located g.image).append
-      (Located.single (b := .exit) x.position (done.installed g.image))
+    exact (start.located).append
+      (Located.single (b := .exit) x.position (done.readable))
   | answer j w out =>
     change AnswerRun l K s i j code w out at run
     have access := h.active j run.start.wait
@@ -55,21 +58,21 @@ theorem Performed.located (run : Performed l K s i code z) (h : Resources l K s 
     rw [Journey.visits.eq_def]
     dsimp only
     obtain ⟨start,ready⟩ := run.checked.loaded run.start g.toTextLoans
-    apply (start.located g.image).append
+    apply (start.located).append
     rcases out with _ | ⟨pt,a,result⟩
-    · exact Located.single (b := .exit) key.position (ready.installed g.image)
+    · exact Located.single (b := .exit) key.position (ready.readable)
     have granted := access.next (w := w) run.checked key.kdf.copies.accepted
     have derived := key.rest.outcome
     obtain ⟨kdf,prepared⟩ := key.kdf.loaded g.toTextLoans ready
-    apply (kdf.located g.image).append
+    apply (kdf.located).append
     rcases result with _ | ⟨keys,b,response⟩
-    · exact Located.single (b := .exit) derived.position (prepared.installed g.image)
+    · exact Located.single (b := .exit) derived.position (prepared.readable)
     have auth := (granted.next key.kdf).sign derived.signed.derived
     have signed := derived.rest.outcome
-    obtain ⟨sign,reply⟩ := derived.signed.loaded g.toTextLoans prepared
-    apply (sign.located g.image).append
+    obtain ⟨sign,reply⟩ := derived.signed.loaded g.toTextLoans prepared signing
+    apply (sign.located).append
     rcases response with _ | ⟨sig,v⟩
-    · exact Located.single (b := .exit) signed.position (reply.installed g.image)
+    · exact Located.single (b := .exit) signed.position (reply.readable)
     exact signed.located ((auth.next derived.signed).send signed.input.signed) g reply
 
 end Discv5.OnWhoareyou.ARM64

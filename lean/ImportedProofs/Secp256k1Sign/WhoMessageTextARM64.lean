@@ -10,6 +10,8 @@ open Discv5.RecordChange.ARM64 (Protected protect linear)
 open Crypto.HMACSHA256.ARM64 (decodedEvents frameEnterEvents frameReturnEvents)
 open Crypto.Baseline (BorrowScope)
 
+variable {W : Address → Prop}
+
 set_option maxRecDepth 49000
 set_option maxHeartbeats 3700000
 
@@ -26,8 +28,8 @@ attribute [local irreducible] invokeSite PacketEncode.reference IDSign.reference
 open Discv5.RequestMessage.ARM64 (stack nested temporary output source destination)
 
 theorem MessagePath.loaded {P tr} (a : MessagePath l P s i idx pt keys sig code t v tr)
-    (h : TextLoans l s i) (text : Retains s t) :
-    Loaded s (enter l .message t) ∧ Retains s v := by
+    (h : TextLoans W l s i) (text : Retains W s t) :
+    Loaded W s (enter l .message t) ∧ Retains W s v := by
   have start := a.start
   have valid := start.ready.kept.valid
   obtain ⟨first,call⟩ := (plain_message l).loaded start.ready.pc text
@@ -52,13 +54,13 @@ theorem MessagePath.loaded {P tr} (a : MessagePath l P s i idx pt keys sig code 
     exact off (.inr out)
 
 theorem AfterMessage.loaded {tr} (x : AfterMessage l s i j pt keys sig t v tr)
-    (g : EncodeAccess v) (h : TextLoans l s i) (text : Retains s v) :
-    Loaded s (enter l .encode v) ∧ Retains s (invokeSite l .encode v) := by
+    (g : EncodeAccess v) (h : TextLoans W l s i) (text : Retains W s v) :
+    Loaded W s (enter l .encode v) ∧ Retains W s (invokeSite l .encode v) := by
   obtain ⟨ip,_,mem,_⟩ := prepare_encode v g.access0 g.access1 g.access2
   rw [x.active.work,output_stores i] at mem
   have pos : (runDecoded (block l (.args .encode)) v).pc = s.pc + 488 := by
     rw [encode_decoded,ip,x.pc,BitVec.add_assoc];rfl
-  have called : Retains s (runDecoded (block l (.args .encode)) v) := by
+  have called : Retains W s (runDecoded (block l (.args .encode)) v) := by
     rw [encode_decoded]
     generalize runDecoded encodeArgs v = z at *
     apply text.next

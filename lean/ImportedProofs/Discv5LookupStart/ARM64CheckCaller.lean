@@ -11,7 +11,7 @@ set_option maxHeartbeats 3200000
 variable {initial s t : State} {op : Instr} {a q : Address}
 
 theorem caller_safe (i : Fin 73)
-    (pc : s.pc = initial.pc + BitVec.ofNat 64 (4*i.val))
+    (pc : s.pc = initial.pc + BitVec.ofNat 64 (4 * i.val))
     (grant : Granted initial (observe initial.pc s instructions[i.val]!)) :
     Safe initial s instructions[i.val]! := by
   obtain ⟨j,hj⟩ := i

@@ -169,7 +169,7 @@ theorem avoid_slice {p : Placement} {s : Machine} {actual : Nat} {base a : Addre
   omega
 
 theorem replay_publishes {p : Placement} {s v c w d x : Machine} {actual : Nat} {base : Address}
-    {destination : ShellSockaddr.UDPEndpoint} {padding : Fin 32 → UInt8} {packet : ByteArray}
+    {destination : Discv5.SendPacket.Destination} {padding : Fin 32 → UInt8} {packet : ByteArray}
     (entry : Entry p actual s base) (fits : Fits p s) (acted : ActionReturned p s v base)
     (first : Frame p s c) (second : Frame p s d)
     (endpointDone : CopyResult p s c w (targetRegion s) (destinationEndpoint p s) (endpointResume base))

@@ -91,7 +91,7 @@ structure LinuxBoundary (layout : Placement) (initial : Machine)
     (currentlyEnabled .Ext_Zca).run s = .ok true s ∧
     (currentlyEnabled .Ext_Zicfilp).run s = .ok false s
   fetchRAM : ∀ s, Kept initial s → RAMFrame layout.ordinary initial s → ∀ a width,
-    (width = 2 ∨ width = 4) → Span code a width →
+    (width = 2 ∨ width = 4) → Span code a width → a.toNat % width = 0 →
     ReadAt (codeView layout s) s a (layout.physical a) width (.InstructionFetch ())
   inputRAM : ∀ s, Kept initial s → RAMFrame layout.ordinary initial s → ∀ a, input.Contains a →
     ReadAt (codeView layout s) s a (layout.physical a) 1 (.Load .Data)

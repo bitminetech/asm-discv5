@@ -52,10 +52,10 @@ theorem exit_segment (env : Boundary c i)
     ∃ t, Segment c i [.native (route linked l initial).leave] s t ∧
       t.mem = s.mem ∧ OnPing.RISCV64.Returned initial t := by
   have host := env.host.platform
-  obtain ⟨t,path,memory,_,abi⟩ :=
+  obtain ⟨t,path,frame,memory,_,abi⟩ :=
     finish_packet env.valid env.arch host.origin host.entry host.distinct pc sp x.saves x.fixed
       (host.exit s x.visit pc)
-  exact ⟨t,native_segment path,memory,abi⟩
+  exact ⟨t,native_segment path (.same memory (NodeAdd.RISCV64.bucket_kept frame.stable.1)),memory,abi⟩
 
 theorem complete_send (env : Boundary c i)
     (head : Positioned c i [.send j issue,.native (route linked l initial).leave]

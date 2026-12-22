@@ -18,7 +18,7 @@ structure Input where
   packet : ByteArray
   header : MessageDecrypt.Header
   sender : NodeId
-  endpoint : ShellSockaddr.UDPEndpoint
+  endpoint : Discv5.SendPacket.Destination
   padding : Fin 32 → UInt8
   now : Word
   sessions : Nat → SessionFind.Slot

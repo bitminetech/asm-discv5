@@ -127,8 +127,8 @@ def record_registration(isa):
 def archive_site(isa, caller, site):
     if isa != "riscv64":
         return site
-    if caller == WHO:
-        return site + 4 * NODE_WRAPPERS[WHO][isa][1].index(site)
+    if caller in NODE_WRAPPERS:
+        return site + 4 * NODE_WRAPPERS[caller][isa][1].index(site)
     if caller == INIT:
         return site + 4 * INIT_SITES[isa].index(site)
     if caller == CHANGE:
@@ -139,6 +139,8 @@ def archive_site(isa, caller, site):
 
 
 def signing_claim(isa, caller):
+    if caller == DATAGRAM:
+        return datagram_registration(isa)
     if caller == WHO:
         return who_registration(isa)
     if caller == INIT:
@@ -160,14 +162,15 @@ def archive_evidence(archive, isa, system, models, caller=NAME):
         obj = Path(tmp) / "discv5.o"
         obj.write_bytes(subprocess.check_output(["llvm-ar", "p", archive, "discv5.o"]))
         table = subprocess.check_output(["llvm-nm", "--defined-only", obj], text=True)
-    start = address(table, system, caller)
+    start = (TOOLS["symbol_address"](table, node_symbol(system, caller)) if caller in NODE_WRAPPERS
+             else address(table, system, caller))
     code = models[isa, caller + "." + archive_layout(isa, system)]
     bindings = {}
     for call in signing_claim(isa, caller)["localCalls"]:
         site, name = call["offset"], call["function"]
         raw = archive_site(isa, caller, site)
-        dest = TOOLS["symbol_address"](table, node_symbol(system, name) if caller == WHO else name)
-        if caller == WHO and system == "linux" and name in NODE_EXPORTS:
+        dest = TOOLS["symbol_address"](table, node_symbol(system, name) if caller in NODE_WRAPPERS else name)
+        if caller in NODE_WRAPPERS and system == "linux" and name in NODE_EXPORTS:
             # The archive relocation is checked by check_node_object.
             bindings[site] = {"instruction": hex(start + raw), "destination": hex(dest)}
             continue
@@ -1032,6 +1035,89 @@ NODE_EXPORTS = {"discv5_step", "discv5_packet_decode", "discv5_packet_encode",
 
 def node_symbol(system, name):
     return "_" + name if system == "macos" and name in NODE_EXPORTS else name
+
+
+DATAGRAM = "discv5_on_datagram"
+
+
+def datagram_registration(isa):
+    arch = isa.upper()
+    spec = NODE_WRAPPERS[DATAGRAM]
+    size, sites = spec[isa]
+    return {
+        "function": DATAGRAM, "isa": isa, "profile": "position-independent-core-direct-call",
+        "entryAlignment": 1 if isa == "x86_64" else 4,
+        "executableExtent": size,
+        "localCalls": [{"function": name, "offset": site}
+                       for name, site in zip(spec["callees"], sites, strict=True)],
+        "document": "node.md",
+        "expectedModule": f"Requirements.Discv5OnDatagram{arch}",
+        "requirements": f"{arch}.{DATAGRAM}.requirements",
+        "proofModule": f"Equal.Discv5OnDatagram{arch}",
+    }
+
+
+def datagram_bindings(target, record):
+    system, isa = target.split("-")
+    scope = "Discv5.OnDatagram." + isa.upper()
+    fmt = ""
+    if isa == "arm64":
+        fmt = {"windows": " true false", "macos": " false true", "linux": " false false"}[system]
+    elif isa == "x86_64":
+        fmt = " false" if system == "linux" else " true"
+    raw = list(bytes.fromhex(record["archive"]["bytes"]))
+    yield f"example : {scope}.archiveBytes{fmt} = {raw} := by decide +kernel"
+    edges = ("copyEndpoint", "copyPacket", "packetDecode", "messagePacket", "whoareyou", "handshake")
+    for kind in ("node", "runner"):
+        row = record[kind]
+        base, layout = int(row["address"], 16), row["layout"]
+        yield f"example : {scope}.bytes .{layout} = {list(bytes.fromhex(row['bytes']))} := by decide +kernel"
+        calls = {int(pc): binding for pc, binding in row["localBindings"].items()}
+        for site, edge in zip(NODE_WRAPPERS[DATAGRAM][isa][1], edges, strict=True):
+            dest = int(calls[site]["destination"], 16)
+            yield (f"example : {scope}.site .{edge} = {site} ∧ "
+                   f"{scope}.targetOffset .{layout} .{edge} = ({dest - base} : Int) := by decide +kernel")
+        if isa == "riscv64":
+            yield f"example : {scope}.linkedAddress .{layout} = {base:#x}#64 := by decide +kernel"
+
+
+def datagram_receipts(build, expected, models, isa, verified):
+    """Bind the reviewed caller and every local edge to the checked node and runner."""
+    claim = datagram_registration(isa)
+    size, sites = NODE_WRAPPERS[DATAGRAM][isa]
+    require(expected == models[isa, DATAGRAM + "." + archive_layout(isa, "linux")],
+            f"{isa}: wrong OnDatagram requirements image")
+    result = {}
+    for target, checked in verified.items():
+        system = target.split("-")[0]
+        archive = build / target / "libasm-discv5.a"
+        evidence = archive_evidence(archive, isa, system, models, DATAGRAM)
+        require(evidence["sha256"] == checked["archive"], f"{target}: inconsistent archive")
+        record = {"profile": f"{system}-{ABI[isa]}-{claim['profile']}",
+                  "loadMapping": "linked ELF address" if isa == "riscv64" else "linked virtual address plus loader slide",
+                  "symbol": DATAGRAM, "nativeSymbol": node_symbol(system, DATAGRAM), "archive": evidence}
+        for kind in ("node", "runner"):
+            row = checked[kind]
+            owner = row["symbols"][DATAGRAM]
+            pc = owner["entry"]
+            code = models[isa, DATAGRAM + "." + owner["layout"]]
+            require(owner["sha256"] == sha256(code).hexdigest() and
+                    owner["size"] == len(code) == size + (2 if isa == "riscv64" else 0) and
+                    pc % claim["entryAlignment"] == 0,
+                    f"{target}/{kind}: incorrect OnDatagram image or address")
+            calls = {int(k): v for k, v in owner["calls"].items()}
+            require(set(calls) == set(sites), f"{target}/{kind}: incomplete OnDatagram call sites")
+            local = {}
+            for site in sites:
+                encoding = code[site:site+(5 if isa == "x86_64" else 4)]
+                require(call_target(isa, pc + site, encoding) == calls[site],
+                        f"{target}/{kind}: wrong OnDatagram call at {site}")
+                local[site] = {"instruction": hex(pc + site), "destination": hex(calls[site]),
+                               "callEncoding": encoding.hex()}
+            record[kind] = {"sha256": row["executable"], "address": hex(pc), "length": size,
+                            "bytes": code.hex(), "layout": owner["layout"], "localBindings": local}
+        result[target] = record
+    return result
 
 
 def check_node_object(archive, isa, system, table, base, text, relocs, models, caller):

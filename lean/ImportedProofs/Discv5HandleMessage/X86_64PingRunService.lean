@@ -30,7 +30,7 @@ def dispatchService (auth : MsgFinish.X86_64.Authority) (l : Layout) (i : Input)
       | none => Table.status (byteView initial.mem) l d = 0#64 ∧ Reply.Stable l (byteView initial.mem) (byteView v.mem)
       | some _ => Table.status (byteView initial.mem) l d ≠ 0#64 ∧
         SendMessage.Functional l i (byteView initial.mem) (byteView v.mem) ∧
-        (message r).encode.map MsgFinish.nativeBytes = .ok (MsgFinish.nativeBytes i.plaintext)
+        Encoded r i
   safe := fun e v =>
       Protected auth r d c initial v e
   isolated := fun e v =>

@@ -20,6 +20,8 @@ open Discv5.PacketEncode.ARM64 (Peer)
 structure AuthPlan where
   reply : ReplyPlan
   program : IDSign.ARM64.LinkLayout
+  /-- Extra caller bytes protected across the embedded signing schedule. -/
+  caller : Address → Prop
 
 variable {H : AuthPlan}
 
@@ -40,7 +42,8 @@ structure AuthPath (l : LinkLayout) (H : AuthPlan) (s : State) (i : Input) (j : 
   site : AtSign l s i j.val pt keys t (invokeSite l .sign t)
   call : ∃ (scope : Crypto.Baseline.BorrowScope) (a : Crypto.Baseline.Authority)
       (env : BorrowEnvironment scope (fun _ => True)) (tick : Nat),
-    SignGrant H.program a scope s i (invokeSite l .sign t) ∧
+    (SignGrant H.program a scope s i (invokeSite l .sign t) ∧
+      ∀ q, H.caller q → scope.protected q) ∧
     IDSign.ARM64.Embedded.Run H.program (invokeSite l .sign t) a env tick
       w.before w.middle w.after w.entered w.signed w.out ∧
     (∀ addr, scope.protected addr →
@@ -53,7 +56,8 @@ structure AuthAccess (l : LinkLayout) (H : AuthPlan) (s : State) (i : Input) (j 
     (pt : Vector UInt8 33) (keys : SessionKeys)
     (code : Address → Prop) (t : State) : Prop where
   host : ∃ (scope : Crypto.Baseline.BorrowScope) (a : Crypto.Baseline.Authority),
-    SignGrant H.program a scope s i (invokeSite l .sign t)
+    (SignGrant H.program a scope s i (invokeSite l .sign t) ∧
+      ∀ q, H.caller q → scope.protected q)
   next : ∀ {w}, AuthPath l H s i j pt keys t w →
     SignatureAccess l H.reply s i j pt keys code (signedState l w.out)
 

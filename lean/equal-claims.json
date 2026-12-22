@@ -7539,6 +7539,117 @@
       "expectedModule": "Requirements.Discv5InitRISCV64",
       "requirements": "RISCV64.discv5_init.requirements",
       "proofModule": "Equal.Discv5InitRISCV64"
+    },
+    {
+      "function": "discv5_on_datagram",
+      "isa": "arm64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 244,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 48
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 116
+        },
+        {
+          "function": "discv5_packet_decode",
+          "offset": 136
+        },
+        {
+          "function": "discv5_on_message_packet",
+          "offset": 188
+        },
+        {
+          "function": "discv5_on_whoareyou",
+          "offset": 204
+        },
+        {
+          "function": "discv5_on_handshake",
+          "offset": 212
+        }
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnDatagramARM64",
+      "requirements": "ARM64.discv5_on_datagram.requirements",
+      "proofModule": "Equal.Discv5OnDatagramARM64"
+    },
+    {
+      "function": "discv5_on_datagram",
+      "isa": "x86_64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 1,
+      "executableExtent": 223,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 33
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 104
+        },
+        {
+          "function": "discv5_packet_decode",
+          "offset": 127
+        },
+        {
+          "function": "discv5_on_message_packet",
+          "offset": 183
+        },
+        {
+          "function": "discv5_on_whoareyou",
+          "offset": 196
+        },
+        {
+          "function": "discv5_on_handshake",
+          "offset": 203
+        }
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnDatagramX86_64",
+      "requirements": "X86_64.discv5_on_datagram.requirements",
+      "proofModule": "Equal.Discv5OnDatagramX86_64"
+    },
+    {
+      "function": "discv5_on_datagram",
+      "isa": "riscv64",
+      "profile": "position-independent-core-direct-call",
+      "entryAlignment": 4,
+      "executableExtent": 222,
+      "localCalls": [
+        {
+          "function": "discv5_copy",
+          "offset": 44
+        },
+        {
+          "function": "discv5_copy",
+          "offset": 108
+        },
+        {
+          "function": "discv5_packet_decode",
+          "offset": 126
+        },
+        {
+          "function": "discv5_on_message_packet",
+          "offset": 170
+        },
+        {
+          "function": "discv5_on_whoareyou",
+          "offset": 182
+        },
+        {
+          "function": "discv5_on_handshake",
+          "offset": 188
+        }
+      ],
+      "document": "node.md",
+      "expectedModule": "Requirements.Discv5OnDatagramRISCV64",
+      "requirements": "RISCV64.discv5_on_datagram.requirements",
+      "proofModule": "Equal.Discv5OnDatagramRISCV64"
     }
   ]
 }

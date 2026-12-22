@@ -91,12 +91,13 @@ theorem ctr_ready_regions {linked : LinkedImage} {initial q : CPU} {packet : Byt
     fun p h => allocationGrants.bytes p (frameSubset p h),
     fun p h => allocationGrants.writes p (frameSubset p h)⟩,
     ⟨enough,stackAligned,allocationGrants.bytes,allocationGrants.writes,keyFit,keyAligned,keyGrants.bytes,
-      constants.valid,constants.bytes⟩,
+      constants.valid,by cases linked <;> decide +kernel,constants.bytes⟩,
     ⟨ivFit,ivGrants.bytes,sourceAligned,room⟩,le_of_eq capacity,outputGrants.writes,
-    allocInput,allocOutput,?_,?_,?_,inputOutput,?_⟩
+    allocInput,allocOutput,?_,?_,?_,?_,inputOutput,?_⟩
   · exact fun p h => disjoint p (.inl h.1) (.inl h.2)
   · exact fun p h => disjoint p (.inl h.1) (.inr (.inl h.2))
   · exact fun p h => disjoint p (.inl h.1) (.inr (.inr (.inr (.inl h.2))))
+  · exact fun p h => disjoint p (.inr h.1) (.inr (.inr (.inr (.inl h.2))))
   · exact fun p h => disjoint p (.inr h.2) (.inr (.inl h.1))
 
 end Discv5.PacketDecode.RISCV64

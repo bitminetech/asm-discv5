@@ -19,7 +19,7 @@ def requirements : Requirements where
     | none => Table.status (ramView p initial) l d = 0#64 ∧ Reply.Stable l (ramView p initial) (ramView p v)
     | some _ => Table.status (ramView p initial) l d ≠ 0#64 ∧
       SendMessage.Functional l i (ramView p initial) (ramView p v) ∧
-      (message r).encode.map MsgFinish.nativeBytes = .ok (MsgFinish.nativeBytes i.plaintext)
+      Encoded r i
   abi := ∀ p base l i r d code (c : SendMessage.RISCV64.Context p l i (Reply.loan l (loan l code))) initial,
     Entry base r d c initial → ∀ e v, Execution base c initial e v → Returned initial v
   memorySafety := Links ∧ (∀ p base l i r d code (c : SendMessage.RISCV64.Context p l i (Reply.loan l (loan l code))) initial,

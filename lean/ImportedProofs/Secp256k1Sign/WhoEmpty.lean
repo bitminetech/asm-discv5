@@ -34,7 +34,7 @@ theorem octets_read (q : Address) (n : Nat) : Bytes memory q (octets q n).toList
 
 def sender (l : Layout) : SendMessage.Input :=
   ⟨octets l.sourceId.base 32,Vector.replicate 32 0,
-   .ipv4 ⟨Vector.replicate 4 1,none,some 30303,none⟩ 30303,
+   ⟨.ipv4 ⟨Vector.replicate 4 1,none,some 30303,none⟩ 30303,0⟩,
    fun _ => 0,.empty,fun k => memory.read8 (l.seed.base + BitVec.ofNat 64 k.val),0,
    fun j => ⟨tableSlot memory (l.slot j).base,memory.read64 ((l.slot j).base+104),
      octets (l.writeKey j).base 16⟩,0,2048,0⟩

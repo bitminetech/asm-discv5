@@ -42,6 +42,8 @@ structure Driver (p : Placement) (linked : LinkedImage) (l : Layout) (code : Wor
   offset : Nat
   record : ENRDecode.RISCV64.LinkedImage
   signature : IDVerify.RISCV64.LinkLayout
+  /-- The physical RAM grant selected at the signature call site. -/
+  signatureRAM : Machine → Word → Prop
   derive : DeriveKeys.RISCV64.LinkLayout
   openLayout : TranslatedMemory
   openRAM : Word → Prop
@@ -93,7 +95,7 @@ inductive Step (c : Driver p linked l code d b initial) (i : Input) :
       Step c i (.child .node) s (.node ys) t
   | verify {s t ys count out} (x : IDVerify.RISCV64.Invocation c.signature)
       (entryState : x.entered = s)
-      (mapping : ∃ h : IDVerify.RISCV64.SignatureHost l p c.signature s x.cpu, x.layout = h.memory)
+      (mapping : ∃ h : IDVerify.RISCV64.SignatureHost l p c.signature s x.cpu, x.layout = h.memory ∧ x.ordinary = c.signatureRAM s)
       (path : x.Scheduled (fun _ => none) 0 ys count t out) :
       Step c i (.child .verify) s (.verify ys count) t
   | sender {s t ys}

@@ -45,7 +45,7 @@ theorem AfterDerive.authenticate (x : AfterDerive s i j.val pt t)
   have first := x.sign derived l
   have second := y.sign derived' l
   obtain ⟨pre,body,post,A,B,C,D,E,F,run,run',ret,ret',keep,keep',afterA,afterB,site,checked,_⟩ :=
-    first.pair second grant grant' pc sp pub.toSigningPublic (le.environment p) (re.environment q)
+    first.pair second grant.1 grant'.1 pc sp pub.toSigningPublic (le.environment p) (re.environment q)
       le.fpcr re.fpcr le.tick re.tick
   let U : AuthStates := ⟨pre,body,post,A,C,E⟩
   let V : AuthStates := ⟨pre,body,post,B,D,F⟩
