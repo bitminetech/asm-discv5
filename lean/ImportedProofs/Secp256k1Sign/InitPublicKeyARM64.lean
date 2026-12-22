@@ -35,14 +35,14 @@ theorem Entry.scalar (h : Entry p s a) : scalarOf (child p s) = ofBytesBE a.key.
   simp only [view_mem,octets,restricted_read8] at bytes ⊢
   exact congrArg (fun xs => ofBytesBE xs) bytes
 
-theorem Entry.same (h : Entry p s a) (k : Entry p t b) (pub : Public a b)
+theorem Entry.same (h : Entry p s a) (k : Entry p t b) (pub : a.scalar.isSome = b.scalar.isSome)
     (cpu : Together s t) : DispatchPublic (child p s) (child p t) := by
   refine ⟨⟨h.pc.trans k.pc.symm,cpu.stack,?_⟩,?_⟩
   · intro r mem
     simp only [child,view_reg,cpu.args r mem]
   · change validScalar (scalarOf (child p s)) ↔ validScalar (scalarOf (child p t))
     rw [h.scalar,k.scalar,← not_iff_not,← scalar_none,← scalar_none]
-    have valid := pub.validity
+    have valid := pub
     cases l : a.scalar <;> cases r : b.scalar <;> simp [l,r] at valid ⊢
 
 def budget := Secp256k1PointMul.ARM64.instructionCount + 116752
@@ -51,7 +51,7 @@ inductive Retired (s t : State) : Prop
   | accepted (done : ReturnedSuccess s t (scalarOf s))
   | rejected (invalid : ¬validScalar (scalarOf s)) (done : Rejected s t)
 
-theorem serial_pair (h : Entry p s a) (k : Entry p t b) (pub : Public a b)
+theorem serial_pair (h : Entry p s a) (k : Entry p t b) (pub : a.scalar.isSome = b.scalar.isSome)
     (cpu : Together s t) :
     ∃ tr u v, LinkedExecution (images p) (child p s) tr u ∧
       LinkedExecution (images p) (child p t) tr v ∧ tr.length ≤ budget ∧

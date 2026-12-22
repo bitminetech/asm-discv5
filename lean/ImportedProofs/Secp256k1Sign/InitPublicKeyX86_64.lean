@@ -26,10 +26,10 @@ theorem Entry.scalar (h : Entry p s a left) : scalarOf s = ofBytesBE a.key.toLis
   rw [scalarOf,decodePrivate,private_bytes_eq,h.bytes]
   rfl
 
-theorem Entry.validity (h : Entry p s a left) (k : Entry p t b right) (pub : Public a b) :
+theorem Entry.validity (h : Entry p s a left) (k : Entry p t b right) (pub : a.scalar.isSome = b.scalar.isSome) :
     validScalar (scalarOf s) ↔ validScalar (scalarOf t) := by
   rw [h.scalar,k.scalar,← not_iff_not,← scalar_none,← scalar_none]
-  have valid := pub.validity
+  have valid := pub
   cases l : a.scalar <;> cases r : b.scalar <;> simp [l,r] at valid ⊢
 
 def budget := Secp256k1PointMul.X86_64.instructionCount +
@@ -59,12 +59,18 @@ theorem Entry.finish (h : Entry p s a left) {env : Environment left} {tick out t
     rw [Config.keyResult,scalar]
     exact ⟨post.status,Eq.trans post.output eq.symm⟩
 
-theorem pair (h : Entry p s a left) (k : Entry p t b right) (pub : Public a b)
+theorem pair_validity (h : Entry p s a left) (k : Entry p t b right) (pub : a.scalar.isSome = b.scalar.isSome)
     (cpu : PublicEntry s t) (envS : Environment left) (envT : Environment right)
     (tickS tickT : Nat) :
     ∃ tr u v, Return h envS tickS u tr ∧ Return k envT tickT v tr ∧ tr.length ≤ budget := by
   obtain ⟨tr,u,v,_,_,ran,run,bound,x,y⟩ :=
     callable envS envT h.resources k.resources cpu (h.validity k pub) tickS tickT
   exact ⟨tr,u,v,h.finish ran x,k.finish run y,bound⟩
+
+theorem pair (h : Entry p s a left) (k : Entry p t b right) (pub : Public a b)
+    (cpu : PublicEntry s t) (envS : Environment left) (envT : Environment right)
+    (tickS tickT : Nat) :
+    ∃ tr u v, Return h envS tickS u tr ∧ Return k envT tickT v tr ∧ tr.length ≤ budget :=
+  pair_validity h k pub.validity cpu envS envT tickS tickT
 
 end Discv5.Init.X86_64.KeyCall

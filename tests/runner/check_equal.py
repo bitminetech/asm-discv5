@@ -855,6 +855,10 @@ def check_context(args, claims):
              "tests/runner/check_signing_images.py", "tests/runner/lean/SigningImages.lean",
              "lean/Models/Discv5IDSign.lean", "lean/Models/Discv5IDSignArchive.lean",
              "lean/Models/Discv5RecordBuild.lean", "lean/Models/Discv5RecordChange.lean", "lean/Models/Discv5Init.lean",
+             "lean/Models/Discv5OnWhoareyouImage.lean", "lean/Models/Discv5OnDatagramImage.lean",
+             "lean/Models/Discv5StepImage.lean", "lean/Reference/Discv5OnWhoareyou.lean",
+             "tests/runner/lean/WhoareyouVectors.lean", "tests/runner/whoareyou_vectors.c",
+             "tests/runner/run_whoareyou_linux_vectors.py",
              "lean/Models/Discv5OnWhoareyou.lean", ":(glob)lean/Proofs/Discv5OnWhoareyou*Draw.lean",
              "lean/Reference/Discv5IDSign.lean", "lean/ImportedProofs/Secp256k1Sign",
              "lean/ImportedProofs/Secp256k1PublicKey", "lean/ImportedProofs/Secp256k1PointAffine",
@@ -2676,6 +2680,10 @@ def identity_support_plan(trusted, registered):
     # The signing vectors use the identity and record references.
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild",
                    "Reference.Discv5RecordChange", "Reference.Discv5Init", "Proofs.Discv5RecordBuild"))
+    shared.update(("Reference.Discv5OnWhoareyou", "ImportedProofs.Secp256k1Sign.WhoResponse",
+                   "ImportedProofs.Secp256k1Sign.WhoControl", "ImportedProofs.Secp256k1Sign.WhoFind",
+                   "ImportedProofs.Secp256k1Sign.WhoPublic", "ImportedProofs.Secp256k1Sign.WhoRandom",
+                   "ImportedProofs.Secp256k1Sign.WhoKey", "ImportedProofs.Secp256k1Sign.WhoKeyBytes"))
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}" for part in INIT_SHARED)
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}"
                   for part in ("PinnedScan", "Identity", "Mac", "Schedule", "Scalar", "Round",
@@ -2685,9 +2693,15 @@ def identity_support_plan(trusted, registered):
     shared.update(f"ImportedProofs.Secp256k1Sign.{part}" for part in RECORD_SHARED)
     shared.update(("Models.Discv5IDSign", "Models.Discv5IDSignArchive",
                    "Models.Discv5RecordBuild", "Models.Discv5RecordChange", "Models.Discv5OnWhoareyou",
-                   "Models.Discv5Init"))
+                   "Models.Discv5Init", "Models.Discv5OnWhoareyouImage",
+                   "Models.Discv5OnDatagramImage", "Models.Discv5StepImage"))
     for isa in active:
         groups[isa].add(f"Proofs.Discv5OnWhoareyou{isa.upper()}Draw")
+        groups[isa].update(f"ImportedProofs.Secp256k1Sign.Who{part}{isa.upper()}"
+                           for part in ("Blocks", "Branch", "Pending", "Sequence", "Fetch",
+                                        "Open", "Find", "Lookup", "Start", "Match", "Random", "Draw", "Key"))
+        groups[isa].update(f"ImportedProofs.Secp256k1Sign.{wrapper}{part}{isa.upper()}"
+                           for wrapper in ("Who", "Datagram", "Step") for part in ("Code", "Call"))
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.{part}{isa.upper()}"
                            for part in (*SIGNING_CALLS[isa], *RECORD_CALLS[isa], *CHANGE_CALLS[isa], *INIT_CALLS[isa]))
         if isa == "riscv64":

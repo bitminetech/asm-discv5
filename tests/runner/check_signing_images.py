@@ -395,6 +395,8 @@ def read_models(path):
                     for isa in ("arm64", "x86_64") for system in TYPES[isa])
     expected.update((isa, name.replace(NAME, RECORD)) for isa, name in list(expected) if name.startswith(NAME + "."))
     expected.update((isa, name.replace(NAME, INIT)) for isa, name in list(expected) if name.startswith(NAME + "."))
+    expected.update((isa, name.replace(NAME, wrapper)) for wrapper in NODE_WRAPPERS
+                    for isa, name in list(expected) if name.startswith(NAME + "."))
     expected.update((isa, INIT + ".pool") for isa in SITES)
     expected.update((isa, CHANGE) for isa in SITES)
     expected.update((isa, f"{CHANGE}.{archive_layout(isa, system)}")
@@ -842,6 +844,199 @@ def check_init_link(binary, isa, system, layout, table, read, models):
                 pool=pool, calls=calls)
 
 
+NODE_WRAPPERS = {
+    "discv5_on_whoareyou": {
+        "callees": (
+            "discv5_request_find",
+            "discv5_random",
+            "crypto_secp256k1_public_key",
+            "discv5_copy",
+            "discv5_copy",
+            "discv5_derive_keys",
+            "discv5_id_sign",
+            "discv5_copy",
+            "discv5_session_put",
+            "discv5_random",
+            "discv5_copy",
+            "discv5_store_be",
+            "discv5_random",
+            "discv5_copy",
+            "discv5_request_message",
+            "discv5_packet_encode",
+            "discv5_send_packet",
+            "discv5_copy",
+            "discv5_requests_resend",
+        ),
+        "arm64": (584, (36, 84, 104, 128, 140, 176, 216, 240, 272, 308, 324, 340, 356, 416, 428, 488, 504, 520, 552)),
+        "x86_64": (608, (24, 77, 96, 126, 142, 175, 217, 251, 277, 314, 333, 353, 371, 450, 461, 520, 537, 556, 588)),
+        "riscv64": (540, (34, 78, 102, 128, 138, 178, 210, 236, 268, 292, 308, 320, 332, 386, 394, 454, 466, 480, 506)),
+        "branches": (
+            (38, "BRANCH", 510),
+            (50, "BRANCH", 510),
+            (106, "BRANCH", 510),
+            (182, "BRANCH", 510),
+            (214, "BRANCH", 510),
+            (366, "BRANCH", 390),
+            (458, "RVC_BRANCH", 510),
+        ),
+    },
+    "discv5_on_datagram": {
+        "callees": (
+            "discv5_copy",
+            "discv5_copy",
+            "discv5_packet_decode",
+            "discv5_on_message_packet",
+            "discv5_on_whoareyou",
+            "discv5_on_handshake",
+        ),
+        "arm64": (244, (48, 116, 136, 188, 204, 212)),
+        "x86_64": (223, (33, 104, 127, 183, 196, 203)),
+        "riscv64": (222, (44, 108, 126, 170, 182, 188)),
+        "branches": (
+            (54, "BRANCH", 66),
+            (130, "RVC_BRANCH", 192),
+            (166, "BRANCH", 176),
+            (174, "RVC_JUMP", 192),
+            (178, "BRANCH", 188),
+            (186, "RVC_JUMP", 192),
+        ),
+    },
+    "discv5_step": {
+        "callees": (
+            "discv5_owned_key",
+            "discv5_reseed",
+            "discv5_on_datagram",
+            "discv5_on_add_node",
+            "discv5_lookup_start",
+            "discv5_record_change",
+            "discv5_timers",
+            "discv5_wakeup",
+        ),
+        "arm64": (708, (380, 536, 600, 616, 636, 652, 664, 672)),
+        "x86_64": (725, (406, 581, 642, 655, 672, 685, 695, 703)),
+        "riscv64": (560, (300, 422, 470, 482, 498, 510, 518, 524)),
+        "branches": (
+            (46, "BRANCH", 530),
+            (70, "BRANCH", 358),
+            (80, "BRANCH", 530),
+            (90, "BRANCH", 530),
+            (98, "BRANCH", 530),
+            (102, "BRANCH", 530),
+            (112, "BRANCH", 162),
+            (120, "BRANCH", 530),
+            (132, "BRANCH", 530),
+            (140, "BRANCH", 530),
+            (150, "BRANCH", 348),
+            (156, "BRANCH", 348),
+            (160, "RVC_JUMP", 530),
+            (164, "BRANCH", 188),
+            (170, "BRANCH", 530),
+            (182, "BRANCH", 530),
+            (186, "RVC_JUMP", 348),
+            (190, "BRANCH", 204),
+            (198, "BRANCH", 530),
+            (202, "RVC_JUMP", 348),
+            (206, "BRANCH", 246),
+            (214, "BRANCH", 530),
+            (224, "BRANCH", 234),
+            (230, "BRANCH", 530),
+            (240, "BRANCH", 530),
+            (244, "RVC_JUMP", 348),
+            (248, "BRANCH", 314),
+            (256, "BRANCH", 530),
+            (264, "BRANCH", 530),
+            (270, "BRANCH", 530),
+            (282, "BRANCH", 530),
+            (290, "BRANCH", 530),
+            (308, "BRANCH", 530),
+            (312, "RVC_JUMP", 348),
+            (316, "BRANCH", 330),
+            (324, "BRANCH", 530),
+            (328, "RVC_JUMP", 348),
+            (332, "BRANCH", 530),
+            (338, "BRANCH", 530),
+            (344, "BRANCH", 530),
+            (356, "RVC_JUMP", 68),
+            (366, "BRANCH", 530),
+            (382, "BRANCH", 530),
+            (394, "BRANCH", 400),
+            (444, "BRANCH", 516),
+            (466, "BRANCH", 476),
+            (474, "RVC_JUMP", 444),
+            (478, "BRANCH", 488),
+            (486, "RVC_JUMP", 444),
+            (490, "BRANCH", 504),
+            (502, "RVC_JUMP", 444),
+            (506, "BRANCH", 444),
+            (514, "RVC_JUMP", 444),
+        ),
+    },
+}
+
+NODE_EXPORTS = {"discv5_step", "discv5_packet_decode", "discv5_packet_encode",
+                "discv5_derive_keys", "discv5_id_sign", "crypto_secp256k1_public_key"}
+
+
+def node_symbol(system, name):
+    return "_" + name if system == "macos" and name in NODE_EXPORTS else name
+
+
+def check_node_object(archive, isa, system, table, base, text, relocs, models, caller):
+    info = NODE_WRAPPERS[caller]
+    size, sites = info[isa]
+    start = TOOLS["symbol_address"](table, node_symbol(system, caller))
+    code = models[isa, caller + "." + archive_layout(isa, system)]
+    require(len(code) == size + (4 * len(sites) if isa == "riscv64" else 0) and start >= base and
+            text[start-base:start-base+len(code)] == code, f"{archive}: different {caller} archive bytes")
+    wanted = []
+    for index, (pc, child) in enumerate(zip(sites, info["callees"], strict=True)):
+        name = node_symbol(system, child)
+        if isa == "riscv64":
+            pc += 4 * index
+            wanted.append((pc, "R_RISCV_RELAX", "*ABS*"))
+        elif ((system == "linux" and child not in NODE_EXPORTS) or
+              (system == "macos" and isa == "arm64" and not child.startswith("crypto_"))):
+            width = 5 if isa == "x86_64" else 4
+            target = call_target(isa, start + pc, code[pc:pc+width])
+            require(target == TOOLS["symbol_address"](table, name), f"{archive}: {caller} misses {child}")
+            continue
+        if system == "linux" and isa == "x86_64":
+            name += "-0x4"
+        wanted.append((pc + int(isa == "x86_64"), TYPES[isa][system], name))
+    if isa == "riscv64":
+        # Every earlier relaxed AUIPC/JALR pair contributes four extra object bytes.
+        def unrelaxed(pc):
+            return pc + 4 * sum(site < pc for site in sites)
+        for pc, kind, target in info["branches"]:
+            wanted.append((unrelaxed(pc), "R_RISCV_" + kind, unrelaxed(target)))
+    actual = []
+    for pc, kind, target in relocs:
+        if start <= pc < start + len(code):
+            if kind in ("R_RISCV_BRANCH", "R_RISCV_RVC_BRANCH", "R_RISCV_RVC_JUMP"):
+                label, _, addend = target.partition("+")
+                target = TOOLS["symbol_address"](table, label) + int(addend or "0", 0) - start
+            actual.append((pc - start, kind, target))
+    require(sorted(wanted) == sorted(actual), f"{archive}: wrong {caller} relocations")
+
+
+def check_node_link(binary, isa, system, layout, table, read, models, caller):
+    info = NODE_WRAPPERS[caller]
+    size, sites = info[isa]
+    start = TOOLS["symbol_address"](table, node_symbol(system, caller))
+    code = models[isa, f"{caller}.{layout}"]
+    require(len(code) == size + (2 if isa == "riscv64" else 0) and
+            read(start, len(code)) == code, f"{binary}: different {caller} instructions or fetch suffix")
+    TOOLS["check_linked_mapping"](binary, system, start, len(code))
+    width = 5 if isa == "x86_64" else 4
+    calls = {}
+    for pc, child in zip(sites, info["callees"], strict=True):
+        dest = call_target(isa, start + pc, code[pc:pc+width])
+        require(dest == TOOLS["symbol_address"](table, node_symbol(system, child)),
+                f"{binary}: {caller} misses {child} at {pc:#x}")
+        calls[pc] = dest
+    return dict(entry=start, layout=layout, size=len(code), sha256=sha256(code).hexdigest(), calls=calls)
+
+
 def archive_calls(archive, isa, system, models):
     section = "__text" if system == "macos" else ".text"
     members = subprocess.check_output(["llvm-ar", "t", archive], text=True).splitlines()
@@ -862,6 +1057,8 @@ def archive_calls(archive, isa, system, models):
     check_record_object(archive, isa, system, table, base, text, relocs,
                         models[isa, CHANGE + "." + archive_layout(isa, system)], CHANGE)
     check_init_object(archive, isa, system, table, base, text, relocs, models)
+    for caller in NODE_WRAPPERS:
+        check_node_object(archive, isa, system, table, base, text, relocs, models, caller)
     required = []
     placeholder = {"x86_64": "e800000000", "arm64": "00000094", "riscv64": "97000000e7800000"}[isa]
     for (name, op), (site, _) in zip(CALLERS, SITES[isa], strict=True):
@@ -980,6 +1177,8 @@ def linked(binary, isa, system, models, source, signer, hmac, key, finish):
     bound[RECORD].update(built)
     bound[CHANGE] = check_change_link(binary, isa, system, table, read, models)
     bound[INIT].update(check_init_link(binary, isa, system, layout, table, read, models))
+    for owner in NODE_WRAPPERS:
+        bound.setdefault(owner, {}).update(check_node_link(binary, isa, system, layout, table, read, models, owner))
     caller = "discv5_id_sign"
     start = address(table, system, caller)
     if isa == "riscv64":

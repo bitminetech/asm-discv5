@@ -66,12 +66,17 @@ theorem restore {tr u} (h : Entry p s a) (run : LinkedExecution (images p) (chil
       rw [inputs,view_mem,restricted_read8] at bytes
       exact bytes.symm
 
-theorem pair (h : Entry p s a) (k : Entry p t b) (pub : Public a b)
+theorem pair_validity (h : Entry p s a) (k : Entry p t b) (pub : a.scalar.isSome = b.scalar.isSome)
     (cpu : Together s t) :
     ∃ tr u v, Return p s u a tr ∧ Return p t v b tr ∧ tr.length ≤ budget := by
   obtain ⟨tr,u,v,left,right,bound,x,y⟩ := serial_pair h k pub cpu
   obtain ⟨i,first⟩ := restore h left x
   obtain ⟨j,second⟩ := restore k right y
   exact ⟨tr,i,j,first,second,bound⟩
+
+theorem pair (h : Entry p s a) (k : Entry p t b) (pub : Public a b)
+    (cpu : Together s t) :
+    ∃ tr u v, Return p s u a tr ∧ Return p t v b tr ∧ tr.length ≤ budget :=
+  pair_validity h k pub.validity cpu
 
 end Discv5.Init.ARM64.KeyCall

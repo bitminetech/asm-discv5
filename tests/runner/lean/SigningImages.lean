@@ -1,3 +1,6 @@
+import Models.Discv5OnWhoareyouImage
+import Models.Discv5OnDatagramImage
+import Models.Discv5StepImage
 import Models.Discv5Init
 import Models.Discv5RecordChange
 import Models.Discv5IDSignArchive
@@ -26,7 +29,61 @@ private def bytes (xs : List (Array UInt8)) : Array UInt8 :=
 private def emit (isa symbol : String) (image : Array UInt8) : IO Unit :=
   IO.println (isa ++ " " ++ symbol ++ " " ++ String.intercalate " " (image.toList.map toString))
 
+private def nodeWrappers : IO Unit := do
+  emit "arm64" "discv5_on_whoareyou.linux.archive" (Discv5.OnWhoareyou.ARM64.archiveBytes false false).toArray
+  emit "arm64" "discv5_on_whoareyou.unixRunner" (Discv5.OnWhoareyou.ARM64.bytes .unixRunner).toArray
+  emit "arm64" "discv5_on_whoareyou.linuxNode" (Discv5.OnWhoareyou.ARM64.bytes .linuxNode).toArray
+  emit "arm64" "discv5_on_whoareyou.macos.archive" (Discv5.OnWhoareyou.ARM64.archiveBytes false true).toArray
+  emit "arm64" "discv5_on_whoareyou.macosNode" (Discv5.OnWhoareyou.ARM64.bytes .macosNode).toArray
+  emit "arm64" "discv5_on_whoareyou.windows.archive" (Discv5.OnWhoareyou.ARM64.archiveBytes true false).toArray
+  emit "arm64" "discv5_on_whoareyou.windows" (Discv5.OnWhoareyou.ARM64.bytes .windows).toArray
+  emit "x86_64" "discv5_on_whoareyou.linux.archive" (Discv5.OnWhoareyou.X86_64.archiveBytes false).toArray
+  emit "x86_64" "discv5_on_whoareyou.unixRunner" (Discv5.OnWhoareyou.X86_64.bytes .unixRunner).toArray
+  emit "x86_64" "discv5_on_whoareyou.linuxNode" (Discv5.OnWhoareyou.X86_64.bytes .linuxNode).toArray
+  emit "x86_64" "discv5_on_whoareyou.macos.archive" (Discv5.OnWhoareyou.X86_64.archiveBytes true).toArray
+  emit "x86_64" "discv5_on_whoareyou.macosNode" (Discv5.OnWhoareyou.X86_64.bytes .macosNode).toArray
+  emit "x86_64" "discv5_on_whoareyou.windows.archive" (Discv5.OnWhoareyou.X86_64.archiveBytes true).toArray
+  emit "x86_64" "discv5_on_whoareyou.windows" (Discv5.OnWhoareyou.X86_64.bytes .windows).toArray
+  emit "riscv64" "discv5_on_whoareyou.archive" (Discv5.OnWhoareyou.RISCV64.archiveBytes).toArray
+  emit "riscv64" "discv5_on_whoareyou.linuxRunner" (Discv5.OnWhoareyou.RISCV64.bytes .linuxRunner).toArray
+  emit "riscv64" "discv5_on_whoareyou.linuxNode" (Discv5.OnWhoareyou.RISCV64.bytes .linuxNode).toArray
+  emit "arm64" "discv5_on_datagram.linux.archive" (Discv5.OnDatagram.ARM64.archiveBytes false false).toArray
+  emit "arm64" "discv5_on_datagram.unixRunner" (Discv5.OnDatagram.ARM64.bytes .unixRunner).toArray
+  emit "arm64" "discv5_on_datagram.linuxNode" (Discv5.OnDatagram.ARM64.bytes .linuxNode).toArray
+  emit "arm64" "discv5_on_datagram.macos.archive" (Discv5.OnDatagram.ARM64.archiveBytes false true).toArray
+  emit "arm64" "discv5_on_datagram.macosNode" (Discv5.OnDatagram.ARM64.bytes .macosNode).toArray
+  emit "arm64" "discv5_on_datagram.windows.archive" (Discv5.OnDatagram.ARM64.archiveBytes true false).toArray
+  emit "arm64" "discv5_on_datagram.windows" (Discv5.OnDatagram.ARM64.bytes .windows).toArray
+  emit "x86_64" "discv5_on_datagram.linux.archive" (Discv5.OnDatagram.X86_64.archiveBytes false).toArray
+  emit "x86_64" "discv5_on_datagram.unixRunner" (Discv5.OnDatagram.X86_64.bytes .unixRunner).toArray
+  emit "x86_64" "discv5_on_datagram.linuxNode" (Discv5.OnDatagram.X86_64.bytes .linuxNode).toArray
+  emit "x86_64" "discv5_on_datagram.macos.archive" (Discv5.OnDatagram.X86_64.archiveBytes true).toArray
+  emit "x86_64" "discv5_on_datagram.macosNode" (Discv5.OnDatagram.X86_64.bytes .macosNode).toArray
+  emit "x86_64" "discv5_on_datagram.windows.archive" (Discv5.OnDatagram.X86_64.archiveBytes true).toArray
+  emit "x86_64" "discv5_on_datagram.windows" (Discv5.OnDatagram.X86_64.bytes .windows).toArray
+  emit "riscv64" "discv5_on_datagram.archive" (Discv5.OnDatagram.RISCV64.archiveBytes).toArray
+  emit "riscv64" "discv5_on_datagram.linuxRunner" (Discv5.OnDatagram.RISCV64.bytes .linuxRunner).toArray
+  emit "riscv64" "discv5_on_datagram.linuxNode" (Discv5.OnDatagram.RISCV64.bytes .linuxNode).toArray
+  emit "arm64" "discv5_step.linux.archive" (Discv5.Step.ARM64.archiveBytes false).toArray
+  emit "arm64" "discv5_step.unixRunner" (Discv5.Step.ARM64.bytes .unixRunner).toArray
+  emit "arm64" "discv5_step.linuxNode" (Discv5.Step.ARM64.bytes .linuxNode).toArray
+  emit "arm64" "discv5_step.macos.archive" (Discv5.Step.ARM64.archiveBytes false).toArray
+  emit "arm64" "discv5_step.macosNode" (Discv5.Step.ARM64.bytes .macosNode).toArray
+  emit "arm64" "discv5_step.windows.archive" (Discv5.Step.ARM64.archiveBytes true).toArray
+  emit "arm64" "discv5_step.windows" (Discv5.Step.ARM64.bytes .windows).toArray
+  emit "x86_64" "discv5_step.linux.archive" (Discv5.Step.X86_64.archiveBytes false).toArray
+  emit "x86_64" "discv5_step.unixRunner" (Discv5.Step.X86_64.bytes .unixRunner).toArray
+  emit "x86_64" "discv5_step.linuxNode" (Discv5.Step.X86_64.bytes .linuxNode).toArray
+  emit "x86_64" "discv5_step.macos.archive" (Discv5.Step.X86_64.archiveBytes true).toArray
+  emit "x86_64" "discv5_step.macosNode" (Discv5.Step.X86_64.bytes .macosNode).toArray
+  emit "x86_64" "discv5_step.windows.archive" (Discv5.Step.X86_64.archiveBytes true).toArray
+  emit "x86_64" "discv5_step.windows" (Discv5.Step.X86_64.bytes .windows).toArray
+  emit "riscv64" "discv5_step.archive" (Discv5.Step.RISCV64.archiveBytes).toArray
+  emit "riscv64" "discv5_step.linuxRunner" (Discv5.Step.RISCV64.bytes .linuxRunner).toArray
+  emit "riscv64" "discv5_step.linuxNode" (Discv5.Step.RISCV64.bytes .linuxNode).toArray
+
 def main : IO Unit := do
+  nodeWrappers
   emit "arm64" "discv5_init.pool" Discv5.Init.labels.toArray
   emit "arm64" "discv5_init.linux.archive" (Discv5.Init.ARM64.archiveBytes false).toArray
   emit "arm64" "discv5_init.linuxNode" (Discv5.Init.ARM64.bytes .linuxNode).toArray

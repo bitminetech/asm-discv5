@@ -26,11 +26,11 @@ theorem Input.scalar (h : Input s a) : privateValue s.cpu = ofBytesBE a.key.toLi
   rw [privateValue,decode_private_at,decodePrivate,private_bytes_eq]
   exact congrArg (fun xs => ofBytesBE xs) h
 
-theorem Input.same (h : Input s a) (k : Input t b) (pub : Public a b)
+theorem Input.same (h : Input s a) (k : Input t b) (pub : a.scalar.isSome = b.scalar.isSome)
     (cpu : PublicEntry s.cpu t.cpu) : SamePublic s t := by
   refine ⟨cpu,?_⟩
   rw [h.scalar,k.scalar,← not_iff_not,← scalar_none,← scalar_none]
-  have valid := pub.validity
+  have valid := pub
   cases l : a.scalar <;> cases r : b.scalar <;> simp [l,r] at valid ⊢
 
 structure Return (s : CallIn p left) (env : Environment s) (a : Config)
@@ -58,11 +58,16 @@ theorem Input.run (h : Input s a) (env : Environment s) :
     rw [Config.keyResult,scalar]
     exact ⟨rc,Eq.trans bytes eq.symm⟩
 
-theorem pair (h : Input s a) (k : Input t b) (pub : Public a b)
+theorem pair_validity (h : Input s a) (k : Input t b) (pub : a.scalar.isSome = b.scalar.isSome)
     (cpu : PublicEntry s.cpu t.cpu) (envS : Environment s) (envT : Environment t) :
     ∃ tr u v, Return s envS a u tr ∧ Return t envT b v tr := by
   obtain ⟨tr,u,x,l⟩ := h.run envS
   obtain ⟨other,v,y,r⟩ := k.run envT
   exact ⟨tr,u,v,x,(same_trace l r (h.same k pub cpu)).symm ▸ y⟩
+
+theorem pair (h : Input s a) (k : Input t b) (pub : Public a b)
+    (cpu : PublicEntry s.cpu t.cpu) (envS : Environment s) (envT : Environment t) :
+    ∃ tr u v, Return s envS a u tr ∧ Return t envT b v tr :=
+  pair_validity h k pub.validity cpu envS envT
 
 end Discv5.Init.RISCV64.KeyCall
