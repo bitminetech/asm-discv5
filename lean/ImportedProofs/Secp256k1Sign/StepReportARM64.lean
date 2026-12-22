@@ -1,4 +1,4 @@
-import ImportedProofs.Secp256k1Sign.StepNameScanARM64
+import ImportedProofs.Secp256k1Sign.StepBudgetLogARM64
 
 namespace Discv5.Step.ARM64
 
@@ -22,12 +22,16 @@ variable {K L Q M R : Word → Prop} {x y v w t' x' v' : State} {j : Input}
 structure Report where
   step : StepTrace
   names : List (Option NameTrace)
+  budget : List Instr
+  rows : List ReadRows
   loop : List Iteration
 
 structure Observed (P L K : Word → Prop) (l : LinkLayout) (base : Word)
     (s t x v : State) (i : Input) (tr : Report) : Prop where
   record : Recorded P L K l base s t x v i tr.step
   names : NameScan l base s t i tr.step.checks tr.names
+  budget : BudgetLog l base s t i tr.step.checks tr.budget
+  reads : ReadScan l base s t i tr.step.checks tr.rows
   events : EventLog L K l base i t x tr.loop
   schedule : tr.loop = iterations base t i
 
@@ -36,7 +40,9 @@ theorem Completed.observe (h : Completed P L K l base s t x v i)
     ∃ tr, Observed P L K l base s t x v i tr := by
   obtain ⟨tr,log⟩ := h.record a
   obtain ⟨names,items⟩ := log.validation.names
-  exact ⟨⟨tr,names,iterations base t i⟩,log,items,h.body.events,rfl⟩
+  obtain ⟨rows,data⟩ := log.validation.reads
+  obtain ⟨ops,cost⟩ := log.validation.budget a
+  exact ⟨⟨tr,names,ops,rows,iterations base t i⟩,log,items,cost,data,h.body.events,rfl⟩
 
 theorem Observed.bound {tr} (h : Observed P L K l base s t x v i tr) :
     tr.step.checks.length ≤ i.count/16+1 ∧ tr.names.length = tr.step.checks.length ∧
@@ -53,6 +59,8 @@ theorem Observed.same {tr tr'}
   have h := one.record.run.survey
   have k := two.record.run.survey
   have keys := one.names.same two.names h k pub.call
+  have budget := one.budget.same two.budget pub.call
+  have rows := one.reads.same two.reads h k pub.call
   have loop := one.schedule.trans ((pub.call.iterations_eq a d h k).trans two.schedule.symm)
   cases tr; cases tr'; congr
 

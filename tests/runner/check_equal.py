@@ -2979,7 +2979,9 @@ def identity_support_plan(trusted, registered):
                                "VisitPair", "AdvancePair", "Validation", "Inspection", "CommitLog",
                                "DigestPair", "PublicContext", "Recorded", "Twin", "TourLog", "EventLog",
                                "EventPair", "NameRequest", "NamePublic", "NamePair", "NameLog",
-                               "NamedWalk", "NameScan", "Report", "ShortPair",
+                               "NamedWalk", "NameScan", "CursorBlock", "CursorPieces", "FieldReads",
+                               "VisitReads", "CursorData", "ReadWalk", "ReadSpan", "ReadScan",
+                               "BudgetLog", "VisitBound", "NameLimit", "Report", "VisitCost", "ShortPair",
                                "Issue", "Choice", "SelectPath", "RouteFetch", "Query", "Routed",
                                "Dispatch", "LoopFetch", "DispatchFetch"))
         if isa in ("x86_64", "riscv64"):

@@ -1,4 +1,4 @@
-import ImportedProofs.Secp256k1Sign.StepNameScanX86_64
+import ImportedProofs.Secp256k1Sign.StepBudgetLogX86_64
 import ImportedProofs.Secp256k1Sign.StepCheckedScanX86_64
 
 namespace Discv5.Step.X86_64
@@ -25,12 +25,16 @@ variable {K L Q M R : Word → Prop} {x y v w t' x' v' : Cpu} {j : Input}
 structure Report where
   step : StepTrace
   names : List (Option NameTrace)
+  budget : List Instr
+  rows : List ReadRows
   loop : List Iteration
 
 structure Observed (P L K : Word → Prop) (l : LinkLayout) (A : Crypto.Baseline.Authority) (base : Word)
     (s t x v : Cpu) (i : Input) (tr : Report) : Prop where
   record : Recorded P L K l A base s t x v i tr.step
   names : NameScan l A base s t i tr.step.checks tr.names
+  budget : BudgetLog l A base s t i tr.step.checks tr.budget
+  reads : ReadScan l A base s t i tr.step.checks tr.rows
   events : EventLog L K l A base i t x tr.loop
   schedule : tr.loop = iterations base t i
   scan : CheckedScan l A base s t i tr.step.checks
@@ -40,7 +44,9 @@ theorem Completed.observe (h : Completed P L K l A base s t x v i)
     ∃ tr, Observed P L K l A base s t x v i tr := by
   obtain ⟨tr,log⟩ := h.record a
   obtain ⟨names,items⟩ := log.validation.names
-  exact ⟨⟨tr,names,iterations base t i⟩,log,items,h.body.events,rfl,
+  obtain ⟨rows,data⟩ := log.validation.reads
+  obtain ⟨ops,cost⟩ := log.validation.budget a
+  exact ⟨⟨tr,names,ops,rows,iterations base t i⟩,log,items,cost,data,h.body.events,rfl,
     log.validation.authorized a h.survey perm⟩
 
 theorem Observed.bound {tr} (h : Observed P L K l A base s t x v i tr) :
@@ -58,6 +64,8 @@ theorem Observed.same {tr tr'}
   have h := one.record.run.survey
   have k := two.record.run.survey
   have keys := one.names.same two.names h k pub.call
+  have budget := one.budget.same two.budget pub.call
+  have rows := one.reads.same two.reads h k pub.call
   have loop := one.schedule.trans ((pub.call.iterations_eq a d h k).trans two.schedule.symm)
   cases tr; cases tr'; congr
 
