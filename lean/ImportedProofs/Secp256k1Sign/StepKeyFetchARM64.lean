@@ -60,7 +60,7 @@ theorem Resumed.fetch {n : Nat} (h : Resumed l base n s t)
     (grant : s.pc = base+380 → KeyGrant P l base s n) :
     ResumeRun l base n s t ∧ ScanFrame P s t := by
   cases h with
-  | skip other => exact ⟨.skip other,⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ _ => rfl⟩⟩
+  | skip other => exact ⟨.skip other,⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ _ => rfl⟩⟩
   | @call u trace pc child =>
     have launch := branch_run l .ownedKey base s pc code child.entry.running
     rw [key_call l base s pc] at launch

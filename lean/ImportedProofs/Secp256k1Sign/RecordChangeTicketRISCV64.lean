@@ -74,7 +74,9 @@ def SignedCompletion (d : Ticket l r b m x req sk key live keep buffer actual ca
     (final : RegisterMachine) (v : CPU) (states : Journey CPU) (tr : List Access) (tail : TailTrace) :=
   let ta := builderTick req.endpoint tick
   NativeReceipt r x req sk key buffer capacity used final v states ∧
-  Saved p r.initial m n snapshot ∧
+  (Saved p r.initial m n snapshot ∧
+    Retained (fun q => d.provision.backup q ∧ d.provision.stackFrame q)
+      t.mem.read8 (returnedState v).mem.read8) ∧
   ∃ (a : NestedBuild l layout p (Change.next x req.writes)) (sc : a.scope = d.scope), ∃ y last,
     a.key = sk ∧ AtBuild r.initial t w x req a live keep ∧
     SignedPrefix r start a.entered w req.endpoint tick ∧ Running r a.entered a.cpu ∧
@@ -108,10 +110,12 @@ theorem Ticket.signed_pair {other : Vector UInt8 32}
     one.settle_pair two run run' (d.resources save first secret) (d'.resources save' second secret')
       call call' (by rw [sc];exact d.protect _ one.site)
       (by rw [sc'];exact d'.protect _ two.site) eq exposed
+  obtain ⟨endA,keptA⟩ := endA
+  obtain ⟨endB,keptB⟩ := endB
   rw [secret] at endA
   rw [secret'] at endB
   exact ⟨f,g,u,u',states,states',tr,tail,
-    ⟨endA.1,save,a,sc,y,last,secret,one,prefixA,call,run,endA⟩,
-    endB.1,save',a',sc',y',last',secret',two,prefixB,call',run',endB⟩
+    ⟨endA.1,⟨save,keptA⟩,a,sc,y,last,secret,one,prefixA,call,run,endA⟩,
+    endB.1,⟨save',keptB⟩,a',sc',y',last',secret',two,prefixB,call',run',endB⟩
 
 end Discv5.RecordChange.RISCV64

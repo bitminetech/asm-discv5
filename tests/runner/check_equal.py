@@ -2845,8 +2845,9 @@ def identity_support_plan(trusted, registered):
     shared.update(f"ImportedProofs.Secp256k1Sign.Step{part}"
                   for part in ("Buffer", "Cursor", "Datagram", "Record", "Items",
                                "Pending", "Scan", "Probe", "EntryProbe", "Body", "Walk",
-                               "ClockData", "Seed", "QueueData", "ClockKeep",
-                               "Route", "SelectRoute", "DispatchData",
+                               "ClockData", "Seed", "QueueData", "ClockKeep", "Restart", "Initialized",
+                               "Route", "SelectRoute", "DispatchData", "Arguments", "PeerData", "QueryData",
+                               "ChangeData",
                                "Tag", "Minimum", "Decisions", "Check", "Traversal"))
     shared.update(f"ImportedProofs.Secp256k1Sign.Datagram{part}"
                   for part in ("Control", "Input", "Copy", "Fields", "Inbound", "Staging",
@@ -2963,8 +2964,22 @@ def identity_support_plan(trusted, registered):
                                "ClockCode", "Clock", "ClockStore", "ClockFetch",
                                "Seed", "SeedCall", "SeedRun", "SeedPublic", "ClockEnter",
                                "QueueCode", "Queue", "QueueFetch", "Loop", "DispatchCode",
+                               "SeedAccess", "SecondPass", "SeedFrame", "QueueCursor", "Publish", "FirstRound",
+                               "Back", "Resume", "Invoke", "Launch", "PacketHost", "PacketFront",
+                               "PacketChild", "PacketLoan", "PacketRun", "PacketResume", "PacketCall",
+                               "SavedHandler", "PeerHost", "PeerResume", "QueryHost", "QueryResume",
+                               "ChangeFrame", "ChangeHost", "ChangeAccess", "ChangeResume",
+                               "Poll", "Selected", "Continue", "PacketService", "PeerService",
+                               "QueryService", "ChangeService", "Handler", "Active", "HandlerCall",
+                               "EventRun", "Drain", "Agenda", "TailMove", "TailCall", "TailFetch",
+                               "TailFrame", "TimerHost", "TimerRun", "WakeFrame", "WakeRun", "Finish",
+                               "LeaveCode", "Success", "Restore", "Leave", "Survey", "Rollback",
+                               "ClockStage", "SeedStage", "QueueStage", "Approve", "Schedule", "Work", "Path",
                                "Issue", "Choice", "SelectPath", "RouteFetch", "Query", "Routed",
                                "Dispatch", "LoopFetch", "DispatchFetch"))
+        if isa == "riscv64":
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.Step{part}RISCV64"
+                               for part in ("Fixed", "FixedScan", "FixedCall", "FixedTail"))
         groups[isa].update(f"ImportedProofs.Secp256k1Sign.Datagram{part}{isa.upper()}"
                            for part in ("Blocks", "Open", "Family", "Clear", "Packet", "Status",
                                         "Message", "Restore", "Start", "Copy", "Fetch", "Trace",

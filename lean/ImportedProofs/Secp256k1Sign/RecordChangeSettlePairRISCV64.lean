@@ -49,8 +49,12 @@ theorem AtBuild.settle_pair {ea : a.Environment} {eb : child.Environment} {ta tb
     (eq : SameCall r.initial d.initial) (release : Release x req a.key child.key) :
     let total := budget l (Change.next x req.writes)
     ∃ f f' endCPU endCPU' states states' tail,
-      Settled r b t w y last (ta + total) x req a.key key buffer actual capacity used f endCPU states tail ∧
-      Settled d b z v y' last' (tb + total) x req child.key alt buffer actual capacity used f' endCPU' states' tail := by
+      (Settled r b t w y last (ta + total) x req a.key key buffer actual capacity used f endCPU states tail ∧
+        Retained (fun q => left.provision.backup q ∧ left.provision.stackFrame q)
+          t.mem.read8 (returnedState endCPU).mem.read8) ∧
+      (Settled d b z v y' last' (tb + total) x req child.key alt buffer actual capacity used f' endCPU' states' tail ∧
+        Retained (fun q => right.provision.backup q ∧ right.provision.stackFrame q)
+          z.mem.read8 (returnedState endCPU').mem.read8) := by
   have lcpu := one.resume_native first left.provision.initial left.provision.text held run
   have rcpu := two.resume_native second right.provision.initial right.provision.text held' run'
   have head := one.continue_native run lcpu left.provision.counter

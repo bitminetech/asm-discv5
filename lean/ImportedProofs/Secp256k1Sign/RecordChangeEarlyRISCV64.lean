@@ -72,11 +72,12 @@ theorem Ticket.early_steps
     rw [d.op.save.physical,start.mapped.ram _ seen,cpu.mapped.ram _ seen,mem]
   exact ⟨n,⟨u,path,steps⟩,start,cpu.mapped,frame,start.mapped,d.provision.boundary n start.system start.ram⟩
 
-def EarlyCompletion (_d : Ticket l r b m x req sk key live keep buffer actual capacity used)
+def EarlyCompletion (d : Ticket l r b m x req sk key live keep buffer actual capacity used)
     (caller : RegisterMachine) (tick : Nat) (t v : CPU)
     (final : RegisterMachine) (f : CPU) (states : Journey CPU) (events : List Copy.RISCV64.Access) :=
   NativeReceipt r x req sk key buffer capacity used final f states ∧
-    full x req.writes = true ∧ states = fullJourney r.initial t v f req.endpoint ∧
+    full x req.writes = true ∧ (states = fullJourney r.initial t v f req.endpoint ∧
+      Retained d.provision.backup t.mem.read8 (returnedState f).mem.read8) ∧
     ∃ call, EarlySteps r tick req.endpoint caller call v ∧
       CopyExit r (earlyTick tick req.endpoint) call (afterSetter req.endpoint v) final f events
 
@@ -99,6 +100,6 @@ theorem Ticket.early {events}
     held d.provision.span d.provision.saved
   obtain ⟨final,steps,done⟩ := endState.finish_native
     (earlyTick tick req.endpoint + events.length) receipt.exit d.provision.exit
-  exact ⟨final,_,_,⟨receipt,done⟩,bad,rfl,call,path,grant,out,run,rfl,steps⟩
+  exact ⟨final,_,_,⟨receipt,done⟩,bad,⟨rfl,post.kept⟩,call,path,grant,out,run,rfl,steps⟩
 
 end Discv5.RecordChange.RISCV64

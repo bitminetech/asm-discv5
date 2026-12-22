@@ -28,7 +28,7 @@ theorem check_room (P : Word → Prop) (s : State) (base : Word)
   obtain ⟨ip,k⟩ := budget_effect s base pc read
   refine ⟨ip,k.status,congrArg BitVec.toNat (k.args 26 (by decide)),k.stack,
     k.args 19 (by decide),k.args 20 (by decide),k.args 21 (by decide),
-    k.args 22 (by decide),k.args 23 (by decide),k.live,fun a _ => ?_⟩
+    k.args 22 (by decide),k.args 23 (by decide),k.args 25 (by decide),k.live,fun a _ => ?_⟩
   rw [k.memory]
   rfl
 

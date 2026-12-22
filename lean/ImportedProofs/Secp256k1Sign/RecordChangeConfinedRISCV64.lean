@@ -84,7 +84,7 @@ theorem Transaction.confined {states calls}
     exact endRun.confined steps (start.starting first branch)
   | none =>
     rw [path] at rest
-    obtain ⟨_,_,_,fullTable,eq,_,⟨_,branch,restore⟩,_,_,_,_,finish⟩ := rest
+    obtain ⟨_,_,_,fullTable,⟨eq,_⟩,_,⟨_,branch,restore⟩,_,_,_,_,finish⟩ := rest
     rw [eq,route,if_pos fullTable]
     exact ⟨start.starting first branch,fun no => (no rfl).elim,fun no => (nomatch no),
       fun _ => restore.rollback,fun no => (nomatch no),confined_exit finish⟩

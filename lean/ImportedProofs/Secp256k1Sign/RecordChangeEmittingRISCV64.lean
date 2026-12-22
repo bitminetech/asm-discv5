@@ -70,7 +70,9 @@ theorem AtBuild.emitted {events}
     (emitted : pub.Done out events) :
     ∃ final v states,
       Settled r b t w y last (tick + budget l (Change.next x req.writes)) x req a.key key
-        buffer actual capacity used final v states (.inr events) := by
+        buffer actual capacity used final v states (.inr events) ∧
+      Retained (fun q => res.provision.backup q ∧ res.provision.stackFrame q)
+        t.mem.read8 (returnedState v).mem.read8 := by
   let d := res.provision
   have endState := d.emit_native cpu call.off emitted
   have post := call.issued.deliver emitted cpu.mapped endState.mapped d.assets.physical
@@ -80,7 +82,8 @@ theorem AtBuild.emitted {events}
   have receipt := post.receipt h valid res.original res.val d.assets.room res.first d.span d.prior
   obtain ⟨j,final,jump,steps,done⟩ := endState.done_native
     (emitTick (tick + budget l (Change.next x req.writes)) + events.length) post.back receipt.exit d.exit
-  exact ⟨final,_,_,⟨receipt,done⟩,ok,k,path,pub,out,j,emitted,rfl,jump,steps,rfl⟩
+  exact ⟨final,_,_,⟨⟨receipt,done⟩,ok,k,path,pub,out,j,emitted,rfl,jump,steps,rfl⟩,
+    post.kept.restrict (fun _ hit => hit.2)⟩
 
 theorem Issued.pair_at {base target : Address} {other : Vector UInt8 32}
     {pub : Publication b base actual m} {pub' : Publication b target actual n}

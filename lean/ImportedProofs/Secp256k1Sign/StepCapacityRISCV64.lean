@@ -26,7 +26,7 @@ theorem check_room (P : Word → Prop) (s : CPU) (base : Word)
   obtain ⟨ip,status,k⟩ := budget_effect s base pc
   refine ⟨ip,status,congrArg BitVec.toNat (k.args 24 (by decide)),k.stack,k.node,
     k.args 18 (by decide),k.args 19 (by decide),k.args 20 (by decide),
-    k.args 21 (by decide),fun a _ => ?_⟩
+    k.args 21 (by decide),k.args 23 (by decide),fun a _ => ?_⟩
   rw [k.memory]
 
 theorem ScanGrant.capacity {P : Word → Prop} {l : LinkLayout} {base : Word} {b : Stream}

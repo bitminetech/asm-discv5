@@ -19,7 +19,7 @@ theorem KeyRun.saved {p : Discv5.Bucket.RISCV64.Placement} {layout : Discv5.Rese
   have equal := _root_.RISCV64.discv5_owned_key.equal
   have abi := equal.abi _ _ _ _ _ h.entry h.done
   have outside := (equal.memorySafety _ _ _ _ _ h.entry h.done).2
-  refine ⟨?_,?_,?_,?_,?_,?_,fun a ha => ?_⟩
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,fun a ha => ?_⟩
   · have k := abi.2.1
     have a := h.before.regs.gprs 2
     have b := h.after.regs.gprs 2
@@ -60,6 +60,13 @@ theorem KeyRun.saved {p : Discv5.Bucket.RISCV64.Placement} {layout : Discv5.Rese
     have b := h.after.regs.gprs 21
     rw [show readGpr m 21 = (m.regs.get? .x21).map id from rfl,Option.map_id] at a
     rw [show readGpr out 21 = (out.regs.get? .x21).map id from rfl,Option.map_id] at b
+    have eq := Option.some.inj (b.symm.trans (k.trans a))
+    simpa [entryState,CPU.reg,CPU.put] using eq
+  · have k := abi.2.2.1 8 (by decide)
+    have a := h.before.regs.gprs 23
+    have b := h.after.regs.gprs 23
+    rw [show readGpr m 23 = (m.regs.get? .x23).map id from rfl,Option.map_id] at a
+    rw [show readGpr out 23 = (out.regs.get? .x23).map id from rfl,Option.map_id] at b
     have eq := Option.some.inj (b.symm.trans (k.trans a))
     simpa [entryState,CPU.reg,CPU.put] using eq
   · obtain ⟨seen,apart⟩ := sep a ha

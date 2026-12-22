@@ -16,6 +16,7 @@ structure ScanFrame (P : Word → Prop) (s t : CPU) : Prop where
   events : t.reg 19 = s.reg 19
   scratch : t.reg 20 = s.reg 20
   actions : t.reg 21 = s.reg 21
+  stop : t.reg 23 = s.reg 23
   memory : ∀ a, P a → t.mem.read8 a = s.mem.read8 a
 
 variable {P : Word → Prop} {s t u : CPU} {base : Word}
@@ -27,6 +28,7 @@ theorem ScanFrame.trans (f : ScanFrame P s t) (g : ScanFrame P t u) : ScanFrame 
     g.events.trans f.events,
     g.scratch.trans f.scratch,
     g.actions.trans f.actions,
+    g.stop.trans f.stop,
     fun a ha => (g.memory a ha).trans (f.memory a ha)⟩
 
 theorem Frame.scan_frame (f : Frame s t) (P : Word → Prop) : ScanFrame P s t := by
@@ -36,6 +38,7 @@ theorem Frame.scan_frame (f : Frame s t) (P : Word → Prop) : ScanFrame P s t :
     f.args 19 (by decide) (by decide),
     f.args 20 (by decide) (by decide),
     f.args 21 (by decide) (by decide),
+    f.args 23 (by decide) (by decide),
     fun a _ => ?_⟩
   rw [f.memory]
 
@@ -47,6 +50,7 @@ theorem Advanced.scan_frame (f : Advanced s t base) (P : Word → Prop) :
     f.args 19 (by decide) (by decide),
     f.args 20 (by decide) (by decide),
     f.args 21 (by decide) (by decide),
+    f.stop,
     fun a _ => ?_⟩
   rw [f.memory]
 

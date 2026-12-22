@@ -18,6 +18,7 @@ structure ScanFrame (P : Word → Prop) (s t : State) : Prop where
   events : t.readReg64 (.gpr 21) = s.readReg64 (.gpr 21)
   scratch : t.readReg64 (.gpr 22) = s.readReg64 (.gpr 22)
   actions : t.readReg64 (.gpr 23) = s.readReg64 (.gpr 23)
+  stop : limit t = limit s
   live : t.status = s.status
   cells : ∀ a, P a → t.mem.cells a = s.mem.cells a
 
@@ -30,6 +31,7 @@ theorem ScanFrame.trans (f : ScanFrame P s t) (g : ScanFrame P t u) : ScanFrame 
     g.events.trans f.events,
     g.scratch.trans f.scratch,
     g.actions.trans f.actions,
+    g.stop.trans f.stop,
     g.live.trans f.live,
     fun a ha => (g.cells a ha).trans (f.cells a ha)⟩
 
@@ -40,6 +42,7 @@ theorem Frame.scan_frame (f : Frame s t) (P : Word → Prop) : ScanFrame P s t :
     f.args 21 (by decide),
     f.args 22 (by decide),
     f.args 23 (by decide),
+    f.args 25 (by decide),
     f.live,
     fun a _ => ?_⟩
   rw [f.memory]
@@ -52,6 +55,7 @@ theorem Advanced.scan_frame (f : Advanced s t base) (P : Word → Prop) :
     f.args 21 (by decide) (by decide),
     f.args 22 (by decide) (by decide),
     f.args 23 (by decide) (by decide),
+    f.stop,
     f.live,
     fun a _ => ?_⟩
   rw [f.memory]

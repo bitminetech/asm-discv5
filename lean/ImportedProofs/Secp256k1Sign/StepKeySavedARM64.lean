@@ -22,7 +22,8 @@ theorem KeyRun.saved {trace : List OwnedKey.ARM64.Access}
   have outside := (equal.memorySafety _ _ _ h.entry h.done).2
   refine ⟨sp,regs 19 (by decide) (by decide),regs 20 (by decide) (by decide),
     regs 21 (by decide) (by decide),regs 22 (by decide) (by decide),
-    regs 23 (by decide) (by decide),h.done.2.2.trans h.entry.running.symm,fun a ha => ?_⟩
+    regs 23 (by decide) (by decide),regs 25 (by decide) (by decide),
+    h.done.2.2.trans h.entry.running.symm,fun a ha => ?_⟩
   exact outside _ (sep a ha)
 
 theorem KeyRun.resumed {trace : List OwnedKey.ARM64.Access}

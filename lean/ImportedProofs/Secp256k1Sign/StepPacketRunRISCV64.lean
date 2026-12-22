@@ -1,0 +1,23 @@
+import ImportedProofs.Secp256k1Sign.StepPacketLoanRISCV64
+
+namespace Discv5.OnDatagram.RISCV64
+
+set_option maxRecDepth 54000
+set_option maxHeartbeats 6200000
+
+variable {p : Parameters} {W : BitVec 64 → Prop}
+
+theorem Invocation.step (a : Invocation p) (h : StepLoan a.ticket W) :
+    ∃ z rest, Verified a z rest ∧ ∀ q, W q → z.final.mem.read8 q = a.runtime.initial.mem.read8 q := by
+  obtain ⟨first,bounds⟩ := a.ticket.complete
+  obtain ⟨tr,out,final,done,keep⟩ := h.finish first.through
+  let z : Journey a.ticket := ⟨first.m,first.n,first.o,first.z,first.v,first.t,first.u,first.xs,first.ys,first.front,
+    first.ops,first.events,first.f,first.w,first.decode,tr,out,final,done⟩
+  obtain ⟨rest,log⟩ := z.log
+  refine ⟨z,rest,?_,keep⟩
+  exact ⟨log.ran,log.agrees,log.returns,
+    ⟨z.through.checks,log.agrees,log.inside⟩,
+    ⟨bounds,z.through.checks,z.through.path,path_bound _ _,log,log.agrees⟩,
+    log.concurrent,⟨log.agrees,log,log.effects⟩⟩
+
+end Discv5.OnDatagram.RISCV64

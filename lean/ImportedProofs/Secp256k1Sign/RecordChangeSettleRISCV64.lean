@@ -106,7 +106,9 @@ theorem AtBuild.reverted {events}
     (restored : Recovery.Restored p r.initial.pc (unbuild (RecordBuild.RISCV64.exitState y)) k out events) :
     ∃ final v states,
       Settled r b t w y last (tick + budget l (Change.next x req.writes)) x req a.key key
-        buffer actual capacity used final v states (.inl events) := by
+        buffer actual capacity used final v states (.inl events) ∧
+      Retained (fun q => res.provision.backup q ∧ res.provision.stackFrame q)
+        t.mem.read8 (returnedState v).mem.read8 := by
   let d := res.provision
   obtain ⟨bad,grant⟩ := h.restore_grant run res cpu failed
   have endState := d.restore_native cpu bad grant restored
@@ -116,6 +118,7 @@ theorem AtBuild.reverted {events}
   have receipt := post.receipt valid res.original res.val d.assets.room res.first d.span d.saved
   obtain ⟨final,steps,done⟩ := endState.finish_native
     (restoreTick (tick + budget l (Change.next x req.writes)) + events.length) receipt.exit d.exit
-  exact ⟨final,_,_,⟨receipt,done⟩,failed,k,path,⟨grant,out,restored,rfl,steps⟩,rfl⟩
+  exact ⟨final,_,_,⟨⟨receipt,done⟩,failed,k,path,⟨grant,out,restored,rfl,steps⟩,rfl⟩,
+    post.kept.restrict (fun _ hit => hit.1)⟩
 
 end Discv5.RecordChange.RISCV64
