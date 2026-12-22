@@ -4532,10 +4532,11 @@ FUNCTION discv5_step
     mov     DISCV5_BL_SIZE(%r14), %rcx
     sub     $DISCV5_BL_FIXED, %rcx
     jb      99f
-    mov     8(%rsp), %rdx
-    imul    $DISCV5_ACTIONS_PER_EVENT, %rdx, %rdx
-    add     $DISCV5_ACTIONS_BASE, %rdx
-    cmp     %rdx, %rcx
+    /* Count complete event slots so the capacity check cannot overflow. */
+    sub     $DISCV5_ACTIONS_BASE, %rcx
+    jb      99f
+    shr     $DISCV5_ACTIONS_PER_EVENT_SHIFT, %rcx
+    cmp     8(%rsp), %rcx
     jb      99f
 
     /* Commit: the time, the DRBG, the context, empty actions. */

@@ -296,10 +296,11 @@ class Reporting(unittest.TestCase):
             paths[-1].write_bytes(b"x")
             with patch("subprocess.run") as run:
                 check["check_identity_vectors"](args, "image", base / "lean", "lib")
-            self.assertEqual(run.call_count, 2)
-            for call, name, files in zip(run.call_args_list, ("IDVerifyVectors", "DatagramVectors"),
-                                         (paths[:3], [paths[3], paths[2]])):
+            self.assertEqual(run.call_count, 3)
+            for call, name, files in zip(run.call_args_list, ("IDVerifyVectors", "DatagramVectors", "StepVectors"),
+                                         (paths[:3], [paths[3], paths[2]], [])):
                 runner = ROOT / f"tests/runner/lean/{name}.lean"
+                self.assertTrue(call.kwargs["check"])
                 self.assertEqual(call.args[0][-len(files)-1:], list(map(str, [runner, *files])))
 
     def test_init_requires_all_twelve_edges_in_identity_scope(self):

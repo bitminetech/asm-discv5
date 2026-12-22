@@ -1,7 +1,7 @@
 import Proofs.Discv5IDVerifySupplierPublic
 import Proofs.Discv5IDVerifyARM64Supplier
 import Proofs.Discv5IDVerifyARM64PublicPayload
-import Proofs.Discv5IDVerifyARM64VerifySetup
+import Proofs.Discv5IDVerifyARM64VerifyCall
 
 namespace Discv5.IDVerify.Supplier.ARM64
 open Crypto.Secp256k1.Verify.ARM64

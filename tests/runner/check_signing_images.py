@@ -1010,7 +1010,7 @@ NODE_WRAPPERS = {
             (338, "BRANCH", 530),
             (344, "BRANCH", 530),
             (356, "RVC_JUMP", 68),
-            (366, "BRANCH", 530),
+            (370, "BRANCH", 530),
             (382, "BRANCH", 530),
             (394, "BRANCH", 400),
             (444, "BRANCH", 516),

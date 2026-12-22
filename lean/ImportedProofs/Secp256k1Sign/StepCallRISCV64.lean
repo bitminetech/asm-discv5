@@ -36,14 +36,14 @@ variable (l : LinkLayout)
 theorem member (edge : Edge) : callSite l edge ∈ sites l := by
   rw [List.mem_iff_getElem]
   cases edge with
-  | ownedKey => exact ⟨96,by change 96 < 186; decide +kernel,rfl⟩
-  | reseed => exact ⟨136,by change 136 < 186; decide +kernel,rfl⟩
-  | datagram => exact ⟨151,by change 151 < 186; decide +kernel,rfl⟩
-  | addNode => exact ⟨155,by change 155 < 186; decide +kernel,rfl⟩
-  | lookup => exact ⟨160,by change 160 < 186; decide +kernel,rfl⟩
-  | change => exact ⟨164,by change 164 < 186; decide +kernel,rfl⟩
-  | timers => exact ⟨167,by change 167 < 186; decide +kernel,rfl⟩
-  | wakeup => exact ⟨169,by change 169 < 186; decide +kernel,rfl⟩
+  | ownedKey => exact ⟨96,by change 96 < 184; decide +kernel,rfl⟩
+  | reseed => exact ⟨134,by change 134 < 184; decide +kernel,rfl⟩
+  | datagram => exact ⟨149,by change 149 < 184; decide +kernel,rfl⟩
+  | addNode => exact ⟨153,by change 153 < 184; decide +kernel,rfl⟩
+  | lookup => exact ⟨158,by change 158 < 184; decide +kernel,rfl⟩
+  | change => exact ⟨162,by change 162 < 184; decide +kernel,rfl⟩
+  | timers => exact ⟨165,by change 165 < 184; decide +kernel,rfl⟩
+  | wakeup => exact ⟨167,by change 167 < 184; decide +kernel,rfl⟩
 
 theorem location (e : Edge) : (callSite l e).offset = site e := by cases e <;> cases l <;> rfl
 
@@ -74,8 +74,7 @@ theorem retired {layout : TranslatedMemory} {m : RegisterMachine} {s : CPU}
   have parsed : decodeFetched m (instructionBits s.mem s.pc) =
       some (4, .ok (.JAL (delta l edge, .Regidx 1)) m) := by
     rw [bits]
-    have fromImage := decoded m compressed (run_currentlyEnabled_mul m profile.misa)
-      (run_currentlyEnabled_zmmul m profile.misa) profile.landing (member l edge)
+    have fromImage := decoded m compressed profile.landing (member l edge)
     cases enc : (callSite l edge).encoding with
     | compressed low => simp [enc, Encoding.width] at width
     | base full => simpa [enc, Encoding.decode, Encoding.fetchResult, decodeFetched, form] using fromImage

@@ -45,6 +45,14 @@ theorem flag_path (installed : Installed l base s) (start : s.pc = base + 176)
     LogicalLocalPath l base s (((sites l).drop 59).take 5) (runOps s flagOps) :=
   follow_path installed (slice_inside l 59 5) (by cases l <;> rfl) (flag_follow start load store)
 
+theorem cleared_ops (l : LinkLayout) :
+    (((sites l).drop 95).take 2).map projectAt = ([296,300].zip clearNative).map expectedAt := by
+  cases l <;> rfl
+
+theorem cleared_end (s : CPU) :
+    execute ([296,300].zip clearNative) s = evalArgs clearArgs s := by
+  exact clear_projected s
+
 theorem clear_path (installed : Installed l base s) (start : s.pc = base + 296)
     (a b : Bool) :
     LogicalLocalPath l base s (block l a b (.args .clear)) (evalArgs clearArgs s) := by
@@ -52,6 +60,7 @@ theorem clear_path (installed : Installed l base s) (start : s.pc = base + 296)
     refine ⟨start,Or.inl rfl,?_,Or.inl rfl,trivial⟩
     change s.pc + 4 = base + 300
     simp [start,BitVec.add_assoc]
-  exact follow_path installed (slice_inside l 95 2) (by cases l <;> rfl) ready
+  rw [← cleared_end]
+  exact follow_path installed (slice_inside l 95 2) (cleared_ops l) ready
 
 end Discv5.Init.RISCV64

@@ -26,6 +26,7 @@ structure KeyFence {u : Cpu} (r : KeyAccess p.link f u) : Prop where
   config : KeyHeld (p := p) r f.config 152
   output : KeyHeld (p := p) r f.output stateSize
   saved : KeyHeld (p := p) r (f.sp + 2168) 56
+  text : KeyHeld (p := p) r f.base (bytes p.link).length
 
 def StartAccess (p : LeafPlan f) (s : Cpu) :=
   ∃ g : ZeroLoan p .stage (startCPU s),

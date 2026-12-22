@@ -174,7 +174,9 @@ def clearNative : List Crypto.AES128CTR.RISCV64.Op :=
 
 theorem clear_projected (s : CPU) :
     clearNative.foldl (fun t op => op.step t) s = evalArgs clearArgs s := by
-  rfl
+  simp [clearNative,evalArgs,clearArgs,ordinary,Crypto.AES128CTR.RISCV64.Op.step,
+    Crypto.Poly1305.RISCV64.Op.step,Crypto.ChaCha20.RISCV64.Op.step,
+    Crypto.HMACSHA256.RISCV64.Op.step,Instruction.step,CPU.reg]
 
 theorem args_decoded (l : LinkLayout) (a b : Bool) :
     let project := fun (xs : List Discv5.LogDistance.RISCV64.Site) =>

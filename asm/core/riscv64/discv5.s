@@ -4503,13 +4503,13 @@ FUNCTION discv5_step
     /* Check the action room. */
 3:  li      a0, DISCV5_BUFFER_TOO_SMALL
     ld      t0, DISCV5_BL_SIZE(s5)
-    BLTUI   t0, DISCV5_BL_FIXED, 99f
-    addi    t0, t0, -DISCV5_BL_FIXED
-    li      t1, DISCV5_ACTIONS_PER_EVENT
-    mul     t1, s8, t1
-    li      t2, DISCV5_ACTIONS_BASE
-    add     t1, t1, t2
-    bltu    t0, t1, 99f
+    /* Count complete event slots so the capacity check cannot overflow. */
+    li      t1, DISCV5_ACTIONS_BASE
+    addi    t2, t1, DISCV5_BL_FIXED
+    bltu    t0, t2, 99f
+    sub     t0, t0, t2
+    srli    t0, t0, DISCV5_ACTIONS_PER_EVENT_SHIFT
+    bltu    t0, s8, 99f
 
     /* Commit: the time, the DRBG, the context, empty actions. */
     ld      t0, DISCV5_TICK_NOW(s2)

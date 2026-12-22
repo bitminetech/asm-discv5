@@ -131,14 +131,12 @@ def sites (_layout : LinkLayout) : List Site :=
    ⟨356,.compressed 0xb5c5,.C_J (-144),.JAL (-288,r 0)⟩,
    li 358 0x4505 1 (r 10),
    scalar 360 0x000ab283 (.LOAD (0,r 21,r 5,false,8)),
-   li 364 0x48e1 24 (r 17),
-   scalar 366 0x0b12e263 (.BTYPE (164,r 17,r 5,.BLTU)),
-   ⟨370,.compressed 0x12a1,.C_ADDI (-24,r 5),.ITYPE (-24,r 5,r 5,.ADDI)⟩,
-   ⟨372,.compressed 0x6311,.C_LUI (4,r 6),.UTYPE (4,r 6,.LUI)⟩,
-   scalar 374 0x026c0333 (.MUL (r 6,r 24,r 6,⟨.Low,.Signed,.Signed⟩)),
-   ⟨378,.compressed 0x63a1,.C_LUI (8,r 7),.UTYPE (8,r 7,.LUI)⟩,
-   cadd 380 0x931e (r 6) (r 7),
-   scalar 382 0x0862ea63 (.BTYPE (148,r 6,r 5,.BLTU)),
+   ⟨364,.compressed 0x6321,.C_LUI (8,r 6),.UTYPE (8,r 6,.LUI)⟩,
+   scalar 366 0x01830393 (.ITYPE (24,r 6,r 7,.ADDI)),
+   scalar 370 0x0a72e063 (.BTYPE (160,r 7,r 5,.BLTU)),
+   scalar 374 0x407282b3 (.RTYPE (r 7,r 5,r 5,.SUB)),
+   scalar 378 0x00e2d293 (.SHIFTIOP (14,r 5,r 5,.SRLI)),
+   scalar 382 0x0982ea63 (.BTYPE (148,r 24,r 5,.BLTU)),
    scalar 386 0x00093283 (.LOAD (0,r 18,r 5,false,8)),
    scalar 390 0x0984b303 (.LOAD (152,r 9,r 6,false,8)),
    scalar 394 0x0062f363 (.BTYPE (6,r 6,r 5,.BGEU)),
@@ -222,20 +220,14 @@ private theorem decode_register (word : BitVec 5) (m : Machine) :
 private theorem pause_enabled (m : Machine) : (currentlyEnabled .Ext_Zihintpause).run m = .ok true m := by
   simp only [currentlyEnabled,hartSupports,run_pure]
 
-private theorem mul_operands (m : Machine) :
-    (encdec_mul_op_backwards (Sail.BitVec.extractLsb (0x026c0333#32) 14 12)).run m =
-      .ok ⟨.Low,.Signed,.Signed⟩ m := rfl
-
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 60000000 in
 theorem decoded (m : Machine) (compressed : (currentlyEnabled .Ext_Zca).run m = .ok true m)
-    (mulExtension : (currentlyEnabled .Ext_M).run m = .ok true m)
-    (zmmul : (currentlyEnabled .Ext_Zmmul).run m = .ok true m)
     (landingPads : (currentlyEnabled .Ext_Zicfilp).run m = .ok false m)
     {layout : LinkLayout} {site : Site} (inside : site ∈ sites layout) :
     site.encoding.decode.run m = .ok site.instr m := by
   simp only [sites,List.mem_cons,List.not_mem_nil,or_false] at inside
-  rcases inside with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases inside with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals try clear layout
   all_goals try cases layout
   all_goals
@@ -244,9 +236,6 @@ theorem decoded (m : Machine) (compressed : (currentlyEnabled .Ext_Zca).run m = 
     simp (config := {decide := true}) only [↓run_bind,↓run_pure,decode_register,
       compressed,landingPads,pause_enabled,↓reduceIte]
     try rfl
-  erw [mul_operands]
-  simp only [mulExtension,zmmul]
-  rfl
 
 
 end Discv5.Step.RISCV64

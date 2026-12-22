@@ -4489,10 +4489,11 @@ FUNCTION discv5_step
     ldr     x9, [x23, #DISCV5_BL_SIZE]
     subs    x9, x9, #DISCV5_BL_FIXED
     b.lo    99f
-    mov     x10, #DISCV5_ACTIONS_PER_EVENT
-    mov     x11, #DISCV5_ACTIONS_BASE
-    madd    x10, x26, x10, x11
-    cmp     x9, x10
+    /* Count complete event slots so the capacity check cannot overflow. */
+    subs    x9, x9, #DISCV5_ACTIONS_BASE
+    b.lo    99f
+    lsr     x10, x9, #DISCV5_ACTIONS_PER_EVENT_SHIFT
+    cmp     x10, x26
     b.lo    99f
 
     /* Commit: the time, the DRBG, the context, empty actions. */

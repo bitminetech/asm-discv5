@@ -231,6 +231,10 @@
 .set DISCV5_SCRATCH_SIZE, 65536     /* the scratch every discv5_step call needs */
 .set DISCV5_ACTIONS_BASE, 32768     /* action room for a step: this ... */
 .set DISCV5_ACTIONS_PER_EVENT, 16384 /* ... plus this for each event */
+.set DISCV5_ACTIONS_PER_EVENT_SHIFT, 14
+.if (1 << DISCV5_ACTIONS_PER_EVENT_SHIFT) != DISCV5_ACTIONS_PER_EVENT
+    .error "action room per event must match the capacity shift"
+.endif
 
 /* ---------------------------------------------------------------- Protocol parameters */
 

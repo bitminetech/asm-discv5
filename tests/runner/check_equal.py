@@ -858,7 +858,11 @@ def check_context(args, claims):
              "lean/Models/Discv5OnWhoareyouImage.lean", "lean/Models/Discv5OnDatagramImage.lean",
              "lean/Models/Discv5StepImage.lean", "lean/Reference/Discv5OnWhoareyou.lean",
              "lean/Reference/Discv5OnDatagram.lean", "lean/Reference/Discv5StepEvents.lean",
-             "lean/Reference/Discv5StepValidation.lean", "tests/runner/lean/DatagramVectors.lean",
+             "lean/Reference/Discv5StepValidation.lean", "lean/Proofs/Discv5StepCapacity.lean",
+             "lean/Reference/Discv5StepDispatch.lean", "lean/Reference/Discv5StepCommit.lean",
+             "tests/runner/lean/StepVectors.lean",
+             "tests/runner/step_vectors.c", "tests/runner/run_step_linux_vectors.py",
+             "tests/runner/lean/DatagramVectors.lean",
              "tests/runner/datagram_vectors.c", "tests/runner/run_datagram_linux_vectors.py",
              "tests/runner/lean/WhoareyouVectors.lean", "tests/runner/whoareyou_vectors.c",
              "tests/runner/run_whoareyou_linux_vectors.py",
@@ -1316,6 +1320,25 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                                 f"Discv5.IDSign.{isa.upper()}.exit_ops"))
             if isa == "arm64":
                 for part, names in (
+                    ("Access", ("stack_window", "Access.projected", "child_access", "prepared_access")),
+                    ("Borrow", ("Loan.schedule", "scheduled_pair")),
+                    ("Fetch", ("linked_fetch", "fetch", "native", "Native.first", "native_pair")),
+                    ("Geometry", ("geometry", "frame_window", "Access.initial", "Access.frame_in", "Access.work_in")),
+                    ("Grants", ("Literals.transfer", "Access.clear", "Access.digest", "framed_reads", "Access.grants")),
+                    ("Linked", ("flatten", "linked")),
+                    ("Loaded", ("image_held", "Loaded.projected", "prepared_loaded")),
+                    ("Pair", ("prepared_inputs", "project_registers", "Prepared.data", "Prepared.regs", "Prepared.loan", "Prepared.pair")),
+                    ("Region", ("table_inside", "text_inside")),
+                    ("Scope", ("caller_borrow", "projected_scope", "projected_loan")),
+                    ("Site", ("prepared_site", "Site.invocation")),
+                    ("Spills", ("Geometry.spills_clear", "Geometry.spills_out", "Access.writable", "Access.invocation")),
+                ):
+                    for name in names:
+                        targets.extend((f"Proofs.Discv5IDVerifyARM64Supplier{part}",
+                                        f"Discv5.IDVerify.Supplier.ARM64.{name}"))
+                targets.extend(("Proofs.Discv5IDVerifyARM64VerifyCall",
+                                "Discv5.IDVerify.ARM64.prepareVerify"))
+                for part, names in (
                     ("Serial", ("Nested.serial", "Returned.agrees")),
                     ("First", ("Boundary.first", "Boundary.unique", "paired_returns")),
                     ("Loader", ("Mapped.entry", "Mapped.lift", "Mapped.nested")),
@@ -1462,7 +1485,19 @@ INIT_SHARED = {
 }
 
 INIT_CALLS = {
-    "arm64": {"InitCode": ("linked", "decoded"), "InitCall": ("call_decoded", "call_effect"),
+    "arm64": {"InitBadAccess": ("Example.can_read", "Example.Mounted.read", "Example.Mounted.write", "Example.separated",),
+              "InitBadConstants": ("Example.order", "Example.tables", "Example.constant_data",),
+              "InitBadExit": ("Example.saved_cells", "Example.saved_read", "Example.exit_access",),
+              "InitBadInvocation": ("Example.impossible", "Example.front_access", "Example.stage_access", "Example.resources", "Example.text", "Example.rights", "Example.inhabited", "Example.witness",),
+              "InitBadLaunch": ("Example.saved", "Example.launch", "Example.pool", "Example.off_table", "Example.extent_eq", "Example.rx", "Example.image", "Example.open_text",),
+              "InitBadMapped": ("Example.Mounted.loaded", "Example.Mounted.constant", "Example.Mounted.back",),
+              "InitBadMemory": ("Example.invalid", "Example.placed", "Example.location",),
+              "InitBadReady": ("Example.Mounted.ready", "Example.start_access",),
+              "InitBadRegions": ("Example.outside_key", "Example.outside_save", "Example.isolation", "Example.outside_output",),
+              "InitBadSegments": ("Example.present",),
+              "InitBadStart": ("Example.apart", "Example.mounted",),
+              "InitBadZero": ("Example.stage_mem", "Example.stage_ptr", "Example.stage_size", "Example.entry_cells", "Example.entry_perm", "Example.code_word", "Example.zero_loaded", "Example.zero_ptr", "Example.zero_size", "Example.entry_back", "Example.zero_loan",),
+              "InitCode": ("linked", "decoded"), "InitCall": ("call_decoded", "call_effect"),
               "InitFetch": ("fetch_shape", "Installed.retained", "Installed.fetch",),
               "InitChildren": ("Setters.safe", "Tail.safe", "ChildRun.safe",),
               "InitChildAccess": ("ZeroRun.safe", "CopyRun.safe", "Started.safe", "PointRun.safe", "EntropyRun.safe",),
@@ -1572,7 +1607,19 @@ INIT_CALLS = {
               "InitKeyPair": ("KeyCall.Supplier.accept_bounded", "KeyCall.Supplier.reject_bounded"),
               "InitPublicKey": ("KeyCall.Entry.scalar", "KeyCall.Entry.same", "KeyCall.serial_pair"),
               "InitPublicReturn": ("KeyCall.restore", "KeyCall.pair")},
-    "x86_64": {"InitCode": ("linked",), "InitCall": ("assembled", "call_decoded", "call_effect"),
+    "x86_64": {"InitBadBack": ("Example.decode_outside", "Example.outside",),
+               "InitBadConstants": ("Example.constant_data",),
+               "InitBadInvocation": ("Example.impossible", "Example.front_access", "Example.stage_access", "Example.resources", "Example.text", "Example.shared", "Example.exclusive", "Example.rights", "Example.image", "Example.inhabited", "Example.witness",),
+               "InitBadLaunch": ("Example.canonical_low", "Example.launch", "Example.pool", "Example.off_table", "Example.extent_eq", "Example.initial", "Example.open_text", "Example.return_pc",),
+               "InitBadMapped": ("Example.mounted", "Example.Mounted.constant", "Example.Mounted.loaded",),
+               "InitBadMemory": ("Example.invalid", "Example.placed", "Example.location", "Example.stored", "Example.inside", "Example.high",),
+               "InitBadReady": ("Example.Mounted.placement", "Example.Mounted.ready",),
+               "InitBadRegions": ("Example.off_link", "Example.outside_stage", "Example.outside_save", "Example.isolation", "Example.outside_output",),
+               "InitBadRights": ("Example.protected_byte", "Example.scoped_auth", "Example.read_area", "Example.write_area", "Example.separated", "Example.code_authority",),
+               "InitBadSegments": ("Example.present",),
+               "InitBadStart": ("Example.held", "Example.fence", "Example.start_access",),
+               "InitBadZero": ("Example.zero_loaded", "Example.stage_accessible",),
+               "InitCode": ("linked",), "InitCall": ("assembled", "call_decoded", "call_effect"),
                "InitFetch": ("fetch_shape", "Installed.retained", "Installed.fetch",),
                "InitChildren": ("Setters.safe", "Tail.safe", "ChildRun.safe",),
                "InitChildAccess": ("ZeroRun.safe", "CopyRun.safe", "Started.safe", "PointRun.safe", "EntropyRun.safe",),
@@ -1685,7 +1732,28 @@ INIT_CALLS = {
                "InitKeyPair": ("KeyCall.Supplier.accept_bounded", "KeyCall.Supplier.reject_bounded"),
                "InitPublicKey": ("KeyCall.Entry.scalar", "KeyCall.Entry.validity",
                                  "KeyCall.Entry.finish", "KeyCall.pair")},
-    "riscv64": {"InitCode": ("image_bytes", "encoding_at", "decoded"),
+    "riscv64": {"InitBadBoundary": ("Example.zero_board", "Example.zero_exec", "Example.zero_boundary",),
+                "InitBadBytes": ("Example.extent", "Example.aligned_image", "Example.geometry", "Example.span_address", "Example.Mounted.loaded", "Example.Mounted.execute", "Example.Mounted.outside",),
+                "InitBadChild": ("Example.Track.returned", "Example.Track.call", "Example.tracked",),
+                "InitBadCode": ("Example.extent_eq", "Example.encoding", "Example.addr", "Example.code", "Example.byte", "Example.instruction", "Example.installed", "Example.initial_text",),
+                "InitBadConstants": ("Example.Mounted.table_cells", "Example.Mounted.stack_region", "Example.Mounted.input_region", "Example.Mounted.output_region", "Example.Mounted.body",),
+                "InitBadFront": ("Example.impossible", "Example.front_access", "Example.stage_access", "Example.resources", "Example.text_loans",),
+                "InitBadInvocation": ("Example.ready", "Example.gate_info", "Example.possible", "Example.inhabited", "Example.witness",),
+                "InitBadLaunch": ("Example.launch", "Example.pool", "Example.off_table", "Example.open_text", "Example.aligned", "Example.zero_bytes",),
+                "InitBadLocal": ("Example.local_cases", "Example.Track.data", "Example.Track.step",),
+                "InitBadMapped": ("Example.unchanged", "Example.mounted",),
+                "InitBadMemory": ("Example.invalid", "Example.initial", "Example.cpu_byte", "Example.text", "Example.placed", "Example.location",),
+                "InitBadPlan": ("Example.visible", "Example.distinct", "Example.apart", "Example.outside_stage", "Example.common",),
+                "InitBadPolicy": ("Example.protect", "Example.backing", "Example.Mounted.grants", "Example.Mounted.shared", "Example.Mounted.exclusive", "Example.Mounted.separate", "Example.Mounted.included",),
+                "InitBadRegions": ("Example.outside_save", "Example.outside_key", "Example.isolation", "Example.outside_output",),
+                "InitBadRights": ("Example.Mounted.cells", "Example.Mounted.read", "Example.Mounted.write", "Example.separated",),
+                "InitBadSave": ("Example.saved_cells", "Example.opened", "Example.raw_after",),
+                "InitBadSegments": ("Example.present",),
+                "InitBadSlots": ("Example.slots", "Example.Slots.byte", "Example.Slots.word", "Example.saved", "Example.Slots.region", "Example.stage_data", "Example.exit_data",),
+                "InitBadStart": ("Example.start_access",),
+                "InitBadTrack": ("Example.track_initial", "Example.track_open", "Example.track_zero", "Example.Track.key_args", "Example.track_end", "Example.Track.tail", "Example.Track.edge",),
+                "InitBadZero": ("Example.zero_output", "Example.zero_code", "Example.zero_access",),
+                "InitCode": ("image_bytes", "encoding_at", "decoded"),
                 "InitLocal": ("virtual_local", "ScheduledLocal.nativeEffects", "LogicalLocalPath.scheduled",),
                 "InitCharges": ("Started.cost", "PointRun.cost", "Setters.cost", "Tail.cost", "SignRun.cost",),
                 "InitEntropyCost": ("DigestRun.cost", "EntropyRun.cost",),
@@ -1705,7 +1773,7 @@ INIT_CALLS = {
                 "InitSegments": ("ending_path", "LogicalLocalPath.append", "LogicalLocalPath.resident", "ending_block", "common_path",),
                 "InitCapPath": ("read_ready", "store_ready", "cap_follows",),
                 "InitSubnetPath": ("cap_member", "cap_path", "layout4", "layout6",),
-                "InitFlagPath": ("flag_follow", "slice_inside", "flag_path", "clear_path",),
+                "InitFlagPath": ("flag_follow", "slice_inside", "flag_path", "cleared_ops", "cleared_end", "clear_path",),
                 "InitSetupPath": ("eval_permit", "LimitRights.next", "setup_data", "setup_path",),
                 "InitLimitsPath": ("limits_path",),
                 "InitOperand": ("operand_trace", "Located.pc", "Located.execute",),
@@ -2708,12 +2776,16 @@ def identity_support_plan(trusted, registered):
             groups[isa].add(f"Proofs.{source.stem}")
     # The vector runners use the identity, record, packet and event references.
     shared.update(("Reference.Discv5OnDatagram", "Reference.Discv5StepEvents",
-                   "Reference.Discv5StepValidation"))
+                   "Reference.Discv5StepValidation", "Proofs.Discv5StepCapacity",
+                   "Reference.Discv5StepDispatch", "Reference.Discv5StepCommit"))
+    shared.update(f"ImportedProofs.Secp256k1Sign.Step{part}"
+                  for part in ("Buffer", "Cursor", "Datagram", "Record", "Items"))
     shared.update(f"ImportedProofs.Secp256k1Sign.Datagram{part}"
                   for part in ("Control", "Input", "Copy", "Fields", "Inbound", "Staging",
                                "Decoder", "Reset", "Decision", "Endpoint", "Storage",
                                "Wire", "Plain", "Auth", "Slices", "Acceptance", "AuthFields",
-                               "MessageLink", "HandshakeLink", "Header", "HeaderLink", "Hold", "Delivery"))
+                               "MessageLink", "HandshakeLink", "Header", "HeaderLink", "Hold", "Delivery",
+                               "Retain", "Source", "Copies"))
     shared.update(("Reference.Discv5IDSign", "Reference.Discv5RecordBuild",
                    "Reference.Discv5RecordChange", "Reference.Discv5Init", "Proofs.Discv5RecordBuild"))
     shared.update(("Reference.Discv5OnWhoareyou", "ImportedProofs.Secp256k1Sign.WhoResponse",
@@ -2805,7 +2877,8 @@ def identity_support_plan(trusted, registered):
                            for part in ("Blocks", "Open", "Family", "Clear", "Packet", "Status",
                                         "Message", "Restore", "Start", "Copy", "Fetch", "Trace",
                                         "Normalize", "Payload", "Decoder", "Handoff", "Select", "Branch",
-                                        "Dispatch", "Selected", "ReadHeader", "Handed"))
+                                        "Dispatch", "Selected", "ReadHeader", "Handed",
+                                        "Preserve", "Assemble", "Resume"))
         if isa == "x86_64":
             groups[isa].add("ImportedProofs.Secp256k1Sign.DatagramDecodeBoundX86_64")
         if isa == "riscv64":
@@ -2868,7 +2941,8 @@ def check_identity_vectors(args, image, lean, lean_path):
     if lean_path is None or any(not f.is_file() or f.stat().st_size == 0 for f in fixtures):
         raise ValueError("identity vectors require the pinned proof overlay and nonempty handshake, init, step and packet fixtures")
     command = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro"), (fixture.parent, "ro")))
-    for name, inputs in (("IDVerifyVectors", fixtures[:3]), ("DatagramVectors", (fixtures[3], fixtures[2]))):
+    for name, inputs in (("IDVerifyVectors", fixtures[:3]), ("DatagramVectors", (fixtures[3], fixtures[2])),
+                         ("StepVectors", ())):
         runner = args.trusted / f"tests/runner/lean/{name}.lean"
         subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
                                   str(lean), "-DwarningAsError=true", STACK, "--run", str(runner), *map(str, inputs)],
