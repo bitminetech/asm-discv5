@@ -38,8 +38,10 @@ structure Seeded (P : Word → Prop) (l : LinkLayout) (base : Word)
   started : Clocked l base s t
   grant : SeedGrant P l base s t
   path : Run l base t (decodedEvents [branch l .reseed] t) (seedEntry l base t) ∧
-    ∃ sha word tr, Reseeding.Return (base + BitVec.ofInt 64 (targetOffset l .reseed)) sha word
-      (seedEntry l base t) u i tr
+    ∃ sha word tr, Discv5.Reseed.ARM64.Entry
+      (base + BitVec.ofInt 64 (targetOffset l .reseed)) sha word (seedEntry l base t) ∧
+      Reseeding.Return (base + BitVec.ofInt 64 (targetOffset l .reseed)) sha word
+        (seedEntry l base t) u i tr
   prepared : Discv5.Step.prepare i = some (Discv5.Step.start i es)
   pc : u.pc = base+540
   frame : ScanFrame P s u
@@ -55,7 +57,7 @@ theorem Clocked.reseed (h : Clocked l base s t)
   obtain ⟨prep,time,path,tr,u,r,pc,_⟩ :=
     h.frame.commit src g.space ok h.code live a
   obtain ⟨written,digest⟩ := r.publish h.frame time h.clock g.clock
-  exact ⟨u,h,g,⟨path,sha,word,tr,r⟩,prep,pc,
+  exact ⟨u,h,g,⟨path,sha,word,tr,a,r⟩,prep,pc,
     r.preserved h.frame live g.apart,written,digest⟩
 
 end Discv5.Step.ARM64

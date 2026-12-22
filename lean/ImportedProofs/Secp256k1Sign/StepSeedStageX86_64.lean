@@ -45,8 +45,10 @@ structure Seeded (P : Word → Prop) (l : LinkLayout) (A : Crypto.Baseline.Autho
   started : Clocked l A base s t
   grant : SeedGrant P l A base s t
   path : Fetched A.executable t (branch l .reseed) ∧ step (branch l .reseed) t = (seedEntry l base t) ∧
-    ∃ sha word auth tr, Reseeding.Return (base + BitVec.ofInt 64 (targetOffset l .reseed)) sha word
-      (seedEntry l base t) u auth i tr
+    ∃ sha word auth tr, Discv5.Reseed.X86_64.Entry
+      (base + BitVec.ofInt 64 (targetOffset l .reseed)) sha word (seedEntry l base t) auth ∧
+      Reseeding.Return (base + BitVec.ofInt 64 (targetOffset l .reseed)) sha word
+        (seedEntry l base t) u auth i tr
   prepared : Discv5.Step.prepare i = some (Discv5.Step.start i es)
   pc : u.rip = base+586
   frame : ScanFrame P s u
@@ -62,7 +64,7 @@ theorem Clocked.reseed (h : Clocked l A base s t)
   obtain ⟨prep,time,fetch,step,tr,u,r,pc,_⟩ :=
     h.frame.commit src g.space g.push ok h.code g.target a
   obtain ⟨written,digest⟩ := r.publish h.frame time h.clock g.clock
-  exact ⟨u,h,g,⟨fetch,step,sha,word,auth,tr,r⟩,prep,pc,
+  exact ⟨u,h,g,⟨fetch,step,sha,word,auth,tr,a,r⟩,prep,pc,
     r.preserved h.frame g.apart,written,digest⟩
 
 end Discv5.Step.X86_64

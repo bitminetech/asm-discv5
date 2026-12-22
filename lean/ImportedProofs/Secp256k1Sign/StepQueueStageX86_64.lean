@@ -41,6 +41,7 @@ structure LaidOut (K : Word → Prop) (l : LinkLayout) (A : Crypto.Baseline.Auth
   path : Run l A.executable base z queueCode v ∧ (∃ events, Replay A z queueCode events v)
   queue : Queued base z v
   first : FirstRound base v i es
+  stop : limit v = limit s
   stack : v.regs.rsp = s.regs.rsp
   root : v.regs.rbx = s.regs.rbx
   scratch : v.regs.r13 = s.regs.r13
@@ -59,7 +60,16 @@ theorem Seeded.queue (h : Seeded P l A base s t z i es)
     exact ⟨c.fit,fun k hk => (h.frame.memory _ (g.text k hk)).trans (c.loaded k hk),c.executable⟩
   obtain ⟨path,q,_,code,after⟩ := queue_fetch h.pc h.frame.live g.offset loaded g.sep g.data
   have first := q.begin h.frame ok size g.capacity h.clock h.digest src g.keep g.space g.apart g.slot g.save
-  refine ⟨_,⟨path,after⟩,q,first,?_,?_,?_,?_,code,q.live,?_⟩
+  refine ⟨_,⟨path,after⟩,q,first,?_,?_,?_,?_,?_,code,q.live,?_⟩
+  · have mid : limit z = limit s := by
+      rw [limit,limit,h.frame.stack]
+      exact same_word _ _ _ (fun k hk => h.frame.memory _ (g.slot k hk))
+    have stack : (execute queueCode z).regs.rsp = z.regs.rsp := by rw [q.regs];rfl
+    rw [← mid,limit,limit,stack]
+    apply same_word
+    intro j hj
+    rw [← byteView_read,← byteView_read,q.memory]
+    exact Crypto.ARM64.Imported.read8_of_cell _ (queue_outside _ _ _ (g.save _ ⟨j,hj,rfl⟩))
   · rw [q.regs]; exact h.frame.stack
   · rw [q.regs]; exact h.frame.node
   · rw [q.regs]; exact h.frame.scratch

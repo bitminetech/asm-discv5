@@ -132,6 +132,30 @@ class Reporting(unittest.TestCase):
         with self.assertRaises(ValueError):
             check([entries[0], (104, "R_RISCV_RVC_JUMP", ".restore"), *entries[2:]])
 
+    def test_step_binds_validation_reseed_handlers_and_final_calls(self):
+        registered = check["read_claims"](ROOT)
+        helper = check["IMPORTED"]["SIGN_CHECK"]
+        expected = ["discv5_owned_key", "discv5_reseed", "discv5_on_datagram", "discv5_on_add_node",
+                    "discv5_lookup_start", "discv5_record_change", "discv5_timers", "discv5_wakeup"]
+        for scope, isa in check["IDENTITY_SCOPES"].items():
+            claim = helper["node_registration"](isa, helper["STEP"])
+            candidates = [c for c in registered if c["function"] != helper["STEP"]] + [claim]
+            ordered = check["proof_order"](check["scoped_claims"](candidates, scope))
+            (step, deps), = [(c, d) for c, d in ordered if c["function"] == "discv5_step"]
+            self.assertEqual(claim, step)
+            self.assertNotIn(step, check["owned_claims"](candidates, isa))
+            self.assertIsNone(check["imported_call"](step))
+            calls = step["localCalls"]
+            self.assertEqual([c["function"] for c in calls], expected)
+            self.assertTrue(set(expected) <= {d["function"] for d in deps})
+            for i, call in enumerate(calls):
+                site = call["offset"]
+                self.assertEqual(helper["archive_site"](isa, "discv5_step", site),
+                                 site + (4 * i if isa == "riscv64" else 0))
+                for change in ([], [dict(call, offset=site + 4)], [dict(call, function=expected[i-1])]):
+                    with self.subTest(isa=isa, site=site, patch=change), self.assertRaises(ValueError):
+                        check["imported_call"](dict(step, localCalls=calls[:i] + change + calls[i+1:]))
+
     def test_record_change_requires_both_copies_and_all_failure_edges(self):
         checker = runpy.run_path(str(RUNNER / "check_signing_images.py"))
         table = ("00000000 t discv5_record_change\n0000005a t .entry\n00000070 t .gate\n"
@@ -364,7 +388,7 @@ class Reporting(unittest.TestCase):
         for scope, isa in check["IDENTITY_SCOPES"].items():
             ordered = check["proof_order"](check["scoped_claims"](registered, scope))
             (claim, deps), = [(c, d) for c, d in ordered if c["function"] == "discv5_on_datagram"]
-            self.assertEqual(claim, helper["datagram_registration"](isa))
+            self.assertEqual(claim, helper["node_registration"](isa, helper["DATAGRAM"]))
             self.assertNotIn(claim, check["owned_claims"](registered, isa))
             self.assertIsNone(check["imported_call"](claim))
             calls = claim["localCalls"]

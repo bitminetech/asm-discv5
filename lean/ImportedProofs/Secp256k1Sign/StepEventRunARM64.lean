@@ -46,17 +46,17 @@ structure EventAccess (P : Word → Prop) (l : LinkLayout) (base root work actio
 theorem Selected.process (h : Selected l base sp work s t node b p n e es)
     (g : EventAccess P l base root work actions s t node b e n) :
     ∃ u, EventReturn l base (buffers root work actions s) t (dispatch node b e) u ∧
-      Stable P s u ∧ LoopAt l base sp work u b (p+e.size) (n-e.size) es := by
+      Stable P s u ∧ limit u = limit s ∧ LoopAt l base sp work u b (p+e.size) (n-e.size) es := by
   have saved : Stable P s t := by
     intro q hq
     rw [h.path.memory]
   cases chosen : dispatch node b e with
-  | none => exact ⟨t,.skip,saved,h.skip chosen⟩
+  | none => exact ⟨t,.skip,saved,h.path.stop,h.skip chosen⟩
   | some c =>
     obtain ⟨pc,entry⟩ := h.enter (actions := actions) chosen (g.identity c chosen)
     obtain ⟨out,run,frame,installed⟩ :=
       (g.access c chosen).run g.text pc h.code h.live entry
     obtain ⟨back,loop⟩ := h.resume frame installed
-    exact ⟨_,.call run back,saved.trans (fun q hq => frame.kept q hq),loop⟩
+    exact ⟨_,.call run back,saved.trans (fun q hq => frame.kept q hq),frame.stop.trans h.path.stop,loop⟩
 
 end Discv5.Step.ARM64

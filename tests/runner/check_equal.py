@@ -750,7 +750,7 @@ def enr_caller(claim):
 
 
 def identity_caller(claim):
-    return enr_caller(claim) or claim["function"] in ("discv5_record_change", "discv5_on_whoareyou", "discv5_on_datagram")
+    return enr_caller(claim) or claim["function"] in ("discv5_record_change", "discv5_on_whoareyou", "discv5_on_datagram", "discv5_step")
 
 
 def owned_claims(claims, scope):
@@ -764,11 +764,11 @@ def owned_claims(claims, scope):
         return [claim for claim in claims if claim["isa"] == ENR_SCOPES[scope]
                 and (claim["function"] in ("discv5_enr_decode", "discv5_on_nodes", "discv5_handle_message", "discv5_on_message_packet", "discv5_on_handshake") or enr_caller(claim))]
     if scope in IDENTITY_SCOPES:
-        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_init", "discv5_on_whoareyou", "discv5_on_datagram", "discv5_derive_keys")
+        return [claim for claim in claims if claim["function"] in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_init", "discv5_on_whoareyou", "discv5_on_datagram", "discv5_step", "discv5_derive_keys")
                 and claim["isa"] == IDENTITY_SCOPES[scope]]
     if scope not in EQUAL_SCOPES:
         raise ValueError(f"unknown equal scope {scope}")
-    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_init", "discv5_on_whoareyou", "discv5_on_datagram", "discv5_derive_keys")
+    return [claim for claim in claims if claim["isa"] == scope and claim["function"] not in ("discv5_id_verify", "discv5_id_sign", "discv5_record_build", "discv5_record_change", "discv5_init", "discv5_on_whoareyou", "discv5_on_datagram", "discv5_step", "discv5_derive_keys")
             and claim["function"] != "discv5_enr_decode" and not enr_caller(claim)
             and not packet_encoder(claim) and not encoder_caller(claim)]
 
@@ -2845,10 +2845,10 @@ def identity_support_plan(trusted, registered):
     shared.update(f"ImportedProofs.Secp256k1Sign.Step{part}"
                   for part in ("Buffer", "Cursor", "Datagram", "Record", "Items",
                                "Pending", "Scan", "Probe", "EntryProbe", "Body", "Walk",
-                               "ClockData", "Seed", "QueueData", "ClockKeep", "Restart", "Initialized",
+                               "ClockData", "Seed", "QueueData", "ClockKeep", "Restart", "Initialized", "Guarantees",
                                "Route", "SelectRoute", "DispatchData", "Arguments", "PeerData", "QueryData",
                                "ChangeData",
-                               "Tag", "Minimum", "Decisions", "Check", "Traversal"))
+                               "Tag", "Minimum", "Decisions", "Check", "CheckName", "Traversal"))
     shared.update(f"ImportedProofs.Secp256k1Sign.Datagram{part}"
                   for part in ("Control", "Input", "Copy", "Fields", "Inbound", "Staging",
                                "Decoder", "Reset", "Decision", "Endpoint", "Storage",
@@ -2975,8 +2975,16 @@ def identity_support_plan(trusted, registered):
                                "TailFrame", "TimerHost", "TimerRun", "WakeFrame", "WakeRun", "Finish",
                                "LeaveCode", "Success", "Restore", "Leave", "Survey", "Rollback",
                                "ClockStage", "SeedStage", "QueueStage", "Approve", "Schedule", "Work", "Path",
+                               "ShortRAM", "ShortAccess", "ShortPermit", "Origins", "Outcome", "Issued",
+                               "VisitPair", "AdvancePair", "Validation", "Inspection", "CommitLog",
+                               "DigestPair", "PublicContext", "Recorded", "Twin", "TourLog", "EventLog",
+                               "EventPair", "NameRequest", "NamePublic", "NamePair", "NameLog",
+                               "NamedWalk", "NameScan", "Report", "ShortPair",
                                "Issue", "Choice", "SelectPath", "RouteFetch", "Query", "Routed",
                                "Dispatch", "LoopFetch", "DispatchFetch"))
+        if isa in ("x86_64", "riscv64"):
+            groups[isa].update(f"ImportedProofs.Secp256k1Sign.Step{part}{isa.upper()}"
+                               for part in ("CursorAccess", "CheckedScan"))
         if isa == "riscv64":
             groups[isa].update(f"ImportedProofs.Secp256k1Sign.Step{part}RISCV64"
                                for part in ("Fixed", "FixedScan", "FixedCall", "FixedTail"))

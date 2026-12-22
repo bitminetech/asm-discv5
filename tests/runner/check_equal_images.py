@@ -220,7 +220,7 @@ def bind_local_calls(checked, expected, registry):
         socket_imports = registry["system_windows_socket_imports"](claim)
         macos_send_imports = registry["system_macos_send_imports"](claim)
         imports = registry["IMPORTED"]
-        node_direct = fn in (imports["SIGN_CHECK"]["CHANGE"], imports["SIGN_CHECK"]["DATAGRAM"])
+        node_direct = fn in (imports["SIGN_CHECK"]["CHANGE"], *imports["SIGN_CHECK"]["DIRECT_NODES"])
         imported_copy = registry["imported_call"](claim) in (
             imports["HASH_ARM64"], imports["RANDOM_ARM64"], imports["GCM_ARM64"], imports["GCM_X86"],
             imports["GCM_RISCV64"], *imports["RV_CTR"], imports["CTR_ARM64"], imports["CTR_PACKET_ARM64"], imports["CTR_X86"],
@@ -934,16 +934,16 @@ def verify(build, claims, modeled, modeled_data=None, imported_source=None, kecc
         shell = "os" in claim
         systems = registry["claim_systems"](claim)
         body = expected[registry["image_isa"](claim), fn]
-        if fn == registry["IMPORTED"]["SIGN_CHECK"]["DATAGRAM"]:
+        if fn in registry["IMPORTED"]["SIGN_CHECK"]["DIRECT_NODES"]:
             checker = registry["IMPORTED"]["SIGN_CHECK"]
-            if claim != checker["datagram_registration"](isa):
-                raise ValueError(f"{isa}: unreviewed OnDatagram binding")
+            if claim != checker["node_registration"](isa, fn):
+                raise ValueError(f"{isa}: unreviewed {fn} binding")
             calls = (build / f"linux-{isa}" / "calls.txt").read_text().splitlines()
             actual = {child for owner, child in map(str.split, calls) if owner == fn}
             if actual != set(checker["NODE_WRAPPERS"][fn]["callees"]):
-                raise ValueError(f"{isa}: unexpected OnDatagram callees")
+                raise ValueError(f"{isa}: unexpected {fn} callees")
             images, verified = checked_curve(isa)
-            artifacts = checker["datagram_receipts"](build, body, images, isa, verified)
+            artifacts = checker["node_receipts"](build, body, images, isa, verified, fn)
             checked.append({**claim, "proof": "equal", "theorem": registry["theorem_name"](claim),
                             "artifacts": artifacts})
             continue

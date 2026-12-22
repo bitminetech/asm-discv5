@@ -52,25 +52,46 @@ inductive Drained (l : LinkLayout) (base root work actions : Word) :
       (later : Drained l base root work actions t rest u) :
       Drained l base root work actions s (cmd :: rest) u
 
+/-- Retain the actual cursors and decoded choices at every iteration.
+    The final poll must observe the end of the validated stream. -/
+inductive Tour (l : LinkLayout) (base sp root work actions : Word)
+    (node : NodeId) (b : Stream) : CPU → Nat → Nat → List Event → CPU → Prop where
+  | stop {s p n} (before : LoopAt l base sp work s b p n [])
+      (test : Polled l base s (poll s))
+      (fixed : (poll s).reg 23 = s.reg 23)
+      (last : AfterPoll l base sp work (poll s) b p n []) :
+      Tour l base sp root work actions node b s p n [] (poll s)
+  | more {s p n t u e es}
+      (before : LoopAt l base sp work s b p n (e :: es))
+      (after : AfterPoll l base sp work (poll s) b p n (e :: es))
+      (fixed : (poll s).reg 23 = s.reg 23) (returned : t.reg 23 = (poll s).reg 23)
+      (choice : Selected l base sp work (poll s) (issueEvent (poll s)) node b p n e es)
+      (one : Crossing l base root work actions s (dispatch node b e) t)
+      (later : Tour l base sp root work actions node b t (p+e.size) (n-e.size) es u) :
+      Tour l base sp root work actions node b s p n (e :: es) u
+
 theorem StreamAccess.drain (g : StreamAccess P l base root work actions node b initial total items)
     (prior : Prefix l base root work actions node b initial total items s p n es)
     (h : LoopAt l base sp work s b p n es) :
     ∃ t, Drained l base root work actions s (es.map (dispatch node b)) t ∧
+      Tour l base sp root work actions node b s p n es t ∧
       Stable P s t ∧ ∃ k r, AfterPoll l base sp work t b k r [] := by
   induction es generalizing s p n with
   | nil =>
     obtain ⟨ran,last⟩ := h.test (g.test prior)
+    have fixed : (poll s).reg 23 = s.reg 23 := (loop_effect s base h.pc).2.args 23 (by decide)
     have mem : (poll s).mem = s.mem := (loop_effect s base h.pc).2.memory
-    exact ⟨_,.stop ran,fun q _ => by rw [mem],p,n,last⟩
+    exact ⟨_,.stop ran,.stop h ran fixed last,fun q _ => by rw [mem],p,n,last⟩
   | cons e es ih =>
     obtain ⟨ran,after⟩ := h.test (g.test prior)
+    have fixed : (poll s).reg 23 = s.reg 23 := (loop_effect s base h.pc).2.args 23 (by decide)
     have mem : (poll s).mem = s.mem := (loop_effect s base h.pc).2.memory
     have kept : Stable P s (poll s) := fun q _ => by rw [mem]
     obtain ⟨access,grant⟩ := g.next prior
     obtain ⟨route,choice⟩ := after.select access node
-    obtain ⟨t,child,frame,loop⟩ := choice.process grant
+    obtain ⟨t,child,frame,returned,loop⟩ := choice.process grant
     have one : Crossing l base root work actions s (dispatch node b e) t := ⟨ran,route,child⟩
-    obtain ⟨u,path,save,finish⟩ := ih (.more prior one) loop
-    exact ⟨u,.more one path,kept.trans (frame.trans save),finish⟩
+    obtain ⟨u,path,tour,save,finish⟩ := ih (.more prior one) loop
+    exact ⟨u,.more one path,.more h after fixed returned choice one tour,kept.trans (frame.trans save),finish⟩
 
 end Discv5.Step.RISCV64

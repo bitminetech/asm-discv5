@@ -24,6 +24,7 @@ structure AtTimers (P : Word → Prop) (l : LinkLayout) (A : Crypto.Baseline.Aut
     (s t : Cpu) (i : Input) (es : List Event) : Prop where
   path : Drained l A base (s.regs.rbx) (s.regs.r13) (s.regs.r14) s
     (es.map (dispatch i.node i.events)) t
+  tour : Tour l A base (s.regs.rsp) (s.regs.rbx) (s.regs.r13) (s.regs.r14) i.node i.events s 0 i.count es t
   worklist : (es.map (dispatch i.node i.events)).filterMap id = (Discv5.Step.start i es).work
   bound : es.length * 16 ≤ i.count
   pc : t.rip = base+692
@@ -39,8 +40,8 @@ theorem FirstRound.process (f : FirstRound base s i es)
     ∃ t, AtTimers P l A base s t i es := by
   have loop : LoopAt l A base (s.regs.rsp) (s.regs.r13) s i.events 0 i.count es :=
     ⟨f.pc,rfl,rfl,live,code,f.stream⟩
-  obtain ⟨t,path,kept,k,r,last⟩ := g.drain .start loop
-  refine ⟨t,path,?_,f.stream.checked.extent.2.1,?_,last.stack,last.scratch,
+  obtain ⟨t,path,tour,kept,k,r,last⟩ := g.drain .start loop
+  refine ⟨t,path,tour,?_,f.stream.checked.extent.2.1,?_,last.stack,last.scratch,
     last.live,last.code,kept⟩
   · simp [List.filterMap_map,Discv5.Step.start,commands]
   · simpa using last.pc

@@ -152,12 +152,12 @@ ARM64_RELOCATIONS = {
 def imported_call(claim):
     """Accept the reviewed caller, link site and theorem as one binding."""
     specification = claim.get("importedCall")
-    if claim["function"] == SIGN_CHECK["DATAGRAM"]:
+    if claim["function"] in SIGN_CHECK["DIRECT_NODES"]:
         isa = claim["isa"]
         if (isa not in SIGN or "os" in claim or "importedCall" in claim or claim.get("localData")
                 or claim.get("supportModules") or "macosSymbol" in claim or
-                any(claim.get(k) != v for k, v in SIGN_CHECK["datagram_registration"](isa).items())):
-            raise ValueError("OnDatagram requires all six local calls and the exact reviewed profile")
+                any(claim.get(k) != v for k, v in SIGN_CHECK["node_registration"](isa, claim["function"]).items())):
+            raise ValueError(f"{claim['function']} requires all local calls and the exact reviewed profile")
         return None
     if claim["function"] == SIGN_CHECK["CHANGE"]:
         isa = claim["isa"]
@@ -633,7 +633,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     """Check actual linked encodings with the ISA decoder used in Lean."""
     examples = []
     for claim in claims:
-        if (claim["function"] == SIGN_CHECK["DATAGRAM"] or
+        if (claim["function"] in SIGN_CHECK["DIRECT_NODES"] or
                 imported_call(claim) in (*ENCODE.values(), *HANDLE.values(), *DERIVE.values(), *SIGNING)):
             examples.append("import " + claim["expectedModule"])
         if imported_call(claim) in HANDLE.values():
@@ -688,7 +688,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     if any(imported_call(claim) == SHA256_RISCV64 for claim in claims):
         examples = ["import ImportedProofs.Discv5ReseedRISCV64.CallSites", *examples,
                     "open LeanRV64D Discv5.Reseed.RISCV64"]
-    if any(claim["function"] == SIGN_CHECK["DATAGRAM"] or
+    if any(claim["function"] in SIGN_CHECK["DIRECT_NODES"] or
            imported_call(claim) in (*ENCODE.values(), *DERIVE.values(), *SIGNING) for claim in claims):
         examples.extend(("set_option maxRecDepth 34000", "set_option maxHeartbeats 4000000"))
     if any(imported_call(claim) in HANDLE.values() for claim in claims):
@@ -699,9 +699,9 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
         examples.extend(("set_option maxRecDepth 65536", "set_option maxHeartbeats 12000000"))
     for claim in claims:
         spec = imported_call(claim)
-        if claim["function"] == SIGN_CHECK["DATAGRAM"]:
+        if claim["function"] in SIGN_CHECK["DIRECT_NODES"]:
             for target, record in sorted(claim["artifacts"].items()):
-                examples.extend(SIGN_CHECK["datagram_bindings"](target, record))
+                examples.extend(SIGN_CHECK["node_bindings"](claim["function"], target, record))
             continue
         if spec is None:
             continue
@@ -822,7 +822,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
                 examples.append(f"example : Discv5.Reseed.ARM64.CallRelocation {arguments} := ⟨by decide⟩")
     proof = work / "ImportedBranchBindings.lean"
     proof.write_text("\n".join(examples) + "\n")
-    identity = any(identity_import(imported_call(claim)) or claim['function'] == SIGN_CHECK['DATAGRAM'] for claim in claims)
+    identity = any(identity_import(imported_call(claim)) or claim['function'] in SIGN_CHECK['DIRECT_NODES'] for claim in claims)
     command = docker(image, trusted, ((trusted, "ro"), (lean.parent.parent, "ro"), (work, "ro")),
                      stack_bytes=512 * 1024 ** 2 if identity else None)
     subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
