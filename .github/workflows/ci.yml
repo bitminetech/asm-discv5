@@ -214,6 +214,10 @@ jobs:
         run: python3 -I -B tests/runner/test_reporting.py
       - name: Install pinned Lean and Lake
         run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          if ! swapon --show | grep -q '/swapfile2'; then
+            sudo fallocate -l 32G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          fi
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
             https://github.com/leanprover/lean4/releases/download/v4.29.1/lean-4.29.1-linux.tar.zst
           echo "bf062d29556d655685fb287563c249ad6a8fde34352c18b5e32568a595c1aec1  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
@@ -357,6 +361,10 @@ jobs:
           [[ $(docker image inspect --format '{{.Id}}' "$VERIFIER_IMAGE") == "$VERIFIER_IMAGE" ]]
       - name: Install pinned Lean and Lake
         run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          if ! swapon --show | grep -q '/swapfile2'; then
+            sudo fallocate -l 32G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          fi
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
             https://github.com/leanprover/lean4/releases/download/v4.29.1/lean-4.29.1-linux.tar.zst
           echo "bf062d29556d655685fb287563c249ad6a8fde34352c18b5e32568a595c1aec1  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
