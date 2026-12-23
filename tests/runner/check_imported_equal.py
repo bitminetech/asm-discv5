@@ -5,6 +5,7 @@ import filecmp
 from graphlib import TopologicalSorter
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -841,8 +842,90 @@ def riscv_overlay(claim):
     return riscv_import(imported_call(claim)) or (challenge_new(claim) and claim["isa"] == "riscv64")
 
 
+_SEED_LINK_SUFFIXES = {".olean", ".ilean", ".ir", ".c", ".o", ".a", ".lean"}
+
+
+def seed_crypto_lake(seed, dst, *, allow_keccak=False, allow_byteorder=False):
+    """Reuse compiled Lake artifacts from an already-verified checkout of the same commit."""
+    if seed is None or seed == dst or not (seed / ".lake").is_dir() or (dst / ".lake").exists():
+        return
+    if (git(seed, "rev-parse", "HEAD") != git(dst, "rev-parse", "HEAD")
+            or git(seed, "status", "--porcelain", "--untracked-files=all")):
+        return
+    disallowed_prefixes = [
+        Path("EthLib/Base/Fork"),
+        Path("Models/SailPlatform/LeanRV64D/RiscvExtras"),
+    ]
+    if not allow_keccak:
+        disallowed_prefixes.append(Path("EthLib/Cryptography/Hash/Keccak"))
+    if not allow_byteorder:
+        disallowed_prefixes.append(Path("EthLib/Base/ByteOrder"))
+
+    def is_disallowed_lib(rel):
+        if rel.parent == Path(".") and rel.name.startswith("Proofs."):
+            return True
+        for prefix in disallowed_prefixes:
+            if rel.parent == prefix.parent and (rel.name == prefix.name or rel.name.startswith(prefix.name + ".")):
+                return True
+        return False
+
+    def copy_tree(src_root, dst_root, *, filter_lib=False):
+        for current, dirs, files in os.walk(src_root):
+            rel_dir = Path(current).relative_to(src_root)
+            in_git = ".git" in rel_dir.parts
+            out_dir = dst_root / rel_dir
+            out_dir.mkdir(parents=True, exist_ok=True)
+            for name in files:
+                rel_file = rel_dir / name
+                if filter_lib and is_disallowed_lib(rel_file):
+                    continue
+                src_file = Path(current) / name
+                dst_file = out_dir / name
+                if src_file.is_symlink():
+                    os.symlink(os.readlink(src_file), dst_file)
+                elif not in_git and src_file.suffix in _SEED_LINK_SUFFIXES:
+                    try:
+                        os.link(src_file, dst_file)
+                    except OSError:
+                        shutil.copy2(src_file, dst_file)
+                else:
+                    shutil.copy2(src_file, dst_file)
+
+    if (seed / ".lake/packages").is_dir():
+        copy_tree(seed / ".lake/packages", dst / ".lake/packages")
+    if (seed / ".lake/build").is_dir():
+        for entry in (seed / ".lake/build").iterdir():
+            if entry.is_dir():
+                copy_tree(entry, dst / ".lake/build" / entry.name, filter_lib=(entry.name == "lib"))
+            elif entry.is_file():
+                (dst / ".lake/build").mkdir(parents=True, exist_ok=True)
+                shutil.copy2(entry, dst / ".lake/build" / entry.name)
+    # Also filter lib/lean specifically (copy_tree above checked relative to build/lib, so strip lean/<prefix>).
+    lib_lean = dst / ".lake/build/lib/lean"
+    if lib_lean.is_dir():
+        for artifact in list(lib_lean.rglob("*")):
+            if artifact.is_file() and is_disallowed_lib(artifact.relative_to(lib_lean)):
+                artifact.unlink()
+
+
+def prepare_supplier_checkout(trusted, root, isa, selected_source=None):
+    """Clone and verify the exact pinned asm-crypto supplier commit without extra overlays."""
+    supplier = Path(tempfile.mkdtemp(prefix=f"supplier-{isa}-", dir=root))
+    git(supplier, "init", "-q")
+    location = selected_source or f"https://github.com/bitminetech/{VERIFY_ARM64['repository']}.git"
+    git(supplier, "fetch", "--quiet", "--depth", "1", str(location), VERIFY_ARM64["revision"])
+    git(supplier, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+    git(supplier, "submodule", "update", "--init", "--depth", "1",
+        "lean/Imports/arm64", "lean/Imports/sail-riscv-lean")
+    if isa == "riscv64":
+        RESEED_RISCV64["pinned_source"](supplier, trusted, git)
+    else:
+        pinned_source(supplier, trusted, VERIFY_ARM64, native_pin=supplier)
+    return supplier
+
+
 def build_overlay(trusted, claims, lean, lean_path, image, docker,
-                  selected_source=None, selected_keccak=None, *, enr=False):
+                  selected_source=None, selected_keccak=None, *, enr=False, crypto_seed=None):
     """Join exact checked declaration providers and compile only pinned local sources."""
     has_arm_gcm = any(imported_call(claim) == GCM_ARM64 for claim in claims)
     has_x86_gcm = any(imported_call(claim) == GCM_X86 for claim in claims)
@@ -866,7 +949,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         spec = SHA256_RISCV64
     root = Path(tempfile.mkdtemp(prefix="imported-equal-", dir=trusted / ".lake"))
 
-    def prepare(path, specification, local_source, *, native_pin=None):
+    def prepare(path, specification, local_source, *, native_pin=None, seed=None,
+                allow_keccak=False, allow_byteorder=False):
         path.mkdir()
         git(path, "init", "-q")
         location = local_source or f"https://github.com/bitminetech/{specification['repository']}.git"
@@ -884,6 +968,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                 HASH_RV_HELPERS["pinned_source"](path, git)
         else:
             pinned_source(path, trusted, specification, native_pin, keccak_isas)
+        seed_crypto_lake(seed, path, allow_keccak=allow_keccak, allow_byteorder=allow_byteorder)
         modules = [specification["module"]]
         if has_riscv:
             modules.append("Proofs.Reference")
@@ -932,11 +1017,15 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                                        cwd=path, text=True).strip()
 
     source = root / "source"
-    upstream_path = prepare(source, spec, selected_source)
+    source_allow_byteorder = bool(has_rv_hash or has_gcm or has_rv_gcm or has_rv_ctr or challenge_claims or enr)
+    upstream_path = prepare(source, spec, selected_source, seed=crypto_seed,
+                            allow_keccak=has_rv_hash, allow_byteorder=source_allow_byteorder)
     keccak = root / "keccak" if keccak_isas or has_gcm else None
     keccak_leaf = (HASH["KECCAK_ARM64"] if has_arm_hash else
                    HASH_X86_HELPERS["KECCAK_X86"] if has_x86_hash else GCM_ARM64 if has_arm_gcm else GCM_X86)
-    keccak_path = (prepare(keccak, keccak_leaf, selected_keccak, native_pin=source)
+    keccak_seed = source if upstream_path is not None else crypto_seed
+    keccak_path = (prepare(keccak, keccak_leaf, selected_keccak, native_pin=source,
+                           seed=keccak_seed, allow_keccak=True, allow_byteorder=source_allow_byteorder)
                    if keccak is not None else None)
     mixed = root / "mixed"
     local_objects = trusted / ".lake/build/lib/lean"
@@ -1207,7 +1296,7 @@ def prepare_rlp(trusted):
         raise ValueError("RLP proof and native build pins differ")
     source = trusted / ".lake/enr-rlp"
     if not source.exists():
-        source.mkdir()
+        source.mkdir(parents=True)
         git(source, "init", "--quiet")
         git(source, "fetch", "--quiet", "--depth=1", "https://github.com/bitminetech/asm-rlp", revision)
         git(source, "checkout", "--quiet", "--detach", revision)
@@ -1249,13 +1338,14 @@ def restore_supplier(supplier, targets, archive, revision, digest):
     actual = supplier_digest(archive, revision, git(supplier, "rev-parse", "HEAD"), targets)
     if actual != digest:
         raise ValueError("wrong proof supplier build or target inventory")
-    subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=supplier, check=True)
+    subprocess.run(["tar", "--zstd", "--no-same-owner", "--unlink-first", "-xf", archive], cwd=supplier, check=True)
 
 
 def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,
-                            *, enr=False, identity=True, stage=None, restore=None):
+                            *, enr=False, identity=True, stage=None, restore=None, pre_restore_only=False):
     """Build one ISA's Identity closure in a fresh environment with audited providers."""
-    if isa not in VERIFY or not supporting or not inherited_path:
+    supplier_only = stage is not None or pre_restore_only
+    if isa not in VERIFY or not supporting or (not inherited_path and not supplier_only):
         raise ValueError("Identity requires a registered architecture, Hash overlay, and support inventory")
     if native is None or supplier is None or git(supplier, "rev-parse", "HEAD") != VERIFY_ARM64["revision"]:
         raise ValueError("Identity requires the checked native SHA and verifier supplier revisions")
@@ -1276,15 +1366,17 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     parser = trusted / "tests/runner/lean/EqualImports.lean"
     supplier_objects = supplier / ".lake/build/lib/lean"
     supplier_source_roots = (supplier / "lean", supplier / "lean/Imports/ethlib", supplier / "lean/Imports/ethlib-sha512", supplier / "lean/Reference/ethlib429")
-    inherited = Path(inherited_path.split(":", 1)[0])
+    (trusted / ".lake").mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="id-verify-equal-", dir=trusted / ".lake"))
     mixed = root / "lib"
-    shutil.copytree(inherited, mixed)
-    builder = trusted / "tests/runner/build_ethlib_identity_provider.py"
-    relocated = root / "identity"
-    subprocess.run([sys.executable, str(builder), "--lean", str(lean), "--out", str(relocated),
-                    "--namespaced"], check=True)
-    shutil.copytree(relocated / "EthLibIdentity", mixed / "EthLibIdentity")
+    if not supplier_only:
+        inherited = Path(inherited_path.split(":", 1)[0])
+        shutil.copytree(inherited, mixed)
+        builder = trusted / "tests/runner/build_ethlib_identity_provider.py"
+        relocated = root / "identity"
+        subprocess.run([sys.executable, str(builder), "--lean", str(lean), "--out", str(relocated),
+                        "--namespaced"], check=True)
+        shutil.copytree(relocated / "EthLibIdentity", mixed / "EthLibIdentity")
 
     def dependencies(source):
         return subprocess.check_output([str(lean), "--run", str(parser), str(source)],
@@ -1305,8 +1397,10 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             if (any((root / relative).is_file() for root in supplier_source_roots)
                     or name.startswith("Mathlib.")):
                 upstream.add(name)
-            elif not any((Path(path) / relative.with_suffix(".olean")).is_file()
-                         for path in (str(mixed), *inherited_path.split(":"))) and not name.startswith(("Init", "Std.")):
+            elif (not supplier_only
+                  and not any((Path(path) / relative.with_suffix(".olean")).is_file()
+                              for path in (str(mixed), *inherited_path.split(":")))
+                  and not name.startswith(("Init", "Std."))):
                 raise ValueError(f"missing pinned Identity dependency {name}")
             return
         if name == "Proofs.Baseline":
@@ -1351,6 +1445,13 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         visit(module, modules)
     if any(module not in modules for module in supporting):
         raise ValueError(f"the pinned {isa} identity environment did not resolve its support sources")
+    if pre_restore_only:
+        if restore is None:
+            raise ValueError("pre-restore requires a trusted supplier archive")
+        # Materialize manifest package checkouts before unpacking compiled supplier artifacts.
+        subprocess.run(["lake", "build", "+EthLib.Base.Bytes:olean"], cwd=supplier, check=True)
+        restore_supplier(supplier, upstream, *restore)
+        return supplier
     if restore is not None:
         restore_supplier(supplier, upstream, *restore)
     # Lake must validate the full closure even on the second runner.
@@ -1859,7 +1960,7 @@ def include_record_provider(mixed, record_path, isa):
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
-                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False, dispatch=False, on_packet=False, handshake=False):
+                      message=False, reply=False, talk=False, ping=False, nodes=False, pack=False, requests=False, lookup=False, lookup_start=False, request_end=False, on_findnode=False, on_pong=False, record_path=None, timers=False, dispatch=False, on_packet=False, handshake=False, crypto_seed=None):
     """Build one native CTR proof beside the sealed EthLib Packet provider."""
     isa = claims[0]["isa"]
     encoder = len(claims) == 1 and imported_call(claims[0]) == ENCODE[isa]
@@ -1888,6 +1989,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         RESEED_RISCV64["pinned_source"](crypto, trusted, git)
     native["check_crypto_source"](crypto)
     pinned_source(crypto, trusted, spec, native_pin=crypto)
+    seed_crypto_lake(crypto_seed, crypto, allow_keccak=True, allow_byteorder=True)
 
     if encoder:
         _, supplier, graph = encode_plan(trusted, isa, message=message, reply=reply, talk=talk, ping=ping, nodes=nodes,

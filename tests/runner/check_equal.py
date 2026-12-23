@@ -3292,7 +3292,7 @@ def verifier_image(args):
 def supplier_handoff(args):
     if args.stage_supplier is None and args.restore_supplier is None:
         return None, None
-    if (args.scope not in ("id-verify-riscv64", "enr-decode-riscv64", "enr-decode-x86_64")
+    if (args.scope not in (*IDENTITY_SCOPES, *ENR_SCOPES)
             or any(getattr(args, field, None) is not None
                    for field in ("riscv_source", "imported_source", "keccak_source"))):
         raise ValueError("supplier transfer requires a pinned identity or ENR scope")
@@ -3327,19 +3327,55 @@ def issue(args):
     if not claims:
         write_receipt(args, image, owned, [])
         return
-    lean_path = build_expected(args.trusted, claims)
+    imports = [claim for claim in claims if imported_call(claim)]
+    riscv = [claim for claim in imports if IMPORTED["riscv_import"](imported_call(claim))]
+    gcm = [claim for claim in imports if IMPORTED["gcm_import"](imported_call(claim))]
+    ctr = [claim for claim in imports if IMPORTED["ctr_import"](imported_call(claim))]
+    identity = [claim for claim in imports if IMPORTED["identity_import"](imported_call(claim))]
+    encoders = [claim for claim in imports if packet_encoder(claim)]
+    other_imports = [claim for claim in imports if claim not in riscv and claim not in gcm and claim not in encoders
+                     and claim not in ctr and claim not in identity and not encoder_caller(claim)]
+
+    def identity_plan_for(isa, support_plan):
+        group = [claim for claim in identity if claim["isa"] == isa]
+        enr = any(imported_call(c) in IMPORTED["ENR"].values() for c in group)
+        verify_id = any(c["function"] == "discv5_id_verify" for c in group)
+        support = list(support_plan[isa]) if verify_id else []
+        support.extend(c["expectedModule"] for c in group if c["function"] == "discv5_derive_keys")
+        curve_images = verify_id or enr
+        if enr:
+            support.append(IMPORTED["ENR_SUPPORT"][isa])
+            if isa == "arm64" and any(c["function"] == "discv5_handle_message" and
+                                      c["isa"] == isa for c in claims):
+                support.append("RlpProofs.ARM64.DecodeEqual")
+            support.extend(c["expectedModule"] for c in claims if enr_caller(c) and c["isa"] == isa)
+        return enr, verify_id, support, curve_images
+
     with tempfile.TemporaryDirectory(prefix="discv5-equal-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         work = Path(directory).resolve()
+        support_plan = identity_support_plan(args.trusted, registered) if identity else None
+        if stage is not None:
+            for isa in sorted({claim["isa"] for claim in identity}):
+                enr, verify_id, support, _ = identity_plan_for(isa, support_plan)
+                staged_supplier = IMPORTED["prepare_supplier_checkout"](args.trusted, work, isa)
+                digest = IMPORTED["build_id_verify_overlay"](
+                    args.trusted, lean, None, image, docker, staged_supplier, staged_supplier, support, isa,
+                    enr=enr, identity=verify_id, stage=stage)
+                # Only the build digest leaves this step. It cannot publish a fragment.
+                args.output.write_text(digest + "\n")
+                return
+            raise ValueError("supplier staging requires an identity or ENR scope")
+        crypto_seed = None
+        if restore is not None and identity:
+            for isa in sorted({claim["isa"] for claim in identity}):
+                enr, verify_id, support, _ = identity_plan_for(isa, support_plan)
+                seeded_supplier = IMPORTED["prepare_supplier_checkout"](args.trusted, work, isa)
+                crypto_seed = IMPORTED["build_id_verify_overlay"](
+                    args.trusted, lean, None, image, docker, seeded_supplier, seeded_supplier, support, isa,
+                    enr=enr, identity=verify_id, restore=restore, pre_restore_only=True)
+        lean_path = build_expected(args.trusted, claims)
         imported_source = keccak_source = riscv_source = riscv_path = None
         overlay_path = lean_path
-        imports = [claim for claim in claims if imported_call(claim)]
-        riscv = [claim for claim in imports if IMPORTED["riscv_import"](imported_call(claim))]
-        gcm = [claim for claim in imports if IMPORTED["gcm_import"](imported_call(claim))]
-        ctr = [claim for claim in imports if IMPORTED["ctr_import"](imported_call(claim))]
-        identity = [claim for claim in imports if IMPORTED["identity_import"](imported_call(claim))]
-        encoders = [claim for claim in imports if packet_encoder(claim)]
-        other_imports = [claim for claim in imports if claim not in riscv and claim not in gcm and claim not in encoders
-                         and claim not in ctr and claim not in identity and not encoder_caller(claim)]
         gcm_source = gcm_path = None
         ctr_providers = {}
         if other_imports:
@@ -3347,48 +3383,38 @@ def issue(args):
             imported_source, keccak_source, overlay_path = IMPORTED["build_overlay"](
                 args.trusted, other_imports + inherited, lean, lean_path, image, docker,
                 args.imported_source, args.keccak_source,
-                enr=any(imported_call(c) in IMPORTED["ENR"].values() for c in identity))
+                enr=any(imported_call(c) in IMPORTED["ENR"].values() for c in identity),
+                crypto_seed=crypto_seed)
+            crypto_seed = keccak_source or imported_source or crypto_seed
         if riscv:
             riscv_source, _, riscv_path = IMPORTED["build_overlay"](
                 args.trusted, [claim for claim in claims if IMPORTED["riscv_overlay"](claim)],
-                lean, lean_path, image, docker, args.riscv_source)
+                lean, lean_path, image, docker, args.riscv_source, crypto_seed=crypto_seed)
+            crypto_seed = riscv_source or crypto_seed
         if gcm:
             _, gcm_source, gcm_path = IMPORTED["build_overlay"](
-                args.trusted, gcm, lean, lean_path, image, docker, args.imported_source, args.keccak_source)
+                args.trusted, gcm, lean, lean_path, image, docker, args.imported_source, args.keccak_source,
+                crypto_seed=crypto_seed)
+            crypto_seed = gcm_source or crypto_seed
         for isa in sorted({claim["isa"] for claim in ctr}):
             selected = [claim for claim in ctr if claim["isa"] == isa]
             ctr_providers[isa] = IMPORTED["build_ctr_overlay"](
-                args.trusted, selected, lean, lean_path, image, docker, args.keccak_source)
+                args.trusted, selected, lean, lean_path, image, docker, args.keccak_source,
+                crypto_seed=crypto_seed)
+            crypto_seed = ctr_providers[isa][0]
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)
         identity_providers = {}
         signing_exports = {}
         supplier = None
         if identity:
-            support_plan = identity_support_plan(args.trusted, registered)
             for isa in sorted({claim["isa"] for claim in identity}):
-                group = [claim for claim in identity if claim["isa"] == isa]
-                enr = any(imported_call(c) in IMPORTED["ENR"].values() for c in group)
-                verify_id = any(c["function"] == "discv5_id_verify" for c in group)
-                support = list(support_plan[isa]) if verify_id else []
-                support.extend(c["expectedModule"] for c in group if c["function"] == "discv5_derive_keys")
-                curve_images = verify_id or enr
-
-                if enr:
-                    support.append(IMPORTED["ENR_SUPPORT"][isa])
-                    if isa == "arm64" and any(c["function"] == "discv5_handle_message" and
-                                              c["isa"] == isa for c in claims):
-                        support.append("RlpProofs.ARM64.DecodeEqual")
-                    support.extend(c["expectedModule"] for c in claims if enr_caller(c) and c["isa"] == isa)
+                enr, verify_id, support, curve_images = identity_plan_for(isa, support_plan)
                 inherited, native, provider, provider_sources = (
                     (riscv_path, riscv_source, riscv_source, (riscv_source,)) if isa == "riscv64"
                     else (overlay_path, imported_source, keccak_source, sources))
                 path = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, inherited, image, docker, native, provider, support, isa,
                     enr=enr, identity=verify_id, stage=stage, restore=restore)
-                if stage is not None:
-                    # Only the build digest leaves this step. It cannot publish a fragment.
-                    args.output.write_text(path + "\n")
-                    return
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
                 if curve_images:
@@ -3402,8 +3428,9 @@ def issue(args):
         # The ENR scope owns OnNodes, including on the staged RISC-V lane.
         # Only a completed, audited Identity build can supply the record decoder.
         on_nodes = {c["isa"] for c in claims if c["function"] == "discv5_on_nodes"}
-        encoder_providers = {
-            claim["isa"]: IMPORTED["build_ctr_overlay"](
+        encoder_providers = {}
+        for claim in encoders:
+            encoder_providers[claim["isa"]] = IMPORTED["build_ctr_overlay"](
                 args.trusted, [claim], lean, lean_path, image, docker, args.keccak_source,
                 record_path=(identity_providers[claim["isa"]][0] if claim["isa"] in on_nodes else None),
                 message=any(encoder_caller(c) and c["isa"] == claim["isa"] for c in claims),
@@ -3422,9 +3449,9 @@ def issue(args):
                 pack=any(c["function"] == "discv5_nodes_pack" and c["isa"] == claim["isa"] for c in claims),
                 nodes=any(c["function"] == "discv5_nodes_send" and c["isa"] == claim["isa"] for c in claims),
                 ping=any(c["function"] == "discv5_on_ping" and c["isa"] == claim["isa"] for c in claims),
-                talk=any(c["function"] == "discv5_on_talkreq" and c["isa"] == claim["isa"] for c in claims))
-            for claim in encoders
-        }
+                talk=any(c["function"] == "discv5_on_talkreq" and c["isa"] == claim["isa"] for c in claims),
+                crypto_seed=crypto_seed)
+            crypto_seed = encoder_providers[claim["isa"]][0]
         modeled_images, modeled_data = check_proof_groups(
             args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source,
             gcm_path, gcm_source, ctr_providers, identity_providers, encoder_providers)

@@ -850,8 +850,10 @@ class Reporting(unittest.TestCase):
             handoff(args)
         args.stage_supplier = None
         self.assertEqual(handoff(args), (None, (Path("build.tar.zst").resolve(), args.revision, "a" * 64)))
-        args.scope = "enr-decode-x86_64"
-        self.assertEqual(handoff(args), (None, (Path("build.tar.zst").resolve(), args.revision, "a" * 64)))
+        for scope in ("id-verify", "id-verify-x86_64", "id-verify-riscv64",
+                      "enr-decode", "enr-decode-x86_64", "enr-decode-riscv64"):
+            args.scope = scope
+            self.assertEqual(handoff(args), (None, (Path("build.tar.zst").resolve(), args.revision, "a" * 64)))
         args.keccak_source = Path("unreviewed")
         with self.assertRaisesRegex(ValueError, "scope"):
             handoff(args)
@@ -859,7 +861,7 @@ class Reporting(unittest.TestCase):
         args.restore_supplier = ("build.tar.zst", "")
         with self.assertRaisesRegex(ValueError, "digest"):
             handoff(args)
-        for scope in ("riscv64", "arm64", "all", "enr-decode", "id-verify-x86_64"):
+        for scope in ("riscv64", "arm64", "x86_64", "all", "packet-encode-arm64"):
             args.scope = scope
             with self.assertRaisesRegex(ValueError, "scope"):
                 handoff(args)
@@ -900,6 +902,16 @@ class Reporting(unittest.TestCase):
         self.assertIn("&& github.job != 'riscv-enr-provider'", workflow)
         self.assertIn("needs.riscv-enr-provider.outputs.digest", workflow)
         self.assertIn("needs.riscv-enr-provider.outputs.artifact", workflow)
+        for provider, consumer in (
+            ("arm64-provider", "arm64-identity"),
+            ("x86-provider", "x86-identity"),
+            ("arm64-enr-provider", "arm64-enr"),
+        ):
+            self.assertIn(provider, needs[consumer])
+            self.assertIn(consumer, needs["equal"])
+            self.assertIn(f"&& github.job != '{provider}'", workflow)
+            self.assertIn(f"needs.{provider}.outputs.digest", workflow)
+            self.assertIn(f"needs.{provider}.outputs.artifact", workflow)
         self.assertIn("equal-check", needs["equal"])
         self.assertIn("equal", needs["results"])
 

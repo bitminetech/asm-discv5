@@ -322,7 +322,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [arm64, x86_64, riscv64, id-verify, id-verify-x86_64, enr-decode,
+        scope: [arm64, x86_64, riscv64,
                 packet-encode-arm64, packet-encode-x86_64, packet-encode-riscv64]
     env:
       # Keep concurrent Lake compilations within the runner memory budget.
@@ -372,7 +372,7 @@ jobs:
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/lean" --strip-components=1
           echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
-        if: github.job == 'riscv-identity' || github.job == 'riscv-enr' || github.job == 'x86-enr'
+        if: github.job == 'arm64-identity' || github.job == 'x86-identity' || github.job == 'riscv-identity' || github.job == 'arm64-enr' || github.job == 'riscv-enr' || github.job == 'x86-enr'
         with:
           artifact-ids: ${{ env.SUPPLIER_ARTIFACT }}
           path: ${{ runner.temp }}
@@ -384,10 +384,10 @@ jobs:
         run: |
           transfer=()
           output="$RUNNER_TEMP/fragment.json"
-          if [[ "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
+          if [[ "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == arm64-enr-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
             transfer=(--stage-supplier "$RUNNER_TEMP/supplier.tar.zst")
             output="$RUNNER_TEMP/supplier.digest"
-          elif [[ "$GITHUB_JOB" == riscv-identity || "$GITHUB_JOB" == riscv-enr || "$GITHUB_JOB" == x86-enr ]]; then
+          elif [[ "$GITHUB_JOB" == arm64-identity || "$GITHUB_JOB" == x86-identity || "$GITHUB_JOB" == riscv-identity || "$GITHUB_JOB" == arm64-enr || "$GITHUB_JOB" == riscv-enr || "$GITHUB_JOB" == x86-enr ]]; then
             transfer=(--restore-supplier "$RUNNER_TEMP/supplier.tar.zst" "$SUPPLIER_DIGEST")
           fi
           vector_args=()
@@ -399,11 +399,11 @@ jobs:
             --trusted "$RUNNER_TEMP/discv5-expected" --revision "$DISCV5_EXPECTED_COMMIT" \
             --build "$GITHUB_WORKSPACE/build" --output "$output" "${transfer[@]}" \
             --scope "$EQUAL_SCOPE" --verifier-image "$VERIFIER_IMAGE" "${vector_args[@]}"
-          if [[ "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
+          if [[ "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == arm64-enr-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
             echo "digest=$(cat "$output")" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        if: github.job == 'riscv-provider' || github.job == 'riscv-enr-provider' || github.job == 'x86-enr-provider'
+        if: github.job == 'arm64-provider' || github.job == 'x86-provider' || github.job == 'riscv-provider' || github.job == 'arm64-enr-provider' || github.job == 'riscv-enr-provider' || github.job == 'x86-enr-provider'
         id: supplier
         with:
           name: equal-supplier-${{ env.EQUAL_SCOPE }}-${{ github.run_attempt }}
@@ -411,7 +411,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        if: github.job != 'riscv-provider' && github.job != 'riscv-enr-provider' && github.job != 'x86-enr-provider'
+        if: github.job != 'riscv-provider' && github.job != 'riscv-enr-provider' && github.job != 'x86-enr-provider' && github.job != 'arm64-provider' && github.job != 'x86-provider' && github.job != 'arm64-enr-provider'
         with:
           name: equal-fragment-${{ env.EQUAL_SCOPE }}
           path: ${{ runner.temp }}/fragment.json
@@ -419,6 +419,87 @@ jobs:
 
   # Split the cold supplier build from verification to fit the six-hour job limit.
   # Only the second job can issue a receipt, after the usual complete checks.
+  arm64-provider:
+    needs: [build, macos, equal-verifier-image]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: id-verify
+    steps: *equal-steps
+    outputs:
+      artifact: ${{ steps.supplier.outputs.artifact-id }}
+      digest: ${{ steps.verify.outputs.digest }}
+
+  arm64-identity:
+    name: equal-check (id-verify)
+    needs: [arm64-provider, equal-verifier-image]
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: id-verify
+      SUPPLIER_DIGEST: ${{ needs.arm64-provider.outputs.digest }}
+      SUPPLIER_ARTIFACT: ${{ needs.arm64-provider.outputs.artifact }}
+    steps: *equal-steps
+
+  x86-provider:
+    needs: [build, macos, equal-verifier-image]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: id-verify-x86_64
+    steps: *equal-steps
+    outputs:
+      artifact: ${{ steps.supplier.outputs.artifact-id }}
+      digest: ${{ steps.verify.outputs.digest }}
+
+  x86-identity:
+    name: equal-check (id-verify-x86_64)
+    needs: [x86-provider, equal-verifier-image]
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: id-verify-x86_64
+      SUPPLIER_DIGEST: ${{ needs.x86-provider.outputs.digest }}
+      SUPPLIER_ARTIFACT: ${{ needs.x86-provider.outputs.artifact }}
+    steps: *equal-steps
+
+  arm64-enr-provider:
+    needs: [build, macos, equal-verifier-image]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: enr-decode
+    steps: *equal-steps
+    outputs:
+      artifact: ${{ steps.supplier.outputs.artifact-id }}
+      digest: ${{ steps.verify.outputs.digest }}
+
+  arm64-enr:
+    name: equal-check (enr-decode)
+    needs: [arm64-enr-provider, equal-verifier-image]
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "2"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: enr-decode
+      SUPPLIER_DIGEST: ${{ needs.arm64-enr-provider.outputs.digest }}
+      SUPPLIER_ARTIFACT: ${{ needs.arm64-enr-provider.outputs.artifact }}
+    steps: *equal-steps
+
   riscv-provider:
     needs: [build, macos, equal-verifier-image]
     if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
@@ -501,8 +582,8 @@ jobs:
     steps: *equal-steps
 
   equal:
-    needs: [equal-verifier-image, equal-check, riscv-identity, riscv-enr, x86-enr]
-    if: ${{ !cancelled() && needs.equal-verifier-image.result == 'success' && needs.equal-check.result == 'success' && needs.riscv-identity.result == 'success' && needs.riscv-enr.result == 'success' && needs.x86-enr.result == 'success' }}
+    needs: [equal-verifier-image, equal-check, arm64-identity, x86-identity, riscv-identity, arm64-enr, riscv-enr, x86-enr]
+    if: ${{ !cancelled() && needs.equal-verifier-image.result == 'success' && needs.equal-check.result == 'success' && needs.arm64-identity.result == 'success' && needs.x86-identity.result == 'success' && needs.riscv-identity.result == 'success' && needs.arm64-enr.result == 'success' && needs.riscv-enr.result == 'success' && needs.x86-enr.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
@@ -545,7 +626,7 @@ jobs:
   # On a push to main, commit them when they changed. When main has moved on,
   # the push is skipped: the newer run writes the tables then.
   results:
-    needs: [build, linux, windows, macos, lean-support, byte-helper-images, equal-verifier-image, equal-check, riscv-provider, riscv-identity, riscv-enr-provider, riscv-enr, x86-enr-provider, x86-enr, equal]
+    needs: [build, linux, windows, macos, lean-support, byte-helper-images, equal-verifier-image, equal-check, arm64-provider, arm64-identity, x86-provider, x86-identity, riscv-provider, riscv-identity, arm64-enr-provider, arm64-enr, riscv-enr-provider, riscv-enr, x86-enr-provider, x86-enr, equal]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
