@@ -1338,7 +1338,9 @@ def restore_supplier(supplier, targets, archive, revision, digest):
     actual = supplier_digest(archive, revision, git(supplier, "rev-parse", "HEAD"), targets)
     if actual != digest:
         raise ValueError("wrong proof supplier build or target inventory")
-    subprocess.run(["tar", "--zstd", "--no-same-owner", "--unlink-first", "-xf", archive], cwd=supplier, check=True)
+    for existing in supplier_roots(supplier):
+        shutil.rmtree(supplier / existing)
+    subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=supplier, check=True)
 
 
 def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,

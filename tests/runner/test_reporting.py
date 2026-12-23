@@ -883,6 +883,24 @@ class Reporting(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "wrong proof supplier"):
                 restore(Path(), claims, archive, "review", expected)
             unpack.assert_not_called()
+        supplier = Path("supplier")
+        existing = supplier / ".lake/build/lib/lean/EthLib/Base"
+        existing.mkdir(parents=True)
+        (existing / "Bytes.olean").write_bytes(b"stale")
+        pkg_src = supplier / ".lake/packages/demo/Demo.lean"
+        pkg_src.parent.mkdir(parents=True)
+        pkg_src.write_text("-- keep\n")
+        pkg_build = supplier / ".lake/packages/demo/.lake/build/ir"
+        pkg_build.mkdir(parents=True)
+        (pkg_build / "Demo.c").write_text("/* stale */\n")
+        current = fn(archive, "review", "source", claims)
+        with patch.dict(restore.__globals__, {"git": lambda *_: "source"}), patch("subprocess.run") as unpack:
+            restore(supplier, claims, archive, "review", current)
+            self.assertFalse((supplier / ".lake/build/lib/lean").exists())
+            self.assertFalse(pkg_build.exists())
+            self.assertTrue(pkg_src.is_file())
+            unpack.assert_called_once_with(
+                ["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=supplier, check=True)
 
     def test_supplier_build_cannot_issue_a_fragment(self):
         workflow = (ROOT / check["WORKFLOW"]).read_text()
