@@ -91,13 +91,13 @@ private def checkImportedTheorem (source : Environment) (module theoremName requ
   let expected ← mkAppM `Crypto.Baseline.Stateless.Equal #[mkConst requirements]
   unless ← expressionAgrees theoremDecl.type expected do
     throwError "imported theorem type differs from the pinned requirements"
-  let renamed := module == `Proofs.Keccak256.X86Equal
+  let renamed := false
   let count ← checkClosure source theoremName renamed
-  if renamed then
+  if module == `Proofs.Keccak256.X86Equal then
     for lower in [`Crypto.Keccak256.X86_64.native_call_from_grants,
       `Crypto.Keccak256.X86_64.decoded_call_matches, `Crypto.Keccak256.X86_64.call_granted,
       `Crypto.Keccak256.X86_64.AddressPath.schedule] do
-      let n ← checkClosure source lower true
+      let n ← checkClosure source lower false
       IO.println s!"EXACT ADAPTER DEPENDENCY {lower} {n}"
   return count
 

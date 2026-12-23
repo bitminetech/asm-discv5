@@ -824,7 +824,7 @@ def check_linked_branches(trusted, work, image, lean, lean_path, docker, claims)
     proof.write_text("\n".join(examples) + "\n")
     identity = any(identity_import(imported_call(claim)) or claim['function'] in SIGN_CHECK['DIRECT_NODES'] for claim in claims)
     command = docker(image, trusted, ((trusted, "ro"), (lean.parent.parent, "ro"), (work, "ro")),
-                     stack_bytes=512 * 1024 ** 2 if identity else None)
+                     stack_bytes=512 * 1024 ** 2)
     subprocess.run(command + ["env", f"LEAN_PATH={lean_path}", f"PATH={lean.parent}:/usr/bin:/bin",
                               str(lean), "-DwarningAsError=true", "--tstack=400000", str(proof)], check=True)
     print("IMPORTED LINKED BRANCHES PASS")
@@ -872,12 +872,12 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         location = local_source or f"https://github.com/bitminetech/{specification['repository']}.git"
         git(path, "fetch", "--quiet", "--depth", "1", str(location), specification["revision"])
         git(path, "checkout", "--quiet", "--detach", "FETCH_HEAD")
-        git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
+        git(path, "submodule", "update", "--init", "--depth", "1",
+            "lean/Imports/arm64", "lean/Imports/sail-riscv-lean")
         if has_gcm and native_pin is None:
             pinned_source(path, trusted, specification)
             return None
         if has_riscv:
-            git(path, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
             git(path, "fetch", "--quiet", "--depth", "1", str(location), RESEED_RISCV64["NATIVE_REVISION"])
             RESEED_RISCV64["pinned_source"](path, trusted, git)
             if has_rv_hash:
@@ -950,7 +950,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         relative = artifact.relative_to(imported_objects)
         if (local_objects / relative).is_file():
             module = ".".join(relative.with_suffix("").parts)
-            same_model = module.startswith("Arm64.") or (has_riscv and module.startswith("LeanRV64D."))
+            same_model = module.startswith(("Arm64.", "LeanRV64D."))
             if module not in allowed_overlap and not same_model:
                 raise ValueError(f"overlapping module providers for {module}")
     shutil.copytree(local_objects, mixed)
@@ -962,7 +962,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                 module = ".".join(relative.with_suffix("").parts)
                 # The named imported scope uses the exact upstream Keccak provider.
                 if (module not in allowed_overlap and module != KECCAK_REFERENCE_MODULE
-                        and not module.startswith("Arm64.")):
+                        and not module.startswith(("Arm64.", "LeanRV64D."))):
                     raise ValueError(f"local and Keccak module providers overlap for {module}")
         shutil.copytree(keccak_objects, mixed, dirs_exist_ok=True)
     # Preserve the SHA provider at its native pin. Keccak's theorem closure is
@@ -986,11 +986,13 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             if not filecmp.cmp(obj, mixed / "EthLib/Base" / obj.name, shallow=False):
                 raise ValueError("ENR ByteOrder object differs from the local pin")
 
-    if has_x86_hash or has_x86_gcm or (challenge_claims and not has_riscv):
+    if not has_riscv:
         # Lean resolves a library prefix before its files. The different proof
         # builds can populate different modules from the same pinned package.
-        built_sources = (keccak,) if has_gcm else (source, keccak)
+        built_sources = tuple(repo for repo in ((keccak,) if has_gcm else (source, keccak)) if repo is not None)
         for name, library, url, revision, providers in (
+            ("Sail", "Sail", "https://github.com/rems-project/lean-sail",
+             "079463134b9c50450b8393e1566a09fc492a34d9", (trusted, *built_sources)),
             ("x86lean", "X86", "https://github.com/jyh/x86lean",
              "2a32a6ec0b5ddfe625f3720ac647082830390917", (trusted, *built_sources)),
             ("mathlib", "Mathlib", "https://github.com/leanprover-community/mathlib4",
@@ -998,16 +1000,26 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         ):
             if name == "x86lean" and not (has_x86_hash or has_x86_gcm):
                 continue
+            if name == "mathlib" and not (has_x86_hash or has_x86_gcm or challenge_claims):
+                continue
             for repo in providers:
                 manifest = json.loads((repo / "lake-manifest.json").read_text())["packages"]
                 rows = [row for row in manifest if row["name"] == name]
                 package = repo / ".lake/packages" / name
-                if (len(rows) != 1 or rows[0]["url"] != url or rows[0]["rev"] != revision
-                    or git(package, "rev-parse", "HEAD") != revision
+                if len(rows) != 1 or rows[0]["url"] != url or rows[0]["rev"] != revision:
+                    raise ValueError(f"{name}: incompatible mixed proof package")
+                if name == "Sail" and not package.is_dir():
+                    continue
+                if (git(package, "rev-parse", "HEAD") != revision
                     or git(package, "status", "--porcelain", "--untracked-files=all")):
                     raise ValueError(f"{name}: incompatible mixed proof package")
-                artifacts = package / ".lake/build/lib/lean" / library
-                shutil.copytree(artifacts, mixed / library, dirs_exist_ok=True)
+                package_lib = package / ".lake/build/lib/lean"
+                artifacts = package_lib / library
+                if artifacts.is_dir():
+                    shutil.copytree(artifacts, mixed / library, dirs_exist_ok=True)
+                    for top in package_lib.glob(f"{library}.*"):
+                        if top.is_file():
+                            shutil.copy2(top, mixed / top.name)
 
     # Crypto uses a compatible superset of the Bytes declarations. Both original
     # source providers are checked against the resulting environment below.
@@ -1025,7 +1037,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     combined_path = ":".join(path for path in (str(mixed), lean_path, upstream_path, keccak_path) if path)
     mounts = ((trusted, "ro"), (toolchain, "ro"), (mixed, "rw"))
     lean_env = ["env", f"LEAN_PATH={combined_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
-    command = docker(image, mixed, mounts) + lean_env
+    command = docker(image, mixed, mounts, stack_bytes=512 * 1024 ** 2) + lean_env
     flags = ["-DwarningAsError=true", "--tstack=400000"]
     subprocess.run(command + flags + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                       str(generated)], check=True)
@@ -1049,6 +1061,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
 
     challenge_models = {"Models.Discv5ChallengeNewARM64", "Models.Discv5ChallengeNewImage",
                         "Reference.Discv5ChallengeNew"}
+    if has_x86_hash:
+        challenge_models.add("Proofs.Discv5IDVerifyX86DecoderBridge")
     if any(imported_call(claim) == CTR_PACKET_RISCV64 for claim in claims):
         challenge_models.update("Reference.Discv5PacketDecode" + suffix
                                 for suffix in ("", "Auth", "Bounds", "Layout", "Prefix", "Upstream"))
@@ -1066,9 +1080,17 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         for imported in dependencies:
             if imported in challenge_models or imported.startswith(("ImportedProofs.", "Requirements.")):
                 build_local(imported)
+        source_root = trusted / "lean"
+        if module == "ImportedProofs.Discv5HashX86_64.ObservationCompatibility":
+            bridge = "Proofs.Discv5IDVerifyX86DecoderBridge"
+            build_local(bridge)
+            module_source = legacy_decoder_source(
+                root, module_source, relative, bridge,
+                trusted / "lean/Proofs/Discv5IDVerifyX86DecoderBridge.lean")
+            source_root = root / "adapted"
         output = (mixed / relative).with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(command + flags + ["-R", str(trusted / "lean"), "-o", str(output),
+        subprocess.run(command + flags + ["-R", str(source_root), "-o", str(output),
                                           str(module_source)], check=True)
         built.add(module)
 
@@ -1091,7 +1113,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             build_local(claim["expectedModule"])
             for support in claim.get("supportModules", []):
                 build_local(support)
-        packet_command = docker(image, mixed, (*mounts, (packet, "ro"))) + lean_env
+        packet_command = docker(image, mixed, (*mounts, (packet, "ro")), stack_bytes=512 * 1024 ** 2) + lean_env
         subprocess.run(packet_command + flags + ["--run", str(trusted / "tests/runner/lean/CheckEthLibPacketProvider.lean"),
                                           "--namespaced", str(packet), combined_path,
                                           "ImportedProofs.Discv5ChallengeNewReference"], check=True)
@@ -1103,13 +1125,13 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                                           *(c["expectedModule"] for c in claims if riscv_overlay(c))],
                        check=True)
     if has_rv_ctr:
-        packet_command = docker(image, mixed, (*mounts, (packet, "ro"))) + lean_env
+        packet_command = docker(image, mixed, (*mounts, (packet, "ro")), stack_bytes=512 * 1024 ** 2) + lean_env
         subprocess.run(packet_command + flags + ["--run", str(trusted / "tests/runner/lean/CheckEthLibPacketProvider.lean"),
                                                  "--namespaced", str(packet), combined_path, *rv_ctr_consumers], check=True)
         subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
                                           CTR_RISCV64["module"], CTR_RISCV64["checkedRoot"],
                                           CTR_RISCV64["requirements"], *rv_ctr_consumers], check=True)
-        board = docker(image, mixed, mounts) + [
+        board = docker(image, mixed, mounts, stack_bytes=512 * 1024 ** 2) + [
             "env", f"LEAN_PATH={upstream_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
         replay = trusted / "tests/runner/lean/ReplayEqual.lean"
         subprocess.run(board + flags + [
@@ -1122,7 +1144,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                                           GCM_RISCV64["module"], GCM_RISCV64["checkedRoot"],
                                           GCM_RISCV64["requirements"], "Requirements.Discv5MessageDecryptRISCV64"],
                        check=True)
-        board = docker(image, mixed, mounts) + [
+        board = docker(image, mixed, mounts, stack_bytes=512 * 1024 ** 2) + [
             "env", f"LEAN_PATH={upstream_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
         replay = trusted / "tests/runner/lean/ReplayEqual.lean"
         subprocess.run(board + flags + [
@@ -1242,9 +1264,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         raise ValueError("Identity Hash requires the exact native SHA revision")
     if native != supplier:
         git(supplier, "fetch", "--quiet", "--depth", "1", str(native), native_revision)
-    # The pinned x86 RLP theorem imports the Sail proofs of its shared decoder.
-    if isa == "riscv64" or (enr and isa == "x86_64"):
-        git(supplier, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
+    # The upstream Borrow and RLP proofs import Sail definitions from the submodule.
+    git(supplier, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
     for arch in ("arm64", "x86_64", "riscv64"):
         asm = f"asm/core/{arch}/secp256k1.s"
         if git(native, "rev-parse", f"HEAD:{asm}") != git(supplier, "rev-parse", f"HEAD:{asm}"):
@@ -1418,7 +1439,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     paths = (str(mixed), *shared_paths, *inherited_path.split(":"), *supplier_path.split(":"))
     combined = ":".join(dict.fromkeys(paths))
     def compile_in(objects, path, inventory, force=()):
-        command = docker(image, objects, ((trusted, "ro"), (lean.parent.parent, "ro"), (objects, "rw")))
+        command = docker(image, objects, ((trusted, "ro"), (lean.parent.parent, "ro"), (objects, "rw")), stack_bytes=512 * 1024 ** 2)
         command += ["env", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
                     str(lean), "-DwarningAsError=true", "--tstack=400000"]
         def compile_one(name):
@@ -1500,8 +1521,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             copy_module = "Equal.Discv5CopyRISCV64"
             hash_sources = {copy_module: modules[copy_module], **hash_sources}
         compile_in(original_hash, original_hash_path, hash_sources)
-        audits.append((original_hash_path, hash_module, f"{suffix}.discv5_hash.equal",
-                       "bridge" if isa == "x86_64" else "exact"))
+        audits.append((original_hash_path, hash_module, f"{suffix}.discv5_hash.equal", "exact"))
         for original_path, module, theorem, mode in audits:
             subprocess.run(command + [original_path, combined, module, theorem, mode], check=True)
     return combined
@@ -1860,9 +1880,9 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     git(crypto, "fetch", "--quiet", "--depth", "1", str(location), spec["revision"])
     git(crypto, "checkout", "--quiet", "--detach", "FETCH_HEAD")
     git(crypto, "fetch", "--quiet", "--depth", "1", str(location), SHA256_ARM64["revision"])
-    git(crypto, "submodule", "update", "--init", "--depth", "1", "lean/Imports/arm64")
+    git(crypto, "submodule", "update", "--init", "--depth", "1",
+        "lean/Imports/arm64", "lean/Imports/sail-riscv-lean")
     if isa == "riscv64":
-        git(crypto, "submodule", "update", "--init", "--depth", "1", "lean/Imports/sail-riscv-lean")
         RESEED_RISCV64["pinned_source"](crypto, trusted, git)
     native["check_crypto_source"](crypto)
     pinned_source(crypto, trusted, spec, native_pin=crypto)
@@ -1911,8 +1931,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         relative = artifact.relative_to(imported)
         module = ".".join(relative.with_suffix("").parts)
         if ((local / relative).is_file() and relative != ordinary_keccak
-            and module not in overlaps and not module.startswith("Arm64.")
-            and not (isa == "riscv64" and module.startswith("LeanRV64D."))):
+            and module not in overlaps and not module.startswith(("Arm64.", "LeanRV64D."))):
             raise ValueError(f"overlapping module providers for {module}")
 
     # The ordinary Keccak declarations are from a different pinned source.
@@ -1932,14 +1951,26 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     use_supplier = encoder and message and isa == "x86_64"
     shutil.copytree(imported, mixed, dirs_exist_ok=True, ignore=None if use_supplier else exclude_keccak)
 
-    if isa == "x86_64":
+    for name, library, revision in (
+        ("Sail", "Sail", "079463134b9c50450b8393e1566a09fc492a34d9"),
+        ("x86lean", "X86", "2a32a6ec0b5ddfe625f3720ac647082830390917"),
+    ):
+        if name == "x86lean" and isa != "x86_64":
+            continue
         for repo in (trusted, crypto):
-            package = repo / ".lake/packages/x86lean"
-            if (git(package, "rev-parse", "HEAD") != "2a32a6ec0b5ddfe625f3720ac647082830390917"
+            package = repo / ".lake/packages" / name
+            if name == "Sail" and not package.is_dir():
+                continue
+            if (git(package, "rev-parse", "HEAD") != revision
                 or git(package, "status", "--porcelain", "--untracked-files=all")):
-                raise ValueError("mixed x86 semantics do not come from the clean pinned source")
-            x86 = package / ".lake/build/lib/lean/X86"
-            shutil.copytree(x86, mixed / "X86", dirs_exist_ok=True)
+                raise ValueError(f"mixed {name} semantics do not come from the clean pinned source")
+            package_lib = package / ".lake/build/lib/lean"
+            artifacts = package_lib / library
+            if artifacts.is_dir():
+                shutil.copytree(artifacts, mixed / library, dirs_exist_ok=True)
+                for top in package_lib.glob(f"{library}.*"):
+                    if top.is_file():
+                        shutil.copy2(top, mixed / top.name)
 
     if record_path is not None:
         if not encoder:
@@ -1949,7 +1980,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     packet = root / "packet"
     namespaced_packet = root / "packet-namespaced"
     toolchain = lean.parent.parent
-    command = docker(image, trusted, ((trusted, "ro"), (toolchain, "ro"), (root, "rw")))
+    command = docker(image, trusted, ((trusted, "ro"), (toolchain, "ro"), (root, "rw")), stack_bytes=512 * 1024 ** 2)
     subprocess.run(command + ["python3", "-I", "tests/runner/build_ethlib_packet_provider.py",
                               "--lean", str(lean), "--out", str(packet)], check=True)
     subprocess.run(command + ["python3", "-I", "tests/runner/build_ethlib_packet_provider.py",

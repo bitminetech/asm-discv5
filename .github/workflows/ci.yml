@@ -237,7 +237,7 @@ jobs:
           for source in "${supporting[@]}"; do
             # The independently pinned ID Verify scope builds and replays these
             # modules in its Identity, SHA and secp256k1 proof environment.
-            if [[ ( "$source" == lean/Proofs/Discv5IDVerify*.lean || "$source" == lean/Proofs/Discv5DeriveKeys*.lean ) && "${source#lean/Proofs/}" != */* ]]; then
+            if [[ ( "$source" == lean/Proofs/Discv5IDVerify*.lean || "$source" == lean/Proofs/Discv5DeriveKeys*.lean || "$source" == lean/Proofs/Discv5OnWhoareyou*Draw.lean || "$source" == lean/Proofs/Discv5StepCapacity.lean ) && "${source#lean/Proofs/}" != */* ]]; then
               continue
             fi
             module=${source#lean/}

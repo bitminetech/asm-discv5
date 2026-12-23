@@ -1176,7 +1176,7 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
         if dependency_paths:
             mounts += ((callee_dir, "ro"),)
             compile_path = f"{callee_dir}:{lean_path}"
-        command = docker(image, compile_dir, mounts)
+        command = docker(image, compile_dir, mounts, stack_bytes=REPLAY_STACK_BYTES)
         subprocess.run(command + ["env", f"LEAN_PATH={compile_path}", str(lean), "-DwarningAsError=true", STACK,
                                   "-R", str(compile_dir), "-o", str(output), str(source)], check=True)
         replay = audit_dir / module_path(proof_module, ".olean")
@@ -1194,7 +1194,7 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
         audit_view = scratch / "audit-with-callees"
         shutil.copytree(callee_dir, audit_view)
         shutil.copytree(audit_dir, audit_view, dirs_exist_ok=True)
-    command = docker(image, audit_view, (*pinned_mounts, (audit_view, "ro")))
+    command = docker(image, audit_view, (*pinned_mounts, (audit_view, "ro")), stack_bytes=REPLAY_STACK_BYTES)
     command += ["env", f"LEAN_PATH={audit_view}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
     direct = {callee_key(claim, call["function"]) for call in claim.get("localCalls", [])}
@@ -1493,7 +1493,7 @@ def export_images(args, claims, image, lean, lean_path, work):
     lines.extend(["def main : IO Unit := do", *(f"  {group}" for group in groups)])
     report = work / "EqualImages.lean"
     report.write_text("\n".join(lines) + "\n")
-    command = docker(image, work, ((args.trusted, "ro"), (work, "ro"), (lean.parent.parent, "ro")))
+    command = docker(image, work, ((args.trusted, "ro"), (work, "ro"), (lean.parent.parent, "ro")), stack_bytes=REPLAY_STACK_BYTES)
     try:
         result = subprocess.check_output(command + ["env", f"LEAN_PATH={lean_path}", str(lean), STACK,
                                                     "--run", str(report)])
@@ -3098,7 +3098,7 @@ def check_identity_vectors(args, image, lean, lean_path):
     fixtures = (fixture, fixture.with_name("init.bin"), fixture.with_name("step.bin"), fixture.with_name("packet.bin"))
     if lean_path is None or any(not f.is_file() or f.stat().st_size == 0 for f in fixtures):
         raise ValueError("identity vectors require the pinned proof overlay and nonempty handshake, init, step and packet fixtures")
-    command = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro"), (fixture.parent, "ro")))
+    command = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro"), (fixture.parent, "ro")), stack_bytes=REPLAY_STACK_BYTES)
     for name, inputs in (("IDVerifyVectors", fixtures[:3]), ("DatagramVectors", (fixtures[3], fixtures[2])),
                          ("StepVectors", ())):
         runner = args.trusted / f"tests/runner/lean/{name}.lean"
@@ -3387,7 +3387,7 @@ def issue(args):
                 check_identity_vectors(args, image, lean, path)
                 if curve_images:
                     exported = work / f"signing-{isa}.txt"
-                    export = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro")))
+                    export = docker(image, args.trusted, ((args.trusted, "ro"), (lean.parent.parent, "ro")), stack_bytes=REPLAY_STACK_BYTES)
                     exported.write_bytes(subprocess.check_output(export + [
                         "env", f"LEAN_PATH={path}", str(lean), STACK, "-DwarningAsError=true", "--run",
                         "tests/runner/lean/SigningImages.lean"]))
@@ -3444,7 +3444,7 @@ def issue(args):
             program = work / f"PacketImages_{isa}.lean"
             program.write_text(IMPORTED["PACKET_ENCODE"]["export_source"](isa))
             exported = work / f"packet-images-{isa}.txt"
-            export = docker(image, args.trusted, ((args.trusted, "ro"), (work, "ro"), (lean.parent.parent, "ro")))
+            export = docker(image, args.trusted, ((args.trusted, "ro"), (work, "ro"), (lean.parent.parent, "ro")), stack_bytes=REPLAY_STACK_BYTES)
             exported.write_bytes(subprocess.check_output(export + [
                 "env", f"LEAN_PATH={path}", str(lean), STACK, "-DwarningAsError=true", "--run", str(program)]))
             image_arguments += ["--encoder-source", isa, str(source), str(exported)]
