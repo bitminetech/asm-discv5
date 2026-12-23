@@ -14,9 +14,9 @@ def callStub (base : Val) (u : Cpu) : Cpu :=
 
 theorem callStub_effect (base : Val) (u : Cpu) (live : u.ms = none)
     (next : u.rip + 5#64 = resume base)
-    (target : canonical (u.rip + 5#64 + 0x55ee) = true) :
+    (target : canonical (u.rip + 5#64 + 0x562e) = true) :
     step (wrap 13).opcode u = callStub base u := by
-  change step ⟨.call (.rel 0x55ee),5⟩ u = _
+  change step ⟨.call (.rel 0x562e),5⟩ u = _
   rw [call_effect _ _ live target, next]
   rfl
 
@@ -47,7 +47,7 @@ theorem executeCall {g : Grants} {loader : Loader} {owned : Option Socket} {tabl
   have returnPC : (fdArg (clearSocket u)).rip + 5 = resume s.rip := by
     rw [pc13, BitVec.add_assoc]
     rfl
-  have target : canonical ((fdArg (clearSocket u)).rip + 5 + 0x55ee) = true := by
+  have target : canonical ((fdArg (clearSocket u)).rip + 5 + 0x562e) = true := by
     rw [returnPC]
     have stub := siteCanonical entry .stub
     change canonical (stubPC s.rip + 0#64) = true at stub
@@ -89,7 +89,7 @@ theorem executeStub {g : Grants} {loader : Loader} {owned : Option Socket} {tabl
       simp only [importTarget, mode, Binding.address]
       exact (entry.executableReturns _ (by simp)).1
   have effect : step Site.stub.opcode u = u.setRip (importTarget loader s.rip) := by
-    change step (ripJump 0x4014) u = _
+    change step (ripJump 0x3fc4) u = _
     apply ripJump_effect u _ _ live _ target
     rw [pc]
     exact pointer

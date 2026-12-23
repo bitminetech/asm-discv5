@@ -8,25 +8,25 @@ open Discv5.ShellClock.X86_64.Macos (imm32)
 def mainImage : List UInt8 :=
   [0x53,0x55,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x08,
    0x48,0x89,0xfb,0x48,0x8b,0x03,0x48,0x83,0xf8,0xff,0x74,0x0e,
-   0x48,0xc7,0x03,0xff,0xff,0xff,0xff,0x89,0xc7,0xe8,0xee,0x55,0,0,
+   0x48,0xc7,0x03,0xff,0xff,0xff,0xff,0x89,0xc7,0xe8,0x2e,0x56,0,0,
    0x31,0xc0,0x48,0x83,0xc4,0x08,0x41,0x5f,0x41,0x5e,0x41,0x5d,
    0x41,0x5c,0x5d,0x5b,0xc3]
 
-def stubImage : List UInt8 := [0xff,0x25,0x14,0x40,0,0]
+def stubImage : List UInt8 := [0xff,0x25,0xc4,0x3f,0,0]
 
 def helperImage : List UInt8 := [0x68,0x62,0,0,0,0xe9,0xaa,0xff,0xff,0xff]
 
-def commonImage : List UInt8 := [0x4c,0x8d,0x1d,0x45,0x40,0,0,0x41,0x53,0xff,0x25,0x7d,0x2f,0,0]
+def commonImage : List UInt8 := [0x4c,0x8d,0x1d,0xf5,0x3f,0,0,0x41,0x53,0xff,0x25,0x2d,0x2f,0,0]
 
 def image : List UInt8 := mainImage ++ stubImage ++ helperImage ++ commonImage
 
 def resume (base : Val) : Val := base + 40
-def stubPC (base : Val) : Val := resume base + 0x55ee
+def stubPC (base : Val) : Val := resume base + 0x562e
 def helperPC (base : Val) : Val := stubPC base + 0xe2
 def commonPC (base : Val) : Val := helperPC base - 0x4c
-def lazySlot (base : Val) : Val := stubPC base + 6 + 0x4014
-def loaderCookie (base : Val) : Val := commonPC base + 7 + 0x4045
-def binderSlot (base : Val) : Val := commonPC base + 15 + 0x2f7d
+def lazySlot (base : Val) : Val := stubPC base + 6 + 0x3fc4
+def loaderCookie (base : Val) : Val := commonPC base + 7 + 0x3ff5
+def binderSlot (base : Val) : Val := commonPC base + 15 + 0x2f2d
 def bindIndex : Val := 0x62
 
 def decode : List UInt8 → Option Instr
@@ -109,15 +109,15 @@ theorem main_covered : decodeCovered mainImage mainOffsets mainWidths := by
   unfold decodeCovered
   decide +kernel
 
-theorem stub_decoded : decode stubImage = some (ripJump 0x4014) := by decide +kernel
+theorem stub_decoded : decode stubImage = some (ripJump 0x3fc4) := by decide +kernel
 
 theorem helper_decoded :
     decode helperImage = some ⟨.push .q (.imm bindIndex), 5⟩ ∧
     decode (helperImage.drop 5) = some ⟨.jmp (.rel (-0x56)), 5⟩ := by decide +kernel
 
 theorem common_decoded :
-    decode commonImage = some ⟨.lea .q .r11 {ripRel := true, disp := 0x4045}, 7⟩ ∧
+    decode commonImage = some ⟨.lea .q .r11 {ripRel := true, disp := 0x3ff5}, 7⟩ ∧
     decode (commonImage.drop 7) = some ⟨.push .q (.reg .r11), 2⟩ ∧
-    decode (commonImage.drop 9) = some (ripJump 0x2f7d) := by decide +kernel
+    decode (commonImage.drop 9) = some (ripJump 0x2f2d) := by decide +kernel
 
 end Discv5.ShellClose.X86_64.MacOS

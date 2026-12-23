@@ -27,7 +27,7 @@ def unlinkCleanup : List Instr :=
 theorem cleanup_decoded :
     ((linkedSites.drop 26).take 10).map Prod.snd = installCleanup ∧
     ((linkedSites.drop 118).take 4).map Prod.snd = unlinkCleanup ∧
-    (linkedSites[196]!).2 = ⟨.jmp (.rel 22040), 5⟩ := by
+    (linkedSites[196]!).2 = ⟨.jmp (.rel 22104), 5⟩ := by
   decide +kernel
 
 theorem callback_relative (pc : Val) : pc + 118 + 7 + 791 = pc + 916 := by
@@ -112,9 +112,9 @@ theorem cleanup_callback_decode :
     (linkedSites[191]!).2 = ⟨.jcc .e 10, 2⟩ ∧
     (linkedSites[192]!).2 = ⟨.push .q (.reg .rdi), 1⟩ ∧
     (linkedSites[193]!).2 = ⟨.mov .q (.reg .rdi) (.reg .rax), 3⟩ ∧
-    (linkedSites[194]!).2 = ⟨.call (.rel 22070), 5⟩ ∧
+    (linkedSites[194]!).2 = ⟨.call (.rel 22134), 5⟩ ∧
     (linkedSites[195]!).2 = ⟨.pop .q (.reg .rdi), 1⟩ ∧
-    (linkedSites[196]!).2 = ⟨.jmp (.rel 22040), 5⟩ := by decide +kernel
+    (linkedSites[196]!).2 = ⟨.jmp (.rel 22104), 5⟩ := by decide +kernel
 
 theorem cleanup_parcel (s : Cpu) (live : s.ms = none) :
     let out := cleanupParcel.foldl (fun t i => step i t) s

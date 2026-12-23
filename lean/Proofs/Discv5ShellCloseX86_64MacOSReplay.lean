@@ -18,9 +18,9 @@ def Stable (s : Cpu) (mem : Mem) : Prop :=
 def Site.delta (site : Site) : Val :=
   match site with
   | .wrapper _ => BitVec.ofNat 64 site.offset
-  | .stub => 40 + 0x55ee
-  | .helper _ => 40 + 0x55ee + 0xe2 + BitVec.ofNat 64 site.offset
-  | .common _ => 40 + 0x55ee + 0xe2 - 0x4c + BitVec.ofNat 64 site.offset
+  | .stub => 40 + 0x562e
+  | .helper _ => 40 + 0x562e + 0xe2 + BitVec.ofNat 64 site.offset
+  | .common _ => 40 + 0x562e + 0xe2 - 0x4c + BitVec.ofNat 64 site.offset
 
 theorem Site.address_delta (base : Val) (site : Site) : site.address base = base + site.delta := by
   cases site <;>

@@ -9,7 +9,7 @@ private abbrev g : BitVec 5 → Reg := .gpr
 
 def words : List (BitVec 32) :=
   [0xa9bc7bfd, 0x910003fd, 0xa90153f3, 0xa9025bf5, 0xa90363f7,
-   0xaa0003f3, 0xf9400260, 0xb100041f, 0x54000080, 0x940010ff,
+   0xaa0003f3, 0xf9400260, 0xb100041f, 0x54000080, 0x9400110b,
    0x92800009, 0xf9000269, 0xd2800000, 0xa94363f7, 0xa9425bf5,
    0xa94153f3, 0xa8c47bfd, 0xd65f03c0]
 
@@ -22,7 +22,7 @@ def bindIndex : BitVec 32 := 0x62
 def commonWords : List (BitVec 32) :=
   [0xb0000051, 0x91042231, 0xa9bf47f0, 0xb0000030, 0xf9401e10, 0xd61f0200]
 
-def callDelta : Address := 0x43fc
+def callDelta : Address := 0x442c
 
 def stubPC (base : Address) : Address := base + 36 + callDelta
 
