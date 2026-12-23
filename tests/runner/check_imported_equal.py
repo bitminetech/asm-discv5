@@ -1275,7 +1275,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     upstream = set()
     parser = trusted / "tests/runner/lean/EqualImports.lean"
     supplier_objects = supplier / ".lake/build/lib/lean"
-    supplier_source_roots = (supplier / "lean", supplier / "lean/Imports/ethlib")
+    supplier_source_roots = (supplier / "lean", supplier / "lean/Imports/ethlib", supplier / "lean/Imports/ethlib-sha512", supplier / "lean/Reference/ethlib429")
     inherited = Path(inherited_path.split(":", 1)[0])
     root = Path(tempfile.mkdtemp(prefix="id-verify-equal-", dir=trusted / ".lake"))
     mixed = root / "lib"
@@ -1342,6 +1342,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     if identity or enr:
         # Include the model imports even for standalone ENR image verification.
         for module in dependencies(trusted / "tests/runner/lean/SigningImages.lean"):
+            if module == "Init" or module.startswith(("Init.", "Std.")):
+                continue
             if not module.startswith("Models."):
                 raise ValueError(f"unexpected signing image provider {module}")
             visit(module, modules)

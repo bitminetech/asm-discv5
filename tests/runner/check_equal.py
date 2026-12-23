@@ -1137,9 +1137,15 @@ def check_pinned_dependencies(args, output, allowed_proofs, imported_sources=())
                         raise ValueError(f"missing pinned Keccak declaration provider for {name}")
                 elif (args.trusted / path).is_file():
                     paths.append(str(path))
-                elif not any((source / path).is_file() and git(source, "ls-tree", "HEAD", "--", str(path))
-                             for source in imported_sources):
-                    raise ValueError(f"missing exact reviewed source for {name}")
+                else:
+                    imported_paths = (
+                        (path, Path("lean/Imports/ethlib-sha512") / module_path(name),
+                         Path("lean/Reference/ethlib429") / module_path(name))
+                        if root == "EthLib" else (path,)
+                    )
+                    if not any((source / candidate).is_file() and git(source, "ls-tree", "HEAD", "--", str(candidate))
+                               for source in imported_sources for candidate in imported_paths):
+                        raise ValueError(f"missing exact reviewed source for {name}")
     if not paths:
         raise ValueError("expected a Lean source dependency closure")
     subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
@@ -3128,7 +3134,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             providers = (source,)
             if any(c["isa"] == claim["isa"] and c["function"] == "discv5_on_nodes" for c in claims):
                 # A mixed audit also covers the native hash and authenticated decoder sources.
-                providers = identity_providers[claim["isa"]][1]
+                providers = (*identity_providers[claim["isa"]][1], source)
         elif identity:
             path, providers = identity_providers[claim["isa"]]
         elif IMPORTED["riscv_overlay"](claim):
