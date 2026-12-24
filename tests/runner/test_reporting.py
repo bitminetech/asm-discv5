@@ -893,11 +893,17 @@ class Reporting(unittest.TestCase):
         pkg_build = supplier / ".lake/packages/demo/.lake/build/ir"
         pkg_build.mkdir(parents=True)
         (pkg_build / "Demo.c").write_text("/* stale */\n")
+        pkg_js = supplier / ".lake/packages/proofwidgets/.lake/build/js"
+        pkg_js.mkdir(parents=True)
+        (pkg_js / "lake.trace").write_text("stale\n")
+        self.assertIn(Path(".lake/packages/proofwidgets/.lake/build/js"),
+                      check["IMPORTED"]["supplier_roots"](supplier))
         current = fn(archive, "review", "source", claims)
         with patch.dict(restore.__globals__, {"git": lambda *_: "source"}), patch("subprocess.run") as unpack:
             restore(supplier, claims, archive, "review", current)
             self.assertFalse((supplier / ".lake/build/lib/lean").exists())
             self.assertFalse(pkg_build.exists())
+            self.assertFalse(pkg_js.exists())
             self.assertTrue(pkg_src.is_file())
             unpack.assert_called_once_with(
                 ["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=supplier, check=True)

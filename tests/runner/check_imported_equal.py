@@ -1310,7 +1310,7 @@ def supplier_roots(supplier):
     roots = [Path(".lake")]
     roots.extend(sorted(path.relative_to(supplier) for path in
                         (supplier / ".lake/packages").glob("*/.lake") if path.is_dir()))
-    return [root / "build" / sub for root in roots for sub in ("lib/lean", "ir")
+    return [root / "build" / sub for root in roots for sub in ("lib/lean", "ir", "js")
             if (supplier / root / "build" / sub).is_dir()]
 
 
