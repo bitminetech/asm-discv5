@@ -58,8 +58,8 @@ theorem unwind_at {base : Word} (inv : Invocation base) {initial s : Arm64.State
     rw [poppedSP]
     have := i.isLt
     exact caller_region_read _ _ (spill_valid inv.stackValid)
-      (fun p hp => atEnd.readable _ _ (inv.stackRead p (spill_inside inv.stackValid _ hp))) _ _
-      (by change 8*i.val+8 ≤ 96; omega)
+      (fun p hp => atEnd.readable _ _ (inv.stackRead p (spill_inside inv.stackValid _ hp))) (8 * i.val) 8
+      (by change 8 * i.val + 8 ≤ 96; omega)
   have model : runDecoded unwind s = restoreState popped 96 := by
     rw [show unwind = [address .sp .sp 448] ++ restoreCode 96 from rfl, run_append, pop_effect s]
     exact return_code popped 96 poppedAligned read

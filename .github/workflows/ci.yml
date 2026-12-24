@@ -395,7 +395,7 @@ jobs:
             vector_args=(--id-verify-vectors "$RUNNER_TEMP/id-verify-vectors/handshake.bin")
           fi
           runner_prefix=()
-          if [[ "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
+          if [[ "$GITHUB_JOB" == x86-enr-provider ]]; then
             runner_prefix=(taskset -c 0,1,2)
           fi
           "${runner_prefix[@]}" python3 -I "$RUNNER_TEMP/discv5-expected/tests/runner/check_equal.py" \

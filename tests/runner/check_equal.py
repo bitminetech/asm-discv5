@@ -1,6 +1,7 @@
 """Check registered assembly proofs against an externally pinned expected checkout."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -3165,28 +3166,45 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
             decoder_audits[child_module] = check_theorem(
                 args, child, image, lean, path, work / f"packet-decode-load-be-{claim['isa']}", {}, (), providers)
             proof_audits = {**audits, **decoder_audits}
+        def audit_dependency_waves(target_audits, prefix):
+            pending = [(child, children) for child, children in ordered
+                       if child in dependencies and child["proofModule"] not in target_audits]
+            while pending:
+                ready = [(child, children) for child, children in pending
+                         if all((dep not in dependencies) or (dep["proofModule"] in target_audits) for dep in children)]
+                if not ready:
+                    raise ValueError(f"cyclic or unresolved dependency wave for {prefix}")
+                snapshot = dict(target_audits)
+                if len(ready) == 1:
+                    child, children = ready[0]
+                    name = child["proofModule"]
+                    target_audits[name] = check_theorem(
+                        args, child, image, lean, path, work / f"{prefix}-{name}",
+                        snapshot, children, providers)
+                else:
+                    def run_one(item):
+                        child, children = item
+                        name = child["proofModule"]
+                        return name, check_theorem(
+                            args, child, image, lean, path, work / f"{prefix}-{name}",
+                            snapshot, children, providers)
+                    with ThreadPoolExecutor(max_workers=3) as pool:
+                        for name, audit_dir in pool.map(run_one, ready):
+                            target_audits[name] = audit_dir
+                done_names = {child["proofModule"] for child, _ in ready}
+                pending = [(child, children) for child, children in pending
+                           if child["proofModule"] not in done_names]
+
         if encoder_caller(claim):
             # Recheck the entire candidate call graph against this mixed provider.
             # The SHA and packet environments each retain their own proof jobs.
-            for child, children in ordered:
-                name = child["proofModule"]
-                if child not in dependencies or name in encoder_audits:
-                    continue
-                encoder_audits[name] = check_theorem(
-                    args, child, image, lean, path, work / f"encoder-dependency-{name}",
-                    encoder_audits, children, providers)
+            audit_dependency_waves(encoder_audits, "encoder-dependency")
             proof_audits = encoder_audits
         if identity and (claim["isa"] == "x86_64" or identity_caller(claim)):
             # Repeat the source and statement audits in the exact joint provider.
             # The native routing contract now uses the decoder's digest provider.
             # Keep the original, independently checked claims for their own scope.
-            for child, children in ordered:
-                child_module = child["proofModule"]
-                if child not in dependencies or child_module in identity_audits:
-                    continue
-                directory = work / f"identity-dependency-{child_module}"
-                identity_audits[child_module] = check_theorem(
-                    args, child, image, lean, path, directory, identity_audits, children, providers)
+            audit_dependency_waves(identity_audits, "identity-dependency")
             proof_audits = {**audits, **identity_audits}
         audits[module] = check_theorem(args, claim, image, lean, path, work / str(index),
                                       proof_audits, dependencies, providers)
