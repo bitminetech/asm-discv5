@@ -1279,7 +1279,7 @@ def build_decoder_batch(batch, imports, compile_one):
     graph = TopologicalSorter({name: names.intersection(imports[name]) for name in batch})
     graph.prepare()
     pending = {}
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         while graph.is_active():
             for name in graph.get_ready():
                 pending[pool.submit(compile_one, name)] = name

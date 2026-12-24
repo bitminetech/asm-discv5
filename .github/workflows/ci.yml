@@ -394,7 +394,11 @@ jobs:
           if [[ "$EQUAL_SCOPE" == id-verify* ]]; then
             vector_args=(--id-verify-vectors "$RUNNER_TEMP/id-verify-vectors/handshake.bin")
           fi
-          python3 -I "$RUNNER_TEMP/discv5-expected/tests/runner/check_equal.py" \
+          runner_prefix=()
+          if [[ "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
+            runner_prefix=(taskset -c 0,1,2)
+          fi
+          "${runner_prefix[@]}" python3 -I "$RUNNER_TEMP/discv5-expected/tests/runner/check_equal.py" \
             --candidate "$GITHUB_WORKSPACE" --commit "$DISCV5_CANDIDATE_COMMIT" \
             --trusted "$RUNNER_TEMP/discv5-expected" --revision "$DISCV5_EXPECTED_COMMIT" \
             --build "$GITHUB_WORKSPACE/build" --output "$output" "${transfer[@]}" \
@@ -451,7 +455,7 @@ jobs:
     if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
-      LEAN_NUM_THREADS: "2"
+      LEAN_NUM_THREADS: "1"
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
       DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       EQUAL_SCOPE: id-verify-x86_64
@@ -559,7 +563,7 @@ jobs:
     if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
-      LEAN_NUM_THREADS: "2"
+      LEAN_NUM_THREADS: "1"
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
       DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       EQUAL_SCOPE: enr-decode-x86_64
