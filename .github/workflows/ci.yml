@@ -377,6 +377,12 @@ jobs:
           artifact-ids: ${{ env.SUPPLIER_ARTIFACT }}
           path: ${{ runner.temp }}
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: github.job == 'x86-provider'
+        with:
+          artifact-ids: ${{ env.SEED_SUPPLIER_ARTIFACT }}
+          path: ${{ runner.temp }}/seed
+          merge-multiple: true
       - name: Build pinned providers and check the selected scope
         id: verify
         env:
@@ -386,6 +392,9 @@ jobs:
           output="$RUNNER_TEMP/fragment.json"
           if [[ "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == arm64-enr-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
             transfer=(--stage-supplier "$RUNNER_TEMP/supplier.tar.zst")
+            if [[ -n "${SEED_SUPPLIER_SHA256:-}" ]]; then
+              transfer+=(--seed-supplier "$RUNNER_TEMP/seed/supplier.tar.zst" "$SEED_SUPPLIER_SHA256")
+            fi
             output="$RUNNER_TEMP/supplier.digest"
           elif [[ "$GITHUB_JOB" == arm64-identity || "$GITHUB_JOB" == x86-identity || "$GITHUB_JOB" == riscv-identity || "$GITHUB_JOB" == arm64-enr || "$GITHUB_JOB" == riscv-enr || "$GITHUB_JOB" == x86-enr ]]; then
             transfer=(--restore-supplier "$RUNNER_TEMP/supplier.tar.zst" "$SUPPLIER_DIGEST")
@@ -405,6 +414,7 @@ jobs:
             --scope "$EQUAL_SCOPE" --verifier-image "$VERIFIER_IMAGE" "${vector_args[@]}"
           if [[ "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == arm64-enr-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
             echo "digest=$(cat "$output")" >> "$GITHUB_OUTPUT"
+            echo "seed-sha256=$(sha256sum "$RUNNER_TEMP/supplier.tar.zst" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: github.job == 'arm64-provider' || github.job == 'x86-provider' || github.job == 'riscv-provider' || github.job == 'arm64-enr-provider' || github.job == 'riscv-enr-provider' || github.job == 'x86-enr-provider'
@@ -451,14 +461,16 @@ jobs:
     steps: *equal-steps
 
   x86-provider:
-    needs: [build, macos, equal-verifier-image]
-    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
+    needs: [build, macos, equal-verifier-image, x86-enr-provider]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.x86-enr-provider.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       LEAN_NUM_THREADS: "1"
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
       DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       EQUAL_SCOPE: id-verify-x86_64
+      SEED_SUPPLIER_ARTIFACT: ${{ needs.x86-enr-provider.outputs.artifact }}
+      SEED_SUPPLIER_SHA256: ${{ needs.x86-enr-provider.outputs.seed-sha256 }}
     steps: *equal-steps
     outputs:
       artifact: ${{ steps.supplier.outputs.artifact-id }}
@@ -571,6 +583,7 @@ jobs:
     outputs:
       artifact: ${{ steps.supplier.outputs.artifact-id }}
       digest: ${{ steps.verify.outputs.digest }}
+      seed-sha256: ${{ steps.verify.outputs.seed-sha256 }}
 
   x86-enr:
     name: equal-check (enr-decode-x86_64)

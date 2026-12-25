@@ -845,12 +845,66 @@ def riscv_overlay(claim):
 _SEED_LINK_SUFFIXES = {".olean", ".ilean", ".ir", ".c", ".o", ".a", ".lean"}
 
 
+def _copy_seed_tree(src_root, dst_root, *, filter_lib=None):
+    for current, dirs, files in os.walk(src_root):
+        rel_dir = Path(current).relative_to(src_root)
+        in_git = ".git" in rel_dir.parts
+        out_dir = dst_root / rel_dir
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for name in files:
+            rel_file = rel_dir / name
+            if filter_lib is not None and filter_lib(rel_file):
+                continue
+            src_file = Path(current) / name
+            dst_file = out_dir / name
+            if src_file.is_symlink():
+                os.symlink(os.readlink(src_file), dst_file)
+            elif not in_git and src_file.suffix in _SEED_LINK_SUFFIXES:
+                try:
+                    os.link(src_file, dst_file)
+                except OSError:
+                    shutil.copy2(src_file, dst_file)
+            else:
+                shutil.copy2(src_file, dst_file)
+
+
+def seed_matching_packages(seed, dst):
+    """Reuse compiled Lake dependency checkouts whose manifest pins match identically."""
+    if seed is None or seed == dst or not (seed / ".lake/packages").is_dir():
+        return
+    if git(seed, "status", "--porcelain", "--untracked-files=all"):
+        return
+    seed_tc, dst_tc = seed / "lean-toolchain", dst / "lean-toolchain"
+    seed_mf, dst_mf = seed / "lake-manifest.json", dst / "lake-manifest.json"
+    if not (seed_tc.is_file() and dst_tc.is_file() and seed_mf.is_file() and dst_mf.is_file()):
+        return
+    if seed_tc.read_bytes() != dst_tc.read_bytes():
+        return
+    seed_pkgs = {row["name"]: row for row in json.loads(seed_mf.read_text()).get("packages", [])}
+    dst_pkgs = {row["name"]: row for row in json.loads(dst_mf.read_text()).get("packages", [])}
+    key_fields = ("url", "rev", "subDir", "configFile", "manifestFile")
+    for name, dst_row in dst_pkgs.items():
+        seed_row = seed_pkgs.get(name)
+        if seed_row is None or any(seed_row.get(k) != dst_row.get(k) for k in key_fields):
+            continue
+        src_pkg = seed / ".lake/packages" / name
+        dst_pkg = dst / ".lake/packages" / name
+        if not src_pkg.is_dir() or dst_pkg.exists():
+            continue
+        if (git(src_pkg, "rev-parse", "HEAD") != dst_row["rev"]
+                or git(src_pkg, "status", "--porcelain", "--untracked-files=all")):
+            continue
+        _copy_seed_tree(src_pkg, dst_pkg)
+
+
 def seed_crypto_lake(seed, dst, *, allow_keccak=False, allow_byteorder=False):
     """Reuse compiled Lake artifacts from an already-verified checkout of the same commit."""
     if seed is None or seed == dst or not (seed / ".lake").is_dir() or (dst / ".lake").exists():
         return
-    if (git(seed, "rev-parse", "HEAD") != git(dst, "rev-parse", "HEAD")
-            or git(seed, "status", "--porcelain", "--untracked-files=all")):
+    if git(seed, "status", "--porcelain", "--untracked-files=all"):
+        return
+    if git(seed, "rev-parse", "HEAD") != git(dst, "rev-parse", "HEAD"):
+        seed_matching_packages(seed, dst)
         return
     disallowed_prefixes = [
         Path("EthLib/Base/Fork"),
@@ -869,34 +923,13 @@ def seed_crypto_lake(seed, dst, *, allow_keccak=False, allow_byteorder=False):
                 return True
         return False
 
-    def copy_tree(src_root, dst_root, *, filter_lib=False):
-        for current, dirs, files in os.walk(src_root):
-            rel_dir = Path(current).relative_to(src_root)
-            in_git = ".git" in rel_dir.parts
-            out_dir = dst_root / rel_dir
-            out_dir.mkdir(parents=True, exist_ok=True)
-            for name in files:
-                rel_file = rel_dir / name
-                if filter_lib and is_disallowed_lib(rel_file):
-                    continue
-                src_file = Path(current) / name
-                dst_file = out_dir / name
-                if src_file.is_symlink():
-                    os.symlink(os.readlink(src_file), dst_file)
-                elif not in_git and src_file.suffix in _SEED_LINK_SUFFIXES:
-                    try:
-                        os.link(src_file, dst_file)
-                    except OSError:
-                        shutil.copy2(src_file, dst_file)
-                else:
-                    shutil.copy2(src_file, dst_file)
-
     if (seed / ".lake/packages").is_dir():
-        copy_tree(seed / ".lake/packages", dst / ".lake/packages")
+        _copy_seed_tree(seed / ".lake/packages", dst / ".lake/packages")
     if (seed / ".lake/build").is_dir():
         for entry in (seed / ".lake/build").iterdir():
             if entry.is_dir():
-                copy_tree(entry, dst / ".lake/build" / entry.name, filter_lib=(entry.name == "lib"))
+                _copy_seed_tree(entry, dst / ".lake/build" / entry.name,
+                                filter_lib=(is_disallowed_lib if entry.name == "lib" else None))
             elif entry.is_file():
                 (dst / ".lake/build").mkdir(parents=True, exist_ok=True)
                 shutil.copy2(entry, dst / ".lake/build" / entry.name)
@@ -1344,7 +1377,8 @@ def restore_supplier(supplier, targets, archive, revision, digest):
 
 
 def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,
-                            *, enr=False, identity=True, stage=None, restore=None, pre_restore_only=False):
+                            *, enr=False, identity=True, stage=None, restore=None, pre_restore_only=False,
+                            seed_supplier=None):
     """Build one ISA's Identity closure in a fresh environment with audited providers."""
     supplier_only = stage is not None or pre_restore_only
     if isa not in VERIFY or not supporting or (not inherited_path and not supplier_only):
@@ -1456,6 +1490,18 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         return supplier
     if restore is not None:
         restore_supplier(supplier, upstream, *restore)
+    if stage is not None and seed_supplier is not None:
+        seed_archive, seed_sha256 = seed_supplier
+        actual_sha = hashlib.sha256()
+        with seed_archive.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                actual_sha.update(block)
+        if actual_sha.hexdigest() != seed_sha256:
+            raise ValueError("wrong seed supplier archive digest")
+        subprocess.run(["lake", "build", "+EthLib.Base.Bytes:olean"], cwd=supplier, check=True)
+        for existing in supplier_roots(supplier):
+            shutil.rmtree(supplier / existing)
+        subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", seed_archive], cwd=supplier, check=True)
     # Lake must validate the full closure even on the second runner.
     subprocess.run(["lake", "build", *(f"+{module}:olean" for module in sorted(upstream))],
                    cwd=supplier, check=True)
@@ -1570,19 +1616,9 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                 options = []
             subprocess.run(command + options + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
 
-        # Keep provider replacement and audit order fixed. Only parallelize
-        # independent proofs inside the pinned decoder and its local callers.
-        batch = []
-        for name in inventory:
-            if enr and (name.split(".", 1)[0] in RLP_ROOTS or
-                        name.startswith(("ImportedProofs.Discv5ENRDecode.", "ImportedProofs.Discv5OnAddNode.",
-                                         "ImportedProofs.Discv5NodesRecord."))):
-                batch.append(name)
-            else:
-                build_decoder_batch(batch, imports, compile_one)
-                batch.clear()
-                compile_one(name)
-        build_decoder_batch(batch, imports, compile_one)
+        # Keep provider replacement and audit order fixed. Parallelize all
+        # independent overlay modules strictly respecting Lean import order.
+        build_decoder_batch(list(inventory), imports, compile_one)
 
     if isa == "x86_64":
         compatibility = "ImportedProofs.Discv5HashX86_64.ObservationCompatibility"
@@ -1591,6 +1627,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         generated = legacy_decoder_source(root, source, relative, bridge, modules[bridge][0])
         modules.pop(bridge)
         modules[compatibility] = generated, relative
+        imports[compatibility] = [bridge]
         modules = {bridge: (trusted / "lean/Proofs/Discv5IDVerifyX86DecoderBridge.lean",
                             Path("Proofs/Discv5IDVerifyX86DecoderBridge.lean")), **modules}
         force = {name for name in modules if name.startswith(("ImportedProofs.Discv5HashX86_64.",

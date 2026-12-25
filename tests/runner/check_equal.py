@@ -3126,92 +3126,119 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     decoder_audits = {}
     identity_audits = {}
     encoder_audits = {}
-    for index, (claim, dependencies) in enumerate(ordered):
-        module = claim["proofModule"]
-        specification = imported_call(claim)
-        identity = IMPORTED["identity_import"](specification) or identity_caller(claim)
-        if packet_encoder(claim) or encoder_caller(claim):
-            source, path = encoder_providers[claim["isa"]]
-            providers = (source,)
-            if any(c["isa"] == claim["isa"] and c["function"] == "discv5_on_nodes" for c in claims):
-                # A mixed audit also covers the native hash and authenticated decoder sources.
-                providers = (*identity_providers[claim["isa"]][1], source)
-        elif identity:
-            path, providers = identity_providers[claim["isa"]]
-        elif IMPORTED["riscv_overlay"](claim):
-            path, providers = riscv_path, (riscv_source,)
-        elif IMPORTED["gcm_import"](specification):
-            path, providers = gcm_path, (gcm_source,)
-        elif IMPORTED["ctr_import"](specification):
-            source, path = ctr_providers[claim["isa"]]
-            providers = (source,)
-        elif challenge_new(claim):
-            path, providers = overlay_path, sources
-        elif (split or (riscv_path is not None and not sources)) and not specification:
-            if any(imported_call(callee) for callee in dependencies):
-                raise ValueError(f"ordinary proof {module} requires an imported proof environment")
-            path, providers = lean_path, ()
-        else:
-            path, providers = overlay_path, sources
-        proof_audits = audits
-        if specification in (IMPORTED["CTR_PACKET_ARM64"], IMPORTED["CTR_PACKET_X86"]):
-            # Recheck the candidate's LoadBE proof against the mechanically
-            # namespaced ordinary provider previously checked by the CTR overlay.
-            child = next(item for item in dependencies
-                         if claim_key(item) == ("discv5_load_be", claim["isa"], None))
-            child_module = child["proofModule"]
-            subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
-                            args.revision, args.commit,
-                            "--", f"lean/{module_path(child_module)}"], check=True)
-            decoder_audits[child_module] = check_theorem(
-                args, child, image, lean, path, work / f"packet-decode-load-be-{claim['isa']}", {}, (), providers)
-            proof_audits = {**audits, **decoder_audits}
-        def audit_dependency_waves(target_audits, prefix):
-            pending = [(child, children) for child, children in ordered
-                       if child in dependencies and child["proofModule"] not in target_audits]
-            while pending:
-                ready = [(child, children) for child, children in pending
-                         if all((dep not in dependencies) or (dep["proofModule"] in target_audits) for dep in children)]
-                if not ready:
-                    raise ValueError(f"cyclic or unresolved dependency wave for {prefix}")
-                snapshot = dict(target_audits)
-                if len(ready) == 1:
-                    child, children = ready[0]
+
+    def audit_dependency_waves(target_audits, prefix, dependencies, path, providers):
+        pending_deps = [(child, children) for child, children in ordered
+                        if child in dependencies and child["proofModule"] not in target_audits]
+        while pending_deps:
+            ready_deps = [(child, children) for child, children in pending_deps
+                          if all((dep not in dependencies) or (dep["proofModule"] in target_audits) for dep in children)]
+            if not ready_deps:
+                raise ValueError(f"cyclic or unresolved dependency wave for {prefix}")
+            snapshot = dict(target_audits)
+            if len(ready_deps) == 1:
+                child, children = ready_deps[0]
+                name = child["proofModule"]
+                target_audits[name] = check_theorem(
+                    args, child, image, lean, path, work / f"{prefix}-{name}",
+                    snapshot, children, providers)
+            else:
+                def run_one(item):
+                    child, children = item
                     name = child["proofModule"]
-                    target_audits[name] = check_theorem(
+                    return name, check_theorem(
                         args, child, image, lean, path, work / f"{prefix}-{name}",
                         snapshot, children, providers)
-                else:
-                    def run_one(item):
-                        child, children = item
-                        name = child["proofModule"]
-                        return name, check_theorem(
-                            args, child, image, lean, path, work / f"{prefix}-{name}",
-                            snapshot, children, providers)
-                    with ThreadPoolExecutor(max_workers=3) as pool:
-                        for name, audit_dir in pool.map(run_one, ready):
-                            target_audits[name] = audit_dir
-                done_names = {child["proofModule"] for child, _ in ready}
-                pending = [(child, children) for child, children in pending
-                           if child["proofModule"] not in done_names]
+                with ThreadPoolExecutor(max_workers=3) as pool:
+                    for name, audit_dir in pool.map(run_one, ready_deps):
+                        target_audits[name] = audit_dir
+            done_names = {child["proofModule"] for child, _ in ready_deps}
+            pending_deps = [(child, children) for child, children in pending_deps
+                            if child["proofModule"] not in done_names]
 
-        if encoder_caller(claim):
-            # Recheck the entire candidate call graph against this mixed provider.
-            # The SHA and packet environments each retain their own proof jobs.
-            audit_dependency_waves(encoder_audits, "encoder-dependency")
-            proof_audits = encoder_audits
-        if identity and (claim["isa"] == "x86_64" or identity_caller(claim)):
-            # Repeat the source and statement audits in the exact joint provider.
-            # The native routing contract now uses the decoder's digest provider.
-            # Keep the original, independently checked claims for their own scope.
-            audit_dependency_waves(identity_audits, "identity-dependency")
-            proof_audits = {**audits, **identity_audits}
-        audits[module] = check_theorem(args, claim, image, lean, path, work / str(index),
-                                      proof_audits, dependencies, providers)
-        if packet_encoder(claim) or encoder_caller(claim):
-            encoder_audits[module] = audits[module]
-        if identity:
-            identity_audits[module] = audits[module]
+    pending = list(enumerate(ordered))
+    while pending:
+        ready = [(index, claim, dependencies) for index, (claim, dependencies) in pending
+                 if all(dep["proofModule"] in audits for dep in dependencies)]
+        if not ready:
+            raise ValueError("cyclic or unresolved proof dependency wave")
+        prepared = []
+        for index, claim, dependencies in ready:
+            module = claim["proofModule"]
+            specification = imported_call(claim)
+            identity = IMPORTED["identity_import"](specification) or identity_caller(claim)
+            if packet_encoder(claim) or encoder_caller(claim):
+                source, path = encoder_providers[claim["isa"]]
+                providers = (source,)
+                if any(c["isa"] == claim["isa"] and c["function"] == "discv5_on_nodes" for c in claims):
+                    # A mixed audit also covers the native hash and authenticated decoder sources.
+                    providers = (*identity_providers[claim["isa"]][1], source)
+            elif identity:
+                path, providers = identity_providers[claim["isa"]]
+            elif IMPORTED["riscv_overlay"](claim):
+                path, providers = riscv_path, (riscv_source,)
+            elif IMPORTED["gcm_import"](specification):
+                path, providers = gcm_path, (gcm_source,)
+            elif IMPORTED["ctr_import"](specification):
+                source, path = ctr_providers[claim["isa"]]
+                providers = (source,)
+            elif challenge_new(claim):
+                path, providers = overlay_path, sources
+            elif (split or (riscv_path is not None and not sources)) and not specification:
+                if any(imported_call(callee) for callee in dependencies):
+                    raise ValueError(f"ordinary proof {module} requires an imported proof environment")
+                path, providers = lean_path, ()
+            else:
+                path, providers = overlay_path, sources
+            proof_audits = dict(audits)
+            if specification in (IMPORTED["CTR_PACKET_ARM64"], IMPORTED["CTR_PACKET_X86"]):
+                # Recheck the candidate's LoadBE proof against the mechanically
+                # namespaced ordinary provider previously checked by the CTR overlay.
+                child = next(item for item in dependencies
+                             if claim_key(item) == ("discv5_load_be", claim["isa"], None))
+                child_module = child["proofModule"]
+                subprocess.run(["git", "-C", str(args.candidate), "diff", "--quiet",
+                                args.revision, args.commit,
+                                "--", f"lean/{module_path(child_module)}"], check=True)
+                decoder_audits[child_module] = check_theorem(
+                    args, child, image, lean, path, work / f"packet-decode-load-be-{claim['isa']}", {}, (), providers)
+                proof_audits = {**audits, **decoder_audits}
+            if encoder_caller(claim):
+                # Recheck the entire candidate call graph against this mixed provider.
+                # The SHA and packet environments each retain their own proof jobs.
+                audit_dependency_waves(encoder_audits, "encoder-dependency", dependencies, path, providers)
+                proof_audits = dict(encoder_audits)
+            if identity and (claim["isa"] == "x86_64" or identity_caller(claim)):
+                # Repeat the source and statement audits in the exact joint provider.
+                # The native routing contract now uses the decoder's digest provider.
+                # Keep the original, independently checked claims for their own scope.
+                audit_dependency_waves(identity_audits, "identity-dependency", dependencies, path, providers)
+                proof_audits = {**audits, **identity_audits}
+            prepared.append((index, claim, dependencies, module, identity, path, providers, proof_audits))
+
+        if len(prepared) == 1:
+            index, claim, dependencies, module, identity, path, providers, proof_audits = prepared[0]
+            results = [(module, claim, identity,
+                        check_theorem(args, claim, image, lean, path, work / str(index),
+                                      proof_audits, dependencies, providers))]
+        else:
+            def run_claim(item):
+                index, claim, dependencies, module, identity, path, providers, proof_audits = item
+                return module, claim, identity, check_theorem(
+                    args, claim, image, lean, path, work / str(index),
+                    proof_audits, dependencies, providers)
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                results = list(pool.map(run_claim, prepared))
+
+        done_modules = set()
+        for module, claim, identity, audit_dir in results:
+            audits[module] = audit_dir
+            if packet_encoder(claim) or encoder_caller(claim):
+                encoder_audits[module] = audit_dir
+            if identity:
+                identity_audits[module] = audit_dir
+            done_modules.add(module)
+        pending = [(index, pair) for index, pair in pending if pair[0]["proofModule"] not in done_modules]
 
     if not split and riscv_path is None and gcm_path is None and not ctr_providers and not identity_providers and not encoder_providers:
         replay_target(args, claims, image, lean, overlay_path, audits, work, ordered)
@@ -3373,12 +3400,19 @@ def issue(args):
         work = Path(directory).resolve()
         support_plan = identity_support_plan(args.trusted, registered) if identity else None
         if stage is not None:
+            seed_supplier = None
+            raw_seed = getattr(args, "seed_supplier", None)
+            if raw_seed is not None:
+                seed_archive, seed_sha = raw_seed
+                if not re.fullmatch("[0-9a-f]{64}", seed_sha):
+                    raise ValueError("missing seed supplier sha256")
+                seed_supplier = (Path(seed_archive).resolve(), seed_sha)
             for isa in sorted({claim["isa"] for claim in identity}):
                 enr, verify_id, support, _ = identity_plan_for(isa, support_plan)
                 staged_supplier = IMPORTED["prepare_supplier_checkout"](args.trusted, work, isa)
                 digest = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, None, image, docker, staged_supplier, staged_supplier, support, isa,
-                    enr=enr, identity=verify_id, stage=stage)
+                    enr=enr, identity=verify_id, stage=stage, seed_supplier=seed_supplier)
                 # Only the build digest leaves this step. It cannot publish a fragment.
                 args.output.write_text(digest + "\n")
                 return
@@ -3391,6 +3425,7 @@ def issue(args):
                 crypto_seed = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, None, image, docker, seeded_supplier, seeded_supplier, support, isa,
                     enr=enr, identity=verify_id, restore=restore, pre_restore_only=True)
+        IMPORTED["seed_matching_packages"](crypto_seed, args.trusted)
         lean_path = build_expected(args.trusted, claims)
         imported_source = keccak_source = riscv_source = riscv_path = None
         overlay_path = lean_path
@@ -3534,6 +3569,7 @@ if __name__ == "__main__":
     for key in ("candidate", "trusted", "build", "output"):
         parser.add_argument("--" + key, type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument("--stage-supplier", type=lambda value: Path(value).resolve())
+    parser.add_argument("--seed-supplier", nargs=2, metavar=("ARCHIVE", "SHA256"))
     parser.add_argument("--restore-supplier", nargs=2, metavar=("ARCHIVE", "DIGEST"))
     parser.add_argument("--scope", choices=("all", *EQUAL_SCOPES), default="all")
     parser.add_argument("--verifier-image")
