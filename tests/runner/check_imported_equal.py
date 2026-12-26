@@ -842,8 +842,36 @@ def riscv_overlay(claim):
     return riscv_import(imported_call(claim)) or (challenge_new(claim) and claim["isa"] == "riscv64")
 
 
-_SEED_LINK_SUFFIXES = {".olean", ".ilean", ".ir", ".c", ".o", ".a", ".lean"}
+_SEED_LINK_SUFFIXES = {".olean", ".ilean", ".ir", ".c", ".o", ".a", ".lean", ".server", ".private", ".hash", ".trace"}
 _IMPORT_CACHE = {}
+
+
+def link_or_copy(src, dst, *, follow_symlinks=True):
+    """Hardlink immutable build artifacts on the same filesystem to avoid duplicating GBs on CI runners."""
+    if os.path.lexists(dst):
+        try:
+            if os.path.samefile(src, dst):
+                return dst
+        except OSError:
+            pass
+        os.unlink(dst)
+    try:
+        if not os.path.islink(src):
+            os.link(src, dst)
+            return dst
+    except OSError:
+        pass
+    return shutil.copy2(src, dst, follow_symlinks=follow_symlinks)
+
+
+def unlink_lean_outputs(output):
+    """Remove any hardlinked Lean outputs before recompiling a module in place."""
+    output = Path(output)
+    output.unlink(missing_ok=True)
+    output.with_suffix(".ir").unlink(missing_ok=True)
+    if output.parent.is_dir():
+        for companion in output.parent.glob(output.name + ".*"):
+            companion.unlink(missing_ok=True)
 
 
 def _copy_seed_tree(src_root, dst_root, *, filter_lib=None):
@@ -1076,7 +1104,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             same_model = module.startswith(("Arm64.", "LeanRV64D."))
             if module not in allowed_overlap and not same_model:
                 raise ValueError(f"overlapping module providers for {module}")
-    shutil.copytree(local_objects, mixed)
+    shutil.copytree(local_objects, mixed, copy_function=link_or_copy)
     if keccak is not None:
         keccak_objects = keccak / ".lake/build/lib/lean"
         for artifact in sorted(keccak_objects.rglob("*.olean")):
@@ -1087,24 +1115,24 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                 if (module not in allowed_overlap and module != KECCAK_REFERENCE_MODULE
                         and not module.startswith(("Arm64.", "LeanRV64D."))):
                     raise ValueError(f"local and Keccak module providers overlap for {module}")
-        shutil.copytree(keccak_objects, mixed, dirs_exist_ok=True)
+        shutil.copytree(keccak_objects, mixed, dirs_exist_ok=True, copy_function=link_or_copy)
     # Preserve the SHA provider at its native pin. Keccak's theorem closure is
     # separately compared against its original declaration providers below.
     if not has_gcm:
-        shutil.copytree(imported_objects, mixed, dirs_exist_ok=True)
+        shutil.copytree(imported_objects, mixed, dirs_exist_ok=True, copy_function=link_or_copy)
 
     if has_rv_hash or has_rv_gcm or has_rv_ctr or challenge_claims or enr:
         # Preserve the registered local ByteOrder provider. The exact upstream
         # SHA, Keccak, and Packet closures are compared in this environment.
         byte_order = Path("EthLib/Base")
         for artifact in (local_objects / byte_order).glob("ByteOrder.olean*"):
-            shutil.copy2(artifact, mixed / byte_order / artifact.name)
+            link_or_copy(artifact, mixed / byte_order / artifact.name)
 
     if enr:
         # The RLP and LoadBE obligations use the local EthLib pin, including
         # the split implementation of ofBE. Keep IR and kernel objects together.
         ir = Path("EthLib/Base/ByteOrder.ir")
-        shutil.copy2(local_objects / ir, mixed / ir)
+        link_or_copy(local_objects / ir, mixed / ir)
         for obj in (local_objects / "EthLib/Base").glob("ByteOrder.olean*"):
             if not filecmp.cmp(obj, mixed / "EthLib/Base" / obj.name, shallow=False):
                 raise ValueError("ENR ByteOrder object differs from the local pin")
@@ -1139,10 +1167,10 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                 package_lib = package / ".lake/build/lib/lean"
                 artifacts = package_lib / library
                 if artifacts.is_dir():
-                    shutil.copytree(artifacts, mixed / library, dirs_exist_ok=True)
+                    shutil.copytree(artifacts, mixed / library, dirs_exist_ok=True, copy_function=link_or_copy)
                     for top in package_lib.glob(f"{library}.*"):
                         if top.is_file():
-                            shutil.copy2(top, mixed / top.name)
+                            link_or_copy(top, mixed / top.name)
 
     # Crypto uses a compatible superset of the Bytes declarations. Both original
     # source providers are checked against the resulting environment below.
@@ -1152,9 +1180,9 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
     baseline_source = keccak if has_gcm else source
     baseline = (baseline_source / "lean/Proofs/Baseline.lean").read_text()
     generated = mixed / "Proofs/Baseline.lean"
+    generated.unlink(missing_ok=True)
     generated.write_text(baseline + "\n" + local.removeprefix("import Init\n"))
-    for companion in generated.parent.glob("Baseline.olean.*"):
-        companion.unlink()
+    unlink_lean_outputs(generated.with_suffix(".olean"))
 
     toolchain = lean.parent.parent
     combined_path = ":".join(path for path in (str(mixed), lean_path, upstream_path, keccak_path) if path)
@@ -1177,7 +1205,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         for target, extra in ((packet, []), (relocated, ["--namespaced"])):
             subprocess.run([sys.executable, str(builder), "--lean", str(lean),
                             "--out", str(target), *extra], check=True)
-        shutil.copytree(relocated / "EthLibPacket", mixed / "EthLibPacket")
+        shutil.copytree(relocated / "EthLibPacket", mixed / "EthLibPacket", copy_function=link_or_copy)
 
     built = set()
     parser = trusted / "tests/runner/lean/EqualImports.lean"
@@ -1213,6 +1241,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             source_root = root / "adapted"
         output = (mixed / relative).with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
+        unlink_lean_outputs(output)
         subprocess.run(command + flags + ["-R", str(source_root), "-o", str(output),
                                           str(module_source)], check=True)
         built.add(module)
@@ -1231,6 +1260,7 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             module = Path(random_modules[claim["isa"]])
             out = (mixed / module).with_suffix(".olean")
             out.parent.mkdir(parents=True, exist_ok=True)
+            unlink_lean_outputs(out)
             subprocess.run(command + flags + ["-R", str(trusted / "lean"), "-o", str(out),
                                               str(trusted / "lean" / module)], check=True)
             build_local(claim["expectedModule"])
@@ -1408,12 +1438,12 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     mixed = root / "lib"
     if not supplier_only:
         inherited = Path(inherited_path.split(":", 1)[0])
-        shutil.copytree(inherited, mixed)
+        shutil.copytree(inherited, mixed, copy_function=link_or_copy)
         builder = trusted / "tests/runner/build_ethlib_identity_provider.py"
         relocated = root / "identity"
         subprocess.run([sys.executable, str(builder), "--lean", str(lean), "--out", str(relocated),
                         "--namespaced"], check=True)
-        shutil.copytree(relocated / "EthLibIdentity", mixed / "EthLibIdentity")
+        shutil.copytree(relocated / "EthLibIdentity", mixed / "EthLibIdentity", copy_function=link_or_copy)
 
     def dependencies(source):
         key = (str(lean), str(source.resolve()))
@@ -1630,13 +1660,13 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                 (target.parent / p.name).is_file() and filecmp.cmp(p, target.parent / p.name, shallow=False)
                 for p in fragments
             ):
-                shutil.copy2(ir, target.with_suffix(".ir"))
+                link_or_copy(ir, target.with_suffix(".ir"))
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         for companion in artifact.parent.glob(artifact.name + "*"):
-            shutil.copy2(companion, target.parent / companion.name)
+            link_or_copy(companion, target.parent / companion.name)
         if ir.is_file():
-            shutil.copy2(ir, target.with_suffix(".ir"))
+            link_or_copy(ir, target.with_suffix(".ir"))
 
     # Lean resolves a package namespace to one root. The supplier built a
     # larger closure at the same source pins as the earlier Hash providers.
@@ -1654,7 +1684,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                 target = mixed / artifact.relative_to(objects)
                 if not target.is_file():
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(artifact, target)
+                    link_or_copy(artifact, target)
     paths = (str(mixed), *shared_paths, *inherited_path.split(":"), *supplier_path.split(":"))
     combined = ":".join(dict.fromkeys(paths))
     def compile_in(objects, path, inventory, force=()):
@@ -1667,6 +1697,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             if output.is_file() and name not in force:
                 return
             output.parent.mkdir(parents=True, exist_ok=True)
+            unlink_lean_outputs(output)
             source_root = root / "adapted" if source.is_relative_to(root / "adapted") else trusted / "lean"
             if name.split(".", 1)[0] in RLP_ROOTS:
                 if not enr or source != rlp_source(trusted, name):
@@ -1724,7 +1755,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         audits = [(supplier_path, module, theorem, "exact") for module, theorem in pinned_providers]
         hash_module = f"Equal.Discv5Hash{suffix}"
         original_hash = root / "hash-original"
-        shutil.copytree(inherited, original_hash)
+        shutil.copytree(inherited, original_hash, copy_function=link_or_copy)
         original_hash_path = f"{original_hash}:{inherited_path}"
         hash_sources = {hash_module: modules[hash_module]}
         if isa == "riscv64":
@@ -2065,7 +2096,7 @@ def include_record_provider(mixed, record_path, isa):
             previous.unlink(missing_ok=True)
         for part in (artifact, *artifact.parent.glob(artifact.name + ".*"), artifact.with_suffix(".ir")):
             if part.is_file():
-                shutil.copy2(part, target.parent / part.name)
+                link_or_copy(part, target.parent / part.name)
 
 
 def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_source=None, *,
@@ -2158,11 +2189,12 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             return [name for name in names if name == ordinary_keccak.name or name.startswith("Keccak.olean.")]
         return []
 
-    shutil.copytree(local, mixed)
+    shutil.copytree(local, mixed, copy_function=link_or_copy)
     # The joint x86 random/encoder bridge imports the supplier's decoder
     # and its Keccak observations. Ordinary callees are compared below.
     use_supplier = encoder and message and isa == "x86_64"
-    shutil.copytree(imported, mixed, dirs_exist_ok=True, ignore=None if use_supplier else exclude_keccak)
+    shutil.copytree(imported, mixed, dirs_exist_ok=True, ignore=None if use_supplier else exclude_keccak,
+                    copy_function=link_or_copy)
 
     for name, library, revision in (
         ("Sail", "Sail", "079463134b9c50450b8393e1566a09fc492a34d9"),
@@ -2180,10 +2212,10 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             package_lib = package / ".lake/build/lib/lean"
             artifacts = package_lib / library
             if artifacts.is_dir():
-                shutil.copytree(artifacts, mixed / library, dirs_exist_ok=True)
+                shutil.copytree(artifacts, mixed / library, dirs_exist_ok=True, copy_function=link_or_copy)
                 for top in package_lib.glob(f"{library}.*"):
                     if top.is_file():
-                        shutil.copy2(top, mixed / top.name)
+                        link_or_copy(top, mixed / top.name)
 
     if record_path is not None:
         if not encoder:
@@ -2198,16 +2230,16 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                               "--lean", str(lean), "--out", str(packet)], check=True)
     subprocess.run(command + ["python3", "-I", "tests/runner/build_ethlib_packet_provider.py",
                               "--lean", str(lean), "--out", str(namespaced_packet), "--namespaced"], check=True)
-    shutil.copytree(namespaced_packet / "EthLibPacket", mixed / "EthLibPacket")
+    shutil.copytree(namespaced_packet / "EthLibPacket", mixed / "EthLibPacket", copy_function=link_or_copy)
 
     local_baseline = (trusted / "lean/Proofs/Baseline.lean").read_text()
     if not local_baseline.startswith("import Init\n"):
         raise ValueError("unexpected local baseline import header")
     generated = mixed / "Proofs/Baseline.lean"
+    generated.unlink(missing_ok=True)
     generated.write_text((crypto / "lean/Proofs/Baseline.lean").read_text() + "\n" +
                          local_baseline.removeprefix("import Init\n"))
-    for companion in generated.parent.glob("Baseline.olean.*"):
-        companion.unlink()
+    unlink_lean_outputs(generated.with_suffix(".olean"))
 
     path = f"{mixed}:{lean_path}:{upstream}"
     if record_path is not None:
@@ -2220,7 +2252,9 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         if reply or ping or on_findnode or on_pong or record_path is not None:
             translated = root / "reply-scalar"
             relative = reply_scalar_source(trusted, translated)
-            subprocess.run(lean_command + ["-R", str(translated), "-o", str((mixed / relative).with_suffix(".olean")),
+            reply_out = (mixed / relative).with_suffix(".olean")
+            unlink_lean_outputs(reply_out)
+            subprocess.run(lean_command + ["-R", str(translated), "-o", str(reply_out),
                                            str(translated / relative)], check=True)
         for enabled, directory, prepare in (
                 (ping or on_findnode or on_pong or record_path is not None, "ping-load-be", ping_load_be_sources),
@@ -2232,8 +2266,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             for relative in prepare(trusted, translated):
                 output = (mixed / relative).with_suffix(".olean")
                 output.parent.mkdir(parents=True, exist_ok=True)
-                for companion in output.parent.glob(output.name + ".*"):
-                    companion.unlink()
+                unlink_lean_outputs(output)
                 subprocess.run(lean_command + ["-R", str(translated), "-o", str(output),
                                                str(translated / relative)], check=True)
         # Compile the sealed bridge in dependency order. The only candidate
@@ -2243,8 +2276,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             source = trusted / "lean" / relative
             output = (mixed / relative).with_suffix(".olean")
             output.parent.mkdir(parents=True, exist_ok=True)
-            for part in (*output.parent.glob(output.name + ".*"), output.with_suffix(".ir")):
-                part.unlink(missing_ok=True)
+            unlink_lean_outputs(output)
             source_root = trusted / "lean"
             if module == "ImportedProofs.Discv5HashX86_64.ObservationCompatibility":
                 bridge, = graph[module]
@@ -2358,6 +2390,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             source = isolated
         output = (mixed / relative).with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
+        unlink_lean_outputs(output)
         subprocess.run(lean_command + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
         built.add(module)
 

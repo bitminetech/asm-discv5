@@ -1169,7 +1169,7 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     if dependency_paths:
         callee_dir.mkdir(parents=True)
         for path in dependency_paths:
-            shutil.copytree(path, callee_dir, dirs_exist_ok=True)
+            shutil.copytree(path, callee_dir, dirs_exist_ok=True, copy_function=IMPORTED["link_or_copy"])
     audit_dir = audits.get(proof_module)
     if audit_dir is None:
         compile_dir = scratch / "compile"
@@ -1199,8 +1199,8 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
     if dependency_paths:
         # Lean resolves the top-level module directory in a single search root.
         audit_view = scratch / "audit-with-callees"
-        shutil.copytree(callee_dir, audit_view)
-        shutil.copytree(audit_dir, audit_view, dirs_exist_ok=True)
+        shutil.copytree(callee_dir, audit_view, copy_function=IMPORTED["link_or_copy"])
+        shutil.copytree(audit_dir, audit_view, dirs_exist_ok=True, copy_function=IMPORTED["link_or_copy"])
     command = docker(image, audit_view, (*pinned_mounts, (audit_view, "ro")), stack_bytes=REPLAY_STACK_BYTES)
     command += ["env", f"LEAN_PATH={audit_view}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
@@ -1245,7 +1245,7 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
         support = {child["proofModule"] for claim, dependencies in ordered
                    if claim["proofModule"] in members for child in dependencies}
         for module in sorted(members | support):
-            shutil.copytree(audits[module], directory, dirs_exist_ok=True)
+            shutil.copytree(audits[module], directory, dirs_exist_ok=True, copy_function=IMPORTED["link_or_copy"])
         # Deep terms in macOS Receive and identity proofs need room on the
         # kernel process stack independently of Lean's worker stack.
         command = docker(image, directory, ((args.trusted, "ro"), (lean.parent.parent, "ro"),
