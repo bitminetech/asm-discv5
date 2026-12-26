@@ -1184,7 +1184,7 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
             mounts += ((callee_dir, "ro"),)
             compile_path = f"{callee_dir}:{lean_path}"
         command = docker(image, compile_dir, mounts, stack_bytes=REPLAY_STACK_BYTES)
-        subprocess.run(command + ["env", f"LEAN_PATH={compile_path}", str(lean), "-DwarningAsError=true", STACK,
+        subprocess.run(command + ["env", "LEAN_NUM_THREADS=1", f"LEAN_PATH={compile_path}", str(lean), "-DwarningAsError=true", STACK,
                                   "-R", str(compile_dir), "-o", str(output), str(source)], check=True)
         replay = audit_dir / module_path(proof_module, ".olean")
         replay.parent.mkdir(parents=True)
@@ -1202,7 +1202,7 @@ def check_theorem(args, claim, image, lean, lean_path, scratch, audits, dependen
         shutil.copytree(callee_dir, audit_view, copy_function=IMPORTED["link_or_copy"])
         shutil.copytree(audit_dir, audit_view, dirs_exist_ok=True, copy_function=IMPORTED["link_or_copy"])
     command = docker(image, audit_view, (*pinned_mounts, (audit_view, "ro")), stack_bytes=REPLAY_STACK_BYTES)
-    command += ["env", f"LEAN_PATH={audit_view}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
+    command += ["env", "LEAN_NUM_THREADS=1", f"LEAN_PATH={audit_view}:{lean_path}", f"PATH={lean.parent}:/usr/bin:/bin"]
     checker = args.trusted / "tests/runner/lean/CheckEqual.lean"
     direct = {callee_key(claim, call["function"]) for call in claim.get("localCalls", [])}
     callee_theorems = sorted(theorem_name(child) for child in dependencies if claim_key(child) in direct)
@@ -3098,6 +3098,19 @@ def identity_support(args, isa, lean_path):
     return modules
 
 
+def identity_verify_support(args, isa, lean_path):
+    """Require delegated ID Verify and DeriveKeys modules in the ENR replay environment."""
+    root = Path(lean_path.split(":", 1)[0])
+    modules = [module for module in identity_support_plan(args.trusted, read_claims(args.trusted)).get(isa, ())
+               if module.startswith(("Proofs.Discv5IDVerify", "Proofs.Discv5DeriveKeys"))]
+    if not modules:
+        raise ValueError(f"missing registered identity verify support inventory for {isa}")
+    for module in modules:
+        if not (root / module_path(module, ".olean")).is_file():
+            raise ValueError(f"identity verify support module is missing from the pinned overlay: {module}")
+    return modules
+
+
 def check_identity_vectors(args, image, lean, lean_path):
     fixture = args.id_verify_vectors
     if fixture is None:
@@ -3149,7 +3162,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
                     return name, check_theorem(
                         args, child, image, lean, path, work / f"{prefix}-{name}",
                         snapshot, children, providers)
-                with ThreadPoolExecutor(max_workers=3) as pool:
+                with ThreadPoolExecutor(max_workers=2) as pool:
                     for name, audit_dir in pool.map(run_one, ready_deps):
                         target_audits[name] = audit_dir
             done_names = {child["proofModule"] for child, _ in ready_deps}
@@ -3227,7 +3240,7 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
                 return module, claim, identity, check_theorem(
                     args, claim, image, lean, path, work / str(index),
                     proof_audits, dependencies, providers)
-            with ThreadPoolExecutor(max_workers=3) as pool:
+            with ThreadPoolExecutor(max_workers=2) as pool:
                 results = list(pool.map(run_claim, prepared))
 
         done_modules = set()
@@ -3295,8 +3308,10 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
                     # the combined environment. Export each artifact only once.
                     replay = [*group, next(c for c in claims if claim_key(c) ==
                                            ("discv5_node_add", group[0]["isa"], None))]
-                if any(c["function"] == "discv5_id_verify" for c in group):
+                if any(c["function"] == "discv5_id_sign" for c in group):
                     supporting = identity_support(args, group[0]["isa"], path)
+                elif any(c["function"] == "discv5_id_verify" for c in group):
+                    supporting = identity_verify_support(args, group[0]["isa"], path)
                 if any(imported_call(c) in IMPORTED["ENR"].values() for c in group):
                     supporting = [*supporting, IMPORTED["ENR_SUPPORT"][group[0]["isa"]]]
             replay_target(args, replay, image, lean, path, proof_audits, scope, ordered, supporting)
@@ -3351,8 +3366,35 @@ def supplier_handoff(args):
     return None, (Path(archive).resolve(), args.revision, digest)
 
 
+def expected_handoff(args):
+    stage_exp = getattr(args, "stage_expected", None)
+    restore_exp = getattr(args, "restore_expected", None)
+    if stage_exp is None and restore_exp is None:
+        return None, None
+    if (args.scope not in (*IDENTITY_SCOPES, *ENR_SCOPES)
+            or any(getattr(args, field, None) is not None
+                   for field in ("riscv_source", "imported_source", "keccak_source"))):
+        raise ValueError("expected build transfer requires a pinned identity or ENR scope")
+    isa = IDENTITY_SCOPES.get(args.scope) or ENR_SCOPES[args.scope]
+    if stage_exp is not None:
+        if restore_exp is not None:
+            raise ValueError("cannot stage and restore expected build in the same job")
+        if args.scope not in IDENTITY_SCOPES:
+            raise ValueError("expected build staging requires an identity scope")
+        return (Path(stage_exp), args.revision, isa), None
+    archive, digest = restore_exp
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("missing trusted expected build digest")
+    return None, (Path(archive).resolve(), args.revision, isa, digest)
+
+
 def issue(args):
     stage, restore = supplier_handoff(args)
+    stage_exp, restore_exp = expected_handoff(args)
+    if stage is not None and (stage_exp is not None or restore_exp is not None):
+        raise ValueError("cannot combine supplier staging with expected build transfer")
+    if stage_exp is not None and restore is not None:
+        raise ValueError("cannot combine expected build staging with supplier restore")
     registered = read_claims(args.trusted)
     check_context(args, registered)
     if not registered:
@@ -3369,6 +3411,12 @@ def issue(args):
     if not version.startswith("Lean (version 4.29.1,"):
         raise ValueError(f"unexpected Lean version: {version}")
     image = verifier_image(args)
+    if stage_exp is not None:
+        build_expected(args.trusted, claims)
+        digest = IMPORTED["stage_expected"](args.trusted, *stage_exp)
+        # Only the build digest leaves this step. It cannot publish a fragment.
+        args.output.write_text(digest + "\n")
+        return
     if not claims:
         write_receipt(args, image, owned, [])
         return
@@ -3385,7 +3433,14 @@ def issue(args):
         group = [claim for claim in identity if claim["isa"] == isa]
         enr = any(imported_call(c) in IMPORTED["ENR"].values() for c in group)
         verify_id = any(c["function"] == "discv5_id_verify" for c in group)
-        support = list(support_plan[isa]) if verify_id else []
+        signing = any(c["function"] == "discv5_id_sign" for c in group)
+        if signing:
+            support = list(support_plan[isa])
+        elif verify_id:
+            support = [m for m in support_plan[isa]
+                       if m.startswith(("Proofs.Discv5IDVerify", "Proofs.Discv5DeriveKeys"))]
+        else:
+            support = []
         support.extend(c["expectedModule"] for c in group if c["function"] == "discv5_derive_keys")
         curve_images = verify_id or enr
         if enr:
@@ -3394,7 +3449,7 @@ def issue(args):
                                       c["isa"] == isa for c in claims):
                 support.append("RlpProofs.ARM64.DecodeEqual")
             support.extend(c["expectedModule"] for c in claims if enr_caller(c) and c["isa"] == isa)
-        return enr, verify_id, support, curve_images
+        return enr, verify_id, signing, support, curve_images
 
     with tempfile.TemporaryDirectory(prefix="discv5-equal-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         work = Path(directory).resolve()
@@ -3408,11 +3463,11 @@ def issue(args):
                     raise ValueError("missing seed supplier sha256")
                 seed_supplier = (Path(seed_archive).resolve(), seed_sha)
             for isa in sorted({claim["isa"] for claim in identity}):
-                enr, verify_id, support, _ = identity_plan_for(isa, support_plan)
+                enr, verify_id, signing, support, _ = identity_plan_for(isa, support_plan)
                 staged_supplier = IMPORTED["prepare_supplier_checkout"](args.trusted, work, isa)
                 digest = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, None, image, docker, staged_supplier, staged_supplier, support, isa,
-                    enr=enr, identity=verify_id, stage=stage, seed_supplier=seed_supplier)
+                    enr=enr, identity=verify_id, signing=signing, stage=stage, seed_supplier=seed_supplier)
                 # Only the build digest leaves this step. It cannot publish a fragment.
                 args.output.write_text(digest + "\n")
                 return
@@ -3420,12 +3475,16 @@ def issue(args):
         crypto_seed = None
         if restore is not None and identity:
             for isa in sorted({claim["isa"] for claim in identity}):
-                enr, verify_id, support, _ = identity_plan_for(isa, support_plan)
+                enr, verify_id, signing, support, _ = identity_plan_for(isa, support_plan)
                 seeded_supplier = IMPORTED["prepare_supplier_checkout"](args.trusted, work, isa)
                 crypto_seed = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, None, image, docker, seeded_supplier, seeded_supplier, support, isa,
-                    enr=enr, identity=verify_id, restore=restore, pre_restore_only=True)
-        IMPORTED["seed_matching_packages"](crypto_seed, args.trusted)
+                    enr=enr, identity=verify_id, signing=signing, restore=restore, pre_restore_only=True)
+        if restore_exp is not None:
+            subprocess.run(["lake", "build", "+EthLib.Base.Bytes:olean"], cwd=args.trusted, check=True)
+            IMPORTED["restore_expected"](args.trusted, *restore_exp)
+        else:
+            IMPORTED["seed_matching_packages"](crypto_seed, args.trusted)
         lean_path = build_expected(args.trusted, claims)
         imported_source = keccak_source = riscv_source = riscv_path = None
         overlay_path = lean_path
@@ -3461,13 +3520,13 @@ def issue(args):
         supplier = None
         if identity:
             for isa in sorted({claim["isa"] for claim in identity}):
-                enr, verify_id, support, curve_images = identity_plan_for(isa, support_plan)
+                enr, verify_id, signing, support, curve_images = identity_plan_for(isa, support_plan)
                 inherited, native, provider, provider_sources = (
                     (riscv_path, riscv_source, riscv_source, (riscv_source,)) if isa == "riscv64"
                     else (overlay_path, imported_source, keccak_source, sources))
                 path = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, inherited, image, docker, native, provider, support, isa,
-                    enr=enr, identity=verify_id, stage=stage, restore=restore)
+                    enr=enr, identity=verify_id, signing=signing, stage=stage, restore=restore)
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
                 if curve_images:
@@ -3571,6 +3630,8 @@ if __name__ == "__main__":
     parser.add_argument("--stage-supplier", type=lambda value: Path(value).resolve())
     parser.add_argument("--seed-supplier", nargs=2, metavar=("ARCHIVE", "SHA256"))
     parser.add_argument("--restore-supplier", nargs=2, metavar=("ARCHIVE", "DIGEST"))
+    parser.add_argument("--stage-expected", type=lambda value: Path(value).resolve())
+    parser.add_argument("--restore-expected", nargs=2, metavar=("ARCHIVE", "DIGEST"))
     parser.add_argument("--scope", choices=("all", *EQUAL_SCOPES), default="all")
     parser.add_argument("--verifier-image")
     parser.add_argument("--id-verify-vectors", type=lambda value: Path(value).resolve())

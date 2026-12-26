@@ -1,4 +1,4 @@
-import ImportedProofs.Discv5RLPDecode.Supplier
+import ImportedProofs.Discv5RLPDecode.X86Supplier
 import ImportedProofs.Discv5RLPDecode.X86Expected
 
 namespace Discv5.RLPDecode.X86

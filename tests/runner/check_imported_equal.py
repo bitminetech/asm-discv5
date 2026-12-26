@@ -1209,6 +1209,8 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
 
     built = set()
     parser = trusted / "tests/runner/lean/EqualImports.lean"
+    compile_command = docker(image, mixed, mounts, stack_bytes=512 * 1024 ** 2) + [
+        "env", "LEAN_NUM_THREADS=1", f"LEAN_PATH={combined_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
 
     challenge_models = {"Models.Discv5ChallengeNewARM64", "Models.Discv5ChallengeNewImage",
                         "Reference.Discv5ChallengeNew"}
@@ -1218,23 +1220,62 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         challenge_models.update("Reference.Discv5PacketDecode" + suffix
                                 for suffix in ("", "Auth", "Bounds", "Layout", "Prefix", "Upstream"))
 
-    def build_local(module):
-        if module in built:
-            return
-        if (module not in challenge_models
-            and not re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module)):
-            raise ValueError(f"unsupported local imported-proof module {module}")
+    def is_local_module(module):
+        return module in challenge_models or bool(re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module))
+
+    def collect_local_graph(roots):
+        graph = {}
+        frontier = [m for m in roots if m not in built]
+        while frontier:
+            wave = []
+            next_batch = []
+            for module in frontier:
+                if module in built or module in graph:
+                    continue
+                if not is_local_module(module):
+                    raise ValueError(f"unsupported local imported-proof module {module}")
+                relative = Path(*module.split(".")).with_suffix(".lean")
+                module_source = trusted / "lean" / relative
+                key = (str(lean), str(module_source.resolve()))
+                if key not in _IMPORT_CACHE:
+                    wave.append((key, module_source))
+                next_batch.append((module, key))
+            for i in range(0, len(wave), 300):
+                chunk = wave[i:i + 300]
+                out = subprocess.check_output(
+                    [str(lean), "--run", str(parser), "--grouped", *(str(s) for _, s in chunk)],
+                    cwd=trusted, text=True).splitlines()
+                cur_key = None
+                by_path = {str(s): k for k, s in chunk}
+                for line in out:
+                    if line.startswith("FILE\t"):
+                        cur_key = by_path[line[5:]]
+                        _IMPORT_CACHE[cur_key] = []
+                    elif cur_key is not None:
+                        _IMPORT_CACHE[cur_key].append(line)
+            next_frontier = []
+            for module, key in next_batch:
+                if module in graph:
+                    continue
+                deps = [dep for dep in _IMPORT_CACHE.get(key, ())
+                        if dep in challenge_models or dep.startswith(("ImportedProofs.", "Requirements."))]
+                if module == "ImportedProofs.Discv5HashX86_64.ObservationCompatibility":
+                    bridge = "Proofs.Discv5IDVerifyX86DecoderBridge"
+                    if bridge not in deps:
+                        deps.append(bridge)
+                graph[module] = deps
+                for dep in deps:
+                    if dep not in built and dep not in graph:
+                        next_frontier.append(dep)
+            frontier = next_frontier
+        return graph
+
+    def compile_local_one(module):
         relative = Path(*module.split(".")).with_suffix(".lean")
         module_source = trusted / "lean" / relative
-        dependencies = subprocess.check_output([str(lean), "--run", str(parser), str(module_source)],
-                                               cwd=trusted, text=True).splitlines()
-        for imported in dependencies:
-            if imported in challenge_models or imported.startswith(("ImportedProofs.", "Requirements.")):
-                build_local(imported)
         source_root = trusted / "lean"
         if module == "ImportedProofs.Discv5HashX86_64.ObservationCompatibility":
             bridge = "Proofs.Discv5IDVerifyX86DecoderBridge"
-            build_local(bridge)
             module_source = legacy_decoder_source(
                 root, module_source, relative, bridge,
                 trusted / "lean/Proofs/Discv5IDVerifyX86DecoderBridge.lean")
@@ -1242,30 +1283,35 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         output = (mixed / relative).with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
         unlink_lean_outputs(output)
-        subprocess.run(command + flags + ["-R", str(source_root), "-o", str(output),
-                                          str(module_source)], check=True)
-        built.add(module)
+        subprocess.run(compile_command + flags + ["-R", str(source_root), "-o", str(output),
+                                                  str(module_source)], check=True)
 
+    primary_roots = []
     for claim in claims:
         if imported_call(claim) is not None:
-            build_local(claim["expectedModule"])
-            for support in claim.get("supportModules", []):
-                build_local(support)
+            primary_roots.append(claim["expectedModule"])
+            primary_roots.extend(claim.get("supportModules", []))
+    primary_graph = collect_local_graph(primary_roots)
+    build_decoder_batch(list(primary_graph), primary_graph, compile_local_one)
+    built.update(primary_graph)
     if challenge_claims:
         # The trusted support closure needs the pinned Random proof while building.
         # The candidate audit uses independently checked callee objects.
         random_modules = {"arm64": "Equal/Discv5RandomARM64.lean", "x86_64": "Equal/Discv5RandomX86_64.lean",
                           "riscv64": "Equal/Discv5RandomRISCV64.lean"}
+        challenge_roots = []
         for claim in challenge_claims:
             module = Path(random_modules[claim["isa"]])
             out = (mixed / module).with_suffix(".olean")
             out.parent.mkdir(parents=True, exist_ok=True)
             unlink_lean_outputs(out)
-            subprocess.run(command + flags + ["-R", str(trusted / "lean"), "-o", str(out),
-                                              str(trusted / "lean" / module)], check=True)
-            build_local(claim["expectedModule"])
-            for support in claim.get("supportModules", []):
-                build_local(support)
+            subprocess.run(compile_command + flags + ["-R", str(trusted / "lean"), "-o", str(out),
+                                                      str(trusted / "lean" / module)], check=True)
+            challenge_roots.append(claim["expectedModule"])
+            challenge_roots.extend(claim.get("supportModules", []))
+        challenge_graph = collect_local_graph(challenge_roots)
+        build_decoder_batch(list(challenge_graph), challenge_graph, compile_local_one)
+        built.update(challenge_graph)
         packet_command = docker(image, mixed, (*mounts, (packet, "ro")), stack_bytes=512 * 1024 ** 2) + lean_env
         subprocess.run(packet_command + flags + ["--run", str(trusted / "tests/runner/lean/CheckEthLibPacketProvider.lean"),
                                           "--namespaced", str(packet), combined_path,
@@ -1335,7 +1381,7 @@ def rlp_source(trusted, name):
     return trusted / ".lake/enr-rlp/lean" / root / Path(*name.split(".")).with_suffix(".lean")
 
 
-def build_decoder_batch(batch, imports, compile_one):
+def build_decoder_batch(batch, imports, compile_one, *, max_workers=3):
     """Schedule independent files only after Lean reports all their imports ready."""
     if not batch:
         return
@@ -1343,7 +1389,7 @@ def build_decoder_batch(batch, imports, compile_one):
     graph = TopologicalSorter({name: names.intersection(imports[name]) for name in batch})
     graph.prepare()
     pending = {}
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
         while graph.is_active():
             for name in graph.get_ready():
                 pending[pool.submit(compile_one, name)] = name
@@ -1407,10 +1453,39 @@ def restore_supplier(supplier, targets, archive, revision, digest):
     subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=supplier, check=True)
 
 
+def expected_digest(path, revision, isa):
+    identity = [revision, isa]
+    digest = hashlib.sha256(json.dumps(identity, separators=(",", ":")).encode() + b"\n")
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def stage_expected(trusted, archive, revision, isa):
+    roots = supplier_roots(trusted)
+    if Path(".lake/build/lib/lean") not in roots:
+        raise ValueError("missing compiled expected build")
+    subprocess.run(["tar", "--hard-dereference", "-I", "zstd -T2 -3", "-cf", archive, *roots],
+                   cwd=trusted, check=True)
+    return expected_digest(archive, revision, isa)
+
+
+def restore_expected(trusted, archive, revision, isa, digest):
+    actual = expected_digest(archive, revision, isa)
+    if actual != digest:
+        raise ValueError("wrong expected build archive or digest")
+    for existing in supplier_roots(trusted):
+        shutil.rmtree(trusted / existing)
+    subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=trusted, check=True)
+
+
 def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,
-                            *, enr=False, identity=True, stage=None, restore=None, pre_restore_only=False,
+                            *, enr=False, identity=True, signing=None, stage=None, restore=None, pre_restore_only=False,
                             seed_supplier=None):
     """Build one ISA's Identity closure in a fresh environment with audited providers."""
+    if signing is None:
+        signing = identity
     supplier_only = stage is not None or pre_restore_only
     if isa not in VERIFY or not supporting or (not inherited_path and not supplier_only):
         raise ValueError("Identity requires a registered architecture, Hash overlay, and support inventory")
@@ -1543,8 +1618,10 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     for op in ("Verify", "Decompress"):
         seed_roots.append(f"Proofs.Secp256k1{op}.{prefix}Equal")
     if identity:
-        for req in ("IDVerify", "IDSign", "RecordBuild", "RecordChange", "Init", "OnWhoareyou", "OnDatagram"):
-            seed_roots.append(f"Requirements.Discv5{req}{suffix}")
+        seed_roots.append(f"Requirements.Discv5IDVerify{suffix}")
+        if signing:
+            for req in ("IDSign", "RecordBuild", "RecordChange", "Init", "OnWhoareyou", "OnDatagram"):
+                seed_roots.append(f"Requirements.Discv5{req}{suffix}")
         for op in ("LiftX", "PointAdd", "PointDouble", "PointMul", "PointAffine", "PublicKey", "ECDH", "Sign"):
             seed_roots.append(f"Proofs.Secp256k1{op}.{prefix}Equal")
     populate_imports(seed_roots)
@@ -1561,12 +1638,13 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         pinned_providers.append((module, theorem))
     if identity:
         visit(f"Requirements.Discv5IDVerify{suffix}", modules)
-        visit(f"Requirements.Discv5IDSign{suffix}", modules)
-        visit(f"Requirements.Discv5RecordBuild{suffix}", modules)
-        visit(f"Requirements.Discv5RecordChange{suffix}", modules)
-        visit(f"Requirements.Discv5Init{suffix}", modules)
-        visit(f"Requirements.Discv5OnWhoareyou{suffix}", modules)
-        visit(f"Requirements.Discv5OnDatagram{suffix}", modules)
+        if signing:
+            visit(f"Requirements.Discv5IDSign{suffix}", modules)
+            visit(f"Requirements.Discv5RecordBuild{suffix}", modules)
+            visit(f"Requirements.Discv5RecordChange{suffix}", modules)
+            visit(f"Requirements.Discv5Init{suffix}", modules)
+            visit(f"Requirements.Discv5OnWhoareyou{suffix}", modules)
+            visit(f"Requirements.Discv5OnDatagram{suffix}", modules)
     if identity or enr:
         # Include the model imports even for standalone ENR image verification.
         for module in dependencies(trusted / "tests/runner/lean/SigningImages.lean"):
@@ -2244,7 +2322,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     path = f"{mixed}:{lean_path}:{upstream}"
     if record_path is not None:
         path += ":" + record_path
-    lean_command = command + ["env", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
+    lean_command = command + ["env", "LEAN_NUM_THREADS=1", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
                               str(lean), "-DwarningAsError=true", "--tstack=400000"]
     subprocess.run(lean_command + ["-R", str(mixed), "-o", str(generated.with_suffix(".olean")),
                                    str(generated)], check=True)
@@ -2366,20 +2444,54 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     def packet_reference(module):
         return packet_decode and re.fullmatch(r"Reference\.Discv5PacketDecode(?:Auth|Bounds|Layout|Prefix|Upstream)?", module)
 
-    def build_local(module):
-        if module in built:
-            return
-        if (not re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module)
-            and not packet_reference(module) and module not in load_be_modules):
-            raise ValueError(f"unsupported local imported-proof module {module}")
+    local_graph = {}
+
+    def collect_ctr_graph(roots):
+        frontier = list(roots)
+        while frontier:
+            wave = []
+            next_batch = []
+            for module in frontier:
+                if module in local_graph:
+                    continue
+                if (not re.fullmatch(r"(?:ImportedProofs|Requirements)\.[A-Za-z0-9_.]+", module)
+                    and not packet_reference(module) and module not in load_be_modules):
+                    raise ValueError(f"unsupported local imported-proof module {module}")
+                relative = Path(*module.split(".")).with_suffix(".lean")
+                source = trusted / "lean" / relative
+                key = (str(lean), str(source.resolve()))
+                if key not in _IMPORT_CACHE:
+                    wave.append((key, source))
+                next_batch.append((module, key))
+            for i in range(0, len(wave), 300):
+                chunk = wave[i:i + 300]
+                out = subprocess.check_output(
+                    [str(lean), "--run", str(parser), "--grouped", *(str(s) for _, s in chunk)],
+                    cwd=trusted, text=True).splitlines()
+                cur_key = None
+                by_path = {str(s): k for k, s in chunk}
+                for line in out:
+                    if line.startswith("FILE\t"):
+                        cur_key = by_path[line[5:]]
+                        _IMPORT_CACHE[cur_key] = []
+                    elif cur_key is not None:
+                        _IMPORT_CACHE[cur_key].append(line)
+            next_frontier = []
+            for module, key in next_batch:
+                if module in local_graph:
+                    continue
+                deps = [dep for dep in _IMPORT_CACHE.get(key, ())
+                        if (dep.startswith(("ImportedProofs.", "Requirements."))
+                            or packet_reference(dep) or dep in load_be_modules)]
+                local_graph[module] = deps
+                for dep in deps:
+                    if dep not in local_graph:
+                        next_frontier.append(dep)
+            frontier = next_frontier
+
+    def compile_ctr_one(module):
         relative = Path(*module.split(".")).with_suffix(".lean")
         source = trusted / "lean" / relative
-        dependencies = subprocess.check_output([str(lean), "--run", str(parser), str(source)],
-                                               cwd=trusted, text=True).splitlines()
-        for dependency in dependencies:
-            if (dependency.startswith(("ImportedProofs.", "Requirements."))
-                or packet_reference(dependency) or dependency in load_be_modules):
-                build_local(dependency)
         source_root = trusted / "lean"
         if packet_decode and module in load_be_references:
             source_root = translated
@@ -2392,15 +2504,16 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         output.parent.mkdir(parents=True, exist_ok=True)
         unlink_lean_outputs(output)
         subprocess.run(lean_command + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
-        built.add(module)
 
     consumers = sorted(claim["expectedModule"] for claim in claims)
+    ctr_roots = []
     for claim in claims:
-        build_local(claim["expectedModule"])
-        for module in claim.get("supportModules", []):
-            build_local(module)
+        ctr_roots.append(claim["expectedModule"])
+        ctr_roots.extend(claim.get("supportModules", []))
     if packet_decode:
-        build_local("Reference.Discv5PacketDecodeUpstream")
+        ctr_roots.append("Reference.Discv5PacketDecodeUpstream")
+    collect_ctr_graph(ctr_roots)
+    build_decoder_batch(list(local_graph), local_graph, compile_ctr_one)
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
                                    "--namespaced", str(packet), path, *consumers], check=True)
     subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",

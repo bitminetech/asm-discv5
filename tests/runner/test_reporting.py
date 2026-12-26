@@ -938,6 +938,47 @@ class Reporting(unittest.TestCase):
             self.assertIn(f"needs.{provider}.outputs.artifact", workflow)
         self.assertIn("equal-check", needs["equal"])
         self.assertIn("equal", needs["results"])
+        for producer, consumers in (
+            ("arm64-expected", ("arm64-identity", "arm64-enr")),
+            ("x86-expected", ("x86-identity", "x86-enr")),
+            ("riscv-expected", ("riscv-identity", "riscv-enr")),
+        ):
+            self.assertIn(f"&& github.job != '{producer}'", workflow)
+            self.assertIn(f"needs.{producer}.outputs.digest", workflow)
+            self.assertIn(f"needs.{producer}.outputs.artifact", workflow)
+            for consumer in consumers:
+                self.assertIn(producer, needs[consumer])
+
+    def test_expected_handoff_and_digest(self):
+        handoff = check["expected_handoff"]
+        args = SimpleNamespace(scope="id-verify-riscv64", revision="1" * 40, riscv_source=None,
+                               stage_expected=Path("expected.tar.zst"), restore_expected=None)
+        self.assertEqual(handoff(args), ((args.stage_expected, args.revision, "riscv64"), None))
+        args.restore_expected = ("expected.tar.zst", "b" * 64)
+        with self.assertRaisesRegex(ValueError, "same job"):
+            handoff(args)
+        args.stage_expected = None
+        self.assertEqual(handoff(args), (None, (Path("expected.tar.zst").resolve(), args.revision, "riscv64", "b" * 64)))
+        args.scope = "enr-decode-riscv64"
+        self.assertEqual(handoff(args), (None, (Path("expected.tar.zst").resolve(), args.revision, "riscv64", "b" * 64)))
+        args.stage_expected = Path("expected.tar.zst")
+        args.restore_expected = None
+        with self.assertRaisesRegex(ValueError, "identity scope"):
+            handoff(args)
+        fn = check["IMPORTED"]["expected_digest"]
+        archive = Path("expected.tar.zst")
+        archive.write_bytes(b"expected-archive")
+        digest = fn(archive, "review", "riscv64")
+        self.assertNotEqual(fn(archive, "old", "riscv64"), digest)
+        self.assertNotEqual(fn(archive, "review", "x86_64"), digest)
+        restore = check["IMPORTED"]["restore_expected"]
+        with patch("subprocess.run") as unpack:
+            with self.assertRaisesRegex(ValueError, "wrong expected build"):
+                restore(Path(), archive, "review", "x86_64", digest)
+            unpack.assert_not_called()
+            restore(Path(), archive, "review", "riscv64", digest)
+            unpack.assert_called_once_with(
+                ["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=Path(), check=True)
 
     def test_manifest_matches_independent_registry(self):
         claims = check["read_claims"](ROOT)

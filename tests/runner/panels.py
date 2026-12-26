@@ -67,6 +67,9 @@ LABELS = {
     "arm64-enr-provider": "ENR supplier · ARM64", "arm64-enr": "ENR Decode · ARM64",
     "x86-enr-provider": "ENR supplier · x86-64", "x86-enr": "ENR Decode · x86-64",
     "riscv-enr-provider": "ENR supplier · RISC-V", "riscv-enr": "ENR Decode · RISC-V",
+    "arm64-expected": "Expected · ARM64",
+    "x86-expected": "Expected · x86-64",
+    "riscv-expected": "Expected · RISC-V",
     "equal": "Merge proof receipts", "byte-helper-images": "Byte helper images",
 }
 GROUPS = {"interop": "Interop", "interop-tcp": "Interop", "interop-quic": "Interop",
@@ -76,6 +79,7 @@ GROUPS = {"interop": "Interop", "interop-tcp": "Interop", "interop-quic": "Inter
           "arm64-enr-provider": "Proofs", "arm64-enr": "Proofs",
           "x86-enr-provider": "Proofs", "x86-enr": "Proofs",
           "riscv-enr-provider": "Proofs", "riscv-enr": "Proofs",
+          "arm64-expected": "Proofs", "x86-expected": "Proofs", "riscv-expected": "Proofs",
           "equal": "Proofs", "equal-check": "Proofs", "byte-helper-images": "Proofs",
           "gossipsub": "Interop", "supporting-proofs": "Proofs", "devnet": "Devnets",
           "restart": "Devnets", "fork": "Devnets", "checkpoint": "Devnets",
