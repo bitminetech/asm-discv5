@@ -66,7 +66,7 @@ theorem Entry.saveAccess {s : State} (h : Entry s) : Secp256k1LiftX.ARM64.SaveAc
   have region := stackRegion_valid s.sp 96 (by have := h.stackSize; omega)
   exact caller_region_write s.mem (stackRegion s.sp 96) region (fun p ph =>
     h.stackGrant.writes p (regionSlice_inside _ 608 96 h.stackGrant.toReadable.valid (by change 608 + 96 ≤ 704; decide) p (save ▸ ph)))
-    _ _ (by change 8 * i.val + 8 ≤ 96; have := i.isLt; omega)
+    (8 * i.val) 8 (by change 8 * i.val + 8 ≤ 96; have := i.isLt; omega)
 
 def liftCall : Arm64.Instr := .bl 0xaa0#64
 

@@ -71,9 +71,9 @@ theorem EntryMemory.dispatch {base : Addr} {s : State} (h : EntryMemory base s)
   · exact mask_aligned _ (stackRegion_aligned _ 96 h.aligned (by decide) (by have := h.available; omega))
   · exact mask_aligned _ (stackRegion_aligned _ 384 h.aligned (by decide) h.available)
   · intro i
-    exact caller_region_write _ _ valid h.writable _ _ (by change 8 * i.val + 8 ≤ 96; have := i.isLt; omega)
+    exact caller_region_write _ _ valid h.writable (8 * i.val) 8 (by change 8 * i.val + 8 ≤ 96; have := i.isLt; omega)
   · intro i
-    exact caller_region_read _ _ valid (spill_reads _ h.readable) _ _
+    exact caller_region_read _ _ valid (spill_reads _ h.readable) (8 * i.val) 8
       (by change 8 * i.val + 8 ≤ 96; have := i.isLt; omega)
   · simpa [privateKey] using read_block h.inputValid (spill_reads _ h.inputRead) 0 (by change 32 ≤ 32; exact Nat.le_refl _)
   · simpa [orderTable] using read_block h.tableValid (spill_reads _ h.tableRead) 0 (by change 32 ≤ 32; exact Nat.le_refl _)

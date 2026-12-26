@@ -843,6 +843,7 @@ def riscv_overlay(claim):
 
 
 _SEED_LINK_SUFFIXES = {".olean", ".ilean", ".ir", ".c", ".o", ".a", ".lean"}
+_IMPORT_CACHE = {}
 
 
 def _copy_seed_tree(src_root, dst_root, *, filter_lib=None):
@@ -1312,7 +1313,7 @@ def build_decoder_batch(batch, imports, compile_one):
     graph = TopologicalSorter({name: names.intersection(imports[name]) for name in batch})
     graph.prepare()
     pending = {}
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         while graph.is_active():
             for name in graph.get_ready():
                 pending[pool.submit(compile_one, name)] = name
@@ -1415,8 +1416,61 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         shutil.copytree(relocated / "EthLibIdentity", mixed / "EthLibIdentity")
 
     def dependencies(source):
-        return subprocess.check_output([str(lean), "--run", str(parser), str(source)],
+        key = (str(lean), str(source.resolve()))
+        cached = _IMPORT_CACHE.get(key)
+        if cached is not None:
+            return list(cached)
+        deps = subprocess.check_output([str(lean), "--run", str(parser), str(source)],
                                        cwd=trusted, text=True).splitlines()
+        _IMPORT_CACHE[key] = list(deps)
+        return deps
+
+    def populate_imports(roots):
+        seen = set()
+        frontier = list(roots)
+        while frontier:
+            wave = []
+            for name in frontier:
+                if name in seen or name == "Proofs.Baseline":
+                    continue
+                seen.add(name)
+                relative = Path(*name.split(".")).with_suffix(".lean")
+                source = trusted / "lean" / relative
+                if enr and name.split(".", 1)[0] in RLP_ROOTS:
+                    source = rlp_source(trusted, name)
+                    if not source.is_file() or source.is_symlink():
+                        raise ValueError(f"missing reviewed asm-rlp module {name}")
+                if source.is_file():
+                    key = (str(lean), str(source.resolve()))
+                    if key not in _IMPORT_CACHE:
+                        wave.append((key, source))
+            for i in range(0, len(wave), 300):
+                chunk = wave[i:i + 300]
+                out = subprocess.check_output(
+                    [str(lean), "--run", str(parser), "--grouped", *(str(s) for _, s in chunk)],
+                    cwd=trusted, text=True).splitlines()
+                cur_key = None
+                by_path = {str(s): k for k, s in chunk}
+                for line in out:
+                    if line.startswith("FILE\t"):
+                        cur_key = by_path[line[5:]]
+                        _IMPORT_CACHE[cur_key] = []
+                    elif cur_key is not None:
+                        _IMPORT_CACHE[cur_key].append(line)
+            next_frontier = []
+            for name in frontier:
+                if name == "Proofs.Baseline":
+                    continue
+                relative = Path(*name.split(".")).with_suffix(".lean")
+                source = trusted / "lean" / relative
+                if enr and name.split(".", 1)[0] in RLP_ROOTS:
+                    source = rlp_source(trusted, name)
+                if source.is_file():
+                    key = (str(lean), str(source.resolve()))
+                    for dep in _IMPORT_CACHE.get(key, ()):
+                        if dep not in seen:
+                            next_frontier.append(dep)
+            frontier = next_frontier
 
     imports = {}
 
@@ -1447,15 +1501,29 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         inventory[name] = source, relative
 
     suffix = isa.upper()
+    seed_roots = list(supporting)
     if enr:
         if isa not in ENR:
             raise ValueError("unknown ENR architecture")
         prepare_rlp(trusted)
         if isa == "x86_64":
+            seed_roots.append("Proofs.Discv5IDVerifyX86DecoderBridge")
+        seed_roots.append(f"Requirements.Discv5ENRDecode{suffix}")
+    prefix = {"arm64": "ARM", "riscv64": "RISCV", "x86_64": "X86"}[isa]
+    for op in ("Verify", "Decompress"):
+        seed_roots.append(f"Proofs.Secp256k1{op}.{prefix}Equal")
+    if identity:
+        for req in ("IDVerify", "IDSign", "RecordBuild", "RecordChange", "Init", "OnWhoareyou", "OnDatagram"):
+            seed_roots.append(f"Requirements.Discv5{req}{suffix}")
+        for op in ("LiftX", "PointAdd", "PointDouble", "PointMul", "PointAffine", "PublicKey", "ECDH", "Sign"):
+            seed_roots.append(f"Proofs.Secp256k1{op}.{prefix}Equal")
+    populate_imports(seed_roots)
+
+    if enr:
+        if isa == "x86_64":
             visit("Proofs.Discv5IDVerifyX86DecoderBridge", modules)
         visit(f"Requirements.Discv5ENRDecode{suffix}", modules)
     pinned_providers = []
-    prefix = {"arm64": "ARM", "riscv64": "RISCV", "x86_64": "X86"}[isa]
     for op in ("Verify", "Decompress"):
         module = f"Proofs.Secp256k1{op}.{prefix}Equal"
         theorem = f"Crypto.Secp256k1.{op}.{suffix}.secp256k1_{op.lower()}.equal"
@@ -1591,7 +1659,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     combined = ":".join(dict.fromkeys(paths))
     def compile_in(objects, path, inventory, force=()):
         command = docker(image, objects, ((trusted, "ro"), (lean.parent.parent, "ro"), (objects, "rw")), stack_bytes=512 * 1024 ** 2)
-        command += ["env", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
+        command += ["env", "LEAN_NUM_THREADS=1", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
                     str(lean), "-DwarningAsError=true", "--tstack=400000"]
         def compile_one(name):
             source, relative = inventory[name]
@@ -1986,6 +2054,8 @@ def include_record_provider(mixed, record_path, isa):
               "Proofs.Discv5OnAddNodeProvenance", f"Equal.Discv5NodeAdd{arch}"}
     for artifact in record.rglob("*.olean"):
         relative = artifact.relative_to(record)
+        if relative.parts and relative.parts[0] == "EthLibPacket":
+            continue
         target = mixed / relative
         name = ".".join(relative.with_suffix("").parts)
         if target.is_file() and name not in prefer:

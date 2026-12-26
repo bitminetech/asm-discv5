@@ -72,8 +72,9 @@ theorem Safe.block (e : Entry l s images) {xs : List Access}
     · rfl
   rw [← eq,pc]
   refine ⟨?_,(e.header.save.callerImage i).2.1⟩
-  exact SpanIn.offset (r := callerCode s) (i := 4 * i.val) e.header.save.callerCodeValid
-    (by change 4 * i.val+4 ≤ 476; have h : i.val < 119 := i.isLt; omega)
+  let k : Nat := i.val
+  exact SpanIn.offset (r := callerCode s) (i := 4 * k) e.header.save.callerCodeValid
+    (by change 4 * k + 4 ≤ 476; have h : k < 119 := i.isLt; omega)
 
 theorem Safe.append {xs ys : List Access} (a : Safe l s xs) (b : Safe l s ys) :
     Safe l s (xs ++ ys) := by

@@ -378,7 +378,7 @@ jobs:
           path: ${{ runner.temp }}
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
-        if: github.job == 'x86-provider'
+        if: github.job == 'arm64-provider' || github.job == 'x86-provider'
         with:
           artifact-ids: ${{ env.SEED_SUPPLIER_ARTIFACT }}
           path: ${{ runner.temp }}/seed
@@ -403,11 +403,7 @@ jobs:
           if [[ "$EQUAL_SCOPE" == id-verify* ]]; then
             vector_args=(--id-verify-vectors "$RUNNER_TEMP/id-verify-vectors/handshake.bin")
           fi
-          runner_prefix=()
-          if [[ "$GITHUB_JOB" == x86-enr-provider ]]; then
-            runner_prefix=(taskset -c 0,1,2)
-          fi
-          "${runner_prefix[@]}" python3 -I "$RUNNER_TEMP/discv5-expected/tests/runner/check_equal.py" \
+          python3 -I "$RUNNER_TEMP/discv5-expected/tests/runner/check_equal.py" \
             --candidate "$GITHUB_WORKSPACE" --commit "$DISCV5_CANDIDATE_COMMIT" \
             --trusted "$RUNNER_TEMP/discv5-expected" --revision "$DISCV5_EXPECTED_COMMIT" \
             --build "$GITHUB_WORKSPACE/build" --output "$output" "${transfer[@]}" \
@@ -434,14 +430,16 @@ jobs:
   # Split the cold supplier build from verification to fit the six-hour job limit.
   # Only the second job can issue a receipt, after the usual complete checks.
   arm64-provider:
-    needs: [build, macos, equal-verifier-image]
-    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
+    needs: [build, macos, equal-verifier-image, arm64-enr-provider]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.arm64-enr-provider.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
-      LEAN_NUM_THREADS: "2"
+      LEAN_NUM_THREADS: "1"
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
       DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       EQUAL_SCOPE: id-verify
+      SEED_SUPPLIER_ARTIFACT: ${{ needs.arm64-enr-provider.outputs.artifact }}
+      SEED_SUPPLIER_SHA256: ${{ needs.arm64-enr-provider.outputs.seed-sha256 }}
     steps: *equal-steps
     outputs:
       artifact: ${{ steps.supplier.outputs.artifact-id }}
@@ -502,6 +500,7 @@ jobs:
     outputs:
       artifact: ${{ steps.supplier.outputs.artifact-id }}
       digest: ${{ steps.verify.outputs.digest }}
+      seed-sha256: ${{ steps.verify.outputs.seed-sha256 }}
 
   arm64-enr:
     name: equal-check (enr-decode)

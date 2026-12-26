@@ -85,8 +85,8 @@ theorem WrapperEntry.entryGrants {s : Arm64.State} (h : WrapperEntry s) : EntryG
   · exact beq_iff_eq.mpr (mask_aligned _ h.stackAligned)
   · exact mask_aligned _ (stackRegion_aligned s.sp 96 h.stackAligned (by decide) (by have := h.stackSize; omega))
   · intro i
-    exact caller_region_write _ _ savedValid savedWrite _ _ (by change 8 * i.val + 8 ≤ 96; omega)
+    exact caller_region_write _ _ savedValid savedWrite (8 * i.val) 8 (by change 8 * i.val + 8 ≤ 96; omega)
   · intro i
-    exact caller_region_write _ _ oneValid oneWrite _ _ (by change 8 * i.val + 8 ≤ 32; omega)
+    exact caller_region_write _ _ oneValid oneWrite (8 * i.val) 8 (by change 8 * i.val + 8 ≤ 32; omega)
 
 end Discv5.Imported.Secp256k1PointAffine.ARM64

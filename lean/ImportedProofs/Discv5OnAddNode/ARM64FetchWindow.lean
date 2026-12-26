@@ -39,7 +39,8 @@ theorem wrapper_fetch (e : Entry l s images) (history : History) :
     · rfl
   rw [← eq,pc]
   refine ⟨?_,(e.header.save.callerImage i).2.1⟩
-  exact SpanIn.offset (r := callerCode s) (i := 4*i.val) e.header.save.callerCodeValid
-    (by change 4*i.val+4 ≤ 176; have h : i.val < 44 := i.isLt; omega)
+  let k : Nat := i.val
+  exact SpanIn.offset (r := callerCode s) (i := 4 * k) e.header.save.callerCodeValid
+    (by change 4 * k + 4 ≤ 176; have h : k < 44 := i.isLt; omega)
 
 end Discv5.OnAddNode.ARM64
