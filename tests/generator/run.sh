@@ -18,7 +18,7 @@ docker run --rm -v "$root:/src:ro" -v "$out:/out" asm-discv5-build sh -eu -c '
     mkdir -p /out/sources
     fetch() {
         if [ ! -f /out/sources/$1 ] || ! echo "$3  /out/sources/$1" | sha256sum -c - >/dev/null 2>&1; then
-            curl -fsSL -o /out/sources/$1 $devp2p/$2
+            curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /out/sources/$1 $devp2p/$2
             echo "$3  /out/sources/$1" | sha256sum -c - >/dev/null
         fi
     }

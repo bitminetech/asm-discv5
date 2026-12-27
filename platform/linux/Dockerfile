@@ -23,7 +23,7 @@ RUN set -eu; \
       amd64) f=LLVM-23.1.5-Linux-X64.tar.zst;   s=c3107384835f788768f614db610e87fba7077f125ca950eb02a78bab0a308065 ;; \
       *) echo "unsupported build host $TARGETARCH"; exit 1 ;; \
     esac; \
-    curl -fsSL -o /tmp/llvm.tar.zst "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/$f"; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /tmp/llvm.tar.zst "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/$f"; \
     echo "$s  /tmp/llvm.tar.zst" | sha256sum -c -
 
 # The archive uses a 1 GiB zstd window, so zstd needs --long=30.
@@ -40,7 +40,7 @@ RUN set -eu; \
       arm64) f=llvm-mingw-20261104-ucrt-ubuntu-22.04-aarch64.tar.xz; s=595e95bdffabfc62559fe26e30bdfbccf277cbaed4902793555015ee47306b94 ;; \
       amd64) f=llvm-mingw-20261104-ucrt-ubuntu-22.04-x86_64.tar.xz;  s=919380403de87dca3c581c2053230cd298af5e891286628ba0613b7fed370926 ;; \
     esac; \
-    curl -fsSL -o /tmp/mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/20261104/$f"; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /tmp/mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/20261104/$f"; \
     echo "$s  /tmp/mingw.tar.xz" | sha256sum -c -; \
     mkdir -p /opt/llvm-mingw; \
     tar -xJf /tmp/mingw.tar.xz -C /opt/llvm-mingw --strip-components=1; \
@@ -58,7 +58,7 @@ RUN set -eu; \
       arm64) f=go1.27.3.linux-arm64.tar.gz; s=a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49 ;; \
       amd64) f=go1.27.3.linux-amd64.tar.gz; s=65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40 ;; \
     esac; \
-    curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/$f"; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /tmp/go.tar.gz "https://go.dev/dl/$f"; \
     echo "$s  /tmp/go.tar.gz" | sha256sum -c -; \
     tar -xzf /tmp/go.tar.gz -C /opt; \
     rm /tmp/go.tar.gz; \
