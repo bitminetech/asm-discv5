@@ -1482,10 +1482,12 @@ def restore_expected(trusted, archive, revision, isa, digest):
 
 def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,
                             *, enr=False, identity=True, signing=None, stage=None, restore=None, pre_restore_only=False,
-                            seed_supplier=None):
+                            seed_supplier=None, seed_only=False):
     """Build one ISA's Identity closure in a fresh environment with audited providers."""
     if signing is None:
         signing = identity
+    if seed_only and (stage is None or restore is not None or pre_restore_only or seed_supplier is not None):
+        raise ValueError("supplier seed staging requires standalone --stage-supplier")
     supplier_only = stage is not None or pre_restore_only
     if isa not in VERIFY or not supporting or (not inherited_path and not supplier_only):
         raise ValueError("Identity requires a registered architecture, Hash overlay, and support inventory")
@@ -1606,6 +1608,12 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         inventory[name] = source, relative
 
     suffix = isa.upper()
+    prefix = {"arm64": "ARM", "riscv64": "RISCV", "x86_64": "X86"}[isa]
+    if seed_only:
+        seed_targets = {f"Proofs.Secp256k1PointDouble.{prefix}Equal"}
+        subprocess.run(["lake", "build", *(f"+{module}:olean" for module in sorted(seed_targets))],
+                       cwd=supplier, check=True)
+        return stage_supplier(supplier, seed_targets, *stage)
     seed_roots = list(supporting)
     if enr:
         if isa not in ENR:
@@ -1614,7 +1622,6 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         if isa == "x86_64":
             seed_roots.append("Proofs.Discv5IDVerifyX86DecoderBridge")
         seed_roots.append(f"Requirements.Discv5ENRDecode{suffix}")
-    prefix = {"arm64": "ARM", "riscv64": "RISCV", "x86_64": "X86"}[isa]
     for op in ("Verify", "Decompress"):
         seed_roots.append(f"Proofs.Secp256k1{op}.{prefix}Equal")
     if identity:
@@ -2423,7 +2430,7 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
     } if arm_packet_decode else set()
     if x86_packet_decode:
         load_be_modules.update((
-            "Reference.Discv5LoadBE", "Proofs.Discv5LoadBE",
+            "Reference.Discv5LoadBE", "Models.Discv5LoadBE", "Proofs.Discv5LoadBE",
             "Requirements.Discv5LoadBEX86_64", "Proofs.Discv5LoadBEX86_64",
             "Equal.Discv5LoadBEX86_64",
         ))

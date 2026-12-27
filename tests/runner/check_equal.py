@@ -3350,6 +3350,8 @@ def verifier_image(args):
 
 
 def supplier_handoff(args):
+    if getattr(args, "supplier_seed_only", False) and args.stage_supplier is None:
+        raise ValueError("supplier seed staging requires --stage-supplier")
     if args.stage_supplier is None and args.restore_supplier is None:
         return None, None
     if (args.scope not in (*IDENTITY_SCOPES, *ENR_SCOPES)
@@ -3371,11 +3373,12 @@ def expected_handoff(args):
     restore_exp = getattr(args, "restore_expected", None)
     if stage_exp is None and restore_exp is None:
         return None, None
-    if (args.scope not in (*IDENTITY_SCOPES, *ENR_SCOPES)
+    scope_isa = {**{isa: isa for isa in TARGETS}, **IDENTITY_SCOPES, **ENR_SCOPES, **ENCODE_SCOPES}
+    if (args.scope not in scope_isa
             or any(getattr(args, field, None) is not None
                    for field in ("riscv_source", "imported_source", "keccak_source"))):
-        raise ValueError("expected build transfer requires a pinned identity or ENR scope")
-    isa = IDENTITY_SCOPES.get(args.scope) or ENR_SCOPES[args.scope]
+        raise ValueError("expected build transfer requires a pinned per-ISA scope")
+    isa = scope_isa[args.scope]
     if stage_exp is not None:
         if restore_exp is not None:
             raise ValueError("cannot stage and restore expected build in the same job")
@@ -3467,7 +3470,8 @@ def issue(args):
                 staged_supplier = IMPORTED["prepare_supplier_checkout"](args.trusted, work, isa)
                 digest = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, None, image, docker, staged_supplier, staged_supplier, support, isa,
-                    enr=enr, identity=verify_id, signing=signing, stage=stage, seed_supplier=seed_supplier)
+                    enr=enr, identity=verify_id, signing=signing, stage=stage, seed_supplier=seed_supplier,
+                    seed_only=getattr(args, "supplier_seed_only", False))
                 # Only the build digest leaves this step. It cannot publish a fragment.
                 args.output.write_text(digest + "\n")
                 return
@@ -3628,6 +3632,7 @@ if __name__ == "__main__":
     for key in ("candidate", "trusted", "build", "output"):
         parser.add_argument("--" + key, type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument("--stage-supplier", type=lambda value: Path(value).resolve())
+    parser.add_argument("--supplier-seed-only", action="store_true")
     parser.add_argument("--seed-supplier", nargs=2, metavar=("ARCHIVE", "SHA256"))
     parser.add_argument("--restore-supplier", nargs=2, metavar=("ARCHIVE", "DIGEST"))
     parser.add_argument("--stage-expected", type=lambda value: Path(value).resolve())

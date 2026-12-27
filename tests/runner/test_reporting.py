@@ -939,15 +939,25 @@ class Reporting(unittest.TestCase):
         self.assertIn("equal-check", needs["equal"])
         self.assertIn("equal", needs["results"])
         for producer, consumers in (
-            ("arm64-expected", ("arm64-identity", "arm64-enr")),
-            ("x86-expected", ("x86-identity", "x86-enr")),
-            ("riscv-expected", ("riscv-identity", "riscv-enr")),
+            ("arm64-expected", ("arm64-equal", "arm64-identity", "arm64-enr")),
+            ("x86-expected", ("x86-equal", "x86-identity", "x86-enr")),
+            ("riscv-expected", ("riscv-equal", "riscv-packet-encode", "riscv-identity", "riscv-enr")),
         ):
             self.assertIn(f"&& github.job != '{producer}'", workflow)
             self.assertIn(f"needs.{producer}.outputs.digest", workflow)
             self.assertIn(f"needs.{producer}.outputs.artifact", workflow)
             for consumer in consumers:
                 self.assertIn(producer, needs[consumer])
+                self.assertIn(consumer, needs["equal"])
+        for seed, consumer in (
+            ("arm64-enr-seed", "arm64-enr-provider"),
+            ("x86-enr-seed", "x86-enr-provider"),
+            ("riscv-enr-provider", "riscv-provider"),
+        ):
+            self.assertIn(f"&& github.job != '{seed}'", workflow)
+            self.assertIn(seed, needs[consumer])
+            self.assertIn(f"needs.{seed}.outputs.seed-sha256", workflow)
+            self.assertIn(f"needs.{seed}.outputs.artifact", workflow)
 
     def test_expected_handoff_and_digest(self):
         handoff = check["expected_handoff"]
@@ -959,8 +969,16 @@ class Reporting(unittest.TestCase):
             handoff(args)
         args.stage_expected = None
         self.assertEqual(handoff(args), (None, (Path("expected.tar.zst").resolve(), args.revision, "riscv64", "b" * 64)))
+        for scope, expected_isa in (
+            ("enr-decode-riscv64", "riscv64"),
+            ("riscv64", "riscv64"),
+            ("packet-encode-riscv64", "riscv64"),
+            ("arm64", "arm64"),
+            ("x86_64", "x86_64"),
+        ):
+            args.scope = scope
+            self.assertEqual(handoff(args), (None, (Path("expected.tar.zst").resolve(), args.revision, expected_isa, "b" * 64)))
         args.scope = "enr-decode-riscv64"
-        self.assertEqual(handoff(args), (None, (Path("expected.tar.zst").resolve(), args.revision, "riscv64", "b" * 64)))
         args.stage_expected = Path("expected.tar.zst")
         args.restore_expected = None
         with self.assertRaisesRegex(ValueError, "identity scope"):
