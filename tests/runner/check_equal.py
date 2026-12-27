@@ -404,6 +404,30 @@ def load_only_proofs(claim):
     if claim_key(claim) == ("discv5_enr_decode", "arm64", None):
         return {("discv5_equal", "arm64", None): "Equal.Discv5ByteEqualARM64",
                 ("discv5_session_find", "arm64", None): "Equal.Discv5SessionFindARM64"}
+    if claim["function"] == "discv5_init" and claim.get("os") is None:
+        isa = claim["isa"]
+        prefix = TARGETS[isa][0]
+        return {
+            ("discv5_action", isa, None): f"Equal.Discv5Action{prefix}",
+            ("discv5_emit_record", isa, None): f"Equal.Discv5EmitRecord{prefix}",
+        }
+    if claim["function"] == "discv5_on_whoareyou" and claim.get("os") is None:
+        isa = claim["isa"]
+        prefix = TARGETS[isa][0]
+        return {
+            ("discv5_emit_record", isa, None): f"Equal.Discv5EmitRecord{prefix}",
+            ("discv5_entry_set", isa, None): f"Equal.Discv5EntrySet{prefix}",
+            ("discv5_rlp_bytes", isa, None): f"Equal.Discv5RLPBytes{prefix}",
+            ("discv5_reseed", isa, None): f"Equal.Discv5Reseed{prefix}",
+            ("discv5_set_endpoint", isa, None): f"Equal.Discv5SetEndpoint{prefix}",
+        }
+    if claim["function"] == "discv5_on_handshake" and claim.get("os") is None:
+        isa = claim["isa"]
+        prefix = TARGETS[isa][0]
+        return {
+            ("discv5_challenge_new", isa, None): f"Equal.Discv5ChallengeNew{prefix}",
+            ("discv5_send_whoareyou", isa, None): f"Equal.Discv5SendWhoareyou{prefix}",
+        }
     # The macOS peer evaluator imports WindowsPatch, which loads WindowsChild.
     # Its Windows Sockaddr proof must be loadable but unreachable from Mac Send.
     if (claim_key(claim) == ("discv5_shell_send", "arm64", "macos")
@@ -3476,14 +3500,16 @@ def issue(args):
                 args.output.write_text(digest + "\n")
                 return
             raise ValueError("supplier staging requires an identity or ENR scope")
+        supplier_seed = None
         crypto_seed = None
         if restore is not None and identity:
             for isa in sorted({claim["isa"] for claim in identity}):
                 enr, verify_id, signing, support, _ = identity_plan_for(isa, support_plan)
                 seeded_supplier = IMPORTED["prepare_supplier_checkout"](args.trusted, work, isa)
-                crypto_seed = IMPORTED["build_id_verify_overlay"](
+                supplier_seed = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, None, image, docker, seeded_supplier, seeded_supplier, support, isa,
                     enr=enr, identity=verify_id, signing=signing, restore=restore, pre_restore_only=True)
+                crypto_seed = supplier_seed
         if restore_exp is not None:
             subprocess.run(["lake", "build", "+EthLib.Base.Bytes:olean"], cwd=args.trusted, check=True)
             IMPORTED["restore_expected"](args.trusted, *restore_exp)
@@ -3501,23 +3527,23 @@ def issue(args):
                 args.imported_source, args.keccak_source,
                 enr=any(imported_call(c) in IMPORTED["ENR"].values() for c in identity),
                 crypto_seed=crypto_seed)
-            crypto_seed = keccak_source or imported_source or crypto_seed
+            crypto_seed = supplier_seed or keccak_source or imported_source or crypto_seed
         if riscv:
             riscv_source, _, riscv_path = IMPORTED["build_overlay"](
                 args.trusted, [claim for claim in claims if IMPORTED["riscv_overlay"](claim)],
                 lean, lean_path, image, docker, args.riscv_source, crypto_seed=crypto_seed)
-            crypto_seed = riscv_source or crypto_seed
+            crypto_seed = supplier_seed or riscv_source or crypto_seed
         if gcm:
             _, gcm_source, gcm_path = IMPORTED["build_overlay"](
                 args.trusted, gcm, lean, lean_path, image, docker, args.imported_source, args.keccak_source,
                 crypto_seed=crypto_seed)
-            crypto_seed = gcm_source or crypto_seed
+            crypto_seed = supplier_seed or gcm_source or crypto_seed
         for isa in sorted({claim["isa"] for claim in ctr}):
             selected = [claim for claim in ctr if claim["isa"] == isa]
             ctr_providers[isa] = IMPORTED["build_ctr_overlay"](
                 args.trusted, selected, lean, lean_path, image, docker, args.keccak_source,
                 crypto_seed=crypto_seed)
-            crypto_seed = ctr_providers[isa][0]
+            crypto_seed = supplier_seed or ctr_providers[isa][0]
         sources = tuple(source for source in (imported_source, keccak_source) if source is not None)
         identity_providers = {}
         signing_exports = {}
@@ -3567,7 +3593,7 @@ def issue(args):
                 ping=any(c["function"] == "discv5_on_ping" and c["isa"] == claim["isa"] for c in claims),
                 talk=any(c["function"] == "discv5_on_talkreq" and c["isa"] == claim["isa"] for c in claims),
                 crypto_seed=crypto_seed)
-            crypto_seed = encoder_providers[claim["isa"]][0]
+            crypto_seed = supplier_seed or encoder_providers[claim["isa"]][0]
         modeled_images, modeled_data = check_proof_groups(
             args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source,
             gcm_path, gcm_source, ctr_providers, identity_providers, encoder_providers)

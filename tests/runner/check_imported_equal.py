@@ -844,6 +844,7 @@ def riscv_overlay(claim):
 
 _SEED_LINK_SUFFIXES = {".olean", ".ilean", ".ir", ".c", ".o", ".a", ".lean", ".server", ".private", ".hash", ".trace"}
 _IMPORT_CACHE = {}
+_ENCODE_IMPORT_CACHE = {}
 
 
 def link_or_copy(src, dst, *, follow_symlinks=True):
@@ -1664,6 +1665,55 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         visit(module, modules)
     if any(module not in modules for module in supporting):
         raise ValueError(f"the pinned {isa} identity environment did not resolve its support sources")
+    _, encode_supplier, _ = encode_plan(
+        trusted, isa, message=True, reply=True, talk=True, ping=True, nodes=True,
+        pack=True, requests=True, lookup=True, lookup_start=True, request_end=True,
+        on_findnode=True, on_pong=True, on_nodes=True, timers=True, dispatch=True,
+        on_packet=True, handshake=True)
+    upstream.update(encode_supplier)
+    upstream.update({
+        "arm64": (
+            SHA256_ARM64["module"],
+            HASH["KECCAK_ARM64"]["module"],
+            GCM_ARM64["module"],
+            CTR_ARM64["module"],
+            *(leaf["module"] for leaf in import_leaves(ENCODE["arm64"])),
+            "Proofs.AES128CTR.ARM64PlatformFrame",
+            "Proofs.AES128CTR.ARM64Scheduling",
+            "Proofs.AES128CTR.ARM64TraceFrames",
+            "Proofs.ARM64.ImportedLinearFetch",
+            "Proofs.ARM64.ImportedLoadedWords",
+            "Proofs.ARM64.ImportedTraceRelation",
+            "Proofs.ARM64.LinkedExecution",
+            "Proofs.HMACSHA256.ARM64Frame",
+            "Proofs.HMACSHA256.ARM64FrameTrace",
+            "Proofs.HMACSHA256.ARM64Return",
+            "Proofs.HMACSHA256.RegionSlice",
+            "Proofs.Poly1305.ARM64Replay",
+            "Proofs.SHA512Blocks.ARM64PermissionReplay",
+        ),
+        "x86_64": (
+            SHA256_X86["module"],
+            HASH_X86_HELPERS["KECCAK_X86"]["module"],
+            GCM_X86["module"],
+            CTR_X86["module"],
+            *(leaf["module"] for leaf in import_leaves(ENCODE["x86_64"])),
+            "Proofs.AES128CTR.X86PlatformFrame",
+            "Proofs.HMACSHA256.ARM64FrameTrace",
+        ),
+        "riscv64": (
+            SHA256_RISCV64["module"],
+            HASH_RISCV64["keccak256"]["module"],
+            GCM_RISCV64["module"],
+            CTR_RISCV64["module"],
+            *(leaf["module"] for leaf in import_leaves(ENCODE["riscv64"])),
+            "Proofs.AES128CTR.RISCV64PublicFragment",
+            "Proofs.AES128CTR.RISCV64SailSites",
+            "Proofs.AES128CTR.RISCV64Schedule",
+            "Proofs.Poly1305.RISCV64SailReplay",
+            "Proofs.Reference",
+        ),
+    }[isa])
     if pre_restore_only:
         if restore is None:
             raise ValueError("pre-restore requires a trusted supplier archive")
@@ -2149,6 +2199,47 @@ def encode_plan(trusted, isa, *, message=False, reply=False, talk=False, ping=Fa
                 (native if local.is_file() else supplier).add(name)
             elif name.startswith(("EthLib.Base.Proofs.", "EthLib.Cryptography.Proofs.")):
                 supplier.add(name)
+    graph_reach = {}
+    cache_root = str(trusted.resolve())
+
+    def local_deps(name):
+        if message and name == "ImportedProofs.Discv5HashX86_64.ObservationCompatibility":
+            return ["Proofs.Discv5IDVerifyX86DecoderBridge"]
+        key = (cache_root, name)
+        deps = _ENCODE_IMPORT_CACHE.get(key)
+        if deps is not None:
+            return deps
+        path = trusted / "lean" / Path(*name.split(".")).with_suffix(".lean")
+        deps = (re.findall(r"^(?:public )?import ([a-zA-Z0-9_.]+)$", path.read_text(), re.MULTILINE)
+                if path.is_file() else [])
+        _ENCODE_IMPORT_CACHE[key] = deps
+        return deps
+
+    def reachable_in_graph(name, visiting=()):
+        cached = graph_reach.get(name)
+        if cached is not None:
+            return cached
+        if name in visiting:
+            return frozenset()
+        acc = {name} if name in graph else set()
+        next_visiting = (*visiting, name)
+        for child in local_deps(name):
+            if child in graph:
+                acc.add(child)
+            else:
+                acc.update(reachable_in_graph(child, next_visiting))
+        result = frozenset(acc)
+        graph_reach[name] = result
+        return result
+
+    for module, direct in list(graph.items()):
+        extra = set()
+        for dep in direct:
+            if dep not in graph:
+                extra.update(reachable_in_graph(dep))
+        extra.discard(module)
+        if extra:
+            graph[module] = list(dict.fromkeys([*direct, *sorted(extra)]))
     return native, supplier, graph
 
 

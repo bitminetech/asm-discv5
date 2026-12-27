@@ -397,7 +397,7 @@ jobs:
         run: |
           transfer=()
           output="$RUNNER_TEMP/fragment.json"
-          if [[ "$GITHUB_JOB" == arm64-enr-seed || "$GITHUB_JOB" == x86-enr-seed ]]; then
+          if [[ "$GITHUB_JOB" == arm64-enr-seed || "$GITHUB_JOB" == x86-enr-seed || "$GITHUB_JOB" == riscv-enr-seed ]]; then
             transfer=(--stage-supplier "$RUNNER_TEMP/supplier.tar.zst" --supplier-seed-only)
             output="$RUNNER_TEMP/supplier.digest"
           elif [[ "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == arm64-enr-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
@@ -426,14 +426,14 @@ jobs:
             --trusted "$RUNNER_TEMP/discv5-expected" --revision "$DISCV5_EXPECTED_COMMIT" \
             --build "$GITHUB_WORKSPACE/build" --output "$output" "${transfer[@]}" \
             --scope "$EQUAL_SCOPE" --verifier-image "$VERIFIER_IMAGE" "${vector_args[@]}"
-          if [[ "$GITHUB_JOB" == arm64-enr-seed || "$GITHUB_JOB" == x86-enr-seed || "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == arm64-enr-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
+          if [[ "$GITHUB_JOB" == arm64-enr-seed || "$GITHUB_JOB" == x86-enr-seed || "$GITHUB_JOB" == riscv-enr-seed || "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == arm64-enr-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
             echo "digest=$(cat "$output")" >> "$GITHUB_OUTPUT"
             echo "seed-sha256=$(sha256sum "$RUNNER_TEMP/supplier.tar.zst" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           elif [[ "$GITHUB_JOB" == arm64-expected || "$GITHUB_JOB" == x86-expected || "$GITHUB_JOB" == riscv-expected ]]; then
             echo "digest=$(cat "$output")" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        if: github.job == 'arm64-enr-seed' || github.job == 'x86-enr-seed'
+        if: github.job == 'arm64-enr-seed' || github.job == 'x86-enr-seed' || github.job == 'riscv-enr-seed'
         id: supplier-seed
         with:
           name: equal-supplier-seed-${{ env.EQUAL_SCOPE }}-${{ github.run_attempt }}
@@ -457,7 +457,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        if: github.job != 'riscv-provider' && github.job != 'riscv-enr-provider' && github.job != 'x86-enr-provider' && github.job != 'arm64-provider' && github.job != 'x86-provider' && github.job != 'arm64-enr-provider' && github.job != 'arm64-enr-seed' && github.job != 'x86-enr-seed' && github.job != 'arm64-expected' && github.job != 'x86-expected' && github.job != 'riscv-expected'
+        if: github.job != 'riscv-provider' && github.job != 'riscv-enr-provider' && github.job != 'x86-enr-provider' && github.job != 'arm64-provider' && github.job != 'x86-provider' && github.job != 'arm64-enr-provider' && github.job != 'arm64-enr-seed' && github.job != 'x86-enr-seed' && github.job != 'riscv-enr-seed' && github.job != 'arm64-expected' && github.job != 'x86-expected' && github.job != 'riscv-expected'
         with:
           name: equal-fragment-${{ env.EQUAL_SCOPE }}
           path: ${{ runner.temp }}/fragment.json
@@ -583,6 +583,20 @@ jobs:
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
       DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       EQUAL_SCOPE: enr-decode-x86_64
+    steps: *equal-steps
+    outputs:
+      artifact: ${{ steps.supplier-seed.outputs.artifact-id }}
+      seed-sha256: ${{ steps.verify.outputs.seed-sha256 }}
+
+  riscv-enr-seed:
+    needs: [build, macos, equal-verifier-image]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: "1"
+      DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
+      DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      EQUAL_SCOPE: enr-decode-riscv64
     steps: *equal-steps
     outputs:
       artifact: ${{ steps.supplier-seed.outputs.artifact-id }}
@@ -714,14 +728,16 @@ jobs:
     steps: *equal-steps
 
   riscv-enr-provider:
-    needs: [build, macos, equal-verifier-image]
-    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' }}
+    needs: [build, macos, equal-verifier-image, riscv-enr-seed]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.riscv-enr-seed.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       LEAN_NUM_THREADS: "1"
       DISCV5_EXPECTED_COMMIT: ${{ vars.DISCV5_EXPECTED_COMMIT }}
       DISCV5_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       EQUAL_SCOPE: enr-decode-riscv64
+      SEED_SUPPLIER_ARTIFACT: ${{ needs.riscv-enr-seed.outputs.artifact }}
+      SEED_SUPPLIER_SHA256: ${{ needs.riscv-enr-seed.outputs.seed-sha256 }}
     steps: *equal-steps
     outputs:
       artifact: ${{ steps.supplier.outputs.artifact-id }}
@@ -820,7 +836,7 @@ jobs:
   # On a push to main, commit them when they changed. When main has moved on,
   # the push is skipped: the newer run writes the tables then.
   results:
-    needs: [build, linux, windows, macos, lean-support, byte-helper-images, equal-verifier-image, equal-check, arm64-expected, x86-expected, riscv-expected, arm64-equal, x86-equal, riscv-equal, riscv-packet-encode, arm64-enr-seed, x86-enr-seed, arm64-provider, arm64-identity, x86-provider, x86-identity, riscv-provider, riscv-identity, arm64-enr-provider, arm64-enr, riscv-enr-provider, riscv-enr, x86-enr-provider, x86-enr, equal]
+    needs: [build, linux, windows, macos, lean-support, byte-helper-images, equal-verifier-image, equal-check, arm64-expected, x86-expected, riscv-expected, arm64-equal, x86-equal, riscv-equal, riscv-packet-encode, arm64-enr-seed, x86-enr-seed, riscv-enr-seed, arm64-provider, arm64-identity, x86-provider, x86-identity, riscv-provider, riscv-identity, arm64-enr-provider, arm64-enr, riscv-enr-provider, riscv-enr, x86-enr-provider, x86-enr, equal]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

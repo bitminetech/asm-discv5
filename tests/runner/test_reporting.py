@@ -952,6 +952,7 @@ class Reporting(unittest.TestCase):
         for seed, consumer in (
             ("arm64-enr-seed", "arm64-enr-provider"),
             ("x86-enr-seed", "x86-enr-provider"),
+            ("riscv-enr-seed", "riscv-enr-provider"),
             ("riscv-enr-provider", "riscv-provider"),
         ):
             self.assertIn(f"&& github.job != '{seed}'", workflow)
@@ -1661,6 +1662,105 @@ class Reporting(unittest.TestCase):
         self.assertEqual(len({r["label"] for r in rows}), len(jobs))
         self.assertEqual(sum(r["state"] == "failure" for r in rows), 1)
         self.assertTrue(all(r["time"] == "10s" for r in rows))
+
+    _CACHED_IMP_MAP = None
+
+    @classmethod
+    def _lean_imp_map(cls):
+        if cls._CACHED_IMP_MAP is None:
+            import re as _re
+            import subprocess as _sp
+            tracked = _sp.check_output(["git", "-C", str(ROOT), "ls-files", "lean/"], text=True).splitlines()
+            imp = {}
+            for rel_str in tracked:
+                if not rel_str.endswith(".lean"):
+                    continue
+                p = ROOT / rel_str
+                if p.is_file():
+                    mod = ".".join(Path(rel_str).relative_to("lean").with_suffix("").parts)
+                    imp[mod] = _re.findall(r"^(?:public )?import ([a-zA-Z0-9_.]+)$", p.read_text(), _re.MULTILINE)
+            cls._CACHED_IMP_MAP = imp
+        return cls._CACHED_IMP_MAP
+
+    def test_load_only_proofs_cover_all_transitive_equal_imports(self):
+        claims = check["read_claims"](ROOT)
+        imp_map = self._lean_imp_map()
+        memo = {}
+
+        def equal_closure(mod, visiting=()):
+            res = memo.get(mod)
+            if res is not None:
+                return res
+            if mod in visiting:
+                return frozenset()
+            acc = {mod} if mod.startswith("Equal.") else set()
+            nv = (*visiting, mod)
+            for d in imp_map.get(mod, ()):
+                acc.update(equal_closure(d, nv))
+            out = frozenset(acc)
+            memo[mod] = out
+            return out
+
+        for scope in check["EQUAL_SCOPES"]:
+            owned = check["owned_claims"](claims, scope)
+            for claim, deps in check["proof_order"](check["scoped_claims"](claims, scope)):
+                if claim not in owned:
+                    continue
+                allowed = {claim["proofModule"]} | {d["proofModule"] for d in deps}
+                needed = set()
+                for root_mod in (claim["proofModule"], claim["expectedModule"], *claim.get("supportModules", ())):
+                    needed.update(equal_closure(root_mod))
+                self.assertEqual(needed - allowed, set(), f"{scope}: {claim['function']} ({claim['isa']})")
+
+    def test_encode_plan_preserves_transitive_graph_dependencies(self):
+        from graphlib import TopologicalSorter
+        imp_map = dict(self._lean_imp_map())
+        imp_map["ImportedProofs.Discv5HashX86_64.ObservationCompatibility"] = [
+            "Proofs.Discv5IDVerifyX86DecoderBridge"
+        ]
+        plan = check["IMPORTED"]["encode_plan"]
+        for isa in ("arm64", "x86_64", "riscv64"):
+            _, _, graph = plan(ROOT, isa, message=True, reply=True, ping=True, talk=True, nodes=True,
+                               pack=True, requests=True, lookup=True, lookup_start=True, request_end=True,
+                               on_nodes=True, on_findnode=True, on_pong=True, timers=True, dispatch=True,
+                               on_packet=True, handshake=True)
+            gset = set(graph)
+            TopologicalSorter({m: gset.intersection(deps) for m, deps in graph.items()}).prepare()
+            sched_memo = {}
+
+            def sched_deps(mod):
+                res = sched_memo.get(mod)
+                if res is not None:
+                    return res
+                acc = set()
+                for d in graph[mod]:
+                    if d in gset:
+                        acc.add(d)
+                        acc.update(sched_deps(d))
+                out = frozenset(acc)
+                sched_memo[mod] = out
+                return out
+
+            true_memo = {}
+
+            def true_gdeps(mod, visiting=()):
+                res = true_memo.get(mod)
+                if res is not None:
+                    return res
+                if mod in visiting:
+                    return frozenset()
+                acc = set()
+                nv = (*visiting, mod)
+                for d in imp_map.get(mod, ()):
+                    if d in gset:
+                        acc.add(d)
+                    acc.update(true_gdeps(d, nv))
+                out = frozenset(acc)
+                true_memo[mod] = out
+                return out
+
+            for mod in gset:
+                self.assertEqual((true_gdeps(mod) - {mod}) - sched_deps(mod), set(), f"{isa}: {mod}")
 
 
 if __name__ == "__main__":
