@@ -32,7 +32,12 @@ unsafe def main (args : List String) : IO Unit := do
         | throw (IO.userError s!"missing supporting module {module} in the imported proof closure")
       if supportByIndex.contains index then
         throw (IO.userError s!"duplicate supporting module {module}")
-      supportByIndex := supportByIndex.insert index (module, false)
+      let hasReplayableDecls :=
+        if h : index.toNat < env.header.moduleData.size then
+          env.header.moduleData[index.toNat].constants.any fun info => !info.isUnsafe && !info.isPartial
+        else
+          true
+      supportByIndex := supportByIndex.insert index (module, !hasReplayableDecls)
     let mut supportDeclarations := #[]
     if !supporting.isEmpty then
       for name in remaining.toList do
