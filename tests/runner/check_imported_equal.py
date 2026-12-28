@@ -1614,7 +1614,6 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         seed_targets = {f"Proofs.Secp256k1PointDouble.{prefix}Equal"}
         seed_batches = {
             "arm64": (
-                ("ImportedARM64:leanArts",),
                 ("+Proofs.P256PointLoad.ARMField:olean",),
                 ("+Proofs.Ed25519ScalarMul.ARM64Trace:olean",),
                 ("+Proofs.KzgFrMul.ARMTrace:olean",),
