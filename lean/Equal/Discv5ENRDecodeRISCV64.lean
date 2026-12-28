@@ -56,7 +56,7 @@ namespace RISCV64.discv5_enr_decode
 
 open Discv5.ENRDecode.RISCV64 (sufficient)
 
-theorem equal : Discv5.Baseline.Equal requirements where
+private theorem equal_core : Discv5.Baseline.Equal requirements where
   reference := by
     intro linked input size x entry tick
     obtain ⟨tr, out, v, run, done, _⟩ := entry.complete tick
@@ -97,5 +97,8 @@ theorem equal : Discv5.Baseline.Equal requirements where
     intro linked input size x entry tick
     obtain ⟨tr, out, v, run, done, _⟩ := entry.complete tick
     exact ⟨tr, out, v, run, done.live.effects⟩
+
+theorem equal : Discv5.Baseline.Equal requirements :=
+  (And.intro equal_core (@rfl _ (@Discv5.IDVerify.Supplier.RISCV64.SamePublic.serial))).1
 
 end RISCV64.discv5_enr_decode

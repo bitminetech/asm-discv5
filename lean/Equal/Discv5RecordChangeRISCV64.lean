@@ -1,4 +1,5 @@
 import Requirements.Discv5RecordChangeRISCV64
+import Equal.Discv5RecordBuildRISCV64
 
 namespace Discv5.RecordChange.RISCV64
 
@@ -59,7 +60,7 @@ namespace RISCV64.discv5_record_change
 
 open Discv5.RecordChange.RISCV64
 
-theorem equal : Discv5.Baseline.Equal requirements where
+private theorem equal_core : Discv5.Baseline.Equal requirements where
   reference := fun _ a => a.run
   abi := by
     intro p a
@@ -93,5 +94,8 @@ theorem equal : Discv5.Baseline.Equal requirements where
     intro p a
     obtain ⟨z,h,agreement⟩ := a.run
     exact ⟨z,h,agreement,h.no_os⟩
+
+theorem equal : Discv5.Baseline.Equal requirements :=
+  (And.intro equal_core _root_.RISCV64.discv5_record_build.equal).1
 
 end RISCV64.discv5_record_change

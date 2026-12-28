@@ -3500,6 +3500,7 @@ def issue(args):
                 args.output.write_text(digest + "\n")
                 return
             raise ValueError("supplier staging requires an identity or ENR scope")
+        runner_temp = Path(os.environ["RUNNER_TEMP"]).resolve() if os.environ.get("RUNNER_TEMP") else None
         supplier_seed = None
         crypto_seed = None
         if restore is not None and identity:
@@ -3510,9 +3511,32 @@ def issue(args):
                     args.trusted, lean, None, image, docker, seeded_supplier, seeded_supplier, support, isa,
                     enr=enr, identity=verify_id, signing=signing, restore=restore, pre_restore_only=True)
                 crypto_seed = supplier_seed
+        elif getattr(args, "seed_supplier", None) is not None:
+            seed_archive, seed_sha = args.seed_supplier
+            if not re.fullmatch("[0-9a-f]{64}", seed_sha):
+                raise ValueError("missing seed supplier sha256")
+            seed_path = Path(seed_archive).resolve()
+            actual_sha = hashlib.sha256()
+            with seed_path.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    actual_sha.update(block)
+            if actual_sha.hexdigest() != seed_sha:
+                raise ValueError("wrong seed supplier archive digest")
+            scope_isa = {**{isa: isa for isa in TARGETS}, **IDENTITY_SCOPES, **ENR_SCOPES, **ENCODE_SCOPES}[args.scope]
+            seeded_supplier = IMPORTED["prepare_supplier_checkout"](args.trusted, work, scope_isa)
+            subprocess.run(["lake", "build", "+EthLib.Base.Bytes:olean"], cwd=seeded_supplier, check=True)
+            for existing in IMPORTED["supplier_roots"](seeded_supplier):
+                shutil.rmtree(seeded_supplier / existing)
+            subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", seed_path], cwd=seeded_supplier, check=True)
+            supplier_seed = seeded_supplier
+            crypto_seed = supplier_seed
+            if runner_temp and seed_path.is_relative_to(runner_temp):
+                seed_path.unlink(missing_ok=True)
         if restore_exp is not None:
             subprocess.run(["lake", "build", "+EthLib.Base.Bytes:olean"], cwd=args.trusted, check=True)
             IMPORTED["restore_expected"](args.trusted, *restore_exp)
+            if runner_temp and restore_exp[0].is_relative_to(runner_temp):
+                restore_exp[0].unlink(missing_ok=True)
         else:
             IMPORTED["seed_matching_packages"](crypto_seed, args.trusted)
         lean_path = build_expected(args.trusted, claims)
@@ -3567,6 +3591,8 @@ def issue(args):
                         "tests/runner/lean/SigningImages.lean"]))
                     signing_exports[isa] = exported
                 supplier = provider
+            if restore is not None and runner_temp and restore[0].is_relative_to(runner_temp):
+                restore[0].unlink(missing_ok=True)
         # The ENR scope owns OnNodes, including on the staged RISC-V lane.
         # Only a completed, audited Identity build can supply the record decoder.
         on_nodes = {c["isa"] for c in claims if c["function"] == "discv5_on_nodes"}

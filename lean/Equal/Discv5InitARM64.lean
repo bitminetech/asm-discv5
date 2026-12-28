@@ -1,4 +1,5 @@
 import Requirements.Discv5InitARM64
+import Equal.Discv5RecordBuildARM64
 
 namespace Discv5.Init.ARM64
 
@@ -51,7 +52,7 @@ namespace ARM64.discv5_init
 
 open Discv5.Init.ARM64
 
-theorem equal : Discv5.Baseline.Equal requirements where
+private theorem equal_core : Discv5.Baseline.Equal requirements where
   reference := fun _ a => a.run
   abi := by
     intro p a
@@ -85,5 +86,8 @@ theorem equal : Discv5.Baseline.Equal requirements where
     intro p a
     obtain ⟨z,h,agreement⟩ := a.run
     exact ⟨z,h,agreement,h.no_os⟩
+
+theorem equal : Discv5.Baseline.Equal requirements :=
+  (And.intro equal_core _root_.ARM64.discv5_record_build.equal).1
 
 end ARM64.discv5_init

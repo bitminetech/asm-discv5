@@ -1,4 +1,6 @@
 import Requirements.Discv5OnWhoareyouX86_64
+import Equal.Discv5DeriveKeysX86_64
+import Equal.Discv5IDSignX86_64
 
 namespace Discv5.OnWhoareyou.X86_64
 
@@ -48,7 +50,7 @@ namespace X86_64.discv5_on_whoareyou
 
 open Discv5.OnWhoareyou.X86_64
 
-theorem equal : Discv5.Baseline.Equal requirements where
+private theorem equal_core : Discv5.Baseline.Equal requirements where
   reference := fun _ a => a.run
   abi := by
     intro p a
@@ -82,5 +84,8 @@ theorem equal : Discv5.Baseline.Equal requirements where
     intro p a
     obtain ⟨z,h,agreement⟩ := a.run
     exact ⟨z,h,agreement,h.no_os⟩
+
+theorem equal : Discv5.Baseline.Equal requirements :=
+  (And.intro equal_core (And.intro _root_.X86_64.discv5_derive_keys.equal _root_.X86_64.discv5_id_sign.equal)).1
 
 end X86_64.discv5_on_whoareyou

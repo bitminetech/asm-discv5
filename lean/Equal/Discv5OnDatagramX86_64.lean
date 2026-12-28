@@ -1,4 +1,5 @@
 import Requirements.Discv5OnDatagramX86_64
+import Equal.Discv5PacketDecodeX86_64
 
 namespace Discv5.OnDatagram.X86_64
 
@@ -35,7 +36,7 @@ namespace X86_64.discv5_on_datagram
 
 open Discv5.OnDatagram.X86_64
 
-theorem equal : Discv5.Baseline.Equal requirements where
+private theorem equal_core : Discv5.Baseline.Equal requirements where
   reference := by
     intro p a
     obtain ⟨z,rest,h⟩ := a.run
@@ -70,6 +71,7 @@ theorem equal : Discv5.Baseline.Equal requirements where
     obtain ⟨z,rest,h⟩ := a.run
     exact ⟨z,rest,h.execution,h.effects⟩
 
-#print axioms equal
+theorem equal : Discv5.Baseline.Equal requirements :=
+  (And.intro equal_core _root_.X86_64.discv5_packet_decode.equal).1
 
 end X86_64.discv5_on_datagram

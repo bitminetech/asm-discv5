@@ -1,4 +1,6 @@
 import Requirements.Discv5StepARM64
+import Equal.Discv5OnDatagramARM64
+import Equal.Discv5RecordChangeARM64
 
 namespace Discv5.Step.ARM64
 
@@ -95,7 +97,7 @@ namespace ARM64.discv5_step
 
 open Discv5.Step.ARM64
 
-theorem equal : Discv5.Baseline.Equal requirements where
+private theorem equal_core : Discv5.Baseline.Equal requirements where
   reference := fun _ _ _ _ h => h.implements
   abi := fun _ _ _ _ h => h.returns
   memorySafety := by
@@ -120,5 +122,7 @@ theorem equal : Discv5.Baseline.Equal requirements where
     obtain ⟨tr,h⟩ := run.log
     exact ⟨tr,h,h.effects⟩
 
+theorem equal : Discv5.Baseline.Equal requirements :=
+  (And.intro equal_core (And.intro _root_.ARM64.discv5_on_datagram.equal _root_.ARM64.discv5_record_change.equal)).1
 
 end ARM64.discv5_step

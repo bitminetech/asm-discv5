@@ -19,7 +19,7 @@ unsafe def main (args : List String) : IO Unit := do
   if claims.isEmpty then
     throw (IO.userError "at least one theorem is required for fresh kernel replay")
   initSearchPath (← findSysroot)
-  let imports : Array Import := claims.toArray.map fun (module, _) => { module }
+  let imports : Array Import := ((claims.map Prod.fst ++ supporting).eraseDups).toArray.map fun module => { module }
   withImportModules imports {} fun env => do
     let constants := env.constants.map₁
     let mut remaining : NameSet := {}

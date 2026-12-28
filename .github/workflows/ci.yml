@@ -361,7 +361,7 @@ jobs:
           [[ $(docker image inspect --format '{{.Id}}' "$VERIFIER_IMAGE") == "$VERIFIER_IMAGE" ]]
       - name: Install pinned Lean and Lake
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/lib/node_modules /opt/az || true
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache /usr/share/swift /usr/local/lib/node_modules /opt/az /usr/lib/jvm /usr/local/aws-cli /usr/local/aws-sam-cli /usr/local/julia* /usr/share/sbt /usr/local/sqlpackage /opt/google /opt/microsoft || true
           if ! swapon --show | grep -q '/swapfile2'; then
             sudo fallocate -l 32G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
           fi
@@ -412,6 +412,9 @@ jobs:
           else
             if [[ -n "${SUPPLIER_DIGEST:-}" ]]; then
               transfer+=(--restore-supplier "$RUNNER_TEMP/supplier.tar.zst" "$SUPPLIER_DIGEST")
+            fi
+            if [[ -n "${SEED_SUPPLIER_SHA256:-}" ]]; then
+              transfer+=(--seed-supplier "$RUNNER_TEMP/seed/supplier.tar.zst" "$SEED_SUPPLIER_SHA256")
             fi
             if [[ -n "${EXPECTED_DIGEST:-}" ]]; then
               transfer+=(--restore-expected "$RUNNER_TEMP/expected/expected.tar.zst" "$EXPECTED_DIGEST")
@@ -508,7 +511,7 @@ jobs:
 
   arm64-equal:
     name: equal-check (arm64)
-    needs: [arm64-expected, equal-verifier-image]
+    needs: [arm64-expected, arm64-enr-provider, equal-verifier-image]
     runs-on: ubuntu-24.04
     env:
       LEAN_NUM_THREADS: "1"
@@ -517,11 +520,13 @@ jobs:
       EQUAL_SCOPE: arm64
       EXPECTED_DIGEST: ${{ needs.arm64-expected.outputs.digest }}
       EXPECTED_ARTIFACT: ${{ needs.arm64-expected.outputs.artifact }}
+      SEED_SUPPLIER_ARTIFACT: ${{ needs.arm64-enr-provider.outputs.artifact }}
+      SEED_SUPPLIER_SHA256: ${{ needs.arm64-enr-provider.outputs.seed-sha256 }}
     steps: *equal-steps
 
   x86-equal:
     name: equal-check (x86_64)
-    needs: [x86-expected, equal-verifier-image]
+    needs: [x86-expected, x86-enr-provider, equal-verifier-image]
     runs-on: ubuntu-24.04
     env:
       LEAN_NUM_THREADS: "1"
@@ -530,6 +535,8 @@ jobs:
       EQUAL_SCOPE: x86_64
       EXPECTED_DIGEST: ${{ needs.x86-expected.outputs.digest }}
       EXPECTED_ARTIFACT: ${{ needs.x86-expected.outputs.artifact }}
+      SEED_SUPPLIER_ARTIFACT: ${{ needs.x86-enr-provider.outputs.artifact }}
+      SEED_SUPPLIER_SHA256: ${{ needs.x86-enr-provider.outputs.seed-sha256 }}
     steps: *equal-steps
 
   riscv-equal:
