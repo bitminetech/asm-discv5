@@ -69,8 +69,14 @@ def merge(registered, fragments, build, metadata):
         if path.is_symlink():
             raise ValueError(f"redirected equality fragment {scope}")
         fragment = json.loads(path.read_text(), object_pairs_hook=reject_duplicate_keys)
-        if {k: v for k, v in fragment.items() if k not in {"checked", "corroborated"}} != {
-            **metadata, "scope": scope,
+        fragment_attempt = fragment.get("ciAttempt")
+        run_attempt = metadata.get("ciAttempt")
+        if (not isinstance(fragment_attempt, str) or not fragment_attempt.isdigit()
+                or not isinstance(run_attempt, str) or not run_attempt.isdigit()
+                or not (1 <= int(fragment_attempt) <= int(run_attempt))):
+            raise ValueError(f"mismatched equality metadata in {scope}")
+        if {k: v for k, v in fragment.items() if k not in {"checked", "corroborated", "ciAttempt"}} != {
+            **{k: v for k, v in metadata.items() if k != "ciAttempt"}, "scope": scope,
         }:
             raise ValueError(f"mismatched equality metadata in {scope}")
         own = {claim_key(claim): claim for claim in CHECK["owned_claims"](registered, scope)}

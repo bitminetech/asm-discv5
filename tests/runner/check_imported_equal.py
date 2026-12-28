@@ -1612,6 +1612,33 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     prefix = {"arm64": "ARM", "riscv64": "RISCV", "x86_64": "X86"}[isa]
     if seed_only:
         seed_targets = {f"Proofs.Secp256k1PointDouble.{prefix}Equal"}
+        seed_batches = {
+            "arm64": (
+                ("ImportedARM64:leanArts",),
+                ("+Proofs.P256PointLoad.ARMField:olean",),
+                ("+Proofs.Ed25519ScalarMul.ARM64Trace:olean",),
+                ("+Proofs.KzgFrMul.ARMTrace:olean",),
+                ("+Proofs.Secp256k1ModSub.ARMSerial:olean",),
+                ("+Proofs.P256ModPow.ARMPublicFlow:olean",),
+            ),
+            "x86_64": (
+                ("+Proofs.P256PointLoad.X86Public:olean",),
+                ("+Proofs.Ed25519ScalarMul.X86Trace:olean",),
+                ("+Proofs.Ed25519ScalarAdd.X86Serial:olean",),
+                ("+Proofs.Secp256k1ModSub.X86Effects:olean",),
+                ("+Proofs.P256ModMul.X86Invocation:olean",),
+            ),
+            "riscv64": (
+                ("ImportedRISCV64:leanArts", "RISCV64Platform:leanArts"),
+                ("+Proofs.Poly1305.RISCV64SailSchedule:olean",),
+                ("+Proofs.P256PointLoad.RISCVPublic:olean",),
+                ("+Proofs.Ed25519ScalarMul.RISCV64Sail:olean",),
+                ("+Proofs.Ed25519ScalarAdd.RISCVSerial:olean",),
+                ("+Proofs.Secp256k1ModSub.RISCVEffects:olean",),
+            ),
+        }[isa]
+        for batch in seed_batches:
+            subprocess.run(["lake", "build", *batch], cwd=supplier, check=True)
         subprocess.run(["lake", "build", *(f"+{module}:olean" for module in sorted(seed_targets))],
                        cwd=supplier, check=True)
         return stage_supplier(supplier, seed_targets, *stage)
@@ -1736,10 +1763,15 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             shutil.rmtree(supplier / existing)
         subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", seed_archive], cwd=supplier, check=True)
     # Lake must validate the full closure even on the second runner.
-    subprocess.run(["lake", "build", *(f"+{module}:olean" for module in sorted(upstream))],
-                   cwd=supplier, check=True)
+    ordered_upstream = sorted(upstream)
     if stage is not None:
+        for index in range(0, len(ordered_upstream), 2):
+            batch = ordered_upstream[index:index + 2]
+            subprocess.run(["lake", "build", *(f"+{module}:olean" for module in batch)],
+                           cwd=supplier, check=True)
         return stage_supplier(supplier, upstream, *stage)
+    subprocess.run(["lake", "build", *(f"+{module}:olean" for module in ordered_upstream)],
+                   cwd=supplier, check=True)
     supplier_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=supplier,
                                            text=True).strip()
     def manifest_packages(provider):

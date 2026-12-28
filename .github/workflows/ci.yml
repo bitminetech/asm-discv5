@@ -464,6 +464,7 @@ jobs:
         with:
           name: equal-fragment-${{ env.EQUAL_SCOPE }}
           path: ${{ runner.temp }}/fragment.json
+          overwrite: true
           if-no-files-found: error
 
   # Build the reviewed expected Lean closure once per ISA in parallel with supplier builds.
@@ -837,6 +838,7 @@ jobs:
         with:
           name: equal-receipt
           path: ${{ runner.temp }}/equal-receipt.json
+          overwrite: true
           if-no-files-found: error
 
   # Write the tick tables into docs/reference/ from the results of every target.

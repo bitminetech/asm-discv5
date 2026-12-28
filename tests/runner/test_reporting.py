@@ -840,6 +840,32 @@ class Reporting(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             ticks["checked_proofs"](path, {})
 
+    def test_merge_accepts_earlier_run_attempts_of_same_ci_run(self):
+        merger = runpy.run_path(str(ROOT / "tests/runner/merge_equal_receipts.py"))
+        metadata = {"candidate": "a" * 40, "expectedCommit": "a" * 40, "toolchain": check["TOOLCHAIN"],
+                    "ciRun": "52356796047", "ciAttempt": "2", "permittedAxioms": check["AXIOMS"],
+                    "verifierImage": "sha256:" + "1" * 64, "workflowSHA256": "2" * 64}
+        fragments = Path("fragments")
+        scopes = list(merger["SCOPES"])
+        for index, scope in enumerate(scopes):
+            directory = fragments / f"equal-fragment-{scope}"
+            directory.mkdir(parents=True, exist_ok=True)
+            attempt = "1" if index % 2 == 0 else "2"
+            (directory / "fragment.json").write_text(json.dumps({
+                **metadata, "ciAttempt": attempt, "scope": scope, "checked": [], "corroborated": [],
+            }))
+        with patch.dict(merger["merge"].__globals__, {
+            "CHECK": {**merger["CHECK"], "owned_claims": lambda *_: [], "scoped_claims": lambda *_: []},
+        }):
+            combined = merger["merge"]([], fragments, Path("build"), metadata)
+            self.assertEqual(combined["ciAttempt"], "2")
+            for bad_attempt in ("0", "3", "two", ""):
+                (fragments / f"equal-fragment-{scopes[0]}/fragment.json").write_text(json.dumps({
+                    **metadata, "ciAttempt": bad_attempt, "scope": scopes[0], "checked": [], "corroborated": [],
+                }))
+                with self.assertRaisesRegex(ValueError, "mismatched equality metadata"):
+                    merger["merge"]([], fragments, Path("build"), metadata)
+
     def test_supplier_handoff_isolated_to_staged_scopes(self):
         handoff = check["supplier_handoff"]
         args = SimpleNamespace(scope="id-verify-riscv64", revision="1" * 40, riscv_source=None,
