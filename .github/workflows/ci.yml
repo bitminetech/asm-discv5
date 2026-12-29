@@ -362,6 +362,9 @@ jobs:
       - name: Install pinned Lean and Lake
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache /usr/share/swift /usr/local/lib/node_modules /opt/az /usr/lib/jvm /usr/local/aws-cli /usr/local/aws-sam-cli /usr/local/julia* /usr/share/sbt /usr/local/sqlpackage /opt/google /opt/microsoft || true
+          if ! swapon --show | grep -q '/dev/zram0'; then
+            (sudo modprobe zram && echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null && echo 12G | sudo tee /sys/block/zram0/disksize >/dev/null && sudo mkswap /dev/zram0 >/dev/null && sudo swapon -p 100 /dev/zram0) || true
+          fi
           if ! swapon --show | grep -q '/swapfile2'; then
             sudo fallocate -l 32G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
           fi

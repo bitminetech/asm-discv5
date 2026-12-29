@@ -1,7 +1,11 @@
+import Lean.Elab.Term
 import Lean.Meta.ExprDefEq
 import Lean.Util.CollectAxioms
 
-open Lean Meta
+open Lean Meta Elab Term
+
+elab "current_file_path" : term => do
+  return mkStrLit (← getFileName)
 
 private def load (path : String) (modules : List Name) : IO Environment := do
   initSearchPath (← findSysroot) ((path.splitOn ":").map System.FilePath.mk)
@@ -54,20 +58,46 @@ private partial def translateExpr (expr : Expr) : Expr := expr.replace fun part 
     if name == name' then none else some (.proj name' index (translateExpr arg))
   | _ => none
 
-private def check (a : Environment) (root : Name) (bridge : Bool) : MetaM Unit := do
-  let b ← getEnv
+private def dumpSource (snapFile : System.FilePath) (oldPath : String) (mod root : Name) : IO Unit := do
+  let a ← load oldPath [mod]
   let (_, closure) := ((CollectAxioms.collect root).run a).run {}
-  unless closure.visited.contains root do throwError "missing root {root}"
+  unless closure.visited.contains root do
+    throw (IO.userError s!"missing root {root}")
+  let permitted := #[`propext, `Quot.sound, `Classical.choice]
+  unless closure.axioms.all permitted.contains do
+    throw (IO.userError s!"forbidden axioms for {root}")
+  let visited := closure.visited.toList
+  let mut names : Array Name := Array.mkEmpty visited.length
+  let mut infos : Array ConstantInfo := Array.mkEmpty visited.length
+  let mut origins : Array Name := Array.mkEmpty visited.length
+  for name in visited do
+    let some old := a.find? name | throw (IO.userError s!"missing source {name}")
+    names := names.push name
+    infos := infos.push old
+    origins := origins.push ((origin a name).getD .anonymous)
+  saveModuleData snapFile `IdentityProviderSnapshot {
+    isModule := false
+    imports := #[]
+    constNames := names
+    constants := infos
+    extraConstNames := origins
+    entries := #[]
+  }
+
+private def checkSnapshot (snap : ModuleData) (root : Name) (bridge : Bool) : MetaM Unit := do
+  let b ← getEnv
   let (nameMap, exprMap) := if bridge then (translated, translateExpr) else (id, id)
   let (_, candidateClosure) := ((CollectAxioms.collect root).run b).run {}
   let permitted := #[`propext, `Quot.sound, `Classical.choice]
-  unless closure.axioms.all permitted.contains && candidateClosure.axioms.all permitted.contains do
+  unless candidateClosure.axioms.all permitted.contains do
     throwError "forbidden axioms for {root}"
-  for name in closure.visited.toList do
+  for i in [:snap.constNames.size] do
+    let name := snap.constNames[i]!
+    let old := snap.constants[i]!
+    let rawOrig := snap.extraConstNames[i]!
+    let oldOrigin : Option Name := if rawOrig.isAnonymous then none else some rawOrig
     let target := nameMap name
-    let some old := a.find? name | throwError "missing source {name}"
     let some new := b.find? target | throwError "missing candidate {target}"
-    let oldOrigin := origin a name
     let permittedOrigin :=
       if bridge && [`StateT.pure.eq_1, `StateT.bind.eq_1].contains name && oldOrigin == some `ImportedProofs.Discv5HashX86_64.Image then
         some bridgeProvider
@@ -91,15 +121,30 @@ private def check (a : Environment) (root : Name) (bridge : Bool) : MetaM Unit :
         IO.println s!"Kernel conversion checked for {name}"
     | none, none => pure ()
     | _, _ => throwError "kind differs for {name}"
-  IO.println s!"PROVIDER CLOSURE PASS {root} {closure.visited.toList.length}"
+  IO.println s!"PROVIDER CLOSURE PASS {root} {snap.constNames.size}"
 
 def main (args : List String) : IO Unit := do
-  let [old, mixed, module, root, mode] := args | throw (IO.userError "invalid closure audit arguments")
-  unless mode == "exact" || mode == "bridge" do
-    throw (IO.userError s!"unknown identity closure audit mode {mode}")
-  let mod := module.toName
-  let source ← load old [mod]
-  let candidate ← load mixed [mod]
-  let _ ← (check source root.toName (mode == "bridge")).toIO
-    { fileName := "<x86 identity provider closure>", fileMap := default } { env := candidate }
-  pure ()
+  match args with
+  | ["--dump", snapFile, old, module, root] =>
+    dumpSource snapFile old module.toName root.toName
+  | [old, mixed, module, root, mode] =>
+    unless mode == "exact" || mode == "bridge" do
+      throw (IO.userError s!"unknown identity closure audit mode {mode}")
+    let snapFile : System.FilePath := s!"/tmp/id-provider-snap-{← IO.monoNanosNow}.olean"
+    try
+      let leanExe ← IO.appPath
+      let out ← IO.Process.output {
+        cmd := leanExe.toString
+        args := #["--tstack=400000", "-DwarningAsError=true", "--run", current_file_path,
+                  "--dump", snapFile.toString, old, module, root]
+      }
+      unless out.exitCode == 0 do
+        throw (IO.userError s!"identity source dump failed: {out.stderr}{out.stdout}")
+      let (snap, _region) ← readModuleData snapFile
+      let candidate ← load mixed [module.toName]
+      let _ ← (checkSnapshot snap root.toName (mode == "bridge")).toIO
+        { fileName := "<x86 identity provider closure>", fileMap := default } { env := candidate }
+      pure ()
+    finally
+      try IO.FS.removeFile snapFile catch _ => pure ()
+  | _ => throw (IO.userError "invalid closure audit arguments")
