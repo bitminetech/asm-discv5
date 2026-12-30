@@ -13,6 +13,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+
+_BATCH_THREADS = threading.local()
+
+
+def _batch_threads():
+    return getattr(_BATCH_THREADS, "count", 1)
 
 PROFILE = "position-independent-core-imported-call"
 SHA256_ARM64 = {
@@ -1284,8 +1291,11 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
         output = (mixed / relative).with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
         unlink_lean_outputs(output)
-        subprocess.run(compile_command + flags + ["-R", str(source_root), "-o", str(output),
-                                                  str(module_source)], check=True)
+        local_cmd = docker(image, mixed, mounts, stack_bytes=512 * 1024 ** 2) + [
+            "env", f"LEAN_NUM_THREADS={_batch_threads()}", f"LEAN_PATH={combined_path}",
+            f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
+        subprocess.run(local_cmd + flags + ["-R", str(source_root), "-o", str(output),
+                                            str(module_source)], check=True)
 
     primary_roots = []
     for claim in claims:
@@ -1293,7 +1303,15 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
             primary_roots.append(claim["expectedModule"])
             primary_roots.extend(claim.get("supportModules", []))
     primary_graph = collect_local_graph(primary_roots)
-    build_decoder_batch(list(primary_graph), primary_graph, compile_local_one)
+    leaf_requirements = [m for m, deps in primary_graph.items() if m.startswith("Requirements.") and not deps]
+    if leaf_requirements:
+        build_decoder_batch(leaf_requirements, {m: [] for m in leaf_requirements}, compile_local_one)
+        built.update(leaf_requirements)
+        remaining = {m: [d for d in deps if d not in built] for m, deps in primary_graph.items() if m not in built}
+    else:
+        remaining = primary_graph
+    if remaining:
+        build_decoder_batch(list(remaining), remaining, compile_local_one)
     built.update(primary_graph)
     if challenge_claims:
         # The trusted support closure needs the pinned Random proof while building.
@@ -1319,58 +1337,63 @@ def build_overlay(trusted, claims, lean, lean_path, image, docker,
                                           "ImportedProofs.Discv5ChallengeNewReference"], check=True)
 
     check = trusted / "tests/runner/lean/CheckImportedOverlay.lean"
+    post_checks = []
     if has_riscv:
-        subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
-                                          spec["module"], spec["checkedRoot"], spec["requirements"],
-                                          *(c["expectedModule"] for c in claims if riscv_overlay(c))],
-                       check=True)
+        post_checks.append(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
+                                              spec["module"], spec["checkedRoot"], spec["requirements"],
+                                              *(c["expectedModule"] for c in claims if riscv_overlay(c))])
     if has_rv_ctr:
         packet_command = docker(image, mixed, (*mounts, (packet, "ro")), stack_bytes=512 * 1024 ** 2) + lean_env
-        subprocess.run(packet_command + flags + ["--run", str(trusted / "tests/runner/lean/CheckEthLibPacketProvider.lean"),
-                                                 "--namespaced", str(packet), combined_path, *rv_ctr_consumers], check=True)
-        subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
-                                          CTR_RISCV64["module"], CTR_RISCV64["checkedRoot"],
-                                          CTR_RISCV64["requirements"], *rv_ctr_consumers], check=True)
+        post_checks.append(packet_command + flags + ["--run", str(trusted / "tests/runner/lean/CheckEthLibPacketProvider.lean"),
+                                                     "--namespaced", str(packet), combined_path, *rv_ctr_consumers])
+        post_checks.append(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
+                                              CTR_RISCV64["module"], CTR_RISCV64["checkedRoot"],
+                                              CTR_RISCV64["requirements"], *rv_ctr_consumers])
         board = docker(image, mixed, mounts, stack_bytes=512 * 1024 ** 2) + [
             "env", f"LEAN_PATH={upstream_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
         replay = trusted / "tests/runner/lean/ReplayEqual.lean"
-        subprocess.run(board + flags + [
+        post_checks.append(board + flags + [
             "--run", str(replay), CTR_RISCV64["module"], CTR_RISCV64["checkedRoot"],
-            "EthLib.Base.ByteOrder", "EthLib.Base.ByteOrder.ofBE_eq_foldl"], check=True)
+            "EthLib.Base.ByteOrder", "EthLib.Base.ByteOrder.ofBE_eq_foldl"])
     if has_rv_gcm:
         # The exact upstream OPEN root is audited independently. The local
         # consumer uses its own genuinely linked Linux User-mode call theorem.
-        subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
-                                          GCM_RISCV64["module"], GCM_RISCV64["checkedRoot"],
-                                          GCM_RISCV64["requirements"], "Requirements.Discv5MessageDecryptRISCV64"],
-                       check=True)
+        post_checks.append(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
+                                              GCM_RISCV64["module"], GCM_RISCV64["checkedRoot"],
+                                              GCM_RISCV64["requirements"], "Requirements.Discv5MessageDecryptRISCV64"])
         board = docker(image, mixed, mounts, stack_bytes=512 * 1024 ** 2) + [
             "env", f"LEAN_PATH={upstream_path}", f"PATH={lean.parent}:/usr/bin:/bin", str(lean)]
         replay = trusted / "tests/runner/lean/ReplayEqual.lean"
-        subprocess.run(board + flags + [
+        post_checks.append(board + flags + [
             "--run", str(replay), GCM_RISCV64["module"], GCM_RISCV64["checkedRoot"],
-            "EthLib.Base.ByteOrder", "EthLib.Base.ByteOrder.ofBE_eq_foldl"], check=True)
+            "EthLib.Base.ByteOrder", "EthLib.Base.ByteOrder.ofBE_eq_foldl"])
     if has_rv_hash:
         leaf = HASH_RISCV64["keccak256"]
-        subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
-                                          leaf["module"], leaf["checkedRoot"], leaf["requirements"],
-                                          "Requirements.Discv5HashRISCV64"], check=True)
+        post_checks.append(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
+                                              leaf["module"], leaf["checkedRoot"], leaf["requirements"],
+                                              "Requirements.Discv5HashRISCV64"])
     for leaf, consumers in ((SHA256_ARM64, (SHA256_ARM64, HASH_ARM64, RANDOM_ARM64)),
                             (SHA256_X86, (SHA256_X86, HASH_X86, RANDOM_X86))):
         expected_modules = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) in consumers)
         isa = "arm64" if leaf == SHA256_ARM64 else "x86_64"
         expected_modules.extend(claim["expectedModule"] for claim in challenge_claims if claim["isa"] == isa)
         if expected_modules:
-            subprocess.run(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
-                                              leaf["module"], leaf["theorem"], leaf["requirements"],
-                                              *expected_modules], check=True)
+            post_checks.append(command + flags + ["--run", str(check), lean_path, upstream_path, combined_path,
+                                                  leaf["module"], leaf["theorem"], leaf["requirements"],
+                                                  *expected_modules])
     for spec, leaf in ((HASH_ARM64, HASH["KECCAK_ARM64"]), (HASH_X86, HASH_X86_HELPERS["KECCAK_X86"]),
                        (GCM_ARM64, GCM_ARM64), (GCM_X86, GCM_X86)):
         consumers = sorted(claim["expectedModule"] for claim in claims if imported_call(claim) == spec)
         if consumers:
-            subprocess.run(command + flags + ["--run", str(check), lean_path, keccak_path, combined_path,
-                                              leaf["module"], leaf["theorem"], leaf["requirements"],
-                                              *consumers], check=True)
+            post_checks.append(command + flags + ["--run", str(check), lean_path, keccak_path, combined_path,
+                                                  leaf["module"], leaf["theorem"], leaf["requirements"],
+                                                  *consumers])
+    if len(post_checks) <= 1:
+        for check_cmd in post_checks:
+            subprocess.run(check_cmd, check=True)
+    else:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(lambda cmd: subprocess.run(cmd, check=True), post_checks))
     return source, keccak, combined_path
 
 
@@ -1390,10 +1413,21 @@ def build_decoder_batch(batch, imports, compile_one, *, max_workers=4):
     graph = TopologicalSorter({name: names.intersection(imports[name]) for name in batch})
     graph.prepare()
     pending = {}
+
+    def run_with_threads(target, threads):
+        _BATCH_THREADS.count = threads
+        try:
+            return compile_one(target)
+        finally:
+            _BATCH_THREADS.count = 1
+
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         while graph.is_active():
-            for name in graph.get_ready():
-                pending[pool.submit(compile_one, name)] = name
+            ready = list(graph.get_ready())
+            active = len(pending) + len(ready)
+            threads = max(1, max_workers // max(1, active))
+            for name in ready:
+                pending[pool.submit(run_with_threads, name, threads)] = name
             completed, _ = wait(pending, return_when=FIRST_COMPLETED)
             for job in completed:
                 job.result()
@@ -1920,10 +1954,11 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     paths = (str(mixed), *shared_paths, *inherited_path.split(":"), *supplier_path.split(":"))
     combined = ":".join(dict.fromkeys(paths))
     def compile_in(objects, path, inventory, force=()):
-        command = docker(image, objects, ((trusted, "ro"), (lean.parent.parent, "ro"), (objects, "rw")), stack_bytes=512 * 1024 ** 2)
-        command += ["env", "LEAN_NUM_THREADS=1", f"LEAN_PATH={path}", f"PATH={lean.parent}:/usr/bin:/bin",
-                    str(lean), "-DwarningAsError=true", "--tstack=400000"]
+        base_command = docker(image, objects, ((trusted, "ro"), (lean.parent.parent, "ro"), (objects, "rw")), stack_bytes=512 * 1024 ** 2)
         def compile_one(name):
+            command = base_command + ["env", f"LEAN_NUM_THREADS={_batch_threads()}", f"LEAN_PATH={path}",
+                                      f"PATH={lean.parent}:/usr/bin:/bin",
+                                      str(lean), "-DwarningAsError=true", "--tstack=400000"]
             source, relative = inventory[name]
             output = (objects / relative).with_suffix(".olean")
             if output.is_file() and name not in force:
@@ -1998,8 +2033,10 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             hash_sources = {copy_module: modules[copy_module], **hash_sources}
         compile_in(original_hash, original_hash_path, hash_sources)
         audits.append((original_hash_path, hash_module, f"{suffix}.discv5_hash.equal", "exact"))
-        for original_path, module, theorem, mode in audits:
-            subprocess.run(command + [original_path, combined, module, theorem, mode], check=True)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(
+                lambda item: subprocess.run(command + list(item[:1]) + [combined, *item[1:]], check=True),
+                audits))
     if stage_overlay is not None:
         return stage_identity_overlay(mixed, modules, *stage_overlay)
     return combined
@@ -2561,18 +2598,23 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
                 original = source_root / Path(*bridge.split(".")).with_suffix(".lean")
                 source = legacy_decoder_source(root, source, relative, bridge, original)
                 source_root = root / "adapted"
-            subprocess.run(lean_command + ["-R", str(source_root), "-o", str(output), str(source)],
+            enc_cmd = command + ["env", f"LEAN_NUM_THREADS={_batch_threads()}", f"LEAN_PATH={path}",
+                                 f"PATH={lean.parent}:/usr/bin:/bin",
+                                 str(lean), "-DwarningAsError=true", "--tstack=400000"]
+            subprocess.run(enc_cmd + ["-R", str(source_root), "-o", str(output), str(source)],
                            check=True)
 
         build_decoder_batch(graph, graph, compile_encoder)
         consumer = claims[0]["expectedModule"]
-        subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
-                                       "--namespaced", str(packet), path, consumer], check=True)
+        encoder_checks = [
+            lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
+                            "--namespaced", str(packet), path, consumer],
+        ]
         for leaf in import_leaves(specifications[0]):
-            subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
-                                           lean_path, upstream, path, leaf["module"],
-                                           leaf.get("checkedRoot", leaf["theorem"]),
-                                           leaf["requirements"], consumer], check=True)
+            encoder_checks.append(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
+                                                  lean_path, upstream, path, leaf["module"],
+                                                  leaf.get("checkedRoot", leaf["theorem"]),
+                                                  leaf["requirements"], consumer])
         consumers = [name for name, enabled in (
             ("OnTalkReq", talk), ("OnPing", ping), ("NodesSend", nodes), ("NodesPack", pack),
             ("RequestStart", requests), ("RequestsResend", requests), ("LookupAdvance", lookup),
@@ -2585,33 +2627,34 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
             opener = {"arm64": GCM_ARM64, "x86_64": GCM_X86, "riscv64": GCM_RISCV64}[isa]
             if opener["revision"] != spec["revision"]:
                 raise ValueError("packet open and seal require one pinned supplier")
-            subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
-                                           lean_path, upstream, path, opener["module"],
-                                           opener.get("checkedRoot", opener["theorem"]), opener["requirements"],
-                                           f"Requirements.Discv5{consumer_name}{isa.upper()}"], check=True)
+            encoder_checks.append(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
+                                                  lean_path, upstream, path, opener["module"],
+                                                  opener.get("checkedRoot", opener["theorem"]), opener["requirements"],
+                                                  f"Requirements.Discv5{consumer_name}{isa.upper()}"])
         if message and not consumers:
             consumers.append("Reply" if reply else "SendMessage")
-        for name in consumers:
-            sender = f"Requirements.Discv5{name}{isa.upper()}"
-            subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
-                                           "--namespaced", str(packet), path, sender], check=True)
-            subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
-                                           lean_path, upstream, path, sha["module"],
-                                           sha.get("checkedRoot", sha["theorem"]), sha["requirements"], sender],
-                           check=True)
-        subprocess.run(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
-                                       lean_path, path, isa,
-                                       *(["--on-nodes"] if record_path is not None else []),
-                                       *(["--on-pong"] if on_pong else []),
-                                       *(["--on-findnode"] if on_findnode else []),
-                                       *(["--request-end"] if request_end else []),
-                                       *(["--lookup-start"] if lookup_start else []),
-                                       *(["--lookup"] if lookup else []),
-                                       *(["--requests"] if requests else []),
-                                       *(["--nodes"] if nodes else []),
-                                       "--ping" if ping else "--talk" if talk or nodes else "--reply" if reply else
-                                       "--send-message" if message else "--packet-encode"],
-                       check=True)
+        if consumers:
+            senders = [f"Requirements.Discv5{name}{isa.upper()}" for name in consumers]
+            encoder_checks.append(lean_command + ["--run", "tests/runner/lean/CheckEthLibPacketProvider.lean",
+                                                  "--namespaced", str(packet), path, *senders])
+            encoder_checks.append(lean_command + ["--run", "tests/runner/lean/CheckImportedOverlay.lean",
+                                                  lean_path, upstream, path, sha["module"],
+                                                  sha.get("checkedRoot", sha["theorem"]), sha["requirements"],
+                                                  *senders])
+        encoder_checks.append(lean_command + ["--run", "tests/runner/lean/CheckCtrOrdinaryCallees.lean",
+                                              lean_path, path, isa,
+                                              *(["--on-nodes"] if record_path is not None else []),
+                                              *(["--on-pong"] if on_pong else []),
+                                              *(["--on-findnode"] if on_findnode else []),
+                                              *(["--request-end"] if request_end else []),
+                                              *(["--lookup-start"] if lookup_start else []),
+                                              *(["--lookup"] if lookup else []),
+                                              *(["--requests"] if requests else []),
+                                              *(["--nodes"] if nodes else []),
+                                              "--ping" if ping else "--talk" if talk or nodes else "--reply" if reply else
+                                              "--send-message" if message else "--packet-encode"])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(lambda cmd: subprocess.run(cmd, check=True), encoder_checks))
         return crypto, path
 
     built = set()
@@ -2703,7 +2746,10 @@ def build_ctr_overlay(trusted, claims, lean, lean_path, image, docker, selected_
         output = (mixed / relative).with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
         unlink_lean_outputs(output)
-        subprocess.run(lean_command + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
+        ctr_cmd = command + ["env", f"LEAN_NUM_THREADS={_batch_threads()}", f"LEAN_PATH={path}",
+                             f"PATH={lean.parent}:/usr/bin:/bin",
+                             str(lean), "-DwarningAsError=true", "--tstack=400000"]
+        subprocess.run(ctr_cmd + ["-R", str(source_root), "-o", str(output), str(source)], check=True)
 
     consumers = sorted(claim["expectedModule"] for claim in claims)
     ctr_roots = []

@@ -3346,8 +3346,20 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
     if len(active_groups) <= 1:
         exports = [replay_and_export(item)[1] for item in active_groups]
     else:
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            ordered_exports = sorted(pool.map(replay_and_export, active_groups), key=lambda pair: pair[0])
+        def group_priority(item):
+            label = item[3]
+            if label.startswith("identity-"):
+                return 0
+            if label.startswith("packet-encode-"):
+                return 1
+            if label in ("riscv", "imported"):
+                return 2
+            if label == "gcm" or label.startswith("ctr-"):
+                return 3
+            return 4
+        scheduled_groups = sorted(active_groups, key=group_priority)
+        with ThreadPoolExecutor(max_workers=min(3, len(scheduled_groups))) as pool:
+            ordered_exports = sorted(pool.map(replay_and_export, scheduled_groups), key=lambda pair: pair[0])
         exports = [pair[1] for pair in ordered_exports]
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"
     modeled.write_bytes(b"".join(images.read_bytes() for images, _ in exports))
@@ -3554,7 +3566,7 @@ def issue(args):
                     overlay_digest = IMPORTED["build_id_verify_overlay"](
                         args.trusted, lean, inherited, image, docker, native, provider, support, isa,
                         enr=enr, identity=verify_id, signing=signing,
-                        restore=(stage[0], digest), stage_overlay=stage_ov)
+                        restore=(stage[0], stage[1], digest), stage_overlay=stage_ov)
                     Path(f"{stage_ov[0]}.digest").write_text(overlay_digest + "\n")
                 # Only the build digest leaves this step. It cannot publish a fragment.
                 args.output.write_text(digest + "\n")
