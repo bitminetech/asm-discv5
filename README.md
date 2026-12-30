@@ -37,7 +37,7 @@ DiscV5 links the `asm-rlp` decoder at the revision whose `equal` proofs passed o
 <!-- CI generates the CI panel here. -->
 <table><tr><td>
 
-<a href="https://github.com/bitminetech/asm-discv5/actions/runs/52396770405"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/ci-dark.svg"><img src="docs/readme/ci-light.svg" alt="Latest CI run failed: 31 of 36 jobs passed"></picture></a>
+<a href="https://github.com/bitminetech/asm-discv5/actions/runs/52516689128"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/ci-dark.svg"><img src="docs/readme/ci-light.svg" alt="Latest CI run failed: 31 of 36 jobs passed"></picture></a>
 
 </td></tr></table>
 <!-- End of the CI panel. -->
