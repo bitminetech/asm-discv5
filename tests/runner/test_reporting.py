@@ -1788,6 +1788,58 @@ class Reporting(unittest.TestCase):
             for mod in gset:
                 self.assertEqual((true_gdeps(mod) - {mod}) - sched_deps(mod), set(), f"{isa}: {mod}")
 
+    def test_identity_overlay_handoff_and_step_requirements(self):
+        source = (ROOT / "tests/runner/check_imported_equal.py").read_text()
+        self.assertEqual(
+            source.count('for req in ("IDSign", "RecordBuild", "RecordChange", "Init", "OnWhoareyou", "OnDatagram", "Step"):'),
+            2,
+        )
+        handoff = check["overlay_handoff"]
+        args = SimpleNamespace(scope="id-verify-riscv64", revision="1" * 40, riscv_source=None,
+                               stage_overlay=Path("overlay.tar.zst"), restore_overlay=None)
+        self.assertEqual(handoff(args), ((args.stage_overlay, args.revision, "riscv64"), None))
+        args.restore_overlay = ("overlay.tar.zst", "c" * 64)
+        with self.assertRaisesRegex(ValueError, "same job"):
+            handoff(args)
+        args.stage_overlay = None
+        self.assertEqual(handoff(args), (None, (Path("overlay.tar.zst").resolve(), args.revision, "riscv64", "c" * 64)))
+        for bad_scope in ("enr-decode", "enr-decode-riscv64", "arm64", "packet-encode-arm64", "all"):
+            args.scope = bad_scope
+            with self.assertRaisesRegex(ValueError, "identity scope"):
+                handoff(args)
+        mixed = Path("mixed")
+        inherited = Path("inherited")
+        (inherited / "Requirements").mkdir(parents=True)
+        orig_file = inherited / "Requirements/Discv5StepARM64.olean"
+        orig_file.write_bytes(b"inherited-bytes")
+        (mixed / "Requirements").mkdir(parents=True)
+        os.link(orig_file, mixed / "Requirements/Discv5StepARM64.olean")
+        modules = {"Requirements.Discv5StepARM64": (Path("src.lean"), Path("Requirements/Discv5StepARM64.lean"))}
+        archive = Path("overlay.tar.zst")
+        archive.write_bytes(b"archive-bytes")
+        digest = check["IMPORTED"]["identity_overlay_digest"](archive, "review", "arm64", modules)
+        self.assertNotEqual(check["IMPORTED"]["identity_overlay_digest"](archive, "other", "arm64", modules), digest)
+
+        def fake_unpack(cmd, cwd=None, check=None):
+            target = Path(cwd) / "Requirements/Discv5StepARM64.olean"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"overlay-bytes")
+
+        with patch("subprocess.run", side_effect=fake_unpack):
+            check["IMPORTED"]["restore_identity_overlay"](mixed, modules, archive, "review", "arm64", digest)
+        self.assertEqual(orig_file.read_bytes(), b"inherited-bytes")
+        self.assertEqual((mixed / "Requirements/Discv5StepARM64.olean").read_bytes(), b"overlay-bytes")
+        workflow = (ROOT / check["WORKFLOW"]).read_text()
+        needs = panels["needs_of"](ROOT / check["WORKFLOW"])
+        for provider, expected, consumer in (
+            ("arm64-provider", "arm64-expected", "arm64-identity"),
+            ("x86-provider", "x86-expected", "x86-identity"),
+            ("riscv-provider", "riscv-expected", "riscv-identity"),
+        ):
+            self.assertIn(expected, needs[provider])
+            self.assertIn(provider, needs[consumer])
+            self.assertIn(f"needs.{provider}.outputs.overlay-digest", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

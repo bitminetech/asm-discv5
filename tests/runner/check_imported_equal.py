@@ -1382,7 +1382,7 @@ def rlp_source(trusted, name):
     return trusted / ".lake/enr-rlp/lean" / root / Path(*name.split(".")).with_suffix(".lean")
 
 
-def build_decoder_batch(batch, imports, compile_one, *, max_workers=3):
+def build_decoder_batch(batch, imports, compile_one, *, max_workers=4):
     """Schedule independent files only after Lean reports all their imports ready."""
     if not batch:
         return
@@ -1481,14 +1481,84 @@ def restore_expected(trusted, archive, revision, isa, digest):
     subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=trusted, check=True)
 
 
+def identity_overlay_digest(path, revision, isa, modules):
+    identity = [revision, isa, sorted(modules)]
+    digest = hashlib.sha256(json.dumps(identity, separators=(",", ":")).encode() + b"\n")
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def identity_overlay_entries(mixed, modules):
+    entries = set()
+    for _, relative in sorted(modules.values(), key=lambda pair: pair[1]):
+        olean = relative.with_suffix(".olean")
+        if not (mixed / olean).is_file():
+            raise ValueError(f"missing compiled identity overlay module {olean}")
+        entries.add(olean)
+        for companion in (mixed / olean.parent).glob(olean.name + ".*"):
+            if companion.is_file():
+                entries.add(companion.relative_to(mixed))
+        ir = relative.with_suffix(".ir")
+        if (mixed / ir).is_file():
+            entries.add(ir)
+    for sub in ("EthLibIdentity", "EthLibPacket", "ImportedProofs", "Requirements",
+                "Equal", "RlpProofs", "RlpModels", "RlpReference"):
+        folder = mixed / sub
+        if folder.is_dir():
+            for artifact in folder.rglob("*"):
+                if artifact.is_file():
+                    entries.add(artifact.relative_to(mixed))
+    proofs_dir = mixed / "Proofs"
+    if proofs_dir.is_dir():
+        for baseline in proofs_dir.glob("Baseline.*"):
+            if baseline.is_file():
+                entries.add(baseline.relative_to(mixed))
+    return sorted(entries)
+
+
+def stage_identity_overlay(mixed, modules, archive, revision, isa):
+    entries = identity_overlay_entries(mixed, modules)
+    if not entries:
+        raise ValueError("missing compiled identity overlay entries")
+    subprocess.run(["tar", "--hard-dereference", "-I", "zstd -T2 -3", "-cf", archive, *entries],
+                   cwd=mixed, check=True)
+    return identity_overlay_digest(archive, revision, isa, modules)
+
+
+def restore_identity_overlay(mixed, modules, archive, revision, isa, digest):
+    actual = identity_overlay_digest(archive, revision, isa, modules)
+    if actual != digest:
+        raise ValueError("wrong identity overlay build or target inventory")
+    unpacked = Path(tempfile.mkdtemp(prefix="restored-overlay-", dir=mixed.parent))
+    try:
+        subprocess.run(["tar", "--zstd", "--no-same-owner", "-xf", archive], cwd=unpacked, check=True)
+        for artifact in sorted(p for p in unpacked.rglob("*") if p.is_file()):
+            rel = artifact.relative_to(unpacked)
+            dst = mixed / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.unlink(missing_ok=True)
+            link_or_copy(artifact, dst)
+    finally:
+        shutil.rmtree(unpacked, ignore_errors=True)
+    for _, relative in modules.values():
+        if not (mixed / relative).with_suffix(".olean").is_file():
+            raise ValueError(f"restored identity overlay is missing {relative}")
+
+
 def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,
                             *, enr=False, identity=True, signing=None, stage=None, restore=None, pre_restore_only=False,
-                            seed_supplier=None, seed_only=False):
+                            seed_supplier=None, seed_only=False, stage_overlay=None, restore_overlay=None):
     """Build one ISA's Identity closure in a fresh environment with audited providers."""
     if signing is None:
         signing = identity
     if seed_only and (stage is None or restore is not None or pre_restore_only or seed_supplier is not None):
         raise ValueError("supplier seed staging requires standalone --stage-supplier")
+    if stage_overlay is not None and restore_overlay is not None:
+        raise ValueError("cannot stage and restore identity overlay in the same call")
+    if (stage_overlay is not None or restore_overlay is not None) and (stage is not None or pre_restore_only or seed_only):
+        raise ValueError("identity overlay transfer requires a full overlay build")
     supplier_only = stage is not None or pre_restore_only
     if isa not in VERIFY or not supporting or (not inherited_path and not supplier_only):
         raise ValueError("Identity requires a registered architecture, Hash overlay, and support inventory")
@@ -1654,7 +1724,7 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     if identity:
         seed_roots.append(f"Requirements.Discv5IDVerify{suffix}")
         if signing:
-            for req in ("IDSign", "RecordBuild", "RecordChange", "Init", "OnWhoareyou", "OnDatagram"):
+            for req in ("IDSign", "RecordBuild", "RecordChange", "Init", "OnWhoareyou", "OnDatagram", "Step"):
                 seed_roots.append(f"Requirements.Discv5{req}{suffix}")
         for op in ("LiftX", "PointAdd", "PointDouble", "PointMul", "PointAffine", "PublicKey", "ECDH", "Sign"):
             seed_roots.append(f"Proofs.Secp256k1{op}.{prefix}Equal")
@@ -1673,12 +1743,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
     if identity:
         visit(f"Requirements.Discv5IDVerify{suffix}", modules)
         if signing:
-            visit(f"Requirements.Discv5IDSign{suffix}", modules)
-            visit(f"Requirements.Discv5RecordBuild{suffix}", modules)
-            visit(f"Requirements.Discv5RecordChange{suffix}", modules)
-            visit(f"Requirements.Discv5Init{suffix}", modules)
-            visit(f"Requirements.Discv5OnWhoareyou{suffix}", modules)
-            visit(f"Requirements.Discv5OnDatagram{suffix}", modules)
+            for req in ("IDSign", "RecordBuild", "RecordChange", "Init", "OnWhoareyou", "OnDatagram", "Step"):
+                visit(f"Requirements.Discv5{req}{suffix}", modules)
     if identity or enr:
         # Include the model imports even for standalone ENR image verification.
         for module in dependencies(trusted / "tests/runner/lean/SigningImages.lean"):
@@ -1910,7 +1976,10 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
                       f"Equal.Discv5NodeAdd{suffix}", f"Equal.Discv5ENRDecode{suffix}"})
         if not force.issubset(modules):
             raise ValueError(f"missing joint ENR dependencies: {sorted(force.difference(modules))}")
-    compile_in(mixed, combined, modules, set(supporting) | force)
+    if restore_overlay is not None:
+        restore_identity_overlay(mixed, modules, *restore_overlay)
+    else:
+        compile_in(mixed, combined, modules, set(supporting) | force)
 
     if pinned_providers:
         checker = trusted / "tests/runner/lean/CheckIdentityProvider.lean"
@@ -1931,6 +2000,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         audits.append((original_hash_path, hash_module, f"{suffix}.discv5_hash.equal", "exact"))
         for original_path, module, theorem, mode in audits:
             subprocess.run(command + [original_path, combined, module, theorem, mode], check=True)
+    if stage_overlay is not None:
+        return stage_identity_overlay(mixed, modules, *stage_overlay)
     return combined
 
 

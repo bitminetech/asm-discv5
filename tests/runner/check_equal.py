@@ -3310,36 +3310,45 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
         group = [claim for claim in claims if claim["isa"] == isa
                  and (packet_encoder(claim) or encoder_caller(claim))]
         groups.append((group, path, f"packet-encode-{isa}"))
-    for group, path, label in groups:
-        if group:
-            scope = work / label
-            scope.mkdir()
-            local_audits = {name: audit for name, audit in decoder_audits.items()
-                            if name.endswith(TARGETS[group[0]["isa"]][0])}
-            proof_audits = {**audits, **local_audits} if label.startswith("ctr-") else audits
-            supporting = ()
-            replay = group
-            if label.startswith("packet-encode-") and any(encoder_caller(c) for c in group):
-                proof_audits = {**audits, **encoder_audits}
-                replay = [c for c in claims if c["isa"] == group[0]["isa"]
-                          and c["proofModule"] in encoder_audits]
-                if any(c["function"] == "discv5_on_nodes" for c in group):
-                    supporting = [IMPORTED["ENR_SUPPORT"][group[0]["isa"]]]
-            if label.startswith("identity-"):
-                proof_audits = {**proof_audits, **identity_audits}
-                if any(enr_caller(c) for c in group):
-                    # Explicitly replay the re-audited routing specification in
-                    # the combined environment. Export each artifact only once.
-                    replay = [*group, next(c for c in claims if claim_key(c) ==
-                                           ("discv5_node_add", group[0]["isa"], None))]
-                if any(c["function"] == "discv5_id_sign" for c in group):
-                    supporting = identity_support(args, group[0]["isa"], path)
-                elif any(c["function"] == "discv5_id_verify" for c in group):
-                    supporting = identity_verify_support(args, group[0]["isa"], path)
-                if any(imported_call(c) in IMPORTED["ENR"].values() for c in group):
-                    supporting = [*supporting, IMPORTED["ENR_SUPPORT"][group[0]["isa"]]]
-            replay_target(args, replay, image, lean, path, proof_audits, scope, ordered, supporting)
-            exports.append(export_images(args, group, image, lean, path, scope))
+    active_groups = [(idx, group, path, label) for idx, (group, path, label) in enumerate(groups) if group]
+
+    def replay_and_export(item):
+        idx, group, path, label = item
+        scope = work / label
+        scope.mkdir()
+        local_audits = {name: audit for name, audit in decoder_audits.items()
+                        if name.endswith(TARGETS[group[0]["isa"]][0])}
+        proof_audits = {**audits, **local_audits} if label.startswith("ctr-") else audits
+        supporting = ()
+        replay = group
+        if label.startswith("packet-encode-") and any(encoder_caller(c) for c in group):
+            proof_audits = {**audits, **encoder_audits}
+            replay = [c for c in claims if c["isa"] == group[0]["isa"]
+                      and c["proofModule"] in encoder_audits]
+            if any(c["function"] == "discv5_on_nodes" for c in group):
+                supporting = [IMPORTED["ENR_SUPPORT"][group[0]["isa"]]]
+        if label.startswith("identity-"):
+            proof_audits = {**proof_audits, **identity_audits}
+            if any(enr_caller(c) for c in group):
+                # Explicitly replay the re-audited routing specification in
+                # the combined environment. Export each artifact only once.
+                replay = [*group, next(c for c in claims if claim_key(c) ==
+                                       ("discv5_node_add", group[0]["isa"], None))]
+            if any(c["function"] == "discv5_id_sign" for c in group):
+                supporting = identity_support(args, group[0]["isa"], path)
+            elif any(c["function"] == "discv5_id_verify" for c in group):
+                supporting = identity_verify_support(args, group[0]["isa"], path)
+            if any(imported_call(c) in IMPORTED["ENR"].values() for c in group):
+                supporting = [*supporting, IMPORTED["ENR_SUPPORT"][group[0]["isa"]]]
+        replay_target(args, replay, image, lean, path, proof_audits, scope, ordered, supporting)
+        return idx, export_images(args, group, image, lean, path, scope)
+
+    if len(active_groups) <= 1:
+        exports = [replay_and_export(item)[1] for item in active_groups]
+    else:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            ordered_exports = sorted(pool.map(replay_and_export, active_groups), key=lambda pair: pair[0])
+        exports = [pair[1] for pair in ordered_exports]
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"
     modeled.write_bytes(b"".join(images.read_bytes() for images, _ in exports))
     data.write_bytes(b"".join(constants.read_bytes() for _, constants in exports))
@@ -3415,12 +3424,37 @@ def expected_handoff(args):
     return None, (Path(archive).resolve(), args.revision, isa, digest)
 
 
+def overlay_handoff(args):
+    stage_ov = getattr(args, "stage_overlay", None)
+    restore_ov = getattr(args, "restore_overlay", None)
+    if stage_ov is None and restore_ov is None:
+        return None, None
+    if (args.scope not in IDENTITY_SCOPES
+            or any(getattr(args, field, None) is not None
+                   for field in ("riscv_source", "imported_source", "keccak_source"))):
+        raise ValueError("identity overlay transfer requires a pinned identity scope")
+    isa = IDENTITY_SCOPES[args.scope]
+    if stage_ov is not None:
+        if restore_ov is not None:
+            raise ValueError("cannot stage and restore identity overlay in the same job")
+        return (Path(stage_ov), args.revision, isa), None
+    archive, digest = restore_ov
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("missing trusted identity overlay digest")
+    return None, (Path(archive).resolve(), args.revision, isa, digest)
+
+
 def issue(args):
     stage, restore = supplier_handoff(args)
     stage_exp, restore_exp = expected_handoff(args)
-    if stage is not None and (stage_exp is not None or restore_exp is not None):
+    stage_ov, restore_ov = overlay_handoff(args)
+    if stage is not None and (stage_exp is not None or (restore_exp is not None and stage_ov is None)):
         raise ValueError("cannot combine supplier staging with expected build transfer")
-    if stage_exp is not None and restore is not None:
+    if stage_ov is not None and (stage is None or restore_exp is None or getattr(args, "supplier_seed_only", False)):
+        raise ValueError("identity overlay staging requires supplier staging and restored expected build")
+    if restore_ov is not None and restore is None:
+        raise ValueError("identity overlay restore requires restored supplier build")
+    if stage_exp is not None and (restore is not None or restore_ov is not None):
         raise ValueError("cannot combine expected build staging with supplier restore")
     registered = read_claims(args.trusted)
     check_context(args, registered)
@@ -3481,6 +3515,7 @@ def issue(args):
     with tempfile.TemporaryDirectory(prefix="discv5-equal-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         work = Path(directory).resolve()
         support_plan = identity_support_plan(args.trusted, registered) if identity else None
+        runner_temp = Path(os.environ["RUNNER_TEMP"]).resolve() if os.environ.get("RUNNER_TEMP") else None
         if stage is not None:
             seed_supplier = None
             raw_seed = getattr(args, "seed_supplier", None)
@@ -3496,11 +3531,35 @@ def issue(args):
                     args.trusted, lean, None, image, docker, staged_supplier, staged_supplier, support, isa,
                     enr=enr, identity=verify_id, signing=signing, stage=stage, seed_supplier=seed_supplier,
                     seed_only=getattr(args, "supplier_seed_only", False))
+                if seed_supplier is not None and runner_temp and seed_supplier[0].is_relative_to(runner_temp):
+                    seed_supplier[0].unlink(missing_ok=True)
+                if stage_ov is not None:
+                    subprocess.run(["lake", "build", "+EthLib.Base.Bytes:olean"], cwd=args.trusted, check=True)
+                    IMPORTED["restore_expected"](args.trusted, *restore_exp)
+                    if runner_temp and restore_exp[0].is_relative_to(runner_temp):
+                        restore_exp[0].unlink(missing_ok=True)
+                    lean_path = build_expected(args.trusted, claims)
+                    if isa == "riscv64":
+                        riscv_source, _, riscv_path = IMPORTED["build_overlay"](
+                            args.trusted, [claim for claim in claims if IMPORTED["riscv_overlay"](claim)],
+                            lean, lean_path, image, docker, args.riscv_source, crypto_seed=staged_supplier)
+                        inherited, native, provider = riscv_path, riscv_source, riscv_source
+                    else:
+                        inherited_claims = [claim for claim in claims
+                                            if challenge_new(claim) and not IMPORTED["riscv_overlay"](claim)]
+                        imported_source, keccak_source, overlay_path = IMPORTED["build_overlay"](
+                            args.trusted, other_imports + inherited_claims, lean, lean_path, image, docker,
+                            args.imported_source, args.keccak_source, enr=enr, crypto_seed=staged_supplier)
+                        inherited, native, provider = overlay_path, imported_source, keccak_source
+                    overlay_digest = IMPORTED["build_id_verify_overlay"](
+                        args.trusted, lean, inherited, image, docker, native, provider, support, isa,
+                        enr=enr, identity=verify_id, signing=signing,
+                        restore=(stage[0], digest), stage_overlay=stage_ov)
+                    Path(f"{stage_ov[0]}.digest").write_text(overlay_digest + "\n")
                 # Only the build digest leaves this step. It cannot publish a fragment.
                 args.output.write_text(digest + "\n")
                 return
             raise ValueError("supplier staging requires an identity or ENR scope")
-        runner_temp = Path(os.environ["RUNNER_TEMP"]).resolve() if os.environ.get("RUNNER_TEMP") else None
         supplier_seed = None
         crypto_seed = None
         if restore is not None and identity:
@@ -3580,7 +3639,8 @@ def issue(args):
                     else (overlay_path, imported_source, keccak_source, sources))
                 path = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, inherited, image, docker, native, provider, support, isa,
-                    enr=enr, identity=verify_id, signing=signing, stage=stage, restore=restore)
+                    enr=enr, identity=verify_id, signing=signing, stage=stage, restore=restore,
+                    restore_overlay=restore_ov)
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
                 if curve_images:
@@ -3593,6 +3653,8 @@ def issue(args):
                 supplier = provider
             if restore is not None and runner_temp and restore[0].is_relative_to(runner_temp):
                 restore[0].unlink(missing_ok=True)
+            if restore_ov is not None and runner_temp and restore_ov[0].is_relative_to(runner_temp):
+                restore_ov[0].unlink(missing_ok=True)
         # The ENR scope owns OnNodes, including on the staged RISC-V lane.
         # Only a completed, audited Identity build can supply the record decoder.
         on_nodes = {c["isa"] for c in claims if c["function"] == "discv5_on_nodes"}
@@ -3689,6 +3751,8 @@ if __name__ == "__main__":
     parser.add_argument("--restore-supplier", nargs=2, metavar=("ARCHIVE", "DIGEST"))
     parser.add_argument("--stage-expected", type=lambda value: Path(value).resolve())
     parser.add_argument("--restore-expected", nargs=2, metavar=("ARCHIVE", "DIGEST"))
+    parser.add_argument("--stage-overlay", type=lambda value: Path(value).resolve())
+    parser.add_argument("--restore-overlay", nargs=2, metavar=("ARCHIVE", "DIGEST"))
     parser.add_argument("--scope", choices=("all", *EQUAL_SCOPES), default="all")
     parser.add_argument("--verifier-image")
     parser.add_argument("--id-verify-vectors", type=lambda value: Path(value).resolve())
