@@ -417,7 +417,7 @@ jobs:
             if [[ -n "${SEED_SUPPLIER_SHA256:-}" ]]; then
               transfer+=(--seed-supplier "$RUNNER_TEMP/seed/supplier.tar.zst" "$SEED_SUPPLIER_SHA256")
             fi
-            if [[ "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider ]]; then
+            if [[ "$GITHUB_JOB" == arm64-provider || "$GITHUB_JOB" == x86-provider || "$GITHUB_JOB" == riscv-provider || "$GITHUB_JOB" == arm64-enr-provider || "$GITHUB_JOB" == riscv-enr-provider || "$GITHUB_JOB" == x86-enr-provider ]]; then
               transfer+=(--stage-overlay "$RUNNER_TEMP/overlay.tar.zst" --restore-expected "$RUNNER_TEMP/expected/expected.tar.zst" "$EXPECTED_DIGEST")
             fi
             output="$RUNNER_TEMP/supplier.digest"
@@ -708,8 +708,8 @@ jobs:
     steps: *equal-steps
 
   arm64-enr-provider:
-    needs: [build, macos, equal-verifier-image, arm64-enr-seed]
-    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.arm64-enr-seed.result == 'success' }}
+    needs: [build, macos, equal-verifier-image, arm64-enr-seed, arm64-expected]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.arm64-enr-seed.result == 'success' && needs.arm64-expected.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       LEAN_NUM_THREADS: "1"
@@ -718,11 +718,14 @@ jobs:
       EQUAL_SCOPE: enr-decode
       SEED_SUPPLIER_ARTIFACT: ${{ needs.arm64-enr-seed.outputs.artifact }}
       SEED_SUPPLIER_SHA256: ${{ needs.arm64-enr-seed.outputs.seed-sha256 }}
+      EXPECTED_DIGEST: ${{ needs.arm64-expected.outputs.digest }}
+      EXPECTED_ARTIFACT: ${{ needs.arm64-expected.outputs.artifact }}
     steps: *equal-steps
     outputs:
       artifact: ${{ steps.supplier.outputs.artifact-id }}
       digest: ${{ steps.verify.outputs.digest }}
       seed-sha256: ${{ steps.verify.outputs.seed-sha256 }}
+      overlay-digest: ${{ steps.verify.outputs.overlay-digest }}
 
   arm64-enr:
     name: equal-check (enr-decode)
@@ -735,6 +738,7 @@ jobs:
       EQUAL_SCOPE: enr-decode
       SUPPLIER_DIGEST: ${{ needs.arm64-enr-provider.outputs.digest }}
       SUPPLIER_ARTIFACT: ${{ needs.arm64-enr-provider.outputs.artifact }}
+      OVERLAY_DIGEST: ${{ needs.arm64-enr-provider.outputs.overlay-digest }}
       EXPECTED_DIGEST: ${{ needs.arm64-expected.outputs.digest }}
       EXPECTED_ARTIFACT: ${{ needs.arm64-expected.outputs.artifact }}
     steps: *equal-steps
@@ -775,8 +779,8 @@ jobs:
     steps: *equal-steps
 
   riscv-enr-provider:
-    needs: [build, macos, equal-verifier-image, riscv-enr-seed]
-    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.riscv-enr-seed.result == 'success' }}
+    needs: [build, macos, equal-verifier-image, riscv-enr-seed, riscv-expected]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.riscv-enr-seed.result == 'success' && needs.riscv-expected.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       LEAN_NUM_THREADS: "1"
@@ -785,11 +789,14 @@ jobs:
       EQUAL_SCOPE: enr-decode-riscv64
       SEED_SUPPLIER_ARTIFACT: ${{ needs.riscv-enr-seed.outputs.artifact }}
       SEED_SUPPLIER_SHA256: ${{ needs.riscv-enr-seed.outputs.seed-sha256 }}
+      EXPECTED_DIGEST: ${{ needs.riscv-expected.outputs.digest }}
+      EXPECTED_ARTIFACT: ${{ needs.riscv-expected.outputs.artifact }}
     steps: *equal-steps
     outputs:
       artifact: ${{ steps.supplier.outputs.artifact-id }}
       digest: ${{ steps.verify.outputs.digest }}
       seed-sha256: ${{ steps.verify.outputs.seed-sha256 }}
+      overlay-digest: ${{ steps.verify.outputs.overlay-digest }}
 
   riscv-enr:
     name: equal-check (enr-decode-riscv64)
@@ -802,13 +809,14 @@ jobs:
       EQUAL_SCOPE: enr-decode-riscv64
       SUPPLIER_DIGEST: ${{ needs.riscv-enr-provider.outputs.digest }}
       SUPPLIER_ARTIFACT: ${{ needs.riscv-enr-provider.outputs.artifact }}
+      OVERLAY_DIGEST: ${{ needs.riscv-enr-provider.outputs.overlay-digest }}
       EXPECTED_DIGEST: ${{ needs.riscv-expected.outputs.digest }}
       EXPECTED_ARTIFACT: ${{ needs.riscv-expected.outputs.artifact }}
     steps: *equal-steps
 
   x86-enr-provider:
-    needs: [build, macos, equal-verifier-image, x86-enr-seed]
-    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.x86-enr-seed.result == 'success' }}
+    needs: [build, macos, equal-verifier-image, x86-enr-seed, x86-expected]
+    if: ${{ !cancelled() && vars.DISCV5_EXPECTED_COMMIT != '' && needs.build.result == 'success' && needs.equal-verifier-image.result == 'success' && needs.x86-enr-seed.result == 'success' && needs.x86-expected.result == 'success' }}
     runs-on: ubuntu-24.04
     env:
       LEAN_NUM_THREADS: "1"
@@ -817,11 +825,14 @@ jobs:
       EQUAL_SCOPE: enr-decode-x86_64
       SEED_SUPPLIER_ARTIFACT: ${{ needs.x86-enr-seed.outputs.artifact }}
       SEED_SUPPLIER_SHA256: ${{ needs.x86-enr-seed.outputs.seed-sha256 }}
+      EXPECTED_DIGEST: ${{ needs.x86-expected.outputs.digest }}
+      EXPECTED_ARTIFACT: ${{ needs.x86-expected.outputs.artifact }}
     steps: *equal-steps
     outputs:
       artifact: ${{ steps.supplier.outputs.artifact-id }}
       digest: ${{ steps.verify.outputs.digest }}
       seed-sha256: ${{ steps.verify.outputs.seed-sha256 }}
+      overlay-digest: ${{ steps.verify.outputs.overlay-digest }}
 
   x86-enr:
     name: equal-check (enr-decode-x86_64)
@@ -834,6 +845,7 @@ jobs:
       EQUAL_SCOPE: enr-decode-x86_64
       SUPPLIER_DIGEST: ${{ needs.x86-enr-provider.outputs.digest }}
       SUPPLIER_ARTIFACT: ${{ needs.x86-enr-provider.outputs.artifact }}
+      OVERLAY_DIGEST: ${{ needs.x86-enr-provider.outputs.overlay-digest }}
       EXPECTED_DIGEST: ${{ needs.x86-expected.outputs.digest }}
       EXPECTED_ARTIFACT: ${{ needs.x86-expected.outputs.artifact }}
     steps: *equal-steps

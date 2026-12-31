@@ -1803,9 +1803,12 @@ class Reporting(unittest.TestCase):
             handoff(args)
         args.stage_overlay = None
         self.assertEqual(handoff(args), (None, (Path("overlay.tar.zst").resolve(), args.revision, "riscv64", "c" * 64)))
-        for bad_scope in ("enr-decode", "enr-decode-riscv64", "arm64", "packet-encode-arm64", "all"):
+        for enr_scope, enr_isa in (("enr-decode", "arm64"), ("enr-decode-x86_64", "x86_64"), ("enr-decode-riscv64", "riscv64")):
+            args.scope = enr_scope
+            self.assertEqual(handoff(args), (None, (Path("overlay.tar.zst").resolve(), args.revision, enr_isa, "c" * 64)))
+        for bad_scope in ("arm64", "x86_64", "riscv64", "packet-encode-arm64", "all"):
             args.scope = bad_scope
-            with self.assertRaisesRegex(ValueError, "identity scope"):
+            with self.assertRaisesRegex(ValueError, "identity"):
                 handoff(args)
         mixed = Path("mixed")
         inherited = Path("inherited")
@@ -1835,6 +1838,9 @@ class Reporting(unittest.TestCase):
             ("arm64-provider", "arm64-expected", "arm64-identity"),
             ("x86-provider", "x86-expected", "x86-identity"),
             ("riscv-provider", "riscv-expected", "riscv-identity"),
+            ("arm64-enr-provider", "arm64-expected", "arm64-enr"),
+            ("x86-enr-provider", "x86-expected", "x86-enr"),
+            ("riscv-enr-provider", "riscv-expected", "riscv-enr"),
         ):
             self.assertIn(expected, needs[provider])
             self.assertIn(provider, needs[consumer])

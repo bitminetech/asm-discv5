@@ -1485,8 +1485,10 @@ def replay_target(args, claims, image, lean, lean_path, audits, work, ordered, s
                             f"Discv5.IDSign.{isa.upper()}.hashed",
                             f"ImportedProofs.Secp256k1Sign.Status{isa.upper()}",
                             f"Discv5.IDSign.{isa.upper()}.translated_answer",
-                            f"ImportedProofs.Secp256k1Sign.Status{isa.upper()}",
+                            f"ImportedProofs.Secp256k1Sign." + ("WrapperARM64" if isa == "arm64" else f"Status{isa.upper()}"),
                             f"Discv5.IDSign.{isa.upper()}." + ("decoded" if isa == "arm64" else "status_decoded"),
+                            f"ImportedProofs.Secp256k1Sign.Status{isa.upper()}",
+                            f"Discv5.IDSign.{isa.upper()}.status_effect",
                             f"ImportedProofs.Secp256k1Sign.Path{isa.upper()}",
                             f"Discv5.Imported.Secp256k1Sign.Supplier.{isa.upper()}.same_path"))
             for name in ("paired", "record_pair"):
@@ -1653,7 +1655,7 @@ INIT_CALLS = {
               "InitSeedEntry": ("SeedSite.loan",),
               "InitAdmission": ("IdentitySite.loan", "PublicSite.loan", "EndpointSite.loan",),
               "InitSignPair": ("BuildSite.signed", "BuildSite.pair",),
-              "InitMount": ("BuildSite.ip", "BuildSite.state", "BuildSite.mount",),
+              "InitMount": ("BuildSite.ip", "BuildSite.state",),
               "InitHashArgs": ("HashSite.args", "HashSite.together", "HashSite.buffer", "HashSite.regions",),
               "InitSeedSite": ("HashSite.hashed", "Hashed.install",),
               "InitSeedArgs": ("SeedSite.args", "SeedSite.together", "SeedSite.payload", "SeedSite.stable",),
@@ -1774,7 +1776,7 @@ INIT_CALLS = {
                "InitSeedEntry": ("SeedSite.loan",),
                "InitAdmission": ("IdentitySite.loan", "PublicSite.loan", "EndpointSite.loan",),
                "InitSignPair": ("BuildSite.signed", "BuildSite.pair",),
-               "InitMount": ("BuildSite.ip", "BuildSite.state", "BuildSite.mount",),
+               "InitMount": ("BuildSite.ip", "BuildSite.state",),
                "InitHashArgs": ("HashSite.args", "HashSite.together", "HashSite.buffer", "HashSite.regions",),
                "InitSeedSite": ("HashSite.hashed", "Hashed.install",),
                "InitSeedArgs": ("SeedSite.args", "SeedSite.together", "SeedSite.payload", "SeedSite.stable",),
@@ -1883,7 +1885,7 @@ INIT_CALLS = {
                 "InitRefusal": ("Begun.denied",),
                 "InitGateHash": ("Derived.hash", "Derived.done", "Derived.pair",),
                 "InitGateSeed": ("Digested.seed", "Digested.done", "Digested.pair",),
-                "InitChild": ("Child",),
+                "InitChild": (),
                 "InitFetch": ("site_fetch_bytes", "Installed.retained", "Installed.active",),
                 "InitPermissions": ("KeepsX.cells", "KeepsX.same", "KeepsX.trans", "KeepsX.invoke", "Launch.permissions", "ZeroRun.permissions", "CopyRun.permissions", "EntryRun.permissions", "EndpointRun.permissions", "Started.permissions", "PointRun.permissions", "DigestRun.permissions", "SeedRun.permissions",),
                 "InitText": ("Text.same", "Text.forward", "Text.kept", "Loaded.get", "Loaded.append", "Loaded.changeView", "Started.loaded", "Refused.loaded",),
@@ -1939,7 +1941,7 @@ INIT_CALLS = {
                 "InitSeedEntry": ("reseed_copy", "SeedSite.loan",),
                 "InitAdmission": ("IdentitySite.loan", "PublicSite.loan", "EndpointSite.loan",),
                 "InitSignPair": ("BuildSite.signed", "BuildSite.pair",),
-                "InitMount": ("build_address", "BuildSite.ip", "BuildSite.state", "BuildSite.mount",),
+                "InitMount": ("build_address", "BuildSite.ip", "BuildSite.state",),
                 "InitHashArgs": ("HashSite.args", "HashSite.together", "invoke_memory", "HashSite.buffer", "HashSite.regions",),
                 "InitSeedSite": ("HashSite.hashed", "Hashed.install",),
                 "InitSeedArgs": ("SeedSite.args", "SeedSite.together", "SeedSite.payload", "Reseeding.Return.stable",),
@@ -3446,11 +3448,12 @@ def overlay_handoff(args):
     restore_ov = getattr(args, "restore_overlay", None)
     if stage_ov is None and restore_ov is None:
         return None, None
-    if (args.scope not in IDENTITY_SCOPES
+    overlay_scopes = {**IDENTITY_SCOPES, **ENR_SCOPES}
+    if (args.scope not in overlay_scopes
             or any(getattr(args, field, None) is not None
                    for field in ("riscv_source", "imported_source", "keccak_source"))):
-        raise ValueError("identity overlay transfer requires a pinned identity scope")
-    isa = IDENTITY_SCOPES[args.scope]
+        raise ValueError("identity overlay transfer requires a pinned identity or ENR scope")
+    isa = overlay_scopes[args.scope]
     if stage_ov is not None:
         if restore_ov is not None:
             raise ValueError("cannot stage and restore identity overlay in the same job")
