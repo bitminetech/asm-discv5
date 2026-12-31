@@ -3358,8 +3358,13 @@ def check_proof_groups(args, claims, image, lean, lean_path, overlay_path, sourc
                 return 3
             return 4
         scheduled_groups = sorted(active_groups, key=group_priority)
-        with ThreadPoolExecutor(max_workers=min(3, len(scheduled_groups))) as pool:
-            ordered_exports = sorted(pool.map(replay_and_export, scheduled_groups), key=lambda pair: pair[0])
+        group_workers = (1 if any(item[3].startswith("identity-") for item in scheduled_groups)
+                         else min(2, len(scheduled_groups)))
+        if group_workers <= 1:
+            ordered_exports = sorted((replay_and_export(item) for item in scheduled_groups), key=lambda pair: pair[0])
+        else:
+            with ThreadPoolExecutor(max_workers=group_workers) as pool:
+                ordered_exports = sorted(pool.map(replay_and_export, scheduled_groups), key=lambda pair: pair[0])
         exports = [pair[1] for pair in ordered_exports]
     modeled, data = work / "equal-images.txt", work / "equal-data.txt"
     modeled.write_bytes(b"".join(images.read_bytes() for images, _ in exports))
@@ -3582,6 +3587,8 @@ def issue(args):
                     args.trusted, lean, None, image, docker, seeded_supplier, seeded_supplier, support, isa,
                     enr=enr, identity=verify_id, signing=signing, restore=restore, pre_restore_only=True)
                 crypto_seed = supplier_seed
+            if runner_temp and restore[0].is_relative_to(runner_temp):
+                restore[0].unlink(missing_ok=True)
         elif getattr(args, "seed_supplier", None) is not None:
             seed_archive, seed_sha = args.seed_supplier
             if not re.fullmatch("[0-9a-f]{64}", seed_sha):
@@ -3651,7 +3658,9 @@ def issue(args):
                     else (overlay_path, imported_source, keccak_source, sources))
                 path = IMPORTED["build_id_verify_overlay"](
                     args.trusted, lean, inherited, image, docker, native, provider, support, isa,
-                    enr=enr, identity=verify_id, signing=signing, stage=stage, restore=restore,
+                    enr=enr, identity=verify_id, signing=signing, stage=stage,
+                    restore=(None if supplier_seed is not None else restore),
+                    restored_seed=supplier_seed,
                     restore_overlay=restore_ov)
                 identity_providers[isa] = path, provider_sources
                 check_identity_vectors(args, image, lean, path)
@@ -3694,6 +3703,8 @@ def issue(args):
                 talk=any(c["function"] == "discv5_on_talkreq" and c["isa"] == claim["isa"] for c in claims),
                 crypto_seed=crypto_seed)
             crypto_seed = supplier_seed or encoder_providers[claim["isa"]][0]
+        if supplier_seed is not None and supplier_seed != supplier:
+            shutil.rmtree(supplier_seed, ignore_errors=True)
         modeled_images, modeled_data = check_proof_groups(
             args, claims, image, lean, lean_path, overlay_path, sources, work, riscv_path, riscv_source,
             gcm_path, gcm_source, ctr_providers, identity_providers, encoder_providers)

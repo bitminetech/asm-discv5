@@ -886,6 +886,7 @@ def _copy_seed_tree(src_root, dst_root, *, filter_lib=None):
     for current, dirs, files in os.walk(src_root):
         rel_dir = Path(current).relative_to(src_root)
         in_git = ".git" in rel_dir.parts
+        in_git_pack = in_git and rel_dir.parts[-2:] == ("objects", "pack")
         out_dir = dst_root / rel_dir
         out_dir.mkdir(parents=True, exist_ok=True)
         for name in files:
@@ -896,7 +897,8 @@ def _copy_seed_tree(src_root, dst_root, *, filter_lib=None):
             dst_file = out_dir / name
             if src_file.is_symlink():
                 os.symlink(os.readlink(src_file), dst_file)
-            elif not in_git and src_file.suffix in _SEED_LINK_SUFFIXES:
+            elif ((not in_git and src_file.suffix in _SEED_LINK_SUFFIXES)
+                  or (in_git_pack and src_file.suffix in {".pack", ".idx", ".rev"})):
                 try:
                     os.link(src_file, dst_file)
                 except OSError:
@@ -1405,7 +1407,7 @@ def rlp_source(trusted, name):
     return trusted / ".lake/enr-rlp/lean" / root / Path(*name.split(".")).with_suffix(".lean")
 
 
-def build_decoder_batch(batch, imports, compile_one, *, max_workers=4):
+def build_decoder_batch(batch, imports, compile_one, *, max_workers=3):
     """Schedule independent files only after Lean reports all their imports ready."""
     if not batch:
         return
@@ -1425,7 +1427,7 @@ def build_decoder_batch(batch, imports, compile_one, *, max_workers=4):
         while graph.is_active():
             ready = list(graph.get_ready())
             active = len(pending) + len(ready)
-            threads = max(1, max_workers // max(1, active))
+            threads = 1 if active > 1 else 2
             for name in ready:
                 pending[pool.submit(run_with_threads, name, threads)] = name
             completed, _ = wait(pending, return_when=FIRST_COMPLETED)
@@ -1583,7 +1585,8 @@ def restore_identity_overlay(mixed, modules, archive, revision, isa, digest):
 
 def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native, supplier, supporting, isa,
                             *, enr=False, identity=True, signing=None, stage=None, restore=None, pre_restore_only=False,
-                            seed_supplier=None, seed_only=False, stage_overlay=None, restore_overlay=None):
+                            seed_supplier=None, seed_only=False, stage_overlay=None, restore_overlay=None,
+                            restored_seed=None):
     """Build one ISA's Identity closure in a fresh environment with audited providers."""
     if signing is None:
         signing = identity
@@ -1847,7 +1850,17 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
         subprocess.run(["lake", "build", "+EthLib.Base.Bytes:olean"], cwd=supplier, check=True)
         restore_supplier(supplier, upstream, *restore)
         return supplier
-    if restore is not None:
+    if restored_seed is not None:
+        if restore is not None or supplier_only:
+            raise ValueError("cannot combine archive restore or staging with pre-restored supplier seed")
+        if git(restored_seed, "rev-parse", "HEAD") != git(supplier, "rev-parse", "HEAD"):
+            raise ValueError("restored supplier seed revision differs")
+        if restored_seed != supplier:
+            for existing in supplier_roots(supplier):
+                shutil.rmtree(supplier / existing)
+            for rel_root in supplier_roots(restored_seed):
+                _copy_seed_tree(restored_seed / rel_root, supplier / rel_root)
+    elif restore is not None:
         restore_supplier(supplier, upstream, *restore)
     if stage is not None and seed_supplier is not None:
         seed_archive, seed_sha256 = seed_supplier
@@ -2033,10 +2046,8 @@ def build_id_verify_overlay(trusted, lean, inherited_path, image, docker, native
             hash_sources = {copy_module: modules[copy_module], **hash_sources}
         compile_in(original_hash, original_hash_path, hash_sources)
         audits.append((original_hash_path, hash_module, f"{suffix}.discv5_hash.equal", "exact"))
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            list(pool.map(
-                lambda item: subprocess.run(command + list(item[:1]) + [combined, *item[1:]], check=True),
-                audits))
+        for original_path, module, theorem, mode in audits:
+            subprocess.run(command + [original_path, combined, module, theorem, mode], check=True)
     if stage_overlay is not None:
         return stage_identity_overlay(mixed, modules, *stage_overlay)
     return combined

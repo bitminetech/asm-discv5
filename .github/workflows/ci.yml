@@ -356,6 +356,7 @@ jobs:
         env:
           VERIFIER_IMAGE: ${{ needs.equal-verifier-image.outputs.image }}
         run: |
+          docker image prune -af >/dev/null 2>&1 || true
           zstd -dc "$RUNNER_TEMP/equal-verifier-image/verifier-image.tar.zst" | docker load
           rm -f "$RUNNER_TEMP/equal-verifier-image/verifier-image.tar.zst"
           [[ $(docker image inspect --format '{{.Id}}' "$VERIFIER_IMAGE") == "$VERIFIER_IMAGE" ]]
@@ -363,11 +364,19 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache /usr/share/swift /usr/local/lib/node_modules /opt/az /usr/lib/jvm /usr/local/aws-cli /usr/local/aws-sam-cli /usr/local/julia* /usr/share/sbt /usr/local/sqlpackage /opt/google /opt/microsoft || true
           if ! swapon --show | grep -q '/dev/zram0'; then
-            (sudo modprobe zram && echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null && echo 12G | sudo tee /sys/block/zram0/disksize >/dev/null && sudo mkswap /dev/zram0 >/dev/null && sudo swapon -p 100 /dev/zram0) || true
+            (sudo modprobe zram && echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null && echo 16G | sudo tee /sys/block/zram0/disksize >/dev/null && sudo mkswap /dev/zram0 >/dev/null && sudo swapon -p 100 /dev/zram0 && sudo sysctl -w vm.page-cluster=0 vm.swappiness=100 >/dev/null) || true
           fi
-          if ! swapon --show | grep -q '/swapfile2'; then
-            sudo fallocate -l 32G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          swap_target=/swapfile2
+          swap_size=16G
+          if mountpoint -q /mnt && [ "$(df -BG --output=avail /mnt | tail -1 | tr -dc '0-9')" -ge 28 ]; then
+            swap_target=/mnt/swapfile2
+            swap_size=24G
           fi
+          if ! swapon --show | grep -qE '/swapfile2'; then
+            sudo rm -f "$swap_target"
+            sudo fallocate -l "$swap_size" "$swap_target" && sudo chmod 600 "$swap_target" && sudo mkswap "$swap_target" >/dev/null && sudo swapon -p 10 "$swap_target"
+          fi
+          df -h / /mnt 2>/dev/null || df -h /
           curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o "$RUNNER_TEMP/lean.tar.zst" \
             https://github.com/leanprover/lean4/releases/download/v4.29.1/lean-4.29.1-linux.tar.zst
           echo "bf062d29556d655685fb287563c249ad6a8fde34352c18b5e32568a595c1aec1  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
